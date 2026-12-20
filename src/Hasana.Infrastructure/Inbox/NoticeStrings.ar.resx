@@ -171,6 +171,9 @@
   <data name="ImportFailed" xml:space="preserve">
     <value>تعذّر استيراد بيانات Asana إلى Hasana، وأُزيل كل ما أُضيف</value>
   </data>
+  <data name="ImportLinksFailed" xml:space="preserve">
+    <value>تعذّر على استيراد Asana إلى Hasana كتابة الروابط بين مهامه، وبقيت المهام التي أضافها</value>
+  </data>
   <data name="QuestionAnswered" xml:space="preserve">
     <value>أجاب {0} عن السؤال المطروح على المهمة {1}</value>
   </data>
@@ -197,5 +200,26 @@
   </data>
   <data name="AddedToProject" xml:space="preserve">
     <value>أضافك {0} إلى المشروع {7}</value>
+  </data>
+  <data name="CommentedOnStatusUpdate" xml:space="preserve">
+    <value>علّق {0} على تحديث الحالة الذي نشرته لمشروع {7}</value>
+  </data>
+  <data name="MentionedInStatusUpdateComment" xml:space="preserve">
+    <value>ذكرك {0} في تعليق على تحديث حالة لمشروع {7}</value>
+  </data>
+  <data name="MentionedYourTeamInStatusUpdateComment" xml:space="preserve">
+    <value>ذكر {0} فريق {2} في تعليق على تحديث حالة لمشروع {7}</value>
+  </data>
+  <data name="StatusUpdateDue" xml:space="preserve">
+    <value>تحديث حالة المشروع {7} مستحق اليوم</value>
+  </data>
+  <data name="StatusLate" xml:space="preserve">
+    <value>تأخر تحديث حالة المشروع {7}</value>
+  </data>
+  <data name="MentionedInRecordedDecision" xml:space="preserve">
+    <value>ذكرك {0} في قرار مسجَّل على مشروع {7}</value>
+  </data>
+  <data name="MentionedYourTeamInRecordedDecision" xml:space="preserve">
+    <value>ذكر {0} فريق {2} في قرار مسجَّل على مشروع {7}</value>
   </data>
 </root>

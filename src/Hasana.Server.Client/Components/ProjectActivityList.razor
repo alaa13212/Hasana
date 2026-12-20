@@ -93,6 +93,15 @@
         ProjectActivityKind.KeyResourceRestored => Localizer["ProjectActivityKeyResourceRestored", entry.ToLabelOrName!],
         ProjectActivityKind.StatusUpdatePosted => Localizer["ProjectActivityStatusUpdatePosted", entry.ToLabelOrName!],
         ProjectActivityKind.StatusUpdateDeleted => Localizer["ProjectActivityStatusUpdateDeleted", entry.FromLabelOrName!],
+        ProjectActivityKind.Completed => Localizer["ProjectActivityCompleted"],
+        ProjectActivityKind.Reopened => Localizer["ProjectActivityReopened"],
+        ProjectActivityKind.Archived => Localizer["ProjectActivityArchived"],
+        ProjectActivityKind.Unarchived => Localizer["ProjectActivityUnarchived"],
+        ProjectActivityKind.StatusCadenceChanged => Localizer["ProjectActivityStatusCadenceChanged", Localizer.Name(entry.FromCadence!.Value), Localizer.Name(entry.ToCadence!.Value)],
+        ProjectActivityKind.DecisionRecorded => Localizer["ProjectActivityDecisionRecorded", entry.ToLabelOrName!],
+        ProjectActivityKind.DecisionWithdrawn => Localizer["ProjectActivityDecisionWithdrawn", entry.ToLabelOrName!],
+        ProjectActivityKind.DecisionReinstated => Localizer["ProjectActivityDecisionReinstated", entry.ToLabelOrName!],
+        ProjectActivityKind.ShiftModeChanged => Localizer["ProjectActivityShiftModeChanged", Localizer.Name(entry.FromShiftMode!.Value), Localizer.Name(entry.ToShiftMode!.Value)],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 

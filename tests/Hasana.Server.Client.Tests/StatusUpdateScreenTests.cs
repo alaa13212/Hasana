@@ -55,7 +55,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         Assert.Equal(value, latest.QuerySelector("[data-update=AtRisk]")!.TextContent);
         Assert.Equal(edited, latest.QuerySelector(".status-update-edited")!.TextContent);
         Assert.Equal([tasks, late], page.FindAll($"#status-update-progress-{LATEST} span").Select(span => span.TextContent));
-        Assert.Equal([current, next], latest.QuerySelectorAll("h4").Select(heading => heading.TextContent));
+        Assert.Equal([current, next, code == "en" ? "Comments" : "التعليقات"], latest.QuerySelectorAll("h4").Select(heading => heading.TextContent));
         Assert.Contains("<strong>shots</strong>", latest.InnerHtml);
         Assert.Equal(earlier, page.Find("#project-status-updates > h3").TextContent);
         Assert.Contains("Week one", page.Find("#status-update-history").TextContent);
@@ -125,6 +125,27 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
 
         Assert.Equal(none, page.Find("#project-status-updates p").TextContent);
         Assert.Empty(page.FindAll("#new-status-update"));
+    }
+
+    [Theory]
+    [InlineData("en", "Status late")]
+    [InlineData("ar", "تحديث الحالة متأخر")]
+    public void A_project_that_missed_its_update_marks_its_last_status_late_or_its_lack_of_one(string code, string mark)
+    {
+        UseLanguage(code);
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default),
+            new StatusUpdateList(true, Update(LATEST, StatusUpdateValue.AtRisk), []) { IsStatusLate = true });
+
+        IRenderedComponent<ProjectPage> page = ShowOverview();
+
+        page.WaitForAssertion(() => Assert.Equal(mark, page.Find($"#status-update-{LATEST} .status-late").TextContent));
+        Assert.Contains("badge-error", page.Find(".status-late").ClassName);
+
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), new StatusUpdateList(true, null, []) { IsStatusLate = true });
+        IRenderedComponent<ProjectPage> none = ShowOverview();
+
+        none.WaitForAssertion(() => Assert.Equal(mark, none.Find("#project-status-updates .status-late").TextContent));
+        AssertFitsAPhone(none);
     }
 
     [Fact]

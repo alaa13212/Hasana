@@ -19,7 +19,7 @@ public static class FilterFields
     public static FilterFieldShape ShapeOf(FilterCondition condition) => condition.Field switch
     {
         FilterField.Name or FilterField.Description => TEXT,
-        FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.ManualPushCount => NUMBER,
+        FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.PushCount => NUMBER,
         FilterField.DueDate or FilterField.StartDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => DATE,
         FilterField.Late or FilterField.StaleApprovals or FilterField.Repeats or FilterField.Blocked or FilterField.Blocking => FLAG,
         FilterField.Status => new(FilterFieldKind.Fixed, FilterValueType.Status),

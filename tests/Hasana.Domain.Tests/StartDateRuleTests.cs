@@ -52,13 +52,13 @@ public sealed class StartDateRuleTests
     [Fact]
     public void A_due_date_moved_to_before_the_start_date_moves_the_start_date_back_by_the_same_days()
     {
-        TaskItem task = new() { DueDate = DUE, StartDate = START, ManualPushCount = 0 };
+        TaskItem task = new() { DueDate = DUE, StartDate = START, PushCount = 0 };
 
         DueDateChange change = task.ChangeDueDate(DUE.AddDays(-7));
 
         Assert.Equal(START.AddDays(-7), task.StartDate);
         Assert.True(change.Start.IsMoved);
-        Assert.Equal(0, task.ManualPushCount);
+        Assert.Equal(0, task.PushCount);
     }
 
     [Fact]

@@ -1,18 +1,11 @@
-using Hasana.Domain.Calendar;
-
 namespace Hasana.Application.Workload;
 
-/// <summary>How many tasks one member holds in one week: of the view's projects, of others, and those the reader may not read.</summary>
-public sealed record WorkloadWeek(DateOnly Start, int InView, int Other, int Private)
+/// <summary>
+///     The load one member carries in one week in the Workload's measure: of the view's projects, of others, and of tasks the reader may not
+///     read; and, for a number field, how many of the week's tasks have no value for it.
+/// </summary>
+public sealed record WorkloadWeek(DateOnly Start, decimal InView, decimal Other, decimal Private, int Unvalued = 0)
 {
-    /// <summary>Every task of the week.</summary>
-    public int Total => InView + Other + Private;
-
-    /// <summary>The count of the week starting on <paramref name="start" /> among <paramref name="tasks" />.</summary>
-    public static WorkloadWeek From(DateOnly start, IReadOnlyList<WorkloadTask> tasks)
-    {
-        DateOnly end = WorkingCalendar.EndOfWeek(start);
-        ILookup<WorkloadTaskKind, WorkloadTask> spanning = tasks.Where(task => task.StartDate <= end && task.DueDate >= start).ToLookup(task => task.Kind);
-        return new WorkloadWeek(start, spanning[WorkloadTaskKind.InView].Count(), spanning[WorkloadTaskKind.Other].Count(), spanning[WorkloadTaskKind.Private].Count());
-    }
+    /// <summary>The whole load of the week.</summary>
+    public decimal Total => InView + Other + Private;
 }

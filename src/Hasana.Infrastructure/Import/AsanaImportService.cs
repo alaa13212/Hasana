@@ -4,6 +4,7 @@ using Hasana.Application.Import;
 using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
@@ -17,7 +18,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IRawCrawlItems items, IJobQueue jobs, ICurrentPerson currentPerson, TimeProvider clock, ILogger<AsanaImportService> logger) : IAsanaImportService
+internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IRawCrawlItems items, IImportLinks links, IVisibility visibility, IJobQueue jobs, ICurrentPerson currentPerson, TimeProvider clock, ILogger<AsanaImportService> logger) : IAsanaImportService
 {
     /// <summary>How long a call the admin waits on may take before Asana counts as not answering.</summary>
     private static readonly TimeSpan ASK_TIMEOUT = TimeSpan.FromSeconds(30);
@@ -210,7 +211,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
             return Refusal.ImportRunning;
 
-        return await db.ImportLoads.AnyAsync(load => load.Kind == ImportLoadKind.Trial && load.State == ImportLoadState.Finished, cancellationToken) ? Refusal.TrialLoaded : null;
+        return await db.ImportLoads.Kept(ImportLoadKind.Trial).AnyAsync(cancellationToken) ? Refusal.TrialLoaded : null;
     }
 
     private static void RefuseWhileRunning(AsanaImport import)
@@ -291,7 +292,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         {
             ClosedAt = import.ClosedAt,
             CloseRefusal = import.IsClosed ? null : await CloseRefusalAsync(import, cancellationToken),
-            HasBulkImport = await db.ImportLoads.AnyAsync(load => load.Kind == ImportLoadKind.Bulk && load.State == ImportLoadState.Finished, cancellationToken),
+            HasBulkImport = await db.ImportLoads.Kept(ImportLoadKind.Bulk).AnyAsync(cancellationToken),
             Load = current,
             HasTasks = await db.Tasks.AnyAsync(cancellationToken),
         };
@@ -307,7 +308,10 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             await db.Tasks.CountAsync(task => task.ImportLoadId == load.Id, cancellationToken),
             await db.Comments.CountAsync(comment => comment.Task.ImportLoadId == load.Id, cancellationToken),
             await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken));
-        return ImportLoadView.From(load, added);
+        UnmadeImportLinks unmade = load is { State: ImportLoadState.Failed, IsKept: true }
+            ? await links.UnmadeAsync(load.Id, await visibility.GetScopeAsync(cancellationToken), cancellationToken)
+            : UnmadeImportLinks.NONE;
+        return ImportLoadView.From(load, added) with { UnmadeLinks = unmade };
     }
 
     /// <summary>The saved token in the clear; one that cannot be read, such as after the secret key changed, is as good as refused.</summary>

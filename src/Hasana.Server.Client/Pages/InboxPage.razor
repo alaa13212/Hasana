@@ -53,10 +53,10 @@
                     }
                     else if (Shown is InboxView.Archived or InboxView.Snoozed)
                     {
-                        <div id="put-away-views" class="join">
-                            <a id="inbox-Archived-list" class="@($"btn btn-sm join-item {(Shown == InboxView.Archived ? "btn-active" : "btn-ghost")}")" href="@PathOf(InboxView.Archived)">@Localizer["ArchivedItems"]</a>
-                            <a id="inbox-Snoozed" class="@($"btn btn-sm join-item {(Shown == InboxView.Snoozed ? "btn-active" : "btn-ghost")}")" href="@PathOf(InboxView.Snoozed)">@Localizer["SnoozedItems"]</a>
-                        </div>
+                        <SegmentedTabs Id="put-away-views">
+                            <SegmentedTab Id="inbox-Archived-list" IsActive="Shown == InboxView.Archived" Href="@PathOf(InboxView.Archived)">@Localizer["ArchivedItems"]</SegmentedTab>
+                            <SegmentedTab Id="inbox-Snoozed" IsActive="Shown == InboxView.Snoozed" Href="@PathOf(InboxView.Snoozed)">@Localizer["SnoozedItems"]</SegmentedTab>
+                        </SegmentedTabs>
                     }
                 </div>
             </div>
@@ -223,7 +223,7 @@
         : 0;
 
     /// <summary>Whether a notice of <paramref name="kind" /> is about the import from Asana, which its page shows.</summary>
-    private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.ImportFinished or NoticeKind.ImportFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
+    private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.ImportFinished or NoticeKind.ImportFailed or NoticeKind.ImportLinksFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
 
     /// <summary>The icon a notice shows in place of its actor's avatar; null to show the avatar.</summary>
     private static IconName? IconOf(NoticeKind kind) => kind switch
@@ -336,7 +336,9 @@
     private static string PageOf(InboxItemView item) => item switch
     {
         { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
-        { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject or NoticeKind.MentionedInStatusUpdate or NoticeKind.MentionedYourTeamInStatusUpdate or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
+        { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject or NoticeKind.MentionedInStatusUpdate or NoticeKind.MentionedYourTeamInStatusUpdate or NoticeKind.CommentedOnStatusUpdate
+            or NoticeKind.MentionedInStatusUpdateComment or NoticeKind.MentionedYourTeamInStatusUpdateComment or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject or NoticeKind.StatusUpdateDue or NoticeKind.StatusLate, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
+        { Kind: NoticeKind.MentionedInRecordedDecision or NoticeKind.MentionedYourTeamInRecordedDecision, ProjectId: { } decisionsOf } => ProjectLink.DecisionsPathOf(decisionsOf),
         { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
         _ => ConnectedAgentsPage.ROUTE,
     };

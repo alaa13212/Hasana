@@ -9,8 +9,9 @@ namespace Hasana.Application.Workload;
 public interface IWorkloadService
 {
     /// <summary>
-    ///     A team's Workload in task count over the asked weeks, for members of the team or a team above and workspace admins; refuses with
-    ///     <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.WorkloadNotAllowed" /> or <see cref="Refusal.InvalidWorkloadRange" />.
+    ///     A team's Workload over the asked weeks in task count or a number field name, for members of the team or a team above and workspace admins;
+    ///     refuses with <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.WorkloadNotAllowed" />, <see cref="Refusal.InvalidWorkloadRange" /> or
+    ///     <see cref="Refusal.UnknownWeeklyCapacityMeasure" />.
     /// </summary>
     [Authorize]
     Task<TeamWorkload> GetTeamAsync(TeamWorkloadQuery query, CancellationToken cancellationToken);

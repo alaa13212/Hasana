@@ -502,7 +502,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         await AskAsync(_omar);
         DecideForm form = await DecideFormAsync(_omar, DecisionOutcome.Answered);
 
-        Refusal?[] results = await Task.WhenAll(OutcomeAsync(() => _omar.DecisionRequests.DecideAsync(form, Ct)), OutcomeAsync(() => _omar.DecisionRequests.DecideAsync(form, Ct)));
+        Refusal?[] results = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => _omar.DecisionRequests.DecideAsync(form, Ct)), TestWorkspace.OutcomeAsync(() => _omar.DecisionRequests.DecideAsync(form, Ct)));
 
         Assert.Equal([null, Refusal.DecisionNotWaiting], results.Order());
         Assert.Single(await ItemsAsync(_mona, InboxQueue.Activity));
@@ -519,8 +519,8 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
             form.IsRequired = true;
 
             await Task.WhenAll(
-                OutcomeAsync(() => _mona.DecisionRequests.AskAsync(form, Ct)),
-                OutcomeAsync(() => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct)));
+                TestWorkspace.OutcomeAsync(() => _mona.DecisionRequests.AskAsync(form, Ct)),
+                TestWorkspace.OutcomeAsync(() => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct)));
 
             TaskDetail detail = await _mona.Tasks.GetTaskAsync(task, Ct);
             Assert.False(detail.Status == WorkStatus.Done && detail.DecisionRequests!.Any(decision => decision.IsOpen));
@@ -537,19 +537,6 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         await Task.WhenAll(ApproveAsync(_sara), _omar.DecisionRequests.DecideAsync(decide, Ct));
 
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
-    }
-
-    private static async Task<Refusal?> OutcomeAsync(Func<Task> call)
-    {
-        try
-        {
-            await call();
-            return null;
-        }
-        catch (RefusedException refused)
-        {
-            return refused.Reason;
-        }
     }
 
     private DecisionRequestForm Form(TestWorkspace.Member decider) => new() { TaskId = _task, Question = "Which style?", DeciderId = decider.Id };

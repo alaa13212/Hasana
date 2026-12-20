@@ -19,8 +19,8 @@ public sealed record ProjectOverview(
     /// <summary>The most Decisions the Overview shows.</summary>
     public const int LATEST_DECISIONS = 5;
 
-    /// <summary>The newest Decisions of the project on tasks the caller may read, at most <see cref="LATEST_DECISIONS" />.</summary>
-    public IReadOnlyList<ProjectDecision> Decisions { get; init; } = [];
+    /// <summary>The newest Decisions of the project on tasks the caller may read and its standing Recorded decisions, at most <see cref="LATEST_DECISIONS" />.</summary>
+    public IReadOnlyList<ProjectDecisionEntry> Decisions { get; init; } = [];
 
     /// <summary>The Backlog health of a Backlog; null for a Delivery project.</summary>
     public BacklogHealth? BacklogHealth { get; init; }

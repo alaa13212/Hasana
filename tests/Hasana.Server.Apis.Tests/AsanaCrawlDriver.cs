@@ -27,17 +27,11 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     public async Task CrawlAgainAsync()
     {
         await Import.StartCrawlAsync(Ct);
-        for (int attempt = 0; attempt < MAX_TICKS; attempt++)
-        {
-            if ((await Import.GetAsync(Ct)).Crawl.State == CrawlState.Finished)
-                return;
-
-            workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.Fail("The crawl did not finish.");
+        await UntilAsync(view => view.Crawl.State == CrawlState.Finished, "The crawl did not finish.");
     }
+
+    /// <summary>Waits for the load that runs to end and returns the view it ends with.</summary>
+    public Task<AsanaImportView> UntilLoadedAsync() => UntilAsync(view => view.Load is { State: not ImportLoadState.Running }, "The load did not end.");
 
     /// <summary>Has Asana list exactly <paramref name="projects" />, each with the Asana team named.</summary>
     public void Offer(params (string Gid, string Name, string? Team)[] projects)
@@ -58,6 +52,23 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     {
         Asana.Changed["workspaces/100/users"] = Data(users.Select(user => new JsonObject { ["gid"] = user.Gid, ["name"] = user.Name, ["email"] = user.Email }));
         Asana.Changed["workspaces/100/workspace_memberships"] = memberships;
+    }
+
+    /// <summary>Moves the clock on until the import's view shows <paramref name="isDone" />, and returns that view.</summary>
+    private async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isDone, string failure)
+    {
+        for (int attempt = 0; attempt < MAX_TICKS; attempt++)
+        {
+            AsanaImportView view = await Import.GetAsync(Ct);
+            if (isDone(view))
+                return view;
+
+            workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+
+        Assert.Fail(failure);
+        return null!;
     }
 
     private static string Data(IEnumerable<JsonObject> records) => new JsonObject { ["data"] = new JsonArray(records.Cast<JsonNode>().ToArray()) }.ToJsonString();

@@ -145,30 +145,10 @@
                 }
                 else if (entry.Comment is { } comment)
                 {
-                    <PersonAvatar PersonId="comment.Author.Id" Name="@comment.Author.Name"/>
-                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                        <p class="flex flex-wrap items-baseline gap-2 text-sm">
-                            <span class="font-medium"><UserText Text="@comment.Author.Name"/></span>
-                            <RelativeTime At="comment.CreatedAt"/>
-                        </p>
-                        @if (comment.IsDeleted)
-                        {
-                            <p id="@($"comment-deleted-{comment.Id}")" class="text-muted">@Localizer["CommentDeleted"]</p>
-                        }
-                        else
-                        {
-                            <div class="rich-text" dir="auto"><RichHtml Html="@comment.BodyHtml"/></div>
-                            <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
-                        }
-                    </div>
-                    @if (comment.IsOwn && comment.IsDeleted)
-                    {
-                        <ActionButton Id="@($"restore-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => ActAsync(() => Comments.RestoreCommentAsync(comment.Id, CancellationToken.None))"/>
-                    }
-                    else if (comment.IsOwn)
-                    {
-                        <ActionButton Id="@($"delete-comment-{comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeleteComment"]" OnClick="() => ActAsync(() => Comments.DeleteCommentAsync(comment.Id, CancellationToken.None))"/>
-                    }
+                    <CommentEntry Comment="comment" OnDelete="id => ActAsync(() => Comments.DeleteCommentAsync(id, CancellationToken.None))"
+                                  OnRestore="id => ActAsync(() => Comments.RestoreCommentAsync(id, CancellationToken.None))">
+                        <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
+                    </CommentEntry>
                 }
             </ItemTemplate>
         </ItemList>

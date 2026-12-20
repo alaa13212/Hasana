@@ -23,11 +23,24 @@
                 </button>
             }
         </div>
-        <div class="join" role="group" aria-labelledby="@LabelId">
-            <button id="@WriteId" type="button" class="@ModeClass(!_isPreview)" aria-pressed="@PressedOf(!_isPreview)" @onclick="ShowWriting">@Localizer["EditorWrite"]</button>
-            <button id="@PreviewId" type="button" class="@ModeClass(_isPreview)" aria-pressed="@PressedOf(_isPreview)" @onclick="PreviewAsync">@Localizer["EditorPreview"]</button>
+        <div class="flex flex-wrap items-center gap-2">
+            @if (CanMention)
+            {
+                <button id="@($"{MentionId}-open")" type="button" class="@($"btn btn-xs {(_isMentioning ? "btn-active" : "btn-ghost")}")" disabled="@_isPreview"
+                        aria-expanded="@(_isMentioning ? "true" : "false")" aria-controls="@MentionId" @onclick="() => _isMentioning = !_isMentioning">
+                    @Localizer["Mention"]
+                </button>
+            }
+            <SegmentedTabs IsCompact="true" role="group" aria-labelledby="@LabelId">
+                <SegmentedTab Id="@WriteId" IsActive="!_isPreview" OnClick="ShowWriting">@Localizer["EditorWrite"]</SegmentedTab>
+                <SegmentedTab Id="@PreviewId" IsActive="_isPreview" OnClick="PreviewAsync">@Localizer["EditorPreview"]</SegmentedTab>
+            </SegmentedTabs>
         </div>
     </div>
+    @if (CanMention)
+    {
+        <MentionPicker IdPrefix="@MentionId" ProjectId="MentionProjectId" IsOpen="_isMentioning && !_isPreview" OnPicked="MentionAsync"/>
+    }
     @if (_isPreview)
     {
         <RefusalAlert Refusal="_refusal"/>
@@ -53,6 +66,7 @@
 
     private ElementReference _textArea;
     private bool _isPreview;
+    private bool _isMentioning;
     private string _html = string.Empty;
     private Refusal? _refusal;
     private string? _watched;
@@ -99,6 +113,14 @@
     [Parameter]
     public EventCallback<SentFile> OnImageSent { get; set; }
 
+    /// <summary>Whether a picker of people, teams, projects and tasks to mention opens from the bar.</summary>
+    [Parameter]
+    public bool CanMention { get; set; }
+
+    /// <summary>The project whose tasks can be mentioned: one the person may read; null to offer no tasks.</summary>
+    [Parameter]
+    public long? MentionProjectId { get; set; }
+
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
@@ -115,6 +137,8 @@
     private string RenderedId => $"{Id}-rendered";
 
     private string MessageId => $"{Id}-refusal";
+
+    private string MentionId => $"{Id}-mention";
 
     private string TextAreaClass => $"textarea editor-text w-full leading-relaxed {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
 
@@ -140,8 +164,6 @@
         _watching = await TextArea.WatchPastedImagesAsync(_textArea, () => InvokeAsync(SendPastedAsync));
     }
 
-    private static string ModeClass(bool isActive) => isActive ? "btn btn-xs btn-active join-item" : "btn btn-xs btn-ghost join-item";
-
     private static IconName IconOf(EditorFormat format) => format switch
     {
         EditorFormat.Bold => IconName.Bold,
@@ -156,14 +178,14 @@
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
     };
 
-    private static string PressedOf(bool isPressed) => isPressed ? "true" : "false";
-
     private async Task FormatAsync(EditorFormat format)
     {
         string? text = await TextArea.FormatAsync(_textArea, format);
         if (text is not null)
             await ChangeAsync(text);
     }
+
+    private Task MentionAsync(string link) => ChangeAsync(Value.AppendWord(link));
 
     private Task InputAsync(ChangeEventArgs change) => ChangeAsync((string?)change.Value ?? string.Empty);
 

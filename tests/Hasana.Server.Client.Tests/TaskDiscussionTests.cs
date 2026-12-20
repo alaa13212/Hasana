@@ -152,14 +152,14 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<CommentComposer> list = ShowComposer();
 
-        list.Find("#mention-open").Click();
-        Assert.Equal(["Person", "Team", "Project", "Task"], list.FindAll("#mention-kind option").Select(option => option.TextContent));
-        list.Find("#mention-insert").Click();
-        list.Find("#mention-kind").Change("2");
-        list.Find("#mention-insert").Click();
-        list.Find("#mention-kind").Change("3");
-        list.Find("#mention-target").Change("1");
-        list.Find("#mention-insert").Click();
+        list.Find("#comment-body-mention-open").Click();
+        Assert.Equal(["Person", "Team", "Project", "Task"], list.FindAll("#comment-body-mention-kind option").Select(option => option.TextContent));
+        list.Find("#comment-body-mention-insert").Click();
+        list.Find("#comment-body-mention-kind").Change("2");
+        list.Find("#comment-body-mention-insert").Click();
+        list.Find("#comment-body-mention-kind").Change("3");
+        list.Find("#comment-body-mention-target").Change("1");
+        list.Find("#comment-body-mention-insert").Click();
 
         Assert.Equal("[@هدى الحربي](hasana:person/10) [أفكار](hasana:project/2) [#22 Review shots](hasana:task/22) ", list.Find("#comment-body").GetAttribute("value"));
     }
@@ -172,14 +172,14 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
             .Add(component => component.TaskId, TASK)
             .Add(component => component.ProjectId, DefaultServerAnswers.LAUNCH + 1));
 
-        list.Find("#mention-open").Click();
+        list.Find("#comment-body-mention-open").Click();
 
         Assert.Contains("role=\"alert\"", list.Markup);
-        Assert.NotEmpty(list.FindAll("#mention-target option"));
-        list.Find("#mention-kind").Change("2");
-        Assert.NotEmpty(list.FindAll("#mention-target option"));
-        list.Find("#mention-kind").Change("3");
-        Assert.Empty(list.FindAll("#mention-target option"));
+        Assert.NotEmpty(list.FindAll("#comment-body-mention-target option"));
+        list.Find("#comment-body-mention-kind").Change("2");
+        Assert.NotEmpty(list.FindAll("#comment-body-mention-target option"));
+        list.Find("#comment-body-mention-kind").Change("3");
+        Assert.Empty(list.FindAll("#comment-body-mention-target option"));
     }
 
     [Theory]

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
@@ -73,6 +74,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("post_status_update", new { statusUpdate = new { projectId = _project, value = "OnTrack", title = "Week" } }),
             Named("edit_status_update", new { statusUpdate = new { statusUpdateId = 1, title = "Week" } }),
             Named("delete_status_update", new { statusUpdateId = 1 }),
+            Named("set_project_completed", new { projectId = _project, isCompleted = false }),
             Named("change_dates", new { dates = new { taskId = _task, due = new { date = "2027-01-15" } } }),
             Named("undo_date_change", new { undoToken = Guid.NewGuid() }),
             Named("set_completed", new { taskId = _task, isCompleted = true }),
@@ -226,6 +228,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult stale = await agent.CallToolAsync("update_project", Args(new { update = new { projectId = _project, description = "Again", previousDescription = first.Description } }), cancellationToken: Ct);
 
         Assert.Equal(("Spring release", "Art", ProjectVisibility.Public, string.Empty, true), (first.Name, first.TeamName, first.Visibility, first.Description, first.CanEdit));
+        Assert.Equal((StatusCadence.EveryTwoWeeks, false), (first.StatusCadence, first.IsStatusLate));
         Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
         Assert.True(stale.IsError);
         Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));
@@ -656,6 +659,75 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(("Week one, revised", StatusUpdateValue.OnTrack, true, "Print."), (requested.Summary.Title, requested.Summary.Value, requested.Summary.IsEdited, requested.NextSteps));
         Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", requested.CurrentProgress);
         Assert.Equal((first, 0), (left.LatestStatusUpdate!.Summary.Id, left.EarlierStatusUpdates.Count));
+    }
+
+    [Fact]
+    public async Task An_agent_comments_on_a_Status_update_in_words_only_naming_exactly_one_place()
+    {
+        long update = await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.OnTrack, Title = "Week one" }, Ct);
+        await using McpClient agent = await OpenAsync(_huda);
+
+        long commentId = (await agent.ReadAsync<CreatedItem>("add_comment", new { comment = new { statusUpdateId = update, body = "Looks good." } })).Id;
+        CallToolResult withLink = await agent.CallToolAsync("add_comment", Args(new { comment = new { statusUpdateId = update, body = "See", links = new[] { new { url = "https://example.com" } } } }), cancellationToken: Ct);
+        CallToolResult both = await agent.CallToolAsync("add_comment", Args(new { comment = new { statusUpdateId = update, taskId = _task, body = "Both" } }), cancellationToken: Ct);
+        CallToolResult neither = await agent.CallToolAsync("add_comment", Args(new { comment = new { body = "Nowhere" } }), cancellationToken: Ct);
+        CallToolResult withFile = await agent.CallToolAsync("add_comment",
+            Args(new { comment = new { statusUpdateId = update, body = "See", files = new[] { new { name = "a.txt", content = Convert.ToBase64String("a"u8.ToArray()) } } } }), cancellationToken: Ct);
+        JsonElement place = (await agent.ListToolsAsync(cancellationToken: Ct)).Single(tool => tool.Name == "add_comment").JsonSchema.GetProperty("properties").GetProperty("comment");
+
+        CommentView added = Assert.Single((await _workspace.Server.Api<IStatusUpdateCommentService>(_mona.Browser).GetCommentsAsync([update], Ct))[update]);
+        Assert.Equal((commentId, "Huda Nasser[bot]"), (added.Id, added.Author.Name));
+        Assert.Equal(Enumerable.Repeat("Refused: InvalidCommentPlace.", 4), new[] { withLink, withFile, both, neither }.Select(TextOf));
+        Assert.False(place.TryGetProperty("required", out JsonElement required) && required.EnumerateArray().Any(name => name.GetString() is "taskId" or "statusUpdateId"));
+        Assert.All(new[] { "taskId", "statusUpdateId" }, name => Assert.Contains("Exactly one of taskId and statusUpdateId is required.", place.GetProperty("properties").GetProperty(name).GetProperty("description").GetString()));
+        Assert.Contains(await _workspace.Server.Api<IInboxService>(_mona.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.CommentedOnStatusUpdate);
+    }
+
+    [Fact]
+    public async Task An_agent_completes_a_project_only_after_a_Complete_update_and_reopens_it()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("set_project_completed", Args(new { projectId = _project, isCompleted = true }), cancellationToken: Ct);
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: ProjectCompletionNeedsCompleteUpdate.", TextOf(refused));
+
+        await agent.CallOkAsync("post_status_update", new { statusUpdate = new { projectId = _project, value = "Complete", title = "Shipped" } });
+        Assert.True((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).IsCompleted);
+        await agent.CallOkAsync("set_project_completed", new { projectId = _project, isCompleted = false });
+        Assert.False((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).IsCompleted);
+        await agent.CallOkAsync("set_project_completed", new { projectId = _project, isCompleted = true });
+
+        Assert.True((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).IsCompleted);
+        IReadOnlyList<ProjectActivityView> activity = await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct);
+        Assert.Equal([(ProjectActivityKind.Completed, true), (ProjectActivityKind.Reopened, true), (ProjectActivityKind.Completed, true)],
+            activity.Where(entry => entry.Kind is ProjectActivityKind.Completed or ProjectActivityKind.Reopened).Select(entry => (entry.Kind, entry.Actor.Name == "Mona Al-Saud[bot]")));
+    }
+
+    [Fact]
+    public async Task An_agent_reads_whether_a_project_is_archived_and_its_Shift_mode()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        AgentProject open = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        await _mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = _project, IsArchived = true }, Ct);
+        await _mona.Projects.SetShiftModeAsync(new ShiftModeForm { ProjectId = _project, ShiftMode = ShiftMode.MaintainBuffer }, Ct);
+
+        AgentProject archived = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        Assert.Equal((false, ShiftMode.ConsumeBuffer), (open.IsArchived, open.ShiftMode));
+        Assert.Equal((true, ShiftMode.MaintainBuffer), (archived.IsArchived, archived.ShiftMode));
+    }
+
+    [Fact]
+    public async Task An_agent_is_told_a_Backlog_never_completes()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Daily", _art);
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("set_project_completed", Args(new { projectId = backlog, isCompleted = true }), cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: StatusUpdateNeedsDeliveryProject.", TextOf(refused));
     }
 
     [Fact]

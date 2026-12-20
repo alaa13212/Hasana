@@ -1,0 +1,9 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<UserText Text="@string.Join(Localizer["ListSeparator"], Names)"/>
+
+@code {
+    /// <summary>The names of who decided, in the order shown.</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<string> Names { get; set; } = [];
+}

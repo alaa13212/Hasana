@@ -8,6 +8,12 @@ namespace Hasana.Application.Projects;
 /// <param name="RevisionId">The id to ask <see cref="IProjectOverviewService.GetDescriptionChangesAsync" /> by, for a description change.</param>
 public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At, ProjectActivityKind Kind, ProjectVisibility? FromVisibility, ProjectVisibility? ToVisibility, long? RevisionId = null, PersonSummary? FromOwner = null, PersonSummary? ToOwner = null)
 {
+    /// <summary>The Status cadence before a cadence change.</summary>
+    public StatusCadence? FromCadence { get; init; }
+
+    /// <summary>The Status cadence after a cadence change.</summary>
+    public StatusCadence? ToCadence { get; init; }
+
     /// <summary>The person whose role changed.</summary>
     public PersonSummary? RolePerson { get; init; }
 
@@ -17,13 +23,23 @@ public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At,
     /// <summary>The role's label after, the name of the Key resource added or restored, or the title of the Status update posted.</summary>
     public string? ToLabelOrName { get; init; }
 
+    /// <summary>The Shift mode before a Shift mode change.</summary>
+    public ShiftMode? FromShiftMode { get; init; }
+
+    /// <summary>The Shift mode after a Shift mode change.</summary>
+    public ShiftMode? ToShiftMode { get; init; }
+
     /// <summary>The view of an entry, whose people are loaded.</summary>
     public static ProjectActivityView From(ProjectActivity entry, long? revisionId) =>
         new(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, revisionId,
             entry.FromOwner is null ? null : PersonSummary.From(entry.FromOwner), entry.ToOwner is null ? null : PersonSummary.From(entry.ToOwner))
         {
             RolePerson = entry.RolePerson is null ? null : PersonSummary.From(entry.RolePerson),
+            FromCadence = entry.FromCadence,
+            ToCadence = entry.ToCadence,
             FromLabelOrName = entry.FromLabelOrName,
             ToLabelOrName = entry.ToLabelOrName,
+            FromShiftMode = entry.FromShiftMode,
+            ToShiftMode = entry.ToShiftMode,
         };
 }

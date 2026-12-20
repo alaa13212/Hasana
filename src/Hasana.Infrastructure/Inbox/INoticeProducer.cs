@@ -73,6 +73,12 @@ internal interface INoticeProducer
     /// <summary>Tells the people <paramref name="update" /> mentions that <paramref name="previous" />, its text before, did not, apart from the caller.</summary>
     Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken);
 
+    /// <summary>Tells the author of the Status update <paramref name="comment" /> is on, and those it mentions, of it, apart from the caller.</summary>
+    Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people and teams the why of <paramref name="decision" /> mentions that <paramref name="previous" /> did not; Followers of its linked tasks are not told.</summary>
+    Task ProduceRecordedDecisionMentionsAsync(RecordedDecision decision, string previous, CancellationToken cancellationToken);
+
     /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that it now waits on a blocking task that is still open.</summary>
     Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken);
 
@@ -105,6 +111,12 @@ internal interface INoticeProducer
 
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that <paramref name="task" /> passed the triage target.</summary>
     Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Reminds the Project owner, or with none those <see cref="ProduceStatusLateAsync" /> tells, that a Status update is due today.</summary>
+    Task ProduceStatusUpdateDueAsync(Project project, CancellationToken cancellationToken);
+
+    /// <summary>Tells the owning team's own lead and Dispatchers and, while it has no lead, the leads of the nearest team above with one, that the project is Status late.</summary>
+    Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken);
 
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Work review awaits routing.</summary>
     Task ProduceTeamReviewRequestedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);

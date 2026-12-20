@@ -27,6 +27,7 @@ internal sealed class StatusUpdateService(
     IRichText richText,
     IMarkdownText markdownText,
     IProjectActivityLog activity,
+    IProjectCompletion completion,
     INoticeProducer notices,
     IChangeActor actor,
     IWorkingCalendarService calendars,
@@ -41,7 +42,12 @@ internal sealed class StatusUpdateService(
             .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
             .ToListAsync(cancellationToken);
         StatusUpdateView? latest = newestFirst.Count > 0 ? await ViewAsync(newestFirst[0], canEdit, cancellationToken) : null;
-        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Skip(1).Select(StatusUpdateSummary.From).ToList());
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        StatusMark? latestMark = newestFirst.Count > 0 ? new StatusMark(newestFirst[0].PostedAt, newestFirst[0].Value) : null;
+        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Skip(1).Select(StatusUpdateSummary.From).ToList())
+        {
+            IsStatusLate = StatusSchedule.Of(project, calendar).OwingAfter(latestMark) is { IsLate: true },
+        };
     }
 
     public async Task<StatusUpdateView> GetStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
@@ -68,7 +74,8 @@ internal sealed class StatusUpdateService(
         StatusUpdate posted = null!;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            if (!await db.Projects.AnyAsync(project => project.Id == form.ProjectId && project.Kind == ProjectKind.Delivery, cancellationToken))
+            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            if (project.Kind != ProjectKind.Delivery)
                 throw new RefusedException(Refusal.StatusUpdateNeedsDeliveryProject);
 
             posted = new StatusUpdate
@@ -85,6 +92,11 @@ internal sealed class StatusUpdateService(
             };
             db.StatusUpdates.Add(posted);
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToLabelOrName = posted.Title });
+            if (posted.Value == StatusUpdateValue.Complete)
+                completion.Complete(project);
+            else
+                completion.Reopen(project);
+
             await notices.ProduceStatusUpdateMentionsAsync(posted, string.Empty, cancellationToken);
         }, cancellationToken);
         return posted.Id;
@@ -110,17 +122,61 @@ internal sealed class StatusUpdateService(
             update.CurrentProgress = currentProgress.Value;
             update.NextSteps = nextSteps.Value;
             update.IsEdited = true;
+            await ReopenUnlessLatestIsCompleteAsync(update.ProjectId, deletedId: null, cancellationToken);
             await notices.ProduceStatusUpdateMentionsAsync(update, previous, cancellationToken);
         }, cancellationToken);
     }
 
+    public async Task<StatusCadenceView> GetCadenceAsync(long projectId, CancellationToken cancellationToken)
+    {
+        Project project = await access.RequireReadAsync(projectId, cancellationToken);
+        return StatusCadenceView.From(project, await access.CanWorkAsync(project.TeamId, cancellationToken));
+    }
+
+    public async Task SetCadenceAsync(StatusCadenceForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            if (project.Kind != ProjectKind.Delivery)
+                throw new RefusedException(Refusal.StatusUpdateNeedsDeliveryProject);
+
+            if (project.StatusCadence == form.Cadence)
+                return;
+
+            StatusOwing? owing = StatusSchedule.Of(project, calendar).OwingAfter(await ReadLatestMarkAsync(form.ProjectId, cancellationToken));
+            project.StatusLateCarriedFor = form.Cadence != StatusCadence.Off && owing is { IsLate: true, DueDate: var dueDate } ? dueDate : null;
+            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusCadenceChanged) { FromCadence = project.StatusCadence, ToCadence = form.Cadence });
+            project.StatusCadence = form.Cadence;
+            project.StatusCadenceSetAt = clock.GetUtcNow();
+        }, cancellationToken);
+    }
+
     public Task DeleteAsync(long statusUpdateId, CancellationToken cancellationToken) =>
-        ChangeAsync(statusUpdateId, update =>
+        ChangeAsync(statusUpdateId, async update =>
         {
             activity.Record(update.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdateDeleted) { FromLabelOrName = update.Title });
             db.StatusUpdates.Remove(update);
-            return Task.CompletedTask;
+            await ReopenUnlessLatestIsCompleteAsync(update.ProjectId, update.Id, cancellationToken);
         }, cancellationToken);
+
+    /// <summary>
+    ///     Reopens a completed project whose latest Status update, once an edit or a deletion is in, is no longer a Complete one: the update that completed it was
+    ///     edited to another status or deleted. The edited update is the tracked entity the query hands back, so its new value counts.
+    /// </summary>
+    private async Task ReopenUnlessLatestIsCompleteAsync(long projectId, long? deletedId, CancellationToken cancellationToken)
+    {
+        Project project = await db.Projects.SingleAsync(item => item.Id == projectId, cancellationToken);
+        if (!project.IsCompleted)
+            return;
+
+        StatusUpdate? latest = await db.StatusUpdates.Where(item => item.ProjectId == projectId && item.Id != deletedId)
+            .OrderByDescending(item => item.PostedAt).ThenByDescending(item => item.Id).FirstOrDefaultAsync(cancellationToken);
+        if (latest?.Value != StatusUpdateValue.Complete)
+            completion.Reopen(project);
+    }
 
     private async Task<StatusUpdateView> ViewAsync(StatusUpdate update, bool canEdit, CancellationToken cancellationToken)
     {
@@ -157,4 +213,10 @@ internal sealed class StatusUpdateService(
         int lateCount = await counted.CountAsync(task => late.Contains(task.Id), cancellationToken);
         return new ProgressSnapshot(total, completed, MilestoneCount: 0, ReachedMilestoneCount: 0, lateCount);
     }
+    /// <summary>When the newest Status update of the project with <paramref name="projectId" /> was posted and what it said; null for none.</summary>
+    private Task<StatusMark?> ReadLatestMarkAsync(long projectId, CancellationToken cancellationToken) =>
+        db.StatusUpdates.AsNoTracking().Where(update => update.ProjectId == projectId)
+            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+            .Select(update => (StatusMark?)new StatusMark(update.PostedAt, update.Value))
+            .FirstOrDefaultAsync(cancellationToken);
 }

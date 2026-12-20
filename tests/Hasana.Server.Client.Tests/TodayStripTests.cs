@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.MyWork;
+using Hasana.Application.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,8 @@ public sealed class TodayStripTests : LocalisedContextBase
         Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(
             [new TodayTask(11, "Rig the cape", TODAY.AddDays(-1), true)],
             [new TodayAnswer(12, "Pick a palette", OwedKind.Decision, TODAY, false)],
-            [new TodayIntakeItem(13, "A new prop", 4, "Props")]));
+            [new TodayIntakeItem(13, "A new prop", 4, "Props")],
+            []));
 
         IRenderedComponent<Home> home = Render<Home>();
 
@@ -50,5 +52,25 @@ public sealed class TodayStripTests : LocalisedContextBase
         IRenderedComponent<Home> home = Render<Home>();
 
         Assert.Equal(message, home.Find("#today p.text-muted").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Status update, due today", "Status update, late")]
+    [InlineData("ar", "تحديث الحالة، مستحق اليوم", "تحديث الحالة، متأخر")]
+    public void A_Status_update_owed_today_or_late_opens_the_composer(string code, string due, string late)
+    {
+        UseLanguage(code);
+        Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], [],
+            [new TodayStatusUpdate(21, "Spring release", TODAY.AddDays(-7), IsLate: true), new TodayStatusUpdate(22, "Flyers", TODAY, IsLate: false)]));
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Equal(["today-status-21", "today-status-22"], home.FindAll("#today-list > li").Select(item => item.Id));
+        Assert.Contains(late, home.Find("#today-status-21").TextContent);
+        Assert.NotEmpty(home.FindAll("#today-status-21 .badge-error"));
+        Assert.Contains(due, home.Find("#today-status-22").TextContent);
+        Assert.Empty(home.FindAll("#today-status-22 .badge-error"));
+        Assert.Equal(ProjectLink.NewStatusUpdatePathOf(22), home.Find("#today-status-22 a").GetAttribute("href"));
+        AssertFitsAPhone(home);
     }
 }

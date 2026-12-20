@@ -1,5 +1,4 @@
 using Hasana.Application.Activity;
-using Hasana.Application.Inbox;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
@@ -7,9 +6,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
-using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -58,12 +55,12 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal((DUE, LATER, START, START), (moved.Due.From!.Value, moved.Due.To!.Value, moved.Start.From!.Value, moved.Start.To!.Value));
         Assert.Equal(_workspace.Server.Clock.GetUtcNow().AddMinutes(5), moved.UndoExpiresAt);
-        Assert.Equal(1, (await DetailAsync()).ManualPushCount);
+        Assert.Equal(1, (await DetailAsync()).PushCount);
 
         await _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct);
 
         TaskDetail detail = await DetailAsync();
-        Assert.Equal((DUE, DUE, START, 0), (detail.DueDate!.Value, detail.OriginalDueDate!.Value, detail.StartDate!.Value, detail.ManualPushCount));
+        Assert.Equal((DUE, DUE, START, 0), (detail.DueDate!.Value, detail.OriginalDueDate!.Value, detail.StartDate!.Value, detail.PushCount));
         Assert.Equal(entries, (await ActivityAsync()).Count);
         await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoExpired, () => _omar.Dates.UndoDateChangeAsync(moved.UndoToken.Value, Ct));
     }
@@ -100,12 +97,12 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Held_notices_go_out_once_when_the_message_closes()
     {
         DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
-        Assert.Equal(0, await ToldAsync(NoticeKind.DueDateChanged));
+        Assert.Equal(0, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
 
         await Task.WhenAll(_omar.Dates.CloseDateChangeAsync(moved.UndoToken!.Value, Ct), _omar.Dates.CloseDateChangeAsync(moved.UndoToken.Value, Ct));
-        await ExpireAsync();
+        await _workspace.ExpireDateChangesAsync();
 
-        Assert.Equal(1, await ToldAsync(NoticeKind.DueDateChanged));
+        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
     }
 
     [Fact]
@@ -114,9 +111,9 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
         DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
 
         await _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct);
-        await ExpireAsync();
+        await _workspace.ExpireDateChangesAsync();
 
-        Assert.Equal(0, await ToldAsync(NoticeKind.DueDateChanged) + await ToldAsync(NoticeKind.DueDateChangeUndone));
+        Assert.Equal(0, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged) + await _workspace.ToldAsync(_mona, NoticeKind.DueDateChangeUndone));
     }
 
     [Fact]
@@ -124,12 +121,12 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     {
         DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
 
-        await ExpireAsync();
+        await _workspace.ExpireDateChangesAsync();
 
-        Assert.Equal(1, await ToldAsync(NoticeKind.DueDateChanged));
+        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
         await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoExpired, () => _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct));
         await _omar.Dates.CloseDateChangeAsync(moved.UndoToken!.Value, Ct);
-        Assert.Equal(1, await ToldAsync(NoticeKind.DueDateChanged));
+        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
     }
 
     [Fact]
@@ -161,12 +158,12 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
         DateChangeResult moved = await agent.ReadAsync<DateChangeResult>("change_dates", new { dates = new { taskId = _task, due = new { date = "2026-12-25" } } });
 
         Assert.Equal(LATER, moved.Due.To);
-        Assert.Equal(1, await ToldAsync(NoticeKind.DueDateChanged));
+        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
 
         await agent.CallOkAsync("undo_date_change", new { undoToken = moved.UndoToken });
 
         Assert.Equal(DUE, (await DetailAsync()).DueDate);
-        Assert.Equal(1, await ToldAsync(NoticeKind.DueDateChangeUndone));
+        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChangeUndone));
     }
 
     [Fact]
@@ -188,20 +185,4 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     private Task<TaskDetail> DetailAsync() => _omar.Tasks.GetTaskAsync(_task, Ct);
 
     private Task<IReadOnlyList<ActivityView>> ActivityAsync() => _workspace.Server.Api<ITaskActivityService>(_omar.Browser).GetActivityAsync(_task, Ct);
-
-    private async Task<int> ToldAsync(NoticeKind kind) =>
-        (await _workspace.Server.Api<IInboxService>(_mona.Browser).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct)).Count(item => item.Kind == kind);
-
-    /// <summary>Moves the clock past the Undo token's lifetime and waits for the queued end of it to run.</summary>
-    private async Task ExpireAsync()
-    {
-        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(5));
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        for (int tries = 0; await db.DateChanges.AnyAsync(Ct); tries++)
-        {
-            Assert.True(tries < 400, "The expiry job did not run: " + string.Join("; ", await db.Jobs.Select(job => job.Type + " " + job.Attempts + " " + job.LastError).ToListAsync(Ct)));
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-    }
 }

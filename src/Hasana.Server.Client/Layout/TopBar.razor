@@ -15,28 +15,31 @@
     <div class="flex min-w-0 flex-1 justify-center px-2">
         <SearchBox/>
     </div>
-    <details @key="_menuKey" class="dropdown dropdown-end flex-none">
-        <summary class="btn btn-circle btn-ghost" aria-label="@Localizer["Settings"]">
+    <Dropdown ButtonId="account-menu" ContentId="account-menu-content" Title="@Localizer["Settings"]" AriaLabel="@Localizer["Settings"]" ButtonClass="btn-circle btn-ghost"
+              ContentClass="mt-1 w-56 p-2 shadow-lg" @bind-IsOpen="_isMenuOpen">
+        <ButtonContent>
             <PersonAvatar PersonId="Person.Id" Name="@Person.Name"/>
-        </summary>
-        <ul class="menu dropdown-content z-10 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
-            <li class="menu-title">
-                <UserText Text="@Person.Name"/>
-            </li>
-            <li>
-                <a id="account-authenticator-code" href="@AuthenticatorCodePage.ROUTE">@Localizer["AuthenticatorCode"]</a>
-            </li>
-            <li>
-                <a id="account-connected-agents" href="@ConnectedAgentsPage.ROUTE">@Localizer["ConnectedAgents"]</a>
-            </li>
-            <li>
-                <button type="button" commandfor="@LanguageDialog.ID" command="show-modal">@Localizer["Language"]</button>
-            </li>
-            <li>
-                <button id="sign-out" type="button" @onclick="SignOutAsync">@Localizer["SignOut"]</button>
-            </li>
-        </ul>
-    </details>
+        </ButtonContent>
+        <ChildContent>
+            <ul class="menu w-full p-0">
+                <li class="menu-title">
+                    <UserText Text="@Person.Name"/>
+                </li>
+                <li>
+                    <a id="account-authenticator-code" href="@AuthenticatorCodePage.ROUTE">@Localizer["AuthenticatorCode"]</a>
+                </li>
+                <li>
+                    <a id="account-connected-agents" href="@ConnectedAgentsPage.ROUTE">@Localizer["ConnectedAgents"]</a>
+                </li>
+                <li>
+                    <button type="button" commandfor="@LanguageDialog.ID" command="show-modal">@Localizer["Language"]</button>
+                </li>
+                <li>
+                    <button id="sign-out" type="button" @onclick="SignOutAsync">@Localizer["SignOut"]</button>
+                </li>
+            </ul>
+        </ChildContent>
+    </Dropdown>
 </nav>
 
 @code {
@@ -44,16 +47,16 @@
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
 
-    private int _menuKey;
+    private bool _isMenuOpen;
 
     protected override void OnInitialized() => Navigation.LocationChanged += CloseMenu;
 
     public void Dispose() => Navigation.LocationChanged -= CloseMenu;
 
-    /// <summary>Closes the account menu once a place in it is opened, by drawing it afresh.</summary>
+    /// <summary>Closes the account menu once a place in it is opened.</summary>
     private void CloseMenu(object? sender, LocationChangedEventArgs args)
     {
-        _menuKey++;
+        _isMenuOpen = false;
         StateHasChanged();
     }
 

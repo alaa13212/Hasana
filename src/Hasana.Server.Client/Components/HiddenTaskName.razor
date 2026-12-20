@@ -1,0 +1,14 @@
+@using Hasana.Application.Decisions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="@Class">@Localizer[Task.IsDeleted ? "DeletedTask" : "PrivateTask"]</span>
+
+@code {
+    /// <summary>A linked task the reader sees no name of: one deleted, or one they may not read.</summary>
+    [Parameter, EditorRequired]
+    public RecordedDecisionTaskView Task { get; set; } = null!;
+
+    /// <summary>The classes of the label.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

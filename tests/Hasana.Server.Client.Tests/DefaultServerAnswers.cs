@@ -319,13 +319,22 @@ internal static class DefaultServerAnswers
         server.Answer<ITeamService>(service => service.ChangePoliciesAsync(default!, default));
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
+        server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
-        server.Answer<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), new ProjectDecisions([], [], false));
+        server.Answer<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), new ProjectDecisions([], [], [], false, 0, false, false));
+        server.Answer<IRecordedDecisionService, IReadOnlyList<RecordedDecisionSummary>>(service => service.GetForTaskAsync(0, default), Array.Empty<RecordedDecisionSummary>());
         server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), LAUNCH_OVERVIEW);
         server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ProjectActivityView>());
         server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
         server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), NO_STATUS_UPDATES);
+        server.Answer<IStatusUpdateCommentService, IReadOnlyDictionary<long, IReadOnlyList<CommentView>>>(service => service.GetCommentsAsync(default!, default), new Dictionary<long, IReadOnlyList<CommentView>>());
+        server.Answer<IStatusUpdateCommentService, string>(service => service.PreviewCommentAsync(default!, default), "<p>Preview</p>");
+        server.Answer<IStatusUpdateCommentService, long>(service => service.AddCommentAsync(default!, default), 201L);
+        server.Answer<IStatusUpdateCommentService>(service => service.DeleteCommentAsync(0, default));
+        server.Answer<IStatusUpdateCommentService>(service => service.RestoreCommentAsync(0, default));
+        server.Answer<IStatusUpdateService, StatusCadenceView>(service => service.GetCadenceAsync(0, default), new StatusCadenceView(StatusCadence.EveryTwoWeeks, IsDelivery: true, CanEdit: true));
+        server.Answer<IStatusUpdateService>(service => service.SetCadenceAsync(default!, default));
         server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), Array.Empty<PersonSummary>());
         server.Answer<IProjectService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), Array.Empty<PersonSummary>());
@@ -343,6 +352,9 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetVisibilityAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetArchivedAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetCompletedAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetShiftModeAsync(default!, default));
         server.Answer<IProjectService>(service => service.PinProjectAsync(0, default));
         server.Answer<IProjectService>(service => service.UnpinProjectAsync(0, default));
     }
@@ -368,7 +380,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISavedSearchService>(service => service.MoveSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.DeleteSavedSearchAsync(default, default));
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
-        server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], []));
+        server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
         server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
         server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));
@@ -397,7 +409,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskHomeService>(service => service.AddHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.RemoveHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.MoveTaskAsync(default!, default));
-        server.Answer<IDependencyService>(service => service.SetDependencyAsync(default!, default));
+        server.Answer<IDependencyService, DateChangeResult>(service => service.SetDependencyAsync(default!, default), new DateChangeResult());
         server.Answer<IDependencyService>(service => service.RemoveDependencyAsync(default!, default));
 
         server.Answer<ISubtaskSectionService, long>(service => service.AddSectionAsync(default!, default), 501L);

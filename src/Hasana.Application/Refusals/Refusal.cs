@@ -152,6 +152,12 @@ public enum Refusal
     /// <summary>The project visibility is not Public or Private.</summary>
     UnknownProjectVisibility,
 
+    /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
+    UnknownStatusCadence,
+
+    /// <summary>The Shift mode is not None, Maintain buffer or Consume buffer.</summary>
+    UnknownShiftMode,
+
     /// <summary>No project has this id.</summary>
     UnknownProject,
 
@@ -921,6 +927,9 @@ public enum Refusal
     /// <summary>The Status update changed since the caller last saw it.</summary>
     StatusUpdateChanged,
 
+    /// <summary>A comment names one task or one Status update, and one on a Status update brings no files or links.</summary>
+    InvalidCommentPlace,
+
     /// <summary>No Date change can still be undone under this token.</summary>
     DateUndoExpired,
 
@@ -935,4 +944,32 @@ public enum Refusal
 
     /// <summary>A Workload was asked for no weeks, too many weeks or a date out of range.</summary>
     InvalidWorkloadRange,
+
+    /// <summary>A project completes only while its latest Status update is a Complete one.</summary>
+    ProjectCompletionNeedsCompleteUpdate,
+
+    /// <summary>A Recorded decision needs what was decided.</summary>
+    MissingRecordedDecisionWhat,
+
+    /// <summary>What a Recorded decision decided is longer than a line holds or holds a line break.</summary>
+    InvalidRecordedDecisionWhat,
+
+    RecordedDecisionWhyTooLong,
+
+    /// <summary>A Recorded decision needs the date it was decided.</summary>
+    MissingDecidedOn,
+
+    /// <summary>A Recorded decision cannot be dated after today.</summary>
+    DecidedOnInFuture,
+
+    /// <summary>A Recorded decision names more people who decided, or links more tasks, than it holds.</summary>
+    TooManyRecordedDecisionLinks,
+
+    UnknownRecordedDecision,
+
+    /// <summary>The Recorded decision changed since the caller last saw it.</summary>
+    RecordedDecisionChanged,
+
+    /// <summary>A date change or dependency would shift more tasks, or follow more dependencies in a row, than a shift reaches.</summary>
+    TooManyDependentsToShift,
 }

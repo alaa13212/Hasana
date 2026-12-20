@@ -97,7 +97,8 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? PersonSummary.From(targets[entry.TargetId.Value]) : null,
             entry.Reason,
             revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null,
-            entry.IsByGitHub)).ToList();
+            entry.IsByGitHub,
+            entry.Kind.Target() == ActivityTarget.ReasonTask && entry.Reason is not null ? entry.TargetId : null)).ToList();
     }
 
     /// <summary>Filters and redacts activity entries according to each kind's declared target.</summary>
@@ -109,7 +110,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         HashSet<long> shownTags = byTarget[ActivityTarget.Tag].Any()
             ? await ShownTagIdsAsync(batch.TaskId, batch.Scope, cancellationToken)
             : [];
-        HashSet<long> readableTasks = await ReadableTaskIdsAsync(byTarget[ActivityTarget.RelatedTask], batch.Scope, cancellationToken);
+        HashSet<long> readableTasks = await ReadableTaskIdsAsync(byTarget[ActivityTarget.RelatedTask].Concat(byTarget[ActivityTarget.ReasonTask]), batch.Scope, cancellationToken);
 
         List<TaskActivity> visible = new(batch.Entries.Count);
         foreach (TaskActivity entry in batch.Entries)
@@ -136,6 +137,11 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
                 case ActivityTarget.RelatedTask:
                     if (!readableTasks.Contains(entry.TargetId!.Value))
                         entry.To = null;
+                    visible.Add(entry);
+                    break;
+                case ActivityTarget.ReasonTask:
+                    if (!readableTasks.Contains(entry.TargetId!.Value))
+                        entry.Reason = null;
                     visible.Add(entry);
                     break;
                 default:

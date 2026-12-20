@@ -15,7 +15,7 @@ internal static class AsanaImportQueryExtensions
             throw new RefusedException(Refusal.ImportClosed);
     }
 
-    /// <summary>The Asana projects a finished bulk import or later import brought into Hasana, by their ids.</summary>
+    /// <summary>The Asana projects a kept bulk import or later import brought into Hasana, by their ids.</summary>
     public static IQueryable<long> ImportedProjectIds(this HasanaDbContext db) =>
-        db.ImportLoadProjects.Where(project => project.IsDone && project.Load.State == ImportLoadState.Finished && project.Load.Kind != ImportLoadKind.Trial).Select(project => project.ProjectId);
+        db.ImportLoadProjects.Where(project => project.IsDone && project.Load.IsKept && project.Load.Kind != ImportLoadKind.Trial).Select(project => project.ProjectId);
 }

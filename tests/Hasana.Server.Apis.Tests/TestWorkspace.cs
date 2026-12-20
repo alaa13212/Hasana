@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Application.Decisions;
+using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -7,6 +8,7 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Projects;
@@ -88,6 +90,20 @@ internal sealed class TestWorkspace : IAsyncDisposable
     public static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
         Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
 
+    /// <summary>What <paramref name="call" /> was refused for; null when it was accepted.</summary>
+    public static async Task<Refusal?> OutcomeAsync(Func<Task> call)
+    {
+        try
+        {
+            await call();
+            return null;
+        }
+        catch (RefusedException refused)
+        {
+            return refused.Reason;
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         foreach (HasanaServer other in _others)
@@ -133,6 +149,37 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     /// <summary>Direct access to this workspace's database.</summary>
     public HasanaDbContext OpenDatabase() => Server.OpenDatabase();
+
+    /// <summary>Waits until that many calls wait for a lock in this workspace's database, which must be its own.</summary>
+    public async Task WaitForBlockedAsync(int count)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(Ct) < count)
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
+    }
+
+    /// <summary>How many items of <paramref name="kind" /> <paramref name="member" /> has across every Inbox queue.</summary>
+    public async Task<int> ToldAsync(Member member, NoticeKind kind)
+    {
+        int count = 0;
+        foreach (InboxQueue queue in Enum.GetValues<InboxQueue>())
+            count += (await Server.Api<IInboxService>(member.Browser).GetItemsAsync(queue, Ct)).Count(item => item.Kind == kind);
+
+        return count;
+    }
+
+    /// <summary>Moves the clock past the Undo tokens' lifetime and waits for the queued ends of every Date change to run.</summary>
+    public async Task ExpireDateChangesAsync()
+    {
+        Server.Clock.Advance(TimeSpan.FromMinutes(5));
+        await using HasanaDbContext db = OpenDatabase();
+        for (int tries = 0; await db.DateChanges.AnyAsync(Ct); tries++)
+        {
+            Assert.True(tries < 400, "The expiry job did not run: " + string.Join("; ", await db.Jobs.Select(job => job.Type + " " + job.Attempts + " " + job.LastError).ToListAsync(Ct)));
+            Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+    }
 
     /// <summary>Gives a task a status straight in the database, as a review, a decision or a closing action would.</summary>
     public async Task SetStatusDirectlyAsync(long taskId, WorkStatus status)

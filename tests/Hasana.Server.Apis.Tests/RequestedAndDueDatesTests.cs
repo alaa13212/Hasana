@@ -85,7 +85,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         TaskDetail matchingDetail = await _mona.Tasks.GetTaskAsync(matching, Ct);
         Assert.Equal(REQUESTED, matchingDetail.DueDate);
         Assert.Equal(REQUESTED, matchingDetail.OriginalDueDate);
-        Assert.Equal(0, matchingDetail.ManualPushCount);
+        Assert.Equal(0, matchingDetail.PushCount);
         Assert.DoesNotContain(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct), item => item.Kind == NoticeKind.DueDateChanged);
 
         long differing = await _mona.QuickAddAsync(_project, "Differing date");
@@ -96,7 +96,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         TaskDetail differingDetail = await _mona.Tasks.GetTaskAsync(differing, Ct);
         Assert.Equal(LATER, differingDetail.DueDate);
         Assert.Equal(LATER, differingDetail.OriginalDueDate);
-        Assert.Equal(0, differingDetail.ManualPushCount);
+        Assert.Equal(0, differingDetail.PushCount);
         Assert.Contains(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct),
             item => item.Kind == NoticeKind.DueDateChanged && item.TaskId == differing);
     }
@@ -118,7 +118,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         TaskDetail detail = await zayd.Tasks.GetTaskAsync(task, Ct);
         Assert.Equal(LATER, detail.DueDate);
         Assert.Equal(EARLIER, detail.OriginalDueDate);
-        Assert.Equal(0, detail.ManualPushCount);
+        Assert.Equal(0, detail.PushCount);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         TaskDetail detail = await _omar.Tasks.GetTaskAsync(task, Ct);
         Assert.Null(detail.DueDate);
         Assert.Equal(REQUESTED, detail.OriginalDueDate);
-        Assert.Equal(2, detail.ManualPushCount);
+        Assert.Equal(2, detail.PushCount);
 
         IReadOnlyList<ActivityView> feed = await _workspace.Server.Api<ITaskActivityService>(_workspace.Admin.Browser).GetActivityAsync(task, Ct);
         Assert.Contains(feed, entry => entry.Kind == ActivityKind.DueDateChanged && entry.Reason == "Waiting on client: Need final copy");
@@ -222,7 +222,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         ProjectDetail sortedByPushes = await _mona.Projects.GetProjectAsync(new ProjectQuery
         {
             ProjectId = _project,
-            Sort = TaskSort.ManualPushCount,
+            Sort = TaskSort.PushCount,
         }, Ct);
         Assert.Equal([second, first, third], sortedByPushes.Sections[0].Tasks.Select(row => row.Id).ToArray());
     }

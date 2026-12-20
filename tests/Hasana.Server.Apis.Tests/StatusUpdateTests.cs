@@ -145,7 +145,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
             StatusUpdateEditForm left = await RetitleAsync(update, "Left");
             StatusUpdateEditForm right = await RetitleAsync(update, "Right");
 
-            Refusal?[] outcomes = await Task.WhenAll(OutcomeAsync(() => Updates(_mona).EditAsync(left, Ct)), OutcomeAsync(() => Updates(_lina).EditAsync(right, Ct)));
+            Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => Updates(_mona).EditAsync(left, Ct)), TestWorkspace.OutcomeAsync(() => Updates(_lina).EditAsync(right, Ct)));
 
             Assert.Equal([null, Refusal.StatusUpdateChanged], outcomes.Order());
         }
@@ -252,19 +252,6 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         }
         catch (RefusedException refused) when (refused.Reason == Refusal.UnknownStatusUpdate)
         {
-        }
-    }
-
-    private static async Task<Refusal?> OutcomeAsync(Func<Task> change)
-    {
-        try
-        {
-            await change();
-            return null;
-        }
-        catch (RefusedException refused)
-        {
-            return refused.Reason;
         }
     }
 

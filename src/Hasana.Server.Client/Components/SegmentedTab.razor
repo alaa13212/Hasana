@@ -1,0 +1,36 @@
+@if (Href is not null)
+{
+    <a id="@Id" class="@ClassOf()" aria-current="@(IsActive ? "page" : null)" href="@Href">@ChildContent</a>
+}
+else
+{
+    <button id="@Id" type="button" class="@ClassOf()" aria-pressed="@(IsActive ? "true" : "false")" @onclick="OnClick">@ChildContent</button>
+}
+
+@code {
+    /// <summary>The tab's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>Whether this tab is the one shown.</summary>
+    [Parameter]
+    public bool IsActive { get; set; }
+
+    /// <summary>Where the tab leads; null for a tab that runs <see cref="OnClick" /> instead.</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>What a tab without <see cref="Href" /> does when chosen.</summary>
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+
+    /// <summary>The tab's words.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The group the tab sits in.</summary>
+    [CascadingParameter]
+    public SegmentedTabs? Group { get; set; }
+
+    private string ClassOf() => $"btn {(Group?.IsCompact == true ? "btn-xs" : "btn-sm")} join-item {(IsActive ? "btn-active" : "btn-ghost")}";
+}

@@ -615,6 +615,9 @@
   <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
     <value>اختر عامًا لمساحة العمل أو خاصًا.</value>
   </data>
+  <data name="RefusalUnknownStatusCadence" xml:space="preserve">
+    <value>اختر أسبوعيًا أو كل أسبوعين أو شهريًا أو متوقفًا.</value>
+  </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>كل المهام</value>
   </data>
@@ -1152,6 +1155,9 @@
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
     <value>لا يحذف التعليق إلا كاتبه، ولا يستعيده إلا كاتبه أو مدير مساحة العمل.</value>
   </data>
+  <data name="StatusUpdateCommentsHeading" xml:space="preserve">
+    <value>التعليقات</value>
+  </data>
   <data name="NoComments" xml:space="preserve">
     <value>لا توجد تعليقات بعد.</value>
   </data>
@@ -1280,6 +1286,9 @@
   </data>
   <data name="PrivatePerson" xml:space="preserve">
     <value>شخص خاص</value>
+  </data>
+  <data name="DeletedTask" xml:space="preserve">
+    <value>مهمة محذوفة</value>
   </data>
   <data name="PrivateTask" xml:space="preserve">
     <value>مهمة خاصة</value>
@@ -2487,8 +2496,8 @@
   <data name="OriginalDueDate" xml:space="preserve">
     <value>تاريخ الاستحقاق الأصلي</value>
   </data>
-  <data name="ManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="PushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="PushedCount" xml:space="preserve">
     <value>تأجيل {0}</value>
@@ -2526,8 +2535,8 @@
   <data name="TaskSortOriginalDueDate" xml:space="preserve">
     <value>تاريخ الاستحقاق الأصلي</value>
   </data>
-  <data name="TaskSortManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="TaskSortPushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="SortDescending" xml:space="preserve">
     <value>عكس الترتيب</value>
@@ -2831,6 +2840,9 @@
   </data>
   <data name="DeletedKindComment" xml:space="preserve">
     <value>تعليق</value>
+  </data>
+  <data name="DeletedKindStatusUpdateComment" xml:space="preserve">
+    <value>تعليق على تحديث حالة</value>
   </data>
   <data name="NoCommentWords" xml:space="preserve">
     <value>تعليق بملفات فقط</value>
@@ -3897,8 +3909,8 @@
   <data name="FilterFieldCompletedOn" xml:space="preserve">
     <value>تاريخ الإكمال</value>
   </data>
-  <data name="FilterFieldManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="FilterFieldPushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="FilterFieldCustomField" xml:space="preserve">
     <value>حقل مخصص</value>
@@ -4331,6 +4343,18 @@
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
     <value>المضاف: {0}، و{1}، و{2}، و{3}</value>
+  </data>
+  <data name="AsanaImportLinksFailed" xml:space="preserve">
+    <value>بقيت المهام، لكن تعذّرت كتابة الروابط بينها إشاراتٍ، فما زالت هذه المهام تحمل روابط Asana:</value>
+  </data>
+  <data name="AsanaImportUnmadeLinks" xml:space="preserve">
+    <value>روابط لم تُنشأ</value>
+  </data>
+  <data name="AsanaImportLinksTo" xml:space="preserve">
+    <value>تشير إلى</value>
+  </data>
+  <data name="AsanaImportUnmadeMore" xml:space="preserve">
+    <value>لم تُنشأ روابط أخرى أيضًا. لا تعرض هذه القائمة أكثر من {0}، ولا تعرض إلا الروابط بين مهام يمكنك فتحها.</value>
   </data>
   <data name="AsanaImportAddedProjectsZero" xml:space="preserve">
     <value>لا مشاريع</value>
@@ -4953,8 +4977,8 @@
   <data name="WeeklyCapacityHint" xml:space="preserve">
     <value>أقصى ما ينبغي أن يحمله كل عضو في أسبوع واحد. يستطيع مدير مساحة العمل أو القائد تحديد مقدار مختلف لعضو بعينه.</value>
   </data>
-  <data name="TasksAWeek" xml:space="preserve">
-    <value>المهام في الأسبوع</value>
+  <data name="TaskCount" xml:space="preserve">
+    <value>عدد المهام</value>
   </data>
   <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
     <value>الافتراضي {0}</value>
@@ -5055,6 +5079,9 @@
   <data name="RefusalStatusUpdateChanged" xml:space="preserve">
     <value>غيّر شخص آخر تحديث الحالة هذا. ألغِ لتقرأ ما كتبه، أو احفظ من جديد ليحلّ ما كتبته محلّه.</value>
   </data>
+  <data name="RefusalInvalidCommentPlace" xml:space="preserve">
+    <value>علّق على مهمة واحدة أو على تحديث حالة واحد. التعليق على تحديث الحالة لا يحمل ملفات ولا روابط.</value>
+  </data>
   <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
     <value>لم يعد تحديث الحالة هذا موجودًا.</value>
   </data>
@@ -5087,6 +5114,36 @@
   </data>
   <data name="PostStatusUpdate" xml:space="preserve">
     <value>نشر التحديث</value>
+  </data>
+  <data name="StatusCadence" xml:space="preserve">
+    <value>وتيرة تحديث الحالة</value>
+  </data>
+  <data name="StatusCadenceOff" xml:space="preserve">
+    <value>متوقفة</value>
+  </data>
+  <data name="StatusCadenceWeekly" xml:space="preserve">
+    <value>أسبوعيًا</value>
+  </data>
+  <data name="StatusCadenceEveryTwoWeeks" xml:space="preserve">
+    <value>كل أسبوعين</value>
+  </data>
+  <data name="StatusCadenceMonthly" xml:space="preserve">
+    <value>شهريًا</value>
+  </data>
+  <data name="StatusCadenceHint" xml:space="preserve">
+    <value>يُستحق تحديث في آخر يوم عمل من كل فترة، بدءًا من الفترة التالية.</value>
+  </data>
+  <data name="StatusLate" xml:space="preserve">
+    <value>تحديث الحالة متأخر</value>
+  </data>
+  <data name="TodayStatusUpdateDue" xml:space="preserve">
+    <value>تحديث الحالة، مستحق اليوم</value>
+  </data>
+  <data name="TodayStatusUpdateLate" xml:space="preserve">
+    <value>تحديث الحالة، متأخر</value>
+  </data>
+  <data name="ProjectActivityStatusCadenceChanged" xml:space="preserve">
+    <value>غيّر وتيرة تحديث الحالة من {0} إلى {1}</value>
   </data>
   <data name="NoStatusUpdates" xml:space="preserve">
     <value>لا توجد تحديثات حالة بعد.</value>
@@ -5298,13 +5355,280 @@
   <data name="WorkloadOver" xml:space="preserve">
     <value>تجاوز السعة</value>
   </data>
-  <data name="WorkloadCell" xml:space="preserve">
-    <value>المهام: {0} من {1}. عمل هذا العرض: {2}. عمل آخر: {3}. مهام خاصة: {4}.</value>
+  <data name="WorkloadNoTasks" xml:space="preserve">
+    <value>لا مهام في هذه الأسابيع</value>
+  </data>
+  <data name="WorkloadShowTasks" xml:space="preserve">
+    <value>إظهار المهام أو إخفاؤها</value>
   </data>
   <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
     <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح عبء عمله.</value>
   </data>
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>لا يمكن عرض هذه الأسابيع.</value>
+  </data>
+  <data name="ProjectActivityCompleted" xml:space="preserve">
+    <value>أكمل المشروع</value>
+  </data>
+  <data name="ProjectActivityReopened" xml:space="preserve">
+    <value>أعاد فتح المشروع</value>
+  </data>
+  <data name="ProjectActivityArchived" xml:space="preserve">
+    <value>أرشف المشروع</value>
+  </data>
+  <data name="ProjectActivityUnarchived" xml:space="preserve">
+    <value>ألغى أرشفة المشروع</value>
+  </data>
+  <data name="RefusalProjectCompletionNeedsCompleteUpdate" xml:space="preserve">
+    <value>يكتمل المشروع بتحديث حالة «مكتمل». انشر تحديثًا كهذا لإكماله.</value>
+  </data>
+  <data name="CompleteProject" xml:space="preserve">
+    <value>إكمال المشروع</value>
+  </data>
+  <data name="ReopenProject" xml:space="preserve">
+    <value>إعادة فتح المشروع</value>
+  </data>
+  <data name="ArchiveProject" xml:space="preserve">
+    <value>أرشفة المشروع</value>
+  </data>
+  <data name="UnarchiveProject" xml:space="preserve">
+    <value>إلغاء الأرشفة</value>
+  </data>
+  <data name="ProjectArchivedBanner" xml:space="preserve">
+    <value>هذا المشروع مؤرشف. لا يظهر في الشريط الجانبي ولا في قائمة المشاريع، ويُفتح ويُعدَّل كما كان.</value>
+  </data>
+  <data name="ProjectCompleted" xml:space="preserve">
+    <value>مكتمل</value>
+  </data>
+  <data name="ActiveProjects" xml:space="preserve">
+    <value>النشطة</value>
+  </data>
+  <data name="ArchivedProjects" xml:space="preserve">
+    <value>المؤرشفة</value>
+  </data>
+  <data name="NoArchivedProjects" xml:space="preserve">
+    <value>لا توجد مشاريع مؤرشفة.</value>
+  </data>
+  <data name="WorkloadMeasure" xml:space="preserve">
+    <value>القياس بـ{0}</value>
+  </data>
+  <data name="WorkloadUnvalued" xml:space="preserve">
+    <value>بلا قيمة: {0}</value>
+  </data>
+  <data name="WorkloadFieldCell" xml:space="preserve">
+    <value>{0}: {1} من {2}. عمل هذا العرض: {3}. عمل آخر: {4}. مهام خاصة: {5}.</value>
+  </data>
+  <data name="WorkloadUncappedCell" xml:space="preserve">
+    <value>{0}: {1}. عمل هذا العرض: {2}. عمل آخر: {3}. مهام خاصة: {4}.</value>
+  </data>
+  <data name="RecordADecision" xml:space="preserve">
+    <value>تسجيل قرار</value>
+  </data>
+  <data name="RecordDecisionProject" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="RecordedDecisionWhat" xml:space="preserve">
+    <value>ما الذي تقرّر</value>
+  </data>
+  <data name="RecordedDecisionWhy" xml:space="preserve">
+    <value>السبب</value>
+  </data>
+  <data name="RecordedDecisionDeciders" xml:space="preserve">
+    <value>من قرّر</value>
+  </data>
+  <data name="RecordedDecisionDate" xml:space="preserve">
+    <value>تاريخ القرار</value>
+  </data>
+  <data name="RecordedDecisionTasks" xml:space="preserve">
+    <value>المهام المرتبطة</value>
+  </data>
+  <data name="RecordedDecisionUnlink" xml:space="preserve">
+    <value>إلغاء ربط {0}</value>
+  </data>
+  <data name="RecordedDecisionDeletedTasks" xml:space="preserve">
+    <value>تبقى {0} من المهام المحذوفة مرتبطة.</value>
+  </data>
+  <data name="RecordedDecisionPrivateTasks" xml:space="preserve">
+    <value>تبقى {0} من المهام الخاصة مرتبطة.</value>
+  </data>
+  <data name="RecordedDecisionLink" xml:space="preserve">
+    <value>ربط مهمة</value>
+  </data>
+  <data name="RecordedDecision" xml:space="preserve">
+    <value>قرار مسجَّل</value>
+  </data>
+  <data name="RecordedDecisions" xml:space="preserve">
+    <value>القرارات المسجَّلة</value>
+  </data>
+  <data name="RecordedDecisionWithdrawn" xml:space="preserve">
+    <value>مسحوب</value>
+  </data>
+  <data name="RecordedDecisionWithdrawnBy" xml:space="preserve">
+    <value>سحبه</value>
+  </data>
+  <data name="RecordedDecisionDecidedOn" xml:space="preserve">
+    <value>تقرّر في {0}</value>
+  </data>
+  <data name="RecordedDecisionDecidedBy" xml:space="preserve">
+    <value>قرّره</value>
+  </data>
+  <data name="RecordedDecisionReinstate" xml:space="preserve">
+    <value>إعادة اعتماد</value>
+  </data>
+  <data name="RecordedDecisionWithdraw" xml:space="preserve">
+    <value>سحب</value>
+  </data>
+  <data name="RecordedDecisionNoWhy" xml:space="preserve">
+    <value>لم يُكتب سبب.</value>
+  </data>
+  <data name="RecordedDecisionNoTasks" xml:space="preserve">
+    <value>لا توجد مهام مرتبطة.</value>
+  </data>
+  <data name="RecordedDecisionHistory" xml:space="preserve">
+    <value>السجل</value>
+  </data>
+  <data name="RecordedDecisionBefore" xml:space="preserve">
+    <value>قبل التعديل:</value>
+  </data>
+  <data name="RecordedDecisionChangeKindRecorded" xml:space="preserve">
+    <value>سجّله</value>
+  </data>
+  <data name="RecordedDecisionChangeKindEdited" xml:space="preserve">
+    <value>عدّله</value>
+  </data>
+  <data name="RecordedDecisionChangeKindWithdrawn" xml:space="preserve">
+    <value>سحبه</value>
+  </data>
+  <data name="RecordedDecisionChangeKindReinstated" xml:space="preserve">
+    <value>أعاد اعتماده</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentAdded" xml:space="preserve">
+    <value>أرفق</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentRemoved" xml:space="preserve">
+    <value>أزال المرفق</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentRestored" xml:space="preserve">
+    <value>استعاد المرفق</value>
+  </data>
+  <data name="RecordedDecisionsWithdrawn" xml:space="preserve">
+    <value>المسحوبة ({0})</value>
+  </data>
+  <data name="RecordedDecisionLinkedInEdit" xml:space="preserve">
+    <value>رُبطت:</value>
+  </data>
+  <data name="RecordedDecisionUnlinkedInEdit" xml:space="preserve">
+    <value>فُكّ ربطها:</value>
+  </data>
+  <data name="RecordedDecisionShowWhyBefore" xml:space="preserve">
+    <value>عرض السبب قبل التعديل</value>
+  </data>
+  <data name="RecordedDecisionEarlierChanges" xml:space="preserve">
+    <value>عرض التغييرات الأقدم</value>
+  </data>
+  <data name="RecordedDecisionMoreTasks" xml:space="preserve">
+    <value>و{0} أخرى</value>
+  </data>
+  <data name="DecisionsShowMoreWithdrawn" xml:space="preserve">
+    <value>عرض المزيد من المسحوبة</value>
+  </data>
+  <data name="NoRecordedDecisions" xml:space="preserve">
+    <value>لا توجد قرارات مسجَّلة مرتبطة بهذه المهمة.</value>
+  </data>
+  <data name="DecisionTagRecorded" xml:space="preserve">
+    <value>مسجَّل</value>
+  </data>
+  <data name="ProjectActivityDecisionRecorded" xml:space="preserve">
+    <value>سجّل القرار «{0}»</value>
+  </data>
+  <data name="ProjectActivityDecisionWithdrawn" xml:space="preserve">
+    <value>سحب القرار «{0}»</value>
+  </data>
+  <data name="ProjectActivityDecisionReinstated" xml:space="preserve">
+    <value>أعاد اعتماد القرار «{0}»</value>
+  </data>
+  <data name="RefusalMissingRecordedDecisionWhat" xml:space="preserve">
+    <value>اكتب ما الذي تقرّر.</value>
+  </data>
+  <data name="RefusalInvalidRecordedDecisionWhat" xml:space="preserve">
+    <value>اكتب ما تقرّر في سطر واحد لا يتجاوز 200 حرف.</value>
+  </data>
+  <data name="RefusalRecordedDecisionWhyTooLong" xml:space="preserve">
+    <value>السبب أطول من المسموح.</value>
+  </data>
+  <data name="RefusalMissingDecidedOn" xml:space="preserve">
+    <value>اختر تاريخ القرار.</value>
+  </data>
+  <data name="RefusalDecidedOnInFuture" xml:space="preserve">
+    <value>لا يمكن أن يكون تاريخ القرار بعد اليوم.</value>
+  </data>
+  <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
+    <value>يذكر القرار المسجَّل 50 شخصًا على الأكثر ويرتبط بـ100 مهمة على الأكثر.</value>
+  </data>
+  <data name="RefusalUnknownRecordedDecision" xml:space="preserve">
+    <value>لم يعد هذا القرار المسجَّل موجودًا.</value>
+  </data>
+  <data name="RefusalRecordedDecisionChanged" xml:space="preserve">
+    <value>غيّر شخص آخر هذا القرار. ألغِ لتقرأ ما كتبه، أو احفظ من جديد ليحلّ ما كتبته محلّه.</value>
+  </data>
+  <data name="ActivityRecordedDecisionLinked" xml:space="preserve">
+    <value>ربطها بالقرار المسجَّل «{0}»</value>
+  </data>
+  <data name="RefusalUnknownShiftMode" xml:space="preserve">
+    <value>طريقة إزاحة المهام هذه غير موجودة.</value>
+  </data>
+  <data name="ShiftMode" xml:space="preserve">
+    <value>إزاحة المهام التابعة</value>
+  </data>
+  <data name="ShiftModeIntro" xml:space="preserve">
+    <value>عندما تتأخر مهمة، كيف تتحرك المهام التي تنتظرها، بحساب أيام العمل.</value>
+  </data>
+  <data name="ShiftModeNone" xml:space="preserve">
+    <value>بلا إزاحة: تبقى تواريخها</value>
+  </data>
+  <data name="ShiftModeMaintainBuffer" xml:space="preserve">
+    <value>الحفاظ على الهامش: تبقى كل فجوة كما هي</value>
+  </data>
+  <data name="ShiftModeConsumeBuffer" xml:space="preserve">
+    <value>استهلاك الهامش: تتحرك المهام المتداخلة فقط</value>
+  </data>
+  <data name="ProjectActivityShiftModeChanged" xml:space="preserve">
+    <value>غيّر طريقة إزاحة المهام التابعة من {0} إلى {1}</value>
+  </data>
+  <data name="ActivityDueDateShifted" xml:space="preserve">
+    <value>أزاح تاريخ الاستحقاق من {0} إلى {1} لأن «{2}» تأخرت</value>
+  </data>
+  <data name="ShiftKeptReasonClosed" xml:space="preserve">
+    <value>مغلقة، فتبقى تواريخها</value>
+  </data>
+  <data name="ShiftKeptReasonPaused" xml:space="preserve">
+    <value>تاريخ استحقاقها متوقف مؤقتًا</value>
+  </data>
+  <data name="ShiftKeptReasonNoRight" xml:space="preserve">
+    <value>لا يمكنك تغيير تاريخ استحقاقها</value>
+  </data>
+  <data name="ShiftKeptReasonShiftModeNone" xml:space="preserve">
+    <value>مشروعها لا يزيح المهام</value>
+  </data>
+  <data name="ShiftedTasks" xml:space="preserve">
+    <value>نُقلت</value>
+  </data>
+  <data name="KeptTasks" xml:space="preserve">
+    <value>بقيت، وهي الآن متعارضة</value>
+  </data>
+  <data name="ShiftedDueOn" xml:space="preserve">
+    <value>تستحق في {0}</value>
+  </data>
+  <data name="DependentsShifted" xml:space="preserve">
+    <value>نُقلت المهام التابعة</value>
+  </data>
+  <data name="ActivityDueDateShiftedByLink" xml:space="preserve">
+    <value>أزاح تاريخ الاستحقاق من {0} إلى {1} لأنها صارت تنتظر «{2}»</value>
+  </data>
+  <data name="RefusalTooManyDependentsToShift" xml:space="preserve">
+    <value>تنتظر هذه المهمة مهامَّ كثيرة جدًا، مباشرةً أو عبر غيرها، فلا يمكن نقلها كلها. احذف بعض الاعتماديات أولًا.</value>
+  </data>
+  <data name="DependentsInConflict" xml:space="preserve">
+    <value>مهام تابعة صارت متعارضة</value>
   </data>
 </root>

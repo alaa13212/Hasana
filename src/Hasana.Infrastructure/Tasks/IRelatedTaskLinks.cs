@@ -17,6 +17,12 @@ internal interface IRelatedTaskLinks
     /// <summary>Relates the tasks <paramref name="duplicateId" /> is related to to <paramref name="originalId" /> instead, leaving out those that may not be related to it, in a few queries however many there are.</summary>
     Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Relates each of <paramref name="pairs" /> that may be related and is not yet, in a few queries however many there are, leaving out a task and itself, a task and its own
+    ///     subtasks at any depth, and a pair that would take either task past <see cref="Hasana.Domain.Tasks.RelatedTask.MAX_PER_TASK" />; nothing is recorded in any activity.
+    /// </summary>
+    Task RelateAllAsync(IReadOnlyCollection<TaskPair> pairs, CancellationToken cancellationToken);
+
     /// <summary>Removes the links of every one of <paramref name="taskIds" /> for good, telling the tasks that lose one; nothing is recorded in any activity.</summary>
     Task RemoveAllAsync(long[] taskIds, CancellationToken cancellationToken);
 }

@@ -4,6 +4,7 @@
 @using RefusalCode = Hasana.Application.Refusals.Refusal
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="_unreadable ?? Refusal"/>
@@ -11,18 +12,18 @@
     <ItemTemplate Context="line">
         <div class="list-col-grow flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div class="min-w-32 flex-1">
-                <p class="font-medium"><UserText Text="@MeasureLabel(line.Measure)"/></p>
+                <p class="font-medium"><UserText Text="@Localizer.MeasureLabel(line.Measure)"/></p>
                 @if (IsOverride)
                 {
                     <p class="text-sm opacity-70">@(line.Default is { } fallback ? Localizer["WeeklyCapacityDefaultOf", fallback] : Localizer["WeeklyCapacityNoDefault"])</p>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <CommitInput Id="@($"{RowId(line)}-value")" Label="@MeasureLabel(line.Measure)" Placeholder="@PlaceholderOf(line)" Type="number" Step="any" Class="w-28"
+                <CommitInput Id="@($"{RowId(line)}-value")" Label="@Localizer.MeasureLabel(line.Measure)" Placeholder="@PlaceholderOf(line)" Type="number" Step="any" Class="w-28"
                              Value="@ValueOf(line)" ValueChanged="text => SetAsync(line.Measure, text)"/>
                 @if (IsOverride && line.Override is not null)
                 {
-                    <ActionButton Id="@($"{RowId(line)}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["UseDefault"]" AriaLabel="@Localizer["UseDefaultFor", MeasureLabel(line.Measure)]"
+                    <ActionButton Id="@($"{RowId(line)}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["UseDefault"]" AriaLabel="@Localizer["UseDefaultFor", Localizer.MeasureLabel(line.Measure)]"
                                   OnClick="() => SaveAsync(line.Measure, null)"/>
                 }
             </div>
@@ -54,8 +55,6 @@
         _rowIds = Lines.Select((line, index) => (line.Measure, Id: $"{Id}-{index}")).ToDictionary(row => row.Measure, row => row.Id);
 
     private string RowId(WeeklyCapacityLine line) => _rowIds[line.Measure];
-
-    private string MeasureLabel(WeeklyCapacityMeasure measure) => measure.IsTaskCount ? Localizer["TasksAWeek"] : measure.FieldName;
 
     private string ValueOf(WeeklyCapacityLine line) => (IsOverride ? line.Override : line.Default)?.ToInvariantString() ?? string.Empty;
 

@@ -1,6 +1,8 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Projects
+@using Hasana.Application.Comments
 @inject IStatusUpdateService StatusUpdates
+@inject IStatusUpdateCommentService StatusUpdateComments
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="project-status-updates" Heading="@Localizer["StatusUpdates"]" Class="@Class" Actions="_list is { CanPost: true } ? NewLink : null">
@@ -12,10 +14,14 @@
     else if (_list.Latest is not { } latest)
     {
         <p class="text-muted">@Localizer["NoStatusUpdates"]</p>
+        @if (_list.IsStatusLate)
+        {
+            <LateBadge Text="@Localizer["StatusLate"]" Class="status-late self-start"/>
+        }
     }
     else
     {
-        <StatusUpdateArticle @key="latest.Summary.Id" View="latest" OnDelete="DeleteAsync"/>
+        <StatusUpdateArticle @key="latest.Summary.Id" View="latest" Comments="CommentsOf(latest)" IsStatusLate="_list.IsStatusLate" OnChanged="ReloadAsync" OnDelete="DeleteAsync"/>
         @if (_list.Earlier.Count > 0)
         {
             <h3 class="section-title mt-2">@Localizer["EarlierStatusUpdates"]</h3>
@@ -28,7 +34,7 @@
                         </button>
                         @if (_open is { } open && open.Summary.Id == update.Id)
                         {
-                            <StatusUpdateArticle View="open" IsInHistory="true" OnDelete="DeleteAsync"/>
+                            <StatusUpdateArticle View="open" IsInHistory="true" Comments="CommentsOf(open)" OnChanged="ReloadAsync" OnDelete="DeleteAsync"/>
                         }
                     </div>
                 </ItemTemplate>
@@ -40,6 +46,7 @@
 @code {
     private StatusUpdateList? _list;
     private StatusUpdateView? _open;
+    private IReadOnlyDictionary<long, IReadOnlyList<CommentView>> _comments = new Dictionary<long, IReadOnlyList<CommentView>>();
     private long? _openId;
     private ProjectOverview? _readFor;
 
@@ -72,7 +79,11 @@
     {
         _list = await StatusUpdates.GetStatusUpdatesAsync(ProjectId, cancellationToken);
         await ReadOpenAsync(cancellationToken);
+        long[] shown = new[] { _list.Latest, _open }.OfType<StatusUpdateView>().Select(update => update.Summary.Id).ToArray();
+        _comments = shown.Length == 0 ? new Dictionary<long, IReadOnlyList<CommentView>>() : await StatusUpdateComments.GetCommentsAsync(shown, cancellationToken);
     }
+
+    private IReadOnlyList<CommentView> CommentsOf(StatusUpdateView update) => _comments.GetValueOrDefault(update.Summary.Id) ?? [];
 
     /// <summary>Reads the earlier update the person opened, or closes it when it is no longer in the history.</summary>
     private async Task ReadOpenAsync(CancellationToken cancellationToken)

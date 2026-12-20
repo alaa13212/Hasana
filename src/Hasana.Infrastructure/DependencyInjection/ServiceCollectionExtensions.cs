@@ -65,6 +65,7 @@ using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Settings;
+using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Localisation;
 using Hasana.Infrastructure.PasswordResets;
 using Hasana.Infrastructure.Projects;
@@ -168,12 +169,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBacklogHealthReader, BacklogHealthReader>();
         services.AddScoped<IProjectDecisionsReader, ProjectDecisionsReader>();
         services.AddScoped<IProjectDecisionsService, ProjectDecisionsService>();
+        services.AddScoped<IRecordedDecisionService, RecordedDecisionService>();
+        services.AddScoped<IRecordedDecisionLog, RecordedDecisionLog>();
+        services.AddScoped<IRecordedDecisionTasks, RecordedDecisionTasks>();
         services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
         services.AddScoped<IProjectRoleService, ProjectRoleService>();
         services.AddScoped<IStatusUpdateService, StatusUpdateService>();
+        services.AddScoped<IStatusUpdateCommentService, StatusUpdateCommentService>();
         services.AddScoped<IProjectReaders, ProjectReaders>();
         services.AddScoped<IUnreadableRoles, UnreadableRoles>();
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
+        services.AddScoped<IProjectCompletion, ProjectCompletion>();
+        services.AddScoped<IStatusOwings, StatusOwings>();
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
         services.AddScoped<IWorkChanges, WorkChanges>();
@@ -198,6 +205,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskHomeService, TaskHomeService>();
         services.AddScoped<IDependencyService, DependencyService>();
         services.AddScoped<IDependencyLinks, DependencyLinks>();
+        services.AddScoped<IDependencyEdits, DependencyEdits>();
+        services.AddScoped<IDateShifts, DateShifts>();
+        services.AddScoped<IDateChangeRecorder, DateChangeRecorder>();
         services.AddScoped<ITaskOwnership, TaskOwnership>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
         services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();
@@ -238,6 +248,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDeletedKindHandler, TaskDeletions>();
         services.AddScoped<IDeletedKindHandler, AttachmentDeletions>();
         services.AddScoped<IDeletedKindHandler, CommentDeletions>();
+        services.AddScoped<IDeletedKindHandler, StatusUpdateCommentDeletions>();
         services.AddScoped<IDeletedKinds, DeletedKinds>();
         services.AddScoped<IPurges, Purges>();
         services.AddScoped<IDeletionService, DeletionService>();
@@ -254,6 +265,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<JobWorker>();
         services.AddHostedService<TriageReminderWorker>();
         services.AddHostedService<ReviewReminderWorker>();
+        services.AddHostedService<StatusCadenceWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;
@@ -312,6 +324,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportTasks, ImportTasks>();
         services.AddScoped<IRawCrawl, RawCrawl>();
         services.AddScoped<IProjectLoader, ProjectLoader>();
+        services.AddScoped<IImportLinks, ImportLinks>();
         services.AddJob<ImportSlice, ImportSliceHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();
     }

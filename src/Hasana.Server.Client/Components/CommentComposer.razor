@@ -11,7 +11,6 @@
 @using Hasana.Domain.Comments
 @using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
-@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
 @inject ICommentService Comments
 @inject IAttachmentService Attachments
@@ -26,8 +25,7 @@
 <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
     <FormSection>
         <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
-                       ImagePlace="Place" OnImageSent="KeepImageAsync" @bind-Value="_form.Body"/>
-        <MentionPicker ProjectId="ProjectId" OnPicked="Mention"/>
+                       ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
     </FormSection>
 </RefusalForm>
 <div class="composer-files">
@@ -209,6 +207,4 @@
         {
         }
     }
-
-    private void Mention(string link) => _form.Body = _form.Body.AppendWord(link);
 }

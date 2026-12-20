@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
+@using Hasana.Application.Projects
 @using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
 @inject IMyWorkService MyWork
@@ -43,7 +44,8 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null || _view is null
         ? []
-        : [new(LiveItemKind.MyWork, Me.Id), .. _view.Intake.Select(item => item.TeamId).Distinct().Select(id => new LiveItem(LiveItemKind.Intake, id))];
+        : [new(LiveItemKind.MyWork, Me.Id), .. _view.Intake.Select(item => item.TeamId).Distinct().Select(id => new LiveItem(LiveItemKind.Intake, id)),
+            .. _view.StatusUpdates.Select(owed => new LiveItem(LiveItemKind.Project, owed.ProjectId))];
 
     /// <summary>Reads the strip again after the task beside it changed.</summary>
     public Task RefreshAsync() => ReloadAsync();
@@ -58,6 +60,7 @@
             .. _view.Tasks.Select(task => Line.From(task, Localizer)),
             .. _view.Answers.Select(answer => Line.From(answer, Localizer)),
             .. _view.Intake.Select(item => Line.From(item, Localizer)),
+            .. _view.StatusUpdates.Select(owed => Line.From(owed, Localizer)),
         ];
     }
 
@@ -71,6 +74,10 @@
 
         public static Line From(TodayIntakeItem item, IStringLocalizer<Strings> localizer) =>
             new($"today-intake-{item.TaskId}", item.Name, IntakePage.PathOf(item.TeamId, item.TaskId), localizer["TodayIntake"], null, true, item.TeamName);
+
+        public static Line From(TodayStatusUpdate owed, IStringLocalizer<Strings> localizer) =>
+            new($"today-status-{owed.ProjectId}", owed.ProjectName, ProjectLink.NewStatusUpdatePathOf(owed.ProjectId),
+                localizer[owed.IsLate ? "TodayStatusUpdateLate" : "TodayStatusUpdateDue"], owed.DueDate, owed.IsLate);
 
         private static string IdPrefixOf(OwedKind kind) => kind == OwedKind.Review ? "today-review" : "today-decision";
     }

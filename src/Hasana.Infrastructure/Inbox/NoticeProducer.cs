@@ -168,6 +168,16 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
 
+    public async Task ProduceStatusUpdateDueAsync(Project project, CancellationToken cancellationToken)
+    {
+        long[] recipients = project.OwnerId is { } ownerId ? [ownerId] : await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken);
+        await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusUpdateDue, recipients), cancellationToken);
+    }
+
+    public async Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken) =>
+        await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusLate, await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken)),
+            cancellationToken);
+
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
@@ -280,12 +290,31 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, update.WrittenText.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
-    private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)
+    public async Task ProduceRecordedDecisionMentionsAsync(RecordedDecision decision, string previous, CancellationToken cancellationToken)
     {
-        long[] people = mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.Id).ToArray();
+        Notice notice = new() { Kind = NoticeKind.MentionedInRecordedDecision, ActorId = actor.RequirePersonId(), ProjectId = decision.ProjectId, At = clock.GetUtcNow() };
+        await TellMentionedAsync(notice, decision.Why.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+    }
+
+    public async Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken)
+    {
+        long authorId = comment.StatusUpdate.AuthorId;
+        Notice commented = new() { Kind = NoticeKind.CommentedOnStatusUpdate, ActorId = comment.AuthorId, ProjectId = comment.StatusUpdate.ProjectId, At = comment.CreatedAt };
+        List<Delivery> mentioned = await MentionDeliveriesAsync(new Mentioning(commented with { Kind = NoticeKind.MentionedInStatusUpdateComment }, comment.Body.Mentions()), [authorId], cancellationToken);
+        await DeliverAsync([new Delivery(commented, [authorId]), .. mentioned], cancellationToken);
+    }
+
+    private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken) =>
+        await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions), [], cancellationToken), cancellationToken);
+
+    /// <summary>The deliveries of the notice to the people the mentions name and the leads and Dispatchers of the teams they name, apart from <paramref name="alreadyTold" />.</summary>
+    private async Task<List<Delivery>> MentionDeliveriesAsync(Mentioning mentioning, long[] alreadyTold, CancellationToken cancellationToken)
+    {
+        (Notice notice, IReadOnlyList<MentionLink> mentions) = mentioning;
+        HashSet<long> told = alreadyTold.ToHashSet();
+        long[] people = mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.Id).Where(told.Add).ToArray();
         long[] teams = mentions.Where(mention => mention.Kind == MentionKind.Team).Select(mention => mention.Id).ToArray();
         List<Addressed> addressed = await ReadAddressedAsync(teams, cancellationToken);
-        HashSet<long> told = people.ToHashSet();
         List<Delivery> deliveries = [new Delivery(notice, people)];
         foreach (long teamId in teams)
         {
@@ -293,13 +322,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             deliveries.Add(new Delivery(notice with { Kind = TeamKindOf(notice.Kind), TeamId = teamId }, leaders));
         }
 
-        await DeliverAsync(deliveries, cancellationToken);
+        return deliveries;
     }
 
     private static NoticeKind TeamKindOf(NoticeKind kind) => kind switch
     {
         NoticeKind.MentionedInProject => NoticeKind.MentionedYourTeamInProject,
         NoticeKind.MentionedInStatusUpdate => NoticeKind.MentionedYourTeamInStatusUpdate,
+        NoticeKind.MentionedInStatusUpdateComment => NoticeKind.MentionedYourTeamInStatusUpdateComment,
+        NoticeKind.MentionedInRecordedDecision => NoticeKind.MentionedYourTeamInRecordedDecision,
         _ => NoticeKind.MentionedYourTeam,
     };
 
@@ -326,6 +357,16 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     private Task ProduceAboutProjectAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
+
+    /// <summary>Delivers a notice no person's change produced, about a project, as by its owner or else its first recipient.</summary>
+    private async Task ProduceAboutProjectAsync(ProjectNotice told, CancellationToken cancellationToken)
+    {
+        if (told.PersonIds.Length == 0)
+            return;
+
+        Notice notice = new() { Kind = told.Kind, ActorId = told.Project.OwnerId ?? told.PersonIds[0], ProjectId = told.Project.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, told.PersonIds, ShouldIncludeActor: true)], cancellationToken);
+    }
 
     private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
     {
@@ -373,7 +414,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     private sealed record Delivery(Notice Notice, long[] PersonIds, bool ShouldIncludeActor = false);
 
+    private readonly record struct Mentioning(Notice Notice, IReadOnlyList<MentionLink> Mentions);
+
     private readonly record struct OnePersonNotice(TaskItem Task, NoticeKind Kind, long? PersonId);
+
+    private readonly record struct ProjectNotice(Project Project, NoticeKind Kind, long[] PersonIds);
 
     private readonly record struct TeamRoutingNotice(long TeamId, NoticeKind Kind);
 }

@@ -1,6 +1,7 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.Deletion;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -21,7 +22,6 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     private const string NO_DEADLOCK_CHECK = "SET LOCAL deadlock_timeout = '1h'";
 
     private const int RACES = 5;
-    private static readonly TimeSpan BLOCKED_POLL = TimeSpan.FromMilliseconds(20);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -54,8 +54,8 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
             await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = other }, Ct);
 
             Refusal?[] outcomes = await Task.WhenAll(
-                OutcomeAsync(_mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = _project }, Ct)),
-                OutcomeAsync(_omar.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = other }, Ct)));
+                TestWorkspace.OutcomeAsync(() => _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = _project }, Ct)),
+                TestWorkspace.OutcomeAsync(() => _omar.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = other }, Ct)));
 
             Assert.Equal([null, Refusal.TaskNeedsAHome], outcomes.Order());
             TaskDetail detail = await _mona.Tasks.GetTaskAsync(task, Ct);
@@ -209,8 +209,8 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
             long task = await _mona.QuickAddAsync(_project, $"Task {race}");
 
             Refusal?[] outcomes = await Task.WhenAll(
-                OutcomeAsync(_mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Mona" }, Ct)),
-                OutcomeAsync(_omar.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Omar" }, Ct)));
+                TestWorkspace.OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Mona" }, Ct)),
+                TestWorkspace.OutcomeAsync(() => _omar.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Omar" }, Ct)));
 
             Assert.Equal([null, Refusal.DescriptionChanged], outcomes.Order());
         }
@@ -275,9 +275,9 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.Database.ExecuteSqlRawAsync("LOCK TABLE task_ancestors IN SHARE MODE", Ct);
 
         Task<long> add = _omar.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = middle, Name = "Shade" }, Ct);
-        await WaitForBlockedAsync(1);
+        await _workspace.WaitForBlockedAsync(1);
         Task removal = _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = _project }, Ct);
-        await Task.WhenAny(removal, WaitForBlockedAsync(2));
+        await Task.WhenAny(removal, _workspace.WaitForBlockedAsync(2));
         await stall.CommitAsync(Ct);
         long added = await add;
         await removal;
@@ -298,9 +298,9 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.Database.ExecuteSqlRawAsync("LOCK TABLE project_roles IN SHARE MODE", Ct);
 
         Task give = _workspace.Server.Api<IProjectRoleService>(nora.Browser).SetRoleAsync(new ProjectRoleForm { ProjectId = secret, PersonId = lina.Id, Label = "Sponsor" }, Ct);
-        await WaitForBlockedAsync(1);
+        await _workspace.WaitForBlockedAsync(1);
         Task move = _workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = ink, ParentId = null }, Ct);
-        await Task.WhenAny(move, WaitForBlockedAsync(2));
+        await Task.WhenAny(move, _workspace.WaitForBlockedAsync(2));
         await stall.CommitAsync(Ct);
         await give;
         await move;
@@ -322,7 +322,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.ProjectRoles.IgnoreQueryFilters().Where(role => role.ProjectId == secret).ExecuteDeleteAsync(Ct);
 
         Task move = _workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = ink, ParentId = null }, Ct);
-        await WaitForBlockedAsync(1);
+        await _workspace.WaitForBlockedAsync(1);
         await removal.CommitAsync(Ct);
         await move;
 
@@ -338,7 +338,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {_task} FOR UPDATE", Ct);
 
         Task move = _mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = _task, ProjectId = _project }, Ct);
-        await WaitForBlockedAsync(1);
+        await _workspace.WaitForBlockedAsync(1);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR UPDATE", Ct);
         await rival.CommitAsync(Ct);
 
@@ -355,7 +355,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM project_members WHERE project_id = {_project} FOR UPDATE", Ct);
 
         Task removal = _mona.Projects.RemoveMemberAsync(form, Ct);
-        await WaitForBlockedAsync(1);
+        await _workspace.WaitForBlockedAsync(1);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR UPDATE", Ct);
         await rival.CommitAsync(Ct);
 
@@ -379,7 +379,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR NO KEY UPDATE", Ct);
 
         Task removal = _workspace.Server.Api<IAttachmentService>(_omar.Browser).RemoveAsync(attachment, Ct);
-        await WaitForBlockedAsync(1);
+        await _workspace.WaitForBlockedAsync(1);
         await db.TeamMemberships.Where(member => member.PersonId == _omar.Id && member.TeamId == design).ExecuteDeleteAsync(Ct);
         await stall.CommitAsync(Ct);
 
@@ -395,9 +395,9 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR NO KEY UPDATE", Ct);
 
         Task naming = _mona.Projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = _project, PersonId = nora.Id }, Ct);
-        await WaitForBlockedAsync(1);
+        await _workspace.WaitForBlockedAsync(1);
         Task removal = _workspace.Admin.Teams.RemoveMemberAsync(_art, _mona.Id, Ct);
-        await WaitForBlockedAsync(2);
+        await _workspace.WaitForBlockedAsync(2);
         await stall.CommitAsync(Ct);
         await naming;
         await removal;
@@ -418,6 +418,47 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => comments.AddCommentAsync(new NewCommentForm { TaskId = hidden }, Ct));
     }
 
+    [Fact]
+    public async Task A_comment_posted_as_its_Status_update_is_deleted_is_refused()
+    {
+        long update = await PostStatusUpdateAsync();
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR NO KEY UPDATE", Ct);
+
+        Task comment = StatusUpdateComments(_omar).AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = update, Body = "Late." }, Ct);
+        await _workspace.WaitForBlockedAsync(1);
+        await db.StatusUpdates.Where(item => item.Id == update).ExecuteDeleteAsync(Ct);
+        await stall.CommitAsync(Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusUpdate, () => comment);
+        Assert.False(await db.StatusUpdateComments.AnyAsync(item => item.StatusUpdateId == update, Ct));
+    }
+
+    [Fact]
+    public async Task A_comment_restored_as_it_is_purged_is_either_back_or_gone()
+    {
+        long update = await PostStatusUpdateAsync();
+        IDeletionService deletion = _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser);
+        for (int race = 0; race < RACES; race++)
+        {
+            long comment = await StatusUpdateComments(_omar).AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = update, Body = $"Race {race}" }, Ct);
+            await StatusUpdateComments(_omar).DeleteCommentAsync(comment, Ct);
+
+            Refusal?[] outcomes = await Task.WhenAll(
+                OutcomeAsync(StatusUpdateComments(_omar).RestoreCommentAsync(comment, Ct)),
+                OutcomeAsync(deletion.PurgeAsync(new DeletedItemForm { Kind = DeletedKind.StatusUpdateComment, Id = comment }, Ct)));
+
+            IReadOnlyList<CommentView> left = (await StatusUpdateComments(_omar).GetCommentsAsync([update], Ct))[update];
+            Assert.True(outcomes switch
+            {
+                [Refusal.UnknownComment, null] => left.All(item => item.Id != comment),
+                [null, Refusal.UnknownDeletedItem] => left.Any(item => item.Id == comment && !item.IsDeleted),
+                _ => false,
+            }, $"Race {race}: {string.Join(", ", outcomes)}");
+        }
+    }
+
     private static async Task<Refusal?> OutcomeAsync(Task call)
     {
         try
@@ -431,7 +472,6 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         }
     }
 
-    /// <summary>Waits until that many calls wait for a lock in this workspace's database.</summary>
     /// <summary>
     ///     Begins a transaction that never looks for a deadlock itself, so in a deadlock with Hasana's change it is the
     ///     change that is cancelled.
@@ -443,12 +483,10 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         return rival;
     }
 
-    private async Task WaitForBlockedAsync(int count)
-    {
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(Ct) < count)
-            await Task.Delay(BLOCKED_POLL, TimeProvider.System, Ct);
-    }
+    private Task<long> PostStatusUpdateAsync() =>
+        _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.OnTrack, Title = "Week one" }, Ct);
+
+    private IStatusUpdateCommentService StatusUpdateComments(TestWorkspace.Member member) => _workspace.Server.Api<IStatusUpdateCommentService>(member.Browser);
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync(long taskId) =>
         _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(taskId, Ct);

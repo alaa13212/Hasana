@@ -1,0 +1,88 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Calendar
+@using Hasana.Application.Decisions
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Application.Teams
+@using Hasana.Domain.Calendar
+@inject IRecordedDecisionService RecordedDecisions
+@inject ITeamService Teams
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="@Id" Title="@Localizer["RecordADecision"]" Model="_form" Send="SendAsync" ButtonClass="@ButtonClass" OnOpening="OpenAsync" OnAccepted="RecordedAsync">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (Projects.Count > 1)
+    {
+        <OptionField TValue="long" Id="@($"{Id}-project")" Label="@Localizer["RecordDecisionProject"]" Items="ProjectIds" ItemText="ProjectText"
+                     Value="_form.ProjectId" ValueChanged="projectId => _form.ProjectId = projectId" ValueExpression="() => _form.ProjectId"/>
+    }
+    <RecordedDecisionFields @key="_form" Id="@($"{Id}-fields")" Form="_form" People="_people" Calendar="_calendar" ProjectId="_form.ProjectId" TaskNames="TaskNames"/>
+</FormDialog>
+
+@code {
+    private RecordDecisionForm _form = new();
+    private IReadOnlyList<PersonSummary> _people = [];
+    private WorkingCalendar? _calendar;
+
+    /// <summary>The dialog's element id, which its button and field ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The projects it may be recorded on; the first is picked until another is, and a choice shows only when there are several.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProjectChoice> Projects { get; set; } = [];
+
+    /// <summary>The task the decision links from the start; null for none.</summary>
+    [Parameter]
+    public long? TaskId { get; set; }
+
+    /// <summary>The names of the tasks the decision links from the start.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<long, string> TaskNames { get; set; } = new Dictionary<long, string>();
+
+    /// <summary>The classes of the button that opens the dialog.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost btn-sm";
+
+    /// <summary>Runs once a decision was recorded.</summary>
+    [Parameter]
+    public EventCallback OnRecorded { get; set; }
+
+    private IReadOnlyList<long> ProjectIds => Projects.Select(project => project.Id).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (!Projects.Any(project => project.Id == _form.ProjectId))
+            Start();
+    }
+
+    /// <summary>Reads who can be named and the calendar, once the dialog first opens.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _people = await Teams.GetPeopleAsync(cancellationToken);
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
+        _form.DecidedOn ??= _calendar.Today;
+    }
+
+    private Task OpenAsync() => _calendar is null ? LoadAsync() : Task.CompletedTask;
+
+    private string ProjectText(long projectId) => Projects.FirstOrDefault(project => project.Id == projectId)?.Name ?? string.Empty;
+
+    private void Start() => _form = new RecordDecisionForm
+    {
+        ProjectId = Projects.FirstOrDefault()?.Id ?? 0,
+        TaskIds = TaskId is { } taskId ? [taskId] : [],
+        DecidedOn = _calendar?.Today,
+    };
+
+    private Task SendAsync(RecordDecisionForm form) => RecordedDecisions.RecordAsync(form, CancellationToken.None);
+
+    private Task RecordedAsync()
+    {
+        Start();
+        return OnRecorded.InvokeAsync();
+    }
+}

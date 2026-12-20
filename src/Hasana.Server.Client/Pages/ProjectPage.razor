@@ -36,6 +36,10 @@ else
                         <span aria-hidden="true">·</span>
                         <span>@Localizer.Name(detail.Kind)</span>
                         <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
+                        @if (detail.IsCompleted)
+                        {
+                            <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
+                        }
                     </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-3">
@@ -44,11 +48,45 @@ else
                             <Icon Name="IconName.Settings" Class="size-4"/>
                             @Localizer["ProjectSettings"]
                         </a>
+                        @if (detail is { CanEdit: true, IsCompleted: true })
+                        {
+                            <ActionButton Id="project-reopen" Class="btn-ghost btn-sm justify-start" Text="@Localizer["ReopenProject"]" OnClick="ReopenAsync">
+                                <Icon Name="IconName.ArrowBackUp" Class="size-4"/>
+                                @Localizer["ReopenProject"]
+                            </ActionButton>
+                        }
+                        else if (detail is { CanEdit: true, Kind: ProjectKind.Delivery })
+                        {
+                            <a id="project-completion" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.NewStatusUpdatePathOf(ProjectId, StatusUpdateValue.Complete)">
+                                <Icon Name="IconName.Check" Class="size-4"/>
+                                @Localizer["CompleteProject"]
+                            </a>
+                        }
+                        @if (detail.CanEdit)
+                        {
+                            <ActionButton Id="project-archive" Class="btn-ghost btn-sm justify-start" Text="@Localizer[detail.IsArchived ? "UnarchiveProject" : "ArchiveProject"]"
+                                          OnClick="() => SetArchivedAsync(!detail.IsArchived)">
+                                <Icon Name="IconName.Archive" Class="size-4"/>
+                                @Localizer[detail.IsArchived ? "UnarchiveProject" : "ArchiveProject"]
+                            </ActionButton>
+                        }
                     </MoreActionsMenu>
                 </div>
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
+
+            @if (detail.IsArchived)
+            {
+                <div id="project-archived" role="status" class="alert alert-soft">
+                    <Icon Name="IconName.Archive" Class="size-5"/>
+                    <span class="flex-1">@Localizer["ProjectArchivedBanner"]</span>
+                    @if (detail.CanEdit)
+                    {
+                        <ActionButton Id="project-unarchive" Class="btn-sm" Text="@Localizer["UnarchiveProject"]" OnClick="() => SetArchivedAsync(false)"/>
+                    }
+                </div>
+            }
 
             <div class="view-bar">
                 <div class="view-menu-row">
@@ -261,6 +299,18 @@ else
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>
         ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
+
+    private Task SetArchivedAsync(bool isArchived)
+    {
+        _isMenuOpen = false;
+        return ActAsync(() => ProjectService.SetArchivedAsync(new ProjectArchiveForm { ProjectId = ProjectId, IsArchived = isArchived }, CancellationToken.None));
+    }
+
+    private Task ReopenAsync()
+    {
+        _isMenuOpen = false;
+        return ActAsync(() => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None));
+    }
 
     private Task FilterAsync(TaskFilter filter)
     {

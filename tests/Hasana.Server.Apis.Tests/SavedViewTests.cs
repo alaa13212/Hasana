@@ -114,12 +114,12 @@ public sealed class SavedViewTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(member).SaveDefaultAsync(form, Ct));
         await Views(lead).SaveDefaultAsync(form, Ct);
         await Views(dispatcher).SaveDefaultAsync(form, Ct);
-        form.Settings.Sort = TaskSort.ManualPushCount;
+        form.Settings.Sort = TaskSort.PushCount;
         await Views(parentLead).SaveDefaultAsync(form, Ct);
 
         PageDefault seenByMember = await Views(member).GetDefaultAsync(Intake(design), Ct);
         Assert.False(seenByMember.CanSave);
-        Assert.Equal(TaskSort.ManualPushCount, seenByMember.View!.Settings.Sort);
+        Assert.Equal(TaskSort.PushCount, seenByMember.View!.Settings.Sort);
         Assert.True((await Views(dispatcher).GetDefaultAsync(Intake(design), Ct)).CanSave);
         Assert.True((await Views(lead).GetDefaultAsync(Intake(design), Ct)).CanSave);
         Assert.True((await Views(parentLead).GetDefaultAsync(Intake(design), Ct)).CanSave);

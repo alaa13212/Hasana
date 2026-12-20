@@ -1,0 +1,52 @@
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="date-undo-shifts" class="flex flex-col gap-2 text-sm">
+    @if (Change.Shifted.Count > 0)
+    {
+        <div id="date-undo-shifted" class="flex flex-col gap-1">
+            <p class="text-muted text-xs font-semibold">@Localizer["ShiftedTasks"]</p>
+            @foreach (ShiftedTask task in Change.Shifted)
+            {
+                <div @key="task.TaskId" class="shifted-task flex items-baseline justify-between gap-2">
+                    <span class="min-w-0 truncate">@Named(task.Name)</span>
+                    <span class="text-muted shrink-0 text-xs">@(task.Due.To is { } due ? Localizer["ShiftedDueOn", due.ToShortDate()] : string.Empty)</span>
+                </div>
+            }
+        </div>
+    }
+    @if (Change.Kept.Count > 0)
+    {
+        <div id="date-undo-kept" class="flex flex-col gap-1">
+            <p class="text-muted text-xs font-semibold">@Localizer["KeptTasks"]</p>
+            @foreach (KeptTask task in Change.Kept)
+            {
+                <div class="kept-task flex flex-col">
+                    <span class="min-w-0 truncate">@Named(task.Name)</span>
+                    <span class="text-warning text-xs">@Localizer.Name(task.Reason)</span>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The Date change whose shifted and kept dependents are listed.</summary>
+    [Parameter, EditorRequired]
+    public DateChangeResult Change { get; set; } = null!;
+
+    /// <summary>A dependent's name, or Private task for one the person may not read.</summary>
+    private RenderFragment Named(string? name) => builder =>
+    {
+        if (name is null)
+        {
+            builder.AddContent(0, Localizer["PrivateTask"].Value);
+            return;
+        }
+
+        builder.OpenComponent<UserText>(1);
+        builder.AddAttribute(2, nameof(UserText.Text), name);
+        builder.CloseComponent();
+    };
+}

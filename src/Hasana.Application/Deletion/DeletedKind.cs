@@ -10,4 +10,7 @@ public enum DeletedKind
     Attachment,
 
     Comment,
+
+    /// <summary>A comment on a Status update.</summary>
+    StatusUpdateComment,
 }

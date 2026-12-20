@@ -8,11 +8,11 @@ namespace Hasana.Application.Tasks;
 public interface IDependencyService
 {
     /// <summary>
-    ///     Makes a task wait on another, or blocks another, as the form says, or changes the type of the dependency the two already have.
-    ///     Whoever may change either task and reads both may; refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ProjectChangeNotAllowed" />,
-    ///     <see cref="Refusal.DependencyCycle" /> or <see cref="Refusal.DependencyLimitReached" />.
+    ///     Makes a task wait on another, or blocks another, as the form says, or retypes the dependency the two have, shifting the blocked task and its
+    ///     dependents when it now overlaps; answers what moved with the token that undoes the shifts. Whoever may change either task and reads both may.
     /// </summary>
-    Task SetDependencyAsync(DependencyForm form, CancellationToken cancellationToken);
+    /// <remarks>Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ProjectChangeNotAllowed" />, <see cref="Refusal.DependencyCycle" /> or <see cref="Refusal.DependencyLimitReached" />.</remarks>
+    Task<DateChangeResult> SetDependencyAsync(DependencyForm form, CancellationToken cancellationToken);
 
     /// <summary>Removes a dependency the two tasks have, under the same rule as <see cref="SetDependencyAsync" />; refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
     Task RemoveDependencyAsync(DependencyLinkForm form, CancellationToken cancellationToken);

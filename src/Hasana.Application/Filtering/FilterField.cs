@@ -88,7 +88,7 @@ public enum FilterField
     CompletedOn,
 
     /// <summary>How many times the Due date was pushed by hand.</summary>
-    ManualPushCount,
+    PushCount,
 
     /// <summary>The tasks related to the task.</summary>
     RelatedTo,

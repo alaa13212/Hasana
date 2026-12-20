@@ -30,16 +30,16 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Attachments", "Dependencies", "Subtasks", "Related tasks", "Activity")]
-    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المرفقات", "الاعتماديات", "المهام الفرعية", "المهام المرتبطة", "النشاط")]
-    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string attachments, string dependencies, string subtasks, string related, string activity)
+    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Follow", "Add to project", "Attachments", "Dependencies", "Subtasks", "Related tasks", "Recorded decisions", "Activity")]
+    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "متابعة", "إضافة إلى مشروع", "المرفقات", "الاعتماديات", "المهام الفرعية", "المهام المرتبطة", "القرارات المسجَّلة", "النشاط")]
+    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string follow, string addToProject, string attachments, string dependencies, string subtasks, string related, string recorded, string activity)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.Equal(fields, pane.Find(".task-fields").GetAttribute("aria-label"));
-        Assert.Equal([projects, tags, followers, attachments, dependencies, subtasks, related, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != projects));
+        Assert.Equal([projects, tags, followers, attachments, dependencies, subtasks, related, recorded, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != projects));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
         Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
     }
@@ -411,9 +411,9 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
 
-        pane.Find("#mention-open").Click();
-        pane.Find("#mention-kind").Change("3");
-        Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#mention-target option").Select(option => option.TextContent));
+        pane.Find("#comment-body-mention-open").Click();
+        pane.Find("#comment-body-mention-kind").Change("3");
+        Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#comment-body-mention-target option").Select(option => option.TextContent));
         Assert.DoesNotContain("role=\"alert\"", pane.Find(".task-pane-foot").InnerHtml);
     }
 
@@ -426,9 +426,9 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        pane.Find("#mention-open").Click();
-        pane.Find("#mention-kind").Change("3");
-        Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#mention-target option").Select(option => option.TextContent));
+        pane.Find("#comment-body-mention-open").Click();
+        pane.Find("#comment-body-mention-kind").Change("3");
+        Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#comment-body-mention-target option").Select(option => option.TextContent));
     }
 
     [Fact]

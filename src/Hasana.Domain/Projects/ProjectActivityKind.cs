@@ -32,4 +32,31 @@ public enum ProjectActivityKind
 
     /// <summary>A Status update was deleted.</summary>
     StatusUpdateDeleted,
+
+    /// <summary>The project was completed.</summary>
+    Completed,
+
+    /// <summary>The completed project was reopened.</summary>
+    Reopened,
+
+    /// <summary>The project was archived.</summary>
+    Archived,
+
+    /// <summary>The archived project was brought back.</summary>
+    Unarchived,
+
+    /// <summary>The Status cadence changed, from and to a cadence.</summary>
+    StatusCadenceChanged,
+
+    /// <summary>A Recorded decision was recorded.</summary>
+    DecisionRecorded,
+
+    /// <summary>A Recorded decision was withdrawn.</summary>
+    DecisionWithdrawn,
+
+    /// <summary>A withdrawn Recorded decision was reinstated.</summary>
+    DecisionReinstated,
+
+    /// <summary>The Shift mode changed, from and to the Shift mode.</summary>
+    ShiftModeChanged,
 }

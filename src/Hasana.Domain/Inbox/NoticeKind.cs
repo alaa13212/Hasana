@@ -176,4 +176,28 @@ public enum NoticeKind
 
     /// <summary>A finish to start blocking task of a task assigned to the recipient was completed.</summary>
     BlockingTaskCompleted,
+
+    /// <summary>An import from the Raw crawl into Hasana failed in its link step and kept what it had added.</summary>
+    ImportLinksFailed,
+
+    /// <summary>Someone commented on a Status update the recipient posted.</summary>
+    CommentedOnStatusUpdate,
+
+    /// <summary>A comment on a Status update mentioned the recipient.</summary>
+    MentionedInStatusUpdateComment,
+
+    /// <summary>A comment on a Status update mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInStatusUpdateComment,
+
+    /// <summary>A Status update the recipient owes for a Delivery project is due today.</summary>
+    StatusUpdateDue,
+
+    /// <summary>A Delivery project of a team the recipient leads or dispatches for went Status late.</summary>
+    StatusLate,
+
+    /// <summary>The why of a Recorded decision mentioned the recipient.</summary>
+    MentionedInRecordedDecision,
+
+    /// <summary>The why of a Recorded decision mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInRecordedDecision,
 }

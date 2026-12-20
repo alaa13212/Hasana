@@ -11,8 +11,23 @@ namespace Hasana.Application.Agents;
 /// </summary>
 public sealed record AgentProject(long Id, string Name, string TeamName, ProjectVisibility Visibility, string Description, bool CanEdit, AgentNamed? Owner)
 {
+    /// <summary>Whether the project is completed.</summary>
+    public bool IsCompleted { get; init; }
+
+    /// <summary>Whether the project is archived.</summary>
+    public bool IsArchived { get; init; }
+
+    /// <summary>How the project's tasks move when a task they wait on moves later.</summary>
+    public ShiftMode ShiftMode { get; init; }
+
     /// <summary>The Backlog health of a Backlog; null for a Delivery project.</summary>
     public BacklogHealth? BacklogHealth { get; init; }
+
+    /// <summary>How often a Delivery project owes a Status update, which agents only read; null for a Backlog.</summary>
+    public StatusCadence? StatusCadence { get; init; }
+
+    /// <summary>Whether a Status update is past its due day.</summary>
+    public bool IsStatusLate { get; init; }
 
     /// <summary>The latest Status update; null for none.</summary>
     public AgentStatusUpdate? LatestStatusUpdate { get; init; }

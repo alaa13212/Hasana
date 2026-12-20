@@ -21,18 +21,29 @@ public interface IStatusUpdateService
     Task<ProgressSnapshot> GetProgressAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Posts an update and returns its id, telling those it mentions. Refuses with <see cref="Refusal.UnknownProject" />,
+    ///     Posts an update and returns its id, telling those it mentions. A Complete update completes the project, and any other reopens a completed one. Refuses with <see cref="Refusal.UnknownProject" />,
     ///     <see cref="Refusal.ProjectChangeNotAllowed" /> and <see cref="Refusal.StatusUpdateNeedsDeliveryProject" />.
     /// </summary>
     Task<long> PostAsync(NewStatusUpdateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Changes what an update says, keeping its progress and posting date and marking it Edited, telling those it newly mentions.
-    ///     Refuses with <see cref="Refusal.UnknownStatusUpdate" />, <see cref="Refusal.ProjectChangeNotAllowed" />, and with
-    ///     <see cref="Refusal.StatusUpdateChanged" /> when it no longer says what the form says the caller saw.
+    ///     Changes what an update says, keeping its progress and posting date and marking it Edited, telling those it newly mentions; a completed project whose latest
+    ///     update is no longer a Complete one reopens. Refuses with <see cref="Refusal.UnknownStatusUpdate" />, <see cref="Refusal.ProjectChangeNotAllowed" />, and
+    ///     with <see cref="Refusal.StatusUpdateChanged" /> when it no longer says what the form says the caller saw.
     /// </summary>
     Task EditAsync(StatusUpdateEditForm form, CancellationToken cancellationToken);
 
-    /// <summary>Deletes an update for good; refuses with <see cref="Refusal.UnknownStatusUpdate" /> and <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
+    /// <summary>A project's Status cadence; refuses with <see cref="Refusal.UnknownProject" />.</summary>
+    Task<StatusCadenceView> GetCadenceAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Sets how often a Delivery project owes an update, its current period then owing nothing. Refuses with <see cref="Refusal.UnknownProject" />,
+    ///     <see cref="Refusal.ProjectChangeNotAllowed" /> and <see cref="Refusal.StatusUpdateNeedsDeliveryProject" />.
+    /// </summary>
+    Task SetCadenceAsync(StatusCadenceForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Deletes an update for good, reopening a completed project whose latest update is then no longer a Complete one; refuses with <see cref="Refusal.UnknownStatusUpdate" /> and <see cref="Refusal.ProjectChangeNotAllowed" />.
+    /// </summary>
     Task DeleteAsync(long statusUpdateId, CancellationToken cancellationToken);
 }

@@ -264,6 +264,7 @@
             <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
             <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
             <TaskRelated Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+            <TaskRecordedDecisions Detail="task" ViewedProjectId="ProjectId" OnOpen="OnOpen"/>
             <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
         }
     </div>

@@ -10,7 +10,7 @@ namespace Hasana.Domain.Projects;
 [Index(nameof(ProjectId), nameof(At))]
 public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
 {
-    /// <summary>The room for a Project role's label, a Key resource's name or a Status update's title.</summary>
+    /// <summary>The room for a Project role's label, a Key resource's name, a Status update's title or what a Recorded decision decided.</summary>
     public const int MAX_LABEL_OR_NAME_LENGTH = Attachment.MAX_NAME_LENGTH;
 
     public long Id { get; set; }
@@ -32,6 +32,18 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The Visibility after, for a <see cref="ProjectActivityKind.VisibilityChanged" /> entry.</summary>
     public ProjectVisibility? ToVisibility { get; set; }
 
+    /// <summary>The Status cadence before, for a <see cref="ProjectActivityKind.StatusCadenceChanged" /> entry.</summary>
+    public StatusCadence? FromCadence { get; set; }
+
+    /// <summary>The Status cadence after, for a <see cref="ProjectActivityKind.StatusCadenceChanged" /> entry.</summary>
+    public StatusCadence? ToCadence { get; set; }
+
+    /// <summary>The Shift mode before, for a <see cref="ProjectActivityKind.ShiftModeChanged" /> entry; stored as its number.</summary>
+    public ShiftMode? FromShiftMode { get; set; }
+
+    /// <summary>The Shift mode after, for a <see cref="ProjectActivityKind.ShiftModeChanged" /> entry.</summary>
+    public ShiftMode? ToShiftMode { get; set; }
+
     /// <summary>The Project owner before, for a <see cref="ProjectActivityKind.OwnerChanged" /> entry; null for none.</summary>
     public long? FromOwnerId { get; set; }
 
@@ -44,7 +56,7 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The label before a role change, the name of a Key resource taken off, or the title of a Status update deleted; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? FromLabelOrName { get; set; }
 
-    /// <summary>The label after a role change, the name of a Key resource added or restored, or the title of a Status update posted; null otherwise.</summary>
+    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, or what a Recorded decision recorded, withdrawn or reinstated decided; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? ToLabelOrName { get; set; }
 
     public Project Project { get; set; } = null!;

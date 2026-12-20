@@ -103,6 +103,29 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Mona Al-Saud changed how dependents shift from Consume buffer: only overlapping tasks move to None: they keep their dates")]
+    [InlineData("ar", "Mona Al-Saud غيّر طريقة إزاحة المهام التابعة من استهلاك الهامش: تتحرك المهام المتداخلة فقط إلى بلا إزاحة: تبقى تواريخها")]
+    public void A_Shift_mode_change_reads_as_a_sentence(string code, string sentence)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            Activity =
+            [
+                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-5), ProjectActivityKind.ShiftModeChanged, null, null)
+                {
+                    FromShiftMode = ShiftMode.ConsumeBuffer,
+                    ToShiftMode = ShiftMode.None,
+                },
+            ],
+        });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(sentence, page.Find("#project-activity .activity-text").TextContent);
+    }
+
+    [Theory]
     [InlineData("en", "changed the description", "changed who can read this project from Public to the workspace to Private", "changed the review rules")]
     [InlineData("ar", "غيّر الوصف", "غيّر من يقرأ هذا المشروع من عام لمساحة العمل إلى خاص", "غيّر قواعد المراجعة")]
     public void Each_kind_of_entry_reads_as_a_sentence_with_who_and_a_relative_time_with_the_exact_time_on_hover(string code, string described, string visibility, string rules)
@@ -174,6 +197,22 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
             foreach (string sentence in new[] { posted, deleted })
                 Assert.Contains(sentence, page.Find("#project-activity").TextContent);
         });
+    }
+
+    [Theory]
+    [InlineData("en", "changed the status cadence from Every 2 weeks to Monthly")]
+    [InlineData("ar", "غيّر وتيرة تحديث الحالة من كل أسبوعين إلى شهريًا")]
+    public void A_Status_cadence_change_reads_as_a_sentence(string code, string sentence)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            Activity = [new ProjectActivityView(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusCadenceChanged, null, null) { FromCadence = StatusCadence.EveryTwoWeeks, ToCadence = StatusCadence.Monthly }],
+        });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.WaitForAssertion(() => Assert.Contains(sentence, page.Find("#project-activity").TextContent));
     }
 
     [Theory]

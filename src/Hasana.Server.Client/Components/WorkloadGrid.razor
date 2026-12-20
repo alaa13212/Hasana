@@ -1,6 +1,8 @@
 @using Hasana.Application.Workload
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@inject IBrowserStorage Storage
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="workload-scroll" dir="ltr">
@@ -28,20 +30,32 @@
             </div>
             @foreach (WorkloadMember member in group.Members)
             {
-                <div @key="@($"name-{group.TeamId}-{member.Person.Id}")" id="@($"workload-member-{group.TeamId}-{member.Person.Id}")" class="workload-name">
-                    <span class="workload-who" dir="@Language.Current.HtmlDirection">
+                string row = RowOf(group, member);
+                bool isOpen = _open.Contains(row);
+                <div @key="@($"name-{row}")" id="@($"workload-member-{row}")" class="workload-name">
+                    <button id="@($"workload-toggle-{row}")" type="button" class="workload-who workload-toggle" dir="@Language.Current.HtmlDirection"
+                            aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"workload-tasks-{row}")" title="@Localizer["WorkloadShowTasks"]" @onclick="() => ToggleAsync(row)">
+                        <Icon Name="IconName.ChevronRight" Class="size-4 shrink-0"/>
                         <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
                         <span class="min-w-0">
                             <span class="workload-person"><UserText Text="@member.Person.Name"/></span>
-                            <span class="workload-capacity">@Localizer["WeeklyCapacityAWeek", member.Capacity.ToCapacityText()]</span>
+                            @if (member.Capacity is { } capacity)
+                            {
+                                <span class="workload-capacity">@Localizer["WeeklyCapacityAWeek", capacity.ToCapacityText()]</span>
+                            }
                         </span>
-                    </span>
+                    </button>
                 </div>
                 @foreach (WorkloadWeek week in member.Weeks)
                 {
                     <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start.ToIsoDate()}")" class="workload-cell">
-                        <WorkloadBar Week="week" Capacity="member.Capacity"/>
+                        <WorkloadBar Week="week" Measure="Workload.Measure" Capacity="member.Capacity" Peak="_peak"/>
                     </div>
+                }
+                @if (isOpen)
+                {
+                    <div @key="@($"gap-{row}")" class="workload-name workload-lane-gap"></div>
+                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks"/>
                 }
             }
         }
@@ -49,7 +63,32 @@
 </div>
 
 @code {
+    private const string OPEN_ROWS_KEY = "hasana.workload-open-rows";
+    private const char ROW_SEPARATOR = ' ';
+
+    private HashSet<string> _open = new();
+
+    private decimal _peak;
+
     /// <summary>The Workload shown.</summary>
     [Parameter, EditorRequired]
     public TeamWorkload Workload { get; set; } = null!;
+
+    protected override async Task OnInitializedAsync() =>
+        _open = (await Storage.GetAsync(OPEN_ROWS_KEY) ?? string.Empty).Split(ROW_SEPARATOR, StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+
+    /// <summary>The key of a member's row in a team's group, the same on every Workload that shows the team.</summary>
+    private static string RowOf(WorkloadGroup group, WorkloadMember member) => $"{group.TeamId}-{member.Person.Id}";
+
+    /// <summary>Opens or closes a member's row and remembers the open rows in this browser.</summary>
+    private async Task ToggleAsync(string row)
+    {
+        if (!_open.Remove(row))
+            _open.Add(row);
+
+        await Storage.SetAsync(OPEN_ROWS_KEY, string.Join(ROW_SEPARATOR, _open));
+    }
+
+    protected override void OnParametersSet() =>
+        _peak = Workload.Groups.SelectMany(group => group.Members).SelectMany(member => member.Weeks).Select(week => week.Total).DefaultIfEmpty().Max();
 }

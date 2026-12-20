@@ -1,20 +1,33 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="project-decisions-card" Heading="@Localizer["ProjectDecisionsHeading"]" Class="@Class">
-    <ItemList TItem="ProjectDecision" Id="latest-decisions" Items="Decisions" IsPlain="true" EmptyText="@Localizer["NoProjectDecisions"]" ItemKey="@(decision => decision.RequestId)">
-        <ItemTemplate Context="decision">
+    <ItemList TItem="ProjectDecisionEntry" Id="latest-decisions" Items="Decisions" IsPlain="true" EmptyText="@Localizer["NoProjectDecisions"]" ItemKey="@(entry => entry.Key)">
+        <ItemTemplate Context="entry">
             <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                <ProjectDecisionWhat Decision="decision"/>
-                <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                    <DecisionTag Outcome="decision.Result.Outcome"/>
-                    <UserText Text="@decision.Decider.Name"/>
-                    <RelativeTime At="decision.DecidedAt"/>
-                    <button type="button" class="link text-start" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
-                        <UserText Text="@decision.TaskName"/>
-                    </button>
-                </div>
+                @if (entry.Asked is { } decision)
+                {
+                    <ProjectDecisionWhat Decision="decision"/>
+                    <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                        <DecisionTag Outcome="decision.Result.Outcome"/>
+                        <UserText Text="@decision.Decider.Name"/>
+                        <RelativeTime At="decision.DecidedAt"/>
+                        <button type="button" class="link text-start" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
+                            <UserText Text="@decision.TaskName"/>
+                        </button>
+                    </div>
+                }
+                else if (entry.Recorded is { } recorded)
+                {
+                    <span class="font-medium wrap-break-word"><UserText Text="@recorded.What"/></span>
+                    <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                        <DecisionTag IsRecorded="true"/>
+                        <DeciderNames Names="recorded.Deciders.Select(person => person.Name)"/>
+                        <span>@recorded.DecidedOn.ToShortDate()</span>
+                    </div>
+                }
             </div>
         </ItemTemplate>
     </ItemList>
@@ -28,7 +41,7 @@
 
     /// <summary>The newest Decisions, newest first.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<ProjectDecision> Decisions { get; set; } = [];
+    public IReadOnlyList<ProjectDecisionEntry> Decisions { get; set; } = [];
 
     /// <summary>Runs with the id of a task to open.</summary>
     [Parameter]

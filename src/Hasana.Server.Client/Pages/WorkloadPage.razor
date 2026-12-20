@@ -2,6 +2,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Workload
+@using Hasana.Domain.Capacity
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
@@ -22,19 +23,25 @@ else
     <Breadcrumbs Items="Crumbs"/>
     <div class="workload-head">
         <PageHeading Text="@Localizer["Workload"]" Title="@Localizer.WithUserText("WorkloadOf", workload.TeamName)"/>
-        <div class="workload-weeks" dir="ltr">
-            <ActionButton Id="workload-previous" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronLeft" Text="@Localizer["PreviousWeek"]"
-                          AriaLabel="@Localizer["PreviousWeek"]" OnClick="() => Move(-1)"/>
-            <span class="workload-range"><bdi>@workload.WeekStarts[0].ToShortDate() – @WorkingCalendar.EndOfWeek(workload.WeekStarts[^1]).ToShortDate()</bdi></span>
-            <ActionButton Id="workload-next" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronRight" Text="@Localizer["NextWeek"]"
-                          AriaLabel="@Localizer["NextWeek"]" OnClick="() => Move(1)"/>
+        <div class="workload-tools">
+            <WorkloadMeasureMenu Measure="workload.Measure" AddressOf="AddressOf"/>
+            <div class="workload-weeks" dir="ltr">
+                <ActionButton Id="workload-previous" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronLeft" Text="@Localizer["PreviousWeek"]"
+                              AriaLabel="@Localizer["PreviousWeek"]" OnClick="() => Move(-1)"/>
+                <span class="workload-range"><bdi>@workload.WeekStarts[0].ToShortDate() – @WorkingCalendar.EndOfWeek(workload.WeekStarts[^1]).ToShortDate()</bdi></span>
+                <ActionButton Id="workload-next" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronRight" Text="@Localizer["NextWeek"]"
+                              AriaLabel="@Localizer["NextWeek"]" OnClick="() => Move(1)"/>
+            </div>
         </div>
     </div>
     <p class="workload-legend">
         <span><i class="workload-swatch is-view"></i>@Localizer["WorkloadInView"]</span>
         <span><i class="workload-swatch is-other"></i>@Localizer["WorkloadOther"]</span>
         <span><i class="workload-swatch is-private"></i>@Localizer["WorkloadPrivate"]</span>
-        <span><i class="workload-swatch is-over"></i>@Localizer["WorkloadOver"]</span>
+        @if (workload.Groups.SelectMany(group => group.Members).Any(member => member.Capacity is not null))
+        {
+            <span><i class="workload-swatch is-over"></i>@Localizer["WorkloadOver"]</span>
+        }
     </p>
     <WorkloadGrid Workload="workload"/>
 }
@@ -45,8 +52,10 @@ else
 
     private const string WEEK_QUERY = "week";
 
+    private const string FIELD_QUERY = "field";
+
     private TeamWorkload? _workload;
-    private (long TeamId, string? Week)? _loaded;
+    private (long TeamId, string? Week, string? Field)? _loaded;
 
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
@@ -55,6 +64,10 @@ else
     /// <summary>A day of the first week the address asks for; null for the current week.</summary>
     [Parameter, SupplyParameterFromQuery(Name = WEEK_QUERY)]
     public string? Week { get; set; }
+
+    /// <summary>The number field name the address measures in; null for task count.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FIELD_QUERY)]
+    public string? Field { get; set; }
 
     private IReadOnlyList<Crumb> Crumbs =>
     [
@@ -70,21 +83,26 @@ else
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (_loaded == (TeamId, Week))
+        if (_loaded == (TeamId, Week, Field))
             return;
 
         if (_loaded?.TeamId != TeamId)
             _workload = null;
 
-        _loaded = (TeamId, Week);
+        _loaded = (TeamId, Week, Field);
         await LoadAsync();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _workload = await Workloads.GetTeamAsync(new TeamWorkloadQuery { TeamId = TeamId, From = FromAddress() }, cancellationToken);
+        _workload = await Workloads.GetTeamAsync(new TeamWorkloadQuery { TeamId = TeamId, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)),
+            cancellationToken);
 
     private DateOnly? FromAddress() =>
         Week.TryParseIsoDate(out DateOnly day) ? day : null;
+
+    /// <summary>The address of the weeks shown in <paramref name="measure" />.</summary>
+    private string AddressOf(WeeklyCapacityMeasure measure) =>
+        Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.AddressName());
 
     /// <summary>Shows the weeks starting <paramref name="weeks" /> weeks from the first one shown.</summary>
     private Task Move(int weeks)

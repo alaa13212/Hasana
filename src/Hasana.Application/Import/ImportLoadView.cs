@@ -2,10 +2,19 @@ using Hasana.Domain.Import;
 
 namespace Hasana.Application.Import;
 
-/// <summary>A load of the Raw crawl into Hasana as its page shows it: its kind and state, how many of its projects are in, when it began and ended and what it added.</summary>
+/// <summary>
+///     A load of the Raw crawl into Hasana as its page shows it: its kind and state, how many of its projects are in, when it began and ended, what it added and the links it could
+///     not make.
+/// </summary>
 public sealed record ImportLoadView(ImportLoadKind Kind, ImportLoadState State, int ProjectCount, int DoneProjects, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, ImportAdded Added)
 {
-    /// <summary>The view of <paramref name="load" />, whose projects are loaded.</summary>
+    /// <summary>Whether what the load added stays in Hasana: once it finished, or failed only in its link step.</summary>
+    public bool IsKept { get; init; }
+
+    /// <summary>The links its failed link step could not make; none for any other load.</summary>
+    public UnmadeImportLinks UnmadeLinks { get; init; } = UnmadeImportLinks.NONE;
+
+    /// <summary>The view of <paramref name="load" />, whose projects are loaded, with no unmade links.</summary>
     public static ImportLoadView From(ImportLoad load, ImportAdded added) =>
-        new(load.Kind, load.State, load.Projects.Count, load.Projects.Count(project => project.IsDone), load.StartedAt, load.EndedAt, added);
+        new(load.Kind, load.State, load.Projects.Count, load.Projects.Count(project => project.IsDone), load.StartedAt, load.EndedAt, added) { IsKept = load.IsKept };
 }

@@ -50,10 +50,9 @@ else
                         </Control>
                     </OptionField>
                     <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Title"/>
-                    <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" @bind-Value="_form.CurrentProgress"/>
-                    <MentionPicker IdPrefix="current-mention" ProjectId="ProjectId" OnPicked="link => _form.CurrentProgress = _form.CurrentProgress.AppendWord(link)"/>
-                    <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" Preview="PreviewAsync" @bind-Value="_form.NextSteps"/>
-                    <MentionPicker IdPrefix="next-mention" ProjectId="ProjectId" OnPicked="link => _form.NextSteps = _form.NextSteps.AppendWord(link)"/>
+                    <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId"
+                                   @bind-Value="_form.CurrentProgress"/>
+                    <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.NextSteps"/>
                 </FormSection>
             </RefusalForm>
         }
@@ -86,6 +85,10 @@ else
     [Parameter]
     public long? StatusUpdateId { get; set; }
 
+    /// <summary>The value a new update starts with chosen; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VALUE_QUERY)]
+    public string? StartValue { get; set; }
+
     protected override IEnumerable<LiveItem> Watching => _project is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
 
     private bool IsEditing => StatusUpdateId is not null;
@@ -104,7 +107,7 @@ else
             _isOvertaken = false;
             _form = IsEditing
                 ? new StatusUpdateEditForm { StatusUpdateId = StatusUpdateId!.Value }
-                : new NewStatusUpdateForm { ProjectId = ProjectId };
+                : new NewStatusUpdateForm { ProjectId = ProjectId, Value = Enum.TryParse(StartValue, out StatusUpdateValue value) && Enum.IsDefined(value) ? value : null };
         }
 
         await base.OnParametersSetAsync();

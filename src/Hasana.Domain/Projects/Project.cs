@@ -1,6 +1,7 @@
 using Hasana.Domain.Comments;
 using Hasana.Domain.Import;
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
@@ -19,6 +20,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 {
     private static readonly Func<ReaderFacts, bool> IS_READABLE = new ReaderConditions<ReaderFacts>(facts => facts.IsWorkspaceAdmin, facts => facts.IsPublic,
         facts => facts.CanWorkOnTeam, facts => facts.IsMember).MayRead.Compile();
+
+    /// <summary>Which projects the side navigation, the team page and project pickers offer: those not archived.</summary>
+    public static Expression<Func<Project, bool>> IsActive { get; } = project => !project.IsArchived;
 
     public long Id { get; set; }
 
@@ -46,6 +50,36 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Whether a pull request deliverable counts as approved only once it is merged.</summary>
     public bool ShouldRequireMerge { get; set; }
 
+    /// <summary>When the project was completed; null while it is open.</summary>
+    public DateTimeOffset? CompletedAt { get; private set; }
+
+    /// <summary>The id of the person who completed the project; null while it is open.</summary>
+    public long? CompletedById { get; private set; }
+
+    /// <summary>
+    ///     Whether the project is archived: out of the side navigation, the default project list, the team page's project list and project pickers, the filter
+    ///     builder's and the mention picker's among them.
+    /// </summary>
+    public bool IsArchived { get; private set; }
+
+    /// <summary>How often the project owes a Status update while it is a Delivery project.</summary>
+    public StatusCadence StatusCadence { get; set; } = StatusCadence.EveryTwoWeeks;
+
+    /// <summary>When the Status cadence last started: at creation, by a change, or on reopening or bringing back the project.</summary>
+    public DateTimeOffset StatusCadenceSetAt { get; set; }
+
+    /// <summary>The due day of the update the project was Status late for when its cadence last changed, owed until a later update; null for none.</summary>
+    public DateOnly? StatusLateCarriedFor { get; set; }
+
+    /// <summary>The due day of the last Status update reminder sent; null for none.</summary>
+    public DateOnly? StatusRemindedFor { get; set; }
+
+    /// <summary>The due day of the last Status late notice sent; null for none.</summary>
+    public DateOnly? StatusLateToldFor { get; set; }
+
+    /// <summary>How the project's tasks move when a task they wait on moves later.</summary>
+    public ShiftMode ShiftMode { get; set; }
+
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
@@ -63,6 +97,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     public Team Team { get; set; } = null!;
 
+    /// <summary>The person who completed the project.</summary>
+    public Person? CompletedBy { get; set; }
+
     /// <summary>The person answerable for the project's Status updates.</summary>
     public Person? Owner { get; set; }
 
@@ -75,8 +112,39 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The filter the project's List view starts with.</summary>
     public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
 
+    /// <summary>Whether the project is completed.</summary>
+    public bool IsCompleted => CompletedAt is not null;
+
     /// <summary>Replaces the Project description.</summary>
     public void Describe(StoredText description) => Description = description.Value;
+
+    /// <summary>Marks the project completed by <paramref name="personId" /> at <paramref name="at" />.</summary>
+    public void Complete(long personId, DateTimeOffset at)
+    {
+        CompletedAt = at;
+        CompletedById = personId;
+    }
+
+    /// <summary>Puts the project away in the archive.</summary>
+    public void Archive() => IsArchived = true;
+
+    /// <summary>Brings the project back from the archive at <paramref name="at" />, its Status cadence starting over then.</summary>
+    public void Unarchive(DateTimeOffset at)
+    {
+        IsArchived = false;
+        RestartStatusCadence(at);
+    }
+
+    /// <summary>Puts a completed project back to open at <paramref name="at" />, its Status cadence starting over then.</summary>
+    public void Reopen(DateTimeOffset at)
+    {
+        CompletedAt = null;
+        CompletedById = null;
+        RestartStatusCadence(at);
+    }
+
+    /// <summary>The Shift mode a new project of <paramref name="kind" /> starts with: Consume buffer for a Delivery project, None for a Backlog.</summary>
+    public static ShiftMode DefaultShiftModeOf(ProjectKind kind) => kind == ProjectKind.Delivery ? ShiftMode.ConsumeBuffer : ShiftMode.None;
 
     /// <summary>Whether a person with <paramref name="rights" /> in the owning team may be the Project owner.</summary>
     public static bool CanBeOwner(TeamRights rights) => rights.Has(TeamRight.WorkOnProjects);
@@ -90,6 +158,13 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
+
+    /// <summary>Starts the Status cadence over at <paramref name="at" />, as for a new project: its period owes nothing and no late update is carried.</summary>
+    private void RestartStatusCadence(DateTimeOffset at)
+    {
+        StatusCadenceSetAt = at;
+        StatusLateCarriedFor = null;
+    }
 
     private sealed record ReaderFacts(bool IsWorkspaceAdmin, bool IsPublic, bool CanWorkOnTeam, bool IsMember);
 }

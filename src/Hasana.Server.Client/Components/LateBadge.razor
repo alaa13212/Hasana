@@ -1,9 +1,17 @@
 @inject IStringLocalizer<Strings> Localizer
 
-<span id="@Id" class="badge badge-error badge-sm">@Localizer["Late"]</span>
+<span id="@Id" class="badge badge-error badge-sm @Class">@(Text ?? Localizer["Late"])</span>
 
 @code {
     /// <summary>The badge's element id; null for none.</summary>
     [Parameter]
     public string? Id { get; set; }
+
+    /// <summary>The words on the badge; null for "Late".</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>More classes for the badge; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 }

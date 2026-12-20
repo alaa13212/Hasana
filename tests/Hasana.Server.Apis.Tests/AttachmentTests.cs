@@ -356,8 +356,8 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         long id = await UploadAsync(_mona, "hero.png");
 
         Refusal?[] outcomes = await Task.WhenAll(
-            OutcomeAsync(() => Files(_mona).Service.RemoveAsync(id, Ct)),
-            OutcomeAsync(() => Files(_sara).Service.RemoveAsync(id, Ct)));
+            TestWorkspace.OutcomeAsync(() => Files(_mona).Service.RemoveAsync(id, Ct)),
+            TestWorkspace.OutcomeAsync(() => Files(_sara).Service.RemoveAsync(id, Ct)));
 
         Assert.Equal([null, Refusal.UnknownAttachment], outcomes.Order());
         Assert.Single(await HistoryAsync(), entry => entry.Kind == ActivityKind.AttachmentRemoved);
@@ -368,7 +368,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long id = await DraftAsync(_sara, "hero.png");
 
-        Refusal?[] outcomes = await Task.WhenAll(OutcomeAsync(() => PostAsync(_sara, id)), OutcomeAsync(() => PostAsync(_sara, id)));
+        Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => PostAsync(_sara, id)), TestWorkspace.OutcomeAsync(() => PostAsync(_sara, id)));
 
         Assert.Equal([null, Refusal.UnknownAttachment], outcomes.Order());
         Assert.Single(await Comments(_mona).GetCommentsAsync(_task, Ct));
@@ -393,19 +393,6 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.DoesNotContain("<img", elsewhere);
         Assert.DoesNotContain("hero.png", elsewhere);
         Assert.Contains("data-kind=\"attachment\"", elsewhere);
-    }
-
-    private static async Task<Refusal?> OutcomeAsync(Func<Task> call)
-    {
-        try
-        {
-            await call();
-            return null;
-        }
-        catch (RefusedException refused)
-        {
-            return refused.Reason;
-        }
     }
 
     private static string Header(HttpResponseMessage response, string name) =>
