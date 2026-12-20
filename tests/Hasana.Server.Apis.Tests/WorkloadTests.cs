@@ -90,7 +90,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadMember mona = Member(await ReadAsync(_lead), _mona);
         WorkloadMember earlier = Member(await Workloads(_lead).GetTeamAsync(new TeamWorkloadQuery { TeamId = _art, From = _week.AddDays(-14), Weeks = 2 }, Ct), _mona);
 
-        Assert.Equal([1, 2, 1, 0], mona.Weeks.Take(4).Select(week => week.Total));
+        Assert.Equal([1m, 2m, 1m, 0m], mona.Weeks.Take(4).Select(week => week.Total));
         Assert.Equal(["Three weeks", "Due only"], mona.Tasks.Select(task => task.Name));
         Assert.Equal(["Long overdue", "Overdue"], earlier.Tasks.Select(task => task.Name));
     }
@@ -99,7 +99,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Work_listed_in_a_project_of_the_team_or_below_is_in_view_and_the_rest_is_other_work()
     {
         long campaign = await _dina.CreateProjectAsync("Campaign", _design);
-        long rigs = await _sara.CreateProjectAsync("Rigs", _characters);
+        long rigs = await _lead.CreateProjectAsync("Rigs", _art);
         await _dina.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _mona.Id, Role = TeamRole.Member }, Ct);
         await TaskOfAsync(_mona, new Work("Ours", _week));
         await TaskOfAsync(_mona, new Work("Theirs", _week, Project: campaign, By: _dina));
@@ -116,7 +116,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(["Also ours", "Below", "Ours", "Part of ours"], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.InView).Select(task => task.Name).Order());
         Assert.Equal([("Theirs", "Campaign")], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.Other).Select(task => (task.Name, task.ProjectName)));
         Assert.Equal("Spring release", mona.Tasks.Single(task => task.Name == "Also ours").ProjectName);
-        Assert.Equal((4, 1, 0), (mona.Weeks[0].InView, mona.Weeks[0].Other, mona.Weeks[0].Private));
+        Assert.Equal((4m, 1m, 0m), (mona.Weeks[0].InView, mona.Weeks[0].Other, mona.Weeks[0].Private));
         Assert.Empty(below.Tasks);
     }
 
@@ -147,7 +147,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadMember seenBySara = Member(await Workloads(_sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = _characters }, Ct), _sara);
 
         Assert.Equal([new WorkloadTask(null, null, null, _week, _week.AddDays(7), WorkloadTaskKind.Private)], seenByMona.Tasks);
-        Assert.Equal((0, 0, 1), (seenByMona.Weeks[0].InView, seenByMona.Weeks[0].Other, seenByMona.Weeks[0].Private));
+        Assert.Equal((0m, 0m, 1m), (seenByMona.Weeks[0].InView, seenByMona.Weeks[0].Other, seenByMona.Weeks[0].Private));
         Assert.Equal(("Hush", WorkloadTaskKind.Other), (seenBySara.Tasks[0].Name, seenBySara.Tasks[0].Kind));
     }
 
@@ -188,6 +188,9 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
             await TestWorkspace.AssertRefusedAsync(Refusal.WorkloadNotAllowed, () => ReadAsync(outsider));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Workloads(_mona).GetTeamAsync(new TeamWorkloadQuery { TeamId = TestWorkspace.UNKNOWN_ID }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, () => ReadAsync(_mona, WeeklyCapacityMeasure.OfField("Hours")));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure,
+            () => Workloads(_mona).GetTeamAsync(new TeamWorkloadQuery { TeamId = _art, Kind = (WeeklyCapacityMeasureKind)9 }, Ct));
         foreach (TeamWorkloadQuery query in new TeamWorkloadQuery[]
                  {
                      new() { TeamId = _art, Weeks = 0 },
@@ -248,12 +251,161 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal("Sketch", Member(workload, _mona).Tasks.Single().Name);
     }
 
+    [Fact]
+    public async Task A_number_field_is_matched_by_name_across_projects_and_the_first_Home_that_has_it_gives_the_value()
+    {
+        long campaign = await _dina.CreateProjectAsync("Campaign", _design);
+        long rigs = await _lead.CreateProjectAsync("Rigs", _art);
+        await _dina.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _mona.Id, Role = TeamRole.Member }, Ct);
+        long springHours = await FieldAsync(_lead, (_spring, "Hours"));
+        long campaignHours = await FieldAsync(_dina, (campaign, "hours"));
+        long ours = await TaskOfAsync(_mona, new Work("Ours", _week));
+        await SetHoursAsync(_lead, (ours, springHours, 3));
+        long theirs = await TaskOfAsync(_mona, new Work("Theirs", _week, Project: campaign, By: _dina));
+        await SetHoursAsync(_dina, (theirs, campaignHours, 5));
+        await _lead.Homes.AddHomeAsync(new AddHomeForm { TaskId = theirs, ProjectId = _spring }, Ct);
+        await SetHoursAsync(_dina, (theirs, springHours, 40));
+        long rig = await TaskOfAsync(_mona, new Work("Rig", _week, Project: rigs));
+        await _lead.Homes.AddHomeAsync(new AddHomeForm { TaskId = rig, ProjectId = _spring }, Ct);
+        await SetHoursAsync(_lead, (rig, springHours, 2));
+
+        WorkloadMember mona = Member(await ReadAsync(_lead, WeeklyCapacityMeasure.OfField("HOURS")), _mona);
+
+        Assert.Equal([3m, 5m, 2m], new[] { ours, theirs, rig }.Select(id => mona.Tasks.Single(task => task.TaskId == id).Value));
+        Assert.Equal((10m, 0m, 0), (mona.Weeks[0].InView, mona.Weeks[0].Other, mona.Weeks[0].Unvalued));
+
+        await _dina.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = campaignHours, IsListed = false }, Ct);
+        WorkloadMember offList = Member(await ReadAsync(_lead, WeeklyCapacityMeasure.OfField("Hours")), _mona);
+
+        Assert.Equal(40m, offList.Tasks.Single(task => task.TaskId == theirs).Value);
+    }
+
+    [Fact]
+    public async Task A_number_value_is_spread_evenly_over_the_working_days_the_task_spans()
+    {
+        long hours = await FieldAsync(_lead, (_spring, "Hours"));
+        long across = await TaskOfAsync(_mona, new Work("Across", _week.AddDays(7), _week));
+        await SetHoursAsync(_lead, (across, hours, 12));
+        long weekend = await TaskOfAsync(_mona, new Work("Weekend", _week.AddDays(19), _week.AddDays(19)));
+        await SetHoursAsync(_lead, (weekend, hours, 4));
+
+        WorkloadMember mona = Member(await ReadAsync(_lead, WeeklyCapacityMeasure.OfField("Hours")), _mona);
+
+        Assert.Equal([10m, 2m, 4m, 0m], mona.Weeks.Take(4).Select(week => week.Total));
+    }
+
+    [Fact]
+    public async Task Each_week_counts_the_tasks_with_no_value_for_the_field()
+    {
+        long hours = await FieldAsync(_lead, (_spring, "Hours"));
+        long valued = await TaskOfAsync(_mona, new Work("Valued", _week));
+        await SetHoursAsync(_lead, (valued, hours, 1));
+        await TaskOfAsync(_mona, new Work("Unvalued", _week.AddDays(7), _week));
+        await TaskOfAsync(_mona, new Work("Elsewhere", _week, Project: await _lead.CreateProjectAsync("Rigs", _art)));
+
+        WorkloadMember byHours = Member(await ReadAsync(_lead, WeeklyCapacityMeasure.OfField("Hours")), _mona);
+        WorkloadMember byCount = Member(await ReadAsync(_lead), _mona);
+
+        Assert.Equal([2, 1, 0], byHours.Weeks.Take(3).Select(week => week.Unvalued));
+        Assert.Equal([null, null], byHours.Tasks.Where(task => task.Name != "Valued").Select(task => task.Value));
+        Assert.Equal([0, 0], byCount.Weeks.Take(2).Select(week => week.Unvalued));
+    }
+
+    [Fact]
+    public async Task A_field_name_with_no_default_has_no_capacity_until_the_default_or_an_override_gives_one()
+    {
+        await FieldAsync(_lead, (_spring, "Hours"));
+        WeeklyCapacityMeasure measure = WeeklyCapacityMeasure.OfField("Hours");
+        TeamWorkload before = await ReadAsync(_lead, measure);
+        IWeeklyCapacityService admin = _workspace.Server.Api<IWeeklyCapacityService>(_workspace.Admin.Browser);
+
+        await admin.SetDefaultAsync(new DefaultWeeklyCapacityForm { Kind = WeeklyCapacityMeasureKind.NumberField, FieldName = "Hours", Value = 30 }, Ct);
+        await admin.SetOverrideAsync(new MemberWeeklyCapacityForm { PersonId = _mona.Id, Kind = WeeklyCapacityMeasureKind.NumberField, FieldName = "Hours", Value = 12.5m }, Ct);
+        TeamWorkload after = await ReadAsync(_lead, measure);
+
+        Assert.True(measure.IsSameAs(before.Measure));
+        Assert.Equal((null, null), (Member(before, _mona).Capacity, Member(before, _lead).Capacity));
+        Assert.Equal((12.5m, 30m), (Member(after, _mona).Capacity, Member(after, _lead).Capacity));
+    }
+
+    [Fact]
+    public async Task A_watched_Workload_hears_of_a_changed_number_value()
+    {
+        long hours = await FieldAsync(_lead, (_spring, "Hours"));
+        long task = await TaskOfAsync(_mona, new Work("Sketch", _week));
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_lead.Browser).WatchAsync(new LiveItem(LiveItemKind.Workload, _art), signal.SignalAsync);
+
+        await SetHoursAsync(_lead, (task, hours, 3));
+
+        await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_task_the_reader_may_not_read_adds_its_value_to_the_weeks_but_shows_none_to_the_API_or_an_agent()
+    {
+        long secret = await _dina.CreateProjectAsync("Secret", (_design, ProjectVisibility.Private));
+        await _dina.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _sara.Id, Role = TeamRole.Member }, Ct);
+        long secretHours = await FieldAsync(_dina, (secret, "Hours"));
+        long hush = await TaskOfAsync(_sara, new Work("Hush", _week, Project: secret, By: _dina));
+        await SetHoursAsync(_dina, (hush, secretHours, 7));
+        Connected connected = await _workspace.Server.Agents.ConnectAsync(_mona.Browser, AgentAccess.ReadOnly);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
+
+        WorkloadMember seen = Member(await ReadAsync(_mona, WeeklyCapacityMeasure.OfField("Hours")), _sara);
+        TeamWorkload byAgent = await agent.ReadAsync<TeamWorkload>("get_workload", new { query = new { teamId = _art, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
+
+        Assert.Equal([new WorkloadTask(null, null, _week, _week, WorkloadTaskKind.Private)], seen.Tasks);
+        Assert.Equal((7m, 0), (seen.Weeks[0].Private, seen.Weeks[0].Unvalued));
+        Assert.Null(Member(byAgent, _sara).Tasks.Single().Value);
+        Assert.Equal(7m, Member(byAgent, _sara).Weeks[0].Private);
+    }
+
+    [Fact]
+    public async Task A_watched_Workload_hears_of_a_number_field_renamed_or_taken_off_its_list_in_any_project()
+    {
+        long campaign = await _dina.CreateProjectAsync("Campaign", _design);
+        long hours = await FieldAsync(_dina, (campaign, "Hours"));
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_lead.Browser).WatchAsync(new LiveItem(LiveItemKind.Workload, _art), signal.SignalAsync);
+
+        await _dina.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = hours, Name = "Effort" }, Ct);
+        await signal.WaitAsync();
+        await signal.DrainAsync();
+
+        await _dina.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = hours, IsListed = false }, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task An_agent_reads_a_Workload_in_a_number_field()
+    {
+        long hours = await FieldAsync(_lead, (_spring, "Hours"));
+        long task = await TaskOfAsync(_mona, new Work("Sketch", _week));
+        await SetHoursAsync(_lead, (task, hours, 3));
+        Connected connected = await _workspace.Server.Agents.ConnectAsync(_mona.Browser, AgentAccess.ReadOnly);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
+
+        TeamWorkload workload = await agent.ReadAsync<TeamWorkload>("get_workload", new { query = new { teamId = _art, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
+
+        Assert.Equal(3m, Member(workload, _mona).Weeks[0].Total);
+    }
+
     private static WorkloadMember Member(TeamWorkload workload, TestWorkspace.Member member) =>
         workload.Groups.SelectMany(group => group.Members).Single(row => row.Person.Id == member.Id);
 
     private IWorkloadService Workloads(TestWorkspace.Member member) => _workspace.Server.Api<IWorkloadService>(member.Browser);
 
     private Task<TeamWorkload> ReadAsync(TestWorkspace.Member member) => Workloads(member).GetTeamAsync(new TeamWorkloadQuery { TeamId = _art }, Ct);
+
+    private Task<TeamWorkload> ReadAsync(TestWorkspace.Member member, WeeklyCapacityMeasure measure) =>
+        Workloads(member).GetTeamAsync(new TeamWorkloadQuery { TeamId = _art, Kind = measure.Kind, FieldName = measure.FieldName }, Ct);
+
+    private static Task<long> FieldAsync(TestWorkspace.Member maker, (long ProjectId, string Name) field) =>
+        maker.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = field.ProjectId, Name = field.Name, Kind = CustomFieldKind.Number }, Ct);
+
+    private static Task SetHoursAsync(TestWorkspace.Member setter, (long TaskId, long FieldId, decimal Number) value) =>
+        setter.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = value.TaskId, FieldId = value.FieldId, Number = value.Number }, Ct);
 
     private async Task<long> TaskOfAsync(TestWorkspace.Member assignee, Work work)
     {

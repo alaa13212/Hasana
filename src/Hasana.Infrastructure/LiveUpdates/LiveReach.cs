@@ -164,13 +164,17 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         (await db.ReadSelfAndAboveAsync(teamIds, cancellationToken)).Select(id => new LiveItem(LiveItemKind.Workload, id)).ToList();
 
     /// <summary>
-    ///     Adds the Workloads that count a changed task, by its assignee now or before, or show a changed team. Runs after
+    ///     Adds the Workloads that count a changed task, by its assignee now or before, or show a changed team, and every one when a Number
+    ///     field changed, as adding, renaming, listing or removing one changes what a Workload in its name sums on any project. Runs after
     ///     <see cref="AddMyWorkAsync" />, which reads the assignees and the teams of the deactivated.
     /// </summary>
     private static async Task AddWorkloadsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
     {
         long[] memberIds = reach.FormerAssigneeIds.Union(reach.AssigneeIds).ToArray();
         HashSet<long> teamIds = [.. reach.ReseatedTeamIds];
+        if (reach.IsEveryWorkloadReached)
+            teamIds.UnionWith(await db.Teams.AsNoTracking().Select(team => team.Id).ToListAsync(cancellationToken));
+
         if (memberIds.Length > 0)
         {
             teamIds.UnionWith(await db.TeamMemberships.AsNoTracking().Where(membership => memberIds.Contains(membership.PersonId))
@@ -306,6 +310,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 break;
             case CustomField field:
                 reach.Items.Add(new LiveItem(LiveItemKind.ProjectFields, field.ProjectId));
+                reach.IsEveryWorkloadReached |= field.Kind == CustomFieldKind.Number;
                 break;
             case CustomFieldOption { CustomField: { } owner }:
                 reach.Items.Add(new LiveItem(LiveItemKind.ProjectFields, owner.ProjectId));
@@ -494,5 +499,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         public HashSet<long> ReseatedTeamIds { get; } = new();
 
         public HashSet<long> DeactivationIds { get; } = new();
+
+        /// <summary>Whether the save changed a Number field, which reaches every Workload.</summary>
+        public bool IsEveryWorkloadReached { get; set; }
     }
 }

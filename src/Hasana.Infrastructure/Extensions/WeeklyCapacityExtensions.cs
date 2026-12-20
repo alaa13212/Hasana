@@ -1,5 +1,7 @@
 using Hasana.Application.Capacity;
+using Hasana.Application.Refusals;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +10,35 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Which Weekly capacity applies: a member's override, else the Organisation default, else the built-in one.</summary>
 internal static class WeeklyCapacityExtensions
 {
+    /// <summary>Task count, then each Number custom field name of the workspace by name, one for names that differ only in case.</summary>
+    public static async Task<IReadOnlyList<WeeklyCapacityMeasure>> ReadWeeklyCapacityMeasuresAsync(this HasanaDbContext db, CancellationToken cancellationToken)
+    {
+        List<string> names = await db.CustomFields.AsNoTracking()
+            .Where(field => field.Kind == CustomFieldKind.Number)
+            .Select(field => field.Name)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        IEnumerable<WeeklyCapacityMeasure> fields = names
+            .GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.Min(StringComparer.Ordinal)!)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(WeeklyCapacityMeasure.OfField);
+        return [WeeklyCapacityMeasure.TASK_COUNT, .. fields];
+    }
+
+    /// <summary>The workspace's own measure that <paramref name="asked" /> names; refuses with <see cref="Refusal.UnknownWeeklyCapacityMeasure" /> when none does.</summary>
+    public static async Task<WeeklyCapacityMeasure> ResolveWeeklyCapacityMeasureAsync(this HasanaDbContext db, WeeklyCapacityMeasure asked, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<WeeklyCapacityMeasure> measures = await db.ReadWeeklyCapacityMeasuresAsync(cancellationToken);
+        foreach (WeeklyCapacityMeasure measure in measures)
+        {
+            if (measure.IsSameAs(asked))
+                return measure;
+        }
+
+        throw new RefusedException(Refusal.UnknownWeeklyCapacityMeasure);
+    }
+
     /// <summary>The default of each of <paramref name="measures" />.</summary>
     public static async Task<List<WeeklyCapacityLine>> ReadWeeklyCapacityDefaultsAsync(this HasanaDbContext db, IReadOnlyList<WeeklyCapacityMeasure> measures, CancellationToken cancellationToken)
     {

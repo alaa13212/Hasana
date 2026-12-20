@@ -1,0 +1,61 @@
+@using Hasana.Application.Capacity
+@using Hasana.Domain.Capacity
+@using Hasana.Server.Client.Extensions
+@using Microsoft.Extensions.Logging
+@inject IWeeklyCapacityService Capacities
+@inject TimeProvider Clock
+@inject ILogger<WorkloadMeasureMenu> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+<DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" ButtonId="workload-measure" ContentId="workload-measures" ButtonIcon="IconName.ChevronDown" IsTextShown="true"
+              ButtonText="@Localizer.MeasureLabel(Measure)" AriaLabel="@Localizer["WorkloadMeasure", Localizer.MeasureLabel(Measure)]" ContentClass="picker-menu">
+    @foreach ((WeeklyCapacityMeasure measure, int index) in Choices.Select((measure, index) => (measure, index)))
+    {
+        bool isCurrent = measure.IsSameAs(Measure);
+        <a @key="index" id="@($"workload-measure-{index}")" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" href="@AddressOf(measure)"
+           aria-current="@(isCurrent ? "page" : null)" @onclick="Close">
+            <UserText Text="@Localizer.MeasureLabel(measure)"/>
+        </a>
+    }
+</DropdownMenu>
+
+@code {
+    /// <summary>How long the menu waits for the workspace's measures before offering only those it knows.</summary>
+    public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+
+    private bool _isOpen;
+    private IReadOnlyList<WeeklyCapacityMeasure>? _measures;
+
+    /// <summary>What the Workload is measured in now.</summary>
+    [Parameter, EditorRequired]
+    public WeeklyCapacityMeasure Measure { get; set; }
+
+    /// <summary>The address of the Workload in a measure.</summary>
+    [Parameter, EditorRequired]
+    public Func<WeeklyCapacityMeasure, string> AddressOf { get; set; } = null!;
+
+    /// <summary>Task count and every number field name of the workspace once read, else task count and the measure shown.</summary>
+    private IEnumerable<WeeklyCapacityMeasure> Choices =>
+        _measures ?? (Measure.IsTaskCount ? [Measure] : [WeeklyCapacityMeasure.TASK_COUNT, Measure]);
+
+    /// <summary>Opens or closes the menu, reading the workspace's measures on opening; a read that fails or outlasts <see cref="READ_LIMIT" /> leaves the known ones.</summary>
+    private async Task ToggleAsync(bool isOpen)
+    {
+        _isOpen = isOpen;
+        if (!isOpen)
+            return;
+
+        using CancellationTokenSource limit = new(READ_LIMIT, Clock);
+        try
+        {
+            IReadOnlyList<WeeklyCapacityLine> lines = await Capacities.GetDefaultsAsync(limit.Token).WaitAsync(limit.Token);
+            _measures = lines.Select(line => line.Measure).ToList();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Workload measure menu: reading the workspace's Weekly capacity measures failed or timed out; offering only the known measures.");
+        }
+    }
+
+    private void Close() => _isOpen = false;
+}
