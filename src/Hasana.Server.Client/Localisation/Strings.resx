@@ -5355,6 +5355,12 @@
   <data name="WorkloadCell" xml:space="preserve">
     <value>{0} of {1} tasks. Work in this view: {2}. Other work: {3}. Private tasks: {4}.</value>
   </data>
+  <data name="WorkloadNoTasks" xml:space="preserve">
+    <value>No tasks in these weeks</value>
+  </data>
+  <data name="WorkloadShowTasks" xml:space="preserve">
+    <value>Show or hide their tasks</value>
+  </data>
   <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
     <value>Only members of the team or a team above it, and workspace admins, can open its workload.</value>
   </data>

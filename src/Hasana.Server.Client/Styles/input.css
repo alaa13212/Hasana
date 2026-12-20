@@ -1250,7 +1250,7 @@
         color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
     }
 
-    [dir=rtl] :is(.row-chevron, .expand-button:not([aria-expanded=true]) .icon, .subtask-of .icon) {
+    [dir=rtl] :is(.row-chevron, :is(.expand-button, .workload-toggle):not([aria-expanded=true]) .icon, .subtask-of .icon) {
         transform: scaleX(-1);
     }
 
@@ -1576,11 +1576,11 @@
         background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
     }
 
-    .expand-button .icon {
+    :is(.expand-button, .workload-toggle) .icon {
         transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .expand-button[aria-expanded=true] .icon {
+    :is(.expand-button, .workload-toggle)[aria-expanded=true] .icon {
         transform: rotate(90deg);
     }
 
@@ -2055,8 +2055,32 @@
         block-size: 0;
     }
 
+    /* One colour for each kind of work, so the legend, the week bars and the task bars agree; private work is hatched in its colour. */
+    .workload-legend,
+    .workload-scroll {
+        --workload-view: var(--color-base-content);
+        --workload-other: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+        --workload-private: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+        --workload-hatch: repeating-linear-gradient(45deg, var(--workload-private) 0 2px, transparent 2px 4px);
+    }
+
+    :is(.workload-swatch, .workload-segment, .workload-task).is-view {
+        --workload-kind: var(--workload-view);
+        --workload-fill: var(--workload-view);
+    }
+
+    :is(.workload-swatch, .workload-segment, .workload-task).is-other {
+        --workload-kind: var(--workload-other);
+        --workload-fill: var(--workload-other);
+    }
+
+    :is(.workload-swatch, .workload-segment, .workload-task).is-private {
+        --workload-kind: var(--workload-private);
+        --workload-fill: var(--workload-hatch);
+    }
+
     .workload-hatch {
-        fill: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+        fill: var(--workload-private);
     }
 
     .workload-bar {
@@ -2085,24 +2109,13 @@
         font-weight: 600;
     }
 
-    .workload-segment.is-view {
-        fill: var(--color-base-content);
+    /* A private segment takes the hatch pattern from its fill attribute. */
+    .workload-segment:is(.is-view, .is-other) {
+        fill: var(--workload-kind);
     }
 
-    .workload-swatch.is-view {
-        background: var(--color-base-content);
-    }
-
-    .workload-segment.is-other {
-        fill: color-mix(in oklab, var(--color-base-content) 35%, transparent);
-    }
-
-    .workload-swatch.is-other {
-        background: color-mix(in oklab, var(--color-base-content) 35%, transparent);
-    }
-
-    .workload-swatch.is-private {
-        background: repeating-linear-gradient(45deg, color-mix(in oklab, var(--color-base-content) 55%, transparent) 0 2px, transparent 2px 4px);
+    .workload-swatch:is(.is-view, .is-other, .is-private) {
+        background: var(--workload-fill);
     }
 
     .workload-segment.is-over {
@@ -2111,6 +2124,137 @@
 
     .workload-swatch.is-over {
         background: var(--color-error);
+    }
+
+    .workload-toggle {
+        margin: -0.4rem -0.6rem;
+        padding: 0.4rem 0.6rem;
+        align-self: stretch;
+        cursor: pointer;
+        text-align: start;
+        border-radius: var(--radius-field);
+    }
+
+    .workload-toggle:hover {
+        background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    .workload-toggle:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+    }
+
+    .workload-toggle .icon {
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    /* A member's tasks on the days they span, one column a day, with a line where each week starts. */
+    .workload-grid > .workload-lane {
+        grid-column: 2 / -1;
+        contain: inline-size;
+        display: grid;
+        grid-template-columns: repeat(var(--workload-days), minmax(0, 1fr));
+        grid-auto-rows: minmax(1.75rem, auto);
+        align-items: start;
+        row-gap: 0.25rem;
+        --workload-lane-padding: 0.35rem;
+        padding: var(--workload-lane-padding) 0;
+        background-color: var(--color-base-100);
+        background-image: linear-gradient(to right, var(--color-base-300) 1px, transparent 1px);
+        background-size: calc(100% * var(--workload-week-days) / var(--workload-days)) 100%;
+    }
+
+    /* Days outside the work week, shaded through every row of the lane. */
+    .workload-day-off {
+        grid-column: var(--day);
+        grid-row: 1 / span var(--rows);
+        align-self: stretch;
+        margin-block: calc(-1 * var(--workload-lane-padding));
+        background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+    }
+
+    .workload-grid > .workload-lane-gap {
+        padding: 0;
+    }
+
+    /* A bar is tinted with its kind's colour and marked at its start the way the legend draws the kind. */
+    .workload-task {
+        position: relative;
+        grid-column: var(--from) / var(--to);
+        grid-row: var(--row);
+        display: flex;
+        gap: 0.25rem;
+        min-inline-size: 0;
+        margin-inline: 2px;
+        padding-block: 0.2rem;
+        padding-inline: 0.65rem 0.4rem;
+        overflow: hidden;
+        --workload-tint: color-mix(in oklab, var(--workload-kind) 14%, transparent);
+        background: linear-gradient(var(--workload-tint), var(--workload-tint)) var(--color-base-100);
+        border: 1px solid var(--color-base-300);
+        border-radius: 0.35rem;
+        font-size: 0.75rem;
+        line-height: 1.3;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .workload-task::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        inline-size: 0.3rem;
+        background: var(--workload-fill);
+    }
+
+    .workload-task > span {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+    }
+
+    .workload-task > span,
+    .workload-task > span > div {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .workload-task > .workload-task-project {
+        display: flex;
+        flex-shrink: 1000;
+        gap: 0.25rem;
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    /* A tapped bar grows past its days to show its whole name. */
+    .workload-task.is-shown {
+        z-index: 1;
+        justify-self: start;
+        inline-size: max-content;
+        min-inline-size: calc(100% - 4px);
+        max-inline-size: 16rem;
+        flex-wrap: wrap;
+        box-shadow: 0 2px 6px color-mix(in oklab, var(--color-base-content) 18%, transparent);
+    }
+
+    .workload-task.is-shown > span,
+    .workload-task.is-shown > span > div {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .workload-task:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 1px;
+    }
+
+    .workload-empty {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        padding-inline: 0.6rem;
+        font-size: 0.75rem;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
 
     /* The bar is drawn in its own units and stretched to its box; it reads from the start side in either direction. */

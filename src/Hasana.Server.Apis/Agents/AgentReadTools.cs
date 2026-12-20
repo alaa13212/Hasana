@@ -37,7 +37,7 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
 
     [McpServerTool(Name = "get_workload", Title = "Get a team's Workload", ReadOnly = true, UseStructuredContent = true)]
-    [Description("A team's Workload in task count, the teams below grouped under it: for each member their Weekly capacity, the count of open dated tasks in each week (inView: in projects of the team or a team below; other; private) and those tasks with their dates. " +
-                 "A task you may not read has its dates and no id or name. For members of the team or a team above, and workspace admins.")]
+    [Description("A team's Workload in task count, the teams below grouped under it: for each member their Weekly capacity, the count of open dated tasks in each week (inView: in projects of the team or a team below; other; private) and those tasks with their dates and a project you may read that lists them. " +
+                 "A task you may not read has its dates and no id, name or project. For members of the team or a team above, and workspace admins.")]
     public Task<TeamWorkload> GetWorkloadAsync(TeamWorkloadQuery query, CancellationToken cancellationToken) => workload.GetTeamAsync(query, cancellationToken);
 }

@@ -1,6 +1,7 @@
 using Hasana.Application.Capacity;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
+using Hasana.Application.Setup;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Workload;
@@ -61,6 +62,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(["Art", "Characters"], workload.Groups.Select(group => group.TeamName));
         Assert.Equal(["Lina Al-Harbi", "Mona Al-Saud"], workload.Groups[0].Members.Select(member => member.Person.Name));
         Assert.Equal(["Sara Al-Noor"], workload.Groups[1].Members.Select(member => member.Person.Name));
+        Assert.Equal(SetupForm.DEFAULT_WORK_WEEK, workload.WorkWeek);
     }
 
     [Fact]
@@ -112,7 +114,8 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadMember below = Member(await Workloads(_sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = _characters }, Ct), _sara);
 
         Assert.Equal(["Also ours", "Below", "Ours", "Part of ours"], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.InView).Select(task => task.Name).Order());
-        Assert.Equal(["Theirs"], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.Other).Select(task => task.Name));
+        Assert.Equal([("Theirs", "Campaign")], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.Other).Select(task => (task.Name, task.ProjectName)));
+        Assert.Equal("Spring release", mona.Tasks.Single(task => task.Name == "Also ours").ProjectName);
         Assert.Equal((4, 1, 0), (mona.Weeks[0].InView, mona.Weeks[0].Other, mona.Weeks[0].Private));
         Assert.Empty(below.Tasks);
     }
@@ -129,7 +132,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadTask seenByMona = Member(await ReadAsync(_mona), _sara).Tasks.Single();
         WorkloadTask seenByAdmin = Member(await ReadAsync(_workspace.Admin), _sara).Tasks.Single();
 
-        Assert.Equal((task, "Shared", WorkloadTaskKind.Other), (seenByMona.TaskId, seenByMona.Name, seenByMona.Kind));
+        Assert.Equal((task, "Shared", "Campaign", WorkloadTaskKind.Other), (seenByMona.TaskId, seenByMona.Name, seenByMona.ProjectName, seenByMona.Kind));
         Assert.Equal(WorkloadTaskKind.InView, seenByAdmin.Kind);
     }
 
@@ -143,9 +146,22 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadMember seenByMona = Member(await ReadAsync(_mona), _sara);
         WorkloadMember seenBySara = Member(await Workloads(_sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = _characters }, Ct), _sara);
 
-        Assert.Equal([new WorkloadTask(null, null, _week, _week.AddDays(7), WorkloadTaskKind.Private)], seenByMona.Tasks);
+        Assert.Equal([new WorkloadTask(null, null, null, _week, _week.AddDays(7), WorkloadTaskKind.Private)], seenByMona.Tasks);
         Assert.Equal((0, 0, 1), (seenByMona.Weeks[0].InView, seenByMona.Weeks[0].Other, seenByMona.Weeks[0].Private));
         Assert.Equal(("Hush", WorkloadTaskKind.Other), (seenBySara.Tasks[0].Name, seenBySara.Tasks[0].Kind));
+    }
+
+    [Fact]
+    public async Task A_readable_task_listed_in_no_project_the_reader_may_read_is_other_work_with_no_project()
+    {
+        long secret = await _dina.CreateProjectAsync("Secret", (_design, ProjectVisibility.Private));
+        await _dina.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _sara.Id, Role = TeamRole.Member }, Ct);
+        long task = await TaskOfAsync(_sara, new Work("Hush", _week, Project: secret, By: _dina));
+        await _dina.Teams.RemoveMemberAsync(_design, _sara.Id, Ct);
+
+        WorkloadTask seenBySara = Member(await Workloads(_sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = _characters }, Ct), _sara).Tasks.Single();
+
+        Assert.Equal(new WorkloadTask(task, "Hush", null, _week, _week, WorkloadTaskKind.Other), seenBySara);
     }
 
     [Fact]
