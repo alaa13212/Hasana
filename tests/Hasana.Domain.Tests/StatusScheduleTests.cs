@@ -72,13 +72,27 @@ public sealed class StatusScheduleTests
     }
 
     [Fact]
+    public void A_late_update_carried_over_a_cadence_change_is_owed_until_a_later_update_and_then_the_new_cadence_applies()
+    {
+        DateOnly carried = new(2026, 12, 3);
+        StatusSchedule schedule = new(StatusCadence.Monthly, SET_AT, Calendar()) { LateCarriedFor = carried };
+        StatusMark before = new(SET_AT.AddHours(-1), StatusUpdateValue.OnTrack);
+        StatusMark after = new(SET_AT.AddHours(1), StatusUpdateValue.OnTrack);
+
+        Assert.Equal(new StatusOwing(carried, IsLate: true, IsDueToday: false, carried), At(schedule, new DateOnly(2026, 12, 10)).OwingAfter(before));
+        Assert.Null(At(schedule, new DateOnly(2026, 12, 10)).OwingAfter(after));
+        Assert.Equal(new StatusOwing(new DateOnly(2027, 1, 31), IsLate: true, IsDueToday: false, SET_ON), At(schedule, new DateOnly(2027, 2, 1)).OwingAfter(after));
+    }
+
+    [Fact]
     public void Off_owes_nothing()
     {
         Assert.Null(At(Schedule(StatusCadence.Off), new DateOnly(2027, 3, 1)).OwingAfter(null));
     }
 
-    private StatusSchedule Schedule(StatusCadence cadence) =>
-        new(cadence, SET_AT, new WorkingCalendar(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock));
+    private StatusSchedule Schedule(StatusCadence cadence) => new(cadence, SET_AT, Calendar());
+
+    private WorkingCalendar Calendar() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
 
     private StatusSchedule At(StatusSchedule schedule, DateOnly day)
     {

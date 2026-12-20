@@ -13,6 +13,9 @@ internal sealed class StatusRow
 
     public DateTimeOffset CadenceSetAt { get; init; }
 
+    /// <summary>The due day of a late update a cadence change carried over; null for none.</summary>
+    public DateOnly? LateCarriedFor { get; init; }
+
     /// <summary>The due day the last reminder was sent for; null for none.</summary>
     public DateOnly? RemindedFor { get; init; }
 

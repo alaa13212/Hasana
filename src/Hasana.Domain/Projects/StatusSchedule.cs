@@ -12,8 +12,12 @@ public sealed class StatusSchedule
     private readonly StatusCadence _cadence;
     private readonly WorkingCalendar _calendar;
     private readonly DateOnly _fortnightAnchor;
+    private readonly DateTimeOffset _setAt;
     private readonly DateOnly _setOn;
     private readonly StatusPeriod _setIn;
+
+    /// <summary>The due day of an update missed under an earlier cadence and still owed when this one was set; null for none.</summary>
+    public DateOnly? LateCarriedFor { get; init; }
 
     /// <param name="cadence">The cadence, <see cref="StatusCadence.Off" /> for a project that owes nothing.</param>
     /// <param name="setAt">When the cadence was set; its period owes nothing.</param>
@@ -22,6 +26,7 @@ public sealed class StatusSchedule
     {
         _cadence = cadence;
         _calendar = calendar;
+        _setAt = setAt;
         _setOn = calendar.DayOf(setAt);
         _fortnightAnchor = calendar.StartOfWeek(_setOn);
         _setIn = cadence == StatusCadence.Off ? default : PeriodOf(_setOn);
@@ -29,7 +34,10 @@ public sealed class StatusSchedule
 
     /// <summary>The Status cadence of <paramref name="project" /> over <paramref name="calendar" />; a Backlog owes nothing.</summary>
     public static StatusSchedule Of(Project project, WorkingCalendar calendar) =>
-        new(project.Kind == ProjectKind.Delivery ? project.StatusCadence : StatusCadence.Off, project.StatusCadenceSetAt, calendar);
+        new(project.Kind == ProjectKind.Delivery ? project.StatusCadence : StatusCadence.Off, project.StatusCadenceSetAt, calendar)
+        {
+            LateCarriedFor = project.StatusLateCarriedFor,
+        };
 
     /// <summary>What the project owes today after its latest update <paramref name="latest" />, null for none; null when it owes nothing.</summary>
     public StatusOwing? OwingAfter(StatusMark? latest)
@@ -43,6 +51,9 @@ public sealed class StatusSchedule
         StatusPeriod ended = DueDateOf(current) < today ? current : PeriodOf(current.First.AddDays(-1));
         DateOnly since = postedOn > _setOn ? postedOn.Value : _setOn;
         bool isDueToday = DueDateOf(current) == today && IsOwed(current) && !(postedOn >= current.First);
+        if (LateCarriedFor is { } carried && !(latest?.PostedAt > _setAt))
+            return new StatusOwing(carried, IsLate: true, isDueToday, carried);
+
         if (IsOwed(ended) && !(postedOn >= ended.First))
             return new StatusOwing(DueDateOf(ended), IsLate: true, isDueToday, since);
 

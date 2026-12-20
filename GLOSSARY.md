@@ -227,7 +227,7 @@ A Text, Number or Dropdown field that belongs to one portfolio, with a value per
 _Avoid_: Custom field (that belongs to a project and is valued per task)
 
 **Project owner**:
-The one person a project may name as answerable for its Status updates, its creator by default; whoever works on the owning team's projects names them from among those people, and a Departure that takes them out of that group clears it. A Delivery project with no owner sends its Status update reminders to the owning team's own lead and Dispatchers.
+The one person a project may name as answerable for its Status updates, its creator by default; whoever works on the owning team's projects names them from among those people, and a Departure that takes them out of that group clears it. A Delivery project with no owner sends its Status update reminders to those its Status late notice goes to.
 _Avoid_: Project lead, project manager
 
 **Status update**:
@@ -235,10 +235,10 @@ A Delivery project's report of how it is going, posted by whoever works on the o
 _Avoid_: Status report, check-in
 
 **Status cadence**:
-How often a Delivery project owes a Status update: weekly, every 2 weeks (the default), monthly or off, in calendar weeks and months, chosen per project by whoever works on the owning team's projects. An update is due on the last Working day of each period, any update posted in the period counting, and the Project owner (with no Project owner, the owning team's own lead and Dispatchers) is reminded in the Inbox that morning, even while the project is Status late; the period in which a project is created or its cadence is chosen owes nothing, so its first update is due at the end of the next period. Every 2 weeks counts fortnights from the week the cadence was set. A last status of On hold, Complete or Dropped stops the cadence until a later update.
+How often a Delivery project owes a Status update: weekly, every 2 weeks (the default), monthly or off, in calendar weeks and months, chosen per project by whoever works on the owning team's projects. An update is due on the last Working day of each period, any update posted in the period counting, and the Project owner (with no Project owner, the owning team's own lead and Dispatchers, or the nearest ancestor lead if it has no lead) is reminded in the Inbox at 08:00 that day in the organisation's time zone, even while the project is Status late; the period in which a project is created or its cadence is chosen owes nothing, so its first update is due at the end of the next period. Every 2 weeks counts fortnights from the week the cadence was set. A last status of On hold, Complete or Dropped stops the cadence until a later update.
 
 **Status late**:
-A Delivery project whose Status update is past its due day: its last status still shows, with its date and a late mark, wherever the project's status shows, until an update is posted, and the owning team's own lead and Dispatchers (or the nearest ancestor lead if it has none) are told once.
+A Delivery project whose Status update is past its due day: its last status still shows, with its date and a late mark, wherever the project's status shows, until an update is posted, even if its Status cadence changes meanwhile (the new cadence applies from that update on), and the owning team's own lead and Dispatchers (or the nearest ancestor lead if it has none) are told once.
 
 **Backlog health**:
 What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window. It counts every one of the Backlog's tasks whatever the reader may read, so everyone sees the same numbers, and an oldest task the reader may not read shows its age without its name or a link.

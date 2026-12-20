@@ -150,7 +150,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
-    public async Task With_no_owner_the_team_s_own_lead_and_Dispatchers_are_reminded_and_with_no_leaders_the_nearest_lead_above_is_told()
+    public async Task With_no_owner_the_team_s_own_lead_and_Dispatchers_are_reminded_and_with_no_leaders_the_nearest_lead_above_is_reminded_and_told()
     {
         long print = await _workspace.CreateTeamAsync("Print", _studio);
         TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Karim", (print, TeamRole.Member));
@@ -166,8 +166,10 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
             Assert.Equal([_project], (await TodayAsync(leader)).StatusUpdates.Select(owed => owed.ProjectId));
         }
 
+        InboxItemView above = Assert.Single(await RemindersAsync(_lina));
+        Assert.Equal((NoticeKind.StatusUpdateDue, flyers), (above.Kind, above.ProjectId));
+        Assert.Equal([flyers], (await TodayAsync(_lina)).StatusUpdates.Select(owed => owed.ProjectId));
         Assert.Empty(await RemindersAsync(_mona));
-        Assert.Empty(await RemindersAsync(_lina));
         Assert.Empty(await RemindersAsync(huda));
 
         await CheckOnAsync(FIRST_DUE.AddDays(1));
@@ -200,6 +202,26 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_cadence_changed_while_Status_late_keeps_the_late_mark_until_an_update_and_the_new_cadence_applies_from_it()
+    {
+        await CheckOnAsync(FIRST_DUE.AddDays(1));
+        await Updates(_mona).SetCadenceAsync(new StatusCadenceForm { ProjectId = _project, Cadence = StatusCadence.Weekly }, Ct);
+        await Updates(_mona).SetCadenceAsync(new StatusCadenceForm { ProjectId = _project, Cadence = StatusCadence.Monthly }, Ct);
+        await CheckOnAsync(FIRST_DUE.AddDays(2));
+
+        Assert.True((await Updates(_omar).GetStatusUpdatesAsync(_project, Ct)).IsStatusLate);
+        Assert.Equal([new TodayStatusUpdate(_project, "Spring release", FIRST_DUE, IsLate: true)], (await TodayAsync(_mona)).StatusUpdates);
+        Assert.Single(await ActivityAsync(_sami));
+
+        await PostAsync(StatusUpdateValue.OnTrack);
+        Assert.False((await Updates(_mona).GetStatusUpdatesAsync(_project, Ct)).IsStatusLate);
+        await CheckOnAsync(new DateOnly(2027, 1, 28));
+        Assert.Empty((await TodayAsync(_mona)).StatusUpdates);
+        await CheckOnAsync(new DateOnly(2027, 2, 28));
+        Assert.Equal([new TodayStatusUpdate(_project, "Spring release", new DateOnly(2027, 2, 28), IsLate: false)], (await TodayAsync(_mona)).StatusUpdates);
+    }
+
+    [Fact]
     public async Task A_due_day_while_Status_late_reminds_the_owner_again_and_tells_the_leaders_nothing_more()
     {
         await CheckOnAsync(FIRST_DUE);
@@ -213,12 +235,18 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
-    public async Task A_check_late_in_the_evening_UTC_reminds_on_the_due_day_of_the_organisation_s_time_zone()
+    public async Task The_reminder_waits_for_eight_in_the_morning_of_the_due_day_in_the_organisation_s_time_zone_while_the_late_mark_does_not()
     {
-        _workspace.Server.Clock.SetUtcNow(new DateTimeOffset(FIRST_DUE.AddDays(-1).ToDateTime(new TimeOnly(22, 0)), TimeSpan.Zero));
-        await _workspace.Server.RunCheckAsync<StatusCadenceWorker>();
+        await CheckAtAsync(FIRST_DUE.AddDays(-1), new TimeOnly(21, 0));
+        await CheckAtAsync(FIRST_DUE, new TimeOnly(4, 59));
+        Assert.Empty(await RemindersAsync(_mona));
 
+        await CheckAtAsync(FIRST_DUE, new TimeOnly(5, 0));
         Assert.Equal(_project, Assert.Single(await RemindersAsync(_mona)).ProjectId);
+
+        await CheckAtAsync(FIRST_DUE.AddDays(1), new TimeOnly(0, 0));
+        Assert.Single(await ActivityAsync(_sami));
+        Assert.True((await Updates(_mona).GetStatusUpdatesAsync(_project, Ct)).IsStatusLate);
     }
 
     [Fact]
@@ -285,15 +313,22 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
 
     private static string Isolated(string name) => $"{ISOLATE_START}{name}{ISOLATE_END}";
 
-    /// <summary>Moves the clock to six in the morning of <paramref name="day" /> in Riyadh and runs one check of the cadence job.</summary>
+    /// <summary>Moves the clock to nine in the morning of <paramref name="day" /> in Riyadh and runs one check of the cadence job.</summary>
     private Task CheckOnAsync(DateOnly day)
     {
         MoveTo(day);
         return _workspace.Server.RunCheckAsync<StatusCadenceWorker>();
     }
 
-    /// <summary>Moves the clock to six in the morning of <paramref name="day" /> in Riyadh.</summary>
-    private void MoveTo(DateOnly day) => _workspace.Server.Clock.SetUtcNow(new DateTimeOffset(day.ToDateTime(new TimeOnly(3, 0)), TimeSpan.Zero));
+    /// <summary>Moves the clock to <paramref name="utcTime" /> UTC on <paramref name="day" /> and runs one check of the cadence job.</summary>
+    private Task CheckAtAsync(DateOnly day, TimeOnly utcTime)
+    {
+        _workspace.Server.Clock.SetUtcNow(new DateTimeOffset(day.ToDateTime(utcTime), TimeSpan.Zero));
+        return _workspace.Server.RunCheckAsync<StatusCadenceWorker>();
+    }
+
+    /// <summary>Moves the clock to nine in the morning of <paramref name="day" /> in Riyadh.</summary>
+    private void MoveTo(DateOnly day) => _workspace.Server.Clock.SetUtcNow(new DateTimeOffset(day.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero));
 
     /// <summary>Runs <paramref name="checks" /> checks of the cadence job at once while another change holds the project's row and makes <paramref name="change" />.</summary>
     private async Task CheckWhileHeldAsync(int checks, Func<HasanaDbContext, Task> change)

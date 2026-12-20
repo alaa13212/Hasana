@@ -177,12 +177,12 @@ internal sealed class MyWorkService(
         return read.Select(item => TodayAnswer.From(item.Task, new OwedDate(item.Kind, item.DueDate, item.DueDate < today))).ToList();
     }
 
-    /// <summary>The Status updates the caller owes, as Project owner or, for a project with none, as a lead or Dispatcher of its owning team.</summary>
+    /// <summary>The Status updates the caller owes, as Project owner or, for a project with none, as one asked to act for its owning team.</summary>
     private async Task<List<TodayStatusUpdate>> ReadOwedStatusUpdatesAsync(ReadScope scope, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
-        IQueryable<long> led = LedSeats(scope).Select(membership => membership.TeamId);
+        long[] routed = await db.ReadRoutedTeamsAsync(scope.PersonId, cancellationToken);
         IQueryable<Project> owed = db.Projects.AsNoTracking().Where(scope.Projects)
-            .Where(project => project.OwnerId == scope.PersonId || (project.OwnerId == null && led.Contains(project.TeamId)));
+            .Where(project => project.OwnerId == scope.PersonId || (project.OwnerId == null && routed.Contains(project.TeamId)));
         IReadOnlyList<ProjectOwing> owing = await owings.ReadAsync(owed, calendar, cancellationToken);
         return owing.OrderBy(item => item.Owing.DueDate).ThenBy(item => item.Project.Id)
             .Select(item => new TodayStatusUpdate(item.Project.Id, item.Project.Name, item.Owing.DueDate, item.Owing.IsLate))
@@ -191,7 +191,8 @@ internal sealed class MyWorkService(
 
     private async Task<List<TodayIntakeItem>> ReadLateIntakeAsync(ReadScope scope, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
-        List<Team> teams = await LedSeats(scope).AsNoTracking()
+        List<Team> teams = await db.TeamMemberships.AsNoTracking()
+            .Where(membership => membership.PersonId == scope.PersonId && TeamRoutingExtensions.ADDRESSED_ROLES.Contains(membership.Role))
             .Select(membership => membership.Team)
             .ToListAsync(cancellationToken);
         List<LateItem> late = [];
@@ -208,10 +209,6 @@ internal sealed class MyWorkService(
             .Select(item => TodayIntakeItem.From(item.Task, item.Team))
             .ToList();
     }
-
-    /// <summary>The caller's seats as a lead or Dispatcher.</summary>
-    private IQueryable<TeamMembership> LedSeats(ReadScope scope) =>
-        db.TeamMemberships.Where(membership => membership.PersonId == scope.PersonId && TeamRoutingExtensions.ADDRESSED_ROLES.Contains(membership.Role));
 
     /// <summary>The caller's open tasks by who must act, in the order they keep them.</summary>
     private async Task<Board> ReadBoardAsync(ReadScope scope, IQueryable<OwedAnswer> owedQuery, CancellationToken cancellationToken)

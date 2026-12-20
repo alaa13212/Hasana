@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261220051457_AddStatusCadence")]
+[Migration("20261220123122_AddStatusCadence")]
 partial class AddStatusCadence
 {
     /// <inheritdoc />
@@ -1861,6 +1861,10 @@ partial class AddStatusCadence
                 b.Property<DateTimeOffset>("StatusCadenceSetAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("status_cadence_set_at");
+
+                b.Property<DateOnly?>("StatusLateCarriedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("status_late_carried_for");
 
                 b.Property<DateOnly?>("StatusLateToldFor")
                     .HasColumnType("date")

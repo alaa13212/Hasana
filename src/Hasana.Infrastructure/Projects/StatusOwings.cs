@@ -27,7 +27,7 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
         foreach (StatusRow row in rows)
         {
             StatusMark? latest = row is { LatestPostedAt: { } postedAt, LatestValue: { } value } ? new StatusMark(postedAt, value) : null;
-            if (new StatusSchedule(row.Cadence, row.CadenceSetAt, calendar).OwingAfter(latest) is { } owed)
+            if (new StatusSchedule(row.Cadence, row.CadenceSetAt, calendar) { LateCarriedFor = row.LateCarriedFor }.OwingAfter(latest) is { } owed)
                 owing.Add(new ProjectOwing(row, owed));
         }
 
@@ -49,6 +49,7 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
             Name = project.Name,
             Cadence = project.StatusCadence,
             CadenceSetAt = project.StatusCadenceSetAt,
+            LateCarriedFor = project.StatusLateCarriedFor,
             RemindedFor = project.StatusRemindedFor,
             LateToldFor = project.StatusLateToldFor,
             LatestPostedAt = latest == null ? null : latest.PostedAt,

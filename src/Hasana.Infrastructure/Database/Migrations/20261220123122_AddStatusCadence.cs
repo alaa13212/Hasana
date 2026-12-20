@@ -26,6 +26,12 @@ internal partial class AddStatusCadence : Migration
             defaultValue: new DateTimeOffset(new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)));
 
         migrationBuilder.AddColumn<DateOnly>(
+            name: "status_late_carried_for",
+            table: "projects",
+            type: "date",
+            nullable: true);
+
+        migrationBuilder.AddColumn<DateOnly>(
             name: "status_late_told_for",
             table: "projects",
             type: "date",
@@ -59,6 +65,10 @@ internal partial class AddStatusCadence : Migration
 
         migrationBuilder.DropColumn(
             name: "status_cadence_set_at",
+            table: "projects");
+
+        migrationBuilder.DropColumn(
+            name: "status_late_carried_for",
             table: "projects");
 
         migrationBuilder.DropColumn(

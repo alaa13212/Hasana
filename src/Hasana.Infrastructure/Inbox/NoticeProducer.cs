@@ -170,7 +170,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceStatusUpdateDueAsync(Project project, CancellationToken cancellationToken)
     {
-        long[] recipients = project.OwnerId is { } ownerId ? [ownerId] : (await ReadAddressedAsync([project.TeamId], cancellationToken)).Select(row => row.PersonId).ToArray();
+        long[] recipients = project.OwnerId is { } ownerId ? [ownerId] : await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken);
         await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusUpdateDue, recipients), cancellationToken);
     }
 

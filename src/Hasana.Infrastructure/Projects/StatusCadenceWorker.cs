@@ -10,9 +10,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Projects;
 
-/// <summary>Reminds whoever owes a Delivery project's Status update on each due day, and tells the owning team's leaders once when it goes late.</summary>
+/// <summary>Reminds whoever owes a Delivery project's Status update at eight in the morning of each due day, and tells the owning team's leaders once when it goes late.</summary>
 internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<StatusCadenceWorker> logger) : PeriodicWorkerBase(scopes, clock, logger)
 {
+    private static readonly TimeOnly REMINDER_TIME = new(8, 0);
+
     private readonly TimeProvider _clock = clock;
 
     protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
@@ -22,6 +24,7 @@ internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvi
             return;
 
         DateOnly today = calendar.Today;
+        DateOnly? remindFor = calendar.TimeOfDay >= REMINDER_TIME ? today : null;
         IStatusOwings owings = services.GetRequiredService<IStatusOwings>();
         IWorkChanges changes = services.GetRequiredService<IWorkChanges>();
         INoticeProducer notices = services.GetRequiredService<INoticeProducer>();
@@ -29,7 +32,7 @@ internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvi
         for (long? after = 0; after is { } afterId;)
         {
             StatusOwingPage page = await owings.ReadPageAsync(unreminded.Where(project => project.Id > afterId), calendar, cancellationToken);
-            foreach (long projectId in page.Owing.Where(owing => IsNews(owing, today)).Select(owing => owing.Project.Id))
+            foreach (long projectId in page.Owing.Where(owing => IsNews(owing, remindFor)).Select(owing => owing.Project.Id))
             {
                 await changes.ChangeProjectRowAsync(projectId, async () =>
                 {
@@ -37,9 +40,9 @@ internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvi
                         return;
 
                     Project project = await db.Projects.SingleAsync(item => item.Id == projectId, cancellationToken);
-                    if (IsDueNews(owing, today))
+                    if (IsDueNews(owing, remindFor))
                     {
-                        project.StatusRemindedFor = today;
+                        project.StatusRemindedFor = remindFor;
                         await notices.ProduceStatusUpdateDueAsync(project, cancellationToken);
                     }
 
@@ -55,10 +58,10 @@ internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvi
         }
     }
 
-    private static bool IsNews(ProjectOwing owing, DateOnly today) => IsDueNews(owing, today) || IsLateNews(owing);
+    private static bool IsNews(ProjectOwing owing, DateOnly? remindFor) => IsDueNews(owing, remindFor) || IsLateNews(owing);
 
-    /// <summary>Whether today is a due day nobody was reminded of yet.</summary>
-    private static bool IsDueNews(ProjectOwing owing, DateOnly today) => owing.Owing.IsDueToday && owing.Project.RemindedFor != today;
+    /// <summary>Whether it is reminder time, null before it, on a due day nobody was reminded of yet.</summary>
+    private static bool IsDueNews(ProjectOwing owing, DateOnly? remindFor) => remindFor is { } today && owing.Owing.IsDueToday && owing.Project.RemindedFor != today;
 
     /// <summary>Whether nobody was told yet of a late update since the latest update or cadence change.</summary>
     private static bool IsLateNews(ProjectOwing owing) => owing.Owing.IsLate && !(owing.Project.LateToldFor >= owing.Owing.Since);
