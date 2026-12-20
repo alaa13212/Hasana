@@ -131,7 +131,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "shifted the Due date from", "because “Sketch the hero” moved", "Private task")]
     [InlineData("ar", "أزاح تاريخ الاستحقاق من", "لأن «Sketch the hero» تأخرت", "مهمة خاصة")]
-    public void Activity_sentence_names_the_blocking_task_of_a_shift_or_Private_task(string code, string shifted, string because, string privateTask)
+    public void Activity_sentence_names_the_task_moved_by_hand_behind_a_shift_or_Private_task(string code, string shifted, string because, string privateTask)
     {
         UseLanguage(code);
 

@@ -133,6 +133,60 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Every_shift_down_a_chain_names_the_task_moved_by_hand()
+    {
+        await SetModeAsync(_project, ShiftMode.MaintainBuffer);
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (NEXT_SUNDAY, NEXT_MONDAY));
+        long colour = await EngineeringTaskAsync((_project, "Colour the hero"), (null, NEXT_TUESDAY));
+        await BlocksAsync((_sketch, ink));
+        await BlocksAsync((ink, colour));
+
+        await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+
+        foreach (long shifted in new[] { ink, colour })
+        {
+            ActivityView entry = Assert.Single(await ActivityAsync(_omar, shifted), entry => entry.Kind == ActivityKind.DueDateShifted);
+            Assert.Equal(("Sketch the hero", (long?)_sketch), (entry.Reason, entry.ReasonTaskId));
+        }
+    }
+
+    [Fact]
+    public async Task A_task_moved_by_hand_the_reader_may_not_read_stays_unnamed_down_the_chain()
+    {
+        long legal = await _workspace.CreateTeamAsync("Legal");
+        TestWorkspace.Member rana = await _workspace.AddPersonToAsync("Rana Aziz", (legal, TeamRole.Member));
+        long plan = await ArtTaskAsync((await _mona.CreateProjectAsync("Surprise", (_art, ProjectVisibility.Private)), "Plan the surprise"), MONDAY);
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), TUESDAY);
+        long colour = await ArtTaskAsync((_project, "Colour the hero"), WEDNESDAY);
+        await BlocksAsync((plan, ink), _mona);
+        await BlocksAsync((ink, colour), _mona);
+
+        DateChangeResult moved = await MoveDueAsync(new DueMove(_mona, plan, WEDNESDAY));
+
+        Assert.Equal([ink, colour], moved.Shifted.Select(task => task.TaskId));
+        Assert.Equal("Plan the surprise", Assert.Single(await ActivityAsync(_mona, colour), entry => entry.Kind == ActivityKind.DueDateShifted).Reason);
+        ActivityView unnamed = Assert.Single(await ActivityAsync(rana, colour), entry => entry.Kind == ActivityKind.DueDateShifted);
+        Assert.Equal((null, null), (unnamed.Reason, unnamed.ReasonTaskId));
+    }
+
+    [Fact]
+    public async Task A_dependency_names_its_blocking_task_on_the_blocked_task_and_the_blocked_task_further_down()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (null, MONDAY));
+        long colour = await EngineeringTaskAsync((_project, "Colour the hero"), (null, TUESDAY));
+        await BlocksAsync((ink, colour));
+        await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+
+        DateChangeResult linked = await BlocksAsync((_sketch, ink));
+
+        Assert.Equal([ink, colour], linked.Shifted.Select(task => task.TaskId));
+        ActivityView byLink = Assert.Single(await ActivityAsync(_omar, ink), entry => entry.Kind == ActivityKind.DueDateShiftedByLink);
+        Assert.Equal(("Sketch the hero", (long?)_sketch), (byLink.Reason, byLink.ReasonTaskId));
+        ActivityView further = Assert.Single(await ActivityAsync(_omar, colour), entry => entry.Kind == ActivityKind.DueDateShifted);
+        Assert.Equal(("Ink the hero", (long?)ink), (further.Reason, further.ReasonTaskId));
+    }
+
+    [Fact]
     public async Task Each_dependent_follows_its_own_projects_Shift_mode_across_projects()
     {
         long backlog = await _mona.CreateBacklogAsync("Ideas", _art);
@@ -501,7 +555,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task SetModeAsync(long projectId, ShiftMode mode) => _mona.Projects.SetShiftModeAsync(new ShiftModeForm { ProjectId = projectId, ShiftMode = mode }, Ct);
 
-    private Task BlocksAsync((long Blocking, long Blocked) link, TestWorkspace.Member? by = null) =>
+    private Task<DateChangeResult> BlocksAsync((long Blocking, long Blocked) link, TestWorkspace.Member? by = null) =>
         _workspace.Server.Api<IDependencyService>((by ?? _omar).Browser).SetDependencyAsync(new DependencyForm { TaskId = link.Blocked, OtherTaskId = link.Blocking, Direction = DependencyDirection.BlockedBy }, Ct);
 
     /// <summary>A task Mona asks Engineering for, which Lina gives Omar with the dates.</summary>

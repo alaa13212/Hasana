@@ -94,10 +94,18 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         return new ShiftList(made.Select(item => ShiftedTask.From(item.Task, item.Change)).ToList(), run.Kept);
     }
 
-    /// <summary>The Date change that moves the task <paramref name="pull" /> pulls, as a push, with the activity entries it writes.</summary>
+    /// <summary>
+    ///     The Date change that moves the task <paramref name="pull" /> pulls, as a push, with the activity entries it writes. Its entry names the task moved by hand
+    ///     at the head of the chain, or, for a shift a new link started, the task it names for that link.
+    /// </summary>
     private MadeDateChange Shift(ShiftRun.Pull pull, ShiftRun run)
     {
         TaskItem task = pull.Blocked;
+        TaskItem? movedByHand = pull.IsLinked ? null : run.MovedByHand.GetValueOrDefault(pull.Blocking.Id);
+        if (movedByHand is not null)
+            run.MovedByHand[task.Id] = movedByHand;
+
+        TaskItem reason = movedByHand ?? pull.Blocking;
         DateChange change = run.Cause.Ticket.ChangeOf(task.Id);
         change.OriginalDueDateBefore = task.OriginalDueDate;
         run.Moved[task.Id] = TaskSpan.Of(task);
@@ -109,7 +117,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         change.ShouldTellRequester = due.ShouldTellRequester;
         change.DidPassRequested = due.DidPassRequested;
         ActivityKind kind = pull.IsLinked ? ActivityKind.DueDateShiftedByLink : ActivityKind.DueDateShifted;
-        List<TaskActivity> entries = [activity.Record(task, new ActivityChange(kind, due.From.ToIsoDate(), due.To.ToIsoDate(), pull.Blocking.Id, pull.Blocking.Name))];
+        List<TaskActivity> entries = [activity.Record(task, new ActivityChange(kind, due.From.ToIsoDate(), due.To.ToIsoDate(), reason.Id, reason.Name))];
         if (activity.RecordStartMoved(task, due.Start) is { } started)
             entries.Add(started);
 
@@ -209,6 +217,9 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
 
         /// <summary>The spans before the move of the tasks moved so far, by hand or by the shift.</summary>
         public Dictionary<long, TaskSpan?> Moved { get; } = cause.Moved.ToDictionary(pair => pair.Key, pair => pair.Value.Before);
+
+        /// <summary>The task moved by hand that each task moved so far moved because of, by the moved task's id.</summary>
+        public Dictionary<long, TaskItem> MovedByHand { get; } = cause.Moved.Keys.Where(tasks.ContainsKey).ToDictionary(id => id, id => tasks[id]);
 
         /// <summary>The caller's rights in each assigning team read so far.</summary>
         public Dictionary<long, TeamRights> Rights { get; } = new();
