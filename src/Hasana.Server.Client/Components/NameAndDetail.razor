@@ -1,0 +1,15 @@
+<span class="font-medium"><UserText Text="@Name"/></span>
+@if (Detail is not null)
+{
+    <span class="text-muted truncate text-sm"><UserText Text="@Detail"/></span>
+}
+
+@code {
+    /// <summary>The name, as people wrote it.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>What tells it apart, such as its project; null for nothing.</summary>
+    [Parameter]
+    public string? Detail { get; set; }
+}

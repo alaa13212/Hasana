@@ -435,16 +435,9 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
     private async Task AddPolicyChangeAsync(PolicyEdit edit, CancellationToken cancellationToken)
     {
         Person caller = await db.People.AsNoTracking().SingleAsync(person => person.Id == CallerId, cancellationToken);
-        db.TeamPolicyChanges.Add(new TeamPolicyChange
-        {
-            TeamId = edit.TeamId,
-            Policy = edit.Policy,
-            From = edit.From,
-            To = edit.To,
-            ChangedById = caller.Id,
-            ChangedByName = caller.Name,
-            ChangedAt = clock.GetUtcNow(),
-        });
+        TeamPolicyChange change = new() { TeamId = edit.TeamId, Policy = edit.Policy, From = edit.From, To = edit.To };
+        change.RecordAuthor(caller, clock.GetUtcNow());
+        db.TeamPolicyChanges.Add(change);
     }
 
     private static DispatcherSnapshot DispatchersAmong(IEnumerable<TeamMembership> memberships)

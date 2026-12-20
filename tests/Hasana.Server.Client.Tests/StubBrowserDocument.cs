@@ -19,7 +19,7 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     {
         await Ready;
         _watchers.Add(hidden);
-        return new Stop(() => _watchers.Remove(hidden));
+        return new StopWatching(() => _watchers.Remove(hidden));
     }
 
     /// <summary>Hides the page, as switching tabs or closing one would.</summary>
@@ -27,14 +27,5 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     {
         foreach (Func<Task> watcher in _watchers.ToList())
             await watcher();
-    }
-
-    private sealed class Stop(Action stop) : IAsyncDisposable
-    {
-        public ValueTask DisposeAsync()
-        {
-            stop();
-            return ValueTask.CompletedTask;
-        }
     }
 }

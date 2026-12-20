@@ -22,10 +22,9 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
-        _art = await _workspace.CreateTeamAsync("Art");
+        ArtCast cast = await ArtCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        (_workspace, _art, _mona) = (cast.Workspace, cast.ArtId, cast.Mona);
         long audio = await _workspace.CreateTeamAsync("Audio");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _reader = await _workspace.AddPersonToAsync("Sara Nasser", (audio, TeamRole.Member));
         _outsider = await _workspace.AddPersonToAsync("Omar Aziz", (audio, TeamRole.Member));
         _project = await _mona.CreateProjectAsync("Spring release", (_art, ProjectVisibility.Public));

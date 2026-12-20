@@ -209,16 +209,5 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Empty(page.FindAll("#your-move-tasks > li[data-drag-id]")));
     }
 
-    private IRenderedComponent<MyTasksPage> Show()
-    {
-        RenderFragment content = builder =>
-        {
-            builder.OpenComponent<MyTasksPage>(0);
-            builder.CloseComponent();
-        };
-
-        return Render<CascadingValue<SignedInPerson>>(parameters => parameters
-            .Add(value => value.Value, new SignedInPerson(ME, "Huda", false))
-            .Add(value => value.ChildContent, content)).FindComponent<MyTasksPage>();
-    }
+    private IRenderedComponent<MyTasksPage> Show() => RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false));
 }

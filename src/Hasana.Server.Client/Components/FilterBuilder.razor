@@ -44,7 +44,7 @@
                     }
                     @if (_filter is not null || _isAdding)
                     {
-                        <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Choices="_choices" Calendar="_calendar" IsInProject="ProjectId is not null" OnChanged="ChangeAsync"/>
+                        <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Setup="new(_choices, _calendar, ProjectId is not null)" OnChanged="ChangeAsync"/>
                     }
                     else
                     {

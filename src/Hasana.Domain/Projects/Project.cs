@@ -104,20 +104,17 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The Target finish whose passing the Project owner and the owning team's lead were last told of; null for none.</summary>
     public DateOnly? PastTargetFinishToldFor { get; set; }
 
+    public long? ImportLoadId { get; set; }
+
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
+    public ImportLoad? ImportLoad { get; set; }
+
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
-
-    /// <inheritdoc />
-    public long? ImportLoadId { get; set; }
-
-    /// <inheritdoc />
-    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
-
-    /// <inheritdoc />
-    public ImportLoad? ImportLoad { get; set; }
 
     public Team Team { get; set; } = null!;
 

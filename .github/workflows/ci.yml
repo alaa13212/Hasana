@@ -31,6 +31,11 @@ jobs:
         run: sh scripts/next-version.test.sh
       - name: Affected projects
         run: sh scripts/affected-projects.test.sh
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: No duplicated blocks
+        run: sh scripts/check-duplicates.sh && sh scripts/check-duplicates.test.sh
 
   build:
     runs-on: ubuntu-latest

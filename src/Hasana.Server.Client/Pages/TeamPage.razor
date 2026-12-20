@@ -1,5 +1,5 @@
 @attribute [Route(TeamPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits LoadOnParametersComponentBase
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
 @using Hasana.Application.Projects
@@ -199,12 +199,6 @@ else
 
     /// <summary>The page of the team with <paramref name="teamId" />.</summary>
     public static string RouteOf(long teamId) => $"{TeamsPage.ROUTE}/{teamId}";
-
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        await LoadAsync();
-    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

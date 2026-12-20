@@ -9,7 +9,7 @@ namespace Hasana.Analyzers;
 
 /// <summary>Reports saves and bulk changes of tasks and projects made outside the changes module.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
+public sealed class WorkChangeAnalyzer : CompilationStartAnalyzerBase
 {
     private const string WORK_RECORD = "Hasana.Domain.IWorkRecord";
     private const string DB_CONTEXT = "Microsoft.EntityFrameworkCore.DbContext";
@@ -26,14 +26,7 @@ public sealed class WorkChangeAnalyzer : DiagnosticAnalyzer
         Descriptors.WORK_SAVE,
         Descriptors.WORK_BULK_CHANGE);
 
-    public override void Initialize(AnalysisContext context)
-    {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.EnableConcurrentExecution();
-        context.RegisterCompilationStartAction(Start);
-    }
-
-    private static void Start(CompilationStartAnalysisContext context)
+    protected override void Start(CompilationStartAnalysisContext context)
     {
         if (context.Compilation.GetTypeByMetadataName(WORK_RECORD) is not { } workRecord
             || (context.Compilation.AssemblyName ?? string.Empty).EndsWith(TEST_SUFFIX, StringComparison.Ordinal))

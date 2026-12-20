@@ -188,16 +188,5 @@ public sealed class BlockedStatusScreenTests : LocalisedContextBase
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
             DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [task])] });
 
-    private IRenderedComponent<MyTasksPage> ShowMyTasks()
-    {
-        RenderFragment content = builder =>
-        {
-            builder.OpenComponent<MyTasksPage>(0);
-            builder.CloseComponent();
-        };
-
-        return Render<CascadingValue<SignedInPerson>>(parameters => parameters
-            .Add(value => value.Value, new SignedInPerson(ME, "Huda", false))
-            .Add(value => value.ChildContent, content)).FindComponent<MyTasksPage>();
-    }
+    private IRenderedComponent<MyTasksPage> ShowMyTasks() => RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false));
 }

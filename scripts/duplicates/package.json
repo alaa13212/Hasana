@@ -1,0 +1,8 @@
+{
+  "name": "hasana-duplicates",
+  "private": true,
+  "description": "jscpd for scripts/check-duplicates.sh.",
+  "devDependencies": {
+    "jscpd": "5.4.3"
+  }
+}

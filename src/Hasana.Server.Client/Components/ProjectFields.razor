@@ -102,7 +102,6 @@
     private IReadOnlyList<CustomFieldSummary> _fields = [];
     private IReadOnlyList<CloneableField> _cloneable = [];
     private ElementReference _root;
-    private IAsyncDisposable? _dragging;
     private long _loadedProjectId;
 
     /// <summary>The id of the project whose fields are managed.</summary>
@@ -124,14 +123,6 @@
 
     protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.ProjectFields, ProjectId)];
 
-    public override async ValueTask DisposeAsync()
-    {
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
-
-        await base.DisposeAsync();
-    }
-
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
@@ -145,7 +136,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
-            _dragging = await Dragging.EnableAsync(_root, DropAsync);
+            DisposeWithComponent(await Dragging.EnableAsync(_root, DropAsync));
     }
 
     private static string HandleId(long fieldId) => $"field-handle-{fieldId}";

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Import;
 using Hasana.Domain.Import;
+using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -13,7 +14,24 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 
     public FakeAsana Asana => workspace.Server.Asana;
 
+    public IImportLoadService Load => workspace.Server.Api<IImportLoadService>(workspace.Admin.Browser);
+
     public IAsanaImportService Import => workspace.Server.Api<IAsanaImportService>(workspace.Admin.Browser);
+
+    /// <summary>
+    ///     Starts an isolated workspace with workers and a scanner whose Art team Lina Haddad leads, and a driver for it with Asana listing the Spring release and Old site
+    ///     projects of an Art team, and Lina and Nour Aziz as its people.
+    /// </summary>
+    public static async Task<(TestWorkspace Workspace, AsanaCrawlDriver Crawl, TestWorkspace.Member Lead)> StartWithArtTeamAsync(PostgresContainer postgres)
+    {
+        TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
+        AsanaCrawlDriver crawl = new(workspace);
+        long team = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
+        crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "Art"));
+        crawl.Staff([("600", "Lina Haddad", "lina@example.com"), ("601", "Nour Aziz", "nour@example.com")]);
+        return (workspace, crawl, lead);
+    }
 
     /// <summary>Saves the token, picks the workspace of the recordings, crawls it and waits for the crawl to finish.</summary>
     public async Task CrawlAsync()

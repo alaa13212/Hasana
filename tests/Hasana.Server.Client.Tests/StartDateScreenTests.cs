@@ -116,27 +116,6 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
     }
 
-    private static TaskDetail Detail(bool canEditStartDate, bool hasStart = true) => new(
-        Id: 1,
-        ProjectId: 1,
-        ProjectName: "Release",
-        ParentId: null,
-        Name: "Ship feature",
-        Description: string.Empty,
-        DescriptionHtml: string.Empty,
-        Status: WorkStatus.InProgress,
-        CanEdit: true,
-        SubtaskSections: [new SectionView(null, null, [])],
-        Assignee: null,
-        CanAssign: false,
-        Homes: [],
-        Fields: [],
-        Tags: [],
-        Followers: [],
-        IsFollowing: false,
-        CanAddToProject: false,
-        Dependencies: TaskDependencies.None,
-        DueDate: DUE,
-        StartDate: hasStart ? START : null,
-        CanEditStartDate: canEditStartDate);
+    private static TaskDetail Detail(bool canEditStartDate, bool hasStart = true) =>
+        DefaultServerAnswers.BARE_TASK_DETAIL with { DueDate = DUE, StartDate = hasStart ? START : null, CanEditStartDate = canEditStartDate };
 }

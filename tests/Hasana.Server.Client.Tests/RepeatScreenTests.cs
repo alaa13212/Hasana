@@ -1,7 +1,6 @@
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.People;
-using Hasana.Application.Sections;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
@@ -116,27 +115,6 @@ public sealed class RepeatScreenTests : LocalisedContextBase
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
     }
 
-    private static TaskDetail Detail(bool canEdit, RepeatView? repeat) => new(
-        Id: 1,
-        ProjectId: 1,
-        ProjectName: "Release",
-        ParentId: null,
-        Name: "Ship feature",
-        Description: string.Empty,
-        DescriptionHtml: string.Empty,
-        Status: WorkStatus.InProgress,
-        CanEdit: true,
-        SubtaskSections: [new SectionView(null, null, [])],
-        Assignee: null,
-        CanAssign: false,
-        Homes: [],
-        Fields: [],
-        Tags: [],
-        Followers: [],
-        IsFollowing: false,
-        CanAddToProject: false,
-        Dependencies: TaskDependencies.None,
-        DueDate: DUE,
-        Repeat: repeat,
-        CanEditRepeat: canEdit);
+    private static TaskDetail Detail(bool canEdit, RepeatView? repeat) =>
+        DefaultServerAnswers.BARE_TASK_DETAIL with { DueDate = DUE, Repeat = repeat, CanEditRepeat = canEdit };
 }

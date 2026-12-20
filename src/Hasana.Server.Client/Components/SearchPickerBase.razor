@@ -17,11 +17,7 @@
                 <ItemList TItem="TItem" Items="found" Label="@Label" IsPlain="true" EmptyText="@string.Empty">
                     <ItemTemplate Context="item">
                         <ActionButton Id="@($"{Id}-pick-{KeyOf(item)}")" Text="@NameOf(item)" Class="btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start" OnClick="() => PickAsync(item)">
-                            <span class="font-medium"><UserText Text="@NameOf(item)"/></span>
-                            @if (DetailOf(item) is { } detail)
-                            {
-                                <span class="text-muted truncate text-sm"><UserText Text="@detail"/></span>
-                            }
+                            <NameAndDetail Name="@NameOf(item)" Detail="@DetailOf(item)"/>
                         </ActionButton>
                     </ItemTemplate>
                 </ItemList>

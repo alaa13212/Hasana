@@ -1,4 +1,4 @@
-@inherits ActingComponentBase
+@inherits LoadOnParametersComponentBase
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.People
 @using Hasana.Application.Projects
@@ -49,12 +49,6 @@
     /// <summary>No one yet, then every active person who is not a member.</summary>
     private IReadOnlyList<long?> Candidates =>
         [null, .. _people.Where(person => _members.All(member => member.PersonId != person.Id)).Select(person => (long?)person.Id)];
-
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        await LoadAsync();
-    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

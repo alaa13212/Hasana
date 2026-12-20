@@ -7,7 +7,7 @@ namespace Hasana.Analyzers;
 
 /// <summary>Reports breaches of the Layers rules.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class LayeringAnalyzer : DiagnosticAnalyzer
+public sealed class LayeringAnalyzer : CompilationStartAnalyzerBase
 {
     private const string DOMAIN_SUFFIX = ".Domain";
     private const string INFRASTRUCTURE_SUFFIX = ".Infrastructure";
@@ -19,14 +19,7 @@ public sealed class LayeringAnalyzer : DiagnosticAnalyzer
         Descriptors.ENTITY_LAYER,
         Descriptors.CONFIGURATION_LAYER);
 
-    public override void Initialize(AnalysisContext context)
-    {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.EnableConcurrentExecution();
-        context.RegisterCompilationStartAction(Start);
-    }
-
-    private static void Start(CompilationStartAnalysisContext context)
+    protected override void Start(CompilationStartAnalysisContext context)
     {
         string assemblyName = context.Compilation.AssemblyName ?? string.Empty;
         INamedTypeSymbol? dbContext = context.Compilation.GetTypeByMetadataName(DB_CONTEXT);

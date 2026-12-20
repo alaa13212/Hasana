@@ -42,34 +42,17 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         string lateLabel)
     {
         UseLanguage(code);
-        TaskDetail detail = new(
-            Id: 1,
-            ProjectId: 1,
-            ProjectName: "Release",
-            ParentId: null,
-            Name: "Ship feature",
-            Description: string.Empty,
-            DescriptionHtml: string.Empty,
-            Status: WorkStatus.InProgress,
-            CanEdit: true,
-            SubtaskSections: [new SectionView(null, null, [])],
-            Assignee: null,
-            CanAssign: false,
-            Homes: [],
-            Fields: [],
-            Tags: [],
-            Followers: [],
-            IsFollowing: false,
-            CanAddToProject: false,
-            Dependencies: TaskDependencies.None,
-            RequestedDate: REQUESTED,
-            DueDate: DUE,
-            OriginalDueDate: ORIGINAL,
-            PushCount: 2,
-            ShiftPushCount: 3,
-            CanEditRequestedDate: true,
-            CanEditDueDate: true,
-            IsLate: true);
+        TaskDetail detail = DefaultServerAnswers.BARE_TASK_DETAIL with
+        {
+            RequestedDate = REQUESTED,
+            DueDate = DUE,
+            OriginalDueDate = ORIGINAL,
+            PushCount = 2,
+            ShiftPushCount = 3,
+            CanEditRequestedDate = true,
+            CanEditDueDate = true,
+            IsLate = true,
+        };
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), detail);
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default),
             new OrganisationSettings { DueDateReasonPresets = ["Waiting on client"] });

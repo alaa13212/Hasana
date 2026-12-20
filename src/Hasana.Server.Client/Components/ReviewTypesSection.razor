@@ -20,7 +20,7 @@
             {
                 ReviewTypeForm form = _forms.For(type);
                 <FormDialog Id="@($"edit-review-type-{type.Id}")" Title="@Localizer["ChangeReviewType"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
-                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Forget(type)">
+                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="() => _forms.SavedAsync(OnChanged)" OnClosed="() => _forms.Forget(type)">
                     <ReviewTypeFields Id="@($"review-type-{type.Id}-fields")" Form="form" Kinds="Kinds"/>
                 </FormDialog>
                 <ConfirmButton Id="@($"remove-review-type-{type.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RemoveReviewType"]" Title="@Localizer["RemoveReviewType"]"
@@ -50,7 +50,7 @@
     public bool CanEdit { get; set; }
 
     private RenderFragment AddDialog => @<FormDialog Id="new-review-type" Title="@Localizer["NewReviewType"]" ButtonClass="btn-primary btn-sm" Model="_forms.New(Seat)"
-                                                     Send="SaveAsync" OnAccepted="AddedAsync">
+                                                     Send="SaveAsync" OnAccepted="() => _forms.AddedAsync(OnChanged)">
         <ReviewTypeFields Id="new-review-type-fields" Form="_forms.New(Seat)" Kinds="Kinds"/>
     </FormDialog>;
 
@@ -81,18 +81,6 @@
     private void Seat(ReviewTypeForm form) => form.TeamId = TeamId;
 
     private RenderFragment RemoveMessage(ReviewTypeView type) => builder => Localizer.WithUserText("RemoveReviewTypeConfirm", type.Name)(builder);
-
-    private async Task SavedAsync()
-    {
-        _forms.Saved();
-        await OnChanged.InvokeAsync();
-    }
-
-    private async Task AddedAsync()
-    {
-        _forms.Added();
-        await OnChanged.InvokeAsync();
-    }
 
     private Task RemoveAsync(ReviewTypeView type) => ActAsync(() => TeamService.RemoveReviewTypeAsync(TeamId, type.Id, CancellationToken.None));
 }

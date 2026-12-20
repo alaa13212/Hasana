@@ -139,6 +139,28 @@ internal static class DefaultServerAnswers
         new TeamMember(MONA.Id, MONA.Name, TeamRole.Member),
     ];
 
+    /// <summary>A task with nothing on it but its name, which a test gives what it is about with a <c>with</c> expression.</summary>
+    public static readonly TaskDetail BARE_TASK_DETAIL = new(
+        Id: 1,
+        ProjectId: 1,
+        ProjectName: "Release",
+        ParentId: null,
+        Name: "Ship feature",
+        Description: string.Empty,
+        DescriptionHtml: string.Empty,
+        Status: WorkStatus.InProgress,
+        CanEdit: true,
+        SubtaskSections: [new SectionView(null, null, [])],
+        Assignee: null,
+        CanAssign: false,
+        Homes: [],
+        Fields: [],
+        Tags: [],
+        Followers: [],
+        IsFollowing: false,
+        CanAddToProject: false,
+        Dependencies: TaskDependencies.None);
+
     public static readonly TaskDetail SETUP_TASK_DETAIL = new(
         SETUP_TASK, LAUNCH, "Launch", null, "Set up the rig",
         "Rig the **hero**", "<p>Rig the <strong>hero</strong></p>", WorkStatus.InProgress, true,

@@ -55,6 +55,21 @@ public sealed class WorkChangeTests
 
         """;
 
+    /// <summary>A layer below with a task-like record and a list numbering helper, and a <c>Tag</c> that is no task or project.</summary>
+    private const string PLACES_DOMAIN = """
+        using System.Collections.Generic;
+
+        namespace Hasana.Domain
+        {
+            public interface IWorkRecord { }
+            public interface IPlaced { int Place { get; set; } }
+            public class Job : IWorkRecord, IPlaced { public int Place { get; set; } }
+            public class Tag : IPlaced { public int Place { get; set; } }
+            public static class Places { public static void Number(IEnumerable<IPlaced> items) { foreach (IPlaced item in items) item.Place = 1; }
+                public static void Renumber<T>(IEnumerable<T> items) where T : IPlaced { } }
+        }
+        """;
+
     [Theory]
     [InlineData("job.Name = \"x\"; await db.SaveChangesAsync();")]
     [InlineData("job.Count++; db.SaveChanges();")]
@@ -116,18 +131,6 @@ public sealed class WorkChangeTests
     [InlineData("Places.Renumber(jobs);")]
     public async Task Saving_beside_numbering_compiled_in_the_layer_below_raises_HSN0021(string call)
     {
-        const string domain = """
-            using System.Collections.Generic;
-
-            namespace Hasana.Domain
-            {
-                public interface IWorkRecord { }
-                public interface IPlaced { int Place { get; set; } }
-                public class Job : IWorkRecord, IPlaced { public int Place { get; set; } }
-                public static class Places { public static void Number(IEnumerable<IPlaced> items) { foreach (IPlaced item in items) item.Place = 1; }
-                    public static void Renumber<T>(IEnumerable<T> items) where T : IPlaced { } }
-            }
-            """;
         string service = """
             using System.Collections.Generic;
             using System.Threading.Tasks;
@@ -138,7 +141,7 @@ public sealed class WorkChangeTests
             class S { async Task Act(Microsoft.EntityFrameworkCore.DbContext db, List<Job> jobs) { CALL await db.SaveChangesAsync(); } }
             """.Replace("CALL", call);
 
-        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", domain), ("Sample", service));
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", PLACES_DOMAIN), ("Sample", service));
 
         Assert.Contains("HSN0021", ids);
     }
@@ -146,19 +149,6 @@ public sealed class WorkChangeTests
     [Fact]
     public async Task Saving_beside_numbering_a_list_of_something_that_is_no_task_or_project_raises_nothing()
     {
-        const string domain = """
-            using System.Collections.Generic;
-
-            namespace Hasana.Domain
-            {
-                public interface IWorkRecord { }
-                public interface IPlaced { int Place { get; set; } }
-                public class Job : IWorkRecord, IPlaced { public int Place { get; set; } }
-                public class Tag : IPlaced { public int Place { get; set; } }
-                public static class Places { public static void Number(IEnumerable<IPlaced> items) { foreach (IPlaced item in items) item.Place = 1; }
-                    public static void Renumber<T>(IEnumerable<T> items) where T : IPlaced { } }
-            }
-            """;
         const string service = """
             using System.Collections.Generic;
             using System.Threading.Tasks;
@@ -169,7 +159,7 @@ public sealed class WorkChangeTests
             class S { async Task Act(Microsoft.EntityFrameworkCore.DbContext db, List<Tag> tags) { Places.Number(tags); Places.Renumber(tags); await db.SaveChangesAsync(); } }
             """;
 
-        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", domain), ("Sample", service));
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.Domain", PLACES_DOMAIN), ("Sample", service));
 
         Assert.DoesNotContain("HSN0021", ids);
     }

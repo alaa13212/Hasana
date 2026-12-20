@@ -4,10 +4,16 @@
 
 <DropdownMenu @bind-IsOpen="_isOpen" ButtonId="sort-menu" ContentId="sort-panel" ButtonIcon="IconName.Sort" ButtonText="@ButtonText" IsTextShown="true"
               ButtonClass="@(Sort == TaskSort.Position ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@ButtonText" ContentClass="filter-popover sort-popover">
-    <SortChoices Sort="Sort" IsDescending="IsDescending" PositionText="@PositionText" OnSort="OnSort" OnDescending="OnDescending"/>
+    <h3>@Localizer["SortBy"]</h3>
+    <ChoiceChips TValue="TaskSort" Id="task-sort" Label="@Localizer["SortBy"]" Items="SORTS" ItemText="SortText" IsPicked="sort => sort == Sort" ValueChanged="OnSort"/>
+    @if (Sort != TaskSort.Position)
+    {
+        <ToggleField Id="sort-descending" Class="toggle-sm" Label="@Localizer["SortDescending"]" Value="IsDescending" ValueChanged="OnDescending" ValueExpression="() => IsDescending"/>
+    }
 </DropdownMenu>
 
 @code {
+    private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>();
     private bool _isOpen;
 
     /// <summary>The order the tasks are in now.</summary>
@@ -32,4 +38,6 @@
 
     /// <summary>"Sort", or the order picked when it is not the first one.</summary>
     private string ButtonText => Sort == TaskSort.Position ? Localizer["Sort"] : Localizer["SortedBy", Localizer.Name(Sort)];
+
+    private string SortText(TaskSort sort) => sort == TaskSort.Position && PositionText is not null ? PositionText : Localizer.Name(sort);
 }

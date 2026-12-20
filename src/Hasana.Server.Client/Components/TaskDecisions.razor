@@ -1,7 +1,7 @@
 @using Hasana.Application.Decisions
-@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
@@ -10,13 +10,13 @@
     <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3">
         @foreach (DecisionRequestView decision in open)
         {
-            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Deciders="_options.Candidates" Teams="_options.Teams ?? []" OnChanged="OnChanged"/>
+            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Options="_options" OnChanged="OnChanged"/>
         }
     </PageSection>
 }
 
 @code {
-    private ReviewRequestOptions _options = new([], []);
+    private ReviewRequestOptions _options = ReviewRequestOptions.None;
 
     /// <summary>The task whose open Decision requests show.</summary>
     [Parameter, EditorRequired]
@@ -33,13 +33,6 @@
         if (!Open.Any(decision => decision.CanChange || decision.CanAskAgain))
             return;
 
-        try
-        {
-            _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            _options = new([], []);
-        }
+        _options = await Reviews.GetRequestOptionsOrNoneAsync(Detail.Id);
     }
 }

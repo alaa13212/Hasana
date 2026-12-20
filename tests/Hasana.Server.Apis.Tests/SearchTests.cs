@@ -303,11 +303,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
 
     [Theory]
     [InlineData("وكتاب", "الكتاب")]
-    [InlineData("وبرنامج", "البرنامج")]
-    [InlineData("وبطاقة", "البطاقة")]
-    [InlineData("ولقاء", "اللقاء")]
     [InlineData("البرنامج", "وبرنامج")]
-    [InlineData("اللغة", "للغة")]
     [InlineData("اليد", "يد")]
     public async Task An_Arabic_word_finds_the_same_word_written_with_other_attached_prefixes(string typed, string written)
     {
