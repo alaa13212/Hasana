@@ -6,6 +6,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class PostgresContainerTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan CLOSE_TIMEOUT = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromMilliseconds(50);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -28,17 +29,17 @@ public sealed class PostgresContainerTests(PostgresContainer postgres)
     {
         int backend;
         await using (IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync())
+            backend = await ScalarAsync<int>(database.ConnectionString, new NpgsqlCommand("SELECT pg_backend_pid()"));
+
+        long start = TimeProvider.System.GetTimestamp();
+        bool isOpen = await IsOpenAsync(backend);
+        while (isOpen && TimeProvider.System.GetElapsedTime(start) < CLOSE_TIMEOUT)
         {
-            await using NpgsqlConnection connection = new(database.ConnectionString);
-            await connection.OpenAsync(Ct);
-            await using NpgsqlCommand command = new("SELECT pg_backend_pid()", connection);
-            backend = (int)(await command.ExecuteScalarAsync(Ct))!;
+            await Task.Delay(POLL_INTERVAL, TimeProvider.System, Ct);
+            isOpen = await IsOpenAsync(backend);
         }
 
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        timeout.CancelAfter(CLOSE_TIMEOUT);
-        while (await IsOpenAsync(backend))
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, timeout.Token);
+        Assert.False(isOpen, $"The returned isolated database's connection {backend} stayed open for {CLOSE_TIMEOUT}.");
     }
 
     private static int ParallelTestsOfThisRun()
@@ -47,20 +48,24 @@ public sealed class PostgresContainerTests(PostgresContainer postgres)
         return settings.RootElement.GetProperty("maxParallelThreads").GetInt32();
     }
 
-    private async Task<int> MaxConnectionsAsync()
+    private async Task<int> MaxConnectionsAsync() => int.Parse(await ScalarAsync<string>(postgres.SharedDatabase, new NpgsqlCommand("SHOW max_connections")));
+
+    private Task<bool> IsOpenAsync(int backend)
     {
-        await using NpgsqlConnection connection = new(postgres.SharedDatabase);
-        await connection.OpenAsync(Ct);
-        await using NpgsqlCommand command = new("SHOW max_connections", connection);
-        return int.Parse((string)(await command.ExecuteScalarAsync(Ct))!);
+        NpgsqlCommand command = new("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = @backend)");
+        command.Parameters.AddWithValue("backend", backend);
+        return ScalarAsync<bool>(postgres.SharedDatabase, command);
     }
 
-    private async Task<bool> IsOpenAsync(int backend)
+    /// <summary>Runs <paramref name="command" /> on a new connection to <paramref name="database" /> and disposes it.</summary>
+    private static async Task<T> ScalarAsync<T>(string database, NpgsqlCommand command)
     {
-        await using NpgsqlConnection connection = new(postgres.SharedDatabase);
-        await connection.OpenAsync(Ct);
-        await using NpgsqlCommand command = new("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = @backend)", connection);
-        command.Parameters.AddWithValue("backend", backend);
-        return (bool)(await command.ExecuteScalarAsync(Ct))!;
+        await using (command)
+        {
+            await using NpgsqlConnection connection = new(database);
+            await connection.OpenAsync(Ct);
+            command.Connection = connection;
+            return (T)(await command.ExecuteScalarAsync(Ct))!;
+        }
     }
 }

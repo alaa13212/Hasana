@@ -20,16 +20,16 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class PostgresContainer : IAsyncLifetime
 {
     /// <summary>Connections kept free for creating, cloning and resetting databases outside the test pools.</summary>
-    public const int ADMIN_CONNECTIONS = 10;
+    internal const int ADMIN_CONNECTIONS = 10;
 
-    /// <summary>The most tests xunit.runner.json lets run at once, each on at most one isolated database.</summary>
+    /// <summary>The most tests xunit.runner.json lets run at once.</summary>
     private const int MAX_PARALLEL_TESTS = 16;
 
     /// <summary>The pool every parallel test on the shared database draws from.</summary>
     private const int SHARED_POOL_SIZE = 100;
 
-    /// <summary>The pool of one isolated database, which only one test uses at a time.</summary>
-    private const int ISOLATED_POOL_SIZE = 20;
+    /// <summary>The pool of one isolated database.</summary>
+    private const int ISOLATED_POOL_SIZE = 32;
 
     private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + MAX_PARALLEL_TESTS * ISOLATED_POOL_SIZE + ADMIN_CONNECTIONS;
     private const string TEMPLATE_DATABASE = "hasana_template";
@@ -191,7 +191,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         return server;
     }
 
-    /// <summary>Closes the idle connections of a database's pool, so a database waiting to be reused holds none.</summary>
+    /// <summary>Closes the idle connections of a database's pool.</summary>
     private static void ClearPool(string database)
     {
         using NpgsqlConnection idle = new(database);
