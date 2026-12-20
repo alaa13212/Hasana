@@ -46,6 +46,9 @@ public sealed class DateChange : ITaskScoped, IDueDateConcern
     /// <summary>The ids of the activity entries the change recorded.</summary>
     public long[] ActivityIds { get; set; } = [];
 
+    /// <summary>The ids of the tasks the change left in conflict whose assignees it still has to tell; set on one change of its token while its notices are held.</summary>
+    public long[] ConflictTaskIds { get; set; } = [];
+
     public bool ShouldTellRequester { get; set; }
 
     public bool DidPassRequested { get; set; }

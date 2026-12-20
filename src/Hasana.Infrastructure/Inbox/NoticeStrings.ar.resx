@@ -87,6 +87,9 @@
   <data name="BlockingTaskCompleted" xml:space="preserve">
     <value>أكمل {0} مهمة كانت {1} تنتظرها</value>
   </data>
+  <data name="LeftInConflict" xml:space="preserve">
+    <value>نقل {0} مهمة تنتظرها {1}، فتعارضت مواعيدها معها</value>
+  </data>
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>تجاوزت المهمة {1} في طلبات فريق {2} مهلة الفرز</value>
   </data>

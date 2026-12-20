@@ -94,6 +94,18 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     public Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(blocked, NoticeKind.BlockingTaskCompleted, blocked.AssigneeId), cancellationToken);
 
+    public async Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
+    {
+        if (taskIds.Count == 0)
+            return;
+
+        List<(long Id, long AssigneeId)> told = (await db.Tasks.AsNoTracking().Where(task => taskIds.Contains(task.Id) && task.ClosedAt == null && task.AssigneeId != null)
+            .Select(task => new { task.Id, task.AssigneeId }).ToListAsync(cancellationToken)).Select(task => (task.Id, task.AssigneeId!.Value)).ToList();
+        long actorId = actor.RequirePersonId();
+        DateTimeOffset at = clock.GetUtcNow();
+        await DeliverAsync(told.Select(task => new Delivery(new Notice { Kind = NoticeKind.LeftInConflict, ActorId = actorId, TaskId = task.Id, At = at }, [task.AssigneeId])).ToList(), cancellationToken);
+    }
+
     public Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(task, kind, task.RequesterId), cancellationToken);
 

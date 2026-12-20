@@ -107,7 +107,7 @@ internal sealed class TaskService(
             decisions,
             await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
             await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken),
-            task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount,
+            task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             task.MayChangeRequestedDate(callerId, canChange),
             task.MayChangeDueDate(callerId, teamRights),
             pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),

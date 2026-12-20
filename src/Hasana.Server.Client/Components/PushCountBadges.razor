@@ -1,0 +1,29 @@
+@using System.Globalization
+@inject IStringLocalizer<Strings> Localizer
+
+@if (PushCount > 0)
+{
+    <span id="@(Id is null ? null : Id + "-push-count")" class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["PushCount"]">
+        @Localizer["PushedCount", PushCount.ToString(CultureInfo.CurrentCulture)]
+    </span>
+}
+@if (ShiftPushCount > 0)
+{
+    <span id="@(Id is null ? null : Id + "-shift-push-count")" class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["ShiftPushCount"]">
+        @Localizer["ShiftPushedCount", ShiftPushCount.ToString(CultureInfo.CurrentCulture)]
+    </span>
+}
+
+@code {
+    /// <summary>How many times a person pushed the task's Due date.</summary>
+    [Parameter]
+    public int PushCount { get; set; }
+
+    /// <summary>How many times a shift pushed the task's Due date.</summary>
+    [Parameter]
+    public int ShiftPushCount { get; set; }
+
+    /// <summary>What the badges' element ids start with; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+}

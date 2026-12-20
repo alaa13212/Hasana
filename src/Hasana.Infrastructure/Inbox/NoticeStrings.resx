@@ -87,6 +87,9 @@
   <data name="BlockingTaskCompleted" xml:space="preserve">
     <value>{0} completed a task that {1} was waiting on</value>
   </data>
+  <data name="LeftInConflict" xml:space="preserve">
+    <value>{0} moved a task that {1} waits on, leaving its dates in conflict</value>
+  </data>
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>{1} in {2}'s Intake has passed the triage target</value>
   </data>

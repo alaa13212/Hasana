@@ -2502,6 +2502,12 @@
   <data name="PushedCount" xml:space="preserve">
     <value>تأجيل {0}</value>
   </data>
+  <data name="ShiftPushCount" xml:space="preserve">
+    <value>مرات الإزاحة</value>
+  </data>
+  <data name="ShiftPushedCount" xml:space="preserve">
+    <value>إزاحة {0}</value>
+  </data>
   <data name="ClearDate" xml:space="preserve">
     <value>مسح التاريخ</value>
   </data>
@@ -3911,6 +3917,9 @@
   </data>
   <data name="FilterFieldPushCount" xml:space="preserve">
     <value>مرات التأجيل</value>
+  </data>
+  <data name="FilterFieldShiftPushCount" xml:space="preserve">
+    <value>مرات الإزاحة</value>
   </data>
   <data name="FilterFieldCustomField" xml:space="preserve">
     <value>حقل مخصص</value>

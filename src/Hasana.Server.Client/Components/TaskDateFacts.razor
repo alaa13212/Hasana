@@ -1,4 +1,3 @@
-@using System.Globalization
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -24,15 +23,10 @@
         (@original.ToShortDate())
     </span>
 }
-@if (Task.PushCount > 0)
-{
-    <span class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["PushCount"]">
-        @Localizer["PushedCount", Task.PushCount.ToString(CultureInfo.CurrentCulture)]
-    </span>
-}
+<PushCountBadges PushCount="Task.PushCount" ShiftPushCount="Task.ShiftPushCount"/>
 
 @code {
-    /// <summary>The task whose Due date, Original due date and push count are shown.</summary>
+    /// <summary>The task whose Due date, Original due date and push counts are shown.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
 }

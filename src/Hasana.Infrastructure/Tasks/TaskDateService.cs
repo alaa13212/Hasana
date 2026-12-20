@@ -118,6 +118,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
                 change.IsNoticeHeld = false;
                 TaskItem task = await db.Tasks.Include(row => row.Project).SingleAsync(row => row.Id == change.TaskId, cancellationToken);
                 await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
+                await notices.ProduceLeftInConflictAsync(change.ConflictTaskIds, cancellationToken);
             }
         }, cancellationToken);
     }

@@ -85,6 +85,9 @@ internal interface INoticeProducer
     /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that a finish to start blocking task of it was completed.</summary>
     Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken);
 
+    /// <summary>Tells the assignee of each open task with an id in <paramref name="taskIds" />, unless that is the caller, that a date change left it in conflict.</summary>
+    Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
+
     /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
     Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
 

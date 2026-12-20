@@ -16,11 +16,12 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Shifting;
 
-internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeamRights rights, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
+internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeamRights rights, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
 {
     /// <summary>The walk down the dependencies from the tasks with ids <c>{0}</c>, each reached task with how many steps from them, stopping a step past <c>{1}</c>.</summary>
     private const string DOWNSTREAM = """
@@ -82,7 +83,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
             if (await KeptReasonAsync(task, run, cancellationToken) is { } reason)
             {
                 if (pull.OverlapDays > 0)
-                    run.Kept.Add(run.Readable.Contains(task.Id) ? KeptTask.From(task, reason) : KeptTask.Unreadable(reason));
+                    run.Keep(pull, reason);
 
                 continue;
             }
@@ -91,6 +92,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         }
 
         await recorder.RecordAsync(made, cancellationToken);
+        await TellConflictsAsync(cause.Ticket, run.Conflicts, cancellationToken);
         return new ShiftList(made.Select(item => ShiftedTask.From(item.Task, item.Change)).ToList(), run.Kept);
     }
 
@@ -122,6 +124,24 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
             entries.Add(started);
 
         return new MadeDateChange(task, change, entries);
+    }
+
+    /// <summary>
+    ///     Tells the assignees of the tasks with <paramref name="conflictIds" /> that the change of <paramref name="ticket" /> left them in conflict, or, while
+    ///     the ticket holds its notices, keeps their ids on its first change until it is closed or ends.
+    /// </summary>
+    private async Task TellConflictsAsync(DateChangeTicket ticket, IReadOnlyList<long> conflictIds, CancellationToken cancellationToken)
+    {
+        if (conflictIds.Count == 0)
+            return;
+
+        if (ticket.IsNoticeHeld && await db.DateChanges.Where(change => change.Token == ticket.Token).OrderBy(change => change.Id).FirstOrDefaultAsync(cancellationToken) is { } holder)
+        {
+            holder.ConflictTaskIds = conflictIds.ToArray();
+            return;
+        }
+
+        await notices.ProduceLeftInConflictAsync(conflictIds, cancellationToken);
     }
 
     /// <summary>Why <paramref name="task" />, which a shift would move, keeps its dates; null when it moves.</summary>
@@ -220,6 +240,18 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         public Dictionary<long, TeamRights> Rights { get; } = new();
 
         public List<KeptTask> Kept { get; } = [];
+
+        /// <summary>The ids of the kept tasks whose assignees are told they are left in conflict: open ones that a move, not a new link, pulls.</summary>
+        public List<long> Conflicts { get; } = [];
+
+        /// <summary>Lists the task <paramref name="pull" /> would move as kept for <paramref name="reason" />, unnamed when the caller may not read it.</summary>
+        public void Keep(Pull pull, ShiftKeptReason reason)
+        {
+            TaskItem task = pull.Blocked;
+            Kept.Add(Readable.Contains(task.Id) ? KeptTask.From(task, reason) : KeptTask.Unreadable(reason));
+            if (reason != ShiftKeptReason.Closed && !pull.IsLinked)
+                Conflicts.Add(task.Id);
+        }
 
         /// <summary>Every task reached, each after every task it waits on.</summary>
         public IEnumerable<TaskItem> InOrder()
