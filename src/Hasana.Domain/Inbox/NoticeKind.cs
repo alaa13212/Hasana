@@ -194,4 +194,10 @@ public enum NoticeKind
 
     /// <summary>A Delivery project of a team the recipient leads or dispatches for went Status late.</summary>
     StatusLate,
+
+    /// <summary>The why of a Recorded decision mentioned the recipient.</summary>
+    MentionedInRecordedDecision,
+
+    /// <summary>The why of a Recorded decision mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInRecordedDecision,
 }

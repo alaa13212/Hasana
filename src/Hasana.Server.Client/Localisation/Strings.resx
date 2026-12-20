@@ -1287,6 +1287,9 @@
   <data name="PrivatePerson" xml:space="preserve">
     <value>Private person</value>
   </data>
+  <data name="DeletedTask" xml:space="preserve">
+    <value>Deleted task</value>
+  </data>
   <data name="PrivateTask" xml:space="preserve">
     <value>Private task</value>
   </data>
@@ -5417,5 +5420,158 @@
   </data>
   <data name="WorkloadUncappedCell" xml:space="preserve">
     <value>{0}: {1}. Work in this view: {2}. Other work: {3}. Private tasks: {4}.</value>
+  </data>
+  <data name="RecordADecision" xml:space="preserve">
+    <value>Record a decision</value>
+  </data>
+  <data name="RecordDecisionProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="RecordedDecisionWhat" xml:space="preserve">
+    <value>What was decided</value>
+  </data>
+  <data name="RecordedDecisionWhy" xml:space="preserve">
+    <value>Why</value>
+  </data>
+  <data name="RecordedDecisionDeciders" xml:space="preserve">
+    <value>Who decided</value>
+  </data>
+  <data name="RecordedDecisionDate" xml:space="preserve">
+    <value>Date decided</value>
+  </data>
+  <data name="RecordedDecisionTasks" xml:space="preserve">
+    <value>Linked tasks</value>
+  </data>
+  <data name="RecordedDecisionUnlink" xml:space="preserve">
+    <value>Unlink {0}</value>
+  </data>
+  <data name="RecordedDecisionDeletedTasks" xml:space="preserve">
+    <value>{0} deleted tasks stay linked.</value>
+  </data>
+  <data name="RecordedDecisionPrivateTasks" xml:space="preserve">
+    <value>{0} private tasks stay linked.</value>
+  </data>
+  <data name="RecordedDecisionLink" xml:space="preserve">
+    <value>Link a task</value>
+  </data>
+  <data name="RecordedDecision" xml:space="preserve">
+    <value>Recorded decision</value>
+  </data>
+  <data name="RecordedDecisions" xml:space="preserve">
+    <value>Recorded decisions</value>
+  </data>
+  <data name="RecordedDecisionWithdrawn" xml:space="preserve">
+    <value>Withdrawn</value>
+  </data>
+  <data name="RecordedDecisionWithdrawnBy" xml:space="preserve">
+    <value>Withdrawn by</value>
+  </data>
+  <data name="RecordedDecisionDecidedOn" xml:space="preserve">
+    <value>Decided on {0}</value>
+  </data>
+  <data name="RecordedDecisionDecidedBy" xml:space="preserve">
+    <value>Decided by</value>
+  </data>
+  <data name="RecordedDecisionReinstate" xml:space="preserve">
+    <value>Reinstate</value>
+  </data>
+  <data name="RecordedDecisionWithdraw" xml:space="preserve">
+    <value>Withdraw</value>
+  </data>
+  <data name="RecordedDecisionNoWhy" xml:space="preserve">
+    <value>No reason written.</value>
+  </data>
+  <data name="RecordedDecisionNoTasks" xml:space="preserve">
+    <value>No linked tasks.</value>
+  </data>
+  <data name="RecordedDecisionHistory" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="RecordedDecisionBefore" xml:space="preserve">
+    <value>Before the edit:</value>
+  </data>
+  <data name="RecordedDecisionChangeKindRecorded" xml:space="preserve">
+    <value>recorded it</value>
+  </data>
+  <data name="RecordedDecisionChangeKindEdited" xml:space="preserve">
+    <value>edited it</value>
+  </data>
+  <data name="RecordedDecisionChangeKindWithdrawn" xml:space="preserve">
+    <value>withdrew it</value>
+  </data>
+  <data name="RecordedDecisionChangeKindReinstated" xml:space="preserve">
+    <value>reinstated it</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentAdded" xml:space="preserve">
+    <value>attached</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentRemoved" xml:space="preserve">
+    <value>took off the attachment</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentRestored" xml:space="preserve">
+    <value>restored the attachment</value>
+  </data>
+  <data name="RecordedDecisionsWithdrawn" xml:space="preserve">
+    <value>Withdrawn ({0})</value>
+  </data>
+  <data name="RecordedDecisionLinkedInEdit" xml:space="preserve">
+    <value>Linked:</value>
+  </data>
+  <data name="RecordedDecisionUnlinkedInEdit" xml:space="preserve">
+    <value>Unlinked:</value>
+  </data>
+  <data name="RecordedDecisionShowWhyBefore" xml:space="preserve">
+    <value>Show the reason before</value>
+  </data>
+  <data name="RecordedDecisionEarlierChanges" xml:space="preserve">
+    <value>Show earlier changes</value>
+  </data>
+  <data name="RecordedDecisionMoreTasks" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="DecisionsShowMoreWithdrawn" xml:space="preserve">
+    <value>Show more withdrawn</value>
+  </data>
+  <data name="NoRecordedDecisions" xml:space="preserve">
+    <value>No recorded decisions link this task.</value>
+  </data>
+  <data name="DecisionTagRecorded" xml:space="preserve">
+    <value>Recorded</value>
+  </data>
+  <data name="ProjectActivityDecisionRecorded" xml:space="preserve">
+    <value>recorded the decision “{0}”</value>
+  </data>
+  <data name="ProjectActivityDecisionWithdrawn" xml:space="preserve">
+    <value>withdrew the decision “{0}”</value>
+  </data>
+  <data name="ProjectActivityDecisionReinstated" xml:space="preserve">
+    <value>reinstated the decision “{0}”</value>
+  </data>
+  <data name="RefusalMissingRecordedDecisionWhat" xml:space="preserve">
+    <value>Write what was decided.</value>
+  </data>
+  <data name="RefusalInvalidRecordedDecisionWhat" xml:space="preserve">
+    <value>Keep what was decided to one line of at most 200 characters.</value>
+  </data>
+  <data name="RefusalRecordedDecisionWhyTooLong" xml:space="preserve">
+    <value>The reason is too long.</value>
+  </data>
+  <data name="RefusalMissingDecidedOn" xml:space="preserve">
+    <value>Pick the date it was decided.</value>
+  </data>
+  <data name="RefusalDecidedOnInFuture" xml:space="preserve">
+    <value>A decision cannot be dated after today.</value>
+  </data>
+  <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
+    <value>A recorded decision names at most 50 people and links at most 100 tasks.</value>
+  </data>
+  <data name="RefusalUnknownRecordedDecision" xml:space="preserve">
+    <value>That recorded decision no longer exists.</value>
+  </data>
+  <data name="RefusalRecordedDecisionChanged" xml:space="preserve">
+    <value>Someone else changed this decision. Cancel to read theirs, or save again to replace it with yours.</value>
+  </data>
+  <data name="ActivityRecordedDecisionLinked" xml:space="preserve">
+    <value>linked it to the recorded decision “{0}”</value>
   </data>
 </root>

@@ -216,4 +216,10 @@
   <data name="StatusLate" xml:space="preserve">
     <value>The project {7} is status late</value>
   </data>
+  <data name="MentionedInRecordedDecision" xml:space="preserve">
+    <value>{0} mentioned you in a decision recorded on {7}</value>
+  </data>
+  <data name="MentionedYourTeamInRecordedDecision" xml:space="preserve">
+    <value>{0} mentioned {2} in a decision recorded on {7}</value>
+  </data>
 </root>

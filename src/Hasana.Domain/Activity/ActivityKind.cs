@@ -194,4 +194,7 @@ public enum ActivityKind
 
     /// <summary>The task's completion made its next copy, with the copy's name as the to value and its id as the target id.</summary>
     NextCopyCreated,
+
+    /// <summary>A Recorded decision was made to link the task, with what it decided as the to value and its project's id as the target id.</summary>
+    RecordedDecisionLinked,
 }

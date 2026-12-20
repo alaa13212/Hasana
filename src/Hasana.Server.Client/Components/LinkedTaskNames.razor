@@ -1,0 +1,24 @@
+@using Hasana.Application.Decisions
+@inject IStringLocalizer<Strings> Localizer
+
+@for (int index = 0; index < Tasks.Count; index++)
+{
+    @if (index > 0)
+    {
+        @Localizer["ListSeparator"]
+    }
+    @if (Tasks[index].Name is { } name)
+    {
+        <UserText Text="@name"/>
+    }
+    else
+    {
+        <HiddenTaskName Task="Tasks[index]" Class="italic"/>
+    }
+}
+
+@code {
+    /// <summary>The tasks a Recorded decision links, each by name, or as deleted or private for one the reader sees no name of.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RecordedDecisionTaskView> Tasks { get; set; } = [];
+}

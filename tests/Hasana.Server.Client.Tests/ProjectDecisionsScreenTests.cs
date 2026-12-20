@@ -32,7 +32,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(_clock);
-        AnswerDecisions(new ProjectDecisions([PICKED, DECLINED], [SARA], false));
+        AnswerDecisions(Listed([PICKED, DECLINED]));
     }
 
     [Theory]
@@ -42,7 +42,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         string code, string tab, string columns, string picked, string decided, string declined, string proposal, string chip, string search, string anyone, string source)
     {
         UseLanguage(code);
-        AnswerDecisions(new ProjectDecisions([PICKED, ANSWERED, DECLINED], [SARA], false));
+        AnswerDecisions(Listed([PICKED, ANSWERED, DECLINED]));
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -87,7 +87,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     public void An_empty_tab_says_whether_there_are_none_or_none_match(string code, string none, string unmatched)
     {
         UseLanguage(code);
-        AnswerDecisions(new ProjectDecisions([], [], false));
+        AnswerDecisions(Listed([]));
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(none, page.Find("#decisions-empty").TextContent);
@@ -100,7 +100,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     [Fact]
     public void Show_more_reads_another_page()
     {
-        AnswerDecisions(new ProjectDecisions([PICKED], [SARA], true));
+        AnswerDecisions(Listed([PICKED], true));
         IRenderedComponent<ProjectPage> page = Show();
 
         page.Find("#decisions-more").Click();
@@ -140,8 +140,8 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         ProjectDecision declined = DECLINED with { Result = DECLINED.Result with { Names = new DecisionNames { Declined = word } } };
-        AnswerDecisions(new ProjectDecisions([declined], [SARA], false));
-        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [declined] });
+        AnswerDecisions(Listed([declined]));
+        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [ProjectDecisionEntry.From(declined)] });
 
         Assert.Contains(word, Show().Find("#project-decision-2").TextContent);
         Assert.Contains(word, Show(ProjectLink.OVERVIEW_VIEW).Find("#latest-decisions").TextContent);
@@ -151,7 +151,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     public async Task A_change_to_the_project_shows_on_the_open_tab()
     {
         IRenderedComponent<ProjectPage> page = Show();
-        AnswerDecisions(new ProjectDecisions([DECLINED], [SARA], false));
+        AnswerDecisions(Listed([DECLINED]));
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 
@@ -176,7 +176,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     public void The_Overview_shows_the_latest_Decisions_linking_to_the_tab(string code, string heading, string all, string picked, string none)
     {
         UseLanguage(code);
-        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [PICKED] });
+        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [ProjectDecisionEntry.From(PICKED)] });
         IRenderedComponent<ProjectPage> page = Show(ProjectLink.OVERVIEW_VIEW);
 
         Assert.Equal(heading, page.Find("#project-decisions-card h2").TextContent.Trim());
@@ -188,6 +188,9 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW);
         Assert.Equal(none, Show(ProjectLink.OVERVIEW_VIEW).Find("#project-decisions-card p").TextContent);
     }
+
+    private static ProjectDecisions Listed(IReadOnlyList<ProjectDecision> asked, bool hasMore = false) =>
+        new(asked.Select(ProjectDecisionEntry.From).ToList(), [], asked.Select(decision => decision.Decider).Distinct().ToList(), hasMore, 0, false, CanRecord: false);
 
     private IReadOnlyList<ProjectDecisionsQuery> Sent() =>
         Server.Sent<IProjectDecisionsService, ProjectDecisionsQuery>(service => service.GetAsync(default!, default));

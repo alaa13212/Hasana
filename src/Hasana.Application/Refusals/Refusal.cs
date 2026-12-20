@@ -944,4 +944,26 @@ public enum Refusal
 
     /// <summary>A project completes only while its latest Status update is a Complete one.</summary>
     ProjectCompletionNeedsCompleteUpdate,
+
+    /// <summary>A Recorded decision needs what was decided.</summary>
+    MissingRecordedDecisionWhat,
+
+    /// <summary>What a Recorded decision decided is longer than a line holds or holds a line break.</summary>
+    InvalidRecordedDecisionWhat,
+
+    RecordedDecisionWhyTooLong,
+
+    /// <summary>A Recorded decision needs the date it was decided.</summary>
+    MissingDecidedOn,
+
+    /// <summary>A Recorded decision cannot be dated after today.</summary>
+    DecidedOnInFuture,
+
+    /// <summary>A Recorded decision names more people who decided, or links more tasks, than it holds.</summary>
+    TooManyRecordedDecisionLinks,
+
+    UnknownRecordedDecision,
+
+    /// <summary>The Recorded decision changed since the caller last saw it.</summary>
+    RecordedDecisionChanged,
 }

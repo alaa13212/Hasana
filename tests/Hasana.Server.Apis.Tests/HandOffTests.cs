@@ -307,7 +307,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
             await _mona.AssignTeamAsync(task, _engineering);
             await _lina.AssignAsync(task, _omar.Id);
 
-            Refusal?[] outcomes = await Task.WhenAll(OutcomeAsync(_omar.HandOffAsync(task, _design)), OutcomeAsync(_omar.HandOffAsync(task, _art)));
+            Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => _omar.HandOffAsync(task, _design)), TestWorkspace.OutcomeAsync(() => _omar.HandOffAsync(task, _art)));
 
             Assert.Equal([null, Refusal.NotTheAssignee], outcomes.Order());
             Assert.Single(await ActivityAsync(task), entry => entry.Kind == ActivityKind.HandedOff);
@@ -316,19 +316,6 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private static IEnumerable<string> Chain(TaskDetail detail) => detail.RequestChain!.Select(person => person.Name);
-
-    private static async Task<Refusal?> OutcomeAsync(Task call)
-    {
-        try
-        {
-            await call;
-            return null;
-        }
-        catch (RefusedException refused)
-        {
-            return refused.Reason;
-        }
-    }
 
     private async Task AssertBeforeAsync(string name) => Assert.Equal(name, (await _mona.Tasks.GetTaskAsync(_task, Ct)).BeforeAssignee?.Name);
 

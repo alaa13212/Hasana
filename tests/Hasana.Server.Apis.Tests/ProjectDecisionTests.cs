@@ -46,8 +46,8 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.Equal(
             [("Add a mascot?", DecisionOutcome.Declined, "", "No budget."), ("What name?", DecisionOutcome.Answered, "Falcon", ""), ("Which style?", DecisionOutcome.OptionPicked, "Flat", "It ships sooner.")],
-            listed.Items.Select(item => (item.Question, item.Result.Outcome, item.Result.Picked, item.Result.Comment)));
-        Assert.All(listed.Items, item => Assert.Equal((_task, "Sketch the hero", "Sara Nasser"), (item.TaskId, item.TaskName, item.Decider.Name)));
+            AskedOf(listed).Select(item => (item.Question, item.Result.Outcome, item.Result.Picked, item.Result.Comment)));
+        Assert.All(AskedOf(listed), item => Assert.Equal((_task, "Sketch the hero", "Sara Nasser"), (item.TaskId, item.TaskName, item.Decider.Name)));
         Assert.Equal(["Sara Nasser"], listed.Deciders.Select(person => person.Name));
         Assert.False(listed.HasMore);
     }
@@ -60,7 +60,7 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
         long withdrawn = await AskAsync((_task, "Withdrawn?"));
         await _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = withdrawn }, Ct);
 
-        Assert.Empty((await ListAsync(_mona)).Items);
+        Assert.Empty(AskedOf(await ListAsync(_mona)));
     }
 
     [Fact]
@@ -70,17 +70,17 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
         long child = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Pick colours" }, Ct);
         long grandchild = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = child, Name = "Check contrast" }, Ct);
         await DecideAsync(new Decided(grandchild, "How dark?", DecisionOutcome.Answered, "Very."));
-        Assert.Equal("Check contrast", Assert.Single((await ListAsync(_mona)).Items).TaskName);
-        Assert.Empty((await ListAsync(_mona, new() { ProjectId = other })).Items);
+        Assert.Equal("Check contrast", Assert.Single(AskedOf(await ListAsync(_mona))).TaskName);
+        Assert.Empty(AskedOf(await ListAsync(_mona, new() { ProjectId = other })));
 
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = other }, Ct);
-        Assert.Single((await ListAsync(_mona, new() { ProjectId = other })).Items);
+        Assert.Single(AskedOf(await ListAsync(_mona, new() { ProjectId = other })));
 
         await _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = other }, Ct);
-        Assert.Empty((await ListAsync(_mona, new() { ProjectId = other })).Items);
+        Assert.Empty(AskedOf(await ListAsync(_mona, new() { ProjectId = other })));
 
         await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(_task, Ct);
-        Assert.Empty((await ListAsync(_mona)).Items);
+        Assert.Empty(AskedOf(await ListAsync(_mona)));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
         await DecideAsync(new Decided(shared, "What name?", DecisionOutcome.Answered, "Falcon"));
 
         ProjectDecisions listed = await ListAsync(_omar);
-        Assert.Equal(["What name?"], listed.Items.Select(item => item.Question));
+        Assert.Equal(["What name?"], AskedOf(listed).Select(item => item.Question));
         Assert.Equal(["Sara Nasser"], listed.Deciders.Select(person => person.Name));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Service(_omar).GetAsync(new ProjectDecisionsQuery { ProjectId = secret }, Ct));
         Assert.DoesNotContain(await OverviewAsync(_omar, _project), item => item.Question == "When?");
@@ -127,7 +127,7 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.Equal(["Question 6?", "Question 5?", "Question 4?", "Question 3?", "Question 2?"], (await OverviewAsync(_mona, _project)).Select(item => item.Question));
         ProjectDecisions all = await ListAsync(_mona);
-        Assert.Equal((6, false), (all.Items.Count, all.HasMore));
+        Assert.Equal((6, false), (AskedOf(all).Count, all.HasMore));
     }
 
     [Fact]
@@ -155,11 +155,13 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
     private async Task<IEnumerable<string>> QuestionsAsync(ProjectDecisionsQuery query)
     {
         query.ProjectId = _project;
-        return (await ListAsync(_mona, query)).Items.Select(item => item.Question);
+        return AskedOf(await ListAsync(_mona, query)).Select(item => item.Question);
     }
 
     private async Task<IReadOnlyList<ProjectDecision>> OverviewAsync(TestWorkspace.Member member, long projectId) =>
-        (await _workspace.Server.Api<IProjectOverviewService>(member.Browser).GetOverviewAsync(projectId, Ct)).Decisions;
+        (await _workspace.Server.Api<IProjectOverviewService>(member.Browser).GetOverviewAsync(projectId, Ct)).Decisions.Select(entry => entry.Asked!).ToList();
+
+    private static IReadOnlyList<ProjectDecision> AskedOf(ProjectDecisions listed) => listed.Items.Select(entry => entry.Asked!).ToList();
 
     private async Task<long> AskAsync((long TaskId, string Question) asked, TestWorkspace.Member? decider = null)
     {

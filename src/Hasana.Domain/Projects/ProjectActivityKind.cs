@@ -47,4 +47,13 @@ public enum ProjectActivityKind
 
     /// <summary>The Status cadence changed, from and to a cadence.</summary>
     StatusCadenceChanged,
+
+    /// <summary>A Recorded decision was recorded.</summary>
+    DecisionRecorded,
+
+    /// <summary>A Recorded decision was withdrawn.</summary>
+    DecisionWithdrawn,
+
+    /// <summary>A withdrawn Recorded decision was reinstated.</summary>
+    DecisionReinstated,
 }

@@ -95,6 +95,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
 
+    public DbSet<RecordedDecision> RecordedDecisions => Set<RecordedDecision>();
+
+    public DbSet<RecordedDecisionDecider> RecordedDecisionDeciders => Set<RecordedDecisionDecider>();
+
+    public DbSet<RecordedDecisionTask> RecordedDecisionTasks => Set<RecordedDecisionTask>();
+
+    public DbSet<RecordedDecisionChange> RecordedDecisionChanges => Set<RecordedDecisionChange>();
+
     public DbSet<ProjectDescriptionRevision> ProjectDescriptionRevisions => Set<ProjectDescriptionRevision>();
 
     public DbSet<SavedView> SavedViews => Set<SavedView>();

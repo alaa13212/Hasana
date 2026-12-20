@@ -98,6 +98,9 @@
         ProjectActivityKind.Archived => Localizer["ProjectActivityArchived"],
         ProjectActivityKind.Unarchived => Localizer["ProjectActivityUnarchived"],
         ProjectActivityKind.StatusCadenceChanged => Localizer["ProjectActivityStatusCadenceChanged", Localizer.Name(entry.FromCadence!.Value), Localizer.Name(entry.ToCadence!.Value)],
+        ProjectActivityKind.DecisionRecorded => Localizer["ProjectActivityDecisionRecorded", entry.ToLabelOrName!],
+        ProjectActivityKind.DecisionWithdrawn => Localizer["ProjectActivityDecisionWithdrawn", entry.ToLabelOrName!],
+        ProjectActivityKind.DecisionReinstated => Localizer["ProjectActivityDecisionReinstated", entry.ToLabelOrName!],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 

@@ -1,8 +1,8 @@
 @using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="@($"decision-tag badge badge-sm whitespace-nowrap {(Outcome == DecisionOutcome.Declined ? "badge-error badge-soft" : "badge-success badge-soft")}")">
-    @Localizer[Outcome switch
+<span class="@($"decision-tag badge badge-sm whitespace-nowrap {TagClass}")">
+    @Localizer[IsRecorded ? "DecisionTagRecorded" : Outcome switch
     {
         DecisionOutcome.Declined => "DecisionTagDeclined",
         DecisionOutcome.Answered => "DecisionTagDecided",
@@ -11,7 +11,13 @@
 </span>
 
 @code {
-    /// <summary>What decided the Decision request.</summary>
-    [Parameter, EditorRequired]
+    /// <summary>What decided the Decision request; unused for a Recorded decision.</summary>
+    [Parameter]
     public DecisionOutcome Outcome { get; set; }
+
+    /// <summary>Whether the tag marks a Recorded decision.</summary>
+    [Parameter]
+    public bool IsRecorded { get; set; }
+
+    private string TagClass => IsRecorded ? "badge-info badge-soft" : Outcome == DecisionOutcome.Declined ? "badge-error badge-soft" : "badge-success badge-soft";
 }

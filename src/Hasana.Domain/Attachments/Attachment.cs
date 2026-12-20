@@ -13,11 +13,12 @@ namespace Hasana.Domain.Attachments;
 
 /// <summary>
 ///     A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews, or on a project,
-///     as a Key resource.
+///     as a Key resource or on one of its Recorded decisions.
 /// </summary>
 [Index(nameof(TaskId))]
 [Index(nameof(ProjectId))]
 [Index(nameof(StorageKey))]
+[Index(nameof(RecordedDecisionId))]
 public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 255;
@@ -32,8 +33,11 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>The task it belongs to; null for a Key resource.</summary>
     public long? TaskId { get; set; }
 
-    /// <summary>The project it is a Key resource of; null when it belongs to a task.</summary>
+    /// <summary>The project it is a Key resource of, or whose Recorded decision it is on; null when it belongs to a task.</summary>
     public long? ProjectId { get; set; }
+
+    /// <summary>The Recorded decision of <see cref="ProjectId" /> it is on; null for a Key resource or on a task.</summary>
+    public long? RecordedDecisionId { get; set; }
 
     /// <summary>The comment it is on; null when it is on the task or a round, or while its comment is not posted.</summary>
     public long? CommentId { get; set; }
@@ -80,6 +84,8 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     public ReviewRound? ReviewRound { get; set; }
 
     public DecisionRound? DecisionRound { get; set; }
+
+    public RecordedDecision? RecordedDecision { get; set; }
 
     public Person AddedBy { get; set; } = null!;
 
