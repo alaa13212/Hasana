@@ -1,0 +1,62 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Comments
+@using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStatusUpdateCommentService CommentService
+@inject IStringLocalizer<Strings> Localizer
+
+<section id="status-update-comments-@StatusUpdateId" class="flex flex-col gap-2" aria-labelledby="status-update-comments-heading-@StatusUpdateId">
+    <h4 id="status-update-comments-heading-@StatusUpdateId" class="text-sm font-semibold">@Localizer["StatusUpdateCommentsHeading"]</h4>
+    <RefusalAlert Refusal="Refusal"/>
+    <ItemList TItem="CommentView" Id="@($"status-update-comment-list-{StatusUpdateId}")" Items="Comments" IsPlain="true" EmptyText="@Localizer["NoComments"]"
+              ItemClass="@(_ => "feed-comment")" ItemKey="@(comment => comment.Id)">
+        <ItemTemplate Context="comment">
+            <CommentEntry Comment="comment" IdPrefix="status-update-comment" OnDelete="DeleteAsync" OnRestore="RestoreAsync"/>
+        </ItemTemplate>
+    </ItemList>
+    <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
+        <FormSection>
+            <RichTextField Id="@($"status-update-comment-body-{StatusUpdateId}")" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
+                           Preview="PreviewAsync" @bind-Value="_form.Body"/>
+            <MentionPicker IdPrefix="@($"status-update-mention-{StatusUpdateId}")" ProjectId="ProjectId" OnPicked="Mention"/>
+        </FormSection>
+    </RefusalForm>
+</section>
+
+@code {
+    private readonly NewStatusUpdateCommentForm _form = new();
+
+    /// <summary>The id of the Status update whose comments show.</summary>
+    [Parameter, EditorRequired]
+    public long StatusUpdateId { get; set; }
+
+    /// <summary>The id of the update's project, whose tasks can be mentioned.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The update's comments, oldest first, as the list of updates read them; a change runs <see cref="ActingComponentBase.OnChanged" /> to read them again.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CommentView> Comments { get; set; } = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        _form.StatusUpdateId = StatusUpdateId;
+    }
+
+    private Task AddAsync(NewStatusUpdateCommentForm form) => CommentService.AddCommentAsync(form, CancellationToken.None);
+
+    private Task<string> PreviewAsync(string markdown) => CommentService.PreviewCommentAsync(markdown, CancellationToken.None);
+
+    private Task AddedAsync()
+    {
+        _form.Body = string.Empty;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task DeleteAsync(long commentId) => ActAsync(() => CommentService.DeleteCommentAsync(commentId, CancellationToken.None), shouldReload: false);
+
+    private Task RestoreAsync(long commentId) => ActAsync(() => CommentService.RestoreCommentAsync(commentId, CancellationToken.None), shouldReload: false);
+
+    private void Mention(string link) => _form.Body = _form.Body.AppendWord(link);
+}

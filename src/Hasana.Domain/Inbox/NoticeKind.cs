@@ -179,4 +179,13 @@ public enum NoticeKind
 
     /// <summary>An import from the Raw crawl into Hasana failed in its link step and kept what it had added.</summary>
     ImportLinksFailed,
+
+    /// <summary>Someone commented on a Status update the recipient posted.</summary>
+    CommentedOnStatusUpdate,
+
+    /// <summary>A comment on a Status update mentioned the recipient.</summary>
+    MentionedInStatusUpdateComment,
+
+    /// <summary>A comment on a Status update mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInStatusUpdateComment,
 }

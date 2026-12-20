@@ -1152,6 +1152,9 @@
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
     <value>Only a comment's author can delete it, and only its author or a workspace admin can restore it.</value>
   </data>
+  <data name="StatusUpdateCommentsHeading" xml:space="preserve">
+    <value>Comments</value>
+  </data>
   <data name="NoComments" xml:space="preserve">
     <value>No comments yet.</value>
   </data>
@@ -2831,6 +2834,9 @@
   </data>
   <data name="DeletedKindComment" xml:space="preserve">
     <value>Comment</value>
+  </data>
+  <data name="DeletedKindStatusUpdateComment" xml:space="preserve">
+    <value>Status update comment</value>
   </data>
   <data name="NoCommentWords" xml:space="preserve">
     <value>Comment with files only</value>
@@ -5066,6 +5072,9 @@
   </data>
   <data name="RefusalStatusUpdateChanged" xml:space="preserve">
     <value>Someone else changed this status update. Cancel to read theirs, or save again to replace it with yours.</value>
+  </data>
+  <data name="RefusalInvalidCommentPlace" xml:space="preserve">
+    <value>Comment on one task or one status update. A comment on a status update takes no files or links.</value>
   </data>
   <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
     <value>That status update no longer exists.</value>

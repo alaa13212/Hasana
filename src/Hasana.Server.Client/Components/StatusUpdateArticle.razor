@@ -1,3 +1,4 @@
+@using Hasana.Application.Comments
 @using Hasana.Application.Projects
 @inject IStringLocalizer<Strings> Localizer
 
@@ -34,6 +35,7 @@
             </ConfirmButton>
         </div>
     }
+    <StatusUpdateComments StatusUpdateId="Summary.Id" ProjectId="View.ProjectId" Comments="Comments" OnChanged="OnChanged"/>
 </article>
 
 @code {
@@ -44,6 +46,14 @@
     /// <summary>Whether the update sits under its line of the history, which already says its value, title, author and time.</summary>
     [Parameter]
     public bool IsInHistory { get; set; }
+
+    /// <summary>The update's comments, oldest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CommentView> Comments { get; set; } = [];
+
+    /// <summary>Runs after the person changed the update's comments, so they are read again.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
 
     /// <summary>Runs with the update's id once the person confirms deleting it.</summary>
     [Parameter]

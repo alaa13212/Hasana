@@ -921,6 +921,9 @@ public enum Refusal
     /// <summary>The Status update changed since the caller last saw it.</summary>
     StatusUpdateChanged,
 
+    /// <summary>A comment names one task or one Status update, and one on a Status update brings no files or links.</summary>
+    InvalidCommentPlace,
+
     /// <summary>No Date change can still be undone under this token.</summary>
     DateUndoExpired,
 

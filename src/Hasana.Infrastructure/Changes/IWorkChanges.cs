@@ -35,6 +35,9 @@ internal interface IWorkChanges
     /// <summary>Changes what belongs to several projects, holding them and every task they own or list, for a decision that reads them and checks the caller's rights.</summary>
     Task ChangeProjectsAsync(long[] projectIds, Func<Task> decide, CancellationToken cancellationToken);
 
+    /// <summary>Changes what hangs off a project but none of its tasks, holding only the project, for a decision that reads it and checks the caller's rights.</summary>
+    Task ChangeOnProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken);
+
     /// <summary>Changes a project the caller works on; refuses with <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
     Task ChangeProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken);
 

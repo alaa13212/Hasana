@@ -280,12 +280,25 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, update.WrittenText.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
-    private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)
+    public async Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken)
     {
-        long[] people = mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.Id).ToArray();
+        long authorId = comment.StatusUpdate.AuthorId;
+        Notice commented = new() { Kind = NoticeKind.CommentedOnStatusUpdate, ActorId = comment.AuthorId, ProjectId = comment.StatusUpdate.ProjectId, At = comment.CreatedAt };
+        List<Delivery> mentioned = await MentionDeliveriesAsync(new Mentioning(commented with { Kind = NoticeKind.MentionedInStatusUpdateComment }, comment.Body.Mentions()), [authorId], cancellationToken);
+        await DeliverAsync([new Delivery(commented, [authorId]), .. mentioned], cancellationToken);
+    }
+
+    private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken) =>
+        await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions), [], cancellationToken), cancellationToken);
+
+    /// <summary>The deliveries of the notice to the people the mentions name and the leads and Dispatchers of the teams they name, apart from <paramref name="alreadyTold" />.</summary>
+    private async Task<List<Delivery>> MentionDeliveriesAsync(Mentioning mentioning, long[] alreadyTold, CancellationToken cancellationToken)
+    {
+        (Notice notice, IReadOnlyList<MentionLink> mentions) = mentioning;
+        HashSet<long> told = alreadyTold.ToHashSet();
+        long[] people = mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.Id).Where(told.Add).ToArray();
         long[] teams = mentions.Where(mention => mention.Kind == MentionKind.Team).Select(mention => mention.Id).ToArray();
         List<Addressed> addressed = await ReadAddressedAsync(teams, cancellationToken);
-        HashSet<long> told = people.ToHashSet();
         List<Delivery> deliveries = [new Delivery(notice, people)];
         foreach (long teamId in teams)
         {
@@ -293,13 +306,14 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             deliveries.Add(new Delivery(notice with { Kind = TeamKindOf(notice.Kind), TeamId = teamId }, leaders));
         }
 
-        await DeliverAsync(deliveries, cancellationToken);
+        return deliveries;
     }
 
     private static NoticeKind TeamKindOf(NoticeKind kind) => kind switch
     {
         NoticeKind.MentionedInProject => NoticeKind.MentionedYourTeamInProject,
         NoticeKind.MentionedInStatusUpdate => NoticeKind.MentionedYourTeamInStatusUpdate,
+        NoticeKind.MentionedInStatusUpdateComment => NoticeKind.MentionedYourTeamInStatusUpdateComment,
         _ => NoticeKind.MentionedYourTeam,
     };
 
@@ -372,6 +386,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     private sealed record Addressed(long TeamId, long PersonId);
 
     private sealed record Delivery(Notice Notice, long[] PersonIds, bool ShouldIncludeActor = false);
+
+    private readonly record struct Mentioning(Notice Notice, IReadOnlyList<MentionLink> Mentions);
 
     private readonly record struct OnePersonNotice(TaskItem Task, NoticeKind Kind, long? PersonId);
 

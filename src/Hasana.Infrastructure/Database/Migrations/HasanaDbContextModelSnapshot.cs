@@ -2192,6 +2192,60 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("status_updates");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdateComment", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("AuthorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("author_id");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(20000)
+                    .HasColumnType("character varying(20000)")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<long?>("DeletedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deleted_by_id");
+
+                b.Property<bool>("IsByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_agent");
+
+                b.Property<long>("StatusUpdateId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("status_update_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_status_update_comments");
+
+                b.HasIndex("AuthorId")
+                    .HasDatabaseName("ix_status_update_comments_author_id");
+
+                b.HasIndex("DeletedById")
+                    .HasDatabaseName("ix_status_update_comments_deleted_by_id");
+
+                b.HasIndex("StatusUpdateId", "CreatedAt")
+                    .HasDatabaseName("ix_status_update_comments_status_update_id_created_at");
+
+                b.ToTable("status_update_comments");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionOption", b =>
             {
                 var id = b.Property<long>("Id")
@@ -4952,6 +5006,35 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Progress");
 
                 b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdateComment", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Author")
+                    .WithMany()
+                    .HasForeignKey("AuthorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_status_update_comments_people_author_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "DeletedBy")
+                    .WithMany()
+                    .HasForeignKey("DeletedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_status_update_comments_people_deleted_by_id");
+
+                b.HasOne("Hasana.Domain.Projects.StatusUpdate", "StatusUpdate")
+                    .WithMany()
+                    .HasForeignKey("StatusUpdateId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_status_update_comments_status_updates_status_update_id");
+
+                b.Navigation("Author");
+
+                b.Navigation("DeletedBy");
+
+                b.Navigation("StatusUpdate");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionOption", b =>

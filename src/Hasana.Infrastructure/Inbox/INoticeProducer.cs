@@ -73,6 +73,9 @@ internal interface INoticeProducer
     /// <summary>Tells the people <paramref name="update" /> mentions that <paramref name="previous" />, its text before, did not, apart from the caller.</summary>
     Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken);
 
+    /// <summary>Tells the author of the Status update <paramref name="comment" /> is on, and those it mentions, of it, apart from the caller.</summary>
+    Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken);
+
     /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that it now waits on a blocking task that is still open.</summary>
     Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken);
 
