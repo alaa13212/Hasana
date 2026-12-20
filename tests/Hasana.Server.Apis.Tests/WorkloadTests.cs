@@ -355,7 +355,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadMember seen = Member(await ReadAsync(_mona, WeeklyCapacityMeasure.OfField("Hours")), _sara);
         TeamWorkload byAgent = await agent.ReadAsync<TeamWorkload>("get_workload", new { query = new { teamId = _art, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
 
-        Assert.Equal([new WorkloadTask(null, null, _week, _week, WorkloadTaskKind.Private)], seen.Tasks);
+        Assert.Equal([new WorkloadTask(null, null, null, _week, _week, WorkloadTaskKind.Private)], seen.Tasks);
         Assert.Equal((7m, 0), (seen.Weeks[0].Private, seen.Weeks[0].Unvalued));
         Assert.Null(Member(byAgent, _sara).Tasks.Single().Value);
         Assert.Equal(7m, Member(byAgent, _sara).Weeks[0].Private);
