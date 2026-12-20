@@ -23,6 +23,19 @@ public abstract class WorkloadTestsBase(PostgresContainer postgres) : IAsyncLife
         return task;
     }
 
+    /// <summary>
+    ///     Has the maker of <paramref name="work" />, Lina unless it names another, add it and send it to the Intake of <paramref name="teamId" />, then has
+    ///     Lina give it its Due date, and returns its id.
+    /// </summary>
+    private protected async Task<long> IntakeTaskOfAsync(long teamId, Work work)
+    {
+        TestWorkspace.Member maker = work.By ?? Cast.Lead;
+        long task = await maker.QuickAddAsync(work.Project ?? Cast.SpringId, work.Name);
+        await maker.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = teamId }, Ct);
+        await Cast.Lead.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, work.Due), Ct);
+        return task;
+    }
+
     /// <summary>A task to add: its name and dates, in the Spring release project unless it names another.</summary>
     private protected sealed record Work(string Name, DateOnly Due, DateOnly? Start = null, long? Project = null, TestWorkspace.Member? By = null);
 }

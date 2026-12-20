@@ -1,0 +1,70 @@
+@using Hasana.Application.Workload
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@($"reassign-list-{TaskId}")" class="workload-seats" role="group" aria-label="@Label">
+    @foreach (WorkloadGroup group in Workload.Groups.Where(group => group.Members.Count > 0))
+    {
+        <p class="workload-seats-team"><UserText Text="@group.TeamName"/></p>
+        @foreach (WorkloadMember member in group.Members)
+        {
+            WorkloadSeat seat = new(group.TeamId, member.Person.Id);
+            if (seat == Excluded || Choices.Seats.FirstOrDefault(offered => offered.Seat == seat) is not { } choice)
+                continue;
+
+            WorkloadWeek? week = member.Weeks.FirstOrDefault(item => item.Start == Week);
+            <button type="button" id="@($"reassign-{TaskId}-{group.TeamId}-{member.Person.Id}")" class="workload-seat" disabled="@(!choice.IsPickable)"
+                    @onclick="() => OnPicked.InvokeAsync(seat)">
+                <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
+                <span class="min-w-0 flex-1">
+                    <span class="block wrap-anywhere"><UserText Text="@member.Person.Name"/></span>
+                    @if (choice.Refusal is { } refusal)
+                    {
+                        <span class="block text-xs">@Localizer.Name(refusal)</span>
+                    }
+                    else if (choice.IsSuggested)
+                    {
+                        <span class="block text-xs">@Localizer.WithUserText("WorkloadHandOffByDragging", group.TeamName)</span>
+                    }
+                </span>
+                @if (week is not null)
+                {
+                    <bdi class="workload-seat-load" dir="ltr">@LoadText(week, member.Capacity)</bdi>
+                }
+            </button>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>The Workload whose members are listed.</summary>
+    [Parameter, EditorRequired]
+    public TeamWorkload Workload { get; set; } = null!;
+
+    /// <summary>The task the list gives to someone.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>Where giving the task to each member's row takes it.</summary>
+    [Parameter, EditorRequired]
+    public WorkloadMoveChoices Choices { get; set; } = null!;
+
+    /// <summary>The week whose load each member shows.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Week { get; set; }
+
+    /// <summary>The list's name for assistive technology.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The row left out of the list, the one the task is on; null for none.</summary>
+    [Parameter]
+    public WorkloadSeat? Excluded { get; set; }
+
+    /// <summary>Runs when a member is picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WorkloadSeat> OnPicked { get; set; }
+
+    private static string LoadText(WorkloadWeek week, decimal? capacity) =>
+        capacity is { } line ? $"{week.Total.ToCapacityText()} / {line.ToCapacityText()}" : week.Total.ToCapacityText();
+}

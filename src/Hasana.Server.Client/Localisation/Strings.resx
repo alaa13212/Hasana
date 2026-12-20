@@ -5478,6 +5478,9 @@
   <data name="WorkloadSentToIntake" xml:space="preserve">
     <value>{0} now waits in the Intake of {1}, with {2} as Suggested assignee.</value>
   </data>
+  <data name="WorkloadIntakePane" xml:space="preserve">
+    <value>Intake task</value>
+  </data>
   <data name="RecordADecision" xml:space="preserve">
     <value>Record a decision</value>
   </data>

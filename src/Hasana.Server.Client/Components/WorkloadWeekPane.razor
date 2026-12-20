@@ -8,7 +8,7 @@
 @inject IWorkloadMoveService Moves
 @inject IStringLocalizer<Strings> Localizer
 
-<SidePane Id="workload-week-pane" Label="@Localizer["WorkloadWeekPane"]" CloseId="close-workload-week" CloseText="@Localizer["Close"]" OnClose="OnClose">
+<SidePane Id="workload-week-pane" IsSheet="true" Label="@Localizer["WorkloadWeekPane"]" CloseId="close-workload-week" CloseText="@Localizer["Close"]" OnClose="OnClose">
     <Bar>
         <div class="min-w-0">
             <h2 class="font-semibold wrap-anywhere"><UserText Text="@(Member?.Person.Name ?? string.Empty)"/></h2>
@@ -24,34 +24,7 @@
             }
             @foreach (WorkloadTask task in Tasks)
             {
-                <article @key="@KeyOf(task)" id="@(task.TaskId is { } id ? $"workload-week-task-{id}" : null)" class="workload-week-task">
-                    <div class="flex items-start gap-2">
-                        <i class="@($"workload-swatch mt-1.5 {task.Kind.ToCssClass()}")" aria-hidden="true"></i>
-                        <div class="min-w-0 flex-1">
-                            <p class="font-medium wrap-anywhere">
-                                @if (task.Kind == WorkloadTaskKind.Private)
-                                {
-                                    @Localizer["PrivateTask"]
-                                }
-                                else
-                                {
-                                    <UserText Text="@(task.Name ?? string.Empty)"/>
-                                }
-                            </p>
-                            <p class="text-muted text-xs">
-                                @if (task.Kind == WorkloadTaskKind.Other && task.ProjectName is { } project)
-                                {
-                                    <UserText Text="@project"/>
-                                    @WorkloadLane.SEPARATOR
-                                }
-                                <bdi>@task.StartDate.ToShortDate()</bdi>
-                                @if (task.StartDate != task.DueDate)
-                                {
-                                    @DATE_RANGE<bdi>@task.DueDate.ToShortDate()</bdi>
-                                }
-                            </p>
-                        </div>
-                    </div>
+                <WorkloadTaskCard @key="@KeyOf(task)" Id="@(task.TaskId is { } id ? $"workload-week-task-{id}" : null)" Task="task">
                     @if (task.Kind == WorkloadTaskKind.Other)
                     {
                         <p class="text-muted text-xs">
@@ -72,55 +45,21 @@
                         <RefusalAlert Refusal="choices.DatesRefusal" IsSmall="true"/>
                         @if (_reassigning == task.TaskId)
                         {
-                            <div id="@($"reassign-list-{task.TaskId}")" class="workload-seats" role="group" aria-label="@Localizer["Reassign"]">
-                                @foreach (WorkloadGroup group in Workload.Groups.Where(group => group.Members.Count > 0))
-                                {
-                                    <p class="workload-seats-team"><UserText Text="@group.TeamName"/></p>
-                                    @foreach (WorkloadMember member in group.Members)
-                                    {
-                                        WorkloadSeat seat = new(group.TeamId, member.Person.Id);
-                                        if (seat == Pick.Seat || choices.Seats.FirstOrDefault(offered => offered.Seat == seat) is not { } choice)
-                                            continue;
-
-                                        WorkloadWeek? week = member.Weeks.FirstOrDefault(item => item.Start == Pick.Week);
-                                        <button type="button" id="@($"reassign-{task.TaskId}-{group.TeamId}-{member.Person.Id}")" class="workload-seat" disabled="@(!choice.IsPickable)"
-                                                @onclick="() => ReassignAsync(task, seat)">
-                                            <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
-                                            <span class="min-w-0 flex-1">
-                                                <span class="block wrap-anywhere"><UserText Text="@member.Person.Name"/></span>
-                                                @if (choice.Refusal is { } refusal)
-                                                {
-                                                    <span class="block text-xs">@Localizer.Name(refusal)</span>
-                                                }
-                                                else if (choice.IsSuggested)
-                                                {
-                                                    <span class="block text-xs">@Localizer.WithUserText("WorkloadHandOffByDragging", group.TeamName)</span>
-                                                }
-                                            </span>
-                                            @if (week is not null)
-                                            {
-                                                <bdi class="workload-seat-load" dir="ltr">@LoadText(week, member.Capacity)</bdi>
-                                            }
-                                        </button>
-                                    }
-                                }
-                            </div>
+                            <WorkloadSeatList Workload="Workload" TaskId="task.TaskId!.Value" Choices="choices" Week="Pick.Week" Label="@Localizer["Reassign"]" Excluded="Pick.Seat"
+                                              OnPicked="seat => ReassignAsync(task, seat)"/>
                         }
                     }
                     else if (task.TaskId is { } refusedId && _refusals.TryGetValue(refusedId, out Refusal taskRefusal))
                     {
                         <RefusalAlert Refusal="taskRefusal" IsSmall="true"/>
                     }
-                </article>
+                </WorkloadTaskCard>
             }
         </div>
     </ChildContent>
 </SidePane>
 
 @code {
-
-    /// <summary>What stands between a task's first and last day.</summary>
-    private const string DATE_RANGE = " – ";
 
     private Dictionary<long, WorkloadMoveChoices> _choices = new();
     private Dictionary<long, Refusal> _refusals = new();
@@ -186,18 +125,14 @@
 
     private static string KeyOf(WorkloadTask task) => task.TaskId is { } id ? $"task-{id}" : $"private-{task.StartDate.ToIsoDate()}-{task.DueDate.ToIsoDate()}";
 
-
-    private static string LoadText(WorkloadWeek week, decimal? capacity) =>
-        capacity is { } line ? $"{week.Total.ToCapacityText()} / {line.ToCapacityText()}" : week.Total.ToCapacityText();
-
     private void ToggleReassign(WorkloadTask task) => _reassigning = _reassigning == task.TaskId ? null : task.TaskId;
 
     private Task MoveAsync(WorkloadTask task, int days) =>
-        OnMove.InvokeAsync(new WorkloadMove(new WorkloadMoveForm { TeamId = Workload.TeamId, TaskId = task.TaskId!.Value, Days = days }, task.Name!));
+        OnMove.InvokeAsync(WorkloadMove.Of(Workload, task).By(days));
 
     private Task ReassignAsync(WorkloadTask task, WorkloadSeat seat)
     {
         _reassigning = null;
-        return OnMove.InvokeAsync(new WorkloadMove(new WorkloadMoveForm { TeamId = Workload.TeamId, TaskId = task.TaskId!.Value, Seat = seat }, task.Name!));
+        return OnMove.InvokeAsync(WorkloadMove.Of(Workload, task).To(seat));
     }
 }

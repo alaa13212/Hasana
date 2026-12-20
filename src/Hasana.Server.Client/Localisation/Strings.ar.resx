@@ -5478,6 +5478,9 @@
   <data name="WorkloadSentToIntake" xml:space="preserve">
     <value>تنتظر {0} الآن في طلبات فريق {1}، و{2} المُسنَد إليه المقترح.</value>
   </data>
+  <data name="WorkloadIntakePane" xml:space="preserve">
+    <value>مهمة في طلبات الفريق</value>
+  </data>
   <data name="RecordADecision" xml:space="preserve">
     <value>تسجيل قرار</value>
   </data>

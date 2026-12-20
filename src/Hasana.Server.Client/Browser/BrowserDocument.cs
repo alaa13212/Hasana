@@ -12,6 +12,7 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     private const string IMPORT = "import";
     private const string MODULE = "./js/page.js";
     private const string WATCH_HIDDEN = "watchHidden";
+    private const string IS_NARROW = "isNarrow";
 
     public async Task SetLanguageAsync(Language language)
     {
@@ -36,6 +37,19 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
         catch (JSException)
         {
             return new Watch(null, listener);
+        }
+    }
+
+    public async Task<bool> IsNarrowAsync()
+    {
+        try
+        {
+            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
+            return await module.InvokeAsync<bool>(IS_NARROW);
+        }
+        catch (JSException)
+        {
+            return false;
         }
     }
 

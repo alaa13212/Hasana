@@ -114,6 +114,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         return
         [
             LiveItem.ProjectList,
+            .. await WorkloadsAboveAsync(db, teamIds, cancellationToken),
             new LiveItem(LiveItemKind.Project, tasks.ProjectId),
             .. projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)),
             .. teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)),
@@ -167,14 +168,14 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         (await db.ReadSelfAndAboveAsync(teamIds, cancellationToken)).Select(id => new LiveItem(LiveItemKind.Workload, id)).ToList();
 
     /// <summary>
-    ///     Adds the Workloads that count a changed task, by its assignee now or before, or show a changed team, and every one when a Number
-    ///     field changed, as adding, renaming, listing or removing one changes what a Workload in its name sums on any project. Runs after
-    ///     <see cref="AddMyWorkAsync" />, which reads the assignees and the teams of the deactivated.
+    ///     Adds the Workloads that count a changed task, by its assignee now or before, or show a changed team or the Intake of a team a changed task is
+    ///     or was in, and every one when a Number field changed, as adding, renaming, listing or removing one changes what a Workload in its name sums on
+    ///     any project. Runs after <see cref="AddMyWorkAsync" />, which reads the assignees and the teams of the deactivated.
     /// </summary>
     private static async Task AddWorkloadsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
     {
         long[] memberIds = reach.FormerAssigneeIds.Union(reach.AssigneeIds).ToArray();
-        HashSet<long> teamIds = [.. reach.ReseatedTeamIds];
+        HashSet<long> teamIds = [.. reach.ReseatedTeamIds, .. reach.Items.Where(item => item.Kind == LiveItemKind.Intake).Select(item => item.Id)];
         if (reach.IsEveryWorkloadReached)
             teamIds.UnionWith(await db.Teams.AsNoTracking().Select(team => team.Id).ToListAsync(cancellationToken));
 
