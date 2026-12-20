@@ -30,10 +30,10 @@ public sealed class ProjectDateScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Start date", "Target finish", "Late")]
-    [InlineData("ar", "تاريخ البدء", "موعد الانتهاء المستهدف", "متأخر")]
-    public void A_late_Delivery_project_shows_its_dates_in_its_header_with_the_moved_Target_finish_red_beside_the_first_struck_through(string code, string start,
-        string targetFinish, string late)
+    [InlineData("en", "Start date", "Target finish", "Late", "was {0}")]
+    [InlineData("ar", "تاريخ البدء", "موعد الانتهاء المستهدف", "متأخر", "كان {0}")]
+    public void A_late_Delivery_project_shows_its_dates_in_its_header_with_the_moved_Target_finish_red_beside_what_it_was(string code, string start,
+        string targetFinish, string late, string was)
     {
         UseLanguage(code);
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Dates = LATE });
@@ -45,7 +45,7 @@ public sealed class ProjectDateScreenTests : LocalisedContextBase
         Assert.Equal(START.ToShortDate(), page.Find("#project-start-date").TextContent.Trim());
         Assert.Equal(FINISH.ToShortDate(), page.Find("#project-target-finish").TextContent.Trim());
         Assert.Contains("text-error", page.Find("#project-target-finish").ClassList);
-        Assert.Equal(FIRST_FINISH.ToShortDate(), page.Find("#project-first-target-finish").TextContent);
+        Assert.Equal(string.Format(was, FIRST_FINISH.ToShortDate()), page.Find("#project-first-target-finish").TextContent);
         Assert.Equal(late, page.Find("#project-late").TextContent);
         AssertFitsAPhone(page);
     }

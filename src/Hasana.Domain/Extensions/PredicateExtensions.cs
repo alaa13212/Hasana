@@ -15,6 +15,13 @@ public static class PredicateExtensions
     public static Expression<Func<T, bool>> Not<T>(this Expression<Func<T, bool>> predicate) =>
         Expression.Lambda<Func<T, bool>>(Expression.Not(predicate.Body), predicate.Parameters);
 
+    /// <summary>Whether <paramref name="predicate" /> holds with <paramref name="argument" /> as its second argument, which the database receives as a parameter.</summary>
+    public static Expression<Func<T, bool>> With<T, TArgument>(this Expression<Func<T, TArgument, bool>> predicate, TArgument argument)
+    {
+        Expression<Func<TArgument>> captured = () => argument;
+        return Expression.Lambda<Func<T, bool>>(new Rebinder(predicate.Parameters[1], captured.Body).Visit(predicate.Body), predicate.Parameters[0]);
+    }
+
     private static Expression<Func<T, bool>> Join<T>(this Expression<Func<T, bool>> first, Expression<Func<T, bool>> second, Func<Expression, Expression, BinaryExpression> operation)
     {
         ParameterExpression item = first.Parameters[0];
@@ -22,7 +29,7 @@ public static class PredicateExtensions
         return Expression.Lambda<Func<T, bool>>(operation(first.Body, body), item);
     }
 
-    private sealed class Rebinder(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    private sealed class Rebinder(ParameterExpression from, Expression to) : ExpressionVisitor
     {
         protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : node;
     }

@@ -29,9 +29,8 @@ internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvi
         IWorkChanges changes = services.GetRequiredService<IWorkChanges>();
         INoticeProducer notices = services.GetRequiredService<INoticeProducer>();
         IQueryable<Project> unreminded = db.Projects.AsNoTracking().Where(project => project.StatusRemindedFor != today);
-        for (long? after = 0; after is { } afterId;)
+        await ForEachPageAsync(afterId => owings.ReadPageAsync(unreminded.Where(project => project.Id > afterId), calendar, cancellationToken), async page =>
         {
-            StatusOwingPage page = await owings.ReadPageAsync(unreminded.Where(project => project.Id > afterId), calendar, cancellationToken);
             foreach (long projectId in page.Owing.Where(owing => IsNews(owing, remindFor)).Select(owing => owing.Project.Id))
             {
                 await changes.ChangeOnProjectAsync(projectId, async () =>
@@ -54,8 +53,8 @@ internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvi
                 }, cancellationToken);
             }
 
-            after = page.NextAfter;
-        }
+            return page.NextAfter;
+        });
     }
 
     private static bool IsNews(ProjectOwing owing, DateOnly? remindFor) => IsDueNews(owing, remindFor) || IsLateNews(owing);

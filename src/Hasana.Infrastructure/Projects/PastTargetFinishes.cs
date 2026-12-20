@@ -14,7 +14,7 @@ internal sealed class PastTargetFinishes(HasanaDbContext db, INoticeProducer not
 
     private async Task TellAsync(Project project, long? changedById, CancellationToken cancellationToken)
     {
-        if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar || !Project.HasPastTargetFinishNewsOn(calendar.Today).Compile()(project))
+        if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar || !project.HasPastTargetFinishNewsOn(calendar.Today))
             return;
 
         project.PastTargetFinishToldFor = project.TargetFinish;

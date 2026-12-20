@@ -3,6 +3,7 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
@@ -128,7 +129,7 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task An_open_Delivery_project_past_its_Target_finish_is_late_in_its_header_and_the_project_lists_until_completed_or_archived()
+    public async Task An_open_Delivery_project_past_its_Target_finish_is_late_in_its_header_the_project_lists_and_Search_archived_too_until_completed()
     {
         await SetAsync(_mona, (START, FINISH));
         Assert.False((await DatesAsync(_omar)).IsLate);
@@ -141,14 +142,29 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.True((await DatesAsync(_omar)).IsLate);
         Assert.True(await IsListedLateAsync(_omar));
         Assert.True((await Projects(_omar).GetActiveProjectsAsync(Ct)).Single(project => project.Id == _project).IsLate);
+        Assert.True(await IsFoundLateAsync(_omar));
 
         await Projects(_mona).SetArchivedAsync(new ProjectArchiveForm { ProjectId = _project, IsArchived = true }, Ct);
-        Assert.False((await DatesAsync(_omar)).IsLate);
+        Assert.True((await DatesAsync(_omar)).IsLate);
+        Assert.True(await IsListedLateAsync(_omar));
         await Projects(_mona).SetArchivedAsync(new ProjectArchiveForm { ProjectId = _project, IsArchived = false }, Ct);
 
         await PostCompleteAsync();
         Assert.False((await DatesAsync(_omar)).IsLate);
         Assert.False(await IsListedLateAsync(_omar));
+        Assert.False(await IsFoundLateAsync(_omar));
+    }
+
+    [Fact]
+    public async Task An_archived_open_project_is_told_of_when_its_Target_finish_passes()
+    {
+        await SetAsync(_mona, (START, FINISH));
+        await Projects(_mona).SetArchivedAsync(new ProjectArchiveForm { ProjectId = _project, IsArchived = true }, Ct);
+
+        await CheckOnAsync(FINISH.AddDays(1));
+
+        Assert.Single(await PastTargetFinishNoticesAsync(_sami));
+        Assert.Single(await PastTargetFinishNoticesAsync(_mona));
     }
 
     [Fact]
@@ -263,6 +279,49 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
         }
     }
 
+    [Fact]
+    public async Task Two_people_moving_the_Target_finish_at_once_each_record_the_date_they_moved_it_from()
+    {
+        await SetAsync(_mona, (START, FINISH));
+        for (int race = 0; race < RACES; race++)
+        {
+            DateOnly monaFinish = MOVED_FINISH.AddDays(2 * race);
+            DateOnly hudaFinish = monaFinish.AddDays(1);
+            DateOnly? before = (await DatesAsync(_omar)).TargetFinish;
+
+            await WhileHeldAsync(() => SetTargetFinishAsync(_mona, monaFinish), () => SetTargetFinishAsync(_huda, hudaFinish));
+
+            IReadOnlyList<ProjectActivityView> moves = await _workspace.Server.Api<IProjectOverviewService>(BrowserOf(_omar)).GetActivityAsync(_project, Ct);
+            ProjectActivityView[] latest = moves.Where(entry => entry.Kind == ProjectActivityKind.TargetFinishMoved).Take(2).Reverse().ToArray();
+            Assert.Equal(before, latest[0].FromDate);
+            Assert.Equal(latest[0].ToDate, latest[1].FromDate);
+            Assert.Equal(latest[1].ToDate, (await DatesAsync(_omar)).TargetFinish);
+            Assert.Equal(new DateOnly?[] { monaFinish, hudaFinish }, latest.Select(entry => entry.ToDate).Order());
+        }
+    }
+
+    [Fact]
+    public async Task The_Target_finish_check_and_a_move_of_the_Target_finish_at_once_leave_the_moved_one_to_be_told_of_when_it_passes()
+    {
+        await SetAsync(_mona, (START, FINISH));
+        for (int race = 0; race < RACES; race++)
+        {
+            DateOnly passed = (await DatesAsync(_omar)).TargetFinish!.Value;
+            DateOnly moved = passed.AddDays(7);
+            MoveTo(passed.AddDays(1));
+            int toldBefore = (await PastTargetFinishNoticesAsync(_sami)).Count;
+
+            await WhileHeldAsync(() => _workspace.Server.RunCheckAsync<PastTargetFinishWorker>(), () => SetTargetFinishAsync(_huda, moved));
+
+            Assert.InRange((await PastTargetFinishNoticesAsync(_sami)).Count, toldBefore, toldBefore + 1);
+            Assert.False((await DatesAsync(_omar)).IsLate);
+            int toldAfterRace = (await PastTargetFinishNoticesAsync(_sami)).Count;
+
+            await CheckOnAsync(moved.AddDays(1));
+            Assert.Equal(toldAfterRace + 1, (await PastTargetFinishNoticesAsync(_sami)).Count);
+        }
+    }
+
     private static bool IsDateMove(ProjectActivityView entry) => entry.Kind is ProjectActivityKind.StartDateMoved or ProjectActivityKind.TargetFinishMoved;
 
     private static string Isolated(string name) => $"{ISOLATE_START}{name}{ISOLATE_END}";
@@ -275,6 +334,9 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
 
     private async Task<ProjectDates> DatesAsync(TestWorkspace.Member member) =>
         (await Projects(member).GetProjectAsync(new ProjectQuery { ProjectId = _project, IsHeaderOnly = true }, Ct)).Dates;
+
+    private async Task<bool> IsFoundLateAsync(TestWorkspace.Member member) =>
+        (await _workspace.Server.Api<ISearchService>(BrowserOf(member)).SearchAsync(new SearchForm { Text = "Spring release" }, Ct)).Projects.Items.Single(project => project.Id == _project).IsLate;
 
     private async Task<bool> IsListedLateAsync(TestWorkspace.Member member) => (await Projects(member).GetProjectsAsync(Ct)).Single(project => project.Id == _project).IsLate;
 
@@ -302,12 +364,16 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
     private void MoveTo(DateOnly day) => _workspace.Server.Clock.SetUtcNow(new DateTimeOffset(day.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero));
 
     /// <summary>Runs <paramref name="checks" /> checks of the Target finish job at once while another change holds the project's row.</summary>
-    private async Task CheckWhileHeldAsync(int checks)
+    private Task CheckWhileHeldAsync(int checks) =>
+        WhileHeldAsync(Enumerable.Range(0, checks).Select(_ => (Func<Task>)(() => _workspace.Server.RunCheckAsync<PastTargetFinishWorker>())).ToArray());
+
+    /// <summary>Starts <paramref name="changes" /> at once while another change holds the project's row, so they queue for it in either order.</summary>
+    private async Task WhileHeldAsync(params Func<Task>[] changes)
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
         await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR NO KEY UPDATE", Ct);
-        Task running = Task.WhenAll(Enumerable.Range(0, checks).Select(_ => _workspace.Server.RunCheckAsync<PastTargetFinishWorker>()));
+        Task running = Task.WhenAll(changes.Select(change => Task.Run(change, Ct)));
         await Task.Delay(HELD, TimeProvider.System, Ct);
         await held.CommitAsync(Ct);
         await running;

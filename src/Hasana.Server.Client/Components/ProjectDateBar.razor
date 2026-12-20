@@ -3,7 +3,6 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
-@using Hasana.Server.Client.Extensions
 @inject IProjectService Projects
 @inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
@@ -13,38 +12,23 @@
 {
     <div id="project-dates" class="flex flex-col gap-1">
         <RefusalAlert Refusal="Refusal"/>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span class="flex flex-wrap items-center gap-1">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span class="flex items-center gap-1">
                 <span class="text-muted whitespace-nowrap">@Localizer["StartDate"]</span>
-                @if (CanEdit && _calendar is { } startCalendar)
-                {
-                    <DatePicker Id="project-start-date" Label="@Localizer["StartDate"]" IsLabelHidden="true" Calendar="startCalendar" IsClearable="true"
-                                TriggerClass="input-sm input-ghost" Placeholder="@Localizer["NoStartDate"]" Value="Dates.Start" ValueChanged="SetStartAsync"/>
-                }
-                else
-                {
-                    <span id="project-start-date">@(Dates.Start?.ToShortDate() ?? Localizer["NoStartDate"])</span>
-                }
+                <DateField Id="project-start-date" Label="@Localizer["StartDate"]" Calendar="_calendar" TriggerClass="input-sm input-ghost"
+                           Placeholder="@Localizer["NoStartDate"]" Value="Dates.Start" ValueChanged="SetStartAsync"/>
             </span>
             <span class="flex flex-wrap items-center gap-1">
                 <span class="text-muted whitespace-nowrap">@Localizer["TargetFinish"]</span>
-                @if (CanEdit && _calendar is { } finishCalendar)
-                {
-                    <DatePicker Id="project-target-finish" Label="@Localizer["TargetFinish"]" IsLabelHidden="true" Calendar="finishCalendar" IsClearable="true"
-                                TriggerClass="@($"input-sm input-ghost {FinishColour}")" Placeholder="@Localizer["NoTargetFinish"]" Value="Dates.TargetFinish"
-                                ValueChanged="SetTargetFinishAsync"/>
-                }
-                else
-                {
-                    <span id="project-target-finish" class="@FinishColour">@(Dates.TargetFinish?.ToShortDate() ?? Localizer["NoTargetFinish"])</span>
-                }
-                @if (Dates is { IsMoved: true, FirstTargetFinish: { } first })
-                {
-                    <s id="project-first-target-finish" class="text-muted whitespace-nowrap text-xs" title="@Localizer["FirstTargetFinish"]">@first.ToShortDate()</s>
-                }
+                <DateField Id="project-target-finish" Label="@Localizer["TargetFinish"]" Calendar="_calendar" TriggerClass="input-sm input-ghost"
+                           Placeholder="@Localizer["NoTargetFinish"]" IsLate="Dates.IsLate" Value="Dates.TargetFinish" ValueChanged="SetTargetFinishAsync"/>
                 @if (Dates.IsLate)
                 {
                     <LateBadge Id="project-late" Text="@Localizer["ProjectLate"]"/>
+                }
+                @if (Dates is { IsMoved: true, FirstTargetFinish: { } first })
+                {
+                    <WasDate Id="project-first-target-finish" Date="first" Title="@Localizer["FirstTargetFinish"]"/>
                 }
             </span>
         </div>
@@ -52,8 +36,6 @@
 }
 
 @code {
-    private const string LATE_COLOUR = "text-error";
-
     private WorkingCalendar? _calendar;
 
     /// <summary>The id of the Delivery project whose dates are shown.</summary>
@@ -67,8 +49,6 @@
     /// <summary>Whether the caller may change the dates in place.</summary>
     [Parameter]
     public bool CanEdit { get; set; }
-
-    private string? FinishColour => Dates.IsLate ? LATE_COLOUR : null;
 
     protected override async Task OnInitializedAsync()
     {

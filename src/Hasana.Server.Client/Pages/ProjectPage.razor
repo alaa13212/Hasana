@@ -41,10 +41,6 @@ else
                             <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
                         }
                     </div>
-                    @if (detail.Kind == ProjectKind.Delivery)
-                    {
-                        <ProjectDateBar @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnChanged="ReloadAsync"/>
-                    }
                 </div>
                 <div class="flex shrink-0 items-center gap-3">
                     <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
@@ -77,6 +73,11 @@ else
                     </MoreActionsMenu>
                 </div>
             </div>
+
+            @if (detail.Kind == ProjectKind.Delivery)
+            {
+                <ProjectDateBar @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnChanged="ReloadAsync"/>
+            }
 
             <RefusalAlert Refusal="Refusal"/>
 

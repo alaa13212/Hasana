@@ -3,6 +3,7 @@ using Hasana.Domain.Import;
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using Hasana.Domain.Deletion;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Search;
@@ -20,6 +21,17 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 {
     private static readonly Func<ReaderFacts, bool> IS_READABLE = new ReaderConditions<ReaderFacts>(facts => facts.IsWorkspaceAdmin, facts => facts.IsPublic,
         facts => facts.CanWorkOnTeam, facts => facts.IsMember).MayRead.Compile();
+
+    /// <summary>Whether a project is an open Delivery project whose Target finish is before the given day.</summary>
+    private static readonly Expression<Func<Project, DateOnly, bool>> LATE =
+        (project, today) => project.Kind == ProjectKind.Delivery && project.CompletedAt == null && project.TargetFinish < today;
+
+    private static readonly Func<Project, DateOnly, bool> IS_LATE = LATE.Compile();
+
+    /// <summary>Whether nobody was told yet of the project's Target finish passing.</summary>
+    private static readonly Expression<Func<Project, bool>> PAST_TARGET_FINISH_UNTOLD = project => project.PastTargetFinishToldFor != project.TargetFinish;
+
+    private static readonly Func<Project, bool> IS_PAST_TARGET_FINISH_UNTOLD = PAST_TARGET_FINISH_UNTOLD.Compile();
 
     /// <summary>Which projects the side navigation, the team page and project pickers offer: those not archived.</summary>
     public static Expression<Func<Project, bool>> IsActive { get; } = project => !project.IsArchived;
@@ -147,7 +159,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
         RestartStatusCadence(at);
     }
 
-    /// <summary>Puts a completed project back to open at <paramref name="at" />, its Status cadence starting over then and a passed Target finish news again.</summary>
+    /// <summary>Puts a completed project back to open at <paramref name="at" />, its Status cadence starting over then; a Target finish it has passed is told of again.</summary>
     public void Reopen(DateTimeOffset at)
     {
         CompletedAt = null;
@@ -164,13 +176,14 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
         FirstTargetFinish ??= targetFinish;
     }
 
-    /// <summary>Whether the project is an open Delivery project, not archived, whose Target finish is before <paramref name="today" />.</summary>
-    public bool IsLateOn(DateOnly today) => Kind == ProjectKind.Delivery && !IsCompleted && !IsArchived && TargetFinish < today;
+    /// <summary>Whether the project is an open Delivery project whose Target finish is before <paramref name="today" />.</summary>
+    public bool IsLateOn(DateOnly today) => IS_LATE(this, today);
+
+    /// <summary>Whether the project is late on <paramref name="today" /> and nobody was told yet of its Target finish passing.</summary>
+    public bool HasPastTargetFinishNewsOn(DateOnly today) => IsLateOn(today) && IS_PAST_TARGET_FINISH_UNTOLD(this);
 
     /// <summary>The projects late on <paramref name="today" /> whose Target finish nobody was told of passing yet.</summary>
-    public static Expression<Func<Project, bool>> HasPastTargetFinishNewsOn(DateOnly today) =>
-        project => project.Kind == ProjectKind.Delivery && project.CompletedAt == null && !project.IsArchived && project.TargetFinish < today
-                   && (project.PastTargetFinishToldFor == null || project.PastTargetFinishToldFor != project.TargetFinish);
+    public static Expression<Func<Project, bool>> PastTargetFinishNewsOn(DateOnly today) => LATE.With(today).And(PAST_TARGET_FINISH_UNTOLD);
 
     /// <summary>The Shift mode a new project of <paramref name="kind" /> starts with: Consume buffer for a Delivery project, None for a Backlog.</summary>
     public static ShiftMode DefaultShiftModeOf(ProjectKind kind) => kind == ProjectKind.Delivery ? ShiftMode.ConsumeBuffer : ShiftMode.None;

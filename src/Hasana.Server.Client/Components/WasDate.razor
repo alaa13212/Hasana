@@ -1,0 +1,18 @@
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span id="@Id" class="text-muted whitespace-nowrap text-xs" title="@Title">@Localizer["WasDate", Date.ToShortDate()]</span>
+
+@code {
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The first date, kept since the date moved.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Date { get; set; }
+
+    /// <summary>What the kept date is, shown on hover.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+}
