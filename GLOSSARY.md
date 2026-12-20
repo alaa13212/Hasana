@@ -231,7 +231,7 @@ The one person a project may name as answerable for its Status updates, its crea
 _Avoid_: Project lead, project manager
 
 **Status update**:
-A Delivery project's report of how it is going, posted by whoever works on the owning team's projects: one of On track, At risk, Off track, On hold, Complete or Dropped, a title, two Rich text parts (current progress and what's next), and the project's task and milestone progress frozen as it was when posted. Whoever may post one edits or deletes any of them; an edit keeps the frozen progress and posting date and shows the update as Edited. Whoever may read the project reads its updates and comments on them. A Delivery project completes only with a Complete update. A Backlog posts none and shows its Backlog health instead.
+A Delivery project's report of how it is going, posted by whoever works on the owning team's projects: one of On track, At risk, Off track, On hold, Complete or Dropped, a title, two Rich text parts (current progress and what's next), and the project's task and milestone progress frozen as it was when posted. Whoever may post one edits or deletes any of them; an edit keeps the frozen progress and posting date and shows the update as Edited. Whoever may read the project reads its updates and comments on them; deleting an update deletes its comments. A Delivery project completes only with a Complete update. A Backlog posts none and shows its Backlog health instead.
 _Avoid_: Status report, check-in
 
 **Status cadence**:
@@ -315,7 +315,7 @@ A link in Rich text that names a person, task, team or project by id (`hasana:pe
 _Avoid_: Tag, @-name
 
 **Comment**:
-Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved, and make the people they name Followers; its author can delete and restore it, a workspace admin restores anyone's from the deleted list, and a deleted comment shows only to its author.
+Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved, and make the people they name Followers; its author can delete and restore it, a workspace admin restores anyone's from the deleted list, and a deleted comment shows only to its author. A comment on a Status update, which whoever may read the project adds, follows the same rules but takes no Attachments and makes no Followers; it tells the update's author and those it mentions, and goes when the update is deleted.
 _Avoid_: Reply, Note
 
 **Activity history**:

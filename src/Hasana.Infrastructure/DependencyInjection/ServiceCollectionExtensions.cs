@@ -171,6 +171,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
         services.AddScoped<IProjectRoleService, ProjectRoleService>();
         services.AddScoped<IStatusUpdateService, StatusUpdateService>();
+        services.AddScoped<IStatusUpdateCommentService, StatusUpdateCommentService>();
         services.AddScoped<IProjectReaders, ProjectReaders>();
         services.AddScoped<IUnreadableRoles, UnreadableRoles>();
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
@@ -238,6 +239,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDeletedKindHandler, TaskDeletions>();
         services.AddScoped<IDeletedKindHandler, AttachmentDeletions>();
         services.AddScoped<IDeletedKindHandler, CommentDeletions>();
+        services.AddScoped<IDeletedKindHandler, StatusUpdateCommentDeletions>();
         services.AddScoped<IDeletedKinds, DeletedKinds>();
         services.AddScoped<IPurges, Purges>();
         services.AddScoped<IDeletionService, DeletionService>();

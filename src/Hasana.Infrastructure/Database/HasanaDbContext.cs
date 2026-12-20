@@ -91,6 +91,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<StatusUpdate> StatusUpdates => Set<StatusUpdate>();
 
+    public DbSet<StatusUpdateComment> StatusUpdateComments => Set<StatusUpdateComment>();
+
     public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
 
     public DbSet<ProjectDescriptionRevision> ProjectDescriptionRevisions => Set<ProjectDescriptionRevision>();

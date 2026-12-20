@@ -1152,6 +1152,9 @@
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
     <value>لا يحذف التعليق إلا كاتبه، ولا يستعيده إلا كاتبه أو مدير مساحة العمل.</value>
   </data>
+  <data name="StatusUpdateCommentsHeading" xml:space="preserve">
+    <value>التعليقات</value>
+  </data>
   <data name="NoComments" xml:space="preserve">
     <value>لا توجد تعليقات بعد.</value>
   </data>
@@ -2831,6 +2834,9 @@
   </data>
   <data name="DeletedKindComment" xml:space="preserve">
     <value>تعليق</value>
+  </data>
+  <data name="DeletedKindStatusUpdateComment" xml:space="preserve">
+    <value>تعليق على تحديث حالة</value>
   </data>
   <data name="NoCommentWords" xml:space="preserve">
     <value>تعليق بملفات فقط</value>
@@ -5054,6 +5060,9 @@
   </data>
   <data name="RefusalStatusUpdateChanged" xml:space="preserve">
     <value>غيّر شخص آخر تحديث الحالة هذا. ألغِ لتقرأ ما كتبه، أو احفظ من جديد ليحلّ ما كتبته محلّه.</value>
+  </data>
+  <data name="RefusalInvalidCommentPlace" xml:space="preserve">
+    <value>علّق على مهمة واحدة أو على تحديث حالة واحد. التعليق على تحديث الحالة لا يحمل ملفات ولا روابط.</value>
   </data>
   <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
     <value>لم يعد تحديث الحالة هذا موجودًا.</value>

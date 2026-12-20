@@ -295,6 +295,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case StatusUpdate update:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, update.ProjectId));
                 break;
+            case StatusUpdateComment { StatusUpdate: { } commented }:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, commented.ProjectId));
+                break;
             case ProjectRequiredReviewer reviewer:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, reviewer.ProjectId));
                 break;

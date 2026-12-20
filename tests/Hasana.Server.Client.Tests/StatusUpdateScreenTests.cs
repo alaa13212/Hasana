@@ -55,7 +55,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         Assert.Equal(value, latest.QuerySelector("[data-update=AtRisk]")!.TextContent);
         Assert.Equal(edited, latest.QuerySelector(".status-update-edited")!.TextContent);
         Assert.Equal([tasks, late], page.FindAll($"#status-update-progress-{LATEST} span").Select(span => span.TextContent));
-        Assert.Equal([current, next], latest.QuerySelectorAll("h4").Select(heading => heading.TextContent));
+        Assert.Equal([current, next, code == "en" ? "Comments" : "التعليقات"], latest.QuerySelectorAll("h4").Select(heading => heading.TextContent));
         Assert.Contains("<strong>shots</strong>", latest.InnerHtml);
         Assert.Equal(earlier, page.Find("#project-status-updates > h3").TextContent);
         Assert.Contains("Week one", page.Find("#status-update-history").TextContent);

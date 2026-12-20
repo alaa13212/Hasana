@@ -326,6 +326,10 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ProjectActivityView>());
         server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
         server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), NO_STATUS_UPDATES);
+        server.Answer<IStatusUpdateCommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), Array.Empty<CommentView>());
+        server.Answer<IStatusUpdateCommentService, long>(service => service.AddCommentAsync(default!, default), 201L);
+        server.Answer<IStatusUpdateCommentService>(service => service.DeleteCommentAsync(0, default));
+        server.Answer<IStatusUpdateCommentService>(service => service.RestoreCommentAsync(0, default));
         server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), Array.Empty<PersonSummary>());
         server.Answer<IProjectService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), Array.Empty<PersonSummary>());

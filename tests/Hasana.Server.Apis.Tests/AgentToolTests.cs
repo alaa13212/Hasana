@@ -659,6 +659,23 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_comments_on_a_Status_update_in_words_only()
+    {
+        long update = await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.OnTrack, Title = "Week one" }, Ct);
+        await using McpClient agent = await OpenAsync(_huda);
+
+        long commentId = (await agent.ReadAsync<CreatedItem>("add_comment", new { comment = new { statusUpdateId = update, body = "Looks good." } })).Id;
+        CallToolResult withLink = await agent.CallToolAsync("add_comment", Args(new { comment = new { statusUpdateId = update, body = "See", links = new[] { new { url = "https://example.com" } } } }), cancellationToken: Ct);
+        CallToolResult both = await agent.CallToolAsync("add_comment", Args(new { comment = new { statusUpdateId = update, taskId = _task, body = "Both" } }), cancellationToken: Ct);
+        CallToolResult neither = await agent.CallToolAsync("add_comment", Args(new { comment = new { body = "Nowhere" } }), cancellationToken: Ct);
+
+        CommentView added = Assert.Single(await _workspace.Server.Api<IStatusUpdateCommentService>(_mona.Browser).GetCommentsAsync(update, Ct));
+        Assert.Equal((commentId, "Huda Nasser[bot]"), (added.Id, added.Author.Name));
+        Assert.Equal(["Refused: InvalidCommentPlace.", "Refused: InvalidCommentPlace.", "Refused: InvalidCommentPlace."], new[] { withLink, both, neither }.Select(TextOf));
+        Assert.Contains(await _workspace.Server.Api<IInboxService>(_mona.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.CommentedOnStatusUpdate);
+    }
+
+    [Fact]
     public async Task An_agent_reads_a_Backlog_s_health()
     {
         long backlog = await _mona.CreateBacklogAsync("Daily", _art);

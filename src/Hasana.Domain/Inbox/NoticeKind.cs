@@ -176,4 +176,13 @@ public enum NoticeKind
 
     /// <summary>A finish to start blocking task of a task assigned to the recipient was completed.</summary>
     BlockingTaskCompleted,
+
+    /// <summary>Someone commented on a Status update the recipient posted.</summary>
+    CommentedOnStatusUpdate,
+
+    /// <summary>A comment on a Status update mentioned the recipient.</summary>
+    MentionedInStatusUpdateComment,
+
+    /// <summary>A comment on a Status update mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInStatusUpdateComment,
 }

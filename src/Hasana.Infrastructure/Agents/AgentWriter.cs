@@ -11,7 +11,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IWorkChanges changes) : IAgentWriter
 {
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
@@ -166,16 +166,25 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken)
     {
+        if (comment.StatusUpdateId is { } statusUpdateId)
+        {
+            if (comment.TaskId is not null || comment.Files is { Count: > 0 } || comment.Links is { Count: > 0 })
+                throw new RefusedException(Refusal.InvalidCommentPlace);
+
+            return await statusUpdateComments.AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = statusUpdateId, Body = comment.Body ?? string.Empty }, cancellationToken);
+        }
+
+        long taskId = comment.TaskId ?? throw new RefusedException(Refusal.InvalidCommentPlace);
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(comment.Files ?? [], cancellationToken);
         long id = 0;
         await changes.ChangeTogetherAsync(async () =>
         {
             NewCommentForm form = new()
             {
-                TaskId = comment.TaskId,
+                TaskId = taskId,
                 Body = comment.Body ?? string.Empty,
-                Links = attachments.LinkFormsOf(new AttachmentPlace { TaskId = comment.TaskId }, comment.Links ?? []).ToList(),
-                AttachmentIds = (await attachments.StoreAsync(new AttachmentPlace { TaskId = comment.TaskId, IsForComment = true }, files, cancellationToken)).ToList(),
+                Links = attachments.LinkFormsOf(new AttachmentPlace { TaskId = taskId }, comment.Links ?? []).ToList(),
+                AttachmentIds = (await attachments.StoreAsync(new AttachmentPlace { TaskId = taskId, IsForComment = true }, files, cancellationToken)).ToList(),
             };
             id = await comments.AddCommentAsync(form, cancellationToken);
         }, cancellationToken);

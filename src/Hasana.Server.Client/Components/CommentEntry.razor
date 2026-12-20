@@ -1,0 +1,49 @@
+@using Hasana.Application.Comments
+@inject IStringLocalizer<Strings> Localizer
+
+<PersonAvatar PersonId="Comment.Author.Id" Name="@Comment.Author.Name"/>
+<div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+    <p class="flex flex-wrap items-baseline gap-2 text-sm">
+        <span class="font-medium"><UserText Text="@Comment.Author.Name"/></span>
+        <RelativeTime At="Comment.CreatedAt"/>
+    </p>
+    @if (Comment.IsDeleted)
+    {
+        <p id="@($"{IdPrefix}-deleted-{Comment.Id}")" class="text-muted">@Localizer["CommentDeleted"]</p>
+    }
+    else
+    {
+        <div class="rich-text" dir="auto"><RichHtml Html="@Comment.BodyHtml"/></div>
+        @ChildContent
+    }
+</div>
+@if (Comment.IsOwn && Comment.IsDeleted)
+{
+    <ActionButton Id="@($"restore-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => OnRestore.InvokeAsync(Comment.Id)"/>
+}
+else if (Comment.IsOwn)
+{
+    <ActionButton Id="@($"delete-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeleteComment"]" OnClick="() => OnDelete.InvokeAsync(Comment.Id)"/>
+}
+
+@code {
+    /// <summary>The comment shown, as a row of a list.</summary>
+    [Parameter, EditorRequired]
+    public CommentView Comment { get; set; } = null!;
+
+    /// <summary>What the ids of the comment's parts are built from, which sets apart comments of different places.</summary>
+    [Parameter]
+    public string IdPrefix { get; set; } = "comment";
+
+    /// <summary>What shows under the comment's words while it is not deleted.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Runs with the comment's id when its author deletes it.</summary>
+    [Parameter]
+    public EventCallback<long> OnDelete { get; set; }
+
+    /// <summary>Runs with the comment's id when its author restores it.</summary>
+    [Parameter]
+    public EventCallback<long> OnRestore { get; set; }
+}

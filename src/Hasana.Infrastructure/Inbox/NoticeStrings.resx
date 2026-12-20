@@ -198,4 +198,13 @@
   <data name="AddedToProject" xml:space="preserve">
     <value>{0} added you to the project {7}</value>
   </data>
+  <data name="CommentedOnStatusUpdate" xml:space="preserve">
+    <value>{0} commented on your status update of {7}</value>
+  </data>
+  <data name="MentionedInStatusUpdateComment" xml:space="preserve">
+    <value>{0} mentioned you in a comment on a status update of {7}</value>
+  </data>
+  <data name="MentionedYourTeamInStatusUpdateComment" xml:space="preserve">
+    <value>{0} mentioned {2} in a comment on a status update of {7}</value>
+  </data>
 </root>
