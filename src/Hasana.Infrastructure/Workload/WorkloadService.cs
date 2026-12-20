@@ -3,6 +3,7 @@ using Hasana.Application.Capacity;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Application.Workload;
 using Hasana.Domain.Calendar;
@@ -20,6 +21,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
 {
     public async Task<TeamWorkload> GetTeamAsync(TeamWorkloadQuery query, CancellationToken cancellationToken)
     {
+        RefusalRules.Enforce(query);
         TeamSubtree shown = await db.ReadTeamSubtreeAsync(query.TeamId, cancellationToken);
         WorkspaceStanding standing = await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken);
         if (!shown.Tree.RightsIn(query.TeamId, standing).Has(TeamRight.SeeWorkload))
@@ -27,16 +29,18 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
 
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         DateOnly[] weekStarts = WeekStarts(calendar, query);
+        WeeklyCapacityMeasure measure = await ResolveAsync(query.Measure, cancellationToken);
         long[] teamIds = shown.Ids;
         List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking()
             .Include(membership => membership.Person)
             .Where(membership => teamIds.Contains(membership.TeamId) && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
         long[] personIds = memberships.Select(membership => membership.PersonId).Distinct().ToArray();
-        ILookup<long, WorkloadTask> tasks = await ReadTasksAsync(new TaskWindow(teamIds, personIds, weekStarts[0], WorkingCalendar.EndOfWeek(weekStarts[^1])), cancellationToken);
+        ILookup<long, WorkloadTask> tasks = await ReadTasksAsync(new TaskWindow(teamIds, personIds, weekStarts[0], WorkingCalendar.EndOfWeek(weekStarts[^1]), measure), cancellationToken);
         IQueryable<long> people = db.People.Where(person => personIds.Contains(person.Id)).Select(person => person.Id);
-        IReadOnlyList<MemberWeeklyCapacities> read = await db.ReadWeeklyCapacitiesAsync([WeeklyCapacityMeasure.TASK_COUNT], people, cancellationToken);
-        Dictionary<long, decimal> capacities = read.ToDictionary(member => member.PersonId, member => member.Lines.Single().Effective!.Value);
+        IReadOnlyList<MemberWeeklyCapacities> read = await db.ReadWeeklyCapacitiesAsync([measure], people, cancellationToken);
+        Dictionary<long, decimal?> capacities = read.ToDictionary(member => member.PersonId, member => member.Lines.Single().Effective);
+        WorkloadWeekCounter counter = new(calendar, measure.IsTaskCount);
 
         ILookup<long, TeamMembership> byTeam = memberships.ToLookup(membership => membership.TeamId);
         List<WorkloadGroup> groups = shown.Teams.Select(team => new WorkloadGroup(team.Id, team.Name, byTeam[team.Id]
@@ -46,10 +50,10 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
             {
                 List<WorkloadTask> own = tasks[membership.PersonId].ToList();
                 return new WorkloadMember(PersonSummary.From(membership.Person), capacities[membership.PersonId],
-                    weekStarts.Select(start => WorkloadWeek.From(start, own)).ToList(), own);
+                    weekStarts.Select(start => counter.Count(start, own)).ToList(), own);
             })
             .ToList())).ToList();
-        return new TeamWorkload(shown.Top.Id, shown.Top.Name, weekStarts, calendar.StartOfWeek(calendar.Today), groups);
+        return new TeamWorkload(shown.Top.Id, shown.Top.Name, measure, weekStarts, calendar.StartOfWeek(calendar.Today), groups);
     }
 
     /// <summary>The first day of every week the query asks for.</summary>
@@ -64,7 +68,22 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
         return Enumerable.Range(0, query.Weeks).Select(week => first.AddDays(week * WorkingCalendar.DAYS_IN_WEEK)).ToArray();
     }
 
-    /// <summary>The open, dated tasks of the window's people that span it, by assignee.</summary>
+    /// <summary>Task count, or the field name as the workspace writes it when a Number custom field has it; refuses any other name.</summary>
+    private async Task<WeeklyCapacityMeasure> ResolveAsync(WeeklyCapacityMeasure asked, CancellationToken cancellationToken)
+    {
+        if (asked.IsTaskCount)
+            return WeeklyCapacityMeasure.TASK_COUNT;
+
+        string name = asked.FieldName.Trim().ToLowerInvariant();
+        List<string> names = await db.CustomFields.Where(field => field.Kind == CustomFieldKind.Number && field.Name.ToLower() == name)
+            .Select(field => field.Name).Distinct().ToListAsync(cancellationToken);
+        if (names.Count == 0)
+            throw new RefusedException(Refusal.UnknownWeeklyCapacityMeasure);
+
+        return WeeklyCapacityMeasure.OfField(names.Min(StringComparer.Ordinal)!);
+    }
+
+    /// <summary>The open, dated tasks of the window's people that span it, by assignee, with their value of the window's number field.</summary>
     private async Task<ILookup<long, WorkloadTask>> ReadTasksAsync(TaskWindow window, CancellationToken cancellationToken)
     {
         long[] teamIds = window.TeamIds;
@@ -77,6 +96,10 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
         IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
         IQueryable<long> viewed = db.Projects.Where(scope.Projects).Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
         IQueryable<TaskListing> listings = db.TaskListings();
+        bool isMeasured = !window.Measure.IsTaskCount;
+        string fieldName = window.Measure.FieldName.ToLowerInvariant();
+        IQueryable<CustomField> fields = db.CustomFields.Where(field => !field.IsOffList && field.Kind == CustomFieldKind.Number && field.Name.ToLower() == fieldName);
+        IQueryable<TaskFieldValue> values = db.TaskFieldValues;
         var rows = await counted
             .OrderBy(task => task.StartDate ?? task.DueDate).ThenBy(task => task.DueDate).ThenBy(task => task.Id)
             .Select(task => new
@@ -88,13 +111,20 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                 DueDate = task.DueDate!.Value,
                 IsReadable = readable.Contains(task.Id),
                 IsInView = listings.Any(listing => listing.TaskId == task.Id && viewed.Contains(listing.ProjectId)),
+                Value = isMeasured
+                    ? values.Where(value => value.TaskId == task.Id && value.CustomFieldId == fields
+                            .Where(field => listings.Any(listing => listing.TaskId == task.Id && listing.ProjectId == field.ProjectId))
+                            .OrderBy(field => field.ProjectId == task.ProjectId ? 0 : 1).ThenBy(field => field.ProjectId)
+                            .Select(field => field.Id).FirstOrDefault())
+                        .Select(value => value.Number).FirstOrDefault()
+                    : null,
             })
             .ToListAsync(cancellationToken);
         return rows.ToLookup(row => row.AssigneeId, row => row.IsReadable
-            ? new WorkloadTask(row.Id, row.Name, row.StartDate ?? row.DueDate, row.DueDate, row.IsInView ? WorkloadTaskKind.InView : WorkloadTaskKind.Other)
-            : new WorkloadTask(null, null, row.StartDate ?? row.DueDate, row.DueDate, WorkloadTaskKind.Private));
+            ? new WorkloadTask(row.Id, row.Name, row.StartDate ?? row.DueDate, row.DueDate, row.IsInView ? WorkloadTaskKind.InView : WorkloadTaskKind.Other, row.Value)
+            : new WorkloadTask(null, null, row.StartDate ?? row.DueDate, row.DueDate, WorkloadTaskKind.Private, row.Value));
     }
 
-    /// <summary>Whose tasks between which days are read, and which teams' projects are in view.</summary>
-    private sealed record TaskWindow(long[] TeamIds, long[] PersonIds, DateOnly From, DateOnly To);
+    /// <summary>Whose tasks between which days are read, which teams' projects are in view, and what the tasks are measured in.</summary>
+    private sealed record TaskWindow(long[] TeamIds, long[] PersonIds, DateOnly From, DateOnly To, WeeklyCapacityMeasure Measure);
 }

@@ -33,14 +33,17 @@
                         <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
                         <span class="min-w-0">
                             <span class="workload-person"><UserText Text="@member.Person.Name"/></span>
-                            <span class="workload-capacity">@Localizer["WeeklyCapacityAWeek", member.Capacity.ToCapacityText()]</span>
+                            @if (member.Capacity is { } capacity)
+                            {
+                                <span class="workload-capacity">@Localizer["WeeklyCapacityAWeek", capacity.ToCapacityText()]</span>
+                            }
                         </span>
                     </span>
                 </div>
                 @foreach (WorkloadWeek week in member.Weeks)
                 {
                     <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start.ToIsoDate()}")" class="workload-cell">
-                        <WorkloadBar Week="week" Capacity="member.Capacity"/>
+                        <WorkloadBar Week="week" Measure="Workload.Measure" Capacity="member.Capacity" Peak="_peak"/>
                     </div>
                 }
             }
@@ -49,7 +52,12 @@
 </div>
 
 @code {
+    private decimal _peak;
+
     /// <summary>The Workload shown.</summary>
     [Parameter, EditorRequired]
     public TeamWorkload Workload { get; set; } = null!;
+
+    protected override void OnParametersSet() =>
+        _peak = Workload.Groups.SelectMany(group => group.Members).SelectMany(member => member.Weeks).Select(week => week.Total).DefaultIfEmpty().Max();
 }

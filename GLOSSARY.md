@@ -29,7 +29,7 @@ The most a member should carry in one week on a Workload, in tasks or in the sum
 _Avoid_: Workload capacity, capacity on its own
 
 **Workload**:
-A view of members by week showing each member's dated, assigned, open tasks against their Weekly capacity, opened on a team or a portfolio; it counts all of a member's dated tasks, those outside the view as other work and those the viewer may not read without detail. A team's Workload counts in view the work listed in projects of the team or a team below, and is opened by members of the team or a team above, guests aside, and by workspace admins.
+A view of members by week showing each member's dated, assigned, open tasks against their Weekly capacity, opened on a team or a portfolio; it counts all of a member's dated tasks, those outside the view as other work and those the viewer may not read without detail. It is measured in task count, where a task counts once in every week it spans, or in a number field name matched across projects, ignoring case: a task takes its value from the first of its Homes whose project lists a Number field of that name, its owning project first, spread evenly over the Working days it spans (all in its Due date's week when it spans none), and each week shows how many of the member's tasks have no value; a field name with no Weekly capacity shows sums with no capacity line. A team's Workload counts in view the work listed in projects of the team or a team below, and is opened by members of the team or a team above, guests aside, and by workspace admins.
 
 **Backlog completion window**:
 How many days of completed work a Backlog shows by default; an organisation setting, 14 days by default.

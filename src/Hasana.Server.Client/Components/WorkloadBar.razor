@@ -1,19 +1,24 @@
 @using System.Globalization
 @using Hasana.Application.Workload
+@using Hasana.Domain.Capacity
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"workload-load {(Week.Total > Capacity ? "is-over" : null)}")" dir="@Language.Current.HtmlDirection">
+<div class="@($"workload-load {(IsOver ? "is-over" : null)}")" dir="@Language.Current.HtmlDirection">
     <svg class="workload-bar" role="img" aria-label="@Description">
         <title>@Description</title>
-        @foreach ((string kind, double start, double length) in Segments())
+        @foreach ((string kind, decimal start, decimal length) in Segments())
         {
             <rect class="workload-segment @kind" x="@Percent(start)" width="@Percent(length)" height="100%" fill="@(kind == "is-private" ? $"url(#{HATCH})" : null)"/>
         }
     </svg>
     @if (Week.Total > 0)
     {
-        <bdi class="workload-count" dir="ltr">@Week.Total / @Capacity.ToCapacityText()</bdi>
+        <bdi class="workload-count" dir="ltr">@(Capacity is { } capacity ? $"{Week.Total.ToCapacityText()} / {capacity.ToCapacityText()}" : Week.Total.ToCapacityText())</bdi>
+    }
+    @if (Week.Unvalued > 0)
+    {
+        <span class="workload-unvalued">@Localizer["WorkloadUnvalued", Week.Unvalued]</span>
     }
 </div>
 
@@ -21,25 +26,40 @@
     /// <summary>The id of the pattern private work is hatched with, which the grid defines.</summary>
     public const string HATCH = "workload-hatch";
 
-    /// <summary>The member's tasks of the week.</summary>
+    /// <summary>The member's load of the week.</summary>
     [Parameter, EditorRequired]
     public WorkloadWeek Week { get; set; } = null!;
 
-    /// <summary>The member's Weekly capacity.</summary>
+    /// <summary>What the load is measured in.</summary>
     [Parameter, EditorRequired]
-    public decimal Capacity { get; set; }
+    public WeeklyCapacityMeasure Measure { get; set; }
 
-    private string Description => Localizer["WorkloadCell", Week.Total, Capacity.ToCapacityText(), Week.InView, Week.Other, Week.Private];
+    /// <summary>The member's Weekly capacity; null for a field name with none.</summary>
+    [Parameter]
+    public decimal? Capacity { get; set; }
 
-    /// <summary>Each kind of work up to the capacity, then what runs past it, as shares of a bar holding the capacity or all the work.</summary>
-    private IEnumerable<(string Kind, double Start, double Length)> Segments()
+    /// <summary>The largest load of any week shown, which fills a bar with no capacity.</summary>
+    [Parameter]
+    public decimal Peak { get; set; }
+
+    private bool IsOver => Week.Total > Capacity;
+
+    private string Description => (Measure.IsTaskCount, Capacity) switch
     {
-        double capacity = (double)Capacity;
-        double scale = Math.Max(1, Math.Max(capacity, Week.Total));
-        double filled = 0;
-        foreach ((string kind, int count) in new[] { ("is-view", Week.InView), ("is-other", Week.Other), ("is-private", Week.Private) })
+        (true, { } capacity) => Localizer["WorkloadCell", Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()],
+        (false, { } capacity) => Localizer["WorkloadFieldCell", Measure.FieldName, Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()],
+        _ => Localizer["WorkloadUncappedCell", Measure.FieldName, Week.Total.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()],
+    };
+
+    /// <summary>Each kind of work up to the capacity, then what runs past it, as shares of a bar holding the capacity, or the peak with none, or all the work.</summary>
+    private IEnumerable<(string Kind, decimal Start, decimal Length)> Segments()
+    {
+        decimal limit = Capacity ?? decimal.MaxValue;
+        decimal scale = Math.Max(1, Math.Max(Capacity ?? Peak, Week.Total));
+        decimal filled = 0;
+        foreach ((string kind, decimal load) in new[] { ("is-view", Week.InView), ("is-other", Week.Other), ("is-private", Week.Private) })
         {
-            double within = Math.Min(count, capacity - filled);
+            decimal within = Math.Min(load, limit - filled);
             if (within <= 0)
                 continue;
 
@@ -47,9 +67,9 @@
             filled += within;
         }
 
-        if (Week.Total > capacity)
-            yield return ("is-over", capacity / scale, (Week.Total - capacity) / scale);
+        if (IsOver)
+            yield return ("is-over", limit / scale, (Week.Total - limit) / scale);
     }
 
-    private static string Percent(double share) => share.ToString("0.##%", CultureInfo.InvariantCulture).Replace(" ", string.Empty);
+    private static string Percent(decimal share) => share.ToString("0.##%", CultureInfo.InvariantCulture).Replace(" ", string.Empty);
 }

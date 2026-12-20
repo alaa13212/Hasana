@@ -1913,6 +1913,13 @@
         gap: 0.5rem 1rem;
     }
 
+    .workload-tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+    }
+
     .workload-weeks {
         display: flex;
         align-items: center;
@@ -2078,6 +2085,11 @@
         font-size: 0.75rem;
         font-variant-numeric: tabular-nums;
         align-self: flex-start;
+    }
+
+    .workload-unvalued {
+        font-size: 0.7rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
     .workload-load.is-over .workload-count {

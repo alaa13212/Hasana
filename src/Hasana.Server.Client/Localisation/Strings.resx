@@ -5307,4 +5307,19 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>Those weeks cannot be shown.</value>
   </data>
+  <data name="WorkloadMeasure" xml:space="preserve">
+    <value>Measured in {0}</value>
+  </data>
+  <data name="WorkloadTaskCount" xml:space="preserve">
+    <value>Task count</value>
+  </data>
+  <data name="WorkloadUnvalued" xml:space="preserve">
+    <value>{0} with no value</value>
+  </data>
+  <data name="WorkloadFieldCell" xml:space="preserve">
+    <value>{0}: {1} of {2}. Work in this view: {3}. Other work: {4}. Private tasks: {5}.</value>
+  </data>
+  <data name="WorkloadUncappedCell" xml:space="preserve">
+    <value>{0}: {1}. Work in this view: {2}. Other work: {3}. Private tasks: {4}.</value>
+  </data>
 </root>

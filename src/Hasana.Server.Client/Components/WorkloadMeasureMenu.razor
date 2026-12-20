@@ -1,0 +1,61 @@
+@using Hasana.Application.Capacity
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Capacity
+@inject IWeeklyCapacityService Capacities
+@inject IStringLocalizer<Strings> Localizer
+
+<DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" ButtonId="workload-measure" ContentId="workload-measures" ButtonIcon="IconName.ChevronDown" IsTextShown="true"
+              ButtonText="@LabelOf(Measure)" AriaLabel="@Localizer["WorkloadMeasure", LabelOf(Measure)]" ContentClass="picker-menu">
+    @foreach ((WeeklyCapacityMeasure measure, int index) in Choices.Select((measure, index) => (measure, index)))
+    {
+        bool isCurrent = measure.IsSameAs(Measure);
+        <a @key="index" id="@($"workload-measure-{index}")" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" href="@AddressOf(measure)"
+           aria-current="@(isCurrent ? "page" : null)" @onclick="Close">
+            @if (measure.IsTaskCount)
+            {
+                @Localizer["WorkloadTaskCount"]
+            }
+            else
+            {
+                <UserText Text="@measure.FieldName"/>
+            }
+        </a>
+    }
+</DropdownMenu>
+
+@code {
+    private bool _isOpen;
+    private IReadOnlyList<WeeklyCapacityMeasure>? _measures;
+
+    /// <summary>What the Workload is measured in now.</summary>
+    [Parameter, EditorRequired]
+    public WeeklyCapacityMeasure Measure { get; set; }
+
+    /// <summary>The address of the Workload in a measure.</summary>
+    [Parameter, EditorRequired]
+    public Func<WeeklyCapacityMeasure, string> AddressOf { get; set; } = null!;
+
+    /// <summary>Task count and every number field name of the workspace once read, else task count and the measure shown.</summary>
+    private IEnumerable<WeeklyCapacityMeasure> Choices =>
+        _measures ?? (Measure.IsTaskCount ? [Measure] : [WeeklyCapacityMeasure.TASK_COUNT, Measure]);
+
+    private string LabelOf(WeeklyCapacityMeasure measure) => measure.IsTaskCount ? Localizer["WorkloadTaskCount"] : measure.FieldName;
+
+    private async Task ToggleAsync(bool isOpen)
+    {
+        _isOpen = isOpen;
+        if (!isOpen)
+            return;
+
+        try
+        {
+            _measures = (await Capacities.GetDefaultsAsync(CancellationToken.None)).Select(line => line.Measure).ToList();
+        }
+        catch (RefusedException)
+        {
+            _measures = null;
+        }
+    }
+
+    private void Close() => _isOpen = false;
+}

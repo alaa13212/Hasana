@@ -1,3 +1,7 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Domain.Capacity;
+
 namespace Hasana.Application.Workload;
 
 /// <summary>What opening a team's Workload asks.</summary>
@@ -15,4 +19,14 @@ public sealed class TeamWorkloadQuery
     public DateOnly? From { get; set; }
 
     public int Weeks { get; set; } = DEFAULT_WEEKS;
+
+    /// <summary>Whether the Workload counts tasks or sums a number field.</summary>
+    [DefinedValue(Refusal.UnknownWeeklyCapacityMeasure)]
+    public WeeklyCapacityMeasureKind Kind { get; set; }
+
+    /// <summary>The Number custom field name summed, matched across projects ignoring case; empty for task count.</summary>
+    public string FieldName { get; set; } = string.Empty;
+
+    /// <summary>The measure the Workload is in.</summary>
+    public WeeklyCapacityMeasure Measure => new(Kind, FieldName);
 }

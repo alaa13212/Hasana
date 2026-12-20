@@ -5307,4 +5307,19 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>لا يمكن عرض هذه الأسابيع.</value>
   </data>
+  <data name="WorkloadMeasure" xml:space="preserve">
+    <value>القياس بـ{0}</value>
+  </data>
+  <data name="WorkloadTaskCount" xml:space="preserve">
+    <value>عدد المهام</value>
+  </data>
+  <data name="WorkloadUnvalued" xml:space="preserve">
+    <value>بلا قيمة: {0}</value>
+  </data>
+  <data name="WorkloadFieldCell" xml:space="preserve">
+    <value>{0}: {1} من {2}. عمل هذا العرض: {3}. عمل آخر: {4}. مهام خاصة: {5}.</value>
+  </data>
+  <data name="WorkloadUncappedCell" xml:space="preserve">
+    <value>{0}: {1}. عمل هذا العرض: {2}. عمل آخر: {3}. مهام خاصة: {4}.</value>
+  </data>
 </root>
