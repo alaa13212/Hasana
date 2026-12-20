@@ -14,4 +14,10 @@ public sealed record TaskFieldView(
     decimal? Number,
     long? OptionId,
     string? ProjectName = null,
-    long ProjectId = 0);
+    long ProjectId = 0)
+{
+    /// <summary>The view of <paramref name="field" />, which needs its options loaded in order, with the task's <paramref name="value" />, before its project is added.</summary>
+    public static TaskFieldView From(CustomField field, TaskFieldValue? value) =>
+        new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
+            value?.Text, value?.Number, value?.OptionId);
+}

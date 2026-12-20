@@ -11,4 +11,9 @@ public sealed record WorkReviewView(
     bool IsWithdrawn,
     IReadOnlyList<DeliverableView> Deliverables,
     bool CanChange = false,
-    bool CanCancel = false);
+    bool CanCancel = false)
+{
+    /// <summary>The view of <paramref name="review" /> with what <paramref name="rights" /> allow, before its deliverables are added.</summary>
+    public static WorkReviewView From(WorkReview review, WorkReviewRights rights) =>
+        new(review.Outcome, review.IsWithdrawn, [], rights.CanChange, rights.CanCancel);
+}

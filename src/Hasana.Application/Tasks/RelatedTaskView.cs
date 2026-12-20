@@ -19,4 +19,11 @@ public sealed record RelatedTaskView(
 {
     /// <summary>Whether the reader may not read the task.</summary>
     public bool IsPrivate => Name is null;
+
+    /// <summary>The task <paramref name="task" />, which needs its assignee loaded, linked by <paramref name="linkId" />.</summary>
+    public static RelatedTaskView From(TaskItem task, long linkId) =>
+        new(linkId, task.Id, task.Name, task.Status, task.PendingTypeName, task.DueDate, task.Assignee is null ? null : PersonSummary.From(task.Assignee));
+
+    /// <summary>A task the reader may not read, linked by <paramref name="linkId" />.</summary>
+    public static RelatedTaskView Hidden(long linkId, bool canRemove) => new(linkId, null, null, CanRemove: canRemove);
 }

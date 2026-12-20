@@ -1,5 +1,4 @@
 using Hasana.Application.Activity;
-using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
@@ -55,13 +54,16 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         long[] taskIds = entries.Select(entry => entry.TaskId).Concat(comments.Select(comment => comment.TaskId)).Distinct().ToArray();
         Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken)).ToDictionary(task => task.Id);
 
-        List<AgentActionView> actions = comments.Select(comment => new AgentActionView(comment.TaskId, pages[comment.TaskId].Name, pages[comment.TaskId].PageProjectId,
-            PersonSummary.Of(comment.Author, true), comment.CreatedAt)).ToList();
+        List<AgentActionView> actions = comments.Select(comment => AgentActionView.From(comment) with
+        {
+            TaskName = pages[comment.TaskId].Name,
+            ProjectId = pages[comment.TaskId].PageProjectId,
+        }).ToList();
         foreach (IGrouping<long, TaskActivity> onTask in entries.GroupBy(entry => entry.TaskId))
         {
             TaskPage page = pages[onTask.Key];
             IReadOnlyList<ActivityView> views = await ViewsOfAsync(new ActivityBatch(onTask.Key, onTask.ToList(), scope), cancellationToken);
-            actions.AddRange(views.Select(view => new AgentActionView(onTask.Key, page.Name, page.PageProjectId, view.Actor, view.At, view)));
+            actions.AddRange(views.Select(view => AgentActionView.From(onTask.Key, view) with { TaskName = page.Name, ProjectId = page.PageProjectId }));
         }
 
         return actions.OrderByDescending(action => action.At).Take(MAX_AGENT_ACTIONS).ToList();
@@ -88,17 +90,10 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         Dictionary<long, long> revisions = described.Length == 0
             ? []
             : await db.DescriptionRevisions.AsNoTracking().Where(revision => described.Contains(revision.ActivityId)).ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
-        return visible.Select(entry => new ActivityView(
-            PersonSummary.Of(entry.Actor, entry.IsByAgent),
-            entry.At,
-            entry.Kind,
-            entry.From,
-            entry.To,
-            entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? PersonSummary.From(targets[entry.TargetId.Value]) : null,
-            entry.Reason,
-            revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null,
-            entry.IsByGitHub,
-            entry.Kind.Target() == ActivityTarget.ReasonTask && entry.Reason is not null ? entry.TargetId : null)).ToList();
+        return visible.Select(entry => ActivityView.Of(entry, entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? targets[entry.TargetId.Value] : null) with
+        {
+            RevisionId = revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null,
+        }).ToList();
     }
 
     /// <summary>Filters and redacts activity entries according to each kind's declared target.</summary>

@@ -15,17 +15,17 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
     public async Task<IReadOnlyList<TaskHomeView>> ReadHomesAsync(long taskId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<HomeEntry> homes = await (
+        List<TaskHomeEntry> homes = await (
                 from project in db.Projects.AsNoTracking().Where(scope.Projects)
                 join home in db.HomesOf(taskId) on project.Id equals home.ProjectId
                 orderby project.Name, project.Id
-                select new HomeEntry(project.Id, project.Name, project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name, home.TaskId != taskId))
+                select new TaskHomeEntry(project.Id, project.Name, project.TeamId, home.SectionId, home.Section == null ? null : home.Section.Name, home.TaskId != taskId))
             .ToListAsync(cancellationToken);
         List<TaskHomeView> views = new();
-        foreach (IGrouping<long, HomeEntry> project in homes.GroupBy(home => home.ProjectId))
+        foreach (IGrouping<long, TaskHomeEntry> project in homes.GroupBy(home => home.ProjectId))
         {
-            HomeEntry home = project.FirstOrDefault(entry => !entry.IsInherited) ?? project.First() with { SectionId = null, SectionName = null };
-            views.Add(new TaskHomeView(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName, await access.CanWorkAsync(home.TeamId, cancellationToken), home.IsInherited));
+            TaskHomeEntry home = project.FirstOrDefault(entry => !entry.IsInherited) ?? project.First() with { SectionId = null, SectionName = null };
+            views.Add(TaskHomeView.From(home, await access.CanWorkAsync(home.TeamId, cancellationToken)));
         }
 
         return views;
@@ -42,7 +42,7 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
             .Where(value => value.TaskId == taskId)
             .ToDictionaryAsync(value => value.CustomFieldId, cancellationToken);
         return homes.SelectMany(home => fields.Where(field => field.ProjectId == home.ProjectId)
-            .Select(field => ViewOf(field, values.GetValueOrDefault(field.Id)) with { ProjectName = homes.Count > 1 ? home.ProjectName : null, ProjectId = home.ProjectId })).ToList();
+            .Select(field => TaskFieldView.From(field, values.GetValueOrDefault(field.Id)) with { ProjectName = homes.Count > 1 ? home.ProjectName : null, ProjectId = home.ProjectId })).ToList();
     }
 
     public async Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken)
@@ -99,18 +99,5 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
 
     private static List<DependencyView> ViewsOf(List<DependencyEntry> entries) =>
         entries.OrderByDescending(entry => entry.IsOpen).ThenBy(entry => entry.Name, StringComparer.Ordinal).ThenBy(entry => entry.TaskId)
-            .Select(entry => new DependencyView(entry.IsReadable ? entry.TaskId : null, entry.IsReadable ? entry.Name : null, entry.Type, entry.IsOpen, entry.CanChange)).ToList();
-
-    private static TaskFieldView ViewOf(CustomField field, TaskFieldValue? value) =>
-        new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
-            value?.Text, value?.Number, value?.OptionId);
-
-    /// <summary>The task at the other end of a dependency, whether it blocks the task asked about, whether it is open, whether the caller may read it, the team of its project, whether the caller holds it and whether the caller may change the dependency.</summary>
-    private sealed record DependencyEntry(bool IsBlocking, long TaskId, string Name, DependencyType Type, bool IsOpen, bool IsReadable, long TeamId, bool IsHeld)
-    {
-        public bool CanChange { get; init; }
-    }
-
-    /// <summary>A home with the project's name and team and the section's name, and whether it is that of a task above.</summary>
-    private sealed record HomeEntry(long ProjectId, string ProjectName, long TeamId, long? SectionId, string? SectionName, bool IsInherited);
+            .Select(DependencyView.From).ToList();
 }

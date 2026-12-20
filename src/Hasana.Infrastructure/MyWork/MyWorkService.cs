@@ -66,7 +66,7 @@ internal sealed class MyWorkService(
             RowsOf(board.YourMove.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) is not { } sectionId || !sectionIds.Contains(sectionId))),
             RowsOf(board.Waiting),
             RowsOf(completed),
-            sections.Select(section => new MyTaskSectionView(section.Id, section.Name,
+            sections.Select(section => MyTaskSectionView.From(section,
                 RowsOf(board.YourMove.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) == section.Id)))).ToList());
 
         List<MyTaskRow> RowsOf(IEnumerable<long> taskIds) => taskIds.Where(read.ContainsKey).Select(taskId =>
@@ -154,8 +154,12 @@ internal sealed class MyWorkService(
             .Where(task => task.DueDate <= today && !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id))
             .OrderBy(task => task.DueDate).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
-        return new TodayView(due.Select(task => TodayTask.From(task, today)).ToList(), await ReadDueAnswersAsync(scope, today, cancellationToken),
-            await ReadLateIntakeAsync(scope, calendar, cancellationToken), await ReadOwedStatusUpdatesAsync(scope, calendar, cancellationToken));
+        return TodayView.From(due, today) with
+        {
+            Answers = await ReadDueAnswersAsync(scope, today, cancellationToken),
+            Intake = await ReadLateIntakeAsync(scope, calendar, cancellationToken),
+            StatusUpdates = await ReadOwedStatusUpdatesAsync(scope, calendar, cancellationToken),
+        };
     }
 
     private IQueryable<TaskItem> Assigned(ReadScope scope) => db.Tasks.Where(scope.Tasks).Where(task => task.AssigneeId == scope.PersonId);

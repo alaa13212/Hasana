@@ -1,6 +1,5 @@
 using Hasana.Application.Inbox;
 using Hasana.Application.Jobs;
-using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
@@ -96,9 +95,9 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     private InboxItemView ViewOf(Placed placed, Language language)
     {
         InboxItem item = placed.Item;
-        return new InboxItemView(item.Id, item.Kind, PersonSummary.Of(item.Actor, item.IsByAgent), item.TaskId, item.ProjectId ?? placed.ProjectId,
-            writer.Write(new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
-                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name), language), item.CreatedAt, item.IsNew, item.SnoozedUntil, item.TeamId);
+        string text = writer.Write(new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
+            item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name), language);
+        return InboxItemView.From(item, text) with { ProjectId = item.ProjectId ?? placed.ProjectId };
     }
 
     /// <summary>The caller's items about no task or tasks and projects they may read, and comments that stand, archived and snoozed ones too.</summary>

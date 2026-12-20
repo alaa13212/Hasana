@@ -176,12 +176,18 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             .ToDictionary(person => person.Id, PersonSummary.From);
         List<ProjectMappingRow> views = rows.Select(row => RowOf(row, new SigningContext(signersOf, named, caller))).ToList();
         if (!caller.IsWorkspaceAdmin)
-            return new AsanaMappingView(views, projectCount, [], [], 0) { IsClosed = isClosed };
+            return AsanaMappingView.From(views, projectCount) with { IsClosed = isClosed };
 
         List<UnmatchedAsanaTeam> unmatched = (await shown.Where(row => row.TeamId == null && row.AsanaTeamName != null).GroupBy(row => row.AsanaTeamName!)
                 .Select(group => new UnmatchedAsanaTeam(group.Key, group.Count())).ToListAsync(cancellationToken))
             .OrderBy(team => team.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        return new AsanaMappingView(views, projectCount, unmatched, await ReadUsersAsync(query, cancellationToken), await db.AsanaUsers.CountAsync(cancellationToken)) { IsClosed = isClosed };
+        return AsanaMappingView.From(views, projectCount) with
+        {
+            UnmatchedTeams = unmatched,
+            Users = await ReadUsersAsync(query, cancellationToken),
+            UserCount = await db.AsanaUsers.CountAsync(cancellationToken),
+            IsClosed = isClosed,
+        };
     }
 
     /// <summary>The teams among those of <paramref name="rows" /> whose rows <paramref name="caller" /> signs.</summary>

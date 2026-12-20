@@ -262,7 +262,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     {
         AsanaImport? import = await db.AsanaImports.AsNoTracking().Include(row => row.TokenSavedBy).SingleOrDefaultAsync(cancellationToken);
         if (import is null)
-            return new AsanaImportView(null, null, [], CrawlView.NOT_STARTED);
+            return AsanaImportView.NotStarted;
 
         ImportLoadView? current = await ReadLoadAsync(cancellationToken);
         int round = import.Round;
@@ -288,9 +288,9 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             Refused = await items.Refused(round).CountAsync(cancellationToken),
             HasSharedData = await db.RawItems.Where(AsanaKinds.IS_ZIPPED).AnyAsync(item => item.ProjectId == null && item.IsStored, cancellationToken),
         };
-        return new AsanaImportView(import.IsClosed ? null : SavedAsanaToken.From(import), AsanaWorkspace.From(import), views, CrawlView.From(import, tally))
+        return AsanaImportView.From(import, CrawlView.From(import, tally)) with
         {
-            ClosedAt = import.ClosedAt,
+            Projects = views,
             CloseRefusal = import.IsClosed ? null : await CloseRefusalAsync(import, cancellationToken),
             HasBulkImport = await db.ImportLoads.Kept(ImportLoadKind.Bulk).AnyAsync(cancellationToken),
             Load = current,

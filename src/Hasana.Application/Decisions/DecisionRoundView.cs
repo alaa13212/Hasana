@@ -20,4 +20,13 @@ public sealed record DecisionRoundView(
     DateTimeOffset? DecidedAt = null,
     IReadOnlyList<AttachmentView>? Attachments = null,
     TeamSummary? Team = null,
-    DecisionNames? Names = null);
+    DecisionNames? Names = null)
+{
+    /// <summary>The view of <paramref name="round" />, which needs its author, decider, team, options and attachments with whoever added them loaded.</summary>
+    public static DecisionRoundView From(DecisionRound round, bool canRemove) =>
+        new(round.Number, PersonSummary.From(round.Author), round.Decider is null ? null : PersonSummary.From(round.Decider),
+            round.Question, round.Context, round.AnswerDue,
+            round.Options.Select(DecisionOptionView.From).ToList(),
+            round.AskedAt, round.Outcome, round.Answer, round.DecidedAt, AttachmentView.ListOf(round.Attachments, _ => canRemove),
+            round.Team is null ? null : TeamSummary.From(round.Team));
+}

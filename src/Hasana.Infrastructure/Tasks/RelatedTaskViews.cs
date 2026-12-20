@@ -1,4 +1,3 @@
-using Hasana.Application.People;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
@@ -26,12 +25,12 @@ internal sealed class RelatedTaskViews(HasanaDbContext db, IVisibility visibilit
             .Select(task => ViewOf(task, rights[task.Id]));
         IEnumerable<RelatedTaskView> completed = readable.Where(task => task.IsClosed).OrderByDescending(task => task.ClosedAt).ThenBy(task => task.Id)
             .Select(task => ViewOf(task, rights[task.Id]));
-        IEnumerable<RelatedTaskView> hidden = linked.Where(link => readable.All(task => task.Id != link.RelatedId)).Select(link => new RelatedTaskView(link.Id, null, null, CanRemove: canChange));
-        return new RelatedTasksView([.. open, .. completed, .. hidden], readable.Count(task => task.IsClosed), readable.Count);
+        IEnumerable<RelatedTaskView> hidden = linked.Where(link => readable.All(task => task.Id != link.RelatedId)).Select(link => RelatedTaskView.Hidden(link.Id, canChange));
+        return RelatedTasksView.From([.. open, .. completed, .. hidden], readable);
     }
 
     private static RelatedTaskView ViewOf(TaskItem task, LinkRight right) =>
-        new(right.LinkId, task.Id, task.Name, task.Status, task.PendingTypeName, task.DueDate, task.Assignee is null ? null : PersonSummary.From(task.Assignee), right.CanRemove);
+        RelatedTaskView.From(task, right.LinkId) with { CanRemove = right.CanRemove };
 
     /// <summary>A link by its id, and whether the caller may take it off.</summary>
     private readonly record struct LinkRight(long LinkId, bool CanRemove);

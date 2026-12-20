@@ -135,7 +135,7 @@
         if (home is not { CanEdit: true, IsInherited: false } || !_homeSections.TryGetValue(home.ProjectId, out IReadOnlyList<SectionView>? sections))
             return null;
 
-        return sections.Any(section => section.Id == home.SectionId) ? sections : [.. sections, new SectionView(home.SectionId, home.SectionName, [])];
+        return sections.Any(section => section.Id == home.SectionId) ? sections : [.. sections, SectionView.From(home)];
     }
 
     private void Fold(long projectId)
@@ -153,11 +153,11 @@
         try
         {
             ProjectDetail project = await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = projectId }, CancellationToken.None);
-            return [new SectionView(null, null, []), .. project.Sections.Where(section => section.Id is not null)];
+            return [SectionView.None, .. project.Sections.Where(section => section.Id is not null)];
         }
         catch (RefusedException)
         {
-            return [new SectionView(null, null, [])];
+            return [SectionView.None];
         }
     }
 
