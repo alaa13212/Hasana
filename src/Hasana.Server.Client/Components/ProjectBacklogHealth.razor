@@ -1,0 +1,50 @@
+@using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-backlog-health" Heading="@Localizer["BacklogHealth"]" Class="@Class">
+    <div class="grid gap-4 sm:grid-cols-3">
+        <div class="flex min-w-0 flex-col gap-1">
+            <span class="text-muted text-sm">@Localizer["BacklogHealthOpenTasks"]</span>
+            <span id="backlog-health-open" class="text-2xl font-semibold">@Health.OpenTaskCount</span>
+        </div>
+        <div class="flex min-w-0 flex-col gap-1">
+            <span class="text-muted text-sm">@Localizer["BacklogHealthOldestOpen"]</span>
+            @if (Health.Oldest is not { } oldest)
+            {
+                <span id="backlog-health-oldest">@Localizer["BacklogHealthNoOpenTasks"]</span>
+            }
+            else if (oldest.TaskId is { } taskId)
+            {
+                <a id="backlog-health-oldest" class="link link-hover flex flex-col gap-1" href="@ProjectLink.OverviewTaskPathOf(ProjectId, taskId)">
+                    <span class="text-2xl font-semibold">@Age(oldest.AgeDays)</span>
+                    <span class="break-words text-sm"><UserText Text="@oldest.Name"/></span>
+                </a>
+            }
+            else
+            {
+                <span id="backlog-health-oldest" class="text-2xl font-semibold">@Age(oldest.AgeDays)</span>
+            }
+        </div>
+        <div class="flex min-w-0 flex-col gap-1">
+            <span class="text-muted text-sm">@Localizer["BacklogHealthCompleted"]</span>
+            <span id="backlog-health-completed" class="text-2xl font-semibold">@Localizer["BacklogHealthCompletedCount".PluralKey(Health.WindowDays), Health.CompletedTaskCount, Health.WindowDays]</span>
+        </div>
+    </div>
+</PageSection>
+
+@code {
+    /// <summary>The Backlog health shown.</summary>
+    [Parameter, EditorRequired]
+    public BacklogHealth Health { get; set; } = null!;
+
+    /// <summary>The id of the Backlog, on whose Overview the oldest task opens.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private string Age(int days) => Localizer["BacklogHealthAge".PluralKey(days), days];
+}

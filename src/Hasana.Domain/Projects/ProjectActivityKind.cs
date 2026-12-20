@@ -26,4 +26,10 @@ public enum ProjectActivityKind
 
     /// <summary>A workspace admin restored a Key resource.</summary>
     KeyResourceRestored,
+
+    /// <summary>A Status update was posted.</summary>
+    StatusUpdatePosted,
+
+    /// <summary>A Status update was deleted.</summary>
+    StatusUpdateDeleted,
 }

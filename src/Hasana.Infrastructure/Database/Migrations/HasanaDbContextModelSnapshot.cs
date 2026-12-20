@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219230354_AddProjectRolesAndKeyResources";
+    public override string LastMigrationId => "20261220000352_AddStatusUpdates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1315,8 +1315,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Kind")
                     .IsRequired()
-                    .HasMaxLength(30)
-                    .HasColumnType("character varying(30)")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
                     .HasColumnName("kind");
 
                 b.Property<int?>("MappingRows")
@@ -2113,6 +2113,75 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_sections_project_id_position");
 
                 b.ToTable("sections");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdate", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("AuthorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("author_id");
+
+                b.Property<string>("CurrentProgress")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("current_progress");
+
+                b.Property<bool>("IsByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_agent");
+
+                b.Property<bool>("IsEdited")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_edited");
+
+                b.Property<bool>("IsImported")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_imported");
+
+                b.Property<string>("NextSteps")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("next_steps");
+
+                b.Property<DateTimeOffset>("PostedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("posted_at");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("value");
+
+                b.HasKey("Id")
+                    .HasName("pk_status_updates");
+
+                b.HasIndex("AuthorId")
+                    .HasDatabaseName("ix_status_updates_author_id");
+
+                b.HasIndex("ProjectId", "PostedAt")
+                    .HasDatabaseName("ix_status_updates_project_id_posted_at");
+
+                b.ToTable("status_updates");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionOption", b =>
@@ -4682,6 +4751,64 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_sections_projects_project_id");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdate", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Author")
+                    .WithMany()
+                    .HasForeignKey("AuthorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_status_updates_people_author_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_status_updates_projects_project_id");
+
+                b.OwnsOne("Hasana.Domain.Projects.ProgressSnapshot", "Progress", b1 =>
+                    {
+                        b1.Property<long>("StatusUpdateId")
+                            .HasColumnType("bigint")
+                            .HasColumnName("id");
+
+                        b1.Property<int>("CompletedTaskCount")
+                            .HasColumnType("integer")
+                            .HasColumnName("progress_completed_task_count");
+
+                        b1.Property<int>("LateTaskCount")
+                            .HasColumnType("integer")
+                            .HasColumnName("progress_late_task_count");
+
+                        b1.Property<int>("MilestoneCount")
+                            .HasColumnType("integer")
+                            .HasColumnName("progress_milestone_count");
+
+                        b1.Property<int>("ReachedMilestoneCount")
+                            .HasColumnType("integer")
+                            .HasColumnName("progress_reached_milestone_count");
+
+                        b1.Property<int>("TaskCount")
+                            .HasColumnType("integer")
+                            .HasColumnName("progress_task_count");
+
+                        b1.HasKey("StatusUpdateId");
+
+                        b1.ToTable("status_updates");
+
+                        b1.WithOwner()
+                            .HasForeignKey("StatusUpdateId")
+                            .HasConstraintName("fk_status_updates_status_updates_id");
+                    });
+
+                b.Navigation("Author");
+
+                b.Navigation("Progress");
 
                 b.Navigation("Project");
             });

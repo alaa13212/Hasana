@@ -40,7 +40,7 @@ public sealed class BoardTests : LocalisedContextBase
         Assert.Equal("Set up the rig", page.Find("#board-column-none #board-task-name-21").TextContent.Trim());
         Assert.Equal("Review shots", page.Find("#board-column-31 #board-task-name-22").TextContent.Trim());
         Assert.Equal(addSection, page.Find("#board > :last-child #add-section-form button").TextContent);
-        Assert.Equal([list, board], page.FindAll("#view-tabs a:not(#view-overview)").Select(tab => tab.TextContent.Trim()));
+        Assert.Equal([list, board], page.FindAll("#view-list, #view-board").Select(tab => tab.TextContent.Trim()));
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
         Assert.Empty(page.FindAll("#board"));
-        Assert.Equal(["/projects/1?view=overview", "/projects/1", "/projects/1?view=board"], page.FindAll("#view-tabs a").Select(tab => tab.GetAttribute("href")));
+        Assert.Equal(["/projects/1?view=overview", "/projects/1", "/projects/1?view=board", "/projects/1?view=decisions"], page.FindAll("#view-tabs a").Select(tab => tab.GetAttribute("href")));
         Assert.Contains("tab-active", page.Find("#view-list").ClassList);
     }
 

@@ -91,6 +91,8 @@
         ProjectActivityKind.KeyResourceAdded => Localizer["ProjectActivityKeyResourceAdded", entry.ToLabelOrName!],
         ProjectActivityKind.KeyResourceRemoved => Localizer["ProjectActivityKeyResourceRemoved", entry.FromLabelOrName!],
         ProjectActivityKind.KeyResourceRestored => Localizer["ProjectActivityKeyResourceRestored", entry.ToLabelOrName!],
+        ProjectActivityKind.StatusUpdatePosted => Localizer["ProjectActivityStatusUpdatePosted", entry.ToLabelOrName!],
+        ProjectActivityKind.StatusUpdateDeleted => Localizer["ProjectActivityStatusUpdateDeleted", entry.FromLabelOrName!],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 

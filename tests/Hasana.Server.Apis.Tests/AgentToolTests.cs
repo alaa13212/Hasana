@@ -70,6 +70,9 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("move_subtask", new { move = new { subtaskId = _task } }),
             Named("update_task", new { update = new { taskId = _task, name = "Renamed" } }),
             Named("update_project", new { update = new { projectId = _project, description = "New", previousDescription = "" } }),
+            Named("post_status_update", new { statusUpdate = new { projectId = _project, value = "OnTrack", title = "Week" } }),
+            Named("edit_status_update", new { statusUpdate = new { statusUpdateId = 1, title = "Week" } }),
+            Named("delete_status_update", new { statusUpdateId = 1 }),
             Named("change_due_date", new { dueDate = new { taskId = _task, dueDate = "2027-01-15" } }),
             Named("set_completed", new { taskId = _task, isCompleted = true }),
             Named("add_comment", new { comment = new { taskId = _task, body = "Hello" } }),
@@ -598,6 +601,42 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal($"[Private project](hasana:project/{secretProject}) ![Private attachment](hasana:attachment/{secretFile})", read.Description);
         Assert.DoesNotContain("eppelin", read.Description);
+    }
+
+    [Fact]
+    public async Task An_agent_posts_edits_reads_and_deletes_Status_updates_as_its_person_could()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        await agent.CallOkAsync("post_status_update", new { statusUpdate = new { projectId = _project, value = "OnTrack", title = "Week one", currentProgress = $"For [Omar](hasana:person/{_omar.Id}).", nextSteps = "Print." } });
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await agent.CallOkAsync("post_status_update", new { statusUpdate = new { projectId = _project, value = "AtRisk", title = "Week two" } });
+        AgentProject posted = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        long first = Assert.Single(posted.EarlierStatusUpdates).Id;
+        await agent.CallOkAsync("edit_status_update", new { statusUpdate = new { statusUpdateId = first, title = "Week one, revised" } });
+        AgentProject edited = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project, statusUpdateId = first });
+        await agent.CallOkAsync("delete_status_update", new { statusUpdateId = posted.LatestStatusUpdate!.Summary.Id });
+        AgentProject left = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        Assert.Equal(("Week two", StatusUpdateValue.AtRisk, "Mona Al-Saud[bot]"), (posted.LatestStatusUpdate.Summary.Title, posted.LatestStatusUpdate.Summary.Value, posted.LatestStatusUpdate.Summary.Author.Name));
+        Assert.NotNull(posted.LatestStatusUpdate.Progress);
+        AgentStatusUpdate requested = edited.RequestedStatusUpdate!;
+        Assert.Equal(("Week one, revised", StatusUpdateValue.OnTrack, true, "Print."), (requested.Summary.Title, requested.Summary.Value, requested.Summary.IsEdited, requested.NextSteps));
+        Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", requested.CurrentProgress);
+        Assert.Equal((first, 0), (left.LatestStatusUpdate!.Summary.Id, left.EarlierStatusUpdates.Count));
+    }
+
+    [Fact]
+    public async Task An_agent_reads_a_Backlog_s_health()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Daily", _art);
+        long task = await _mona.QuickAddAsync(backlog, "Sweep");
+        await using McpClient agent = await OpenAsync(_mona, AgentAccess.ReadOnly);
+
+        AgentProject read = await agent.ReadAsync<AgentProject>("get_project", new { projectId = backlog });
+
+        Assert.Equal(new BacklogHealth(1, new OldestOpenTask(0, task, "Sweep"), 0, 14), read.BacklogHealth);
+        Assert.Null((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).BacklogHealth);
     }
 
     private async Task Mention(TestWorkspace.Member person) =>

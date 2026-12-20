@@ -1,0 +1,31 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Search;
+using Hasana.Application.Validation;
+
+namespace Hasana.Application.Decisions;
+
+/// <summary>Which of a project's Decisions to list.</summary>
+public sealed class ProjectDecisionsQuery
+{
+    /// <summary>How many Decisions one page of the list holds.</summary>
+    public const int PAGE_SIZE = 50;
+
+    /// <summary>The most pages one read lists.</summary>
+    public const int MAX_PAGES = 200;
+
+    public long ProjectId { get; set; }
+
+    /// <summary>Words the question, context, decision or decider's comment must have; empty for any.</summary>
+    [MaxTextLength(Refusal.SearchTooLong, SearchForm.MAX_TEXT_LENGTH)]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The id of the person who decided; null for anyone.</summary>
+    public long? DeciderId { get; set; }
+
+    /// <summary>Words the name of the source task must have; empty for any.</summary>
+    [MaxTextLength(Refusal.SearchTooLong, SearchForm.MAX_TEXT_LENGTH)]
+    public string Source { get; set; } = string.Empty;
+
+    /// <summary>How many pages to list, from the newest.</summary>
+    public int Pages { get; set; } = 1;
+}

@@ -56,13 +56,20 @@ else
                         <a id="view-overview" role="tab" class="@TabClass(IsOverview)" aria-selected="@(IsOverview ? "true" : "false")" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["ViewOverview"]</a>
                         <a id="view-list" role="tab" class="@TabClass(IsList)" aria-selected="@(IsList ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
                         <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
+                        <a id="view-decisions" role="tab" class="@TabClass(IsDecisions)" aria-selected="@(IsDecisions ? "true" : "false")" href="@ProjectLink.DecisionsPathOf(ProjectId)">@Localizer["ViewDecisions"]</a>
                     </div>
-                    <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
-                              OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
+                    @if (!IsDecisions)
+                    {
+                        <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
+                                  OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
+                    }
                 </div>
                 <div class="view-tools">
-                    <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
-                    @if (!IsOverview)
+                    @if (!IsDecisions)
+                    {
+                        <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                    }
+                    @if (IsList || IsBoard)
                     {
                         string completion = CompletionFilters.SummaryOf(detail, Localizer);
                         <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
@@ -80,12 +87,16 @@ else
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Overview="overview" OnChanged="ReloadAsync"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
                 }
                 else
                 {
                     <p>@Localizer["Loading"]</p>
                 }
+            }
+            else if (IsDecisions)
+            {
+                <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => OpenAsync(id, false)"/>
             }
             else if (IsBoard)
             {
@@ -175,10 +186,10 @@ else
             Sort = Sort,
             IsSortDescending = IsSortDescending,
             Where = Filter,
-            IsHeaderOnly = IsOverview,
+            IsHeaderOnly = IsOverview || IsDecisions,
         }, cancellationToken);
         _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
-        if (IsOverview)
+        if (IsOverview || IsDecisions)
             return;
 
         if (_filter is null)
@@ -246,7 +257,9 @@ else
 
     private bool IsOverview => View == ProjectLink.OVERVIEW_VIEW;
 
-    private bool IsList => !IsBoard && !IsOverview;
+    private bool IsDecisions => View == ProjectLink.DECISIONS_VIEW;
+
+    private bool IsList => !IsBoard && !IsOverview && !IsDecisions;
 
     private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
 

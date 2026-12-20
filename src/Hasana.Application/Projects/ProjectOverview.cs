@@ -1,4 +1,5 @@
 using Hasana.Application.Attachments;
+using Hasana.Application.Decisions;
 using Hasana.Application.People;
 
 namespace Hasana.Application.Projects;
@@ -15,6 +16,15 @@ public sealed record ProjectOverview(
     bool HasMoreActivity,
     PersonSummary? Owner = null)
 {
+    /// <summary>The most Decisions the Overview shows.</summary>
+    public const int LATEST_DECISIONS = 5;
+
+    /// <summary>The newest Decisions of the project on tasks the caller may read, at most <see cref="LATEST_DECISIONS" />.</summary>
+    public IReadOnlyList<ProjectDecision> Decisions { get; init; } = [];
+
+    /// <summary>The Backlog health of a Backlog; null for a Delivery project.</summary>
+    public BacklogHealth? BacklogHealth { get; init; }
+
     /// <summary>The Project roles, the Project owner's first when they hold one, the rest by name.</summary>
     public IReadOnlyList<ProjectRoleView> Roles { get; init; } = [];
 
