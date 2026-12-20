@@ -69,6 +69,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<AdminSignInLink> AdminSignInLinks => Set<AdminSignInLink>();
 
+    public DbSet<ProviderTokenTrade> ProviderTokenTrades => Set<ProviderTokenTrade>();
+
     public DbSet<Team> Teams => Set<Team>();
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
