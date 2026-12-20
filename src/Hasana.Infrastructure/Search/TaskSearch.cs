@@ -45,11 +45,13 @@ internal sealed class TaskSearch(HasanaDbContext db)
     }
 
     /// <summary>The ids of the tasks with <paramref name="term" /> in a text field the task pane shows to <paramref name="scope" />: one that is listed, of a project it may read that lists the task or a task above it.</summary>
-    private IQueryable<long> FieldValues(SearchTerm term, ReadScope scope) =>
-        from value in db.TaskFieldValues.Matching(item => item.SearchText, term)
-        join field in db.CustomFields.Where(item => !item.IsOffList) on value.CustomFieldId equals field.Id
-        where db.Projects.Where(scope.Projects).Any(project => project.Id == field.ProjectId)
-              && db.TaskHomes.Any(home => home.ProjectId == field.ProjectId
-                                          && (home.TaskId == value.TaskId || db.TaskAncestors.Any(above => above.TaskId == value.TaskId && above.AncestorId == home.TaskId)))
-        select value.TaskId;
+    private IQueryable<long> FieldValues(SearchTerm term, ReadScope scope)
+    {
+        IQueryable<TaskListing> listings = db.TaskListings();
+        return from value in db.TaskFieldValues.Matching(item => item.SearchText, term)
+               join field in db.CustomFields.Where(item => !item.IsOffList) on value.CustomFieldId equals field.Id
+               where db.Projects.Where(scope.Projects).Any(project => project.Id == field.ProjectId)
+                     && listings.Any(listing => listing.TaskId == value.TaskId && listing.ProjectId == field.ProjectId)
+               select value.TaskId;
+    }
 }

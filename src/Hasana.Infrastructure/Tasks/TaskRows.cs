@@ -51,5 +51,5 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
             db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.ManualPushCount,
             db.TasksLateOn(today).Any(late => late.Id == task.Id),
             task.ClosedAt == null && db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
-            db.Dependencies.Count(dependency => dependency.BlockedTaskId == task.Id && dependency.Type == DependencyType.FinishToStart && dependency.BlockingTask.ClosedAt == null));
+            db.Dependencies.Where(Dependency.IS_HOLDING).Count(dependency => dependency.BlockedTaskId == task.Id));
 }

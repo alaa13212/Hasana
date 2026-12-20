@@ -84,6 +84,9 @@
   <data name="BlockingTaskAdded" xml:space="preserve">
     <value>جعل {0} المهمة {1} تنتظر مهمة ما زالت مفتوحة</value>
   </data>
+  <data name="BlockingTaskCompleted" xml:space="preserve">
+    <value>أكمل {0} مهمة كانت {1} تنتظرها</value>
+  </data>
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>تجاوزت المهمة {1} في طلبات فريق {2} مهلة الفرز</value>
   </data>

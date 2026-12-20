@@ -135,6 +135,17 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Opening_a_card_keeps_the_board()
+    {
+        UseLanguage("en");
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"{MyTasksPage.ROUTE}?view=board");
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal($"{MyTasksPage.ROUTE}?view=board&task=11", page.Find("#my-card-11 a.row-link").GetAttribute("href"));
+    }
+
+    [Fact]
     public void A_quick_filter_writes_its_filter_into_the_address_and_a_second_click_clears_it()
     {
         UseLanguage("en");

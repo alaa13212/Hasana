@@ -76,6 +76,9 @@ internal interface INoticeProducer
     /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that it now waits on a blocking task that is still open.</summary>
     Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken);
 
+    /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that a finish to start blocking task of it was completed.</summary>
+    Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken);
+
     /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
     Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
 

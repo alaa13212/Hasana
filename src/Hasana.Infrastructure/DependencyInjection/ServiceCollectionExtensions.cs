@@ -32,8 +32,10 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Views;
+using Hasana.Application.Workload;
 using Hasana.Infrastructure.SavedSearches;
 using Hasana.Infrastructure.Views;
+using Hasana.Infrastructure.Workload;
 using Hasana.Application.TeamSources;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.About;
@@ -153,6 +155,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVisibility, VisibilityService>();
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IWeeklyCapacityService, WeeklyCapacityService>();
+        services.AddScoped<IWorkloadService, WorkloadService>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();

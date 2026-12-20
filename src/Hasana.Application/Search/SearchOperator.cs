@@ -27,7 +27,7 @@ public enum SearchOperator
     /// <summary>A tag the task carries.</summary>
     Tag,
 
-    /// <summary>Whether the task is open or done.</summary>
+    /// <summary>Whether the task is open, done, Blocked or Blocking.</summary>
     Is,
 
     /// <summary>The day or period the task is due.</summary>

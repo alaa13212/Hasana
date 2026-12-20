@@ -29,7 +29,7 @@ The most a member should carry in one week on a Workload, in tasks or in the sum
 _Avoid_: Workload capacity, capacity on its own
 
 **Workload**:
-A view of members by week showing each member's dated, assigned, open tasks against their Weekly capacity, opened on a team or a portfolio; it counts all of a member's dated tasks, those outside the view as other work and those the viewer may not read without detail.
+A view of members by week showing each member's dated, assigned, open tasks against their Weekly capacity, opened on a team or a portfolio; it counts all of a member's dated tasks, those outside the view as other work and those the viewer may not read without detail. A team's Workload counts in view the work listed in projects of the team or a team below, and is opened by members of the team or a team above, guests aside, and by workspace admins.
 
 **Backlog completion window**:
 How many days of completed work a Backlog shows by default; an organisation setting, 14 days by default.
@@ -355,7 +355,7 @@ _Avoid_: Reschedule
 The day a task's work is planned to begin; a task has one only while it has a Due date, and the same people who may change the Due date set it. It falls on or before the Due date, moves back with a Due date moved before it and goes when the Due date goes or the task enters Intake. Lateness is never measured against it, a Due date pause leaves it where it is, and changing it is recorded on the task but is not a push and tells nobody.
 
 **Dependency**:
-A link saying one task, the blocked task, waits on another, the blocking task: finish to start unless it names start to start, finish to finish or start to finish. Any two tasks of the workspace may be linked, never in a circle and at most 30 links to one task, by whoever may change either task and read the other. A blocked task may still start and complete, with a warning. A blocking task the reader may not read shows as "Private task" with whether it still blocks. A task counts as Blocked while a finish to start blocking task of it is still open, the same wait that puts it in Waiting on others. A link goes for good when either task is Deleted, and moves to the surviving task when one is merged into another, dropping any that would then circle, link a task to itself or pass 30.
+A link saying one task, the blocked task, waits on another, the blocking task: finish to start unless it names start to start, finish to finish or start to finish. Any two tasks of the workspace may be linked, never in a circle and at most 30 links to one task, by whoever may change either task and read the other. A blocked task may still start and complete, with a warning. A blocking task the reader may not read shows as "Private task" with whether it still blocks. A task counts as Blocked while it is open and a finish to start blocking task of it is still open, the same wait that puts it in Waiting on others, and as Blocking while an open task waits on it that way; neither pauses a Due date. Each completion of a finish to start blocking task is told to the assignee in the Inbox's Waiting on others. A link goes for good when either task is Deleted, and moves to the surviving task when one is merged into another, dropping any that would then circle, link a task to itself or pass 30.
 _Avoid_: Blocker (that is the blocking task, not the link)
 
 **Shifting**:

@@ -267,6 +267,23 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         return memberships;
     }
 
+    /// <summary><paramref name="teamIds" /> and the ids of every team above one of them, read without the rest of the tree.</summary>
+    public async Task<long[]> ReadSelfAndAboveAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken)
+    {
+        long[] ids = teamIds.Distinct().ToArray();
+        if (ids.Length == 0)
+            return ids;
+
+        List<long> lineage = await Database.SqlQuery<long>($"""
+            WITH RECURSIVE lineage(id, parent_id) AS (
+                SELECT id, parent_id FROM teams WHERE id = ANY({ids})
+                UNION
+                SELECT team.id, team.parent_id FROM teams team JOIN lineage ON team.id = lineage.parent_id)
+            SELECT id AS "Value" FROM lineage
+            """).ToListAsync(cancellationToken);
+        return ids.Union(lineage).ToArray();
+    }
+
     /// <summary>Whether <paramref name="personId" /> is a workspace admin, and their role in each team they belong to.</summary>
     public async Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken)
     {

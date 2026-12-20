@@ -36,7 +36,7 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(
             [("Art", (long?)null), ("Characters", art), ("Faces", rigging), ("Rigging", characters)],
             list.Teams.Where(team => created.Contains(team.Id)).Select(team => (team.Name, team.ParentId)));
-        Assert.Equal(TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move, Find(list, faces).Rights.Rights);
+        Assert.Equal(TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move | TeamRight.SeeWorkload, Find(list, faces).Rights.Rights);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
 
         TeamList list = await artDirector.Teams.GetTeamsAsync(Ct);
         Assert.All([characters, rigging, faces], team =>
-            Assert.Equal(new TeamRights(null, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.WorkOnProjects), Find(list, team).Rights));
+            Assert.Equal(new TeamRights(null, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.WorkOnProjects | TeamRight.SeeWorkload), Find(list, team).Rights));
         Assert.Equal(TeamRights.NONE, Find(list, engineering).Rights);
         await AssertRefusedAsync(Refusal.MembershipChangeNotAllowed, () => artDirector.Teams.SetMemberAsync(rigger.AsMemberOf(engineering, TeamRole.Member), Ct));
     }
