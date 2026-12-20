@@ -20,4 +20,11 @@ public sealed record ProjectDetail(
     IReadOnlyList<SectionView> Sections,
     bool IsPinned = false,
     TaskSort Sort = TaskSort.Position,
-    bool IsSortDescending = false);
+    bool IsSortDescending = false)
+{
+    /// <summary>Whether the project is completed.</summary>
+    public bool IsCompleted { get; init; }
+
+    /// <summary>Whether the project is archived.</summary>
+    public bool IsArchived { get; init; }
+}

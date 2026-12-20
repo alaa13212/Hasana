@@ -26,6 +26,9 @@ public interface IAgentWriter
     /// <summary>Changes what the edit names of a Status update, as <see cref="Projects.IStatusUpdateService.EditAsync" /> does.</summary>
     Task EditStatusUpdateAsync(AgentStatusUpdateEdit edit, CancellationToken cancellationToken);
 
+    /// <summary>Completes or reopens a Delivery project as <see cref="Projects.IProjectService.SetCompletedAsync" /> does.</summary>
+    Task SetProjectCompletedAsync(ProjectCompletionForm form, CancellationToken cancellationToken);
+
     /// <summary>Deletes a Status update as <see cref="Projects.IStatusUpdateService.DeleteAsync" /> does.</summary>
     Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken);
 

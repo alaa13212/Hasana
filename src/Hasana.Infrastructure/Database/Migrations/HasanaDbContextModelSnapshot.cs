@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220005015_RepeatStartedBy";
+    public override string LastMigrationId => "20261220051126_CompleteAndArchiveProjects";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1801,6 +1801,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(40)")
                     .HasColumnName("asana_gid");
 
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<long?>("CompletedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("completed_by_id");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -1822,6 +1830,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ImportLoadId")
                     .HasColumnType("bigint")
                     .HasColumnName("import_load_id");
+
+                b.Property<bool>("IsArchived")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_archived");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -1868,6 +1880,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_projects");
+
+                b.HasIndex("CompletedById")
+                    .HasDatabaseName("ix_projects_completed_by_id");
 
                 b.HasIndex("DeletedById")
                     .HasDatabaseName("ix_projects_deleted_by_id");
@@ -4707,6 +4722,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>
             {
+                b.HasOne("Hasana.Domain.People.Person", "CompletedBy")
+                    .WithMany()
+                    .HasForeignKey("CompletedById")
+                    .HasConstraintName("fk_projects_people_completed_by_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "DeletedBy")
                     .WithMany()
                     .HasForeignKey("DeletedById")
@@ -4728,6 +4748,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_projects_teams_team_id");
+
+                b.Navigation("CompletedBy");
 
                 b.Navigation("DeletedBy");
 

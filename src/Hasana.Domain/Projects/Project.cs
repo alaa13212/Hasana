@@ -46,6 +46,15 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Whether a pull request deliverable counts as approved only once it is merged.</summary>
     public bool ShouldRequireMerge { get; set; }
 
+    /// <summary>When the project was completed; null while it is open.</summary>
+    public DateTimeOffset? CompletedAt { get; private set; }
+
+    /// <summary>The id of the person who completed the project; null while it is open.</summary>
+    public long? CompletedById { get; private set; }
+
+    /// <summary>Whether the project is archived: out of the side navigation, the default project list and project pickers.</summary>
+    public bool IsArchived { get; set; }
+
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
@@ -63,6 +72,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     public Team Team { get; set; } = null!;
 
+    /// <summary>The person who completed the project.</summary>
+    public Person? CompletedBy { get; set; }
+
     /// <summary>The person answerable for the project's Status updates.</summary>
     public Person? Owner { get; set; }
 
@@ -75,8 +87,25 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The filter the project's List view starts with.</summary>
     public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
 
+    /// <summary>Whether the project is completed.</summary>
+    public bool IsCompleted => CompletedAt is not null;
+
     /// <summary>Replaces the Project description.</summary>
     public void Describe(StoredText description) => Description = description.Value;
+
+    /// <summary>Marks the project completed by <paramref name="personId" /> at <paramref name="at" />.</summary>
+    public void Complete(long personId, DateTimeOffset at)
+    {
+        CompletedAt = at;
+        CompletedById = personId;
+    }
+
+    /// <summary>Puts a completed project back to open.</summary>
+    public void Reopen()
+    {
+        CompletedAt = null;
+        CompletedById = null;
+    }
 
     /// <summary>Whether a person with <paramref name="rights" /> in the owning team may be the Project owner.</summary>
     public static bool CanBeOwner(TeamRights rights) => rights.Has(TeamRight.WorkOnProjects);

@@ -27,6 +27,7 @@ internal sealed class StatusUpdateService(
     IRichText richText,
     IMarkdownText markdownText,
     IProjectActivityLog activity,
+    IProjectCompletion completion,
     INoticeProducer notices,
     IChangeActor actor,
     IWorkingCalendarService calendars,
@@ -68,7 +69,8 @@ internal sealed class StatusUpdateService(
         StatusUpdate posted = null!;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            if (!await db.Projects.AnyAsync(project => project.Id == form.ProjectId && project.Kind == ProjectKind.Delivery, cancellationToken))
+            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            if (project.Kind != ProjectKind.Delivery)
                 throw new RefusedException(Refusal.StatusUpdateNeedsDeliveryProject);
 
             posted = new StatusUpdate
@@ -85,6 +87,7 @@ internal sealed class StatusUpdateService(
             };
             db.StatusUpdates.Add(posted);
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToLabelOrName = posted.Title });
+            completion.Set(project, posted.Value == StatusUpdateValue.Complete);
             await notices.ProduceStatusUpdateMentionsAsync(posted, string.Empty, cancellationToken);
         }, cancellationToken);
         return posted.Id;

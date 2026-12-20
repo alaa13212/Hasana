@@ -26,7 +26,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -88,7 +88,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         return new ProjectDetail(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name,
             await access.CanWorkAsync(project.TeamId, cancellationToken), filter, windowDays, query.Since, views,
             await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken),
-            query.Sort, query.IsSortDescending);
+            query.Sort, query.IsSortDescending)
+        {
+            IsCompleted = project.IsCompleted,
+            IsArchived = project.IsArchived,
+        };
     }
 
     public async Task<ProjectSettings> GetProjectSettingsAsync(long projectId, CancellationToken cancellationToken)
@@ -227,6 +231,19 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         }, cancellationToken);
     }
 
+    public Task SetCompletedAsync(ProjectCompletionForm form, CancellationToken cancellationToken) =>
+        changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            if (form.IsCompleted && !project.IsCompleted && !await IsLatestUpdateCompleteAsync(project.Id, cancellationToken))
+                throw new RefusedException(Refusal.ProjectCompletionNeedsCompleteUpdate);
+
+            completion.Set(project, form.IsCompleted);
+        }, cancellationToken);
+
+    public Task SetArchivedAsync(ProjectArchiveForm form, CancellationToken cancellationToken) =>
+        changes.ChangeProjectAsync(form.ProjectId, async () => (await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken)).IsArchived = form.IsArchived, cancellationToken);
+
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
@@ -278,8 +295,17 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken);
     }
 
+    private async Task<bool> IsLatestUpdateCompleteAsync(long projectId, CancellationToken cancellationToken) =>
+        await db.StatusUpdates.Where(update => update.ProjectId == projectId)
+            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+            .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefaultAsync(cancellationToken) == StatusUpdateValue.Complete;
+
     private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken) =>
         new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, await access.CanWorkAsync(project.TeamId, cancellationToken),
             query.Filter ?? project.DefaultFilter, query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, query.Since, [],
-            await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken), query.Sort, query.IsSortDescending);
+            await db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == project.Id, cancellationToken), query.Sort, query.IsSortDescending)
+        {
+            IsCompleted = project.IsCompleted,
+            IsArchived = project.IsArchived,
+        };
 }

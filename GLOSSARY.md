@@ -170,7 +170,7 @@ How many Working days a team aims to triage an Intake item within, 2 working day
 ## Tasks
 
 **Delivery project**:
-A project, owned by one team, whose List view shows every task by default; the kind of project that has an end. It may have a start date and a Target finish, and owns any Milestones. Whoever works on the owning team's projects marks it completed at any time, its open tasks staying open, and may reopen it.
+A project, owned by one team, whose List view shows every task by default; the kind of project that has an end. It may have a start date and a Target finish, and owns any Milestones. Whoever works on the owning team's projects completes it at any time, its open tasks staying open, by posting a Complete Status update, and reopens it by posting any other status; an agent may also reopen it, and complete it again while its latest update is Complete.
 
 **Target finish**:
 The day a Delivery project is planned to end, optional, set and changed by whoever works on the owning team's projects. The first one set is kept beside it once it moves, and no reason is asked. The project is late once it has passed while the project is not completed.
@@ -181,6 +181,9 @@ A task marked as a point a Delivery project reaches, with a date once one is set
 
 **Backlog**:
 A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
+
+**Archived project**:
+A project, Delivery project or Backlog, that whoever works on the owning team's projects has put away, and may bring back: it leaves the side navigation, the default project list, the team's project list and project pickers, and shows under the project list's Archived view. It opens and changes as before under an Archived banner, and its tasks still count in My Tasks, Workload and search.
 
 **Completion filter**:
 The one choice on a project's List and Board views of which tasks show by whether they are completed: Incomplete; Incomplete plus completed within a window; Completed only within a window; All. The window is the last N days or since a date.
@@ -231,7 +234,7 @@ The one person a project may name as answerable for its Status updates, its crea
 _Avoid_: Project lead, project manager
 
 **Status update**:
-A Delivery project's report of how it is going, posted by whoever works on the owning team's projects: one of On track, At risk, Off track, On hold, Complete or Dropped, a title, two Rich text parts (current progress and what's next), and the project's task and milestone progress frozen as it was when posted. Whoever may post one edits or deletes any of them; an edit keeps the frozen progress and posting date and shows the update as Edited. Whoever may read the project reads its updates and comments on them. A Delivery project completes only with a Complete update. A Backlog posts none and shows its Backlog health instead.
+A Delivery project's report of how it is going, posted by whoever works on the owning team's projects: one of On track, At risk, Off track, On hold, Complete or Dropped, a title, two Rich text parts (current progress and what's next), and the project's task and milestone progress frozen as it was when posted. Whoever may post one edits or deletes any of them; an edit keeps the frozen progress and posting date and shows the update as Edited. Whoever may read the project reads its updates and comments on them. A Delivery project completes only with a Complete update, and posting any other status reopens a completed one. A Backlog posts none and shows its Backlog health instead.
 _Avoid_: Status report, check-in
 
 **Status cadence**:

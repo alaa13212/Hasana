@@ -111,7 +111,7 @@
     {
         _form.TaskId = Detail.Id;
         _candidates = Detail.CanAddToProject
-            ? (await ProjectService.GetProjectsAsync(CancellationToken.None)).Where(project => Detail.Homes.All(home => home.ProjectId != project.Id)).ToList()
+            ? (await ProjectService.GetProjectsAsync(CancellationToken.None)).Where(project => !project.IsArchived && Detail.Homes.All(home => home.ProjectId != project.Id)).ToList()
             : [];
         if (_form.ProjectId is { } picked && _candidates.All(project => project.Id != picked))
             await PickProjectAsync(null);

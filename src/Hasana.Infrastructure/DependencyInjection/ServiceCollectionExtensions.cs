@@ -174,6 +174,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectReaders, ProjectReaders>();
         services.AddScoped<IUnreadableRoles, UnreadableRoles>();
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
+        services.AddScoped<IProjectCompletion, ProjectCompletion>();
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
         services.AddScoped<IWorkChanges, WorkChanges>();

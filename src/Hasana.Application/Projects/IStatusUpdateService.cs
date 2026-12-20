@@ -21,7 +21,7 @@ public interface IStatusUpdateService
     Task<ProgressSnapshot> GetProgressAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Posts an update and returns its id, telling those it mentions. Refuses with <see cref="Refusal.UnknownProject" />,
+    ///     Posts an update and returns its id, telling those it mentions. A Complete update completes the project, and any other reopens a completed one. Refuses with <see cref="Refusal.UnknownProject" />,
     ///     <see cref="Refusal.ProjectChangeNotAllowed" /> and <see cref="Refusal.StatusUpdateNeedsDeliveryProject" />.
     /// </summary>
     Task<long> PostAsync(NewStatusUpdateForm form, CancellationToken cancellationToken);

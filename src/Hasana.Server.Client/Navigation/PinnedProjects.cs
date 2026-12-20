@@ -10,7 +10,7 @@ internal sealed class PinnedProjects(IProjectService projects) : IPinnedProjects
 
     public async Task LoadAsync()
     {
-        Items = (await projects.GetProjectsAsync(CancellationToken.None)).Where(project => project.IsPinned).ToList();
+        Items = (await projects.GetProjectsAsync(CancellationToken.None)).Where(project => project.IsPinned && !project.IsArchived).ToList();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

@@ -66,6 +66,16 @@ public interface IProjectService
     /// </summary>
     Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Completes a Delivery project, even with open tasks, or reopens it, recording either in its Project activity; asking for what it already is changes nothing.
+    ///     Under the same rule as <see cref="CreateProjectAsync" />; completing refuses with <see cref="Refusal.ProjectCompletionNeedsCompleteUpdate" /> unless the
+    ///     project's latest Status update is a Complete one.
+    /// </summary>
+    Task SetCompletedAsync(ProjectCompletionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Archives a project or brings it back, under the same rule as <see cref="CreateProjectAsync" />; asking for what it already is changes nothing.</summary>
+    Task SetArchivedAsync(ProjectArchiveForm form, CancellationToken cancellationToken);
+
     /// <summary>Pins a project to the caller's side navigation; pinning it again changes nothing. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task PinProjectAsync(long projectId, CancellationToken cancellationToken);
 

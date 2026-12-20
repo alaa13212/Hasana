@@ -5307,4 +5307,40 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>Those weeks cannot be shown.</value>
   </data>
+  <data name="ProjectActivityCompleted" xml:space="preserve">
+    <value>completed the project</value>
+  </data>
+  <data name="ProjectActivityReopened" xml:space="preserve">
+    <value>reopened the project</value>
+  </data>
+  <data name="RefusalProjectCompletionNeedsCompleteUpdate" xml:space="preserve">
+    <value>A project completes with a Complete status update. Post one to complete it.</value>
+  </data>
+  <data name="CompleteProject" xml:space="preserve">
+    <value>Complete project</value>
+  </data>
+  <data name="ReopenProject" xml:space="preserve">
+    <value>Reopen project</value>
+  </data>
+  <data name="ArchiveProject" xml:space="preserve">
+    <value>Archive project</value>
+  </data>
+  <data name="UnarchiveProject" xml:space="preserve">
+    <value>Unarchive</value>
+  </data>
+  <data name="ProjectArchivedBanner" xml:space="preserve">
+    <value>This project is archived. It is out of the sidebar and the project list, and still opens and changes as before.</value>
+  </data>
+  <data name="ProjectCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="ActiveProjects" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="ArchivedProjects" xml:space="preserve">
+    <value>Archived</value>
+  </data>
+  <data name="NoArchivedProjects" xml:space="preserve">
+    <value>No archived projects.</value>
+  </data>
 </root>
