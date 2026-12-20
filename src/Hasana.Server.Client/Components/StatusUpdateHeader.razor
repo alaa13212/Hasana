@@ -6,7 +6,7 @@
         <StatusUpdateValueBadge Value="Summary.Value"/>
         @if (IsStatusLate)
         {
-            <StatusLateBadge/>
+            <LateBadge Text="@Localizer["StatusLate"]" Class="status-late self-start"/>
         }
         <span class="status-update-title min-w-0 break-words @(IsHeading ? "text-lg font-semibold" : null)"
               role="@(IsHeading ? "heading" : null)" aria-level="@(IsHeading ? "3" : null)"><UserText Text="@Summary.Title"/></span>

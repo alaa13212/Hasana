@@ -49,7 +49,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>How often the project owes a Status update while it is a Delivery project.</summary>
     public StatusCadence StatusCadence { get; set; } = StatusCadence.EveryTwoWeeks;
 
-    /// <summary>When the Status cadence was last set, at creation or by a change; that day's period owes nothing.</summary>
+    /// <summary>When the Status cadence was last set, at creation or by a change.</summary>
     public DateTimeOffset StatusCadenceSetAt { get; set; }
 
     /// <summary>The due day of the last Status update reminder sent; null for none.</summary>

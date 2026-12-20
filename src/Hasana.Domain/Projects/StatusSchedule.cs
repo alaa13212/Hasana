@@ -31,13 +31,7 @@ public sealed class StatusSchedule
     public static StatusSchedule Of(Project project, WorkingCalendar calendar) =>
         new(project.Kind == ProjectKind.Delivery ? project.StatusCadence : StatusCadence.Off, project.StatusCadenceSetAt, calendar);
 
-    /// <summary>Whether a latest status of <paramref name="value" /> stops the cadence until a later update.</summary>
-    public static bool IsStopping(StatusUpdateValue value) => STOPPING_VALUES.Contains(value);
-
-    /// <summary>
-    ///     What the project owes today after its latest update <paramref name="latest" />, null for none: the update of the latest period whose due day
-    ///     has passed with nothing posted since it began, or else the update of today's period when today is its due day. Null when it owes neither.
-    /// </summary>
+    /// <summary>What the project owes today after its latest update <paramref name="latest" />, null for none; null when it owes nothing.</summary>
     public StatusOwing? OwingAfter(StatusMark? latest)
     {
         if (_cadence == StatusCadence.Off || latest is { Value: var value } && IsStopping(value))
@@ -48,25 +42,23 @@ public sealed class StatusSchedule
         StatusPeriod current = PeriodOf(today);
         StatusPeriod ended = DueDateOf(current) < today ? current : PeriodOf(current.First.AddDays(-1));
         DateOnly since = postedOn > _setOn ? postedOn.Value : _setOn;
+        bool isDueToday = DueDateOf(current) == today && IsOwed(current) && !(postedOn >= current.First);
         if (IsOwed(ended) && !(postedOn >= ended.First))
-            return new StatusOwing(DueDateOf(ended), IsLate: true, since);
+            return new StatusOwing(DueDateOf(ended), IsLate: true, isDueToday, since);
 
-        if (DueDateOf(current) == today && IsOwed(current) && !(postedOn >= current.First))
-            return new StatusOwing(today, IsLate: false, since);
-
-        return null;
+        return isDueToday ? new StatusOwing(today, IsLate: false, IsDueToday: true, since) : null;
     }
 
-    /// <summary>The period <paramref name="day" /> falls in; fortnights count from the week the cadence was set in.</summary>
-    public StatusPeriod PeriodOf(DateOnly day) => _cadence switch
+    private static bool IsStopping(StatusUpdateValue value) => STOPPING_VALUES.Contains(value);
+
+    private StatusPeriod PeriodOf(DateOnly day) => _cadence switch
     {
         StatusCadence.Monthly => MonthOf(day),
         StatusCadence.EveryTwoWeeks => FortnightOf(day),
         _ => WeekOf(day),
     };
 
-    /// <summary>The day an update is due in <paramref name="period" />: its last Working day.</summary>
-    public DateOnly DueDateOf(StatusPeriod period)
+    private DateOnly DueDateOf(StatusPeriod period)
     {
         DateOnly day = period.Last;
         while (day > period.First && !_calendar.IsWorkingDay(day))

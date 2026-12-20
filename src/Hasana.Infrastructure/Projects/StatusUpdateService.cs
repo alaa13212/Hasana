@@ -28,7 +28,6 @@ internal sealed class StatusUpdateService(
     IMarkdownText markdownText,
     IProjectActivityLog activity,
     INoticeProducer notices,
-    IStatusOwings owings,
     IChangeActor actor,
     IWorkingCalendarService calendars,
     TimeProvider clock) : IStatusUpdateService
@@ -43,10 +42,10 @@ internal sealed class StatusUpdateService(
             .ToListAsync(cancellationToken);
         StatusUpdateView? latest = newestFirst.Count > 0 ? await ViewAsync(newestFirst[0], canEdit, cancellationToken) : null;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        IReadOnlyList<ProjectOwing> owing = await owings.ReadAsync(db.Projects.AsNoTracking().Where(item => item.Id == projectId), calendar, cancellationToken);
+        StatusMark? latestMark = newestFirst.Count > 0 ? new StatusMark(newestFirst[0].PostedAt, newestFirst[0].Value) : null;
         return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Skip(1).Select(StatusUpdateSummary.From).ToList())
         {
-            IsStatusLate = owing is [{ Owing.IsLate: true }],
+            IsStatusLate = StatusSchedule.Of(project, calendar).OwingAfter(latestMark) is { IsLate: true },
         };
     }
 

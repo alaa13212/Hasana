@@ -7,20 +7,11 @@
 
 @if (_view is { IsDelivery: true } view)
 {
-    <PageSection Id="status-cadence-section" Heading="@Localizer["StatusCadence"]">
-        <RefusalAlert Refusal="Refusal"/>
-        @if (view.CanEdit)
-        {
-            <OptionPicker TValue="StatusCadence" Id="status-cadence" Label="@Localizer["StatusCadence"]" IsLabelHidden="true" Items="CADENCES"
-                          ItemText="Localizer.Name" Value="view.Cadence" ValueChanged="SetAsync" Class="w-full sm:w-80"/>
-        }
-        else
-        {
-            <p id="status-cadence-text">@Localizer.Name(view.Cadence)</p>
-            <SettingNote Id="status-cadence-note" Key="ProjectChangeNote" TeamName="@TeamName"/>
-        }
+    <SettingPicker TValue="StatusCadence" Id="status-cadence" Heading="@Localizer["StatusCadence"]" Items="CADENCES" ItemText="Localizer.Name" Value="view.Cadence"
+                   ValueChanged="SetAsync" CanEdit="view.CanEdit" TeamName="@TeamName">
         <p id="status-cadence-hint" class="text-muted text-sm">@Localizer["StatusCadenceHint"]</p>
-    </PageSection>
+        <RefusalAlert Refusal="Refusal"/>
+    </SettingPicker>
 }
 
 @code {

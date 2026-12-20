@@ -109,7 +109,7 @@ internal interface INoticeProducer
     /// <summary>Reminds the Project owner, or with none the owning team's own lead and Dispatchers, that a Status update is due today.</summary>
     Task ProduceStatusUpdateDueAsync(Project project, CancellationToken cancellationToken);
 
-    /// <summary>Tells the owning team's own lead and Dispatchers, or the leads of the nearest team above with one, that the project is Status late.</summary>
+    /// <summary>Tells the owning team's own lead and Dispatchers and, while it has no lead, the leads of the nearest team above with one, that the project is Status late.</summary>
     Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken);
 
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Work review awaits routing.</summary>

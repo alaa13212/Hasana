@@ -1,0 +1,53 @@
+@typeparam TValue
+
+<PageSection Id="@($"{Id}-section")" Heading="@Heading">
+    @if (CanEdit)
+    {
+        <OptionPicker TValue="TValue" Id="@Id" Label="@Heading" IsLabelHidden="true" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ValueChanged"
+                      Class="w-full sm:w-80"/>
+    }
+    else
+    {
+        <p id="@($"{Id}-text")">@ItemText(Value)</p>
+        <SettingNote Id="@($"{Id}-note")" Key="ProjectChangeNote" TeamName="@TeamName"/>
+    }
+    @ChildContent
+</PageSection>
+
+@code {
+    /// <summary>The id of the picker; the section, read-only text and note take it with -section, -text and -note.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The section's heading, which also labels the picker.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The values to choose from.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The words for a value.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = item => item?.ToString() ?? string.Empty;
+
+    /// <summary>The value set now.</summary>
+    [Parameter, EditorRequired]
+    public TValue Value { get; set; } = default!;
+
+    /// <summary>Called with the value chosen.</summary>
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    /// <summary>Whether the reader may change the setting; otherwise it shows read-only with who may change it.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>The name of the team that owns the project.</summary>
+    [Parameter, EditorRequired]
+    public string TeamName { get; set; } = string.Empty;
+
+    /// <summary>What follows the setting in its section; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

@@ -7,6 +7,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -85,6 +86,18 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(ActivityKind.ImportedFromAsana, (await db.TaskActivities.SingleAsync(activity => activity.TaskId == hero.Id, Ct)).Kind);
         Assert.Equal(1, await db.TaskLikes.CountAsync(Ct));
         Assert.Equal("Looks good", (await db.Comments.SingleAsync(Ct)).Body);
+    }
+
+    [Fact]
+    public async Task An_imported_project_owes_no_Status_updates()
+    {
+        await _crawl.CrawlAsync();
+
+        await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await UntilLoadedAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal([StatusCadence.Off], await db.Projects.Where(project => project.ImportLoadId != null).Select(project => project.StatusCadence).ToListAsync(Ct));
     }
 
     [Fact]
