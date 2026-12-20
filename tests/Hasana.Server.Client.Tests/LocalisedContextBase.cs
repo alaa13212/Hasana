@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Bunit;
 using Hasana.Application.DependencyInjection;
+using Hasana.Application.Projects;
 using Hasana.Domain.Localisation;
 using Hasana.RemoteService;
 using Hasana.Server.Client.DependencyInjection;
@@ -43,6 +44,9 @@ public abstract partial class LocalisedContextBase : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         DefaultWaitTimeout = TimeSpan.FromSeconds(WAIT_LIMIT_SECONDS);
     }
+
+    /// <summary>Every query the screen has loaded a project with, in the order sent.</summary>
+    protected IReadOnlyList<ProjectQuery> ProjectLoads() => Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default));
 
     /// <summary>Applies the listed language with this code to the current test's async flow.</summary>
     protected static Language UseLanguage(string code)
