@@ -15,6 +15,7 @@ using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -46,7 +47,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = ShowProject();
 
-        ProjectQuery sent = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last();
+        ProjectQuery sent = ProjectLoads()[^1];
         Assert.NotNull(sent.Where);
         Assert.Equal(TaskSort.DueDate, sent.Sort);
         Assert.True(sent.IsSortDescending);
@@ -88,7 +89,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = ShowProject();
 
-        ProjectQuery sent = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last();
+        ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal(TaskSort.Position, sent.Sort);
         Assert.DoesNotContain("view=board", Navigation.Uri);
         Assert.Single(page.FindAll("#save-default"));
@@ -106,7 +107,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
 
         ShowProject();
 
-        ProjectQuery sent = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last();
+        ProjectQuery sent = ProjectLoads()[^1];
         Assert.Null(sent.Where);
         Assert.Equal(query.Contains("sort") ? TaskSort.DueDate : TaskSort.Position, sent.Sort);
         Assert.DoesNotContain("filter=", Navigation.Uri);
@@ -203,7 +204,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
 
         Assert.DoesNotContain("view=board", Navigation.Uri);
         Assert.Equal(FilterAddress.Write(LATE), System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query)[FilterAddress.QUERY]);
-        Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last().Where));
+        Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(ProjectLoads()[^1].Where));
     }
 
     [Theory]
@@ -397,7 +398,28 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Assert.Equal(TaskSort.DueDate, ProjectLoads()[^1].Sort);
     }
 
-    private IReadOnlyList<ProjectQuery> ProjectLoads() => Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default));
+    [Fact]
+    public async Task A_default_saved_on_a_project_left_before_it_is_read_again_stays_off_the_next_project()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings());
+        Server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            query => DefaultServerAnswers.LAUNCH_DETAIL with { Id = query.ProjectId });
+        Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        TaskCompletionSource<PageDefault> left = Server.HoldNext<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
+        Task saving = page.Find("#save-default").ClickAsync(new MouseEventArgs());
+
+        Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT + 1));
+        page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT + 1));
+        left.SetResult(new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { Layout = ViewLayout.Board, Sort = TaskSort.DueDate }), true));
+        await saving;
+        page.WaitForAssertion(() => page.Find("#reset-default").Click());
+
+        Assert.DoesNotContain("view=board", Navigation.Uri);
+        Assert.Contains(ProjectLink.PathOf(PROJECT + 1), Navigation.Uri);
+        Assert.Equal(TaskSort.Position, ProjectLoads()[^1].Sort);
+    }
 
     private void Serve(SavedViewSettings settings, bool canSave = true) => Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),
         new PageDefault(new SavedViewSummary(1, "Default", true, settings), canSave));

@@ -74,7 +74,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = ShowProject();
 
-        ProjectQuery sent = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last();
+        ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(sent.Where));
         Assert.Equal(TaskSort.DueDate, sent.Sort);
         Assert.Contains("view=board", Navigation.Uri);
@@ -98,7 +98,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Single(page.FindAll("#save-view"));
         Assert.Empty(page.FindAll("#reset-default"));
         page.Find("#reset-view").Click();
-        Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last().Where));
+        Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(ProjectLoads()[^1].Where));
         Assert.Contains("view=board", Navigation.Uri);
         Assert.Empty(page.FindAll("#reset-view"));
     }
@@ -114,7 +114,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
 
         Navigation.NavigateTo(list);
 
-        ProjectQuery sent = Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last();
+        ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(sent.Where));
         Assert.Equal(TaskSort.DueDate, sent.Sort);
         Assert.DoesNotContain("view=board", Navigation.Uri);
@@ -136,7 +136,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Equal(notice, page.Find("#view-gone").TextContent.Trim());
         Assert.Contains("view=board", Navigation.Uri);
         Assert.DoesNotContain("named=", Navigation.Uri);
-        Assert.Equal(TaskSort.DueDate, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last().Sort);
+        Assert.Equal(TaskSort.DueDate, ProjectLoads()[^1].Sort);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Equal("Plain", page.Find("#view-menu-toggle").TextContent.Trim());
         Assert.Contains($"named={PLAIN}", Navigation.Uri);
         Assert.DoesNotContain("view=board", Navigation.Uri);
-        Assert.Null(Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last().Where);
+        Assert.Null(ProjectLoads()[^1].Where);
     }
 
     [Fact]

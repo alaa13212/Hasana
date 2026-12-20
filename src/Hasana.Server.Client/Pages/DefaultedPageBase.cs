@@ -9,8 +9,11 @@ namespace Hasana.Server.Client.Pages;
 /// <summary>A page with a saved default and named views: shows them when the address names nothing, and goes back to them on Reset.</summary>
 public abstract class DefaultedPageBase : FilteredPageBase
 {
-    private object? _pageKey;
-    private object? _defaultKey;
+    /// <summary>The page the address shows now.</summary>
+    private object? _shownKey;
+
+    /// <summary>The page whose default read has finished, which <see cref="Default" /> holds; null while a read for a new page is pending.</summary>
+    private object? _defaultReadKey;
     private long? _appliedViewId;
 
     /// <summary>The sort order as the address writes it; null for none.</summary>
@@ -62,16 +65,16 @@ public abstract class DefaultedPageBase : FilteredPageBase
 
     /// <summary>
     ///     Reads the page's default and the named view it shows again, once either has been saved. Keeps the view the page moved to
-    ///     while the read was pending.
+    ///     while the read was pending, and drops a read that answers after the address has moved on.
     /// </summary>
     protected async Task ReadDefaultAsync()
     {
-        Default = await Views.TryGetDefaultAsync(Target);
-        if (ActiveView is not { } active)
+        object? key = _shownKey;
+        if (!await TryReadDefaultAsync(NamedView) || ActiveView is not { } active)
             return;
 
         SavedViewSummary? read = await Views.TryGetViewAsync(Target, active.Id);
-        if (ReferenceEquals(ActiveView, active))
+        if (Equals(_shownKey, key) && ReferenceEquals(ActiveView, active))
             ActiveView = read;
     }
 
@@ -82,21 +85,17 @@ public abstract class DefaultedPageBase : FilteredPageBase
     /// </summary>
     protected async Task ApplyDefaultOnceAsync(object key)
     {
-        _pageKey = key;
+        _shownKey = key;
         long? namedView = NamedView;
-        bool isNewPage = !Equals(_defaultKey, key);
+        bool isNewPage = !Equals(_defaultReadKey, key);
         if (isNewPage)
         {
-            _defaultKey = null;
+            _defaultReadKey = null;
             _appliedViewId = null;
             ActiveView = null;
             IsViewGone = false;
-            PageDefault? read = await Views.TryGetDefaultAsync(Target);
-            if (HasMovedOn(key, namedView))
+            if (!await TryReadDefaultAsync(namedView))
                 return;
-
-            _defaultKey = key;
-            Default = read;
         }
 
         if (!IsViewLinked)
@@ -163,8 +162,8 @@ public abstract class DefaultedPageBase : FilteredPageBase
         ActiveView = null;
         _appliedViewId = null;
         IsViewGone = false;
-        await ReadDefaultAsync();
-        await ResetAsync(Default?.View?.Settings ?? Fallback);
+        if (await TryReadDefaultAsync(NamedView))
+            await ResetAsync(Default?.View?.Settings ?? Fallback);
     }
 
     /// <summary>Puts the page back as the named view it shows holds it.</summary>
@@ -225,8 +224,25 @@ public abstract class DefaultedPageBase : FilteredPageBase
         IsSortDescending = isDescending;
     }
 
+    /// <summary>
+    ///     Reads the default of the page the address shows and keeps it, unless the address has moved on from that page or from
+    ///     <paramref name="namedView" /> before the read answers. Every read of the default goes through here.
+    /// </summary>
+    /// <returns>Whether the read was kept.</returns>
+    private async Task<bool> TryReadDefaultAsync(long? namedView)
+    {
+        object? key = _shownKey;
+        PageDefault? read = await Views.TryGetDefaultAsync(Target);
+        if (HasMovedOn(key, namedView))
+            return false;
+
+        Default = read;
+        _defaultReadKey = key;
+        return true;
+    }
+
     /// <summary>Whether the address has named another page or named view since the page began showing <paramref name="key" /> and <paramref name="namedView" />.</summary>
-    private bool HasMovedOn(object key, long? namedView) => !Equals(_pageKey, key) || NamedView != namedView;
+    private bool HasMovedOn(object? key, long? namedView) => !Equals(_shownKey, key) || NamedView != namedView;
 
     private void ShowDefault()
     {
