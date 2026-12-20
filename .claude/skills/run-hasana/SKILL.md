@@ -15,7 +15,7 @@ sh scripts/run-local.sh start
 sh scripts/run-local.sh seed
 ```
 
-`start` puts a throwaway PostgreSQL container on this checkout's database port, launches the app and returns once it answers, then prints the URL, app port, database port and container name. `sh scripts/run-local.sh info` prints them again, and whether the app is running, without changing anything. Read the URL from the `start` or `info` output and use it wherever this skill says `<url>`; never assume a port. `seed` sets up two people, a team, and a project with tasks in English and in Arabic, and prints how to sign in; leave it out to see the first-run `/setup` page.
+`start` puts a throwaway PostgreSQL container on this checkout's database port, launches the app and returns once it answers, then prints the URL, app port, database port and container name. `sh scripts/run-local.sh info` prints them again, and whether the app is running, without changing anything. Read the URL from the `start` or `info` output and use it wherever this skill says `<url>`; never assume a port, and never swap its host for plain `localhost`: browsers share one host's cookies across ports, so another checkout's sign-in would sign this run out. `seed` sets up two people, a team, and a project with tasks in English and in Arabic, and prints how to sign in; leave it out to see the first-run `/setup` page.
 
 - In PowerShell, which has no `sh`, write `& "C:\Program Files\Git\bin\sh.exe" scripts/run-local.sh start`.
 - Run the script as it is, in a command of its own: the owner has approved it, and any other Docker command can stop you at a prompt nobody is watching.

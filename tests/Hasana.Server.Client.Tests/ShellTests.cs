@@ -306,4 +306,23 @@ public sealed class ShellTests : LocalisedContextBase
 
         Assert.Equal([Language.ARABIC], Server.Sent<IPersonLanguageService, Language?>(service => service.SaveAsync(default, default)));
     }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Switching_language_on_a_signed_in_page_reloads_that_page_in_the_other_language(string code)
+    {
+        Language current = UseLanguage(code);
+        Language other = Language.LISTED.First(language => language != current);
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo("projects/1");
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        shell.Find("dialog select").Change(Language.LISTED.ToList().IndexOf(other).ToString(CultureInfo.InvariantCulture));
+
+        Assert.Equal([other], Server.Sent<IPersonLanguageService, Language?>(service => service.SaveAsync(default, default)));
+        Assert.Equal(other.Code, JSInterop.VerifyInvoke("localStorage.setItem").Arguments[1]);
+        NavigationHistory reload = navigation.History.First();
+        Assert.Equal(("http://localhost/projects/1", true), (navigation.ToAbsoluteUri(reload.Uri).AbsoluteUri, reload.Options.ForceLoad));
+        Assert.DoesNotContain(navigation.History, entry => entry.Uri.Contains(SignInPage.ROUTE.TrimStart('/'), StringComparison.Ordinal));
+    }
 }
