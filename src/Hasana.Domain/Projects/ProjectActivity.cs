@@ -32,6 +32,12 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The Visibility after, for a <see cref="ProjectActivityKind.VisibilityChanged" /> entry.</summary>
     public ProjectVisibility? ToVisibility { get; set; }
 
+    /// <summary>The Status cadence before, for a <see cref="ProjectActivityKind.StatusCadenceChanged" /> entry.</summary>
+    public StatusCadence? FromCadence { get; set; }
+
+    /// <summary>The Status cadence after, for a <see cref="ProjectActivityKind.StatusCadenceChanged" /> entry.</summary>
+    public StatusCadence? ToCadence { get; set; }
+
     /// <summary>The Project owner before, for a <see cref="ProjectActivityKind.OwnerChanged" /> entry; null for none.</summary>
     public long? FromOwnerId { get; set; }
 

@@ -48,6 +48,7 @@ internal sealed class ProjectStructure
             TeamId = facts.TeamId,
             Visibility = IsPrivate(facts.Record) ? ProjectVisibility.Private : ProjectVisibility.Public,
             CreatedAt = facts.Record["created_at"].AsMoment() ?? facts.Now,
+            StatusCadenceSetAt = facts.Now,
             ImportLoadId = facts.LoadId,
             AsanaGid = facts.Asana.Gid,
         };

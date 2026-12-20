@@ -33,6 +33,15 @@ public interface IStatusUpdateService
     /// </summary>
     Task EditAsync(StatusUpdateEditForm form, CancellationToken cancellationToken);
 
+    /// <summary>A project's Status cadence; refuses with <see cref="Refusal.UnknownProject" />.</summary>
+    Task<StatusCadenceView> GetCadenceAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Sets how often a Delivery project owes an update, its current period then owing nothing. Refuses with <see cref="Refusal.UnknownProject" />,
+    ///     <see cref="Refusal.ProjectChangeNotAllowed" /> and <see cref="Refusal.StatusUpdateNeedsDeliveryProject" />.
+    /// </summary>
+    Task SetCadenceAsync(StatusCadenceForm form, CancellationToken cancellationToken);
+
     /// <summary>Deletes an update for good; refuses with <see cref="Refusal.UnknownStatusUpdate" /> and <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
     Task DeleteAsync(long statusUpdateId, CancellationToken cancellationToken);
 }

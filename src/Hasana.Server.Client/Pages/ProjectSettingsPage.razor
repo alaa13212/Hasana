@@ -32,6 +32,7 @@ else
         <ReviewRulesSection @key="@($"rules-{ProjectId}")" ProjectId="ProjectId" TeamName="@settings.TeamName"/>
         <ProjectFields @key="@($"fields-{ProjectId}")" ProjectId="ProjectId" Settings="settings"/>
         <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId" Settings="settings"/>
+        <StatusCadenceSection @key="@($"cadence-{ProjectId}")" ProjectId="ProjectId" TeamName="@settings.TeamName"/>
 
         <PageSection Id="project-visibility-section" Heading="@Localizer["ProjectVisibility"]">
             @if (settings.CanEdit)

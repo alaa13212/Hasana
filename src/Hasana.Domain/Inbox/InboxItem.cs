@@ -132,7 +132,7 @@ public sealed class InboxItem
     /// <summary>The queue of <paramref name="kind" />, and who gets it in <see cref="InboxQueue.WaitingOnOthers" /> instead.</summary>
     private static (InboxQueue Queue, NoticeStake Waiting) RouteOf(NoticeKind kind) => kind switch
     {
-        NoticeKind.Assigned => (InboxQueue.AssignedToMe, NoticeStake.None),
+        NoticeKind.Assigned or NoticeKind.StatusUpdateDue => (InboxQueue.AssignedToMe, NoticeStake.None),
         NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed or NoticeKind.TeamReviewRequested or NoticeKind.TeamDecisionRequested
             or NoticeKind.TeamReviewDueSoon or NoticeKind.TeamReviewLate or NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamDecisionLate => (InboxQueue.TeamIntake, NoticeStake.None),
         NoticeKind.ReviewRequested or NoticeKind.DecisionRequested or NoticeKind.ReviewDueSoon or NoticeKind.ReviewLate or NoticeKind.DecisionDueSoon

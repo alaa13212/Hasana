@@ -32,4 +32,7 @@ public enum ProjectActivityKind
 
     /// <summary>A Status update was deleted.</summary>
     StatusUpdateDeleted,
+
+    /// <summary>The Status cadence changed, from and to a cadence.</summary>
+    StatusCadenceChanged,
 }

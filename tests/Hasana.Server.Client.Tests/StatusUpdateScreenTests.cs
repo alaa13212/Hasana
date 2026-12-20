@@ -127,6 +127,27 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#new-status-update"));
     }
 
+    [Theory]
+    [InlineData("en", "Status late")]
+    [InlineData("ar", "تحديث الحالة متأخر")]
+    public void A_project_that_missed_its_update_marks_its_last_status_late_or_its_lack_of_one(string code, string mark)
+    {
+        UseLanguage(code);
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default),
+            new StatusUpdateList(true, Update(LATEST, StatusUpdateValue.AtRisk), []) { IsStatusLate = true });
+
+        IRenderedComponent<ProjectPage> page = ShowOverview();
+
+        page.WaitForAssertion(() => Assert.Equal(mark, page.Find($"#status-update-{LATEST} .status-late").TextContent));
+        Assert.Contains("badge-error", page.Find(".status-late").ClassName);
+
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), new StatusUpdateList(true, null, []) { IsStatusLate = true });
+        IRenderedComponent<ProjectPage> none = ShowOverview();
+
+        none.WaitForAssertion(() => Assert.Equal(mark, none.Find("#project-status-updates .status-late").TextContent));
+        AssertFitsAPhone(none);
+    }
+
     [Fact]
     public void A_Backlog_shows_no_status_updates()
     {

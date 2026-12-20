@@ -326,6 +326,8 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ProjectActivityView>());
         server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
         server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), NO_STATUS_UPDATES);
+        server.Answer<IStatusUpdateService, StatusCadenceView>(service => service.GetCadenceAsync(0, default), new StatusCadenceView(StatusCadence.EveryTwoWeeks, IsDelivery: true, CanEdit: true));
+        server.Answer<IStatusUpdateService>(service => service.SetCadenceAsync(default!, default));
         server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), Array.Empty<PersonSummary>());
         server.Answer<IProjectService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), Array.Empty<PersonSummary>());
@@ -368,7 +370,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISavedSearchService>(service => service.MoveSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.DeleteSavedSearchAsync(default, default));
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
-        server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], []));
+        server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
         server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
         server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));

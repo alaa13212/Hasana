@@ -28,6 +28,7 @@ internal sealed class StatusUpdateService(
     IMarkdownText markdownText,
     IProjectActivityLog activity,
     INoticeProducer notices,
+    IStatusOwings owings,
     IChangeActor actor,
     IWorkingCalendarService calendars,
     TimeProvider clock) : IStatusUpdateService
@@ -41,7 +42,12 @@ internal sealed class StatusUpdateService(
             .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
             .ToListAsync(cancellationToken);
         StatusUpdateView? latest = newestFirst.Count > 0 ? await ViewAsync(newestFirst[0], canEdit, cancellationToken) : null;
-        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Skip(1).Select(StatusUpdateSummary.From).ToList());
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        IReadOnlyList<ProjectOwing> owing = await owings.ReadAsync(db.Projects.AsNoTracking().Where(item => item.Id == projectId), calendar, cancellationToken);
+        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Skip(1).Select(StatusUpdateSummary.From).ToList())
+        {
+            IsStatusLate = owing is [{ Owing.IsLate: true }],
+        };
     }
 
     public async Task<StatusUpdateView> GetStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
@@ -111,6 +117,30 @@ internal sealed class StatusUpdateService(
             update.NextSteps = nextSteps.Value;
             update.IsEdited = true;
             await notices.ProduceStatusUpdateMentionsAsync(update, previous, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public async Task<StatusCadenceView> GetCadenceAsync(long projectId, CancellationToken cancellationToken)
+    {
+        Project project = await access.RequireReadAsync(projectId, cancellationToken);
+        return StatusCadenceView.From(project, await access.CanWorkAsync(project.TeamId, cancellationToken));
+    }
+
+    public async Task SetCadenceAsync(StatusCadenceForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            if (project.Kind != ProjectKind.Delivery)
+                throw new RefusedException(Refusal.StatusUpdateNeedsDeliveryProject);
+
+            if (project.StatusCadence == form.Cadence)
+                return;
+
+            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusCadenceChanged) { FromCadence = project.StatusCadence, ToCadence = form.Cadence });
+            project.StatusCadence = form.Cadence;
+            project.StatusCadenceSetAt = clock.GetUtcNow();
         }, cancellationToken);
     }
 

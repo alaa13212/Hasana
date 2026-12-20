@@ -198,4 +198,10 @@
   <data name="AddedToProject" xml:space="preserve">
     <value>أضافك {0} إلى المشروع {7}</value>
   </data>
+  <data name="StatusUpdateDue" xml:space="preserve">
+    <value>تحديث حالة المشروع {7} مستحق اليوم</value>
+  </data>
+  <data name="StatusLate" xml:space="preserve">
+    <value>تأخر تحديث حالة المشروع {7}</value>
+  </data>
 </root>

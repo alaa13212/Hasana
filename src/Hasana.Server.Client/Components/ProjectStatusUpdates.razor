@@ -12,10 +12,14 @@
     else if (_list.Latest is not { } latest)
     {
         <p class="text-muted">@Localizer["NoStatusUpdates"]</p>
+        @if (_list.IsStatusLate)
+        {
+            <StatusLateBadge/>
+        }
     }
     else
     {
-        <StatusUpdateArticle @key="latest.Summary.Id" View="latest" OnDelete="DeleteAsync"/>
+        <StatusUpdateArticle @key="latest.Summary.Id" View="latest" IsStatusLate="_list.IsStatusLate" OnDelete="DeleteAsync"/>
         @if (_list.Earlier.Count > 0)
         {
             <h3 class="section-title mt-2">@Localizer["EarlierStatusUpdates"]</h3>

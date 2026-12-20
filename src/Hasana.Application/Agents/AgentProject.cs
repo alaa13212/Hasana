@@ -14,6 +14,12 @@ public sealed record AgentProject(long Id, string Name, string TeamName, Project
     /// <summary>The Backlog health of a Backlog; null for a Delivery project.</summary>
     public BacklogHealth? BacklogHealth { get; init; }
 
+    /// <summary>How often a Delivery project owes a Status update, which agents only read; null for a Backlog.</summary>
+    public StatusCadence? StatusCadence { get; init; }
+
+    /// <summary>Whether a Status update is past its due day.</summary>
+    public bool IsStatusLate { get; init; }
+
     /// <summary>The latest Status update; null for none.</summary>
     public AgentStatusUpdate? LatestStatusUpdate { get; init; }
 

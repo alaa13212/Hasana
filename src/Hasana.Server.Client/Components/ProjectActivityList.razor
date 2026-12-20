@@ -93,6 +93,7 @@
         ProjectActivityKind.KeyResourceRestored => Localizer["ProjectActivityKeyResourceRestored", entry.ToLabelOrName!],
         ProjectActivityKind.StatusUpdatePosted => Localizer["ProjectActivityStatusUpdatePosted", entry.ToLabelOrName!],
         ProjectActivityKind.StatusUpdateDeleted => Localizer["ProjectActivityStatusUpdateDeleted", entry.FromLabelOrName!],
+        ProjectActivityKind.StatusCadenceChanged => Localizer["ProjectActivityStatusCadenceChanged", Localizer.Name(entry.FromCadence!.Value), Localizer.Name(entry.ToCadence!.Value)],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 

@@ -615,6 +615,9 @@
   <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
     <value>اختر عامًا لمساحة العمل أو خاصًا.</value>
   </data>
+  <data name="RefusalUnknownStatusCadence" xml:space="preserve">
+    <value>اختر أسبوعيًا أو كل أسبوعين أو شهريًا أو متوقفًا.</value>
+  </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>كل المهام</value>
   </data>
@@ -5087,6 +5090,36 @@
   </data>
   <data name="PostStatusUpdate" xml:space="preserve">
     <value>نشر التحديث</value>
+  </data>
+  <data name="StatusCadence" xml:space="preserve">
+    <value>وتيرة تحديث الحالة</value>
+  </data>
+  <data name="StatusCadenceOff" xml:space="preserve">
+    <value>متوقفة</value>
+  </data>
+  <data name="StatusCadenceWeekly" xml:space="preserve">
+    <value>أسبوعيًا</value>
+  </data>
+  <data name="StatusCadenceEveryTwoWeeks" xml:space="preserve">
+    <value>كل أسبوعين</value>
+  </data>
+  <data name="StatusCadenceMonthly" xml:space="preserve">
+    <value>شهريًا</value>
+  </data>
+  <data name="StatusCadenceHint" xml:space="preserve">
+    <value>يُستحق تحديث في آخر يوم عمل من كل فترة، بدءًا من الفترة التالية.</value>
+  </data>
+  <data name="StatusLate" xml:space="preserve">
+    <value>تحديث الحالة متأخر</value>
+  </data>
+  <data name="TodayStatusUpdateDue" xml:space="preserve">
+    <value>تحديث الحالة، مستحق اليوم</value>
+  </data>
+  <data name="TodayStatusUpdateLate" xml:space="preserve">
+    <value>تحديث الحالة، متأخر</value>
+  </data>
+  <data name="ProjectActivityStatusCadenceChanged" xml:space="preserve">
+    <value>غيّر وتيرة تحديث الحالة من {0} إلى {1}</value>
   </data>
   <data name="NoStatusUpdates" xml:space="preserve">
     <value>لا توجد تحديثات حالة بعد.</value>

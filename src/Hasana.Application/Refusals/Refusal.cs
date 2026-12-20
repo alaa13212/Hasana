@@ -152,6 +152,9 @@ public enum Refusal
     /// <summary>The project visibility is not Public or Private.</summary>
     UnknownProjectVisibility,
 
+    /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
+    UnknownStatusCadence,
+
     /// <summary>No project has this id.</summary>
     UnknownProject,
 

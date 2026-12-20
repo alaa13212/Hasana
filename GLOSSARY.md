@@ -235,7 +235,7 @@ A Delivery project's report of how it is going, posted by whoever works on the o
 _Avoid_: Status report, check-in
 
 **Status cadence**:
-How often a Delivery project owes a Status update: weekly, every 2 weeks (the default), monthly or off, in calendar weeks and months, chosen per project by whoever works on the owning team's projects. An update is due on the last Working day of each period, any update posted in the period counting, and the Project owner is reminded in the Inbox that morning. A last status of On hold, Complete or Dropped stops the cadence until a later update.
+How often a Delivery project owes a Status update: weekly, every 2 weeks (the default), monthly or off, in calendar weeks and months, chosen per project by whoever works on the owning team's projects. An update is due on the last Working day of each period, any update posted in the period counting, and the Project owner is reminded in the Inbox that morning; the period in which a project is created or its cadence is chosen owes nothing, so its first update is due at the end of the next period. A last status of On hold, Complete or Dropped stops the cadence until a later update.
 
 **Status late**:
 A Delivery project whose Status update is past its due day: its last status still shows, with its date and a late mark, wherever the project's status shows, until an update is posted, and the owning team's own lead and Dispatchers (or the nearest ancestor lead if it has none) are told once.

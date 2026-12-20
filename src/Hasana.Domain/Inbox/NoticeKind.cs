@@ -176,4 +176,10 @@ public enum NoticeKind
 
     /// <summary>A finish to start blocking task of a task assigned to the recipient was completed.</summary>
     BlockingTaskCompleted,
+
+    /// <summary>A Status update the recipient owes for a Delivery project is due today.</summary>
+    StatusUpdateDue,
+
+    /// <summary>A Delivery project of a team the recipient leads or dispatches for went Status late.</summary>
+    StatusLate,
 }
