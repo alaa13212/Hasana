@@ -705,6 +705,20 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_reads_whether_a_project_is_archived_and_its_Shift_mode()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        AgentProject open = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        await _mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = _project, IsArchived = true }, Ct);
+        await _mona.Projects.SetShiftModeAsync(new ShiftModeForm { ProjectId = _project, ShiftMode = ShiftMode.MaintainBuffer }, Ct);
+
+        AgentProject archived = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        Assert.Equal((false, ShiftMode.ConsumeBuffer), (open.IsArchived, open.ShiftMode));
+        Assert.Equal((true, ShiftMode.MaintainBuffer), (archived.IsArchived, archived.ShiftMode));
+    }
+
+    [Fact]
     public async Task An_agent_is_told_a_Backlog_never_completes()
     {
         long backlog = await _mona.CreateBacklogAsync("Daily", _art);

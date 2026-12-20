@@ -6,7 +6,7 @@ namespace Hasana.Application.Decisions;
 ///     A task a Recorded decision links, as the reader sees it: the task a merged one merged into, by name when the reader may read it;
 ///     <c>Id</c> and <c>Name</c> are null for a deleted task and for one the reader may not read.
 /// </summary>
-public sealed record RecordedDecisionTaskView(long? Id, string? Name, WorkStatus? Status = null, bool IsDeleted = false)
+public sealed record RecordedDecisionTaskView(long? Id, string? Name, bool IsDeleted = false)
 {
     /// <summary>A linked task the reader may not read.</summary>
     public static RecordedDecisionTaskView Private { get; } = new(null, null);
@@ -21,5 +21,5 @@ public sealed record RecordedDecisionTaskView(long? Id, string? Name, WorkStatus
     public bool IsHidden => Name is null;
 
     /// <summary>The view of a linked <paramref name="task" /> the reader may read.</summary>
-    public static RecordedDecisionTaskView From(TaskItem task) => new(task.Id, task.Name, task.Status);
+    public static RecordedDecisionTaskView From(TaskItem task) => new(task.Id, task.Name);
 }

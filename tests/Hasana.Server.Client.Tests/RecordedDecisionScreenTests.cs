@@ -24,7 +24,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
 {
     private static readonly PersonSummary SARA = new(9, "Sara Nasser", "sara@alnoor.example");
 
-    private static readonly RecordedDecisionTaskView HERO = new(31, "Sketch the hero", WorkStatus.ToDo);
+    private static readonly RecordedDecisionTaskView HERO = new(31, "Sketch the hero");
 
     private static readonly RecordedDecisionSummary SHIP = new(5, DefaultServerAnswers.LAUNCH, "Ship in May", new DateOnly(2026, 12, 7), [SARA], FirstTask: HERO, TaskCount: 3);
 

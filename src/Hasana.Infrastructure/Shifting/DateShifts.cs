@@ -195,12 +195,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
     }
 
     /// <summary>One task the walk down the dependencies reached, with the most steps it took to reach it.</summary>
-    private sealed class ReachedTask
-    {
-        public long Id { get; init; }
-
-        public int Depth { get; init; }
-    }
+    private sealed record ReachedTask(long Id, int Depth);
 
     /// <summary>One shift as it runs: the tasks it reaches, what holds them, and what it has moved and kept so far.</summary>
     private sealed class ShiftRun(ShiftCause cause, Dictionary<long, TaskItem> tasks, ILookup<long, Dependency> blockingLinks)

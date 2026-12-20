@@ -54,8 +54,8 @@ internal sealed class RecordedDecisionService(
         List<Attachment> attachments = await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy)
             .Where(attachment => attachment.RecordedDecisionId == recordedDecisionId).ToListAsync(cancellationToken);
         (string why, string whyHtml) = await richText.ShowAsync(decision.Why, canEdit, cancellationToken);
-        RecordedDecisionHistory history = await ReadHistoryAsync(scope, new RecordedDecisionHistoryQuery { RecordedDecisionId = recordedDecisionId }, cancellationToken);
-        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), attachments.ToViews(_ => canEdit), history));
+        RecordedDecisionHistory pastChanges = await ReadHistoryAsync(scope, new RecordedDecisionHistoryQuery { RecordedDecisionId = recordedDecisionId }, cancellationToken);
+        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), attachments.ToViews(_ => canEdit), pastChanges));
     }
 
     public async Task<RecordedDecisionHistory> GetHistoryAsync(RecordedDecisionHistoryQuery query, CancellationToken cancellationToken)
@@ -71,7 +71,7 @@ internal sealed class RecordedDecisionService(
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<long> readable = Readable(scope).Select(decision => decision.Id);
-        string? whyBefore = await db.RecordedDecisionChanges.Where(change => change.Id == changeId && change.FromWhy != null && readable.Contains(change.DecisionId))
+        string whyBefore = await db.RecordedDecisionChanges.Where(change => change.Id == changeId && change.FromWhy != null && readable.Contains(change.DecisionId))
                                 .Select(change => change.FromWhy).SingleOrDefaultAsync(cancellationToken)
                             ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
         return await richText.RenderAsync(whyBefore, cancellationToken);
@@ -255,9 +255,9 @@ internal sealed class RecordedDecisionService(
             .Take(RecordedDecisionHistory.PAGE_SIZE + 1)
             .ToListAsync(cancellationToken);
         long[] taskIds = page.SelectMany(change => change.LinkedTaskIds.Concat(change.UnlinkedTaskIds)).Distinct().ToArray();
-        LinkedTasks tasks = await linkedTasks.ReadAsync(scope, taskIds, cancellationToken);
+        LinkedTasks named = await linkedTasks.ReadAsync(scope, taskIds, cancellationToken);
         return new RecordedDecisionHistory(
-            page.Take(RecordedDecisionHistory.PAGE_SIZE).Select(change => RecordedDecisionChangeView.From(change, tasks.ViewOf)).ToList(),
+            page.Take(RecordedDecisionHistory.PAGE_SIZE).Select(change => RecordedDecisionChangeView.From(change, named.ViewOf)).ToList(),
             page.Count > RecordedDecisionHistory.PAGE_SIZE);
     }
 
