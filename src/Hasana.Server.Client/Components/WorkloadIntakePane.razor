@@ -1,12 +1,11 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Workload
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Rebalancing
 @inject IWorkloadMoveService Moves
 @inject IStringLocalizer<Strings> Localizer
 
-<SidePane Id="workload-intake-pane" Label="@Localizer["WorkloadIntakePane"]" CloseId="close-workload-intake" CloseText="@Localizer["Close"]" OnClose="OnClose">
+<SidePane Id="workload-intake-pane" IsSheet="true" Label="@Localizer["WorkloadIntakePane"]" CloseId="close-workload-intake" CloseText="@Localizer["Close"]" OnClose="OnClose">
     <Bar>
         <div class="min-w-0">
             <h2 class="font-semibold wrap-anywhere">@Localizer.WithUserText("IntakeOf", Group?.TeamName ?? string.Empty)</h2>
@@ -17,19 +16,8 @@
             <RefusalAlert Refusal="Refusal"/>
             @if (Group is { } group && Shown is { } task)
             {
-                <article id="@($"workload-intake-task-{task.TaskId}")" class="workload-week-task">
-                    <div class="min-w-0">
-                        <p class="font-medium wrap-anywhere"><UserText Text="@(task.Name ?? string.Empty)"/></p>
-                        <p class="text-muted text-xs">
-                            @if (task.ProjectName is { } project)
-                            {
-                                <UserText Text="@project"/>
-                                @WorkloadLane.SEPARATOR
-                            }
-                            <bdi>@task.DueDate.ToShortDate()</bdi>
-                        </p>
-                        <a class="link text-xs" href="@Home.PathOf(task.TaskId!.Value)">@Localizer["WorkloadOpenTask"]</a>
-                    </div>
+                <WorkloadTaskCard Id="@($"workload-intake-task-{task.TaskId}")" Task="task">
+                    <a class="link text-xs" href="@Home.PathOf(task.TaskId!.Value)">@Localizer["WorkloadOpenTask"]</a>
                     @if (group.Triage.CanClaim)
                     {
                         <ActionButton Id="@($"workload-claim-{task.TaskId}")" Class="btn-primary btn-sm self-start" Text="@Localizer["Claim"]" OnClick="() => OnClaim.InvokeAsync(task)"/>
@@ -43,7 +31,7 @@
                     {
                         <p id="workload-intake-triaged-by" class="text-muted text-xs">@Localizer.Name(Application.Refusals.Refusal.TriageNotAllowed)</p>
                     }
-                </article>
+                </WorkloadTaskCard>
             }
         </div>
     </ChildContent>
@@ -96,5 +84,5 @@
     private DateOnly WeekOf(WorkloadTask task) => Workload.WeekStarts.LastOrDefault(start => start <= task.DueDate, Workload.WeekStarts[0]);
 
     private Task AssignAsync(WorkloadTask task, WorkloadSeat seat) =>
-        OnMove.InvokeAsync(new WorkloadMove(new WorkloadMoveForm { TeamId = Workload.TeamId, TaskId = task.TaskId!.Value, Seat = seat }, task.Name!));
+        OnMove.InvokeAsync(WorkloadMove.Of(Workload, task).To(seat));
 }

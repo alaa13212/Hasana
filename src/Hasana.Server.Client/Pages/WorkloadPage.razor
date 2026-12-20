@@ -140,16 +140,20 @@ else
     private string AddressOf(WeeklyCapacityMeasure measure) =>
         Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.AddressName());
 
-    private void Pick(WorkloadWeekPick pick)
+    /// <summary>Shows the pane of <paramref name="pick" /> in place of any other, or closes it when null.</summary>
+    private void Pick(WorkloadWeekPick? pick)
     {
-        _intakePicked = null;
-        _picked = pick == _picked ? null : pick;
+        if (pick is not null)
+            _intakePicked = null;
+
+        _picked = pick;
     }
 
+    /// <summary>Shows the Intake pane of <paramref name="pick" /> in place of any other.</summary>
     private void PickIntake(WorkloadIntakePick pick)
     {
         _picked = null;
-        _intakePicked = pick == _intakePicked ? null : pick;
+        _intakePicked = pick;
     }
 
     private void ClosePane()

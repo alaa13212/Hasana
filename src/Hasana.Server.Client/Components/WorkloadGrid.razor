@@ -7,6 +7,7 @@
 @implements IAsyncDisposable
 @inject IBrowserStorage Storage
 @inject IBrowserDragging Dragging
+@inject IBrowserDocument Document
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="workload-scroll" dir="ltr">
@@ -44,7 +45,7 @@
                 </div>
                 <WorkloadLane @key="@($"intake-lane-{teamId}")" Id="@($"workload-intake-tasks-{teamId}")" Class="is-intake" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek"
                               Tasks="group.Intake" Slot="@IntakeSlotOf(teamId)" IsMovable="_ => canTriage"
-                              OnPicked="task => OnIntakePicked.InvokeAsync(new WorkloadIntakePick(teamId, task.TaskId!.Value))"/>
+                              OnTaskPicked="task => OnIntakePicked.InvokeAsync(new WorkloadIntakePick(teamId, task.TaskId!.Value))"/>
             }
             @foreach (WorkloadMember member in group.Members)
             {
@@ -72,7 +73,7 @@
                     <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start.ToIsoDate()}")"
                          class="@($"workload-cell {(pick == Picked ? "is-picked" : null)}")" data-drop-slot="@row" data-drop-week="@index">
                         <button type="button" class="workload-cell-open" aria-label="@Localizer["WorkloadOpenWeek", member.Person.Name, week.Start.ToShortDate()]"
-                                aria-pressed="@(pick == Picked ? "true" : "false")" @onclick="() => OnWeekPicked.InvokeAsync(pick)">
+                                aria-pressed="@(pick == Picked ? "true" : "false")" @onclick="() => PickAsync(pick, isClosedByRepeat: true)">
                             <WorkloadBar Week="week" Measure="Workload.Measure" Capacity="member.Capacity" Peak="_peak"/>
                         </button>
                     </div>
@@ -80,7 +81,8 @@
                 @if (isOpen)
                 {
                     <div @key="@($"gap-{row}")" class="workload-name workload-lane-gap"></div>
-                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks" Slot="@row"/>
+                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks" Slot="@row"
+                                  OnWeekPicked="week => PickFromBarAsync(new WorkloadWeekPick(seat, week))"/>
                 }
             }
         }
@@ -108,11 +110,11 @@
     [Parameter]
     public WorkloadWeekPick? Picked { get; set; }
 
-    /// <summary>Runs when a member's week is clicked, to open its pane.</summary>
+    /// <summary>Runs when a member's week is picked, with the week whose pane shows, or null when none does.</summary>
     [Parameter]
-    public EventCallback<WorkloadWeekPick> OnWeekPicked { get; set; }
+    public EventCallback<WorkloadWeekPick?> OnWeekPicked { get; set; }
 
-    /// <summary>Runs when a task on a group's Intake row is clicked, to open its pane.</summary>
+    /// <summary>Runs when a task on a group's Intake row is clicked, with the task and its team.</summary>
     [Parameter]
     public EventCallback<WorkloadIntakePick> OnIntakePicked { get; set; }
 
@@ -138,6 +140,19 @@
         await Storage.SetAsync(OPEN_ROWS_KEY, string.Join(ROW_SEPARATOR, _open));
     }
 
+    /// <summary>
+    ///     Picks the week a bar was clicked in on a narrow screen, where its pane rises as a sheet, keeping the pane open when that week's already is, since a
+    ///     second tap only cuts the bar's name again. A wider screen leaves the pane as it was: a bar click there only shows the bar's whole name.
+    /// </summary>
+    private async Task PickFromBarAsync(WorkloadWeekPick pick)
+    {
+        if (await Document.IsNarrowAsync())
+            await PickAsync(pick, isClosedByRepeat: false);
+    }
+
+    /// <summary>Shows the pane of <paramref name="pick" />, or closes it when it already shows and <paramref name="isClosedByRepeat" />, as a week cell's pressed button is.</summary>
+    private Task PickAsync(WorkloadWeekPick pick, bool isClosedByRepeat) => OnWeekPicked.InvokeAsync(pick == Picked && isClosedByRepeat ? null : pick);
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
@@ -146,32 +161,34 @@
 
     /// <summary>
     ///     Moves a dropped task bar to the row it landed on, by the days between the one it was held by and where that lands: the day it was dropped on in a
-    ///     lane, the same weekday of a week cell, or the same day on a name. A bar from an Intake row keeps its dates and is assigned to the member it lands on.
+    ///     lane, the same weekday of a week cell, or the same day on a name. A bar from an Intake row is assigned to the member it lands on, or only moves its
+    ///     dates when dropped on its own Intake row.
     /// </summary>
     private Task DropAsync(SlotDrop drop)
     {
-        if (!_seats.TryGetValue(drop.To, out WorkloadSeat? to))
+        if (TaskAt(drop.From, drop.ItemId) is not { } task)
             return Task.CompletedTask;
 
-        if (_intakes.TryGetValue(drop.From, out WorkloadGroup? intake))
-        {
-            if (intake.Intake.FirstOrDefault(bar => bar.TaskId == drop.ItemId) is not { } waiting)
-                return Task.CompletedTask;
-
-            return OnMove.InvokeAsync(new WorkloadMove(new WorkloadMoveForm { TeamId = Workload.TeamId, TaskId = drop.ItemId, Seat = to }, waiting.Name!));
-        }
-
-        if (!_seats.TryGetValue(drop.From, out WorkloadSeat? from) || Workload.MemberAt(from)?.Tasks.FirstOrDefault(bar => bar.TaskId == drop.ItemId) is not { } task)
+        WorkloadSeat? to = _seats.GetValueOrDefault(drop.To);
+        if (to is null && drop.To != drop.From)
             return Task.CompletedTask;
 
         int day = drop.Day ?? (drop.Week is { } week ? week * WorkingCalendar.DAYS_IN_WEEK + drop.HeldDay % WorkingCalendar.DAYS_IN_WEEK : drop.HeldDay);
         int days = day - drop.HeldDay;
-        bool isReassigned = to != from;
+        bool isReassigned = to is not null && to != _seats.GetValueOrDefault(drop.From);
         if (days == 0 && !isReassigned)
             return Task.CompletedTask;
 
-        WorkloadMoveForm form = new() { TeamId = Workload.TeamId, TaskId = drop.ItemId, Days = days, Seat = isReassigned ? to : null };
-        return OnMove.InvokeAsync(new WorkloadMove(form, task.Name!));
+        return OnMove.InvokeAsync(WorkloadMove.Of(Workload, task).To(isReassigned ? to : null).By(days));
+    }
+
+    /// <summary>The task with <paramref name="taskId" /> on the row named <paramref name="slot" />, a member's or an Intake's; null when it is not there.</summary>
+    private WorkloadTask? TaskAt(string slot, long taskId)
+    {
+        IReadOnlyList<WorkloadTask> tasks = _intakes.TryGetValue(slot, out WorkloadGroup? intake) ? intake.Intake
+            : _seats.TryGetValue(slot, out WorkloadSeat? seat) ? Workload.MemberAt(seat)?.Tasks ?? []
+            : [];
+        return tasks.FirstOrDefault(task => task.TaskId == taskId);
     }
 
     protected override void OnParametersSet()

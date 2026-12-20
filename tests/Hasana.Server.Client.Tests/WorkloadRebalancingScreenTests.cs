@@ -41,10 +41,12 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     ];
 
     private readonly StubBrowserDragging _dragging = new();
+    private readonly StubBrowserDocument _document = new();
 
     public WorkloadRebalancingScreenTests()
     {
         Services.AddSingleton<IBrowserDragging>(_dragging);
+        Services.AddSingleton<IBrowserDocument>(_document);
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
@@ -145,6 +147,53 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.Contains(byDragging, page.Find("#reassign-11-2-5").TextContent);
         Assert.Equal("1 / 6", page.Find("#reassign-11-2-5 .workload-seat-load").TextContent);
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Week of 13 Dec 2026")]
+    [InlineData("ar", "أسبوع 13\u200F\u200F/12\u200F\u200F/2026")]
+    public void Tapping_a_bar_on_a_phone_opens_the_pane_of_the_week_tapped_as_a_bottom_sheet_and_tapping_it_again_keeps_it_open(string code, string week)
+    {
+        UseLanguage(code);
+        _document.IsNarrow = true;
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        page.FindAll("#workload-tasks-1-4 .workload-task")[0].QuerySelectorAll(".workload-task-week")[1].Click();
+        page.WaitForElement("#week-earlier-11");
+        page.FindAll("#workload-tasks-1-4 .workload-task")[0].QuerySelectorAll(".workload-task-week")[1].Click();
+
+        Assert.Equal(week, page.Find("#workload-week-pane header p").TextContent.Trim());
+        AssertIsSheet(page);
+        Assert.Contains("is-picked", page.Find("#workload-cell-1-4-2026-12-13").ClassList);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Tapping_a_week_on_a_phone_opens_its_pane_as_a_bottom_sheet()
+    {
+        UseLanguage("en");
+        _document.IsNarrow = true;
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForElement("#week-earlier-11");
+
+        AssertIsSheet(page);
+    }
+
+    [Fact]
+    public void Clicking_a_bar_on_a_wide_screen_shows_its_whole_name_and_opens_no_pane()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        page.Find("#workload-tasks-1-4 .workload-task-week").Click();
+
+        Assert.Contains("is-shown", page.Find("#workload-tasks-1-4 .workload-task").ClassList);
+        Assert.Empty(page.FindAll("#workload-week-pane"));
+        Assert.Empty(page.FindAll(".workload-cell.is-picked"));
     }
 
     [Fact]
@@ -256,7 +305,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
             page.FindAll(".workload-name[id]").Select(name => name.Id));
         Assert.True(page.Find("#workload-intake-tasks-1 .workload-task").HasAttribute("data-slot-item"));
         Assert.Equal("intake-1", page.Find("#workload-intake-tasks-1").GetAttribute("data-drop-slot"));
-        Assert.Equal([(POSTER, 0, new WorkloadSeat(ART, MONA.Id)), (POSTER, 0, new WorkloadSeat(ART, LINA.Id))], SentMoves().Select(form => (form.TaskId, form.Days, form.Seat)));
+        Assert.Equal([(POSTER, 7, new WorkloadSeat(ART, MONA.Id)), (POSTER, 0, new WorkloadSeat(ART, LINA.Id))], SentMoves().Select(form => (form.TaskId, form.Days, form.Seat)));
         Assert.Equal(pane, page.Find("#workload-intake-pane header h2").TextContent.Trim());
         Assert.Empty(page.FindAll("#workload-claim-21"));
         AssertFitsAPhone(page);
@@ -282,15 +331,88 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Someone_who_neither_triages_nor_claims_sees_who_assigns_an_Intake_task()
+    public void Dropping_an_Intake_bar_on_another_day_of_its_own_row_moves_only_its_dates_and_on_a_member_of_another_group_assigns_them()
+    {
+        UseLanguage("en");
+        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload(new TriageRights(true, false)));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        Drop(page, new SlotDrop(POSTER, "intake-1", 2, "intake-1", 4, null));
+        Drop(page, new SlotDrop(POSTER, "intake-1", 2, "intake-1", 2, null));
+        Drop(page, new SlotDrop(POSTER, "intake-1", 2, "2-5", null, null));
+
+        Assert.Equal([(POSTER, 2, null), (POSTER, 0, new WorkloadSeat(CHARACTERS, SARA.Id))], SentMoves().Select(form => (form.TaskId, form.Days, form.Seat)));
+    }
+
+    [Theory]
+    [InlineData("en", "Poster now waits in the Intake of Characters, with Sara Al-Noor as Suggested assignee.")]
+    [InlineData("ar", "الآن في طلبات فريق")]
+    public void Dropping_an_Intake_bar_on_a_member_of_another_group_the_person_may_not_assign_hands_it_off_to_their_Intake(string code, string sent)
+    {
+        UseLanguage(code);
+        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload(new TriageRights(true, false)));
+        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(new DateChangeResult(), true));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        Drop(page, new SlotDrop(POSTER, "intake-1", 2, "2-5", null, null));
+
+        Assert.Contains(sent, page.Find("#workload-suggested").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Only the team’s lead and Dispatchers triage its Intake.")]
+    [InlineData("ar", "لا يعالج طلبات الفريق إلا قائده وموزّعو المهام فيه.")]
+    public void Someone_who_neither_triages_nor_claims_sees_who_assigns_an_Intake_task(string code, string text)
+    {
+        UseLanguage(code);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-intake-tasks-1 .workload-task").Click();
+
+        Assert.Equal(text, page.Find("#workload-intake-triaged-by").TextContent.Trim());
+        Assert.Empty(page.FindAll("#workload-claim-21"));
+        Assert.Empty(page.FindAll("#reassign-list-21"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Tapping_an_Intake_bar_on_a_phone_opens_its_pane_as_a_bottom_sheet_to_assign_from_and_tapping_it_again_keeps_it_open(string code)
+    {
+        UseLanguage(code);
+        _document.IsNarrow = true;
+        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload(new TriageRights(true, false)));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-intake-tasks-1 .workload-task").Click();
+        page.WaitForElement("#reassign-21-1-3");
+        page.Find("#workload-intake-tasks-1 .workload-task").Click();
+
+        IReadOnlyList<string> classes = page.Find("#workload-intake-pane").ClassList.ToList();
+        Assert.Contains("bottom-0", classes);
+        Assert.DoesNotContain("inset-0", classes);
+        Assert.NotNull(page.Find("#reassign-21-1-3"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Clicking_an_Intake_bar_on_a_wide_screen_shows_its_whole_name_and_opens_its_pane()
     {
         UseLanguage("en");
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
         page.Find("#workload-intake-tasks-1 .workload-task").Click();
 
-        Assert.Equal("Only the team’s lead and Dispatchers triage its Intake.", page.Find("#workload-intake-triaged-by").TextContent.Trim());
-        Assert.Empty(page.FindAll("#workload-claim-21"));
+        Assert.Contains("is-shown", page.Find("#workload-intake-tasks-1 .workload-task").ClassList);
+        Assert.NotNull(page.Find("#workload-intake-pane"));
+    }
+
+    /// <summary>Asserts the week pane rises from the bottom of a narrow screen, leaving the page above it in view, instead of covering the page.</summary>
+    private static void AssertIsSheet(IRenderedComponent<WorkloadPage> page)
+    {
+        IReadOnlyList<string> classes = page.Find("#workload-week-pane").ClassList.ToList();
+        Assert.Contains("bottom-0", classes);
+        Assert.DoesNotContain("inset-0", classes);
     }
 
     private static DateChangeResult Moved() =>

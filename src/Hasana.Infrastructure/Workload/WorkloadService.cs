@@ -89,7 +89,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
     ///     The <paramref name="counted" /> tasks, earliest first, each named after a readable project it is listed in (one in view first, then its Home) and
     ///     with its value of the window's number field.
     /// </summary>
-    private async Task<IReadOnlyList<ReadTask>> ReadTasksAsync(IQueryable<TaskItem> counted, TaskWindow window, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<AssignedTask>> ReadTasksAsync(IQueryable<TaskItem> counted, TaskWindow window, CancellationToken cancellationToken)
     {
         ReadScope scope = window.Scope;
         IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
@@ -125,13 +125,13 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                     : null,
             })
             .ToListAsync(cancellationToken);
-        return rows.Select(row => new ReadTask(row.AssigneeId, row.AssigneeTeamId, row.IsReadable
+        return rows.Select(row => new AssignedTask(row.AssigneeId, row.AssigneeTeamId, row.IsReadable
             ? new WorkloadTask(row.Id, row.Name, row.ProjectName, row.StartDate ?? row.DueDate, row.DueDate, row.IsInView ? WorkloadTaskKind.InView : WorkloadTaskKind.Other, row.Value)
             : new WorkloadTask(null, null, null, row.StartDate ?? row.DueDate, row.DueDate, WorkloadTaskKind.Private, row.Value))).ToList();
     }
 
-    /// <summary>A task read for a Workload, with the person and team it is assigned to.</summary>
-    private sealed record ReadTask(long? AssigneeId, long? AssigneeTeamId, WorkloadTask Task);
+    /// <summary>A Workload task with the person and team it is assigned to; no person while it waits in the team's Intake.</summary>
+    private sealed record AssignedTask(long? AssigneeId, long? AssigneeTeamId, WorkloadTask Task);
 
     /// <summary>Between which days tasks are read, which teams' projects are in view, what the reader may read, and what the tasks are measured in.</summary>
     private sealed record TaskWindow(long[] TeamIds, ReadScope Scope, DateOnly From, DateOnly To, WeeklyCapacityMeasure Measure);

@@ -248,7 +248,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Spring release", "Campaign", "Private task")]
     [InlineData("ar", "Spring release", "Campaign", "مهمة خاصة")]
-    public void Clicking_a_person_opens_their_row_with_task_bars_on_the_days_they_span_stacked_when_they_overlap(string code, string project, string other, string hidden)
+    public void Clicking_a_person_opens_their_row_with_task_bars_on_the_days_they_span_stacked_when_they_overlap_or_a_short_one_would_grow_into_the_next(string code, string project, string other, string hidden)
     {
         UseLanguage(code);
         IRenderedComponent<WorkloadPage> page = RenderPage();
@@ -262,8 +262,8 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         [
             "is-view --from: 1; --to: 4; --row: 1|Sketch the hero|Sketch the hero · " + project,
             "is-view --from: 2; --to: 10; --row: 2|Rig|Rig · " + project,
-            "is-other --from: 4; --to: 5; --row: 1|Brochure · Campaign|Brochure · " + other,
-            "is-private --from: 5; --to: 22; --row: 1|" + hidden + "|" + hidden,
+            "is-other --from: 4; --to: 5; --row: 3|Brochure · Campaign|Brochure · " + other,
+            "is-private --from: 5; --to: 22; --row: 4|" + hidden + "|" + hidden,
         ], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar =>
             $"{bar.ClassList[^1]} {bar.GetAttribute("style")}|{string.Join(' ', bar.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}|{bar.GetAttribute("title")}"));
         Assert.All(page.FindAll("#workload-tasks-1-4 .workload-task [dir]"), name => Assert.Equal("auto", name.GetAttribute("dir")));
@@ -278,7 +278,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
         page.Find("#workload-toggle-1-4").Click();
 
-        Assert.Equal(["6 2", "7 2", "13 2", "14 2", "20 2", "21 2"], page.FindAll("#workload-tasks-1-4 .workload-day-off").Select(day =>
+        Assert.Equal(["6 4", "7 4", "13 4", "14 4", "20 4", "21 4"], page.FindAll("#workload-tasks-1-4 .workload-day-off").Select(day =>
             string.Join(' ', day.GetAttribute("style")!.Split(';').Select(part => part.Split(':')[1].Trim()))));
     }
 

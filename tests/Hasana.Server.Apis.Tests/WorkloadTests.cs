@@ -57,6 +57,29 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     }
 
     [Fact]
+    public async Task An_Intake_task_the_reader_may_not_read_stays_off_the_row()
+    {
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long task = await Cast.Dina.QuickAddAsync(secret, "Hidden");
+        await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, Cast.Week.AddDays(2)), Ct);
+        await Cast.Dina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = Cast.ArtId }, Ct);
+
+        TeamWorkload byMona = await ReadAsync(Cast.Mona);
+        TeamWorkload byLead = await ReadAsync(Cast.Lead);
+
+        Assert.Empty(byMona.Groups[0].Intake);
+        Assert.Equal([task], byLead.Groups[0].Intake.Select(shown => shown.TaskId!.Value));
+    }
+
+    [Fact]
+    public async Task A_member_of_a_team_with_claiming_off_claims_nothing_from_its_Intake()
+    {
+        TeamWorkload byMona = await ReadAsync(Cast.Mona);
+
+        Assert.False(byMona.Groups[0].Triage.CanClaim);
+    }
+
+    [Fact]
     public async Task Each_group_says_whether_the_reader_triages_its_Intake_or_claims_from_it()
     {
         await Cast.Lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsClaimingAllowed = true }, Ct);
