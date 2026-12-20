@@ -636,6 +636,18 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.Equal("Keep the posters", (await Decisions(_omar).GetAsync(recorded, Ct)).Summary.What);
     }
 
+    [Fact]
+    public async Task An_archived_project_takes_new_decisions()
+    {
+        await _mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = _project, IsArchived = true }, Ct);
+
+        long recorded = await RecordAsync(_lina, Form("Keep the posters", form => form.TaskIds = [_task]));
+
+        Assert.True((await TabAsync(_lina)).CanRecord);
+        Assert.Equal("Keep the posters", (await Decisions(_omar).GetAsync(recorded, Ct)).Summary.What);
+        Assert.Contains((await TabAsync(_omar)).Items, entry => entry.Recorded?.Id == recorded);
+    }
+
     private IRecordedDecisionService Decisions(TestWorkspace.Member member) => _workspace.Server.Api<IRecordedDecisionService>(member.Browser);
 
     private Task<long> RecordAsync(TestWorkspace.Member by, RecordDecisionForm form) => Decisions(by).RecordAsync(form, Ct);
