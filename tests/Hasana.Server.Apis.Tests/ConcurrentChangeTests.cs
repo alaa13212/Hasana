@@ -54,8 +54,8 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
             await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = other }, Ct);
 
             Refusal?[] outcomes = await Task.WhenAll(
-                OutcomeAsync(_mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = _project }, Ct)),
-                OutcomeAsync(_omar.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = other }, Ct)));
+                TestWorkspace.OutcomeAsync(() => _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = _project }, Ct)),
+                TestWorkspace.OutcomeAsync(() => _omar.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task, ProjectId = other }, Ct)));
 
             Assert.Equal([null, Refusal.TaskNeedsAHome], outcomes.Order());
             TaskDetail detail = await _mona.Tasks.GetTaskAsync(task, Ct);
@@ -209,8 +209,8 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
             long task = await _mona.QuickAddAsync(_project, $"Task {race}");
 
             Refusal?[] outcomes = await Task.WhenAll(
-                OutcomeAsync(_mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Mona" }, Ct)),
-                OutcomeAsync(_omar.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Omar" }, Ct)));
+                TestWorkspace.OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Mona" }, Ct)),
+                TestWorkspace.OutcomeAsync(() => _omar.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Omar" }, Ct)));
 
             Assert.Equal([null, Refusal.DescriptionChanged], outcomes.Order());
         }
@@ -416,19 +416,6 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => comments.AddCommentAsync(new NewCommentForm { TaskId = hidden, Body = "Hi" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => comments.AddCommentAsync(new NewCommentForm { TaskId = hidden }, Ct));
-    }
-
-    private static async Task<Refusal?> OutcomeAsync(Task call)
-    {
-        try
-        {
-            await call;
-            return null;
-        }
-        catch (RefusedException refused)
-        {
-            return refused.Reason;
-        }
     }
 
     /// <summary>Waits until that many calls wait for a lock in this workspace's database.</summary>

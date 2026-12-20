@@ -50,10 +50,9 @@ else
                         </Control>
                     </OptionField>
                     <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Title"/>
-                    <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" @bind-Value="_form.CurrentProgress"/>
-                    <MentionPicker IdPrefix="current-mention" ProjectId="ProjectId" OnPicked="link => _form.CurrentProgress = _form.CurrentProgress.AppendWord(link)"/>
-                    <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" Preview="PreviewAsync" @bind-Value="_form.NextSteps"/>
-                    <MentionPicker IdPrefix="next-mention" ProjectId="ProjectId" OnPicked="link => _form.NextSteps = _form.NextSteps.AppendWord(link)"/>
+                    <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId"
+                                   @bind-Value="_form.CurrentProgress"/>
+                    <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.NextSteps"/>
                 </FormSection>
             </RefusalForm>
         }

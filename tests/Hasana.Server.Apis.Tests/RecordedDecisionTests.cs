@@ -1,11 +1,13 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
+using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
@@ -25,6 +27,8 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
     private TestWorkspace.Member _lina = null!;
     private TestWorkspace.Member _sara = null!;
     private TestWorkspace.Member _omar = null!;
+    private TestWorkspace.Member _guest = null!;
+    private TestWorkspace.Member _sami = null!;
     private long _art;
     private long _project;
     private long _private;
@@ -41,6 +45,8 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         _lina = await _workspace.AddPersonToAsync("Lina Farouk", (_art, TeamRole.Member));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (sales, TeamRole.Member));
         _omar = await _workspace.AddPersonAsync("Omar Salem");
+        _guest = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Guest));
+        _sami = await _workspace.AddPersonToAsync("Sami Nasser", (_art, TeamRole.Lead));
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _private = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
@@ -77,7 +83,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.Contains("<strong>Budget</strong>", read.WhyHtml);
         Assert.Equal(string.Empty, read.Why);
         Assert.Equal([(_task, "Sketch the hero")], read.Tasks.Select(task => (task.Id!.Value, task.Name!)));
-        Assert.Equal([(RecordedDecisionChangeKind.Recorded, "Mona Al-Saud")], read.History.Select(change => (change.Kind, change.Actor.Name)));
+        Assert.Equal([(RecordedDecisionChangeKind.Recorded, "Mona Al-Saud")], read.History.Items.Select(change => (change.Kind, change.Actor.Name)));
         Assert.True((await Decisions(_lina).GetAsync(recorded, Ct)).CanEdit);
 
         foreach (TestWorkspace.Member outsider in new[] { _omar, _sara })
@@ -137,15 +143,17 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         await TestWorkspace.AssertRefusedAsync(Refusal.RecordedDecisionChanged, () => Decisions(_mona).EditAsync(mine, Ct));
         RecordedDecisionView read = await Decisions(_mona).GetAsync(recorded, Ct);
         Assert.Equal(("Ship in June", "Sara Nasser"), (read.Summary.What, Assert.Single(read.Summary.Deciders).Name));
-        RecordedDecisionChangeView edited = read.History[0];
+        RecordedDecisionChangeView edited = read.History.Items[0];
         Assert.Equal((RecordedDecisionChangeKind.Edited, "Lina Farouk", "Ship in May", Today()), (edited.Kind, edited.Actor.Name, edited.FromWhat, edited.FromDecidedOn));
         Assert.Equal(["Lina Farouk"], edited.FromDeciders);
-        Assert.Contains("Budget.", edited.FromWhyHtml);
+        Assert.True(edited.HasWhyBefore);
+        Assert.Contains("Budget.", await Decisions(_omar).GetWhyBeforeAsync(edited.Id, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRecordedDecision, () => Decisions(_omar).GetWhyBeforeAsync(read.History.Items[1].Id, Ct));
 
         RecordedDecisionEditForm unchanged = RecordedDecisionEditForm.Of(read);
         unchanged.SeenChangeId = 0;
         await Decisions(_mona).EditAsync(unchanged, Ct);
-        Assert.Equal(2, (await Decisions(_mona).GetAsync(recorded, Ct)).History.Count);
+        Assert.Equal(2, (await Decisions(_mona).GetAsync(recorded, Ct)).History.Items.Count);
     }
 
     [Fact]
@@ -159,7 +167,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
             left.What = "Left";
             right.What = "Right";
 
-            Refusal?[] outcomes = await Task.WhenAll(OutcomeAsync(() => Decisions(_mona).EditAsync(left, Ct)), OutcomeAsync(() => Decisions(_lina).EditAsync(right, Ct)));
+            Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => Decisions(_mona).EditAsync(left, Ct)), TestWorkspace.OutcomeAsync(() => Decisions(_lina).EditAsync(right, Ct)));
 
             Assert.Equal([null, Refusal.RecordedDecisionChanged], outcomes.Order());
         }
@@ -204,7 +212,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.Equal(recorded, Assert.Single(tab.Items).Recorded!.Id);
         Assert.Empty(tab.Withdrawn);
         Assert.Equal([RecordedDecisionChangeKind.Reinstated, RecordedDecisionChangeKind.Withdrawn, RecordedDecisionChangeKind.Recorded],
-            (await Decisions(_mona).GetAsync(recorded, Ct)).History.Select(change => change.Kind));
+            (await Decisions(_mona).GetAsync(recorded, Ct)).History.Items.Select(change => change.Kind));
         IReadOnlyList<ProjectActivityView> activity = await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetActivityAsync(_project, Ct);
         Assert.Equal(
             [(ProjectActivityKind.DecisionReinstated, "Mona Al-Saud"), (ProjectActivityKind.DecisionWithdrawn, "Lina Farouk"), (ProjectActivityKind.DecisionRecorded, "Mona Al-Saud")],
@@ -290,7 +298,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
     [Fact]
     public async Task Those_mentioned_in_why_are_told_and_Followers_of_linked_tasks_are_not()
     {
-        await _workspace.Server.Api<Hasana.Application.Tasks.IFollowerService>(_lina.Browser).FollowTaskAsync(_task, Ct);
+        await _workspace.Server.Api<IFollowerService>(_lina.Browser).FollowTaskAsync(_task, Ct);
         long recorded = await RecordAsync(_mona, Form("Ship in May", form =>
         {
             form.Why = $"Ask [Omar](hasana:person/{_omar.Id}).";
@@ -329,7 +337,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         RecordedDecisionView read = await Decisions(_mona).GetAsync(recorded, Ct);
         Assert.Empty(read.Attachments);
         Assert.Equal([(RecordedDecisionChangeKind.AttachmentRemoved, "Minutes"), (RecordedDecisionChangeKind.AttachmentAdded, "Minutes")],
-            read.History.Take(2).Select(change => (change.Kind, change.AttachmentName!)));
+            read.History.Items.Take(2).Select(change => (change.Kind, change.AttachmentName!)));
         Assert.DoesNotContain(await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct), entry => entry.Kind != ProjectActivityKind.DecisionRecorded);
     }
 
@@ -347,6 +355,194 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         await Decisions(_mona).WithdrawAsync(recorded, Ct);
         await project.WaitAsync();
         await task.WaitAsync();
+    }
+
+    [Fact]
+    public async Task Who_may_not_change_the_project_and_a_Guest_are_refused_every_change()
+    {
+        long recorded = await RecordAsync(_mona, Form("Ship in May"));
+        await Decisions(_mona).WithdrawAsync(recorded, Ct);
+        RecordedDecisionEditForm edit = RecordedDecisionEditForm.Of(await Decisions(_mona).GetAsync(recorded, Ct));
+        edit.What = "Mine";
+
+        foreach (TestWorkspace.Member refused in new[] { _omar, _sara, _guest })
+        {
+            await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => RecordAsync(refused, Form("Mine")));
+            await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Decisions(refused).EditAsync(edit, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Decisions(refused).ReinstateAsync(recorded, Ct));
+        }
+
+        Assert.False((await Decisions(_guest).GetAsync(recorded, Ct)).CanEdit);
+        Assert.Equal("Ship in May", (await Decisions(_mona).GetAsync(recorded, Ct)).Summary.What);
+    }
+
+    [Fact]
+    public async Task A_record_names_at_most_the_most_deciders()
+    {
+        List<long> many = Enumerable.Range(1, RecordedDecisionContentBase.MAX_DECIDERS + 1).Select(id => (long)id).ToList();
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyRecordedDecisionLinks, () => RecordAsync(_mona, Form("Ship", form => form.DeciderIds = many)));
+    }
+
+    [Fact]
+    public async Task An_edit_counts_the_links_the_editor_may_not_read_toward_the_most_tasks()
+    {
+        List<long> open = [];
+        for (int index = 0; index < RecordedDecisionContentBase.MAX_TASKS; index++)
+            open.Add(await _mona.QuickAddAsync(_project, $"Poster {index}"));
+
+        long recorded = await RecordAsync(_lina, Form("Ship in May", form => form.TaskIds = [_pricing, .. open.Take(RecordedDecisionContentBase.MAX_TASKS - 1)]));
+        RecordedDecisionEditForm edit = RecordedDecisionEditForm.Of(await Decisions(_mona).GetAsync(recorded, Ct));
+        edit.TaskIds = open;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyRecordedDecisionLinks, () => Decisions(_mona).EditAsync(edit, Ct));
+    }
+
+    [Fact]
+    public async Task An_edit_keeps_the_tasks_it_linked_and_unlinked_and_names_those_the_reader_may_not_read_private()
+    {
+        long recorded = await RecordAsync(_lina, Form("Ship in May", form => form.TaskIds = [_task]));
+        RecordedDecisionEditForm edit = RecordedDecisionEditForm.Of(await Decisions(_lina).GetAsync(recorded, Ct));
+        edit.TaskIds = [_pricing];
+
+        await Decisions(_lina).EditAsync(edit, Ct);
+
+        RecordedDecisionChangeView seenByLina = (await Decisions(_lina).GetAsync(recorded, Ct)).History.Items[0];
+        Assert.Equal(RecordedDecisionChangeKind.Edited, seenByLina.Kind);
+        Assert.Equal(["Price list"], seenByLina.Linked!.Select(task => task.Name));
+        Assert.Equal(["Sketch the hero"], seenByLina.Unlinked!.Select(task => task.Name));
+        RecordedDecisionChangeView seenByMona = (await Decisions(_mona).GetAsync(recorded, Ct)).History.Items[0];
+        Assert.True(Assert.Single(seenByMona.Linked!).IsPrivate);
+        Assert.Equal(_task, Assert.Single(seenByMona.Unlinked!).Id);
+    }
+
+    [Fact]
+    public async Task An_edit_that_keeps_the_date_keeps_its_place_in_the_list()
+    {
+        long first = await RecordAsync(_mona, Form("Ship in May"));
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        long second = await RecordAsync(_mona, Form("Print posters"));
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        RecordedDecisionEditForm edit = RecordedDecisionEditForm.Of(await Decisions(_mona).GetAsync(first, Ct));
+        edit.What = "Ship in June";
+
+        await Decisions(_mona).EditAsync(edit, Ct);
+
+        Assert.Equal([second, first], (await TabAsync(_omar)).Items.Select(entry => entry.Recorded!.Id));
+    }
+
+    [Fact]
+    public async Task A_save_refused_over_a_newer_change_replaces_it_when_sent_again_with_the_change_it_now_saw()
+    {
+        long recorded = await RecordAsync(_mona, Form("Ship in May"));
+        RecordedDecisionEditForm mine = RecordedDecisionEditForm.Of(await Decisions(_mona).GetAsync(recorded, Ct));
+        RecordedDecisionEditForm hers = RecordedDecisionEditForm.Of(await Decisions(_lina).GetAsync(recorded, Ct));
+        hers.What = "Ship in June";
+        await Decisions(_lina).EditAsync(hers, Ct);
+        mine.What = "Ship in July";
+        await TestWorkspace.AssertRefusedAsync(Refusal.RecordedDecisionChanged, () => Decisions(_mona).EditAsync(mine, Ct));
+
+        mine.SeenChangeId = (await Decisions(_mona).GetAsync(recorded, Ct)).LatestChangeId;
+        await Decisions(_mona).EditAsync(mine, Ct);
+
+        RecordedDecisionView read = await Decisions(_omar).GetAsync(recorded, Ct);
+        Assert.Equal("Ship in July", read.Summary.What);
+        Assert.Equal([("Mona Al-Saud", "Ship in June"), ("Lina Farouk", "Ship in May")], read.History.Items.Take(2).Select(change => (change.Actor.Name, change.FromWhat)));
+    }
+
+    [Fact]
+    public async Task An_edit_racing_a_withdraw_is_refused_or_kept_and_the_withdraw_always_holds()
+    {
+        for (int round = 0; round < 5; round++)
+        {
+            long recorded = await RecordAsync(_mona, Form($"Round {round}"));
+            RecordedDecisionEditForm edit = RecordedDecisionEditForm.Of(await Decisions(_mona).GetAsync(recorded, Ct));
+            edit.What = "Edited";
+
+            Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => Decisions(_mona).EditAsync(edit, Ct)), TestWorkspace.OutcomeAsync(() => Decisions(_lina).WithdrawAsync(recorded, Ct)));
+
+            Assert.Null(outcomes[1]);
+            Assert.Contains(outcomes[0], new Refusal?[] { null, Refusal.RecordedDecisionChanged });
+            RecordedDecisionView read = await Decisions(_mona).GetAsync(recorded, Ct);
+            Assert.True(read.Summary.IsWithdrawn);
+            Assert.Single(read.History.Items, change => change.Kind == RecordedDecisionChangeKind.Withdrawn);
+            Assert.Equal(outcomes[0] is null ? "Edited" : $"Round {round}", read.Summary.What);
+        }
+    }
+
+    [Fact]
+    public async Task The_history_comes_a_page_at_a_time_newest_first()
+    {
+        long recorded = await RecordAsync(_mona, Form("Ship in May"));
+        for (int round = 0; round < RecordedDecisionHistory.PAGE_SIZE / 2; round++)
+        {
+            await Decisions(_mona).WithdrawAsync(recorded, Ct);
+            await Decisions(_mona).ReinstateAsync(recorded, Ct);
+        }
+
+        RecordedDecisionHistory newest = (await Decisions(_omar).GetAsync(recorded, Ct)).History;
+        RecordedDecisionHistory earlier = await Decisions(_omar).GetHistoryAsync(new RecordedDecisionHistoryQuery { RecordedDecisionId = recorded, BeforeChangeId = newest.Items[^1].Id }, Ct);
+
+        Assert.Equal((RecordedDecisionHistory.PAGE_SIZE, true, RecordedDecisionChangeKind.Reinstated), (newest.Items.Count, newest.HasMore, newest.Items[0].Kind));
+        Assert.Equal((RecordedDecisionChangeKind.Recorded, false), (Assert.Single(earlier.Items).Kind, earlier.HasMore));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRecordedDecision, () => Decisions(_sara).GetHistoryAsync(new RecordedDecisionHistoryQuery { RecordedDecisionId = 999_999 }, Ct));
+    }
+
+    [Fact]
+    public async Task The_tab_names_the_first_linked_task_and_counts_them_and_counts_and_pages_the_withdrawn()
+    {
+        long open = await _mona.QuickAddAsync(_project, "Print posters");
+        long linked = await RecordAsync(_lina, Form("Ship in May", form => form.TaskIds = [_pricing, open, _task]));
+        long hidden = await RecordAsync(_lina, Form("Price it", form => form.TaskIds = [_pricing]));
+        for (int index = 0; index < ProjectDecisionsQuery.PAGE_SIZE + 1; index++)
+            await Decisions(_mona).WithdrawAsync(await RecordAsync(_mona, Form($"Dropped {index}")), Ct);
+
+        ProjectDecisions tab = await TabAsync(_omar);
+
+        RecordedDecisionSummary shown = tab.Items.Single(entry => entry.Recorded?.Id == linked).Recorded!;
+        Assert.Equal((_task, 3), (shown.FirstTask!.Id!.Value, shown.TaskCount));
+        RecordedDecisionSummary privateOnly = tab.Items.Single(entry => entry.Recorded?.Id == hidden).Recorded!;
+        Assert.Equal((true, 1), (privateOnly.FirstTask!.IsPrivate, privateOnly.TaskCount));
+        Assert.Equal((ProjectDecisionsQuery.PAGE_SIZE, ProjectDecisionsQuery.PAGE_SIZE + 1, true), (tab.Withdrawn.Count, tab.WithdrawnCount, tab.HasMoreWithdrawn));
+        ProjectDecisions more = await TabAsync(_omar, new ProjectDecisionsQuery { WithdrawnPages = 2 });
+        Assert.Equal((ProjectDecisionsQuery.PAGE_SIZE + 1, false), (more.Withdrawn.Count, more.HasMoreWithdrawn));
+        Assert.Equal(1, (await TabAsync(_omar, new ProjectDecisionsQuery { Text = "dropped 50" })).WithdrawnCount);
+    }
+
+    [Fact]
+    public async Task A_mention_of_a_team_tells_its_lead_and_a_mention_of_who_may_not_read_a_Private_project_tells_no_one()
+    {
+        await RecordAsync(_mona, Form("Ship in May", form => form.Why = $"Ask [Art](hasana:team/{_art})."));
+
+        InboxItemView told = Assert.Single(await ToldAsync(_sami));
+        Assert.Equal((NoticeKind.MentionedYourTeamInRecordedDecision, _project), (told.Kind, told.ProjectId));
+
+        await RecordAsync(_mona, Form("Keep it quiet", form =>
+        {
+            form.ProjectId = _private;
+            form.Why = $"Ask [Omar](hasana:person/{_omar.Id}).";
+        }));
+
+        Assert.Empty(await ToldAsync(_omar));
+    }
+
+    [Fact]
+    public async Task An_attachment_taken_off_a_decision_is_listed_as_deleted_from_it_and_restored_onto_it()
+    {
+        long recorded = await RecordAsync(_mona, Form("Ship in May"));
+        IAttachmentService attachments = _workspace.Server.Api<IAttachmentService>(_mona.Browser);
+        long minutes = await attachments.AddLinkAsync(new NewLinkForm { Place = new AttachmentPlace { ProjectId = _project, RecordedDecisionId = recorded }, Url = "https://example.com/minutes", Name = "Minutes" }, Ct);
+        await attachments.RemoveAsync(minutes, Ct);
+        IDeletionService deletion = _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser);
+
+        DeletedItem deleted = Assert.Single(await deletion.GetDeletedAsync(Ct), item => item.Kind == DeletedKind.Attachment && item.Id == minutes);
+        Assert.Equal("Ship in May", deleted.WithinName);
+        await deletion.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = minutes }, Ct);
+
+        RecordedDecisionView read = await Decisions(_mona).GetAsync(recorded, Ct);
+        Assert.Equal(["Minutes"], read.Attachments.Select(file => file.Name));
+        Assert.Equal((RecordedDecisionChangeKind.AttachmentRestored, "Minutes"), (read.History.Items[0].Kind, read.History.Items[0].AttachmentName));
+        Assert.Empty((await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).KeyResources);
     }
 
     private IRecordedDecisionService Decisions(TestWorkspace.Member member) => _workspace.Server.Api<IRecordedDecisionService>(member.Browser);
@@ -400,18 +596,5 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
             Outcome = DecisionOutcome.OptionPicked,
             OptionId = request.Rounds[^1].Options[0].Id,
         }, Ct);
-    }
-
-    private static async Task<Refusal?> OutcomeAsync(Func<Task> change)
-    {
-        try
-        {
-            await change();
-            return null;
-        }
-        catch (RefusedException refused)
-        {
-            return refused.Reason;
-        }
     }
 }

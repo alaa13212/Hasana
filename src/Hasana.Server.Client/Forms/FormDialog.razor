@@ -4,7 +4,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
-        aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(IsIconOnly || ButtonContent is not null ? Title : null)">
+        aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(IsIconOnly || ButtonContent is not null ? Title : null)" @onclick="OnOpening">
     @if (ButtonContent is not null)
     {
         @ButtonContent
@@ -71,6 +71,10 @@
     /// <summary>Runs once the server accepted the answers and the dialog closed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    /// <summary>Runs as its button opens the dialog, such as to read what the form offers.</summary>
+    [Parameter]
+    public EventCallback OnOpening { get; set; }
 
     /// <summary>Runs whenever the dialog closes, whether or not its answers were sent.</summary>
     [Parameter]

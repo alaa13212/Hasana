@@ -8,18 +8,17 @@
 @inject IProjectService Projects
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="flex flex-col gap-2">
-    <RefusalAlert Refusal="_refusal" IsSmall="true"/>
-    @if (_isOpen)
-    {
+@if (IsOpen)
+{
+    <div id="@IdPrefix" class="flex flex-col gap-2">
+        <RefusalAlert Refusal="_refusal" IsSmall="true"/>
         <div class="flex flex-wrap items-end gap-2">
             <OptionPicker TValue="MentionKind" Id="@($"{IdPrefix}-kind")" Label="@Localizer["MentionKind"]" Items="KINDS" ItemText="Localizer.Name" Value="_kind" ValueChanged="PickKind" Class="select-sm w-auto"/>
             <OptionPicker TValue="MentionTarget" Id="@($"{IdPrefix}-target")" Label="@Localizer["MentionTarget"]" Items="Targets" ItemText="@(target => target.Name)" Value="_target" ValueChanged="PickTarget" Class="select-sm w-auto"/>
             <ActionButton Id="@($"{IdPrefix}-insert")" Class="btn-sm btn-primary" Text="@Localizer["InsertMention"]" IsDisabled="_target is null" OnClick="InsertAsync"/>
         </div>
-    }
-    <ActionButton Id="@($"{IdPrefix}-open")" Class="btn-ghost btn-sm self-start" Text="@Localizer["Mention"]" OnClick="ToggleAsync"/>
-</div>
+    </div>
+}
 
 @code {
     private static readonly IReadOnlyList<MentionKind> KINDS = [MentionKind.Person, MentionKind.Team, MentionKind.Project, MentionKind.Task];
@@ -27,12 +26,16 @@
     private readonly List<MentionTarget> _all = new();
     private MentionKind _kind = MentionKind.Person;
     private MentionTarget? _target;
-    private bool _isOpen;
+    private bool _isLoaded;
     private Refusal? _refusal;
 
     /// <summary>What the ids of the picker's controls start with, which sets two pickers on one screen apart.</summary>
-    [Parameter]
-    public string IdPrefix { get; set; } = "mention";
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>Whether the picker shows; it reads what can be mentioned the first time it does.</summary>
+    [Parameter, EditorRequired]
+    public bool IsOpen { get; set; }
 
     /// <summary>The id of the project whose tasks can be mentioned: one the person may read; null to offer no tasks.</summary>
     [Parameter, EditorRequired]
@@ -44,12 +47,13 @@
 
     private IReadOnlyList<MentionTarget> Targets => _all.Where(target => target.Kind == _kind).ToList();
 
-    private async Task ToggleAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        _isOpen = !_isOpen;
-        if (_isOpen && _all.Count == 0)
-            await LoadAsync();
+        if (!IsOpen || _isLoaded)
+            return;
 
+        _isLoaded = true;
+        await LoadAsync();
         _target = Targets.FirstOrDefault();
     }
 

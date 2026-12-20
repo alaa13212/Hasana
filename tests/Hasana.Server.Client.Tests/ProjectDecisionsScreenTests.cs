@@ -141,7 +141,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         UseLanguage(code);
         ProjectDecision declined = DECLINED with { Result = DECLINED.Result with { Names = new DecisionNames { Declined = word } } };
         AnswerDecisions(Listed([declined]));
-        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [new ProjectDecisionEntry(declined)] });
+        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [ProjectDecisionEntry.From(declined)] });
 
         Assert.Contains(word, Show().Find("#project-decision-2").TextContent);
         Assert.Contains(word, Show(ProjectLink.OVERVIEW_VIEW).Find("#latest-decisions").TextContent);
@@ -176,7 +176,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     public void The_Overview_shows_the_latest_Decisions_linking_to_the_tab(string code, string heading, string all, string picked, string none)
     {
         UseLanguage(code);
-        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [new ProjectDecisionEntry(PICKED)] });
+        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [ProjectDecisionEntry.From(PICKED)] });
         IRenderedComponent<ProjectPage> page = Show(ProjectLink.OVERVIEW_VIEW);
 
         Assert.Equal(heading, page.Find("#project-decisions-card h2").TextContent.Trim());
@@ -190,7 +190,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     }
 
     private static ProjectDecisions Listed(IReadOnlyList<ProjectDecision> asked, bool hasMore = false) =>
-        new(asked.Select(decision => new ProjectDecisionEntry(decision)).ToList(), [], asked.Select(decision => decision.Decider).Distinct().ToList(), hasMore, CanRecord: false);
+        new(asked.Select(ProjectDecisionEntry.From).ToList(), [], asked.Select(decision => decision.Decider).Distinct().ToList(), hasMore, 0, false, CanRecord: false);
 
     private IReadOnlyList<ProjectDecisionsQuery> Sent() =>
         Server.Sent<IProjectDecisionsService, ProjectDecisionsQuery>(service => service.GetAsync(default!, default));

@@ -10,8 +10,17 @@ namespace Hasana.Application.Decisions;
 [RemoteService]
 public interface IRecordedDecisionService
 {
-    /// <summary>One Recorded decision in full; refuses with <see cref="Refusal.UnknownRecordedDecision" />.</summary>
+    /// <summary>One Recorded decision in full, with the newest page of its history; refuses with <see cref="Refusal.UnknownRecordedDecision" />.</summary>
     Task<RecordedDecisionView> GetAsync(long recordedDecisionId, CancellationToken cancellationToken);
+
+    /// <summary>A page of a Recorded decision's history; refuses with <see cref="Refusal.UnknownRecordedDecision" />.</summary>
+    Task<RecordedDecisionHistory> GetHistoryAsync(RecordedDecisionHistoryQuery query, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The why an edit in a Recorded decision's history changed, as HTML with mentions named for the reader; refuses with
+    ///     <see cref="Refusal.UnknownRecordedDecision" />.
+    /// </summary>
+    Task<string> GetWhyBeforeAsync(long changeId, CancellationToken cancellationToken);
 
     /// <summary>The Recorded decisions that link a task, on the projects the caller may read, newest first; refuses with <see cref="Refusal.UnknownTask" />.</summary>
     Task<IReadOnlyList<RecordedDecisionSummary>> GetForTaskAsync(long taskId, CancellationToken cancellationToken);

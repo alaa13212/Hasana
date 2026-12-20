@@ -29,7 +29,7 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
                 attachment.Id,
                 attachment.Name,
                 attachment.TaskId,
-                Within = attachment.Task != null ? attachment.Task.Name : attachment.Project!.Name,
+                Within = attachment.Task != null ? attachment.Task.Name : attachment.RecordedDecision != null ? attachment.RecordedDecision.What : attachment.Project!.Name,
                 ProjectId = attachment.Task != null ? attachment.Task.ProjectId : attachment.ProjectId!.Value,
                 CommentBody = attachment.Comment != null && attachment.Comment.DeletedAt != null
                     ? attachment.Comment.Body
@@ -67,7 +67,7 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             if (attachment.CommentId is null)
                 activity.Record(task, new ActivityChange(attachment.IsOnRound ? ActivityKind.ReviewAttachmentRestored : ActivityKind.AttachmentRestored, To: attachment.Name));
         };
-        await changes.ChangeHoldersAsync([holder], holder.ProjectId is null ? restoreToTask : () => RestoreKeyResourceAsync(id, cancellationToken), cancellationToken);
+        await changes.ChangeHoldersAsync([holder], holder.ProjectId is null ? restoreToTask : () => RestoreProjectAttachmentAsync(id, cancellationToken), cancellationToken);
     }
 
     public async Task<bool> PurgeAsync(PurgeTarget target, CancellationToken cancellationToken)
@@ -98,7 +98,7 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
         await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.DeletedAt <= cutOff).Select(attachment => attachment.Id).ToListAsync(cancellationToken);
 
     /// <summary>Restores a Key resource to its project, or an attachment to its Recorded decision; the project's row is held.</summary>
-    private async Task RestoreKeyResourceAsync(long id, CancellationToken cancellationToken)
+    private async Task RestoreProjectAttachmentAsync(long id, CancellationToken cancellationToken)
     {
         Attachment attachment = await db.Attachments.IgnoreQueryFilters().SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
                                 ?? throw new RefusedException(Refusal.UnknownDeletedItem);

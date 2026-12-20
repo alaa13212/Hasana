@@ -14,6 +14,9 @@ public sealed class RecordedDecisionChange : IWorkRecord
     /// <summary>The room for the names in <see cref="FromDeciders" />.</summary>
     public const int MAX_NAMES_LENGTH = 10_000;
 
+    /// <summary>What parts the names in <see cref="FromDeciders" />.</summary>
+    public const string NAME_SEPARATOR = "\n";
+
     public long Id { get; set; }
 
     public long DecisionId { get; set; }
@@ -38,6 +41,12 @@ public sealed class RecordedDecisionChange : IWorkRecord
 
     /// <summary>The names of who decided before an <see cref="RecordedDecisionChangeKind.Edited" /> entry, one a line; null otherwise.</summary>
     [StringLength(MAX_NAMES_LENGTH)] public string? FromDeciders { get; set; }
+
+    /// <summary>The ids of the tasks an <see cref="RecordedDecisionChangeKind.Edited" /> entry linked; empty otherwise.</summary>
+    public long[] LinkedTaskIds { get; set; } = [];
+
+    /// <summary>The ids of the tasks an <see cref="RecordedDecisionChangeKind.Edited" /> entry stopped linking; empty otherwise.</summary>
+    public long[] UnlinkedTaskIds { get; set; } = [];
 
     /// <summary>The name of the attachment an attachment entry adds or takes off; null otherwise.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? AttachmentName { get; set; }

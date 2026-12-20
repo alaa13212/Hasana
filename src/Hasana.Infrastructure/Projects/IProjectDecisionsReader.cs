@@ -13,4 +13,7 @@ internal interface IProjectDecisionsReader
 
     /// <summary>The <paramref name="count" /> last withdrawn Recorded decisions that pass the filters of <paramref name="query" />.</summary>
     Task<IReadOnlyList<RecordedDecisionSummary>> ReadWithdrawnAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken);
+
+    /// <summary>How many withdrawn Recorded decisions pass the filters of <paramref name="query" />.</summary>
+    Task<int> CountWithdrawnAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken);
 }

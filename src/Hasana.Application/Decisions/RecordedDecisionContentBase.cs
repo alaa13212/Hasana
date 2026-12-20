@@ -10,7 +10,7 @@ public abstract class RecordedDecisionContentBase
     /// <summary>The most people one Recorded decision names as who decided.</summary>
     public const int MAX_DECIDERS = 50;
 
-    /// <summary>The most tasks one Recorded decision links.</summary>
+    /// <summary>The most tasks one Recorded decision links, counting those an editor may not read and so keeps.</summary>
     public const int MAX_TASKS = 100;
 
     /// <summary>What was decided, in one line.</summary>

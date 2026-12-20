@@ -66,6 +66,8 @@ internal partial class AddRecordedDecisions : Migration
                 from_why = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: true),
                 from_decided_on = table.Column<DateOnly>(type: "date", nullable: true),
                 from_deciders = table.Column<string>(type: "character varying(10000)", maxLength: 10000, nullable: true),
+                linked_task_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
+                unlinked_task_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
                 attachment_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true)
             },
             constraints: table =>

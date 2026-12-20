@@ -27,8 +27,9 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .OrderByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
             .Take(count)
             .ToListAsync(cancellationToken);
-        return asked.Select(round => (At: round.DecidedAt!.Value, Entry: new ProjectDecisionEntry(ProjectDecision.From(round))))
-            .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: new ProjectDecisionEntry(Recorded: RecordedDecisionSummary.From(decision)))))
+        Func<long, RecordedDecisionTaskView> taskOf = await TasksOfAsync(scope, recorded, cancellationToken);
+        return asked.Select(round => (At: round.DecidedAt!.Value, Entry: ProjectDecisionEntry.From(ProjectDecision.From(round))))
+            .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: ProjectDecisionEntry.From(RecordedDecisionSummary.From(decision, taskOf)))))
             .OrderByDescending(item => item.At)
             .Take(count)
             .Select(item => item.Entry)
@@ -42,7 +43,23 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .OrderByDescending(decision => decision.WithdrawnAt).ThenByDescending(decision => decision.Id)
             .Take(count)
             .ToListAsync(cancellationToken);
-        return withdrawn.Select(RecordedDecisionSummary.From).ToList();
+        Func<long, RecordedDecisionTaskView> taskOf = await TasksOfAsync(scope, withdrawn, cancellationToken);
+        return withdrawn.Select(decision => RecordedDecisionSummary.From(decision, taskOf)).ToList();
+    }
+
+    public async Task<int> CountWithdrawnAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await Recorded(scope, query).CountAsync(decision => decision.WithdrawnAt != null, cancellationToken);
+    }
+
+    /// <summary>Names each task <paramref name="decisions" /> link as the reader sees it: by name when they may read it, else as private.</summary>
+    private async Task<Func<long, RecordedDecisionTaskView>> TasksOfAsync(ReadScope scope, IReadOnlyList<RecordedDecision> decisions, CancellationToken cancellationToken)
+    {
+        long[] linkedIds = decisions.SelectMany(decision => decision.Tasks).Select(link => link.TaskId).Distinct().ToArray();
+        Dictionary<long, RecordedDecisionTaskView> readable = await db.Tasks.AsNoTracking().Where(scope.Tasks).Where(task => linkedIds.Contains(task.Id))
+            .ToDictionaryAsync(task => task.Id, RecordedDecisionTaskView.From, cancellationToken);
+        return taskId => readable.GetValueOrDefault(taskId) ?? RecordedDecisionTaskView.Private;
     }
 
     /// <summary>The deciding rounds of the project on readable tasks that pass the filters of <paramref name="query" />.</summary>
@@ -65,12 +82,14 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         return rounds.Where(round => sourceIds.Contains(round.Request.TaskId));
     }
 
-    /// <summary>The Recorded decisions of the project that pass the filters of <paramref name="query" />, read with their deciders and who withdrew them.</summary>
+    /// <summary>The Recorded decisions of the project that pass the filters of <paramref name="query" />, read with their deciders, who withdrew them and their links.</summary>
     private IQueryable<RecordedDecision> Recorded(ReadScope scope, ProjectDecisionsQuery query)
     {
         IQueryable<RecordedDecision> recorded = db.RecordedDecisions.AsNoTracking()
             .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
             .Include(decision => decision.WithdrawnBy)
+            .Include(decision => decision.Tasks)
+            .AsSplitQuery()
             .Where(decision => decision.ProjectId == query.ProjectId);
         if (query.DeciderId is { } deciderId)
             recorded = recorded.Where(decision => decision.Deciders.Any(decider => decider.PersonId == deciderId));

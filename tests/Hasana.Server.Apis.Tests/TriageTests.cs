@@ -293,7 +293,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
             long task = await _mona.QuickAddAsync(_project, $"Frame {round}");
             await _mona.AssignTeamAsync(task, _engineering);
 
-            Refusal?[] outcomes = await Task.WhenAll(OutcomeAsync(Intake(_omar).ClaimAsync(task, Ct)), OutcomeAsync(Intake(sara).ClaimAsync(task, Ct)));
+            Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => Intake(_omar).ClaimAsync(task, Ct)), TestWorkspace.OutcomeAsync(() => Intake(sara).ClaimAsync(task, Ct)));
 
             Assert.Equal([null, Refusal.NotInIntake], outcomes.Order());
             Assert.Single(await ActivityAsync(_mona, task), entry => entry.Kind == ActivityKind.Assigned);
@@ -308,7 +308,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
             long task = await _mona.QuickAddAsync(_project, $"Frame {round}");
             await _mona.AssignTeamAsync(task, _engineering);
 
-            Refusal?[] outcomes = await Task.WhenAll(OutcomeAsync(DeclineAsync(_lina, (task, "No"))), OutcomeAsync(ForwardAsync(_lina, (task, _design))));
+            Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => DeclineAsync(_lina, (task, "No"))), TestWorkspace.OutcomeAsync(() => ForwardAsync(_lina, (task, _design))));
 
             Assert.Single(outcomes, outcome => outcome is null);
         }
@@ -334,19 +334,6 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
 
             bool isRejected = (await _mona.Tasks.GetTaskAsync(task, Ct)).Status == WorkStatus.Rejected;
             Assert.Equal(!isRejected, (await WaitingAsync(_engineering)).Contains(task));
-        }
-    }
-
-    private static async Task<Refusal?> OutcomeAsync(Task call)
-    {
-        try
-        {
-            await call;
-            return null;
-        }
-        catch (RefusedException refused)
-        {
-            return refused.Reason;
         }
     }
 

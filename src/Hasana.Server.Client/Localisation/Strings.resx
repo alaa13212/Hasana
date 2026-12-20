@@ -5397,6 +5397,24 @@
   <data name="RecordedDecisionsWithdrawn" xml:space="preserve">
     <value>Withdrawn ({0})</value>
   </data>
+  <data name="RecordedDecisionLinkedInEdit" xml:space="preserve">
+    <value>Linked:</value>
+  </data>
+  <data name="RecordedDecisionUnlinkedInEdit" xml:space="preserve">
+    <value>Unlinked:</value>
+  </data>
+  <data name="RecordedDecisionShowWhyBefore" xml:space="preserve">
+    <value>Show the reason before</value>
+  </data>
+  <data name="RecordedDecisionEarlierChanges" xml:space="preserve">
+    <value>Show earlier changes</value>
+  </data>
+  <data name="RecordedDecisionMoreTasks" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="DecisionsShowMoreWithdrawn" xml:space="preserve">
+    <value>Show more withdrawn</value>
+  </data>
   <data name="NoRecordedDecisions" xml:space="preserve">
     <value>No recorded decisions link this task.</value>
   </data>

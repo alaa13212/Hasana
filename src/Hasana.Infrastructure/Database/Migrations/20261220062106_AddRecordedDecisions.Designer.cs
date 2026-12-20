@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261220052122_AddRecordedDecisions")]
+[Migration("20261220062106_AddRecordedDecisions")]
 partial class AddRecordedDecisions
 {
     /// <inheritdoc />
@@ -2204,6 +2204,16 @@ partial class AddRecordedDecisions
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("kind");
+
+                b.PrimitiveCollection<long[]>("LinkedTaskIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("linked_task_ids");
+
+                b.PrimitiveCollection<long[]>("UnlinkedTaskIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("unlinked_task_ids");
 
                 b.HasKey("Id")
                     .HasName("pk_recorded_decision_changes");

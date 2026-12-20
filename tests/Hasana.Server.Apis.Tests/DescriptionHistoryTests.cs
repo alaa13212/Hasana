@@ -451,8 +451,8 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
         string previous = "Start";
 
         Refusal?[] outcomes = await Task.WhenAll(
-            OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "Left", PreviousDescription = previous }, Ct)),
-            OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "Right", PreviousDescription = previous }, Ct)));
+            TestWorkspace.OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "Left", PreviousDescription = previous }, Ct)),
+            TestWorkspace.OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "Right", PreviousDescription = previous }, Ct)));
 
         Assert.Equal([null, Refusal.DescriptionChanged], outcomes.Order());
         ActivityView entry = Assert.Single(await DescriptionEntriesAsync());
@@ -471,19 +471,6 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
 
     private static IReadOnlyList<(DiffKind Kind, string Text)> PartsOf(DescriptionDiff diff) =>
         diff.Lines.SelectMany(line => line.Parts).Select(part => (part.Kind, part.Text)).ToList();
-
-    private static async Task<Refusal?> OutcomeAsync(Func<Task> call)
-    {
-        try
-        {
-            await call();
-            return null;
-        }
-        catch (RefusedException refused)
-        {
-            return refused.Reason;
-        }
-    }
 
     private ITaskActivityService Activity(TestWorkspace.Member member) => _workspace.Server.Api<ITaskActivityService>(member.Browser);
 

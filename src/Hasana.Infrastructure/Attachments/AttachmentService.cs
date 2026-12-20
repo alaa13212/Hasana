@@ -110,7 +110,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             if (attachment is { IsDraft: true, StorageKey: { } key })
                 await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
         };
-        await changes.ChangeAsCallerAsync(holder, holder.ProjectId is null ? removeFromTask : () => RemoveKeyResourceAsync(attachmentId, cancellationToken), cancellationToken);
+        await changes.ChangeAsCallerAsync(holder, holder.ProjectId is null ? removeFromTask : () => RemoveProjectAttachmentAsync(attachmentId, cancellationToken), cancellationToken);
     }
 
     /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>
@@ -127,7 +127,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     }
 
     /// <summary>Takes a Key resource off its project, or an attachment off its Recorded decision; the project's row is held.</summary>
-    private async Task RemoveKeyResourceAsync(long attachmentId, CancellationToken cancellationToken)
+    private async Task RemoveProjectAttachmentAsync(long attachmentId, CancellationToken cancellationToken)
     {
         Attachment attachment = await db.Attachments.SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                 ?? throw new RefusedException(Refusal.UnknownAttachment);

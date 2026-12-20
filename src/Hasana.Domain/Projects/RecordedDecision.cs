@@ -51,11 +51,14 @@ public sealed class RecordedDecision : IWorkRecord, ISearchable
 
     public bool IsWithdrawn => WithdrawnAt is not null;
 
-    /// <summary>Sets the date decided and, from it, <see cref="ListedAt" />: now for a decision taken today in <paramref name="calendar" />, else the end of its day.</summary>
+    /// <summary>
+    ///     Sets the date decided and, from it, <see cref="ListedAt" />: now for a decision taken today in <paramref name="calendar" />, else the
+    ///     last moment of its day there.
+    /// </summary>
     public void DecideOn(DateOnly decidedOn, WorkingCalendar calendar)
     {
         DecidedOn = decidedOn;
-        ListedAt = decidedOn == calendar.Today ? calendar.Now : new DateTimeOffset(decidedOn.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        ListedAt = decidedOn == calendar.Today ? calendar.Now : calendar.StartOf(decidedOn.AddDays(1)).AddTicks(-1);
     }
 
     /// <summary>Folds what and why into <see cref="SearchText" />.</summary>

@@ -88,6 +88,20 @@ internal sealed class TestWorkspace : IAsyncDisposable
     public static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
         Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
 
+    /// <summary>What <paramref name="call" /> was refused for; null when it was accepted.</summary>
+    public static async Task<Refusal?> OutcomeAsync(Func<Task> call)
+    {
+        try
+        {
+            await call();
+            return null;
+        }
+        catch (RefusedException refused)
+        {
+            return refused.Reason;
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         foreach (HasanaServer other in _others)

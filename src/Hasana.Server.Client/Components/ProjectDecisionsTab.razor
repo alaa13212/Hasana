@@ -3,7 +3,6 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
 @using Hasana.Application.Search
-@using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Browser
 @inject IProjectDecisionsService Decisions
@@ -74,14 +73,31 @@
                             {
                                 <tr @key="entry.Key" id="@($"recorded-decision-{recorded.Id}")">
                                     <td class="decision-what">
-                                        <button id="@($"recorded-decision-open-{recorded.Id}")" type="button" class="link text-start font-medium wrap-break-word" commandfor="@DETAILS_ID" command="show-modal"
-                                                @onclick="() => _openDecisionId = recorded.Id">
-                                            <UserText Text="@recorded.What"/>
-                                        </button>
+                                        <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="font-medium" OnOpen="Open"/>
                                     </td>
-                                    <td><UserText Text="@string.Join(Localizer["ListSeparator"], recorded.Deciders.Select(person => person.Name))"/></td>
+                                    <td><DeciderNames Names="recorded.Deciders.Select(person => person.Name)"/></td>
                                     <td class="whitespace-nowrap">@recorded.DecidedOn.ToShortDate()</td>
-                                    <td></td>
+                                    <td id="@($"recorded-decision-source-{recorded.Id}")">
+                                        @if (recorded.FirstTask is { } first)
+                                        {
+                                            <span class="flex flex-wrap items-baseline gap-x-2">
+                                                @if (first.Id is { } taskId)
+                                                {
+                                                    <button type="button" class="decision-source link text-start" @onclick="() => OnOpen.InvokeAsync(taskId)">
+                                                        <UserText Text="@(first.Name!)"/>
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">@Localizer["PrivateTask"]</span>
+                                                }
+                                                @if (recorded.TaskCount > 1)
+                                                {
+                                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["RecordedDecisionMoreTasks", recorded.TaskCount - 1]</span>
+                                                }
+                                            </span>
+                                        }
+                                    </td>
                                     <td><DecisionTag IsRecorded="true"/></td>
                                 </tr>
                             }
@@ -96,15 +112,12 @@
         }
         @if (shown.Withdrawn.Count > 0)
         {
-            <FoldedSection Id="decisions-withdrawn" Heading="@Localizer["RecordedDecisionsWithdrawn", shown.Withdrawn.Count]">
-                <ItemList TItem="RecordedDecisionSummary" Id="withdrawn-decisions" Items="shown.Withdrawn" Label="@Localizer["RecordedDecisionsWithdrawn", shown.Withdrawn.Count]" IsPlain="true"
+            <FoldedSection Id="decisions-withdrawn" Heading="@Localizer["RecordedDecisionsWithdrawn", shown.WithdrawnCount]">
+                <ItemList TItem="RecordedDecisionSummary" Id="withdrawn-decisions" Items="shown.Withdrawn" Label="@Localizer["RecordedDecisionsWithdrawn", shown.WithdrawnCount]" IsPlain="true"
                           EmptyText="@string.Empty" ItemKey="@(decision => decision.Id)">
                     <ItemTemplate Context="withdrawn">
                         <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                            <button id="@($"recorded-decision-open-{withdrawn.Id}")" type="button" class="link text-muted text-start line-through wrap-break-word" commandfor="@DETAILS_ID"
-                                    command="show-modal" @onclick="() => _openDecisionId = withdrawn.Id">
-                                <UserText Text="@withdrawn.What"/>
-                            </button>
+                            <RecordedDecisionLink Id="@($"recorded-decision-open-{withdrawn.Id}")" Decision="withdrawn" DetailsId="@DETAILS_ID" Class="text-muted line-through" OnOpen="Open"/>
                             <span class="text-muted flex flex-wrap gap-x-2 text-sm">
                                 <span>@Localizer["RecordedDecisionWithdrawnBy"] <UserText Text="@(withdrawn.WithdrawnBy?.Name ?? string.Empty)"/></span>
                                 <RelativeTime At="withdrawn.WithdrawnAt!.Value"/>
@@ -112,6 +125,10 @@
                         </div>
                     </ItemTemplate>
                 </ItemList>
+                @if (shown.HasMoreWithdrawn)
+                {
+                    <ActionButton Id="decisions-withdrawn-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMoreWithdrawn"]" OnClick="MoreWithdrawnAsync"/>
+                }
             </FoldedSection>
         }
     }
@@ -142,7 +159,7 @@
 
     private int FilterCount => (string.IsNullOrWhiteSpace(_query.Text) ? 0 : 1) + (_query.DeciderId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(_query.Source) ? 0 : 1);
 
-    private IReadOnlyList<TaskHomeView> RecordIn => [new TaskHomeView(ProjectId, Detail.Name, null, null, CanEdit: true)];
+    private IReadOnlyList<ProjectChoice> RecordIn => [new ProjectChoice(ProjectId, Detail.Name)];
 
     private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
 
@@ -190,12 +207,21 @@
     private Task FilterAsync()
     {
         _query.Pages = 1;
+        _query.WithdrawnPages = 1;
         return LoadAsync();
     }
+
+    private void Open(long decisionId) => _openDecisionId = decisionId;
 
     private Task MoreAsync()
     {
         _query.Pages++;
+        return LoadAsync();
+    }
+
+    private Task MoreWithdrawnAsync()
+    {
+        _query.WithdrawnPages++;
         return LoadAsync();
     }
 }

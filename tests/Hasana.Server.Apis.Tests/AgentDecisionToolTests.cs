@@ -42,7 +42,7 @@ public sealed class AgentDecisionToolTests(PostgresContainer postgres) : IAsyncL
 
         RecordedDecisionSummary recorded = Assert.Single(listed.Items).Recorded!;
         Assert.Equal((created.Id, "Ship in May", new DateOnly(2026, 12, 7)), (recorded.Id, recorded.What, recorded.DecidedOn));
-        Assert.Equal("Mona Al-Saud[bot]", Assert.Single((await _workspace.Server.Api<IRecordedDecisionService>(_mona.Browser).GetAsync(created.Id, Ct)).History).Actor.Name);
+        Assert.Equal("Mona Al-Saud[bot]", Assert.Single((await _workspace.Server.Api<IRecordedDecisionService>(_mona.Browser).GetAsync(created.Id, Ct)).History.Items).Actor.Name);
     }
 
     [Fact]

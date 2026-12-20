@@ -5397,6 +5397,24 @@
   <data name="RecordedDecisionsWithdrawn" xml:space="preserve">
     <value>المسحوبة ({0})</value>
   </data>
+  <data name="RecordedDecisionLinkedInEdit" xml:space="preserve">
+    <value>رُبطت:</value>
+  </data>
+  <data name="RecordedDecisionUnlinkedInEdit" xml:space="preserve">
+    <value>فُكّ ربطها:</value>
+  </data>
+  <data name="RecordedDecisionShowWhyBefore" xml:space="preserve">
+    <value>عرض السبب قبل التعديل</value>
+  </data>
+  <data name="RecordedDecisionEarlierChanges" xml:space="preserve">
+    <value>عرض التغييرات الأقدم</value>
+  </data>
+  <data name="RecordedDecisionMoreTasks" xml:space="preserve">
+    <value>و{0} أخرى</value>
+  </data>
+  <data name="DecisionsShowMoreWithdrawn" xml:space="preserve">
+    <value>عرض المزيد من المسحوبة</value>
+  </data>
   <data name="NoRecordedDecisions" xml:space="preserve">
     <value>لا توجد قرارات مسجَّلة مرتبطة بهذه المهمة.</value>
   </data>

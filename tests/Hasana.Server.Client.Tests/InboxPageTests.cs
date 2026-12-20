@@ -355,6 +355,24 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.EndsWith(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH), navigation.Uri);
     }
 
+    [Theory]
+    [InlineData(NoticeKind.MentionedInRecordedDecision)]
+    [InlineData(NoticeKind.MentionedYourTeamInRecordedDecision)]
+    public void Opening_a_mention_in_a_Recorded_decision_goes_to_the_Decisions_tab_of_the_project(NoticeKind kind)
+    {
+        UseLanguage("en");
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
+            queue => queue == InboxQueue.Activity
+                ? [new InboxItemView(7, kind, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, DefaultServerAnswers.LAUNCH, "Omar Salem mentioned you in a decision recorded on Launch", DefaultServerAnswers.POSTED, true)]
+                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        Show(InboxPage.PathOf(InboxView.Activity, 7));
+
+        Assert.Equal([7L], Server.Sent<IInboxService, long>(service => service.MarkSeenAsync(0, default)));
+        Assert.EndsWith(ProjectLink.DecisionsPathOf(DefaultServerAnswers.LAUNCH), navigation.Uri);
+    }
+
     private void AnswerInbox(params InboxItemView[] items) =>
         DefaultServerAnswers.AnswerInbox(Server, items);
 

@@ -19,7 +19,8 @@ internal sealed class ProjectDecisionsService(HasanaDbContext db, IProjectAccess
         Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
         int count = Math.Clamp(query.Pages, 1, ProjectDecisionsQuery.MAX_PAGES) * ProjectDecisionsQuery.PAGE_SIZE;
         IReadOnlyList<ProjectDecisionEntry> found = await reader.ReadAsync(query, count + 1, cancellationToken);
-        IReadOnlyList<RecordedDecisionSummary> withdrawn = await reader.ReadWithdrawnAsync(query, count, cancellationToken);
+        int withdrawnCount = Math.Clamp(query.WithdrawnPages, 1, ProjectDecisionsQuery.MAX_PAGES) * ProjectDecisionsQuery.PAGE_SIZE;
+        IReadOnlyList<RecordedDecisionSummary> withdrawn = await reader.ReadWithdrawnAsync(query, withdrawnCount + 1, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<long?> askedDeciderIds = db.ProjectDecisionRounds(scope, query.ProjectId).Select(round => round.DeciderId);
         IQueryable<long> recordedDeciderIds = db.RecordedDecisionDeciders.Where(decider => decider.Decision.ProjectId == query.ProjectId).Select(decider => decider.PersonId);
@@ -27,7 +28,7 @@ internal sealed class ProjectDecisionsService(HasanaDbContext db, IProjectAccess
             .Where(person => askedDeciderIds.Contains(person.Id) || recordedDeciderIds.Contains(person.Id))
             .OrderBy(person => person.Name).ThenBy(person => person.Id)
             .ToListAsync(cancellationToken);
-        return new ProjectDecisions(found.Take(count).ToList(), withdrawn, deciders.Select(PersonSummary.From).ToList(), found.Count > count,
-            await access.CanWorkAsync(project.TeamId, cancellationToken));
+        return new ProjectDecisions(found.Take(count).ToList(), withdrawn.Take(withdrawnCount).ToList(), deciders.Select(PersonSummary.From).ToList(), found.Count > count,
+            await reader.CountWithdrawnAsync(query, cancellationToken), withdrawn.Count > withdrawnCount, await access.CanWorkAsync(project.TeamId, cancellationToken));
     }
 }
