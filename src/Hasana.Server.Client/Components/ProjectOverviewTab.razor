@@ -11,7 +11,7 @@
         {
             <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         }
-        else if (Overview.Health is { } health)
+        else if (Overview.BacklogHealth is { } health)
         {
             <ProjectBacklogHealth ProjectId="ProjectId" Health="health" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         }

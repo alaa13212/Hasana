@@ -157,7 +157,7 @@ internal sealed class StatusUpdateService(
     private async Task<ProgressSnapshot> CountProgressAsync(long projectId, CancellationToken cancellationToken)
     {
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        IQueryable<TaskItem> counted = db.Tasks.Where(task => task.ParentId == null && db.TaskHomes.Any(home => home.ProjectId == projectId && home.TaskId == task.Id));
+        IQueryable<TaskItem> counted = db.TopLevelTasksOf(projectId);
         int total = await counted.CountAsync(cancellationToken);
         int completed = await counted.CountAsync(task => task.ClosedAt != null, cancellationToken);
         IQueryable<long> late = db.TasksLateOn(calendar.Today).Select(task => task.Id);

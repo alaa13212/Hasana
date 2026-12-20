@@ -5140,7 +5140,7 @@
     <value>المهام المفتوحة المتأخرة: {0}</value>
   </data>
   <data name="BacklogHealth" xml:space="preserve">
-    <value>صحة قائمة الأعمال</value>
+    <value>صحة قائمة الأعمال المؤجلة</value>
   </data>
   <data name="BacklogHealthOpenTasks" xml:space="preserve">
     <value>المهام المفتوحة</value>
@@ -5149,12 +5149,45 @@
     <value>أقدم مهمة مفتوحة</value>
   </data>
   <data name="BacklogHealthNoOpenTasks" xml:space="preserve">
-    <value>لا مهام مفتوحة</value>
+    <value>لا توجد مهام مفتوحة</value>
   </data>
   <data name="BacklogHealthCompleted" xml:space="preserve">
-    <value>المنجزة</value>
+    <value>المكتملة</value>
   </data>
-  <data name="BacklogHealthCompletedCount" xml:space="preserve">
-    <value>{0} خلال {1} يومًا</value>
+  <data name="BacklogHealthCompletedCountZero" xml:space="preserve">
+    <value>{0} خلال آخر {1} يوم</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOne" xml:space="preserve">
+    <value>{0} خلال آخر يوم</value>
+  </data>
+  <data name="BacklogHealthCompletedCountTwo" xml:space="preserve">
+    <value>{0} خلال آخر يومين</value>
+  </data>
+  <data name="BacklogHealthCompletedCountFew" xml:space="preserve">
+    <value>{0} خلال آخر {1} أيام</value>
+  </data>
+  <data name="BacklogHealthCompletedCountMany" xml:space="preserve">
+    <value>{0} خلال آخر {1} يومًا</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOther" xml:space="preserve">
+    <value>{0} خلال آخر {1} يوم</value>
+  </data>
+  <data name="BacklogHealthAgeZero" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="BacklogHealthAgeOne" xml:space="preserve">
+    <value>يوم واحد</value>
+  </data>
+  <data name="BacklogHealthAgeTwo" xml:space="preserve">
+    <value>يومان</value>
+  </data>
+  <data name="BacklogHealthAgeFew" xml:space="preserve">
+    <value>{0} أيام</value>
+  </data>
+  <data name="BacklogHealthAgeMany" xml:space="preserve">
+    <value>{0} يومًا</value>
+  </data>
+  <data name="BacklogHealthAgeOther" xml:space="preserve">
+    <value>{0} يوم</value>
   </data>
 </root>

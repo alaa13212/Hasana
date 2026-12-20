@@ -37,7 +37,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             await richText.RenderAsync(project.Description, cancellationToken), members, await CountAsync(projectId, cancellationToken),
             latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner))
         {
-            Health = await health.ReadAsync(projectId, cancellationToken),
+            BacklogHealth = project.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
             Roles = await ReadRolesAsync(project, cancellationToken),
             KeyResources = (await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId).ToListAsync(cancellationToken))
                 .ToViews(_ => canEdit),
@@ -103,8 +103,8 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
     private async Task<OverviewCounts> CountAsync(long projectId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<TaskItem> open = db.Tasks.AsNoTracking().Where(scope.Tasks)
-            .Where(task => task.ClosedAt == null && db.TaskHomes.Any(home => home.ProjectId == projectId && home.TaskId == task.Id));
+        IQueryable<TaskItem> open = db.TasksListedBy(projectId).AsNoTracking().Where(scope.Tasks)
+            .Where(task => task.ClosedAt == null);
         return new OverviewCounts(await CountAsync(open, new FilterRequest(OverviewCounts.IntakeFilter(), scope), cancellationToken),
             await CountAsync(open, new FilterRequest(OverviewCounts.ReviewFilter(), scope), cancellationToken), await CountAsync(open, new FilterRequest(OverviewCounts.DecisionFilter(), scope), cancellationToken));
     }
