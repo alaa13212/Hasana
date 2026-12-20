@@ -352,7 +352,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
     private static TeamWorkload Workload(WorkloadSetup setup, IReadOnlyList<WorkloadWeek> weeks) =>
         new(ART, "Art", setup.Measure, weeks.Select(week => week.Start).ToList(), WEEK, SUNDAY_TO_THURSDAY,
-            [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, setup.Capacity, weeks, setup.Tasks ?? [])])]);
+            [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, setup.Capacity, weeks, setup.Tasks ?? [])], [], default)]);
 
     /// <summary>What a stubbed Workload is measured in, Mona's capacity in it and her tasks, none when not given.</summary>
     private sealed record WorkloadSetup(WeeklyCapacityMeasure Measure, decimal? Capacity, IReadOnlyList<WorkloadTask>? Tasks = null);

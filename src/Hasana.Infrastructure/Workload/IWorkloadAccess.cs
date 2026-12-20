@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Extensions;
 
@@ -15,4 +16,7 @@ internal interface IWorkloadAccess
 
     /// <summary>The ids of the projects in the view of a Workload over the teams with <paramref name="teamIds" />: theirs that <paramref name="scope" /> reads.</summary>
     IQueryable<long> ViewProjectIds(ReadScope scope, long[] teamIds);
+
+    /// <summary>Whether the caller triages the Intake of each team in <paramref name="shown" />, or claims from it, by team id.</summary>
+    Task<IReadOnlyDictionary<long, TriageRights>> ReadTriageAsync(TeamSubtree shown, CancellationToken cancellationToken);
 }

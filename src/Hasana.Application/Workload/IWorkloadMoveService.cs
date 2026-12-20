@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Hasana.Application.Workload;
 
-/// <summary>Rebalancing on a team's Workload: moving a task in its view to other days, another person, or both.</summary>
+/// <summary>Rebalancing on a team's Workload: moving a task in its view or waiting in the Intake of a team it shows to other days, another person, or both.</summary>
 [RemoteService]
 public interface IWorkloadMoveService
 {

@@ -32,6 +32,20 @@
                     }
                 </div>
             </div>
+            @if (group.Intake.Count > 0)
+            {
+                bool canTriage = group.Triage.CanTriage;
+                long teamId = group.TeamId;
+                <div @key="@($"intake-name-{teamId}")" id="@($"workload-intake-{teamId}")" class="workload-name workload-intake-name">
+                    <span class="workload-who" dir="@Language.Current.HtmlDirection">
+                        <Icon Name="IconName.Inbox" Class="size-4 shrink-0"/>
+                        <span class="workload-person">@Localizer["Intake"]</span>
+                    </span>
+                </div>
+                <WorkloadLane @key="@($"intake-lane-{teamId}")" Id="@($"workload-intake-tasks-{teamId}")" Class="is-intake" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek"
+                              Tasks="group.Intake" Slot="@IntakeSlotOf(teamId)" IsMovable="_ => canTriage"
+                              OnPicked="task => OnIntakePicked.InvokeAsync(new WorkloadIntakePick(teamId, task.TaskId!.Value))"/>
+            }
             @foreach (WorkloadMember member in group.Members)
             {
                 string row = RowOf(group, member);
@@ -76,6 +90,7 @@
 @code {
     private const string OPEN_ROWS_KEY = "hasana.workload-open-rows";
     private const char ROW_SEPARATOR = ' ';
+    private const string INTAKE_SLOT = "intake-";
 
     private HashSet<string> _open = new();
 
@@ -83,6 +98,7 @@
     private ElementReference _grid;
     private IAsyncDisposable? _dragging;
     private Dictionary<string, WorkloadSeat> _seats = new();
+    private Dictionary<string, WorkloadGroup> _intakes = new();
 
     /// <summary>The Workload shown.</summary>
     [Parameter, EditorRequired]
@@ -96,6 +112,10 @@
     [Parameter]
     public EventCallback<WorkloadWeekPick> OnWeekPicked { get; set; }
 
+    /// <summary>Runs when a task on a group's Intake row is clicked, to open its pane.</summary>
+    [Parameter]
+    public EventCallback<WorkloadIntakePick> OnIntakePicked { get; set; }
+
     /// <summary>Runs when a task bar is dropped somewhere that moves it.</summary>
     [Parameter]
     public EventCallback<WorkloadMove> OnMove { get; set; }
@@ -105,6 +125,9 @@
 
     /// <summary>The key of a member's row in a team's group, the same on every Workload that shows the team.</summary>
     private static string RowOf(WorkloadGroup group, WorkloadMember member) => $"{group.TeamId}-{member.Person.Id}";
+
+    /// <summary>The name of a team's Intake row, which a bar dragged from it names.</summary>
+    private static string IntakeSlotOf(long teamId) => INTAKE_SLOT + teamId.ToInvariantString();
 
     /// <summary>Opens or closes a member's row and remembers the open rows in this browser.</summary>
     private async Task ToggleAsync(string row)
@@ -123,14 +146,22 @@
 
     /// <summary>
     ///     Moves a dropped task bar to the row it landed on, by the days between the one it was held by and where that lands: the day it was dropped on in a
-    ///     lane, the same weekday of a week cell, or the same day on a name.
+    ///     lane, the same weekday of a week cell, or the same day on a name. A bar from an Intake row keeps its dates and is assigned to the member it lands on.
     /// </summary>
     private Task DropAsync(SlotDrop drop)
     {
-        if (!_seats.TryGetValue(drop.From, out WorkloadSeat? from) || !_seats.TryGetValue(drop.To, out WorkloadSeat? to))
+        if (!_seats.TryGetValue(drop.To, out WorkloadSeat? to))
             return Task.CompletedTask;
 
-        if (Workload.MemberAt(from)?.Tasks.FirstOrDefault(bar => bar.TaskId == drop.ItemId) is not { } task)
+        if (_intakes.TryGetValue(drop.From, out WorkloadGroup? intake))
+        {
+            if (intake.Intake.FirstOrDefault(bar => bar.TaskId == drop.ItemId) is not { } waiting)
+                return Task.CompletedTask;
+
+            return OnMove.InvokeAsync(new WorkloadMove(new WorkloadMoveForm { TeamId = Workload.TeamId, TaskId = drop.ItemId, Seat = to }, waiting.Name!));
+        }
+
+        if (!_seats.TryGetValue(drop.From, out WorkloadSeat? from) || Workload.MemberAt(from)?.Tasks.FirstOrDefault(bar => bar.TaskId == drop.ItemId) is not { } task)
             return Task.CompletedTask;
 
         int day = drop.Day ?? (drop.Week is { } week ? week * WorkingCalendar.DAYS_IN_WEEK + drop.HeldDay % WorkingCalendar.DAYS_IN_WEEK : drop.HeldDay);
@@ -142,11 +173,13 @@
         WorkloadMoveForm form = new() { TeamId = Workload.TeamId, TaskId = drop.ItemId, Days = days, Seat = isReassigned ? to : null };
         return OnMove.InvokeAsync(new WorkloadMove(form, task.Name!));
     }
+
     protected override void OnParametersSet()
     {
         _peak = Workload.Groups.SelectMany(group => group.Members).SelectMany(member => member.Weeks).Select(week => week.Total).DefaultIfEmpty().Max();
         _seats = Workload.Groups.SelectMany(group => group.Members.Select(member => (Row: RowOf(group, member), Seat: new WorkloadSeat(group.TeamId, member.Person.Id))))
             .ToDictionary(row => row.Row, row => row.Seat);
+        _intakes = Workload.Groups.ToDictionary(group => IntakeSlotOf(group.TeamId));
     }
 
     public async ValueTask DisposeAsync()

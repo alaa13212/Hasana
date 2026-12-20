@@ -31,7 +31,10 @@ internal interface ILiveReach
     /// <summary>Records <paramref name="items" /> for the open transaction on <paramref name="db" />, or publishes them now when none is open.</summary>
     void Record(HasanaDbContext db, IEnumerable<LiveItem> items);
 
-    /// <summary>The tasks, every project that lists or owns them and the Intake of every team they are assigned to, as live-update items, deleted ones included.</summary>
+    /// <summary>
+    ///     The tasks, every project that lists or owns them, the Intake of every team they are assigned to and the Workloads of that team and those above it, as
+    ///     live-update items, deleted ones included.
+    /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 
     /// <summary>Drops any items buffered for an uncommitted transaction.</summary>

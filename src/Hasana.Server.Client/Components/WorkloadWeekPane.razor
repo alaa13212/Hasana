@@ -72,39 +72,8 @@
                         <RefusalAlert Refusal="choices.DatesRefusal" IsSmall="true"/>
                         @if (_reassigning == task.TaskId)
                         {
-                            <div id="@($"reassign-list-{task.TaskId}")" class="workload-seats" role="group" aria-label="@Localizer["Reassign"]">
-                                @foreach (WorkloadGroup group in Workload.Groups.Where(group => group.Members.Count > 0))
-                                {
-                                    <p class="workload-seats-team"><UserText Text="@group.TeamName"/></p>
-                                    @foreach (WorkloadMember member in group.Members)
-                                    {
-                                        WorkloadSeat seat = new(group.TeamId, member.Person.Id);
-                                        if (seat == Pick.Seat || choices.Seats.FirstOrDefault(offered => offered.Seat == seat) is not { } choice)
-                                            continue;
-
-                                        WorkloadWeek? week = member.Weeks.FirstOrDefault(item => item.Start == Pick.Week);
-                                        <button type="button" id="@($"reassign-{task.TaskId}-{group.TeamId}-{member.Person.Id}")" class="workload-seat" disabled="@(!choice.IsPickable)"
-                                                @onclick="() => ReassignAsync(task, seat)">
-                                            <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
-                                            <span class="min-w-0 flex-1">
-                                                <span class="block wrap-anywhere"><UserText Text="@member.Person.Name"/></span>
-                                                @if (choice.Refusal is { } refusal)
-                                                {
-                                                    <span class="block text-xs">@Localizer.Name(refusal)</span>
-                                                }
-                                                else if (choice.IsSuggested)
-                                                {
-                                                    <span class="block text-xs">@Localizer.WithUserText("WorkloadHandOffByDragging", group.TeamName)</span>
-                                                }
-                                            </span>
-                                            @if (week is not null)
-                                            {
-                                                <bdi class="workload-seat-load" dir="ltr">@LoadText(week, member.Capacity)</bdi>
-                                            }
-                                        </button>
-                                    }
-                                }
-                            </div>
+                            <WorkloadSeatList Workload="Workload" TaskId="task.TaskId!.Value" Choices="choices" Week="Pick.Week" Label="@Localizer["Reassign"]" Excluded="Pick.Seat"
+                                              OnPicked="seat => ReassignAsync(task, seat)"/>
                         }
                     }
                     else if (task.TaskId is { } refusedId && _refusals.TryGetValue(refusedId, out Refusal taskRefusal))
@@ -185,10 +154,6 @@
     private IEnumerable<WorkloadTask> Movable() => Tasks.Where(task => task.Kind == WorkloadTaskKind.InView);
 
     private static string KeyOf(WorkloadTask task) => task.TaskId is { } id ? $"task-{id}" : $"private-{task.StartDate.ToIsoDate()}-{task.DueDate.ToIsoDate()}";
-
-
-    private static string LoadText(WorkloadWeek week, decimal? capacity) =>
-        capacity is { } line ? $"{week.Total.ToCapacityText()} / {line.ToCapacityText()}" : week.Total.ToCapacityText();
 
     private void ToggleReassign(WorkloadTask task) => _reassigning = _reassigning == task.TaskId ? null : task.TaskId;
 

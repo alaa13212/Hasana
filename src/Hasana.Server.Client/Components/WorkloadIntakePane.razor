@@ -1,0 +1,100 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Workload
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Rebalancing
+@inject IWorkloadMoveService Moves
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="workload-intake-pane" Label="@Localizer["WorkloadIntakePane"]" CloseId="close-workload-intake" CloseText="@Localizer["Close"]" OnClose="OnClose">
+    <Bar>
+        <div class="min-w-0">
+            <h2 class="font-semibold wrap-anywhere">@Localizer.WithUserText("IntakeOf", Group?.TeamName ?? string.Empty)</h2>
+        </div>
+    </Bar>
+    <ChildContent>
+        <div class="task-pane-body flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+            <RefusalAlert Refusal="Refusal"/>
+            @if (Group is { } group && Shown is { } task)
+            {
+                <article id="@($"workload-intake-task-{task.TaskId}")" class="workload-week-task">
+                    <div class="min-w-0">
+                        <p class="font-medium wrap-anywhere"><UserText Text="@(task.Name ?? string.Empty)"/></p>
+                        <p class="text-muted text-xs">
+                            @if (task.ProjectName is { } project)
+                            {
+                                <UserText Text="@project"/>
+                                @WorkloadLane.SEPARATOR
+                            }
+                            <bdi>@task.DueDate.ToShortDate()</bdi>
+                        </p>
+                        <a class="link text-xs" href="@Home.PathOf(task.TaskId!.Value)">@Localizer["WorkloadOpenTask"]</a>
+                    </div>
+                    @if (group.Triage.CanClaim)
+                    {
+                        <ActionButton Id="@($"workload-claim-{task.TaskId}")" Class="btn-primary btn-sm self-start" Text="@Localizer["Claim"]" OnClick="() => OnClaim.InvokeAsync(task)"/>
+                    }
+                    @if (group.Triage.CanTriage && _choices is { } choices)
+                    {
+                        <p class="workload-seats-team">@Localizer["AssignMember"]</p>
+                        <WorkloadSeatList Workload="Workload" TaskId="task.TaskId!.Value" Choices="choices" Week="WeekOf(task)" Label="@Localizer["AssignMember"]" OnPicked="seat => AssignAsync(task, seat)"/>
+                    }
+                    else if (!group.Triage.CanTriage && !group.Triage.CanClaim)
+                    {
+                        <p id="workload-intake-triaged-by" class="text-muted text-xs">@Localizer.Name(Application.Refusals.Refusal.TriageNotAllowed)</p>
+                    }
+                </article>
+            }
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    private WorkloadMoveChoices? _choices;
+    private WorkloadIntakePick? _loaded;
+
+    /// <summary>The Workload the Intake row is on.</summary>
+    [Parameter, EditorRequired]
+    public TeamWorkload Workload { get; set; } = null!;
+
+    /// <summary>The Intake task shown.</summary>
+    [Parameter, EditorRequired]
+    public WorkloadIntakePick Pick { get; set; } = null!;
+
+    /// <summary>Closes the pane.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Runs when the person assigns the task to a member.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WorkloadMove> OnMove { get; set; }
+
+    /// <summary>Runs when the person claims the task.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WorkloadTask> OnClaim { get; set; }
+
+    private WorkloadGroup? Group => Workload.GroupOf(Pick.TeamId);
+
+    private WorkloadTask? Shown => Group?.Intake.FirstOrDefault(task => task.TaskId == Pick.TaskId);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (Pick == _loaded)
+            return;
+
+        _loaded = Pick;
+        _choices = null;
+        if (Group?.Triage.CanTriage == true)
+            await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _choices = await Moves.GetChoicesAsync(new WorkloadTaskQuery { TeamId = Workload.TeamId, TaskId = Pick.TaskId }, cancellationToken);
+
+    /// <summary>The first day of the week shown that holds the task's Due date, whose load each member shows.</summary>
+    private DateOnly WeekOf(WorkloadTask task) => Workload.WeekStarts.LastOrDefault(start => start <= task.DueDate, Workload.WeekStarts[0]);
+
+    private Task AssignAsync(WorkloadTask task, WorkloadSeat seat) =>
+        OnMove.InvokeAsync(new WorkloadMove(new WorkloadMoveForm { TeamId = Workload.TeamId, TaskId = task.TaskId!.Value, Seat = seat }, task.Name!));
+}

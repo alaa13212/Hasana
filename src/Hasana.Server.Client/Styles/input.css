@@ -2200,6 +2200,17 @@
         margin-block: calc(-1 * var(--workload-lane-padding));
     }
 
+    /* A team's dated Intake tasks wait above its members on dashed bars. */
+    .workload-intake-name {
+        font-size: 0.82rem;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+    }
+
+    .workload-lane.is-intake .workload-task {
+        border-style: dashed;
+        border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+    }
+
     .workload-grid > .workload-lane-gap {
         padding: 0;
     }
