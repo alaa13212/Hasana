@@ -8,7 +8,7 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, for a row sent back the signer, for a reminder of a date the round's Author, or for a Status update due or late the Project owner or else the first recipient.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, for a row sent back the signer, for a reminder of a date the round's Author, for a Status update due or late the Project owner or else the first recipient, or for a passed Target finish whoever made it passed or else the Project owner or the first recipient.</summary>
     public required long ActorId { get; init; }
 
     /// <summary>Whether the actor's agent made the change for them.</summary>
@@ -46,7 +46,7 @@ public sealed record Notice
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; init; }
 
-    /// <summary>The id of the project the recipient was named owner or added a member of, whose description mentions the recipients, or whose Status update is due or late; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of, whose description mentions the recipients, whose Status update is due or late, or which passed its Target finish; null for any other kind.</summary>
     public long? ProjectId { get; init; }
 
     /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>

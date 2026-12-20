@@ -5631,4 +5631,40 @@
   <data name="DependentsInConflict" xml:space="preserve">
     <value>مهام تابعة صارت متعارضة</value>
   </data>
+  <data name="TargetFinish" xml:space="preserve">
+    <value>موعد الانتهاء المستهدف</value>
+  </data>
+  <data name="NoTargetFinish" xml:space="preserve">
+    <value>لا يوجد موعد انتهاء مستهدف</value>
+  </data>
+  <data name="FirstTargetFinish" xml:space="preserve">
+    <value>أول موعد انتهاء مستهدف</value>
+  </data>
+  <data name="ProjectActivityStartDateSet" xml:space="preserve">
+    <value>حدّد تاريخ البدء بـ {0}</value>
+  </data>
+  <data name="ProjectActivityStartDateMoved" xml:space="preserve">
+    <value>نقل تاريخ البدء من {0} إلى {1}</value>
+  </data>
+  <data name="ProjectActivityStartDateCleared" xml:space="preserve">
+    <value>أزال تاريخ البدء، وكان {0}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishSet" xml:space="preserve">
+    <value>حدّد موعد الانتهاء المستهدف بـ {0}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishMoved" xml:space="preserve">
+    <value>نقل موعد الانتهاء المستهدف من {0} إلى {1}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishCleared" xml:space="preserve">
+    <value>أزال موعد الانتهاء المستهدف، وكان {0}</value>
+  </data>
+  <data name="RefusalProjectStartAfterTargetFinish" xml:space="preserve">
+    <value>لا يمكن أن يكون تاريخ البدء بعد موعد الانتهاء المستهدف.</value>
+  </data>
+  <data name="RefusalProjectDatesNeedDeliveryProject" xml:space="preserve">
+    <value>تاريخ البدء وموعد الانتهاء المستهدف لمشاريع التسليم فقط.</value>
+  </data>
+  <data name="ProjectLate" xml:space="preserve">
+    <value>متأخر</value>
+  </data>
 </root>

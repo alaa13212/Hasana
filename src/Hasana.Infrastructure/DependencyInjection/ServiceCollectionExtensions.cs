@@ -180,6 +180,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUnreadableRoles, UnreadableRoles>();
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
         services.AddScoped<IProjectCompletion, ProjectCompletion>();
+        services.AddScoped<IPastTargetFinishes, PastTargetFinishes>();
         services.AddScoped<IStatusOwings, StatusOwings>();
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
@@ -266,6 +267,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<TriageReminderWorker>();
         services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<StatusCadenceWorker>();
+        services.AddHostedService<PastTargetFinishWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;

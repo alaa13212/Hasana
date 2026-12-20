@@ -80,6 +80,18 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>How the project's tasks move when a task they wait on moves later.</summary>
     public ShiftMode ShiftMode { get; set; }
 
+    /// <summary>The Delivery project's start date; null for none.</summary>
+    public DateOnly? StartDate { get; private set; }
+
+    /// <summary>The Delivery project's Target finish; null for none.</summary>
+    public DateOnly? TargetFinish { get; private set; }
+
+    /// <summary>The first Target finish ever set, kept when the Target finish moves or is cleared; null while none was set.</summary>
+    public DateOnly? FirstTargetFinish { get; private set; }
+
+    /// <summary>The Target finish whose passing the Project owner and the owning team's lead were last told of; null for none.</summary>
+    public DateOnly? PastTargetFinishToldFor { get; set; }
+
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
@@ -135,13 +147,30 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
         RestartStatusCadence(at);
     }
 
-    /// <summary>Puts a completed project back to open at <paramref name="at" />, its Status cadence starting over then.</summary>
+    /// <summary>Puts a completed project back to open at <paramref name="at" />, its Status cadence starting over then and a passed Target finish news again.</summary>
     public void Reopen(DateTimeOffset at)
     {
         CompletedAt = null;
         CompletedById = null;
+        PastTargetFinishToldFor = null;
         RestartStatusCadence(at);
     }
+
+    /// <summary>Sets the start date and Target finish, the first Target finish set staying the first.</summary>
+    public void Plan(DateOnly? startDate, DateOnly? targetFinish)
+    {
+        StartDate = startDate;
+        TargetFinish = targetFinish;
+        FirstTargetFinish ??= targetFinish;
+    }
+
+    /// <summary>Whether the project is an open Delivery project, not archived, whose Target finish is before <paramref name="today" />.</summary>
+    public bool IsLateOn(DateOnly today) => Kind == ProjectKind.Delivery && !IsCompleted && !IsArchived && TargetFinish < today;
+
+    /// <summary>The projects late on <paramref name="today" /> whose Target finish nobody was told of passing yet.</summary>
+    public static Expression<Func<Project, bool>> HasPastTargetFinishNewsOn(DateOnly today) =>
+        project => project.Kind == ProjectKind.Delivery && project.CompletedAt == null && !project.IsArchived && project.TargetFinish < today
+                   && (project.PastTargetFinishToldFor == null || project.PastTargetFinishToldFor != project.TargetFinish);
 
     /// <summary>The Shift mode a new project of <paramref name="kind" /> starts with: Consume buffer for a Delivery project, None for a Backlog.</summary>
     public static ShiftMode DefaultShiftModeOf(ProjectKind kind) => kind == ProjectKind.Delivery ? ShiftMode.ConsumeBuffer : ShiftMode.None;

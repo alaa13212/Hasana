@@ -51,6 +51,10 @@
                 {
                     <span class="badge badge-success badge-soft badge-sm project-completed">@Localizer["ProjectCompleted"]</span>
                 }
+                @if (project.IsLate)
+                {
+                    <LateBadge Class="project-late" Text="@Localizer["ProjectLate"]"/>
+                }
             </span>
         </div>
         <VisibilityBadge Visibility="project.Visibility"/>

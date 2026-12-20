@@ -57,12 +57,14 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         AgentNamed? owner = await db.Projects.Where(project => project.Id == projectId && project.OwnerId != null)
             .Select(project => new AgentNamed(project.Owner!.Id, project.Owner.Name)).SingleOrDefaultAsync(cancellationToken);
         StatusUpdateList updates = await statusUpdates.GetStatusUpdatesAsync(projectId, cancellationToken);
+        ProjectDetail header = await projects.GetProjectAsync(new ProjectQuery { ProjectId = projectId, IsHeaderOnly = true }, cancellationToken);
         return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored.Description, settings.CanEdit, cancellationToken), settings.CanEdit, owner)
         {
             IsCompleted = stored.IsCompleted,
             IsArchived = stored.IsArchived,
             ShiftMode = settings.ShiftMode,
             BacklogHealth = stored.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
+            Dates = stored.Kind == ProjectKind.Delivery ? header.Dates : null,
             StatusCadence = stored.Kind == ProjectKind.Delivery ? stored.StatusCadence : null,
             IsStatusLate = updates.IsStatusLate,
             LatestStatusUpdate = updates.Latest is null ? null : await ShowAsync(updates.Latest, cancellationToken),

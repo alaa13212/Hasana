@@ -123,6 +123,10 @@ else
                                 <ItemTemplate Context="project">
                                     <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
                                     <a class="list-col-grow row-link font-medium" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
+                                    @if (project.IsLate)
+                                    {
+                                        <LateBadge Class="project-late" Text="@Localizer["ProjectLate"]"/>
+                                    }
                                     <VisibilityBadge Visibility="project.Visibility"/>
                                 </ItemTemplate>
                             </ItemList>

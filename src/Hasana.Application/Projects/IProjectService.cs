@@ -82,6 +82,13 @@ public interface IProjectService
     /// <summary>Archives a project or brings it back, recording either in its Project activity, under the same rule as <see cref="CreateProjectAsync" />; asking for what it already is changes nothing.</summary>
     Task SetArchivedAsync(ProjectArchiveForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Sets, moves or clears a Delivery project's start date and Target finish, recording each move in its Project activity, under the same rule as
+    ///     <see cref="CreateProjectAsync" />; refuses a Backlog with <see cref="Refusal.ProjectDatesNeedDeliveryProject" /> and a start date after the Target finish
+    ///     with <see cref="Refusal.ProjectStartAfterTargetFinish" />. A Target finish already passed tells the Project owner and the owning team's lead, all but the caller.
+    /// </summary>
+    Task SetDatesAsync(ProjectDatesForm form, CancellationToken cancellationToken);
+
     /// <summary>Pins a project to the caller's side navigation; pinning it again changes nothing. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task PinProjectAsync(long projectId, CancellationToken cancellationToken);
 

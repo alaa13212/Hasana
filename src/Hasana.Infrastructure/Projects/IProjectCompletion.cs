@@ -8,6 +8,6 @@ internal interface IProjectCompletion
     /// <summary>Completes <paramref name="project" /> as the caller now; a completed project changes nothing.</summary>
     void Complete(Project project);
 
-    /// <summary>Reopens <paramref name="project" />; an open project changes nothing.</summary>
-    void Reopen(Project project);
+    /// <summary>Reopens <paramref name="project" />, telling of a Target finish it is now past; an open project changes nothing.</summary>
+    Task ReopenAsync(Project project, CancellationToken cancellationToken);
 }

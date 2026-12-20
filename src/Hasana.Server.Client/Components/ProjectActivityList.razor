@@ -102,6 +102,8 @@
         ProjectActivityKind.DecisionWithdrawn => Localizer["ProjectActivityDecisionWithdrawn", entry.ToLabelOrName!],
         ProjectActivityKind.DecisionReinstated => Localizer["ProjectActivityDecisionReinstated", entry.ToLabelOrName!],
         ProjectActivityKind.ShiftModeChanged => Localizer["ProjectActivityShiftModeChanged", Localizer.Name(entry.FromShiftMode!.Value), Localizer.Name(entry.ToShiftMode!.Value)],
+        ProjectActivityKind.StartDateMoved => DateSentence(entry, "ProjectActivityStartDate"),
+        ProjectActivityKind.TargetFinishMoved => DateSentence(entry, "ProjectActivityTargetFinish"),
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 
@@ -110,6 +112,14 @@
         { FromLabelOrName: { } from, ToLabelOrName: { } to } => Localizer["ProjectActivityRoleChanged", entry.RolePerson!.Name, from, to],
         { ToLabelOrName: { } to } => Localizer["ProjectActivityRoleGiven", entry.RolePerson!.Name, to],
         _ => Localizer["ProjectActivityRoleRemoved", entry.RolePerson!.Name, entry.FromLabelOrName!],
+    };
+
+    /// <summary>The sentence for a date set, moved or cleared, its key starting <paramref name="keyStart" />.</summary>
+    private string DateSentence(ProjectActivityView entry, string keyStart) => entry switch
+    {
+        { FromDate: { } from, ToDate: { } to } => Localizer[$"{keyStart}Moved", from.ToShortDate(), to.ToShortDate()],
+        { ToDate: { } to } => Localizer[$"{keyStart}Set", to.ToShortDate()],
+        _ => Localizer[$"{keyStart}Cleared", entry.FromDate!.Value.ToShortDate()],
     };
 
     private string OwnerSentence(ProjectActivityView entry) => entry switch

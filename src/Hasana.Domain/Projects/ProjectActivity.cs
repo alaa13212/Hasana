@@ -44,6 +44,12 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The Shift mode after, for a <see cref="ProjectActivityKind.ShiftModeChanged" /> entry.</summary>
     public ShiftMode? ToShiftMode { get; set; }
 
+    /// <summary>The date before, for a <see cref="ProjectActivityKind.StartDateMoved" /> or <see cref="ProjectActivityKind.TargetFinishMoved" /> entry; null for none.</summary>
+    public DateOnly? FromDate { get; set; }
+
+    /// <summary>The date after, for a <see cref="ProjectActivityKind.StartDateMoved" /> or <see cref="ProjectActivityKind.TargetFinishMoved" /> entry; null for none.</summary>
+    public DateOnly? ToDate { get; set; }
+
     /// <summary>The Project owner before, for a <see cref="ProjectActivityKind.OwnerChanged" /> entry; null for none.</summary>
     public long? FromOwnerId { get; set; }
 

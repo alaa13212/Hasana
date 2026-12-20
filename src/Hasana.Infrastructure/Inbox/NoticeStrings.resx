@@ -222,4 +222,7 @@
   <data name="MentionedYourTeamInRecordedDecision" xml:space="preserve">
     <value>{0} mentioned {2} in a decision recorded on {7}</value>
   </data>
+  <data name="PastTargetFinish" xml:space="preserve">
+    <value>The project {7} passed its Target finish</value>
+  </data>
 </root>

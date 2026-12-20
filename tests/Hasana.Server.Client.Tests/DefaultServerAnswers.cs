@@ -354,6 +354,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.SetVisibilityAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetArchivedAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetCompletedAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetDatesAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetShiftModeAsync(default!, default));
         server.Answer<IProjectService>(service => service.PinProjectAsync(0, default));
         server.Answer<IProjectService>(service => service.UnpinProjectAsync(0, default));

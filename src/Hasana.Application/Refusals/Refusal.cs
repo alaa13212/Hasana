@@ -972,4 +972,10 @@ public enum Refusal
 
     /// <summary>A date change or dependency would shift more tasks, or follow more dependencies in a row, than a shift reaches.</summary>
     TooManyDependentsToShift,
+
+    /// <summary>A project's start date was set after its Target finish.</summary>
+    ProjectStartAfterTargetFinish,
+
+    /// <summary>Only a Delivery project has a start date and Target finish.</summary>
+    ProjectDatesNeedDeliveryProject,
 }

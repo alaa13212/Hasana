@@ -29,6 +29,12 @@ public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At,
     /// <summary>The Shift mode after a Shift mode change.</summary>
     public ShiftMode? ToShiftMode { get; init; }
 
+    /// <summary>The date before a start date or Target finish move; null for none.</summary>
+    public DateOnly? FromDate { get; init; }
+
+    /// <summary>The date after a start date or Target finish move; null for none.</summary>
+    public DateOnly? ToDate { get; init; }
+
     /// <summary>The view of an entry, whose people are loaded.</summary>
     public static ProjectActivityView From(ProjectActivity entry, long? revisionId) =>
         new(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, revisionId,
@@ -41,5 +47,7 @@ public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At,
             ToLabelOrName = entry.ToLabelOrName,
             FromShiftMode = entry.FromShiftMode,
             ToShiftMode = entry.ToShiftMode,
+            FromDate = entry.FromDate,
+            ToDate = entry.ToDate,
         };
 }
