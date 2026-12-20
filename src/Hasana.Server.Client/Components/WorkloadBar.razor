@@ -8,7 +8,7 @@
         <title>@Description</title>
         @foreach ((string kind, double start, double length) in Segments())
         {
-            <rect class="workload-segment @kind" x="@Percent(start)" width="@Percent(length)" height="100%" fill="@(kind == "is-private" ? $"url(#{HATCH})" : null)"/>
+            <rect class="workload-segment @kind" x="@Percent(start)" width="@Percent(length)" height="100%" fill="@(kind == WorkloadTaskKind.Private.ToCssClass() ? $"url(#{HATCH})" : null)"/>
         }
     </svg>
     @if (Week.Total > 0)
@@ -37,13 +37,13 @@
         double capacity = (double)Capacity;
         double scale = Math.Max(1, Math.Max(capacity, Week.Total));
         double filled = 0;
-        foreach ((string kind, int count) in new[] { ("is-view", Week.InView), ("is-other", Week.Other), ("is-private", Week.Private) })
+        foreach ((WorkloadTaskKind kind, int count) in new[] { (WorkloadTaskKind.InView, Week.InView), (WorkloadTaskKind.Other, Week.Other), (WorkloadTaskKind.Private, Week.Private) })
         {
             double within = Math.Min(count, capacity - filled);
             if (within <= 0)
                 continue;
 
-            yield return (kind, filled / scale, within / scale);
+            yield return (kind.ToCssClass(), filled / scale, within / scale);
             filled += within;
         }
 

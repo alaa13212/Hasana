@@ -52,7 +52,7 @@
                 @if (isOpen)
                 {
                     <div @key="@($"gap-{row}")" class="workload-name workload-lane-gap"></div>
-                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" Tasks="member.Tasks"/>
+                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks"/>
                 }
             }
         }

@@ -26,7 +26,8 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
         if (!shown.Tree.RightsIn(query.TeamId, standing).Has(TeamRight.SeeWorkload))
             throw new RefusedException(Refusal.WorkloadNotAllowed);
 
-        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        CalendarSettings settings = await calendars.GetCalendarSettingsAsync(cancellationToken);
+        WorkingCalendar calendar = new(settings, clock);
         DateOnly[] weekStarts = WeekStarts(calendar, query);
         long[] teamIds = shown.Ids;
         List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking()
@@ -50,7 +51,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                     weekStarts.Select(start => WorkloadWeek.From(start, own)).ToList(), own);
             })
             .ToList())).ToList();
-        return new TeamWorkload(shown.Top.Id, shown.Top.Name, weekStarts, calendar.StartOfWeek(calendar.Today), groups);
+        return new TeamWorkload(shown.Top.Id, shown.Top.Name, weekStarts, calendar.StartOfWeek(calendar.Today), settings.WorkWeek, groups);
     }
 
     /// <summary>The first day of every week the query asks for.</summary>

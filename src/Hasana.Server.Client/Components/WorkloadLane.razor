@@ -1,35 +1,36 @@
 @using System.Globalization
 @using Hasana.Application.Workload
 @using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="workload-lane" style="@($"--workload-days: {Days.ToString(CultureInfo.InvariantCulture)}")">
+<div id="@Id" class="workload-lane" style="@($"--workload-days: {Days.ToString(CultureInfo.InvariantCulture)}; --workload-week-days: {WorkingCalendar.DAYS_IN_WEEK.ToString(CultureInfo.InvariantCulture)}")">
+    @foreach (int day in DaysOff())
+    {
+        <i class="workload-day-off" aria-hidden="true" style="@($"--day: {(day + 1).ToString(CultureInfo.InvariantCulture)}; --rows: {Rows.ToString(CultureInfo.InvariantCulture)}")"></i>
+    }
     @if (_bars.Count == 0)
     {
         <span class="workload-empty" dir="@Language.Current.HtmlDirection">@Localizer["WorkloadNoTasks"]</span>
     }
     @foreach (TaskBar bar in _bars)
     {
-        <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {KindClass(bar.Task.Kind)}")" title="@FullName(bar.Task)"
+        <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {bar.Task.Kind.ToCssClass()}")" title="@FullName(bar.Task)"
                 style="@($"--from: {bar.From.ToString(CultureInfo.InvariantCulture)}; --to: {bar.To.ToString(CultureInfo.InvariantCulture)}; --row: {bar.Row.ToString(CultureInfo.InvariantCulture)}")"
                 dir="@Language.Current.HtmlDirection" @onclick="() => Show(bar)">
-            @if (bar.Task.Kind == WorkloadTaskKind.Private)
+            <span class="workload-task-name"><UserText Text="@NameOf(bar.Task)" IsBlock="true"/></span>
+            @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
             {
-                <span class="workload-task-name">@Localizer["PrivateTask"]</span>
-            }
-            else
-            {
-                <span class="workload-task-name"><UserText Text="@bar.Task.Name" IsBlock="true"/></span>
-                @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
-                {
-                    <span class="workload-task-project">· <UserText Text="@project" IsBlock="true"/></span>
-                }
+                <span class="workload-task-project">@SEPARATOR<UserText Text="@project" IsBlock="true"/></span>
             }
         </button>
     }
 </div>
 
 @code {
+    /// <summary>What stands between a task's name and its project's.</summary>
+    private const string SEPARATOR = " · ";
+
     private IReadOnlyList<TaskBar> _bars = [];
     private TaskBar? _shown;
 
@@ -41,9 +42,15 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<DateOnly> WeekStarts { get; set; } = [];
 
+    /// <summary>The organisation's work week, whose other days are shaded.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DayOfWeek> WorkWeek { get; set; } = [];
+
     /// <summary>The member's tasks, earliest first.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<WorkloadTask> Tasks { get; set; } = [];
+
+    private int Rows => _bars.Count == 0 ? 1 : _bars.Max(bar => bar.Row);
 
     private int Days => WeekStarts.Count * WorkingCalendar.DAYS_IN_WEEK;
 
@@ -54,7 +61,7 @@
             _shown = null;
     }
 
-    /// <summary>Each task in the weeks shown on the day columns it spans, in the first row where it overlaps no earlier task.</summary>
+    /// <summary>A bar for each task in the weeks shown, on the days it spans, in as few rows as keep bars that share a day apart.</summary>
     private List<TaskBar> Stack()
     {
         List<TaskBar> bars = new();
@@ -84,15 +91,14 @@
         return bars;
     }
 
-    private string FullName(WorkloadTask task) =>
-        task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : string.Join(" · ", new[] { task.Name, task.ProjectName }.OfType<string>());
+    /// <summary>The days shown, counted from 0, that are not in the work week.</summary>
+    private IEnumerable<int> DaysOff() =>
+        WeekStarts.Count == 0 ? [] : Enumerable.Range(0, Days).Where(day => !WorkWeek.Contains(WeekStarts[0].AddDays(day).DayOfWeek));
 
-    private static string KindClass(WorkloadTaskKind kind) => kind switch
-    {
-        WorkloadTaskKind.InView => "is-view",
-        WorkloadTaskKind.Other => "is-other",
-        _ => "is-private",
-    };
+    /// <summary>The task's name, or that it is private when the reader may not read it.</summary>
+    private string NameOf(WorkloadTask task) => task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : task.Name!;
+
+    private string FullName(WorkloadTask task) => task.ProjectName is { } project ? NameOf(task) + SEPARATOR + project : NameOf(task);
 
     /// <summary>Shows the whole name of <paramref name="bar" />, or cuts it again when it already shows.</summary>
     private void Show(TaskBar bar) => _shown = bar == _shown ? null : bar;

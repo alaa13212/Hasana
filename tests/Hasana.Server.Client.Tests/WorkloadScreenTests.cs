@@ -19,6 +19,8 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
     private static readonly DateOnly WEEK = new(2026, 12, 6);
 
+    private static readonly DayOfWeek[] SUNDAY_TO_THURSDAY = [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday];
+
     private static readonly PersonSummary MONA = new(4, "Mona Al-Saud", "mona@alnoor.example");
 
     private static readonly WorkloadTask[] TASKS =
@@ -157,12 +159,24 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         [
             "is-view --from: 1; --to: 4; --row: 1|Sketch the hero|Sketch the hero · " + project,
             "is-view --from: 2; --to: 10; --row: 2|Rig|Rig · " + project,
-            "is-other --from: 4; --to: 5; --row: 1|Brochure· Campaign|Brochure · " + other,
+            "is-other --from: 4; --to: 5; --row: 1|Brochure · Campaign|Brochure · " + other,
             "is-private --from: 5; --to: 22; --row: 1|" + hidden + "|" + hidden,
         ], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar =>
             $"{bar.ClassList[^1]} {bar.GetAttribute("style")}|{string.Join(' ', bar.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}|{bar.GetAttribute("title")}"));
         Assert.All(page.FindAll("#workload-tasks-1-4 .workload-task [dir]"), name => Assert.Equal("auto", name.GetAttribute("dir")));
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void The_days_outside_the_work_week_are_shaded_through_every_row()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-toggle-1-4").Click();
+
+        Assert.Equal(["6 2", "7 2", "13 2", "14 2", "20 2", "21 2"], page.FindAll("#workload-tasks-1-4 .workload-day-off").Select(day =>
+            string.Join(' ', day.GetAttribute("style")!.Split(';').Select(part => part.Split(':')[1].Trim()))));
     }
 
     [Fact]
@@ -224,6 +238,6 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
     private void Answer(IReadOnlyList<WorkloadTask> tasks, params WorkloadWeek[] weeks) =>
         Server.Answer<IWorkloadService, TeamWorkloadQuery, TeamWorkload>(service => service.GetTeamAsync(default!, default),
-            _ => new TeamWorkload(ART, "Art", weeks.Select(week => week.Start).ToList(), WEEK,
+            _ => new TeamWorkload(ART, "Art", weeks.Select(week => week.Start).ToList(), WEEK, SUNDAY_TO_THURSDAY,
                 [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, 6, weeks, tasks)])]));
 }
