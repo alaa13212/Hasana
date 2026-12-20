@@ -23,15 +23,19 @@ internal sealed class WorkloadMoveService(
 {
     public async Task<WorkloadMoveChoices> GetChoicesAsync(WorkloadTaskQuery query, CancellationToken cancellationToken)
     {
-        WorkloadOpening opening = await access.RequireOpenAsync(query.Scope, cancellationToken);
+        WorkloadOpeningBase opening = await access.RequireOpenAsync(query.Scope, cancellationToken);
         TaskItem task = await RequireInViewAsync(opening, query.TaskId, cancellationToken);
         Refusal? datesRefusal = await RefusalOfAsync(() => tasks.RequireMayChangeDatesAsync(task, cancellationToken));
-        long[] teamIds = await access.ReadGroupTeamIdsAsync(opening, cancellationToken);
+        long[] teamIds = await opening.ReadGroupTeamIdsAsync(cancellationToken);
         List<WorkloadReassignChoice> seats = [];
         foreach (TeamChoice team in (await taskService.GetDestinationsAsync(task.Id, cancellationToken)).Where(team => teamIds.Contains(team.Id)))
         {
             foreach (PersonSummary person in team.People)
-                seats.Add(await ChoiceOfAsync(task, new WorkloadSeat(team.Id, person.Id), cancellationToken));
+            {
+                WorkloadSeat seat = new(team.Id, person.Id);
+                Placing placing = await PlacingAsync(task, seat, cancellationToken);
+                seats.Add(new WorkloadReassignChoice(seat, person, placing.IsSuggested, placing.Refusal));
+            }
         }
 
         return new WorkloadMoveChoices(datesRefusal, seats);
@@ -43,7 +47,7 @@ internal sealed class WorkloadMoveService(
         if (Math.Abs(form.Days) > WorkloadMoveForm.MAX_DAYS)
             throw new RefusedException(Refusal.WorkloadMoveTooFar);
 
-        WorkloadOpening opening = await access.RequireOpenAsync(form.Scope, cancellationToken);
+        WorkloadOpeningBase opening = await access.RequireOpenAsync(form.Scope, cancellationToken);
         WorkloadMoveResult result = new(new DateChangeResult(), false);
         await changes.ChangeTogetherAsync(async () =>
         {
@@ -71,13 +75,13 @@ internal sealed class WorkloadMoveService(
     };
 
     /// <summary>
-    ///     The task, when a project of the Workload's view lists it or it waits in the Intake of a team a team's Workload shows; refuses with
+    ///     The task, when a project of the Workload's view lists it or it waits in an Intake the Workload shows; refuses with
     ///     <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.OtherWorkNotMoved" />.
     /// </summary>
-    private async Task<TaskItem> RequireInViewAsync(WorkloadOpening opening, long taskId, CancellationToken cancellationToken)
+    private async Task<TaskItem> RequireInViewAsync(WorkloadOpeningBase opening, long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
-        if (task.IsInIntake && opening.Teams is { } shown && shown.Ids.Contains(task.AssigneeTeamId!.Value))
+        if (task.IsInIntake && opening.IntakeTeamIds.Contains(task.AssigneeTeamId!.Value))
             return task;
 
         IQueryable<long> viewed = opening.ViewedProjectIds;
@@ -88,11 +92,11 @@ internal sealed class WorkloadMoveService(
     }
 
     /// <summary>What assigning the task to <paramref name="seat" /> does, as the assignment itself decides it.</summary>
-    private async Task<WorkloadReassignChoice> ChoiceOfAsync(TaskItem task, WorkloadSeat seat, CancellationToken cancellationToken)
+    private async Task<Placing> PlacingAsync(TaskItem task, WorkloadSeat seat, CancellationToken cancellationToken)
     {
         AssignmentPlacement placement = default;
         Refusal? refusal = await RefusalOfAsync(async () => placement = await hands.PlaceAsync(task, AssignmentOf(task.Id, seat), cancellationToken));
-        return new WorkloadReassignChoice(seat, refusal is null && placement.AssigneeId is null, refusal);
+        return new Placing(refusal is null && placement.AssigneeId is null, refusal);
     }
 
     private static AssignTaskForm AssignmentOf(long taskId, WorkloadSeat seat) => new() { TaskId = taskId, PersonId = seat.PersonId, TeamId = seat.TeamId };
@@ -110,4 +114,7 @@ internal sealed class WorkloadMoveService(
             return refused.Reason;
         }
     }
+
+    /// <summary>Where assigning a task to a seat takes it: refused with <paramref name="Refusal" />, or to the seat's Intake when <paramref name="IsSuggested" />.</summary>
+    private sealed record Placing(bool IsSuggested, Refusal? Refusal);
 }

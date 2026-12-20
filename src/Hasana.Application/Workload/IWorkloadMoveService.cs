@@ -10,7 +10,8 @@ public interface IWorkloadMoveService
 {
     /// <summary>
     ///     Whether the caller may move the task's dates, and where each member of the Workload would take it on reassigning; refuses with
-    ///     <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.UnknownPortfolio" />, <see cref="Refusal.WorkloadNotAllowed" />, <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.OtherWorkNotMoved" />.
+    ///     <see cref="Refusal.UnknownWorkloadScope" />, <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.UnknownPortfolio" />, <see cref="Refusal.WorkloadNotAllowed" />,
+    ///     <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.OtherWorkNotMoved" />.
     /// </summary>
     [Authorize]
     Task<WorkloadMoveChoices> GetChoicesAsync(WorkloadTaskQuery query, CancellationToken cancellationToken);

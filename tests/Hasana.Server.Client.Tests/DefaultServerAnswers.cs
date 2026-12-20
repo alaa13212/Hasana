@@ -365,6 +365,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
         server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default), PORTFOLIOS);
         server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), ROADMAP_DETAIL);
+        server.Answer<IPortfolioService, long, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default), id => PORTFOLIOS.First(portfolio => portfolio.Id == id));
         server.Answer<IPortfolioService, long>(service => service.CreatePortfolioAsync(default!, default), ROADMAP);
         server.Answer<IPortfolioService>(service => service.ChangeItemsAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.RenameAsync(default!, default));

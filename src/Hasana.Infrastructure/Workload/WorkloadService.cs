@@ -8,10 +8,8 @@ using Hasana.Application.Visibility;
 using Hasana.Application.Workload;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Capacity;
-using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -24,20 +22,20 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
     public async Task<WorkloadDetail> GetAsync(WorkloadQuery query, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(query);
-        WorkloadOpening opening = await access.RequireOpenAsync(query.Scope, cancellationToken);
+        WorkloadOpeningBase opening = await access.RequireOpenAsync(query.Scope, cancellationToken);
         CalendarSettings settings = await calendars.GetCalendarSettingsAsync(cancellationToken);
         WorkingCalendar calendar = new(settings, clock);
         DateOnly[] weekStarts = WeekStarts(calendar, query);
         WeeklyCapacityMeasure measure = await db.ResolveWeeklyCapacityMeasureAsync(query.Measure, cancellationToken);
-        IReadOnlyList<SeatedPeople> seated = opening.Teams is { } shown ? await ReadMembersAsync(shown, cancellationToken) : await ReadHoldersAsync(opening, cancellationToken);
+        IReadOnlyList<SeatedPeople> seated = await opening.ReadSeatedAsync(cancellationToken);
         long[] personIds = seated.SelectMany(team => team.People).Select(person => person.Id).Distinct().ToArray();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         TaskWindow window = new(opening.ViewedProjectIds, scope, weekStarts[0], WorkingCalendar.EndOfWeek(weekStarts[^1]), measure);
         IQueryable<TaskItem> dated = DatedIn(window);
         ILookup<long, WorkloadTask> tasks = (await ReadTasksAsync(dated.Where(task => task.AssigneeId != null && personIds.Contains(task.AssigneeId.Value)), window, cancellationToken))
             .ToLookup(read => read.AssigneeId!.Value, read => read.Task);
-        ILookup<long, WorkloadTask> waiting = await ReadWaitingAsync(opening, window, cancellationToken);
-        IReadOnlyDictionary<long, TriageRights> triage = opening.Teams is { } teams ? await access.ReadTriageAsync(teams, cancellationToken) : new Dictionary<long, TriageRights>();
+        ILookup<long, WorkloadTask> waiting = await ReadWaitingAsync(opening.IntakeTeamIds, window, cancellationToken);
+        IReadOnlyDictionary<long, TriageRights> triage = opening.Triage;
         IQueryable<long> people = db.People.Where(person => personIds.Contains(person.Id)).Select(person => person.Id);
         IReadOnlyList<MemberWeeklyCapacities> read = await db.ReadWeeklyCapacitiesAsync([measure], people, cancellationToken);
         Dictionary<long, decimal?> capacities = read.ToDictionary(member => member.PersonId, member => member.Lines.Single().Effective);
@@ -51,44 +49,17 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                 List<WorkloadTask> own = tasks[person.Id].ToList();
                 return new WorkloadMember(PersonSummary.From(person), capacities[person.Id], weekStarts.Select(start => loads.Sum(start, own)).ToList(), own.Select(Shown).ToList());
             })
-            .ToList(), waiting[team.TeamId].ToList(), triage.GetValueOrDefault(team.TeamId))).ToList();
+            .ToList(), triage.TryGetValue(team.TeamId, out TriageRights rights) ? new WorkloadIntake(waiting[team.TeamId].ToList(), rights) : null)).ToList();
         return new WorkloadDetail(opening.Scope, opening.Name, measure, weekStarts, calendar.StartOfWeek(calendar.Today), settings.WorkWeek, groups);
     }
 
-    /// <summary>The members of each team <paramref name="shown" />, in tree order, guests and the deactivated aside.</summary>
-    private async Task<IReadOnlyList<SeatedPeople>> ReadMembersAsync(TeamSubtree shown, CancellationToken cancellationToken)
+    /// <summary>The readable tasks of the window waiting in the Intake of each of <paramref name="intakeTeamIds" />, by team.</summary>
+    private async Task<ILookup<long, WorkloadTask>> ReadWaitingAsync(IReadOnlyCollection<long> intakeTeamIds, TaskWindow window, CancellationToken cancellationToken)
     {
-        long[] teamIds = shown.Ids;
-        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking()
-            .Include(membership => membership.Person)
-            .Where(membership => teamIds.Contains(membership.TeamId) && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
-            .ToListAsync(cancellationToken);
-        ILookup<long, Person> byTeam = memberships.ToLookup(membership => membership.TeamId, membership => membership.Person);
-        return shown.Teams.Select(team => new SeatedPeople(team.Id, team.Name, byTeam[team.Id].ToList())).ToList();
-    }
-
-    /// <summary>Whoever holds a task of the portfolio's Workload, under each team they hold one in, by team name.</summary>
-    private async Task<IReadOnlyList<SeatedPeople>> ReadHoldersAsync(WorkloadOpening opening, CancellationToken cancellationToken)
-    {
-        var seats = await access.HeldTasks(opening)
-            .Select(task => new { TeamId = task.AssigneeTeamId!.Value, TeamName = task.AssigneeTeam!.Name, PersonId = task.AssigneeId!.Value })
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        long[] personIds = seats.Select(seat => seat.PersonId).Distinct().ToArray();
-        Dictionary<long, Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
-        return seats.GroupBy(seat => (seat.TeamId, seat.TeamName))
-            .OrderBy(team => team.Key.TeamName, StringComparer.CurrentCultureIgnoreCase).ThenBy(team => team.Key.TeamId)
-            .Select(team => new SeatedPeople(team.Key.TeamId, team.Key.TeamName, team.Select(seat => people[seat.PersonId]).ToList()))
-            .ToList();
-    }
-
-    /// <summary>The readable tasks of the window waiting in the Intake of each team a team's Workload shows, by team; none on a portfolio's.</summary>
-    private async Task<ILookup<long, WorkloadTask>> ReadWaitingAsync(WorkloadOpening opening, TaskWindow window, CancellationToken cancellationToken)
-    {
-        if (opening.Teams is not { } shown)
+        if (intakeTeamIds.Count == 0)
             return Array.Empty<WorkloadTask>().ToLookup(_ => 0L);
 
-        long[] teamIds = shown.Ids;
+        long[] teamIds = intakeTeamIds.ToArray();
         IQueryable<TaskItem> waiting = DatedIn(window).Where(window.Scope.Tasks)
             .Where(task => task.AssigneeId == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value));
         return (await ReadTasksAsync(waiting, window, cancellationToken))
@@ -165,9 +136,6 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
 
     /// <summary>A Workload task with the person and team it is assigned to; no person while it waits in the team's Intake.</summary>
     private sealed record AssignedTask(long? AssigneeId, long? AssigneeTeamId, WorkloadTask Task);
-
-    /// <summary>The people of one group of a Workload: its team, and who has a row in it.</summary>
-    private sealed record SeatedPeople(long TeamId, string TeamName, IReadOnlyList<Person> People);
 
     /// <summary>Between which days tasks are read, which projects are in view, what the reader may read, and what the tasks are measured in.</summary>
     private sealed record TaskWindow(IQueryable<long> ViewedProjectIds, ReadScope Scope, DateOnly From, DateOnly To, WeeklyCapacityMeasure Measure);

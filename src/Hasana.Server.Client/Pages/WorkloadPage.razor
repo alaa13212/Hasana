@@ -115,23 +115,16 @@ else
     [Parameter, SupplyParameterFromQuery(Name = FIELD_QUERY)]
     public string? Field { get; set; }
 
-    /// <summary>The team or portfolio the address opens the Workload of.</summary>
-    private WorkloadScope Scope => PortfolioId is { } portfolioId ? WorkloadScope.OfPortfolio(portfolioId) : WorkloadScope.OfTeam(TeamId ?? 0);
+    /// <summary>The team or portfolio the address opens the Workload of, as the page shows it.</summary>
+    private Place Shown => PortfolioId is { } portfolioId
+        ? new Place(WorkloadScope.OfPortfolio(portfolioId), LiveItemKind.PortfolioWorkload, new Crumb(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false), PortfolioLink.PathOf(portfolioId))
+        : new Place(WorkloadScope.OfTeam(TeamId!.Value), LiveItemKind.Workload, new Crumb(TeamsPage.ROUTE, Localizer["Teams"], IsTyped: false), TeamPage.RouteOf(TeamId.Value));
 
-    private IReadOnlyList<Crumb> Crumbs => Scope.Kind == WorkloadScopeKind.Portfolio
-        ?
-        [
-            new(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false),
-            new(PortfolioLink.PathOf(Scope.Id), _workload!.Name, IsTyped: true),
-        ]
-        :
-        [
-            new(TeamsPage.ROUTE, Localizer["Teams"], IsTyped: false),
-            new(TeamPage.RouteOf(Scope.Id), _workload!.Name, IsTyped: true),
-        ];
+    private WorkloadScope Scope => Shown.Scope;
 
-    protected override IEnumerable<LiveItem> Watching =>
-        [new LiveItem(Scope.Kind == WorkloadScopeKind.Portfolio ? LiveItemKind.PortfolioWorkload : LiveItemKind.Workload, Scope.Id)];
+    private IReadOnlyList<Crumb> Crumbs => [Shown.Listing, new(Shown.PagePath, _workload!.Name, IsTyped: true)];
+
+    protected override IEnumerable<LiveItem> Watching => [new LiveItem(Shown.Watched, Scope.Id)];
 
     /// <summary>The address of a team's Workload.</summary>
     public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/workload";
@@ -169,7 +162,7 @@ else
         WorkloadDetail workload = await Workloads.GetAsync(
             new WorkloadQuery { Scope = Scope, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)), cancellationToken);
         _workload = workload;
-        if (_intakePicked is { } intake && workload.GroupOf(intake.TeamId)?.Intake.Any(task => task.TaskId == intake.TaskId) != true)
+        if (_intakePicked is { } intake && workload.GroupOf(intake.TeamId)?.Intake?.Tasks.Any(task => task.TaskId == intake.TaskId) != true)
             _intakePicked = null;
     }
 
@@ -238,6 +231,12 @@ else
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(WEEK_QUERY, first.ToIsoDate()));
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    ///     A team or portfolio whose Workload the page shows: the Workload's scope, the live item it watches, the crumb of the list the team or portfolio is
+    ///     in, and the address of its own page.
+    /// </summary>
+    private sealed record Place(WorkloadScope Scope, LiveItemKind Watched, Crumb Listing, string PagePath);
 
     /// <summary>A task a move sent to a team's Intake with a member as its Suggested assignee.</summary>
     private sealed record SuggestedMove(string TaskName, string TeamName, string PersonName);

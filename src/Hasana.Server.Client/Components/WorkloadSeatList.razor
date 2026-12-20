@@ -3,21 +3,21 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@($"reassign-list-{TaskId}")" class="workload-seats" role="group" aria-label="@Label">
-    @foreach (WorkloadGroup group in Workload.Groups.Where(group => group.Members.Any(member => ChoiceAt(group, member) is not null)))
+    @foreach (WorkloadGroup group in Workload.Groups)
     {
-        <p class="workload-seats-team"><UserText Text="@group.TeamName"/></p>
-        @foreach (WorkloadMember member in group.Members)
-        {
-            WorkloadSeat seat = new(group.TeamId, member.Person.Id);
-            if (ChoiceAt(group, member) is not { } choice)
-                continue;
+        List<WorkloadReassignChoice> offered = OfferedIn(group);
+        if (offered.Count == 0)
+            continue;
 
-            WorkloadWeek? week = member.Weeks.FirstOrDefault(item => item.Start == Week);
-            <button type="button" id="@($"reassign-{TaskId}-{group.TeamId}-{member.Person.Id}")" class="workload-seat" disabled="@(!choice.IsPickable)"
+        <p class="workload-seats-team"><UserText Text="@group.TeamName"/></p>
+        @foreach (WorkloadReassignChoice choice in offered)
+        {
+            WorkloadSeat seat = choice.Seat;
+            <button type="button" id="@($"reassign-{TaskId}-{seat.TeamId}-{seat.PersonId}")" class="workload-seat" disabled="@(!choice.IsPickable)"
                     @onclick="() => OnPicked.InvokeAsync(seat)">
-                <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
+                <PersonAvatar PersonId="choice.Person.Id" Name="@choice.Person.Name" IsSmall="true"/>
                 <span class="min-w-0 flex-1">
-                    <span class="block wrap-anywhere"><UserText Text="@member.Person.Name"/></span>
+                    <span class="block wrap-anywhere"><UserText Text="@choice.Person.Name"/></span>
                     @if (choice.Refusal is { } refusal)
                     {
                         <span class="block text-xs">@Localizer.Name(refusal)</span>
@@ -27,10 +27,7 @@
                         <span class="block text-xs">@Localizer.WithUserText("WorkloadHandOffByDragging", group.TeamName)</span>
                     }
                 </span>
-                @if (week is not null)
-                {
-                    <bdi class="workload-seat-load" dir="ltr">@LoadText(week, member.Capacity)</bdi>
-                }
+                <bdi class="workload-seat-load" dir="ltr">@LoadText(Workload.MemberAt(seat))</bdi>
             </button>
         }
     }
@@ -65,13 +62,14 @@
     [Parameter, EditorRequired]
     public EventCallback<WorkloadSeat> OnPicked { get; set; }
 
-    /// <summary>Where giving the task to the member's row in the group takes it; null for the excluded row or one not offered.</summary>
-    private WorkloadReassignChoice? ChoiceAt(WorkloadGroup group, WorkloadMember member)
-    {
-        WorkloadSeat seat = new(group.TeamId, member.Person.Id);
-        return seat == Excluded ? null : Choices.Seats.FirstOrDefault(offered => offered.Seat == seat);
-    }
+    /// <summary>Where giving the task to each person offered in the group's team takes it, the excluded row aside.</summary>
+    private List<WorkloadReassignChoice> OfferedIn(WorkloadGroup group) =>
+        Choices.Seats.Where(choice => choice.Seat.TeamId == group.TeamId && choice.Seat != Excluded).ToList();
 
-    private static string LoadText(WorkloadWeek week, decimal? capacity) =>
-        capacity is { } line ? $"{week.Total.ToCapacityText()} / {line.ToCapacityText()}" : week.Total.ToCapacityText();
+    /// <summary>The load of <paramref name="member" />'s row in the week, against their capacity when they have one; zero for someone with no row.</summary>
+    private string LoadText(WorkloadMember? member)
+    {
+        decimal total = member?.Weeks.FirstOrDefault(week => week.Start == Week)?.Total ?? 0;
+        return member?.Capacity is { } line ? $"{total.ToCapacityText()} / {line.ToCapacityText()}" : total.ToCapacityText();
+    }
 }

@@ -1,0 +1,65 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Projects
+@inject IPortfolioService PortfolioService
+@inject IProjectService ProjectService
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="@($"add-portfolio-{Kind}")" Title="@Localizer[IsPortfolio ? "AddPortfolioToPortfolio" : "AddProjectToPortfolio"]" SubmitText="@Localizer["AddToPortfolio"]"
+            Model="_form" Send="AddAsync" ButtonClass="@ButtonClass" OnOpening="ReadCandidatesAsync" OnAccepted="OnAccepted">
+    <OptionField TValue="long?" Id="@($"portfolio-{Kind}")" Label="@Localizer[IsPortfolio ? "Portfolio" : "Project"]" Items="Candidates" ItemText="TextOf"
+                 Value="_chosenId" ValueChanged="id => _chosenId = id" ValueExpression="() => _chosenId"/>
+</FormDialog>
+
+@code {
+    private readonly PortfolioItemsForm _form = new();
+    private IReadOnlyList<Candidate> _candidates = [];
+    private long? _chosenId;
+
+    /// <summary>The portfolio the dialog adds to.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioDetail Detail { get; set; } = null!;
+
+    /// <summary>Whether the dialog nests a portfolio, rather than adding a project.</summary>
+    [Parameter]
+    public bool IsPortfolio { get; set; }
+
+    /// <summary>The daisyUI classes of the button that opens the dialog.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-sm";
+
+    /// <summary>Runs once the item is added.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    private string Kind => IsPortfolio ? "portfolio" : "project";
+
+    /// <summary>Nothing chosen yet, then each candidate the portfolio does not list.</summary>
+    private IReadOnlyList<long?> Candidates => [null, .. _candidates.Select(candidate => (long?)candidate.Id)];
+
+    private async Task ReadCandidatesAsync()
+    {
+        _chosenId = null;
+        _candidates = IsPortfolio
+            ? (await PortfolioService.GetPortfoliosAsync(CancellationToken.None))
+            .Where(portfolio => portfolio.Id != Detail.Id && Detail.Portfolios.All(row => row.PortfolioId != portfolio.Id))
+            .Select(portfolio => new Candidate(portfolio.Id, portfolio.Name)).ToList()
+            : (await ProjectService.GetActiveProjectsAsync(CancellationToken.None))
+            .Where(project => Detail.Projects.All(row => row.ProjectId != project.Id))
+            .Select(project => new Candidate(project.Id, project.Name)).ToList();
+    }
+
+    private string TextOf(long? id) =>
+        _candidates.FirstOrDefault(candidate => candidate.Id == id)?.Name ?? Localizer[IsPortfolio ? "ChoosePortfolio" : "ChooseProject"];
+
+    private Task AddAsync(PortfolioItemsForm form)
+    {
+        form.PortfolioId = Detail.Id;
+        long[] chosen = _chosenId is { } id ? [id] : [];
+        form.AddedProjectIds = IsPortfolio ? [] : chosen;
+        form.AddedPortfolioIds = IsPortfolio ? chosen : [];
+        return PortfolioService.ChangeItemsAsync(form, CancellationToken.None);
+    }
+
+    /// <summary>A project or portfolio the dialog offers.</summary>
+    private sealed record Candidate(long Id, string Name);
+}

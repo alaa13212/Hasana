@@ -1012,4 +1012,7 @@ public enum Refusal
 
     /// <summary>A portfolio would list itself, directly or through the portfolios nested in it.</summary>
     PortfolioCycle,
+
+    /// <summary>A Workload is opened on something other than a team or a portfolio.</summary>
+    UnknownWorkloadScope,
 }

@@ -172,7 +172,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Equal([onTrack, atRisk, offTrack], page.FindAll($"{row} .rollup-count .status-badge").Select(badge => badge.TextContent));
         Assert.Equal(["2", "1", "0"], page.FindAll($"{row} .rollup-count .rollup-value").Select(value => value.TextContent));
         Assert.Contains(latest, page.Find($"{row} .rollup-finish").TextContent, StringComparison.Ordinal);
-        Assert.Equal(PortfolioLink.PathOf(LAUNCHES), page.Find($"{row} a.row-link").GetAttribute("href"));
+        Assert.Equal(PortfolioLink.NestedPathOf(LAUNCHES, DefaultServerAnswers.ROADMAP), page.Find($"{row} a.row-link").GetAttribute("href"));
         Assert.Contains("portfolio-open", page.Find($"#portfolio-open-{LAUNCHES}").ClassList);
         page.Find($"#portfolio-open-{LAUNCHES}").Click();
 
@@ -228,6 +228,64 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [] });
 
         Assert.Equal(empty, Show().Find("#portfolio-empty").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "This portfolio lists 3 items you can't see.")]
+    [InlineData("ar", "تدرج هذه المحفظة 3 عناصر لا يمكنك رؤيتها.")]
+    public void A_portfolio_whose_items_are_all_hidden_says_so_rather_than_that_it_is_empty(string code, string hidden)
+    {
+        UseLanguage(code);
+        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [], HiddenItemCount = 3 });
+
+        Assert.Equal(hidden, Show().Find("#portfolio-empty").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Every project in this portfolio is completed.")]
+    [InlineData("ar", "كل المشاريع في هذه المحفظة مكتملة.")]
+    public void A_portfolio_listing_only_completed_projects_says_so_until_they_are_shown(string code, string completed)
+    {
+        UseLanguage(code);
+        PortfolioProjectRow done = new(9, "Pilot", ItemVisibility.Public, "Art", DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, IsLate = false });
+        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [done], HiddenItemCount = 1 });
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        Assert.Equal(completed, page.Find("#portfolio-empty").TextContent);
+        page.Find("#show-completed-projects").Change(true);
+        Assert.Empty(page.FindAll("#portfolio-empty"));
+        Assert.Single(page.FindAll("#portfolio-projects li"));
+    }
+
+    [Theory]
+    [InlineData("en", "Back to Roadmap")]
+    [InlineData("ar", "العودة إلى Roadmap")]
+    public void A_nested_portfolio_opened_from_its_parent_leads_back_to_it(string code, string back)
+    {
+        UseLanguage(code);
+        AnswerNested();
+        Server.Answer<IPortfolioService, long, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default),
+            id => new PortfolioSummary(id, "Roadmap", ItemVisibility.Public, DefaultServerAnswers.ART, "Art"));
+
+        IRenderedComponent<PortfolioPage> page = ShowOpenedFromRoadmap();
+
+        Assert.Equal(PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP), page.Find("#portfolio-back").GetAttribute("href"));
+        Assert.Equal(back, page.Find("#portfolio-back").GetAttribute("aria-label"));
+        Assert.Equal([PortfoliosPage.ROUTE, PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP)], page.FindAll(".breadcrumbs a").Select(crumb => crumb.GetAttribute("href")));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_portfolio_opened_from_one_the_reader_may_not_read_leads_back_only_to_the_list()
+    {
+        UseLanguage("en");
+        AnswerNested();
+        Server.Refuse<IPortfolioService>(service => service.GetPortfolioSummaryAsync(0, default), Refusal.UnknownPortfolio);
+
+        IRenderedComponent<PortfolioPage> page = ShowOpenedFromRoadmap();
+
+        Assert.Empty(page.FindAll("#portfolio-back"));
+        Assert.Equal([PortfoliosPage.ROUTE], page.FindAll(".breadcrumbs a").Select(crumb => crumb.GetAttribute("href")));
     }
 
     [Fact]
@@ -338,6 +396,12 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
     private IRenderedComponent<PortfolioPage> Show() =>
         Render<PortfolioPage>(parameters => parameters.Add(page => page.PortfolioId, DefaultServerAnswers.ROADMAP));
+
+    private IRenderedComponent<PortfolioPage> ShowOpenedFromRoadmap()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(PortfolioLink.NestedPathOf(LAUNCHES, DefaultServerAnswers.ROADMAP));
+        return Render<PortfolioPage>(parameters => parameters.Add(page => page.PortfolioId, LAUNCHES));
+    }
 
     private IRenderedComponent<PortfolioSettingsPage> ShowSettings() =>
         Render<PortfolioSettingsPage>(parameters => parameters.Add(page => page.PortfolioId, DefaultServerAnswers.ROADMAP));

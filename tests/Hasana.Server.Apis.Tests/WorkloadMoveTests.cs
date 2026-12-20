@@ -127,8 +127,8 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         Assert.All(byLead.Seats, choice => Assert.Equal((false, null, true), (choice.IsSuggested, choice.Refusal, choice.IsPickable)));
         Assert.Equal(3, byLead.Seats.Count);
         Assert.Equal(Refusal.DueDateNotAllowed, byMona.DatesRefusal);
-        Assert.Equal(new WorkloadReassignChoice(new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id), true), byMona.Seats.Single(choice => choice.Seat.PersonId == Cast.Sara.Id));
-        Assert.Equal(new WorkloadReassignChoice(new WorkloadSeat(Cast.ArtId, Cast.Mona.Id), false), byMona.Seats.Single(choice => choice.Seat.PersonId == Cast.Mona.Id));
+        Assert.Equal((new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id), true, (Refusal?)null), SeatOf(byMona, Cast.Sara));
+        Assert.Equal((new WorkloadSeat(Cast.ArtId, Cast.Mona.Id), false, (Refusal?)null), SeatOf(byMona, Cast.Mona));
         Assert.Equal(new[] { Cast.Lead.Id, Cast.Mona.Id }.Order(), byMona.Seats.Where(choice => choice.IsPickable).Select(choice => choice.Seat.PersonId).Order());
         Assert.Empty(leadOnly.Seats);
     }
@@ -236,4 +236,11 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     }
 
     private IWorkloadMoveService Moves(TestWorkspace.Member member) => Cast.Workspace.Server.Api<IWorkloadMoveService>(member.Browser);
+
+    /// <summary>The seat, Hand-off and refusal of reassigning to <paramref name="member" /> in <paramref name="choices" />.</summary>
+    private static (WorkloadSeat Seat, bool IsSuggested, Refusal? Refusal) SeatOf(WorkloadMoveChoices choices, TestWorkspace.Member member)
+    {
+        WorkloadReassignChoice choice = choices.Seats.Single(offered => offered.Seat.PersonId == member.Id);
+        return (choice.Seat, choice.IsSuggested, choice.Refusal);
+    }
 }

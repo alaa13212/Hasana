@@ -5347,7 +5347,7 @@
     <value>Workload of {0}</value>
   </data>
   <data name="WorkloadPortfolioEmpty" xml:space="preserve">
-    <value>No assigned tasks with a Due date in the projects of this portfolio you can see.</value>
+    <value>No open tasks with a Due date assigned to active people in the projects of this portfolio you can see.</value>
   </data>
   <data name="PreviousWeek" xml:space="preserve">
     <value>Previous week</value>
@@ -5889,10 +5889,37 @@
   <data name="RefusalPortfolioCycle" xml:space="preserve">
     <value>A portfolio cannot list itself, directly or through the portfolios in it.</value>
   </data>
+  <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
+    <value>That is not a team or a portfolio, so it has no Workload.</value>
+  </data>
   <data name="NoProjectPortfolios" xml:space="preserve">
     <value>This project is in no portfolio you can see.</value>
   </data>
   <data name="PortfolioOwnedBy" xml:space="preserve">
     <value>Owned by {0}</value>
+  </data>
+  <data name="BackToPortfolio" xml:space="preserve">
+    <value>Back to {0}</value>
+  </data>
+  <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
+    <value>Every project in this portfolio is completed.</value>
+  </data>
+  <data name="HiddenPortfolioItemsZero" xml:space="preserve">
+    <value>This portfolio lists nothing you can see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOne" xml:space="preserve">
+    <value>This portfolio lists 1 item you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsTwo" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsFew" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsMany" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOther" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
   </data>
 </root>

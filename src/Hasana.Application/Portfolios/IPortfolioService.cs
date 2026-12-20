@@ -26,6 +26,9 @@ public interface IPortfolioService
     /// </summary>
     Task<PortfolioDetail> GetPortfolioAsync(long portfolioId, CancellationToken cancellationToken);
 
+    /// <summary>A portfolio as a list of portfolios shows it; refuses with <see cref="Refusal.UnknownPortfolio" />.</summary>
+    Task<PortfolioSummary> GetPortfolioSummaryAsync(long portfolioId, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Adds and removes projects and nested portfolios the caller may read; refuses with <see cref="Refusal.UnknownPortfolio" />, with <see cref="Refusal.UnknownProject" />,
     ///     with <see cref="Refusal.PortfolioChangeNotAllowed" /> unless the caller works on the owning team's projects, and with <see cref="Refusal.PortfolioCycle" />

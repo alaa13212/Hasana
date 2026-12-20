@@ -14,20 +14,20 @@
     <ChildContent>
         <div class="task-pane-body flex flex-1 flex-col gap-3 overflow-y-auto p-4">
             <RefusalAlert Refusal="Refusal"/>
-            @if (Group is { } group && Shown is { } task)
+            @if (Group is { Intake: { } intake } group && Shown is { } task)
             {
                 <WorkloadTaskCard Id="@($"workload-intake-task-{task.TaskId}")" Task="task">
                     <a class="link text-xs" href="@Home.PathOf(task.TaskId!.Value)">@Localizer["WorkloadOpenTask"]</a>
-                    @if (group.Triage.CanClaim)
+                    @if (intake.Triage.CanClaim)
                     {
                         <ActionButton Id="@($"workload-claim-{task.TaskId}")" Class="btn-primary btn-sm self-start" Text="@Localizer["Claim"]" OnClick="() => OnClaim.InvokeAsync(task)"/>
                     }
-                    @if (group.Triage.CanTriage && _choices is { } choices)
+                    @if (intake.Triage.CanTriage && _choices is { } choices)
                     {
                         <p class="workload-seats-team">@Localizer["AssignMember"]</p>
                         <WorkloadSeatList Workload="Workload" TaskId="task.TaskId!.Value" Choices="choices" Week="WeekOf(task)" Label="@Localizer["AssignMember"]" OnPicked="seat => AssignAsync(task, seat)"/>
                     }
-                    else if (!group.Triage.CanTriage && !group.Triage.CanClaim)
+                    else if (!intake.Triage.CanTriage && !intake.Triage.CanClaim)
                     {
                         <p id="workload-intake-triaged-by" class="text-muted text-xs">@Localizer.Name(Application.Refusals.Refusal.TriageNotAllowed)</p>
                     }
@@ -63,7 +63,7 @@
 
     private WorkloadGroup? Group => Workload.GroupOf(Pick.TeamId);
 
-    private WorkloadTask? Shown => Group?.Intake.FirstOrDefault(task => task.TaskId == Pick.TaskId);
+    private WorkloadTask? Shown => Group?.Intake?.Tasks.FirstOrDefault(task => task.TaskId == Pick.TaskId);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -73,7 +73,7 @@
 
         _loaded = Pick;
         _choices = null;
-        if (Group?.Triage.CanTriage == true)
+        if (Group?.Intake?.Triage.CanTriage == true)
             await LoadAsync();
     }
 

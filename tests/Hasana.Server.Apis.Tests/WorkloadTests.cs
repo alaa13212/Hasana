@@ -51,9 +51,9 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         WorkloadDetail workload = await ReadAsync(Cast.Mona);
 
         Assert.Equal([(art, "Poster", Cast.Week.AddDays(2)), (handed, "Banner", Cast.Week.AddDays(9))],
-            workload.Groups[0].Intake.Select(task => (task.TaskId!.Value, task.Name!, task.DueDate)));
-        Assert.Equal([(characters, "Hero")], workload.Groups[1].Intake.Select(task => (task.TaskId!.Value, task.Name!)));
-        Assert.Equal([WorkloadTaskKind.InView, WorkloadTaskKind.Other], workload.Groups[0].Intake.Select(task => task.Kind));
+            workload.Groups[0].Intake!.Tasks.Select(task => (task.TaskId!.Value, task.Name!, task.DueDate)));
+        Assert.Equal([(characters, "Hero")], workload.Groups[1].Intake!.Tasks.Select(task => (task.TaskId!.Value, task.Name!)));
+        Assert.Equal([WorkloadTaskKind.InView, WorkloadTaskKind.Other], workload.Groups[0].Intake!.Tasks.Select(task => task.Kind));
     }
 
     [Fact]
@@ -67,8 +67,8 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         WorkloadDetail byMona = await ReadAsync(Cast.Mona);
         WorkloadDetail byLead = await ReadAsync(Cast.Lead);
 
-        Assert.Empty(byMona.Groups[0].Intake);
-        Assert.Equal([task], byLead.Groups[0].Intake.Select(shown => shown.TaskId!.Value));
+        Assert.Empty(byMona.Groups[0].Intake!.Tasks);
+        Assert.Equal([task], byLead.Groups[0].Intake!.Tasks.Select(shown => shown.TaskId!.Value));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     {
         WorkloadDetail byMona = await ReadAsync(Cast.Mona);
 
-        Assert.False(byMona.Groups[0].Triage.CanClaim);
+        Assert.False(byMona.Groups[0].Intake!.Triage.CanClaim);
     }
 
     [Fact]
@@ -88,9 +88,9 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         WorkloadDetail byMona = await ReadAsync(Cast.Mona);
         WorkloadDetail bySara = await Workloads(Cast.Sara).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.CharactersId) }, Ct);
 
-        Assert.Equal([new TriageRights(true, false), new TriageRights(true, false)], byLead.Groups.Select(group => group.Triage));
-        Assert.Equal([new TriageRights(false, true), new TriageRights(false, false)], byMona.Groups.Select(group => group.Triage));
-        Assert.Equal([new TriageRights(false, false)], bySara.Groups.Select(group => group.Triage));
+        Assert.Equal([new TriageRights(true, false), new TriageRights(true, false)], byLead.Groups.Select(group => group.Intake!.Triage));
+        Assert.Equal([new TriageRights(false, true), new TriageRights(false, false)], byMona.Groups.Select(group => group.Intake!.Triage));
+        Assert.Equal([new TriageRights(false, false)], bySara.Groups.Select(group => group.Intake!.Triage));
     }
 
     [Fact]

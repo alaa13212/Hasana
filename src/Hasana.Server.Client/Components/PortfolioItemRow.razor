@@ -1,0 +1,65 @@
+@using Hasana.Domain.Visibility
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@Lead
+<NameTile ItemId="ItemId" Name="@Name" IsSmall="true"/>
+<div class="list-col-grow flex min-w-0 flex-col gap-1">
+    <div class="flex flex-wrap items-center gap-x-2">
+        <a class="row-link font-medium" href="@Href"><UserText Text="@Name"/></a>
+        <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", TeamName)</span>
+        <VisibilityBadge Visibility="Visibility" Class="badge-sm"/>
+    </div>
+    @Line
+</div>
+@if (CanEdit)
+{
+    <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveFromPortfolio", Name]" OnClick="OnRemove">
+        <Icon Name="IconName.Close" Class="size-4"/>
+    </ActionButton>
+}
+@Below
+
+@code {
+    /// <summary>The id of the project or portfolio the row shows, which colours its tile.</summary>
+    [Parameter, EditorRequired]
+    public long ItemId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The page the row's name opens.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>The name of the team that owns the item.</summary>
+    [Parameter, EditorRequired]
+    public string TeamName { get; set; } = string.Empty;
+
+    [Parameter]
+    public ItemVisibility Visibility { get; set; }
+
+    /// <summary>The element id of the button that takes the item out of the portfolio.</summary>
+    [Parameter, EditorRequired]
+    public string RemoveId { get; set; } = string.Empty;
+
+    /// <summary>Whether the row offers to take the item out of the portfolio.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Runs when the person takes the item out of the portfolio.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    /// <summary>What comes before the tile; nothing when null.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    /// <summary>The line under the name that sums up the item.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Line { get; set; } = null!;
+
+    /// <summary>What opens under the row across its width; nothing when null.</summary>
+    [Parameter]
+    public RenderFragment? Below { get; set; }
+}

@@ -57,10 +57,10 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), false));
         Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), new WorkloadMoveChoices(null,
         [
-            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), false),
-            new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), false),
-            new WorkloadReassignChoice(new WorkloadSeat(ART, HALA.Id), false, Refusal.AssignmentNotAllowed),
-            new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), true),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, HALA.Id), HALA, false, Refusal.AssignmentNotAllowed),
+            new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), SARA, true),
         ]));
     }
 
@@ -69,7 +69,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default),
-            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), false), new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), false)]));
+            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false), new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), SARA, false)]));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
         page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
@@ -135,6 +135,30 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.Equal(14, page.FindAll("#workload-tasks-1-4 [data-drop-day]").Count);
         Assert.Equal(MONAS_ROW, page.Find("#workload-member-1-4").GetAttribute("data-drop-slot"));
         Assert.Equal("1", page.Find("#workload-cell-1-4-2026-12-13").GetAttribute("data-drop-week"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_portfolios_Reassign_list_offers_a_teammate_with_no_row_at_no_load(string code)
+    {
+        UseLanguage(code);
+        WorkloadDetail team = Workload();
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default),
+            team with { Scope = WorkloadScope.OfPortfolio(PROGRAMME), Groups = [team.Groups[0] with { Members = [team.Groups[0].Members[1]], Intake = null }] });
+        Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default),
+            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false), new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false)]));
+        IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.PortfolioId, PROGRAMME));
+        page.WaitForElement("#workload-member-1-4");
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForElement("#reassign-11");
+        page.Find("#reassign-11").Click();
+
+        Assert.Equal(["Lina Al-Harbi"], page.FindAll("#reassign-list-11 .workload-seat").Select(seat => seat.QuerySelector(".wrap-anywhere")!.TextContent.Trim()));
+        Assert.Equal("0", page.Find("#reassign-11-1-3 .workload-seat-load").TextContent);
+        Assert.False(page.Find("#reassign-11-1-3").HasAttribute("disabled"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]
@@ -456,8 +480,8 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
             [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday],
             [
                 new WorkloadGroup(ART, "Art", [new WorkloadMember(LINA, 6, idle, []), new WorkloadMember(MONA, 6, weeks, TASKS), new WorkloadMember(HALA, 6, idle, [])],
-                    [new WorkloadTask(POSTER, "Poster", "Spring release", WEEK.AddDays(2), WEEK.AddDays(2), WorkloadTaskKind.InView)], triage),
-                new WorkloadGroup(CHARACTERS, "Characters", [new WorkloadMember(SARA, 6, idle, [])], [], triage),
+                    new WorkloadIntake([new WorkloadTask(POSTER, "Poster", "Spring release", WEEK.AddDays(2), WEEK.AddDays(2), WorkloadTaskKind.InView)], triage)),
+                new WorkloadGroup(CHARACTERS, "Characters", [new WorkloadMember(SARA, 6, idle, [])], new WorkloadIntake([], triage)),
             ]);
     }
 

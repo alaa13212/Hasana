@@ -1,10 +1,13 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Application.Workload;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using ModelContextProtocol.Client;
 using Hasana.Server.Apis.Tests.Extensions;
@@ -50,8 +53,51 @@ public sealed class PortfolioWorkloadTests(PostgresContainer postgres) : Workloa
         Assert.Equal((WorkloadScope.OfPortfolio(_programme), "Programme"), (workload.Scope, workload.Name));
         Assert.Equal(["Art", "Characters", "Design"], workload.Groups.Select(group => group.TeamName));
         Assert.Equal([["Mona Al-Saud"], ["Sara Al-Noor"], ["Dina Al-Otaibi"]], workload.Groups.Select(group => group.Members.Select(member => member.Person.Name)));
-        Assert.All(workload.Groups, group => Assert.Equal((0, default(TriageRights)), (group.Intake.Count, group.Triage)));
+        Assert.All(workload.Groups, group => Assert.Null(group.Intake));
         Assert.Equal(WorkloadQuery.DEFAULT_WEEKS, workload.WeekStarts.Count);
+    }
+
+    [Fact]
+    public async Task A_deactivated_holder_has_no_row_and_a_guest_keeps_theirs()
+    {
+        await TaskOfAsync(Cast.Mona, new Work("Sketch", Cast.Week.AddDays(1)));
+        await TaskOfAsync(Cast.Sara, new Work("Rig", Cast.Week.AddDays(2)));
+        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Sara.Id, Ct);
+        await Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.ArtId, PersonId = Cast.Mona.Id, Role = TeamRole.Guest }, Ct);
+
+        WorkloadDetail workload = await ReadAsync(Cast.Lead);
+
+        Assert.Equal([(Cast.ArtId, Cast.Mona.Id)], workload.Groups.SelectMany(group => group.Members.Select(member => (group.TeamId, member.Person.Id))));
+    }
+
+    [Fact]
+    public async Task Someone_holding_work_in_two_teams_has_a_row_under_each_counting_each_task_once()
+    {
+        await Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Mona.Id, Role = TeamRole.Member }, Ct);
+        await Portfolios(Cast.Dina).ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = _designWork, AddedProjectIds = [Cast.SpringId] }, Ct);
+        long sketch = await TaskOfAsync(Cast.Mona, new Work("Sketch", Cast.Week.AddDays(1)));
+        long poster = await Cast.Dina.QuickAddAsync(_campaign, "Poster");
+        await Cast.Dina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = poster, PersonId = Cast.Mona.Id, TeamId = Cast.DesignId }, Ct);
+        await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(poster, Cast.Week.AddDays(2)), Ct);
+
+        WorkloadDetail workload = await ReadAsync(Cast.Lead);
+
+        WorkloadMember[] rows = workload.Groups.SelectMany(group => group.Members).Where(member => member.Person.Id == Cast.Mona.Id).ToArray();
+        Assert.Equal([Cast.ArtId, Cast.DesignId], workload.Groups.Where(group => group.Members.Any(member => member.Person.Id == Cast.Mona.Id)).Select(group => group.TeamId));
+        Assert.All(rows, row => Assert.Equal([sketch, poster], row.Tasks.Select(task => task.TaskId!.Value)));
+        Assert.All(rows, row => Assert.Equal(2m, row.Weeks[0].InView));
+    }
+
+    [Fact]
+    public async Task The_Reassign_choices_offer_a_member_of_a_shown_team_who_has_no_row()
+    {
+        long sketch = await TaskOfAsync(Cast.Mona, new Work("Sketch", Cast.Week.AddDays(1)));
+
+        WorkloadDetail workload = await ReadAsync(Cast.Lead);
+        WorkloadMoveChoices choices = await Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { Scope = WorkloadScope.OfPortfolio(_programme), TaskId = sketch }, Ct);
+
+        Assert.DoesNotContain(workload.Groups.SelectMany(group => group.Members), member => member.Person.Id == Cast.Lead.Id);
+        Assert.Contains(choices.Seats, choice => choice.Seat == new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) && choice.Person.Name == "Lina Al-Harbi");
     }
 
     [Fact]
@@ -138,6 +184,24 @@ public sealed class PortfolioWorkloadTests(PostgresContainer postgres) : Workloa
 
         await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(elsewhere, Cast.Week.AddDays(1)), Ct);
         await signal.WaitAsync();
+    }
+
+    [Fact]
+    public async Task A_watched_portfolio_Workload_hears_its_holder_leave_and_not_of_their_other_work_once_they_have()
+    {
+        await TaskOfAsync(Cast.Sara, new Work("Rig", Cast.Week));
+        long outside = await Cast.Lead.CreateProjectAsync("Outside", Cast.ArtId);
+        long elsewhere = await TaskOfAsync(Cast.Sara, new Work("Elsewhere", Cast.Week, Project: outside));
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Mona.Browser)
+            .WatchAsync(new LiveItem(LiveItemKind.PortfolioWorkload, _programme), signal.SignalAsync);
+
+        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Sara.Id, Ct);
+        await signal.WaitAsync();
+        await signal.DrainAsync();
+
+        await Cast.Lead.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(elsewhere, Cast.Week.AddDays(1)), Ct);
+        await signal.AssertNoneAsync();
     }
 
     [Fact]

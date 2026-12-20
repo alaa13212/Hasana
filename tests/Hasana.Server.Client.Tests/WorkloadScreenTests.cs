@@ -246,8 +246,8 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
             asked = query;
             return PortfolioWorkload(
             [
-                new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, 6, [new WorkloadWeek(WEEK, 1, 0, 0)], [])], [], default),
-                new WorkloadGroup(DESIGN, "Design", [new WorkloadMember(DINA, 6, [new WorkloadWeek(WEEK, 2, 0, 0)], [])], [], default),
+                new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, 6, [new WorkloadWeek(WEEK, 1, 0, 0)], [])], null),
+                new WorkloadGroup(DESIGN, "Design", [new WorkloadMember(DINA, 6, [new WorkloadWeek(WEEK, 2, 0, 0)], [])], null),
             ]);
         });
 
@@ -266,9 +266,9 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "No assigned tasks with a Due date in the projects of this portfolio you can see.")]
-    [InlineData("ar", "لا توجد مهام مسندة لها تاريخ استحقاق في مشاريع هذه المحفظة التي يمكنك رؤيتها.")]
-    public void A_portfolio_with_no_dated_work_says_so(string code, string message)
+    [InlineData("en", "No open tasks with a Due date assigned to active people in the projects of this portfolio you can see.")]
+    [InlineData("ar", "لا توجد مهام مفتوحة لها تاريخ استحقاق ومسندة إلى أشخاص نشطين في مشاريع هذه المحفظة التي يمكنك رؤيتها.")]
+    public void A_portfolio_with_no_dated_work_of_active_people_says_so(string code, string message)
     {
         UseLanguage(code);
         Server.Answer<IWorkloadService, WorkloadQuery, WorkloadDetail>(service => service.GetAsync(default!, default), _ => PortfolioWorkload([]));
@@ -400,7 +400,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
     private static WorkloadDetail Workload(WorkloadSetup setup, IReadOnlyList<WorkloadWeek> weeks) =>
         new(WorkloadScope.OfTeam(ART), "Art", setup.Measure, weeks.Select(week => week.Start).ToList(), WEEK, SUNDAY_TO_THURSDAY,
-            [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, setup.Capacity, weeks, setup.Tasks ?? [])], [], default)]);
+            [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, setup.Capacity, weeks, setup.Tasks ?? [])], new WorkloadIntake([], default))]);
 
     private static WorkloadDetail PortfolioWorkload(IReadOnlyList<WorkloadGroup> groups) =>
         new(WorkloadScope.OfPortfolio(PROGRAMME), "Programme", WeeklyCapacityMeasure.TASK_COUNT, [WEEK], WEEK, SUNDAY_TO_THURSDAY, groups);
