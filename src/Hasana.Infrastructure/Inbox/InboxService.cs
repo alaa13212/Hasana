@@ -97,7 +97,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         InboxItem item = placed.Item;
         string text = writer.Write(new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
             item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name), language);
-        return InboxItemView.From(item, text) with { ProjectId = item.ProjectId ?? placed.ProjectId };
+        return InboxItemView.From(item, new InboxItemReadout(text, placed.ProjectId));
     }
 
     /// <summary>The caller's items about no task or tasks and projects they may read, and comments that stand, archived and snoozed ones too.</summary>

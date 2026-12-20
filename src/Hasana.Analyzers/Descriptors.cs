@@ -29,7 +29,7 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor CONCRETE_DEPENDENCY = CreateCompilationEnd("HSN0020", "Take an interface instead of the class '{0}' in '{1}'");
     public static readonly DiagnosticDescriptor WORK_SAVE = CreateCompilationEnd("HSN0021", "Change tasks and projects through IWorkChanges: '{0}' saves a change to one itself");
     public static readonly DiagnosticDescriptor WORK_BULK_CHANGE = Create("HSN0022", "Change tasks and projects in bulk through IWorkChanges");
-    public static readonly DiagnosticDescriptor VIEW_BUILT_INLINE = Create("HSN0023", "Build '{0}' through its From factory");
+    public static readonly DiagnosticDescriptor VIEW_BUILT_INLINE = Create("HSN0023", "Build or copy '{0}' only in its own file, through one of its factories");
 
     private static DiagnosticDescriptor Create(string id, string message) =>
         new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true);

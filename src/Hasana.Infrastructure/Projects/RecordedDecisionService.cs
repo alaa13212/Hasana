@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
 using Hasana.Application.Refusals;
@@ -55,7 +56,7 @@ internal sealed class RecordedDecisionService(
             .Where(attachment => attachment.RecordedDecisionId == recordedDecisionId).ToListAsync(cancellationToken);
         (string why, string whyHtml) = await richText.ShowAsync(decision.Why, canEdit, cancellationToken);
         RecordedDecisionHistory pastChanges = await ReadHistoryAsync(scope, new RecordedDecisionHistoryQuery { RecordedDecisionId = recordedDecisionId }, cancellationToken);
-        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), attachments.ToViews(_ => canEdit), pastChanges));
+        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), AttachmentView.ListOf(attachments, _ => canEdit), pastChanges));
     }
 
     public async Task<RecordedDecisionHistory> GetHistoryAsync(RecordedDecisionHistoryQuery query, CancellationToken cancellationToken)

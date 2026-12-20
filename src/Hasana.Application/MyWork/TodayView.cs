@@ -5,6 +5,7 @@ namespace Hasana.Application.MyWork;
 /// <summary>What a person should see to today.</summary>
 public sealed record TodayView(IReadOnlyList<TodayTask> Tasks, IReadOnlyList<TodayAnswer> Answers, IReadOnlyList<TodayIntakeItem> Intake, IReadOnlyList<TodayStatusUpdate> StatusUpdates)
 {
-    /// <summary>The tasks <paramref name="due" /> by <paramref name="today" />, before the answers, intake and Status updates owed are added.</summary>
-    public static TodayView From(IEnumerable<TaskItem> due, DateOnly today) => new(due.Select(task => TodayTask.From(task, today)).ToList(), [], [], []);
+    /// <summary>The tasks <paramref name="due" /> by today with what <paramref name="readout" /> read beside them.</summary>
+    public static TodayView From(IEnumerable<TaskItem> due, TodayReadout readout) =>
+        new(due.Select(task => TodayTask.From(task, readout.Today)).ToList(), readout.Answers, readout.Intake, readout.StatusUpdates);
 }

@@ -13,7 +13,7 @@ public sealed record WorkReviewView(
     bool CanChange = false,
     bool CanCancel = false)
 {
-    /// <summary>The view of <paramref name="review" /> with what <paramref name="rights" /> allow, before its deliverables are added.</summary>
-    public static WorkReviewView From(WorkReview review, WorkReviewRights rights) =>
-        new(review.Outcome, review.IsWithdrawn, [], rights.CanChange, rights.CanCancel);
+    /// <summary>The view of <paramref name="review" /> with what <paramref name="readout" /> read beside it.</summary>
+    public static WorkReviewView From(WorkReview review, WorkReviewReadout readout) =>
+        new(review.Outcome, review.IsWithdrawn, readout.Deliverables, readout.Rights.CanChange, readout.Rights.CanCancel);
 }

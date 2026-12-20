@@ -14,7 +14,11 @@ public sealed record ImportLoadView(ImportLoadKind Kind, ImportLoadState State, 
     /// <summary>The links its failed link step could not make; none for any other load.</summary>
     public UnmadeImportLinks UnmadeLinks { get; init; } = UnmadeImportLinks.NONE;
 
-    /// <summary>The view of <paramref name="load" />, whose projects are loaded, with no unmade links.</summary>
-    public static ImportLoadView From(ImportLoad load, ImportAdded added) =>
-        new(load.Kind, load.State, load.Projects.Count, load.Projects.Count(project => project.IsDone), load.StartedAt, load.EndedAt, added) { IsKept = load.IsKept };
+    /// <summary>The view of <paramref name="load" />, whose projects are loaded, with what <paramref name="readout" /> read beside it.</summary>
+    public static ImportLoadView From(ImportLoad load, ImportLoadReadout readout) =>
+        new(load.Kind, load.State, load.Projects.Count, load.Projects.Count(project => project.IsDone), load.StartedAt, load.EndedAt, readout.Added)
+        {
+            IsKept = load.IsKept,
+            UnmadeLinks = readout.UnmadeLinks,
+        };
 }

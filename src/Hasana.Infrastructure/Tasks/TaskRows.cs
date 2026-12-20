@@ -21,7 +21,7 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
         return
         [
             SectionView.From(null, bySection[null].ToList()),
-            .. sections.Select(section => SectionView.From(section, bySection[section.Id].ToList())),
+            .. sections.Select(section => SectionView.From(new SectionHeading(section.Id, section.Name), bySection[section.Id].ToList())),
         ];
     }
 

@@ -154,12 +154,11 @@ internal sealed class MyWorkService(
             .Where(task => task.DueDate <= today && !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id))
             .OrderBy(task => task.DueDate).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
-        return TodayView.From(due, today) with
-        {
-            Answers = await ReadDueAnswersAsync(scope, today, cancellationToken),
-            Intake = await ReadLateIntakeAsync(scope, calendar, cancellationToken),
-            StatusUpdates = await ReadOwedStatusUpdatesAsync(scope, calendar, cancellationToken),
-        };
+        return TodayView.From(due, new TodayReadout(
+            today,
+            await ReadDueAnswersAsync(scope, today, cancellationToken),
+            await ReadLateIntakeAsync(scope, calendar, cancellationToken),
+            await ReadOwedStatusUpdatesAsync(scope, calendar, cancellationToken)));
     }
 
     private IQueryable<TaskItem> Assigned(ReadScope scope) => db.Tasks.Where(scope.Tasks).Where(task => task.AssigneeId == scope.PersonId);

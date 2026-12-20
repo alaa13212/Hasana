@@ -324,7 +324,7 @@ internal sealed class TaskService(
             .Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null)
             .ToListAsync(cancellationToken);
         long me = session.RequirePersonId();
-        return attachments.ToViews(attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
+        return AttachmentView.ListOf(attachments, attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
     }
 
     private void StopRepeat(TaskItem task)

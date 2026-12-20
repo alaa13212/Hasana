@@ -8,9 +8,9 @@ namespace Hasana.Application.Activity;
 /// <param name="Change">The entry of the task's activity history, or null when the agent commented.</param>
 public sealed record AgentActionView(long TaskId, string TaskName, long? ProjectId, PersonSummary Actor, DateTimeOffset At, ActivityView? Change = null)
 {
-    /// <summary>The comment an agent wrote, which needs its author loaded, before the task's name and project are added.</summary>
-    public static AgentActionView From(Comment comment) => new(comment.TaskId, string.Empty, null, PersonSummary.Of(comment.Author, true), comment.CreatedAt);
+    /// <summary>The comment an agent wrote on <paramref name="task" />, which needs its author loaded.</summary>
+    public static AgentActionView From(AgentActionTask task, Comment comment) => new(task.Id, task.Name, task.ProjectId, PersonSummary.Of(comment.Author, true), comment.CreatedAt);
 
-    /// <summary>The change <paramref name="change" /> an agent made to the task <paramref name="taskId" />, before the task's name and project are added.</summary>
-    public static AgentActionView From(long taskId, ActivityView change) => new(taskId, string.Empty, null, change.Actor, change.At, change);
+    /// <summary>The change <paramref name="change" /> an agent made to <paramref name="task" />.</summary>
+    public static AgentActionView From(AgentActionTask task, ActivityView change) => new(task.Id, task.Name, task.ProjectId, change.Actor, change.At, change);
 }

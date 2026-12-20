@@ -20,18 +20,12 @@ internal sealed class RelatedTaskViews(HasanaDbContext db, IVisibility visibilit
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<TaskItem> readable = await db.Tasks.AsNoTracking().Include(task => task.Assignee).Include(task => task.Project).Where(scope.Tasks).Where(task => linkedIds.Contains(task.Id)).ToListAsync(cancellationToken);
         IReadOnlySet<long> removable = canChange ? new HashSet<long>() : await access.FindChangeableAsync(readable, cancellationToken);
-        Dictionary<long, LinkRight> rights = linked.ToDictionary(link => link.RelatedId, link => new LinkRight(link.Id, canChange || removable.Contains(link.RelatedId)));
+        Dictionary<long, RelatedTaskLink> links = linked.ToDictionary(link => link.RelatedId, link => new RelatedTaskLink(link.Id, canChange || removable.Contains(link.RelatedId)));
         IEnumerable<RelatedTaskView> open = readable.Where(task => !task.IsClosed).OrderBy(task => task.DueDate is null).ThenBy(task => task.DueDate).ThenBy(task => task.Id)
-            .Select(task => ViewOf(task, rights[task.Id]));
+            .Select(task => RelatedTaskView.From(task, links[task.Id]));
         IEnumerable<RelatedTaskView> completed = readable.Where(task => task.IsClosed).OrderByDescending(task => task.ClosedAt).ThenBy(task => task.Id)
-            .Select(task => ViewOf(task, rights[task.Id]));
-        IEnumerable<RelatedTaskView> hidden = linked.Where(link => readable.All(task => task.Id != link.RelatedId)).Select(link => RelatedTaskView.Hidden(link.Id, canChange));
+            .Select(task => RelatedTaskView.From(task, links[task.Id]));
+        IEnumerable<RelatedTaskView> hidden = linked.Where(link => readable.All(task => task.Id != link.RelatedId)).Select(link => RelatedTaskView.Hidden(new RelatedTaskLink(link.Id, canChange)));
         return RelatedTasksView.From([.. open, .. completed, .. hidden], readable);
     }
-
-    private static RelatedTaskView ViewOf(TaskItem task, LinkRight right) =>
-        RelatedTaskView.From(task, right.LinkId) with { CanRemove = right.CanRemove };
-
-    /// <summary>A link by its id, and whether the caller may take it off.</summary>
-    private readonly record struct LinkRight(long LinkId, bool CanRemove);
 }

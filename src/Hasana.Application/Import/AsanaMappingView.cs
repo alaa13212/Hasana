@@ -9,6 +9,7 @@ public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects,
     /// <summary>Whether the import was closed, which leaves the mapping read only.</summary>
     public bool IsClosed { get; init; }
 
-    /// <summary>The first rows of the crawled projects, of which there are <paramref name="projectCount" />, without the teams and people a workspace admin sees.</summary>
-    public static AsanaMappingView From(IReadOnlyList<ProjectMappingRow> projects, int projectCount) => new(projects, projectCount, [], [], 0);
+    /// <summary>The mapping of <paramref name="projects" /> with what the caller sees of <paramref name="people" />.</summary>
+    public static AsanaMappingView From(AsanaMappingProjects projects, AsanaMappingPeople people) =>
+        new(projects.Rows, projects.Count, people.UnmatchedTeams, people.Users, people.UserCount) { IsClosed = projects.IsClosed };
 }

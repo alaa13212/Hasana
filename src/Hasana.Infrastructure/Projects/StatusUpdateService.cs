@@ -182,13 +182,7 @@ internal sealed class StatusUpdateService(
     {
         (string currentProgress, string currentProgressHtml) = await richText.ShowAsync(update.CurrentProgress, canEdit, cancellationToken);
         (string nextSteps, string nextStepsHtml) = await richText.ShowAsync(update.NextSteps, canEdit, cancellationToken);
-        return StatusUpdateView.From(update, canEdit) with
-        {
-            CurrentProgress = currentProgress,
-            CurrentProgressHtml = currentProgressHtml,
-            NextSteps = nextSteps,
-            NextStepsHtml = nextStepsHtml,
-        };
+        return StatusUpdateView.From(update, new StatusUpdateReadout(canEdit, currentProgress, currentProgressHtml, nextSteps, nextStepsHtml));
     }
 
     private bool StillSays(StatusUpdate update, StatusUpdateContent seen) =>

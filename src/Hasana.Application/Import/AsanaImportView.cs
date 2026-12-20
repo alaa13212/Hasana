@@ -27,7 +27,14 @@ public sealed record AsanaImportView(SavedAsanaToken? Token, AsanaWorkspace? Wor
     /// <summary>Whether the workspace has tasks, which a bulk import runs only without.</summary>
     public bool HasTasks { get; init; }
 
-    /// <summary>The view of <paramref name="import" /> with its crawl, which needs who saved the token loaded, before its projects are added.</summary>
-    public static AsanaImportView From(AsanaImport import, CrawlView crawl) =>
-        new(import.IsClosed ? null : SavedAsanaToken.From(import), AsanaWorkspace.From(import), [], crawl) { ClosedAt = import.ClosedAt };
+    /// <summary>The view of <paramref name="import" />, which needs who saved the token loaded, with what <paramref name="readout" /> read beside it.</summary>
+    public static AsanaImportView From(AsanaImport import, AsanaImportReadout readout) =>
+        new(import.IsClosed ? null : SavedAsanaToken.From(import), AsanaWorkspace.From(import), readout.Projects, readout.Crawl)
+        {
+            ClosedAt = import.ClosedAt,
+            Load = readout.Load,
+            HasBulkImport = readout.HasBulkImport,
+            CloseRefusal = readout.CloseRefusal,
+            HasTasks = readout.HasTasks,
+        };
 }

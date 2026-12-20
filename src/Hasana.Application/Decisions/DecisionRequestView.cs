@@ -1,3 +1,4 @@
+using Hasana.Application.Reviews;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Decisions;
@@ -20,18 +21,19 @@ public sealed record DecisionRequestView(
     bool IsLate = false,
     string TypeName = "")
 {
-    /// <summary>The view of <paramref name="decision" /> as <paramref name="viewer" /> sees it, which needs its rounds loaded as <see cref="DecisionRoundView.From" /> says.</summary>
-    public static DecisionRequestView From(DecisionRequest decision, ReviewViewer viewer)
+    /// <summary>The view of <paramref name="decision" /> as <paramref name="reading" /> reads it, which needs its rounds loaded as <see cref="DecisionRoundView.ListOf" /> says.</summary>
+    public static DecisionRequestView From(DecisionRequest decision, ReviewReading reading)
     {
-        DecisionRights rights = decision.RightsFor(viewer);
+        DecisionRights rights = decision.RightsFor(reading.Viewer);
         return new DecisionRequestView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
-            decision.Rounds.Select(round => DecisionRoundView.From(round, rights.CanAttach && round == decision.CurrentRound) with { Names = decision.Outcomes }).ToList(),
+            DecisionRoundView.ListOf(decision, rights.CanAttach),
             rights.CanAnswer,
             rights.CanChange,
             rights.CanAskAgain,
             rights.CanWithdraw,
             rights.CanAttach,
             rights.CanRoute,
-            TypeName: decision.TypeName);
+            !reading.Viewer.IsTaskClosed && decision.IsAnswerLate(reading.Today),
+            decision.TypeName);
     }
 }

@@ -51,8 +51,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         return decisions.Select(decision =>
         {
             bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            bool isLate = !task.IsClosed && decision.IsAnswerLate(today);
-            return DecisionRequestView.From(decision, new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute)) with { IsLate = isLate };
+            return DecisionRequestView.From(decision, new ReviewReading(new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute), today));
         }).ToList();
     }
 
@@ -77,10 +76,9 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         List<DeliverableView> deliverables = review.Deliverables.Select(deliverable =>
         {
             bool canRoute = deliverable.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            bool isLate = !task.IsClosed && deliverable.IsReviewLate(today);
-            return DeliverableView.From(deliverable, viewer with { CanRoute = canRoute }) with { IsLate = isLate };
+            return DeliverableView.From(deliverable, new ReviewReading(viewer with { CanRoute = canRoute }, today));
         }).ToList();
-        return WorkReviewView.From(review, rights) with { Deliverables = deliverables };
+        return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables));
     }
 
     private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)

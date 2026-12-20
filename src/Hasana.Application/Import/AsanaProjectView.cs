@@ -14,10 +14,12 @@ public sealed record AsanaProjectView(long Id, string Name, bool IsArchived, boo
     /// <summary>Whether the project's row of the mapping has a Hasana team.</summary>
     public bool HasTeam { get; init; }
 
-    public static AsanaProjectView From(AsanaProject project, AsanaItemCount count) =>
-        new(project.Id, project.Name, project.IsArchived, !project.IsExcluded, project.IsUnavailable, count.Stored, count.Waiting)
+    /// <summary>The view of <paramref name="project" />, which needs its mapping row loaded, with what <paramref name="readout" /> read beside it.</summary>
+    public static AsanaProjectView From(AsanaProject project, AsanaProjectReadout readout) =>
+        new(project.Id, project.Name, project.IsArchived, !project.IsExcluded, project.IsUnavailable, readout.Count.Stored, readout.Count.Waiting)
         {
             IsCrawled = project.Mapping is not null,
+            IsImported = readout.IsImported,
             HasTeam = project.Mapping?.TeamId is not null,
         };
 }

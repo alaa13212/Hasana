@@ -14,7 +14,8 @@ public sealed record ConsentView(
     string PersonName,
     string? FaultyRequestAddress = null)
 {
-    /// <summary>What the consent page shows of <paramref name="client" /> returning to <paramref name="returnAddress" />, before the organisation and person are named.</summary>
-    public static ConsentView From(AgentClient client, string returnAddress) =>
-        new(client.Name, client.Host, returnAddress, RedirectAddress.IsLoopback(returnAddress), string.Empty, string.Empty);
+    /// <summary>What the consent page shows of <paramref name="client" /> with what <paramref name="readout" /> read beside its request.</summary>
+    public static ConsentView From(AgentClient client, ConsentReadout readout) =>
+        new(client.Name, client.Host, readout.ReturnAddress, RedirectAddress.IsLoopback(readout.ReturnAddress), readout.OrganisationName, readout.PersonName,
+            readout.FaultyRequestAddress);
 }

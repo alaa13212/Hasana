@@ -1,4 +1,5 @@
 using Hasana.Application.Tasks;
+using Hasana.Domain.Extensions;
 
 namespace Hasana.Application.Sections;
 
@@ -10,9 +11,12 @@ public sealed record SectionView(long? Id, string? Name, IReadOnlyList<TaskRow> 
     /// <summary>No section, without its tasks.</summary>
     public static SectionView None { get; } = new(null, null, []);
 
-    /// <summary>The section <paramref name="section" />, or no section when null, with <paramref name="tasks" />.</summary>
-    public static SectionView From(TaskRowsSection? section, IReadOnlyList<TaskRow> tasks) => new(section?.Id, section?.Name, tasks);
+    /// <summary>The section <paramref name="heading" /> heads, or no section when null, with <paramref name="tasks" />.</summary>
+    public static SectionView From(SectionHeading? heading, IReadOnlyList<TaskRow> tasks) => new(heading?.Id, heading?.Name, tasks);
 
     /// <summary>The section the task sits in in <paramref name="home" />, without its tasks.</summary>
     public static SectionView From(TaskHomeView home) => new(home.SectionId, home.SectionName, []);
+
+    /// <summary>This section with only its open tasks.</summary>
+    public SectionView OpenOnly() => this with { Tasks = Tasks.Where(task => !task.Status.IsClosed()).ToList() };
 }

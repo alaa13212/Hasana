@@ -35,17 +35,17 @@ public sealed record DeliverableView(
     string Link = "")
 {
     /// <summary>
-    ///     The view of <paramref name="deliverable" /> as <paramref name="viewer" /> sees it, which needs its team, kind, reviewers, and rounds
+    ///     The view of <paramref name="deliverable" /> as <paramref name="reading" /> reads it, which needs its team, kind, reviewers, and rounds
     ///     with their authors, verdicts and attachments loaded.
     /// </summary>
-    public static DeliverableView From(Deliverable deliverable, ReviewViewer viewer)
+    public static DeliverableView From(Deliverable deliverable, ReviewReading reading)
     {
         List<ReviewReviewer> reviewers = deliverable.Reviewers
             .OrderBy(reviewer => reviewer.Person.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(reviewer => reviewer.PersonId)
             .ToList();
         HashSet<long> waiting = deliverable.WaitingOn.ToHashSet();
-        DeliverableRights rights = deliverable.RightsFor(viewer);
+        DeliverableRights rights = deliverable.RightsFor(reading.Viewer);
         ReviewRound current = deliverable.CurrentRound;
         return new DeliverableView(deliverable.Id, deliverable.Name, deliverable.IsOptional, deliverable.Rule, deliverable.Outcome, deliverable.IsOver,
             deliverable.Approvals, deliverable.ApprovalsNeeded,
@@ -55,7 +55,9 @@ public sealed record DeliverableView(
             rights.CanAnswer,
             rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
             deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),
-            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate, TypeId: deliverable.TypeId, Verdicts: deliverable.Verdicts, PullRequest: deliverable.PullRequest is null ? null : PullRequestView.From(deliverable),
-            Kind: deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), Link: deliverable.Link);
+            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate,
+            !reading.Viewer.IsTaskClosed && deliverable.IsReviewLate(reading.Today), deliverable.TypeId, deliverable.Verdicts,
+            deliverable.PullRequest is null ? null : PullRequestView.From(deliverable),
+            deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link);
     }
 }

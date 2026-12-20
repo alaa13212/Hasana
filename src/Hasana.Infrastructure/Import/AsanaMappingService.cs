@@ -174,20 +174,14 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         long[] signerIds = signersOf.Values.Where(signer => !signer.IsAdmins).SelectMany(signer => signer.PersonIds).Distinct().ToArray();
         Dictionary<long, PersonSummary> named = (await db.People.AsNoTracking().Where(person => signerIds.Contains(person.Id)).ToListAsync(cancellationToken))
             .ToDictionary(person => person.Id, PersonSummary.From);
-        List<ProjectMappingRow> views = rows.Select(row => RowOf(row, new SigningContext(signersOf, named, caller))).ToList();
+        AsanaMappingProjects projects = new(rows.Select(row => RowOf(row, new SigningContext(signersOf, named, caller))).ToList(), projectCount, isClosed);
         if (!caller.IsWorkspaceAdmin)
-            return AsanaMappingView.From(views, projectCount) with { IsClosed = isClosed };
+            return AsanaMappingView.From(projects, AsanaMappingPeople.HIDDEN);
 
         List<UnmatchedAsanaTeam> unmatched = (await shown.Where(row => row.TeamId == null && row.AsanaTeamName != null).GroupBy(row => row.AsanaTeamName!)
                 .Select(group => new UnmatchedAsanaTeam(group.Key, group.Count())).ToListAsync(cancellationToken))
             .OrderBy(team => team.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        return AsanaMappingView.From(views, projectCount) with
-        {
-            UnmatchedTeams = unmatched,
-            Users = await ReadUsersAsync(query, cancellationToken),
-            UserCount = await db.AsanaUsers.CountAsync(cancellationToken),
-            IsClosed = isClosed,
-        };
+        return AsanaMappingView.From(projects, new AsanaMappingPeople(unmatched, await ReadUsersAsync(query, cancellationToken), await db.AsanaUsers.CountAsync(cancellationToken)));
     }
 
     /// <summary>The teams among those of <paramref name="rows" /> whose rows <paramref name="caller" /> signs.</summary>

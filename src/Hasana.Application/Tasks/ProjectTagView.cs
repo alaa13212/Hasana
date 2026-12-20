@@ -8,6 +8,6 @@ namespace Hasana.Application.Tasks;
 /// </summary>
 public sealed record ProjectTagView(long Id, string Name, TagColour Colour, IReadOnlyList<string> OtherProjectNames, bool IsInUnreadableProjects)
 {
-    /// <summary>The view of <paramref name="tag" />, listed too by the readable projects <paramref name="otherProjectNames" /> name.</summary>
-    public static ProjectTagView From(Tag tag, IReadOnlyList<string> otherProjectNames) => new(tag.Id, tag.Name, tag.Colour, otherProjectNames, false);
+    /// <summary>The view of <paramref name="tag" /> with what <paramref name="readout" /> read of the other projects that list it.</summary>
+    public static ProjectTagView From(Tag tag, ProjectTagReadout readout) => new(tag.Id, tag.Name, tag.Colour, readout.OtherProjectNames, readout.IsInUnreadableProjects);
 }
