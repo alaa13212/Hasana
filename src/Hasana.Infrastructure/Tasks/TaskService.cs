@@ -116,7 +116,8 @@ internal sealed class TaskService(
             task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
             task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
-            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, canChange && (task.Repeat is not null || task.CanHaveRepeat));
+            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(callerId, canChange) && (task.Repeat is not null || task.CanHaveRepeat),
+            task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -285,8 +286,12 @@ internal sealed class TaskService(
     public async Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeTaskUnderParentsAsync(form.TaskId, async task =>
+        await changes.ChangeTaskUnderParentsAsReaderAsync(form.TaskId, async task =>
         {
+            long callerId = session.RequirePersonId();
+            if (!task.MayChangeRepeat(callerId, await tasks.CanChangeAsync(task, cancellationToken)))
+                throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+
             if (form.Pattern is not { } pattern)
             {
                 StopRepeat(task);
@@ -306,7 +311,7 @@ internal sealed class TaskService(
                 return;
 
             activity.Record(task, new ActivityChange(ActivityKind.RepeatChanged, task.Repeat?.Kind.ToString(), pattern.Kind.ToString()));
-            task.Repeat = Repeat.Start(pattern, due);
+            task.Repeat = task.Repeat?.ChangedTo(pattern, due) ?? Repeat.Start(pattern, due).FirstSetBy(callerId);
         }, cancellationToken);
     }
 

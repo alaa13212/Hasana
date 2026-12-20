@@ -5,6 +5,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Repeats;
@@ -28,6 +29,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         foreach (TaskItem original in originals.OrderBy(task => above.GetValueOrDefault(task.Id)?.Count ?? 0))
             _copies[original.Id] = Copy(original, above.GetValueOrDefault(original.Id) ?? []);
 
+        await LandWithoutAssigneeAsync(cancellationToken);
         db.Tasks.AddRange(_copies.Values);
         await CopySectionsAsync(treeIds, cancellationToken);
         await CopyHomesAsync(treeIds, cancellationToken);
@@ -42,6 +44,23 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         {
             foreach (T row in await rows.AsNoTracking().ToListAsync(cancellationToken))
                 db.Add(copyOf(row, _copies[row.TaskId]));
+        }
+    }
+
+    /// <summary>Sends to their team's Intake the copies whose assignee may no longer have them.</summary>
+    private async Task LandWithoutAssigneeAsync(CancellationToken cancellationToken)
+    {
+        var seats = _copies.Values
+            .Where(copy => copy.AssigneeId is not null)
+            .GroupBy(copy => new { TeamId = copy.AssigneeTeamId!.Value, PersonId = copy.AssigneeId!.Value })
+            .OrderBy(copiesInSeat => copiesInSeat.Key.PersonId);
+        foreach (var copiesInSeat in seats)
+        {
+            if (await db.HoldsAssignableSeatAsync(copiesInSeat.Key.TeamId, copiesInSeat.Key.PersonId, cancellationToken))
+                continue;
+
+            foreach (TaskItem copy in copiesInSeat)
+                copy.SendToIntake(copiesInSeat.Key.TeamId, plan.Now);
         }
     }
 

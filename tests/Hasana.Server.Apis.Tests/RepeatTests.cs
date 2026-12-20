@@ -10,7 +10,9 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Projects;
 using Hasana.Application.Search;
 using Hasana.Application.Sections;
+using Hasana.Application.People;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
@@ -330,6 +332,106 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains(other, await FindAsync(new FilterCondition { Field = FilterField.Repeats, Operator = FilterOperator.Is, IsNo = true }));
     }
 
+    [Fact]
+    public async Task A_Requester_who_set_a_Repeat_changes_and_stops_it_without_the_right_to_change_the_task_otherwise()
+    {
+        long asked = await _huda.QuickAddAsync(_project, "Weekly render");
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(asked, DUE), Ct);
+        await RepeatAsync(_huda, (asked, RepeatKind.WorkingDays));
+        await _huda.AssignTeamAsync(asked, _engineering);
+        long theirs = await _huda.QuickAddAsync(_project, "Their sketch");
+        await _huda.AssignTeamAsync(theirs, _engineering);
+        await DueAsync(theirs, DUE);
+        await RepeatAsync(_lina, (theirs, RepeatKind.WorkingDays));
+        await _workspace.Admin.Teams.RemoveMemberAsync(_art, _huda.Id, Ct);
+
+        await RepeatAsync(_lina, new RepeatForm { TaskId = asked, Kind = RepeatKind.Monthly });
+        TaskDetail seen = await _huda.Tasks.GetTaskAsync(asked, Ct);
+        Assert.Equal((false, true), (seen.CanEdit, seen.CanEditRepeat));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _huda.RenameAsync(asked, "Mine"));
+        Assert.False((await _huda.Tasks.GetTaskAsync(theirs, Ct)).CanEditRepeat);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => RepeatAsync(_huda, (theirs, null)));
+
+        await RepeatAsync(_huda, new RepeatForm { TaskId = asked, Kind = RepeatKind.Weekly, Weekdays = [DayOfWeek.Sunday] });
+        await RepeatAsync(_huda, (asked, null));
+        Assert.Null((await _huda.Tasks.GetTaskAsync(asked, Ct)).Repeat);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => RepeatAsync(_huda, (asked, RepeatKind.WorkingDays)));
+    }
+
+    [Fact]
+    public async Task A_running_review_and_a_return_along_the_Request_chain_hold_the_next_copy_back_until_the_task_closes()
+    {
+        await DueAsync(_task, DUE);
+        await RepeatAsync(_omar, (_task, RepeatKind.WorkingDays));
+        long art = await _workspace.CreateTeamAsync("Audio");
+        TestWorkspace.Member sami = await _workspace.AddPersonToAsync("Sami Nasr", (art, TeamRole.Lead));
+        await _omar.HandOffAsync(_task, art);
+        await sami.AssignAsync(_task, sami.Id);
+
+        await sami.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_omar.Id] }] }, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewOrDecisionOpen, () => sami.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct));
+        DeliverableView deliverable = Assert.Single((await sami.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables);
+        await _omar.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = deliverable.Id, Round = 1, Verdict = Verdict.Approve }, Ct);
+
+        TaskDetail back = await _omar.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal(("Omar Salem", false), (back.Assignee!.Name, back.Status == WorkStatus.Approved));
+        Assert.NotNull(back.Repeat);
+        Assert.DoesNotContain(await ActivityAsync(_task), entry => entry.Kind == ActivityKind.NextCopyCreated);
+
+        await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+
+        TaskDetail copy = await _omar.Tasks.GetTaskAsync(await CopyOfAsync(_task), Ct);
+        Assert.Equal(("Omar Salem", "Mona Al-Saud", WorkStatus.ToDo), (copy.Assignee!.Name, copy.Requester!.Name, copy.Status));
+        Assert.Null(copy.RequestChain);
+        Assert.Null(copy.Review);
+    }
+
+    [Theory]
+    [InlineData(Departure.Deactivated)]
+    [InlineData(Departure.Removed)]
+    [InlineData(Departure.MadeGuest)]
+    public async Task A_copy_whose_assignee_left_lands_in_the_teams_Intake_with_the_date_of_the_pattern(Departure departure)
+    {
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (_engineering, TeamRole.Member));
+        await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = _task, Date = DUE.AddDays(-3) }, Ct);
+        long child = await SubtaskAsync(_task, "Outline");
+        await _mona.AssignAsync(child, sara.Id);
+        await _lina.AssignAsync(_task, sara.Id);
+        await DueAsync(_task, DUE);
+        await RepeatAsync(_lina, new RepeatForm { TaskId = _task, Kind = RepeatKind.Custom, Interval = 7 });
+        await DepartAsync(sara, departure);
+
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+
+        long copyId = await CopyOfAsync(_task);
+        TaskDetail copy = await _lina.Tasks.GetTaskAsync(copyId, Ct);
+        Assert.Equal((null, "Engineering", DUE.AddDays(7), "Mona Al-Saud"), (copy.Assignee, copy.AssigneeTeam!.Name, copy.DueDate, copy.Requester!.Name));
+        Assert.Contains(await Inbox(_lina).GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.TaskId == copyId && item.Kind == NoticeKind.LandedInIntake);
+        TaskRow copiedChild = Assert.Single(copy.Subtasks);
+        Assert.Null((await _lina.Tasks.GetTaskAsync(copiedChild.Id, Ct)).Assignee);
+
+        await _lina.AssignAsync(copyId, _omar.Id);
+
+        Assert.Equal(DUE.AddDays(7), (await _omar.Tasks.GetTaskAsync(copyId, Ct)).DueDate);
+    }
+
+    private async Task DepartAsync(TestWorkspace.Member person, Departure departure)
+    {
+        ITeamService teams = _workspace.Admin.Teams;
+        switch (departure)
+        {
+            case Departure.Deactivated:
+                await _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(person.Id, Ct);
+                break;
+            case Departure.Removed:
+                await teams.RemoveMemberAsync(_engineering, person.Id, Ct);
+                break;
+            default:
+                await teams.SetMemberAsync(new MembershipForm { TeamId = _engineering, PersonId = person.Id, Role = TeamRole.Guest }, Ct);
+                break;
+        }
+    }
+
     private Task<IReadOnlyList<ActivityView>> ActivityAsync(long taskId) => _workspace.Server.Api<ITaskActivityService>(_workspace.Admin.Browser).GetActivityAsync(taskId, Ct);
 
     private static async Task RefusedAsync(Task attempt)
@@ -432,5 +534,14 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         Declined,
 
         Merged,
+    }
+
+    public enum Departure
+    {
+        Deactivated,
+
+        Removed,
+
+        MadeGuest,
     }
 }

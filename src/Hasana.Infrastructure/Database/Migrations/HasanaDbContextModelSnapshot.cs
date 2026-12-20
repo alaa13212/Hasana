@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220004029_AddDateChanges";
+    public override string LastMigrationId => "20261220005015_RepeatStartedBy";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3212,6 +3212,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("date")
                             .HasColumnName("stopped_repeat_scheduled_date");
 
+                        b1.Property<long?>("StartedById")
+                            .HasColumnType("bigint")
+                            .HasColumnName("stopped_repeat_started_by_id");
+
                         b1.Property<int>("Unit")
                             .HasColumnType("integer")
                             .HasColumnName("stopped_repeat_unit");
@@ -3792,6 +3796,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                         b1.Property<DateOnly>("ScheduledDate")
                             .HasColumnType("date")
                             .HasColumnName("repeat_scheduled_date");
+
+                        b1.Property<long?>("StartedById")
+                            .HasColumnType("bigint")
+                            .HasColumnName("repeat_started_by_id");
 
                         b1.Property<int>("Unit")
                             .HasColumnType("integer")
@@ -5204,14 +5212,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Tasks.Dependency", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "BlockedTask")
-                    .WithMany()
+                    .WithMany("LinksToBlockingTasks")
                     .HasForeignKey("BlockedTaskId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_dependencies_tasks_blocked_task_id");
 
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "BlockingTask")
-                    .WithMany()
+                    .WithMany("LinksToBlockedTasks")
                     .HasForeignKey("BlockingTaskId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
@@ -5767,6 +5775,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("HandOffs");
 
                 b.Navigation("Homes");
+
+                b.Navigation("LinksToBlockedTasks");
+
+                b.Navigation("LinksToBlockingTasks");
 
                 b.Navigation("Review");
             });

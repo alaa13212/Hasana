@@ -72,8 +72,9 @@ public interface ITaskService
     Task SetRequestedDateAsync(TaskDateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sets, changes or, with no kind, stops an open task's Repeat for whoever may change the task; refuses with <see cref="Refusal.RepeatNeedsDueDate" />,
-    ///     <see cref="Refusal.RepeatAboveOrBelow" /> or <see cref="Refusal.RepeatOnClosedTask" />.
+    ///     Sets, changes or, with no kind, stops an open task's Repeat for whoever may change the task,
+    ///     and changes or stops it for the Requester who first set it; refuses with <see cref="Refusal.ProjectChangeNotAllowed" />,
+    ///     <see cref="Refusal.RepeatNeedsDueDate" />, <see cref="Refusal.RepeatAboveOrBelow" /> or <see cref="Refusal.RepeatOnClosedTask" />.
     /// </summary>
     Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken);
 }
