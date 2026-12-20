@@ -185,6 +185,12 @@
                                     }
                                 </div>
                             }
+                            else if (change.Unsuperseded is [_, ..] dropped)
+                            {
+                                <p id="@($"{Id}-change-{change.Id}")" class="text-muted wrap-break-word border-s-2 border-base-300 ps-3">
+                                    @Localizer["RecordedDecisionUnsupersededOnReinstating"] <SupersededDecisionNames Decisions="dropped"/>
+                                </p>
+                            }
                         </div>
                     </ItemTemplate>
                 </ItemList>

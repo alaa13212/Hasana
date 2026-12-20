@@ -197,11 +197,14 @@ internal sealed class RecordedDecisionService(
             if (!decision.IsWithdrawn)
                 return;
 
-            history.Record(decision, RecordedDecisionChangeKind.Reinstated);
+            RecordedDecisionChange reinstated = history.Record(decision, RecordedDecisionChangeKind.Reinstated);
+            IReadOnlyList<SupersededDecision> dropped = await superseding.DropSupersededElsewhereAsync(decision, cancellationToken);
+            reinstated.UnsupersededDecisionIds = dropped.Select(link => link.EarlierDecisionId).OfType<long>().ToArray();
+            reinstated.UnsupersededRequestIds = dropped.Select(link => link.RequestId).OfType<long>().ToArray();
             decision.WithdrawnAt = null;
             decision.WithdrawnById = null;
             activity.Record(decision.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionReinstated) { ToLabelOrName = decision.What });
-            await supersedingNotices.TellAsync(await superseding.SoleAsync(decision, cancellationToken), isStandingAgain: false, cancellationToken);
+            await supersedingNotices.TellAsync(decision.Supersedes, isStandingAgain: false, cancellationToken);
         }, cancellationToken);
 
     /// <summary>Tells the activity of each of <paramref name="taskIds" /> that <paramref name="decision" /> now links it.</summary>

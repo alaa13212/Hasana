@@ -5670,6 +5670,9 @@
   <data name="RecordedDecisionUnsupersededInEdit" xml:space="preserve">
     <value>No longer supersedes:</value>
   </data>
+  <data name="RecordedDecisionUnsupersededOnReinstating" xml:space="preserve">
+    <value>No longer supersedes, since another decision now does:</value>
+  </data>
   <data name="ProjectActivityDecisionSuperseded" xml:space="preserve">
     <value>superseded “{0}” with “{1}”</value>
   </data>

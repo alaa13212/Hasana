@@ -423,6 +423,26 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "No longer supersedes, since another decision now does: Ship in April")]
+    [InlineData("ar", "لم يعد يحلّ محلّ ما صار قرار آخر يحلّ محلّه: Ship in April")]
+    public void The_history_shows_what_reinstating_stopped_superseding(string code, string dropped)
+    {
+        UseLanguage(code);
+        Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default), SHIP_VIEW with
+        {
+            History = new RecordedDecisionHistory(
+                [new RecordedDecisionChangeView(2, RecordedDecisionChangeKind.Reinstated, SARA, DefaultServerAnswers.POSTED, Unsuperseded: [new SupersededDecisionView(4, null, "Ship in April")])],
+                false),
+        });
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#recorded-decision-open-5").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(dropped, Flat(page.Find("#recorded-decision-details-change-2").TextContent)));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "Supersede an earlier decision")]
     [InlineData("ar", "استبدال قرار سابق")]
     public void Recording_sends_the_decisions_picked_to_supersede(string code, string label)

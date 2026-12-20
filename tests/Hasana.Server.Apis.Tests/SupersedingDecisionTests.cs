@@ -162,18 +162,50 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
-    public async Task A_decision_two_newer_ones_superseded_stands_again_only_once_neither_stands()
+    public async Task Reinstating_a_decision_whose_earlier_one_another_superseded_meanwhile_leaves_it_to_that_one_telling_nobody()
     {
         long requestId = await DecideAsync(_task, "Which style?");
-        long first = await RecordAsync(_sami, Form("Paint it", form => form.SupersededRequestIds = [requestId]));
+        long earlier = await RecordAsync(_mona, Form("Ship in May"));
+        long first = await RecordAsync(_sami, Form("Paint it", form => (form.SupersededDecisionIds, form.SupersededRequestIds) = ([earlier], [requestId])));
         await Decisions(_sami).WithdrawAsync(first, Ct);
-        long second = await RecordAsync(_sami, Form("Print it", form => form.SupersededRequestIds = [requestId]));
+        long second = await RecordAsync(_sami, Form("Print it", form => (form.SupersededDecisionIds, form.SupersededRequestIds) = ([earlier], [requestId])));
+
         await Decisions(_sami).ReinstateAsync(first, Ct);
+
+        RecordedDecisionView reinstated = await Decisions(_omar).GetAsync(first, Ct);
+        Assert.Empty(reinstated.Supersedes);
+        RecordedDecisionChangeView change = reinstated.History.Items.First(item => item.Kind == RecordedDecisionChangeKind.Reinstated);
+        Assert.Equal(["Ship in May", "Which style?"], change.Unsuperseded!.Select(view => view.What));
+        Assert.Equal(new SupersedingDecisionView(second, "Print it"), (await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy);
+        Assert.Equal(new SupersedingDecisionView(second, "Print it"), Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!).SupersededBy);
+        Assert.Equal(2, await _workspace.ToldAsync(_hana, NoticeKind.DecisionSuperseded));
+
         await Decisions(_sami).WithdrawAsync(second, Ct);
 
-        Assert.True(Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!).IsSuperseded);
-        Assert.Equal(1, await _workspace.ToldAsync(_hana, NoticeKind.DecisionStandsAgain));
-        Assert.Equal(2, await _workspace.ToldAsync(_hana, NoticeKind.DecisionSuperseded));
+        Assert.False(Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!).IsSuperseded);
+        Assert.Null((await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy);
+        Assert.Equal(2, await _workspace.ToldAsync(_hana, NoticeKind.DecisionStandsAgain));
+    }
+
+    [Fact]
+    public async Task Reinstating_a_decision_while_another_supersedes_its_earlier_one_leaves_that_superseded_by_one()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            long earlier = await RecordAsync(_mona, Form($"Ship in May {race}"));
+            long first = await RecordAsync(_sami, Form($"Ship in June {race}", form => form.SupersededDecisionIds = [earlier]));
+            await Decisions(_sami).WithdrawAsync(first, Ct);
+
+            Refusal?[] outcomes = await Task.WhenAll(
+                TestWorkspace.OutcomeAsync(() => RecordAsync(_mona, Form($"Ship in July {race}", form => form.SupersededDecisionIds = [earlier]))),
+                TestWorkspace.OutcomeAsync(() => Decisions(_sami).ReinstateAsync(first, Ct)));
+
+            Assert.Null(outcomes[1]);
+            string expected = outcomes[0] is null ? $"Ship in July {race}" : $"Ship in June {race}";
+            Assert.Contains(outcomes[0], new Refusal?[] { null, Refusal.SupersededDecisionNotStanding });
+            Assert.Equal(expected, (await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy?.What);
+            Assert.Equal(outcomes[0] is null ? [] : [$"Ship in May {race}"], (await Decisions(_omar).GetAsync(first, Ct)).Supersedes.Select(view => view.What));
+        }
     }
 
     [Fact]

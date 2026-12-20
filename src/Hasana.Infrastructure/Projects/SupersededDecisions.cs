@@ -52,6 +52,14 @@ internal sealed class SupersededDecisions(HasanaDbContext db, IVisibility visibi
     public Task<IReadOnlyList<SupersededDecision>> SoleAsync(RecordedDecision decision, CancellationToken cancellationToken) =>
         WithoutOtherSupersedingAsync(decision, decision.Supersedes, cancellationToken);
 
+    public async Task<IReadOnlyList<SupersededDecision>> DropSupersededElsewhereAsync(RecordedDecision decision, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<SupersededDecision> sole = await SoleAsync(decision, cancellationToken);
+        List<SupersededDecision> dropped = decision.Supersedes.Except(sole).ToList();
+        decision.Supersedes.RemoveAll(dropped.Contains);
+        return dropped;
+    }
+
     /// <summary>The <paramref name="links" /> of <paramref name="decision" /> to decisions that no other Recorded decision, not withdrawn, supersedes.</summary>
     private async Task<IReadOnlyList<SupersededDecision>> WithoutOtherSupersedingAsync(RecordedDecision decision, IReadOnlyList<SupersededDecision> links, CancellationToken cancellationToken)
     {

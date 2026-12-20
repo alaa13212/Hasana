@@ -15,6 +15,12 @@ internal interface ISupersededDecisions
     /// <summary>Makes <paramref name="plan" /> on <paramref name="decision" />, and while it stands records each decision it comes to supersede in the Project activity and tells of each task Decision it changes.</summary>
     Task ApplyAsync(RecordedDecision decision, SupersedingPlan plan, CancellationToken cancellationToken);
 
-    /// <summary>The links of <paramref name="decision" />, read with its links, to decisions no other standing Recorded decision supersedes, which its withdrawing or reinstating changes.</summary>
+    /// <summary>The links of <paramref name="decision" />, read with its links, to decisions no other standing Recorded decision supersedes, which its withdrawing changes.</summary>
     Task<IReadOnlyList<SupersededDecision>> SoleAsync(RecordedDecision decision, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Takes off the links of <paramref name="decision" />, withdrawn and read with its links, to decisions another standing Recorded decision came to
+    ///     supersede meanwhile, which that one keeps once it is reinstated, and returns them.
+    /// </summary>
+    Task<IReadOnlyList<SupersededDecision>> DropSupersededElsewhereAsync(RecordedDecision decision, CancellationToken cancellationToken);
 }

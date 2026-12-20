@@ -5670,6 +5670,9 @@
   <data name="RecordedDecisionUnsupersededInEdit" xml:space="preserve">
     <value>لم يعد يحلّ محلّ:</value>
   </data>
+  <data name="RecordedDecisionUnsupersededOnReinstating" xml:space="preserve">
+    <value>لم يعد يحلّ محلّ ما صار قرار آخر يحلّ محلّه:</value>
+  </data>
   <data name="ProjectActivityDecisionSuperseded" xml:space="preserve">
     <value>استبدل «{0}» بالقرار «{1}»</value>
   </data>
