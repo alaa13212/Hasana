@@ -30,7 +30,7 @@
             <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync">
                 <FormSection>
                     <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="_people" Calendar="_calendar" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
-                                            HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)"/>
+                                            HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)" DeletedTaskCount="shown.Tasks.Count(task => task.IsDeleted)"/>
                 </FormSection>
             </RefusalForm>
             <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm self-start" Text="@Localizer["Cancel"]" OnClick="CancelEdit"/>
@@ -82,7 +82,7 @@
                         }
                         else
                         {
-                            <span class="list-col-grow text-muted">@Localizer["PrivateTask"]</span>
+                            <HiddenTaskName Task="task" Class="list-col-grow text-muted"/>
                         }
                     </ItemTemplate>
                 </ItemList>

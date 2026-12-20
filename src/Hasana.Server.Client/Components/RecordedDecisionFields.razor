@@ -31,6 +31,10 @@
 {
     <p id="@($"{Id}-private-tasks")" class="text-muted text-sm">@Localizer["RecordedDecisionPrivateTasks", HiddenTaskCount]</p>
 }
+@if (DeletedTaskCount > 0)
+{
+    <p id="@($"{Id}-deleted-tasks")" class="text-muted text-sm">@Localizer["RecordedDecisionDeletedTasks", DeletedTaskCount]</p>
+}
 <TaskPicker Id="@($"{Id}-link")" Label="@Localizer["RecordedDecisionLink"]" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="Link"/>
 
 @code {
@@ -63,6 +67,10 @@
     /// <summary>How many linked tasks the person may not read, which stay linked.</summary>
     [Parameter]
     public int HiddenTaskCount { get; set; }
+
+    /// <summary>How many linked tasks were deleted, which stay linked.</summary>
+    [Parameter]
+    public int DeletedTaskCount { get; set; }
 
     private string TaskName(long taskId) => _picked.GetValueOrDefault(taskId) ?? TaskNames.GetValueOrDefault(taskId) ?? Localizer["PrivateTask"];
 

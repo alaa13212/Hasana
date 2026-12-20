@@ -17,12 +17,7 @@ public sealed record RecordedDecisionView(
     RecordedDecisionHistory History,
     long LatestChangeId)
 {
-    /// <summary>The view of <paramref name="decision" />, read with its project, deciders, who withdrew it and its linked tasks, and what <paramref name="readout" /> holds.</summary>
-    public static RecordedDecisionView From(RecordedDecision decision, RecordedDecisionReadout readout)
-    {
-        IReadOnlySet<long> readable = readout.ReadableTasks;
-        return new RecordedDecisionView(RecordedDecisionSummary.From(decision), decision.Project.Name, readout.CanEdit, readout.Why, readout.WhyHtml,
-            decision.Tasks.OrderBy(link => link.TaskId).Select(link => readable.Contains(link.TaskId) ? RecordedDecisionTaskView.From(link.Task) : RecordedDecisionTaskView.Private).ToList(),
-            readout.Attachments, readout.History, readout.History.Items[0].Id);
-    }
+    /// <summary>The view of <paramref name="decision" />, read with its project, deciders and who withdrew it, and what <paramref name="readout" /> holds.</summary>
+    public static RecordedDecisionView From(RecordedDecision decision, RecordedDecisionReadout readout) =>
+        new(RecordedDecisionSummary.From(decision), decision.Project.Name, readout.CanEdit, readout.Why, readout.WhyHtml, readout.Tasks, readout.Attachments, readout.History, readout.History.Items[0].Id);
 }

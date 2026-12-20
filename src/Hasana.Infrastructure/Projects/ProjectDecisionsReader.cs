@@ -1,5 +1,6 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
@@ -11,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility visibility) : IProjectDecisionsReader
+internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility visibility, IRecordedDecisionTasks linkedTasks) : IProjectDecisionsReader
 {
     public async Task<IReadOnlyList<ProjectDecisionEntry>> ReadAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken)
     {
@@ -27,9 +28,9 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .OrderByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
             .Take(count)
             .ToListAsync(cancellationToken);
-        Func<long, RecordedDecisionTaskView> taskOf = await TasksOfAsync(scope, recorded, cancellationToken);
+        LinkedTasks tasks = await TasksOfAsync(scope, recorded, cancellationToken);
         return asked.Select(round => (At: round.DecidedAt!.Value, Entry: ProjectDecisionEntry.From(ProjectDecision.From(round))))
-            .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: ProjectDecisionEntry.From(RecordedDecisionSummary.From(decision, taskOf)))))
+            .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: ProjectDecisionEntry.From(RecordedDecisionSummary.From(decision, tasks.Distinct(decision.Tasks.Select(link => link.TaskId)))))))
             .OrderByDescending(item => item.At)
             .Take(count)
             .Select(item => item.Entry)
@@ -43,8 +44,8 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .OrderByDescending(decision => decision.WithdrawnAt).ThenByDescending(decision => decision.Id)
             .Take(count)
             .ToListAsync(cancellationToken);
-        Func<long, RecordedDecisionTaskView> taskOf = await TasksOfAsync(scope, withdrawn, cancellationToken);
-        return withdrawn.Select(decision => RecordedDecisionSummary.From(decision, taskOf)).ToList();
+        LinkedTasks tasks = await TasksOfAsync(scope, withdrawn, cancellationToken);
+        return withdrawn.Select(decision => RecordedDecisionSummary.From(decision, tasks.Distinct(decision.Tasks.Select(link => link.TaskId)))).ToList();
     }
 
     public async Task<int> CountWithdrawnAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken)
@@ -53,14 +54,9 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         return await Recorded(scope, query).CountAsync(decision => decision.WithdrawnAt != null, cancellationToken);
     }
 
-    /// <summary>Names each task <paramref name="decisions" /> link as the reader sees it: by name when they may read it, else as private.</summary>
-    private async Task<Func<long, RecordedDecisionTaskView>> TasksOfAsync(ReadScope scope, IReadOnlyList<RecordedDecision> decisions, CancellationToken cancellationToken)
-    {
-        long[] linkedIds = decisions.SelectMany(decision => decision.Tasks).Select(link => link.TaskId).Distinct().ToArray();
-        Dictionary<long, RecordedDecisionTaskView> readable = await db.Tasks.AsNoTracking().Where(scope.Tasks).Where(task => linkedIds.Contains(task.Id))
-            .ToDictionaryAsync(task => task.Id, RecordedDecisionTaskView.From, cancellationToken);
-        return taskId => readable.GetValueOrDefault(taskId) ?? RecordedDecisionTaskView.Private;
-    }
+    /// <summary>Reads each task <paramref name="decisions" /> link as the reader sees it.</summary>
+    private Task<LinkedTasks> TasksOfAsync(ReadScope scope, IReadOnlyList<RecordedDecision> decisions, CancellationToken cancellationToken) =>
+        linkedTasks.ReadAsync(scope, decisions.SelectMany(decision => decision.Tasks).Select(link => link.TaskId).Distinct().ToArray(), cancellationToken);
 
     /// <summary>The deciding rounds of the project on readable tasks that pass the filters of <paramref name="query" />.</summary>
     private IQueryable<DecisionRound> Rounds(ReadScope scope, ProjectDecisionsQuery query)
@@ -102,6 +98,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             return recorded;
 
         IQueryable<long> sourceIds = db.Tasks.ReadableNamed(scope, query.Source).Select(task => task.Id);
-        return recorded.Where(decision => decision.Tasks.Any(link => sourceIds.Contains(link.TaskId)));
+        IQueryable<long> mergedIds = db.TaskActivities.Where(entry => entry.Kind == ActivityKind.MergedInto && entry.TargetId != null && sourceIds.Contains(entry.TargetId.Value)).Select(entry => entry.TaskId);
+        return recorded.Where(decision => decision.Tasks.Any(link => sourceIds.Contains(link.TaskId) || mergedIds.Contains(link.TaskId)));
     }
 }

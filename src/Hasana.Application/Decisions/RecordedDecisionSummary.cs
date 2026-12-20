@@ -25,11 +25,11 @@ public sealed record RecordedDecisionSummary(
         new(decision.Id, decision.ProjectId, decision.What, decision.DecidedOn, PersonSummary.ByName(decision.Deciders.Select(decider => decider.Person)),
             decision.WithdrawnBy is { } by ? PersonSummary.From(by) : null, decision.WithdrawnAt);
 
-    /// <summary>The summary of <paramref name="decision" />, read with its deciders, who withdrew it and its links, naming its first task by <paramref name="taskOf" />.</summary>
-    public static RecordedDecisionSummary From(RecordedDecision decision, Func<long, RecordedDecisionTaskView> taskOf) =>
+    /// <summary>The summary of <paramref name="decision" />, read with its deciders and who withdrew it, naming the first of the <paramref name="tasks" /> it links, each once as the reader sees it.</summary>
+    public static RecordedDecisionSummary From(RecordedDecision decision, IReadOnlyList<RecordedDecisionTaskView> tasks) =>
         From(decision) with
         {
-            FirstTask = decision.Tasks.Select(link => taskOf(link.TaskId)).OrderBy(task => task.IsPrivate).ThenBy(task => task.Id).FirstOrDefault(),
-            TaskCount = decision.Tasks.Count,
+            FirstTask = tasks.OrderBy(task => task.IsHidden).ThenBy(task => task.Id).FirstOrDefault(),
+            TaskCount = tasks.Count,
         };
 }

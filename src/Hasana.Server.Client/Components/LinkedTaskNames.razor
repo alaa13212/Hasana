@@ -13,12 +13,12 @@
     }
     else
     {
-        <span class="italic">@Localizer["PrivateTask"]</span>
+        <HiddenTaskName Task="Tasks[index]" Class="italic"/>
     }
 }
 
 @code {
-    /// <summary>The tasks a Recorded decision links, each by name, or as private for one the reader may not read.</summary>
+    /// <summary>The tasks a Recorded decision links, each by name, or as deleted or private for one the reader sees no name of.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<RecordedDecisionTaskView> Tasks { get; set; } = [];
 }

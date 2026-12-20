@@ -91,6 +91,51 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Deleted task")]
+    [InlineData("ar", "مهمة محذوفة")]
+    public void A_Recorded_decision_linking_a_deleted_task_names_its_source_a_deleted_task(string code, string deletedTask)
+    {
+        UseLanguage(code);
+        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP with { FirstTask = RecordedDecisionTaskView.Deleted, TaskCount = 1 })], [], [SARA], false, 0, false, true));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(deletedTask, page.Find("#recorded-decision-source-5").TextContent.Trim());
+        Assert.Empty(page.FindAll("#recorded-decision-source-5 button"));
+    }
+
+    [Theory]
+    [InlineData("en", "Deleted task", "Private task", "Unlinked:", "1 deleted tasks stay linked.", "1 private tasks stay linked.")]
+    [InlineData("ar", "مهمة محذوفة", "مهمة خاصة", "فُكّ ربطها:", "تبقى 1 من المهام المحذوفة مرتبطة.", "تبقى 1 من المهام الخاصة مرتبطة.")]
+    public void A_deleted_linked_task_shows_as_deleted_apart_from_a_private_one_in_the_details_its_history_and_the_edit(string code, string deletedTask, string privateTask, string unlinked,
+        string deletedKept, string privateKept)
+    {
+        UseLanguage(code);
+        Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default), SHIP_VIEW with
+        {
+            Tasks = [HERO, RecordedDecisionTaskView.Private, RecordedDecisionTaskView.Deleted],
+            History = new RecordedDecisionHistory(
+                [new RecordedDecisionChangeView(2, RecordedDecisionChangeKind.Edited, SARA, DefaultServerAnswers.POSTED, "Ship in April", true, new DateOnly(2026, 12, 6), ["Sara Nasser"], null,
+                    [], [RecordedDecisionTaskView.Deleted])],
+                HasMore: false),
+        });
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#recorded-decision-open-5").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Ship in May", page.Find("#recorded-decision-details-what").TextContent.Trim()));
+        IReadOnlyList<string> tasks = page.FindAll("#recorded-decision-details-tasks li").Select(item => item.TextContent.Trim()).ToList();
+        Assert.Equal(["Sketch the hero", privateTask, deletedTask], tasks);
+        Assert.Contains(unlinked + " " + deletedTask, page.Find("#recorded-decision-details-change-2").TextContent);
+        AssertFitsAPhone(page);
+
+        page.Find("#recorded-decision-details-edit-open").Click();
+
+        Assert.Equal(deletedKept, page.WaitForElement("#recorded-decision-details-edit-fields-deleted-tasks").TextContent.Trim());
+        Assert.Equal(privateKept, page.Find("#recorded-decision-details-edit-fields-private-tasks").TextContent.Trim());
+    }
+
+    [Theory]
     [InlineData("en", "Show more withdrawn")]
     [InlineData("ar", "عرض المزيد من المسحوبة")]
     public void More_withdrawn_decisions_are_asked_for_a_page_at_a_time(string code, string more)

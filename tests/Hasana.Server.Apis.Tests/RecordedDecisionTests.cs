@@ -3,6 +3,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
@@ -545,6 +546,96 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.Empty((await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).KeyResources);
     }
 
+    [Fact]
+    public async Task A_link_to_a_task_merged_as_a_duplicate_follows_it_to_the_task_it_merged_into()
+    {
+        long duplicate = await _mona.QuickAddAsync(_project, "Sketch the hero again");
+        long both = await RecordAsync(_mona, Form("Ship in May", form => form.TaskIds = [duplicate, _task]));
+        long only = await RecordAsync(_mona, Form("Print in June", form => form.TaskIds = [duplicate]));
+
+        await MergeAsync(duplicate, _task);
+
+        RecordedDecisionView read = await Decisions(_omar).GetAsync(both, Ct);
+        Assert.Equal([(_task, "Sketch the hero")], read.Tasks.Select(task => (task.Id!.Value, task.Name!)));
+        Assert.Equal([(_task, "Sketch the hero")], (await Decisions(_omar).GetAsync(only, Ct)).Tasks.Select(task => (task.Id!.Value, task.Name!)));
+        Assert.Equal([only, both], (await Decisions(_omar).GetForTaskAsync(_task, Ct)).Select(decision => decision.Id));
+        Assert.Equal([("Print in June", "Sketch the hero", 1), ("Ship in May", "Sketch the hero", 1)],
+            (await TabAsync(_omar)).Items.Select(entry => entry.Recorded!).Select(recorded => (recorded.What, recorded.FirstTask!.Name, recorded.TaskCount)));
+        Assert.Equal([only], (await TabAsync(_omar, new ProjectDecisionsQuery { Source = "Sketch the hero", Text = "June" })).Items.Select(entry => entry.Recorded!.Id));
+
+        RecordedDecisionEditForm edit = RecordedDecisionEditForm.Of(await Decisions(_mona).GetAsync(only, Ct));
+        edit.What = "Print in July";
+        await Decisions(_mona).EditAsync(edit, Ct);
+
+        RecordedDecisionView edited = await Decisions(_mona).GetAsync(only, Ct);
+        Assert.Equal([_task], edited.Tasks.Select(task => task.Id!.Value));
+        Assert.Equal((RecordedDecisionChangeKind.Edited, 0, 0), (edited.History.Items[0].Kind, edited.History.Items[0].Linked!.Count, edited.History.Items[0].Unlinked!.Count));
+    }
+
+    [Fact]
+    public async Task A_link_to_a_task_merged_into_one_the_reader_may_not_read_shows_as_private()
+    {
+        long duplicate = await _mona.QuickAddAsync(_project, "Zeppelin again");
+        long recorded = await RecordAsync(_mona, Form("Ship in May", form => form.TaskIds = [duplicate]));
+
+        await MergeAsync(duplicate, _secret);
+
+        RecordedDecisionTaskView seen = Assert.Single((await Decisions(_omar).GetAsync(recorded, Ct)).Tasks);
+        Assert.Equal((null, null, true, false), (seen.Id, seen.Name, seen.IsPrivate, seen.IsDeleted));
+        Assert.Equal([(_secret, "Zeppelin")], (await Decisions(_mona).GetAsync(recorded, Ct)).Tasks.Select(task => (task.Id!.Value, task.Name!)));
+    }
+
+    [Fact]
+    public async Task A_link_to_a_deleted_task_shows_as_deleted_to_every_reader_and_an_edit_keeps_it()
+    {
+        long open = await _mona.QuickAddAsync(_project, "Print posters");
+        long recorded = await RecordAsync(_mona, Form("Ship in May", form => form.TaskIds = [open, _task]));
+        RecordedDecisionEditForm unlink = RecordedDecisionEditForm.Of(await Decisions(_mona).GetAsync(recorded, Ct));
+        unlink.TaskIds = [open];
+        await Decisions(_mona).EditAsync(unlink, Ct);
+        long gone = await _mona.QuickAddAsync(_project, "Gone");
+        long other = await RecordAsync(_mona, Form("Print in June", form => form.TaskIds = [gone]));
+
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(open, Ct);
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(_task, Ct);
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(gone, Ct);
+
+        foreach (TestWorkspace.Member reader in new[] { _mona, _omar })
+        {
+            RecordedDecisionView read = await Decisions(reader).GetAsync(recorded, Ct);
+            RecordedDecisionTaskView seen = Assert.Single(read.Tasks);
+            Assert.Equal((null, null, true, false), (seen.Id, seen.Name, seen.IsDeleted, seen.IsPrivate));
+            Assert.True(Assert.Single(read.History.Items[0].Unlinked!).IsDeleted);
+        }
+
+        RecordedDecisionEditForm edit = RecordedDecisionEditForm.Of(await Decisions(_mona).GetAsync(recorded, Ct));
+        edit.What = "Ship in June";
+        await Decisions(_mona).EditAsync(edit, Ct);
+        Assert.True(Assert.Single((await Decisions(_mona).GetAsync(recorded, Ct)).Tasks).IsDeleted);
+        Assert.True((await TabAsync(_omar)).Items.Single(entry => entry.Recorded?.Id == other).Recorded!.FirstTask!.IsDeleted);
+
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = open }, Ct);
+        Assert.Equal(["Print posters"], (await Decisions(_omar).GetAsync(recorded, Ct)).Tasks.Select(task => task.Name));
+    }
+
+    [Fact]
+    public async Task A_completed_project_takes_new_decisions()
+    {
+        await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm
+        {
+            ProjectId = _project,
+            Value = StatusUpdateValue.Complete,
+            Title = "Done",
+            CurrentProgress = "All shipped.",
+            NextSteps = "None.",
+        }, Ct);
+
+        long recorded = await RecordAsync(_lina, Form("Keep the posters", form => form.TaskIds = [_task]));
+
+        Assert.True((await TabAsync(_lina)).CanRecord);
+        Assert.Equal("Keep the posters", (await Decisions(_omar).GetAsync(recorded, Ct)).Summary.What);
+    }
+
     private IRecordedDecisionService Decisions(TestWorkspace.Member member) => _workspace.Server.Api<IRecordedDecisionService>(member.Browser);
 
     private Task<long> RecordAsync(TestWorkspace.Member by, RecordDecisionForm form) => Decisions(by).RecordAsync(form, Ct);
@@ -554,6 +645,13 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         RecordDecisionForm form = new() { ProjectId = _project, What = what, DecidedOn = Today() };
         change?.Invoke(form);
         return form;
+    }
+
+    /// <summary>Sends the task with <paramref name="duplicateId" /> to the Art Intake and merges it into the one with <paramref name="originalId" />.</summary>
+    private async Task MergeAsync(long duplicateId, long originalId)
+    {
+        await _mona.AssignTeamAsync(duplicateId, _art);
+        await _workspace.Server.Api<IIntakeService>(_sami.Browser).MergeAsync(new MergeDuplicateForm { TaskId = duplicateId, OriginalId = originalId }, Ct);
     }
 
     private DateOnly Today() => DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime);

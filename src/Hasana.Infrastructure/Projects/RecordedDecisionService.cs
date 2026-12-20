@@ -34,6 +34,7 @@ internal sealed class RecordedDecisionService(
     IRecordedDecisionLog history,
     INoticeProducer notices,
     IWorkingCalendarService calendars,
+    IRecordedDecisionTasks linkedTasks,
     TimeProvider clock) : IRecordedDecisionService
 {
     public async Task<RecordedDecisionView> GetAsync(long recordedDecisionId, CancellationToken cancellationToken)
@@ -43,18 +44,18 @@ internal sealed class RecordedDecisionService(
                                         .Include(item => item.Project)
                                         .Include(item => item.Deciders).ThenInclude(decider => decider.Person)
                                         .Include(item => item.WithdrawnBy)
-                                        .Include(item => item.Tasks).ThenInclude(link => link.Task)
+                                        .Include(item => item.Tasks)
                                         .AsSplitQuery()
                                         .SingleOrDefaultAsync(item => item.Id == recordedDecisionId, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
         bool canEdit = await access.CanWorkAsync(decision.Project.TeamId, cancellationToken);
         long[] linkedIds = decision.Tasks.Select(link => link.TaskId).ToArray();
-        HashSet<long> readable = (await db.Tasks.Where(scope.Tasks).Where(task => linkedIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        LinkedTasks linked = await linkedTasks.ReadAsync(scope, linkedIds, cancellationToken);
         List<Attachment> attachments = await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy)
             .Where(attachment => attachment.RecordedDecisionId == recordedDecisionId).ToListAsync(cancellationToken);
         (string why, string whyHtml) = await richText.ShowAsync(decision.Why, canEdit, cancellationToken);
         RecordedDecisionHistory history = await ReadHistoryAsync(scope, new RecordedDecisionHistoryQuery { RecordedDecisionId = recordedDecisionId }, cancellationToken);
-        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, readable, attachments.ToViews(_ => canEdit), history));
+        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), attachments.ToViews(_ => canEdit), history));
     }
 
     public async Task<RecordedDecisionHistory> GetHistoryAsync(RecordedDecisionHistoryQuery query, CancellationToken cancellationToken)
@@ -80,10 +81,11 @@ internal sealed class RecordedDecisionService(
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        long[] taskIds = [taskId, .. await linkedTasks.MergedIntoAsync(taskId, cancellationToken)];
         List<RecordedDecision> linked = await Readable(scope).AsNoTracking()
             .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
             .Include(decision => decision.WithdrawnBy)
-            .Where(decision => decision.Tasks.Any(link => link.TaskId == taskId))
+            .Where(decision => decision.Tasks.Any(link => taskIds.Contains(link.TaskId)))
             .OrderBy(decision => decision.WithdrawnAt != null).ThenByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
             .ToListAsync(cancellationToken);
         return linked.Select(RecordedDecisionSummary.From).ToList();
@@ -120,13 +122,15 @@ internal sealed class RecordedDecisionService(
         await ChangeAsync(form.RecordedDecisionId, async decision =>
         {
             List<long> deciderIds = await RequireDecidersAsync(form.DeciderIds, decision.Deciders.Select(decider => decider.PersonId).ToList(), cancellationToken);
-            List<long> taskIds = [.. await RequireReadableTasksAsync(form.TaskIds, cancellationToken), .. await UnreadableLinksAsync(decision, cancellationToken)];
-            taskIds = taskIds.Distinct().ToList();
-            if (taskIds.Count > RecordedDecisionContentBase.MAX_TASKS)
+            List<long> picked = await RequireReadableTasksAsync(form.TaskIds, cancellationToken);
+            LinkedTasks stored = await linkedTasks.ReadAsync(await visibility.GetScopeAsync(cancellationToken), decision.Tasks.Select(link => link.TaskId).ToArray(), cancellationToken);
+            List<long> unlinked = decision.Tasks.Select(link => link.TaskId)
+                .Where(taskId => !stored.ViewOf(taskId).IsHidden && !picked.Contains(stored.SurvivorOf(taskId))).ToList();
+            List<long> kept = decision.Tasks.Select(link => link.TaskId).Except(unlinked).ToList();
+            List<long> linked = picked.Where(taskId => kept.All(keptId => stored.SurvivorOf(keptId) != taskId)).ToList();
+            if (kept.Count + linked.Count > RecordedDecisionContentBase.MAX_TASKS)
                 throw new RefusedException(Refusal.TooManyRecordedDecisionLinks);
 
-            List<long> linked = taskIds.Where(taskId => decision.Tasks.All(link => link.TaskId != taskId)).ToList();
-            List<long> unlinked = decision.Tasks.Select(link => link.TaskId).Where(taskId => !taskIds.Contains(taskId)).ToList();
             if (decision.What == content.What && decision.Why == content.Why.Value && decision.DecidedOn == form.DecidedOn && linked.Count == 0 && unlinked.Count == 0
                 && decision.Deciders.Select(decider => decider.PersonId).ToHashSet().SetEquals(deciderIds))
                 return;
@@ -242,15 +246,6 @@ internal sealed class RecordedDecisionService(
         return found == distinct.Count ? distinct : throw new RefusedException(Refusal.UnknownTask);
     }
 
-    /// <summary>The ids of the tasks <paramref name="decision" /> links that the caller may not read, which an edit keeps.</summary>
-    private async Task<List<long>> UnreadableLinksAsync(RecordedDecision decision, CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long[] linkedIds = decision.Tasks.Select(link => link.TaskId).ToArray();
-        List<long> readable = await db.Tasks.Where(scope.Tasks).Where(task => linkedIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken);
-        return linkedIds.Except(readable).ToList();
-    }
-
     /// <summary>The page of the history of the decision <paramref name="query" /> names, the caller found to read it, naming linked tasks as the caller sees them.</summary>
     private async Task<RecordedDecisionHistory> ReadHistoryAsync(ReadScope scope, RecordedDecisionHistoryQuery query, CancellationToken cancellationToken)
     {
@@ -260,10 +255,9 @@ internal sealed class RecordedDecisionService(
             .Take(RecordedDecisionHistory.PAGE_SIZE + 1)
             .ToListAsync(cancellationToken);
         long[] taskIds = page.SelectMany(change => change.LinkedTaskIds.Concat(change.UnlinkedTaskIds)).Distinct().ToArray();
-        Dictionary<long, RecordedDecisionTaskView> readable = await db.Tasks.AsNoTracking().Where(scope.Tasks).Where(task => taskIds.Contains(task.Id))
-            .ToDictionaryAsync(task => task.Id, RecordedDecisionTaskView.From, cancellationToken);
+        LinkedTasks tasks = await linkedTasks.ReadAsync(scope, taskIds, cancellationToken);
         return new RecordedDecisionHistory(
-            page.Take(RecordedDecisionHistory.PAGE_SIZE).Select(change => RecordedDecisionChangeView.From(change, taskId => readable.GetValueOrDefault(taskId) ?? RecordedDecisionTaskView.Private)).ToList(),
+            page.Take(RecordedDecisionHistory.PAGE_SIZE).Select(change => RecordedDecisionChangeView.From(change, tasks.ViewOf)).ToList(),
             page.Count > RecordedDecisionHistory.PAGE_SIZE);
     }
 

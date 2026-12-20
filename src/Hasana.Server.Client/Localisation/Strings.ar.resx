@@ -1281,6 +1281,9 @@
   <data name="PrivatePerson" xml:space="preserve">
     <value>شخص خاص</value>
   </data>
+  <data name="DeletedTask" xml:space="preserve">
+    <value>مهمة محذوفة</value>
+  </data>
   <data name="PrivateTask" xml:space="preserve">
     <value>مهمة خاصة</value>
   </data>
@@ -5330,6 +5333,9 @@
   </data>
   <data name="RecordedDecisionUnlink" xml:space="preserve">
     <value>إلغاء ربط {0}</value>
+  </data>
+  <data name="RecordedDecisionDeletedTasks" xml:space="preserve">
+    <value>تبقى {0} من المهام المحذوفة مرتبطة.</value>
   </data>
   <data name="RecordedDecisionPrivateTasks" xml:space="preserve">
     <value>تبقى {0} من المهام الخاصة مرتبطة.</value>
