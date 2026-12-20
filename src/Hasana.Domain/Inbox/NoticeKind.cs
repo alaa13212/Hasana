@@ -164,4 +164,10 @@ public enum NoticeKind
 
     /// <summary>The recipient was added as a Project member.</summary>
     AddedToProject,
+
+    /// <summary>A Status update mentioned the recipient.</summary>
+    MentionedInStatusUpdate,
+
+    /// <summary>A Status update mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInStatusUpdate,
 }

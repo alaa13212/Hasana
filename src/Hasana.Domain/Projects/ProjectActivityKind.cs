@@ -14,4 +14,22 @@ public enum ProjectActivityKind
 
     /// <summary>The Project owner changed, from and to a person or nobody.</summary>
     OwnerChanged,
+
+    /// <summary>A person's Project role was given, relabelled or taken away.</summary>
+    RoleChanged,
+
+    /// <summary>A Key resource was added.</summary>
+    KeyResourceAdded,
+
+    /// <summary>A Key resource was taken off.</summary>
+    KeyResourceRemoved,
+
+    /// <summary>A workspace admin restored a Key resource.</summary>
+    KeyResourceRestored,
+
+    /// <summary>A Status update was posted.</summary>
+    StatusUpdatePosted,
+
+    /// <summary>A Status update was deleted.</summary>
+    StatusUpdateDeleted,
 }

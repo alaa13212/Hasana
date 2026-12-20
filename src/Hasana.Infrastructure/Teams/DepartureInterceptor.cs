@@ -1,4 +1,5 @@
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Inbox;
@@ -11,11 +12,11 @@ namespace Hasana.Infrastructure.Teams;
 
 /// <summary>
 ///     Produces the notices of the departures a save makes, and clears the Project owners they take out, whatever makes it: a membership it removes, or a person it deactivates,
-///     who so leaves every team.
+///     who so leaves every team. Drops the Project roles of people the save stops from reading a project.
 /// </summary>
-internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<IDepartedOwners> owners) : SaveChangesInterceptor
+internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<IDepartedOwners> owners, Func<IUnreadableRoles> roles) : SaveChangesInterceptor
 {
-    public static DepartureInterceptor Create(IServiceProvider provider) => new(provider.GetRequiredService<INoticeProducer>, provider.GetRequiredService<IDepartedOwners>);
+    public static DepartureInterceptor Create(IServiceProvider provider) => new(provider.GetRequiredService<INoticeProducer>, provider.GetRequiredService<IDepartedOwners>, provider.GetRequiredService<IUnreadableRoles>);
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
@@ -41,6 +42,20 @@ internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<I
 
         if (departures.Count > 0 || deactivated.Length > 0)
             await owners().ClearAsync(departures, deactivated, cancellationToken);
+
+        long[] reached = db.ChangeTracker.Entries<TeamMembership>()
+            .Where(entry => entry.State is EntityState.Modified or EntityState.Deleted)
+            .Select(entry => entry.Entity.PersonId)
+            .Concat(db.ChangeTracker.Entries<Person>()
+                .Where(entry => entry.State == EntityState.Modified && (entry.Property(person => person.DeactivatedAt).IsModified || entry.Property(person => person.IsWorkspaceAdmin).IsModified))
+                .Select(entry => entry.Entity.Id))
+            .Distinct()
+            .ToArray();
+        if (reached.Length > 0)
+            await roles().DropAsync(role => reached.Contains(role.PersonId), cancellationToken);
+
+        if (db.ChangeTracker.Entries<Team>().Any(entry => entry.State == EntityState.Modified && entry.Property(team => team.ParentId).IsModified))
+            await roles().DropAsync(role => role.Project.Visibility == ProjectVisibility.Private, cancellationToken);
 
         return result;
     }

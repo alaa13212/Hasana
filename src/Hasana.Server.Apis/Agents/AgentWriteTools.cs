@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Hasana.Application.Agents;
+using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using ModelContextProtocol.Server;
 
@@ -35,6 +36,19 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
                  "A description needs previousDescription, the description get_project gave: a change by someone else since is refused. " +
                  "ownerId names a person who works on the owning team's projects, who is told, or 0 for no owner.")]
     public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) => writer.UpdateProjectAsync(update, cancellationToken);
+
+    [McpServerTool(Name = "post_status_update", Title = "Post a status update", UseStructuredContent = true)]
+    [Description("Posts a Status update on a Delivery project: its value, a title and two Markdown parts, the current progress and what is next (Mentions are links such as [Huda](hasana:person/12), and those mentioned are told; nobody else is). " +
+                 "Hasana takes the snapshot of task and milestone progress itself.")]
+    public async Task<CreatedItem> PostStatusUpdateAsync(NewStatusUpdateForm statusUpdate, CancellationToken cancellationToken) => new(await writer.PostStatusUpdateAsync(statusUpdate, cancellationToken));
+
+    [McpServerTool(Name = "edit_status_update", Title = "Edit a status update")]
+    [Description("Changes a Status update's value, title or Markdown parts; what is left out stays. It keeps its snapshot and posting date and shows as Edited.")]
+    public Task EditStatusUpdateAsync(AgentStatusUpdateEdit statusUpdate, CancellationToken cancellationToken) => writer.EditStatusUpdateAsync(statusUpdate, cancellationToken);
+
+    [McpServerTool(Name = "delete_status_update", Title = "Delete a status update")]
+    [Description("Deletes a Status update for good.")]
+    public Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) => writer.DeleteStatusUpdateAsync(statusUpdateId, cancellationToken);
 
     [McpServerTool(Name = "change_due_date", Title = "Change the due date")]
     [Description("Changes a task's Due date, or clears it with no dueDate, with an optional preset reason and text.")]

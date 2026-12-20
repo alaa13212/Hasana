@@ -17,6 +17,9 @@ namespace Hasana.Domain.Projects;
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
 public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, IImported
 {
+    private static readonly Func<ReaderFacts, bool> IS_READABLE = new ReaderConditions<ReaderFacts>(facts => facts.IsWorkspaceAdmin, facts => facts.IsPublic,
+        facts => facts.CanWorkOnTeam, facts => facts.IsMember).MayRead.Compile();
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -78,6 +81,15 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Whether a person with <paramref name="rights" /> in the owning team may be the Project owner.</summary>
     public static bool CanBeOwner(TeamRights rights) => rights.Has(TeamRight.WorkOnProjects);
 
+    /// <summary>
+    ///     Whether a person with <paramref name="rights" /> in the owning team may read the project, being a workspace admin or a Project
+    ///     member or not as <paramref name="standing" /> says.
+    /// </summary>
+    public bool IsReadableBy(TeamRights rights, ReaderStanding standing) =>
+        IS_READABLE(new ReaderFacts(standing.IsWorkspaceAdmin, Visibility == ProjectVisibility.Public, rights.Has(TeamRight.WorkOnProjects), standing.IsMember));
+
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
+
+    private sealed record ReaderFacts(bool IsWorkspaceAdmin, bool IsPublic, bool CanWorkOnTeam, bool IsMember);
 }

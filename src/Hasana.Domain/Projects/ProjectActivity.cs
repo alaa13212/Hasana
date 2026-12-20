@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +10,9 @@ namespace Hasana.Domain.Projects;
 [Index(nameof(ProjectId), nameof(At))]
 public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
 {
+    /// <summary>The room for a Project role's label, a Key resource's name or a Status update's title.</summary>
+    public const int MAX_LABEL_OR_NAME_LENGTH = Attachment.MAX_NAME_LENGTH > ProjectRole.MAX_LABEL_LENGTH ? Attachment.MAX_NAME_LENGTH : ProjectRole.MAX_LABEL_LENGTH;
+
     public long Id { get; set; }
 
     public long ProjectId { get; set; }
@@ -33,7 +38,18 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The Project owner after, for a <see cref="ProjectActivityKind.OwnerChanged" /> entry; null for none.</summary>
     public long? ToOwnerId { get; set; }
 
+    /// <summary>The person whose Project role a <see cref="ProjectActivityKind.RoleChanged" /> entry records.</summary>
+    public long? RolePersonId { get; set; }
+
+    /// <summary>The label before a role change, the name of a Key resource taken off, or the title of a Status update deleted; null otherwise.</summary>
+    [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? FromLabelOrName { get; set; }
+
+    /// <summary>The label after a role change, the name of a Key resource added or restored, or the title of a Status update posted; null otherwise.</summary>
+    [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? ToLabelOrName { get; set; }
+
     public Project Project { get; set; } = null!;
+
+    public Person? RolePerson { get; set; }
 
     public Person? FromOwner { get; set; }
 

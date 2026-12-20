@@ -11,7 +11,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.Teams;
 
@@ -75,23 +74,22 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
         return team.Id;
     }
 
-    public async Task MoveTeamAsync(MoveTeamForm form, CancellationToken cancellationToken)
-    {
-        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlRawAsync("LOCK TABLE teams IN EXCLUSIVE MODE", cancellationToken);
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        if (!tree.Contains(form.TeamId) || (form.ParentId is { } parentId && !tree.Contains(parentId)))
-            throw new RefusedException(Refusal.UnknownTeam);
-        if (!tree.RightsIn(form.TeamId, await db.ReadStandingAsync(CallerId, cancellationToken)).Has(TeamRight.Move))
-            throw new RefusedException(Refusal.TeamMoveNotAllowed);
-        if (form.ParentId is { } parent && tree.IsSameOrBelow(parent, form.TeamId))
-            throw new RefusedException(Refusal.TeamBelowItself);
+    public async Task MoveTeamAsync(MoveTeamForm form, CancellationToken cancellationToken) =>
+        await db.ChangeHoldingAsync($"LOCK TABLE teams IN EXCLUSIVE MODE", async () =>
+        {
+            TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+            if (!tree.Contains(form.TeamId) || (form.ParentId is { } parentId && !tree.Contains(parentId)))
+                throw new RefusedException(Refusal.UnknownTeam);
+            if (!tree.RightsIn(form.TeamId, await db.ReadStandingAsync(CallerId, cancellationToken)).Has(TeamRight.Move))
+                throw new RefusedException(Refusal.TeamMoveNotAllowed);
+            if (form.ParentId is { } parent && tree.IsSameOrBelow(parent, form.TeamId))
+                throw new RefusedException(Refusal.TeamBelowItself);
 
-        await db.Teams.Where(team => team.Id == form.TeamId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(team => team.ParentId, form.ParentId), cancellationToken);
-        await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-    }
+            Team moved = await db.Teams.SingleAsync(team => team.Id == form.TeamId, cancellationToken);
+            moved.ParentId = form.ParentId;
+            await db.SaveChangesAsync(cancellationToken);
+            await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
+        });
 
     public async Task SetMemberAsync(MembershipForm form, CancellationToken cancellationToken)
     {
@@ -104,6 +102,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
 
         await db.ChangeHoldingTeamAsync(form.TeamId, async () =>
         {
+            await db.HoldPersonAsync(personId, cancellationToken);
             List<TeamMembership> memberships = await db.TeamMemberships
                 .Include(membership => membership.Person)
                 .Where(membership => membership.TeamId == form.TeamId)

@@ -6,4 +6,24 @@ namespace Hasana.Application.Projects;
 /// <summary>One entry of a project's activity history, with who made the change.</summary>
 /// <param name="FromVisibility">The value before a Visibility change, as <paramref name="FromOwner" /> is before an owner change.</param>
 /// <param name="RevisionId">The id to ask <see cref="IProjectOverviewService.GetDescriptionChangesAsync" /> by, for a description change.</param>
-public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At, ProjectActivityKind Kind, ProjectVisibility? FromVisibility, ProjectVisibility? ToVisibility, long? RevisionId = null, PersonSummary? FromOwner = null, PersonSummary? ToOwner = null);
+public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At, ProjectActivityKind Kind, ProjectVisibility? FromVisibility, ProjectVisibility? ToVisibility, long? RevisionId = null, PersonSummary? FromOwner = null, PersonSummary? ToOwner = null)
+{
+    /// <summary>The person whose role changed.</summary>
+    public PersonSummary? RolePerson { get; init; }
+
+    /// <summary>The role's label before, the name of the Key resource taken off, or the title of the Status update deleted.</summary>
+    public string? FromLabelOrName { get; init; }
+
+    /// <summary>The role's label after, the name of the Key resource added or restored, or the title of the Status update posted.</summary>
+    public string? ToLabelOrName { get; init; }
+
+    /// <summary>The view of an entry, whose people are loaded.</summary>
+    public static ProjectActivityView From(ProjectActivity entry, long? revisionId) =>
+        new(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, revisionId,
+            entry.FromOwner is null ? null : PersonSummary.From(entry.FromOwner), entry.ToOwner is null ? null : PersonSummary.From(entry.ToOwner))
+        {
+            RolePerson = entry.RolePerson is null ? null : PersonSummary.From(entry.RolePerson),
+            FromLabelOrName = entry.FromLabelOrName,
+            ToLabelOrName = entry.ToLabelOrName,
+        };
+}

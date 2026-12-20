@@ -209,7 +209,7 @@
                             @foreach (DecisionRequestView decision in decided)
                             {
                                 <div @key="decision.Id" id="decision-field-@decision.Id" title="@decision.Rounds[^1].Question">
-                                    <DecisionAnswer Round="decision.Rounds[^1]"/>
+                                    <DecisionAnswer Result="DecisionResult.From(decision.Rounds[^1])"/>
                                 </div>
                             }
                         </div>

@@ -1,0 +1,53 @@
+@using Hasana.Application.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<article id="status-update-@Summary.Id" class="flex flex-col gap-3">
+    @if (!IsInHistory)
+    {
+        <StatusUpdateHeader Summary="Summary" IsHeading="true"/>
+    }
+    @if (View.Progress is { } progress)
+    {
+        <ProgressFacts Id="@($"status-update-progress-{Summary.Id}")" Progress="progress"/>
+    }
+    @if (View.CurrentProgressHtml.Length > 0)
+    {
+        <div>
+            <h4 class="text-sm font-semibold">@Localizer["CurrentProgress"]</h4>
+            <RichTextView Html="@View.CurrentProgressHtml" EmptyText="" id="@($"status-update-current-{Summary.Id}")" class="rich-text break-words"/>
+        </div>
+    }
+    @if (View.NextStepsHtml.Length > 0)
+    {
+        <div>
+            <h4 class="text-sm font-semibold">@Localizer["NextSteps"]</h4>
+            <RichTextView Html="@View.NextStepsHtml" EmptyText="" id="@($"status-update-next-{Summary.Id}")" class="rich-text break-words"/>
+        </div>
+    }
+    @if (View.CanEdit)
+    {
+        <div class="flex flex-wrap gap-2">
+            <a id="status-update-edit-@Summary.Id" class="btn btn-sm btn-ghost" href="@ProjectLink.StatusUpdateEditPathOf(View.ProjectId, Summary.Id)">@Localizer["Edit"]</a>
+            <ConfirmButton Id="@($"status-update-delete-{Summary.Id}")" Class="btn-sm btn-ghost text-error" Text="@Localizer["Delete"]" Title="@Localizer["DeleteStatusUpdate"]"
+                           OnConfirm="() => OnDelete.InvokeAsync(Summary.Id)">
+                <Message>@Localizer["DeleteStatusUpdateIntro"]</Message>
+            </ConfirmButton>
+        </div>
+    }
+</article>
+
+@code {
+    /// <summary>The Status update shown in full.</summary>
+    [Parameter, EditorRequired]
+    public StatusUpdateView View { get; set; } = null!;
+
+    /// <summary>Whether the update sits under its line of the history, which already says its value, title, author and time.</summary>
+    [Parameter]
+    public bool IsInHistory { get; set; }
+
+    /// <summary>Runs with the update's id once the person confirms deleting it.</summary>
+    [Parameter]
+    public EventCallback<long> OnDelete { get; set; }
+
+    private StatusUpdateSummary Summary => View.Summary;
+}
