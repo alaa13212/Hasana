@@ -58,7 +58,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Status: Open", "Open", "Done", "Blocked", "Blocking", "Milestone")]
-    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة", "بانتظار مهمة أخرى", "تعترض مهام", "معلم")]
+    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة", "بانتظار مهمة أخرى", "تعترض مهام", "علم")]
     public void The_open_and_done_values_show_as_a_chip_that_says_so(string code, string chip, string open, string done, string blocked, string blocking, string milestone)
     {
         UseLanguage(code);
@@ -78,7 +78,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     [InlineData("ar", "الحالة:blocked", FilterField.Blocked, "بانتظار مهمة أخرى")]
     [InlineData("ar", "الحالة:blocking", FilterField.Blocking, "تعترض مهام")]
     [InlineData("en", "is:milestone", FilterField.Milestone, "Milestone")]
-    [InlineData("ar", "الحالة:milestone", FilterField.Milestone, "معلم")]
+    [InlineData("ar", "الحالة:milestone", FilterField.Milestone, "علم")]
     public void Blocked_and_blocking_are_typed_and_show_as_chips_with_their_label_alone(string code, string typed, FilterField field, string chip)
     {
         UseLanguage(code);

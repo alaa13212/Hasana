@@ -5848,7 +5848,7 @@
     <value>لا توجد معالم بعد.</value>
   </data>
   <data name="FilterFieldMilestone" xml:space="preserve">
-    <value>معلم</value>
+    <value>علم</value>
   </data>
   <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
     <value>المعالم لمشاريع التسليم فقط.</value>
