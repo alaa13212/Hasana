@@ -5301,6 +5301,12 @@
   <data name="WorkloadCell" xml:space="preserve">
     <value>المهام: {0} من {1}. عمل هذا العرض: {2}. عمل آخر: {3}. مهام خاصة: {4}.</value>
   </data>
+  <data name="WorkloadNoTasks" xml:space="preserve">
+    <value>لا مهام في هذه الأسابيع</value>
+  </data>
+  <data name="WorkloadShowTasks" xml:space="preserve">
+    <value>إظهار المهام أو إخفاؤها</value>
+  </data>
   <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
     <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح عبء عمله.</value>
   </data>

@@ -7,6 +7,7 @@ using Hasana.Application.Visibility;
 using Hasana.Application.Workload;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -64,7 +65,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
         return Enumerable.Range(0, query.Weeks).Select(week => first.AddDays(week * WorkingCalendar.DAYS_IN_WEEK)).ToArray();
     }
 
-    /// <summary>The open, dated tasks of the window's people that span it, by assignee.</summary>
+    /// <summary>The open, dated tasks of the window's people that span it, by assignee, each named after a readable project it is listed in: one in view first, then its Home.</summary>
     private async Task<ILookup<long, WorkloadTask>> ReadTasksAsync(TaskWindow window, CancellationToken cancellationToken)
     {
         long[] teamIds = window.TeamIds;
@@ -75,7 +76,8 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
         IQueryable<TaskItem> counted = db.Tasks.AsNoTracking().Where(task => task.ClosedAt == null && task.AssigneeId != null && personIds.Contains(task.AssigneeId.Value)
                                                                              && task.DueDate >= from && (task.StartDate ?? task.DueDate) <= to);
         IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
-        IQueryable<long> viewed = db.Projects.Where(scope.Projects).Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
+        IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
+        IQueryable<long> viewed = readableProjects.Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
         IQueryable<TaskListing> listings = db.TaskListings();
         var rows = await counted
             .OrderBy(task => task.StartDate ?? task.DueDate).ThenBy(task => task.DueDate).ThenBy(task => task.Id)
@@ -88,11 +90,16 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                 DueDate = task.DueDate!.Value,
                 IsReadable = readable.Contains(task.Id),
                 IsInView = listings.Any(listing => listing.TaskId == task.Id && viewed.Contains(listing.ProjectId)),
+                ProjectName = readableProjects
+                    .Where(project => listings.Any(listing => listing.TaskId == task.Id && listing.ProjectId == project.Id))
+                    .OrderBy(project => viewed.Contains(project.Id) ? 0 : 1).ThenBy(project => project.Id == task.ProjectId ? 0 : 1).ThenBy(project => project.Id)
+                    .Select(project => project.Name)
+                    .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
         return rows.ToLookup(row => row.AssigneeId, row => row.IsReadable
-            ? new WorkloadTask(row.Id, row.Name, row.StartDate ?? row.DueDate, row.DueDate, row.IsInView ? WorkloadTaskKind.InView : WorkloadTaskKind.Other)
-            : new WorkloadTask(null, null, row.StartDate ?? row.DueDate, row.DueDate, WorkloadTaskKind.Private));
+            ? new WorkloadTask(row.Id, row.Name, row.ProjectName, row.StartDate ?? row.DueDate, row.DueDate, row.IsInView ? WorkloadTaskKind.InView : WorkloadTaskKind.Other)
+            : new WorkloadTask(null, null, null, row.StartDate ?? row.DueDate, row.DueDate, WorkloadTaskKind.Private));
     }
 
     /// <summary>Whose tasks between which days are read, and which teams' projects are in view.</summary>

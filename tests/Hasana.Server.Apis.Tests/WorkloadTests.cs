@@ -112,7 +112,8 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadMember below = Member(await Workloads(_sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = _characters }, Ct), _sara);
 
         Assert.Equal(["Also ours", "Below", "Ours", "Part of ours"], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.InView).Select(task => task.Name).Order());
-        Assert.Equal(["Theirs"], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.Other).Select(task => task.Name));
+        Assert.Equal([("Theirs", "Campaign")], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.Other).Select(task => (task.Name, task.ProjectName)));
+        Assert.Equal("Spring release", mona.Tasks.Single(task => task.Name == "Also ours").ProjectName);
         Assert.Equal((4, 1, 0), (mona.Weeks[0].InView, mona.Weeks[0].Other, mona.Weeks[0].Private));
         Assert.Empty(below.Tasks);
     }
@@ -129,7 +130,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadTask seenByMona = Member(await ReadAsync(_mona), _sara).Tasks.Single();
         WorkloadTask seenByAdmin = Member(await ReadAsync(_workspace.Admin), _sara).Tasks.Single();
 
-        Assert.Equal((task, "Shared", WorkloadTaskKind.Other), (seenByMona.TaskId, seenByMona.Name, seenByMona.Kind));
+        Assert.Equal((task, "Shared", "Campaign", WorkloadTaskKind.Other), (seenByMona.TaskId, seenByMona.Name, seenByMona.ProjectName, seenByMona.Kind));
         Assert.Equal(WorkloadTaskKind.InView, seenByAdmin.Kind);
     }
 
@@ -143,7 +144,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadMember seenByMona = Member(await ReadAsync(_mona), _sara);
         WorkloadMember seenBySara = Member(await Workloads(_sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = _characters }, Ct), _sara);
 
-        Assert.Equal([new WorkloadTask(null, null, _week, _week.AddDays(7), WorkloadTaskKind.Private)], seenByMona.Tasks);
+        Assert.Equal([new WorkloadTask(null, null, null, _week, _week.AddDays(7), WorkloadTaskKind.Private)], seenByMona.Tasks);
         Assert.Equal((0, 0, 1), (seenByMona.Weeks[0].InView, seenByMona.Weeks[0].Other, seenByMona.Weeks[0].Private));
         Assert.Equal(("Hush", WorkloadTaskKind.Other), (seenBySara.Tasks[0].Name, seenBySara.Tasks[0].Kind));
     }

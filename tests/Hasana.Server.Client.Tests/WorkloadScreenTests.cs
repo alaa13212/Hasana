@@ -5,6 +5,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Application.Workload;
 using Hasana.Domain.Teams;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -20,11 +21,21 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
     private static readonly PersonSummary MONA = new(4, "Mona Al-Saud", "mona@alnoor.example");
 
+    private static readonly WorkloadTask[] TASKS =
+    [
+        new(10, "Sketch the hero", "Spring release", WEEK.AddDays(-5), WEEK.AddDays(2), WorkloadTaskKind.InView),
+        new(11, "Rig", "Spring release", WEEK.AddDays(1), WEEK.AddDays(8), WorkloadTaskKind.InView),
+        new(12, "Brochure", "Campaign", WEEK.AddDays(3), WEEK.AddDays(3), WorkloadTaskKind.Other),
+        new(null, null, null, WEEK.AddDays(4), WEEK.AddDays(40), WorkloadTaskKind.Private),
+    ];
+
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserStorage _storage = new();
 
     public WorkloadScreenTests()
     {
         Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IBrowserStorage>(_storage);
         Answer(new WorkloadWeek(WEEK, 4, 2, 1), new WorkloadWeek(WEEK.AddDays(7), 1, 0, 0), new WorkloadWeek(WEEK.AddDays(14), 0, 0, 0));
     }
 
@@ -129,6 +140,75 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         unseen.WaitForAssertion(() => Assert.Empty(unseen.FindAll("#team-workload")));
     }
 
+    [Theory]
+    [InlineData("en", "Spring release", "Campaign", "Private task")]
+    [InlineData("ar", "Spring release", "Campaign", "مهمة خاصة")]
+    public void Clicking_a_person_opens_their_row_with_task_bars_on_the_days_they_span_stacked_when_they_overlap(string code, string project, string other, string hidden)
+    {
+        UseLanguage(code);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        Assert.Empty(page.FindAll("#workload-tasks-1-4"));
+
+        page.Find("#workload-toggle-1-4").Click();
+
+        Assert.Equal("true", page.Find("#workload-toggle-1-4").GetAttribute("aria-expanded"));
+        Assert.Equal("ltr", page.Find("#workload-tasks-1-4").Closest(".workload-scroll")!.GetAttribute("dir"));
+        Assert.Equal(
+        [
+            "is-view --from: 1; --to: 4; --row: 1|Sketch the hero|Sketch the hero · " + project,
+            "is-view --from: 2; --to: 10; --row: 2|Rig|Rig · " + project,
+            "is-other --from: 4; --to: 5; --row: 1|Brochure· Campaign|Brochure · " + other,
+            "is-private --from: 5; --to: 22; --row: 1|" + hidden + "|" + hidden,
+        ], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar =>
+            $"{bar.ClassList[^1]} {bar.GetAttribute("style")}|{string.Join(' ', bar.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}|{bar.GetAttribute("title")}"));
+        Assert.All(page.FindAll("#workload-tasks-1-4 .workload-task [dir]"), name => Assert.Equal("auto", name.GetAttribute("dir")));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Tapping_a_bar_shows_its_whole_name_and_tapping_again_cuts_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        page.Find("#workload-tasks-1-4 .workload-task").Click();
+        bool isShown = page.Find("#workload-tasks-1-4 .workload-task").ClassList.Contains("is-shown");
+        page.Find("#workload-tasks-1-4 .workload-task").Click();
+
+        Assert.True(isShown);
+        Assert.DoesNotContain("is-shown", page.Find("#workload-tasks-1-4 .workload-task").ClassList);
+    }
+
+    [Fact]
+    public void A_row_with_no_tasks_in_the_weeks_shown_says_so()
+    {
+        UseLanguage("en");
+        Answer(TASKS.Select(task => task with { StartDate = WEEK.AddDays(60), DueDate = WEEK.AddDays(61) }).ToArray(), new WorkloadWeek(WEEK, 0, 0, 0));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-toggle-1-4").Click();
+
+        Assert.Empty(page.FindAll("#workload-tasks-1-4 .workload-task"));
+        Assert.Equal("No tasks in these weeks", page.Find("#workload-tasks-1-4 .workload-empty").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Rows_start_as_the_viewer_last_left_them()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> first = RenderPage();
+        first.Find("#workload-toggle-1-4").Click();
+        IRenderedComponent<WorkloadPage> opened = RenderPage();
+        opened.WaitForElement("#workload-tasks-1-4");
+        opened.Find("#workload-toggle-1-4").Click();
+
+        IRenderedComponent<WorkloadPage> closed = RenderPage();
+
+        Assert.Empty(opened.FindAll("#workload-tasks-1-4"));
+        Assert.Empty(closed.FindAll("#workload-tasks-1-4"));
+    }
+
     private static IEnumerable<string> Segments(IRenderedComponent<WorkloadPage> page, string week) =>
         page.FindAll($"#workload-cell-1-4-{week} rect")
             .Select(rect => $"{rect.ClassList[^1]} {rect.GetAttribute("x")} {rect.GetAttribute("width")}");
@@ -140,8 +220,10 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         return page;
     }
 
-    private void Answer(params WorkloadWeek[] weeks) =>
+    private void Answer(params WorkloadWeek[] weeks) => Answer(TASKS, weeks);
+
+    private void Answer(IReadOnlyList<WorkloadTask> tasks, params WorkloadWeek[] weeks) =>
         Server.Answer<IWorkloadService, TeamWorkloadQuery, TeamWorkload>(service => service.GetTeamAsync(default!, default),
             _ => new TeamWorkload(ART, "Art", weeks.Select(week => week.Start).ToList(), WEEK,
-                [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, 6, weeks, [])])]));
+                [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, 6, weeks, tasks)])]));
 }

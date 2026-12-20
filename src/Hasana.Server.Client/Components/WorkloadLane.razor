@@ -1,0 +1,102 @@
+@using System.Globalization
+@using Hasana.Application.Workload
+@using Hasana.Domain.Calendar
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="workload-lane" style="@($"--workload-days: {Days.ToString(CultureInfo.InvariantCulture)}")">
+    @if (_bars.Count == 0)
+    {
+        <span class="workload-empty" dir="@Language.Current.HtmlDirection">@Localizer["WorkloadNoTasks"]</span>
+    }
+    @foreach (TaskBar bar in _bars)
+    {
+        <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {KindClass(bar.Task.Kind)}")" title="@FullName(bar.Task)"
+                style="@($"--from: {bar.From.ToString(CultureInfo.InvariantCulture)}; --to: {bar.To.ToString(CultureInfo.InvariantCulture)}; --row: {bar.Row.ToString(CultureInfo.InvariantCulture)}")"
+                dir="@Language.Current.HtmlDirection" @onclick="() => Show(bar)">
+            @if (bar.Task.Kind == WorkloadTaskKind.Private)
+            {
+                <span class="workload-task-name">@Localizer["PrivateTask"]</span>
+            }
+            else
+            {
+                <span class="workload-task-name"><UserText Text="@bar.Task.Name" IsBlock="true"/></span>
+                @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
+                {
+                    <span class="workload-task-project">· <UserText Text="@project" IsBlock="true"/></span>
+                }
+            }
+        </button>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<TaskBar> _bars = [];
+    private TaskBar? _shown;
+
+    /// <summary>The lane's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The first day of each week shown.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DateOnly> WeekStarts { get; set; } = [];
+
+    /// <summary>The member's tasks, earliest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WorkloadTask> Tasks { get; set; } = [];
+
+    private int Days => WeekStarts.Count * WorkingCalendar.DAYS_IN_WEEK;
+
+    protected override void OnParametersSet()
+    {
+        _bars = Stack();
+        if (_shown is { } shown && !_bars.Contains(shown))
+            _shown = null;
+    }
+
+    /// <summary>Each task in the weeks shown on the day columns it spans, in the first row where it overlaps no earlier task.</summary>
+    private List<TaskBar> Stack()
+    {
+        List<TaskBar> bars = new();
+        if (WeekStarts.Count == 0)
+            return bars;
+
+        DateOnly first = WeekStarts[0];
+        List<int> rowEnds = new();
+        foreach (WorkloadTask task in Tasks)
+        {
+            int from = Math.Max(0, task.StartDate.DayNumber - first.DayNumber);
+            int to = Math.Min(Days - 1, task.DueDate.DayNumber - first.DayNumber);
+            if (to < 0 || from > Days - 1 || to < from)
+                continue;
+
+            int row = rowEnds.FindIndex(end => end < from);
+            if (row < 0)
+            {
+                row = rowEnds.Count;
+                rowEnds.Add(to);
+            }
+
+            rowEnds[row] = to;
+            bars.Add(new TaskBar(task, from + 1, to + 2, row + 1));
+        }
+
+        return bars;
+    }
+
+    private string FullName(WorkloadTask task) =>
+        task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : string.Join(" · ", new[] { task.Name, task.ProjectName }.OfType<string>());
+
+    private static string KindClass(WorkloadTaskKind kind) => kind switch
+    {
+        WorkloadTaskKind.InView => "is-view",
+        WorkloadTaskKind.Other => "is-other",
+        _ => "is-private",
+    };
+
+    /// <summary>Shows the whole name of <paramref name="bar" />, or cuts it again when it already shows.</summary>
+    private void Show(TaskBar bar) => _shown = bar == _shown ? null : bar;
+
+    /// <summary>A task on the grid lines of the day columns it starts and ends at, in its row, all counted from 1.</summary>
+    private sealed record TaskBar(WorkloadTask Task, int From, int To, int Row);
+}

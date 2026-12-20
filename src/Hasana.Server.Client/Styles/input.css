@@ -2113,6 +2113,138 @@
         background: var(--color-error);
     }
 
+    .workload-toggle {
+        margin: -0.4rem -0.6rem;
+        padding: 0.4rem 0.6rem;
+        align-self: stretch;
+        cursor: pointer;
+        text-align: start;
+        border-radius: var(--radius-field);
+    }
+
+    .workload-toggle:hover {
+        background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    .workload-toggle:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+    }
+
+    .workload-toggle .icon {
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+        transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .workload-toggle[aria-expanded=true] .icon {
+        transform: rotate(90deg);
+    }
+
+    [dir=rtl].workload-toggle:not([aria-expanded=true]) .icon {
+        transform: scaleX(-1);
+    }
+
+    /* A member's tasks on the days they span, one column a day, with a line where each week starts. */
+    .workload-grid > .workload-lane {
+        grid-column: 2 / -1;
+        contain: inline-size;
+        display: grid;
+        grid-template-columns: repeat(var(--workload-days), minmax(0, 1fr));
+        grid-auto-rows: minmax(1.75rem, auto);
+        align-items: start;
+        row-gap: 0.25rem;
+        padding: 0.35rem 0;
+        background-color: var(--color-base-100);
+        background-image: linear-gradient(to right, var(--color-base-300) 1px, transparent 1px);
+        background-size: calc(100% * 7 / var(--workload-days)) 100%;
+    }
+
+    .workload-grid > .workload-lane-gap {
+        padding: 0;
+    }
+
+    .workload-task {
+        grid-column: var(--from) / var(--to);
+        grid-row: var(--row);
+        display: flex;
+        gap: 0.25rem;
+        min-inline-size: 0;
+        margin-inline: 2px;
+        padding: 0.2rem 0.4rem;
+        overflow: hidden;
+        border: 1px solid transparent;
+        border-radius: 0.35rem;
+        font-size: 0.75rem;
+        line-height: 1.3;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .workload-task > span {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+    }
+
+    .workload-task > span,
+    .workload-task > span > div {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .workload-task > .workload-task-project {
+        display: flex;
+        flex-shrink: 1000;
+        gap: 0.25rem;
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    /* A tapped bar grows past its days to show its whole name. */
+    .workload-task.is-shown {
+        z-index: 1;
+        justify-self: start;
+        inline-size: max-content;
+        min-inline-size: calc(100% - 4px);
+        max-inline-size: 16rem;
+        flex-wrap: wrap;
+        box-shadow: 0 2px 6px color-mix(in oklab, var(--color-base-content) 18%, transparent);
+    }
+
+    .workload-task.is-shown > span,
+    .workload-task.is-shown > span > div {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .workload-task:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 1px;
+    }
+
+    .workload-task.is-view {
+        background: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100));
+        border-color: color-mix(in oklab, var(--color-primary) 40%, transparent);
+    }
+
+    .workload-task.is-other {
+        background: var(--color-base-200);
+        border-color: var(--color-base-300);
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    }
+
+    .workload-task.is-private {
+        background: repeating-linear-gradient(45deg, color-mix(in oklab, var(--color-base-content) 14%, transparent) 0 2px, var(--color-base-100) 2px 6px);
+        border-color: var(--color-base-300);
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    }
+
+    .workload-empty {
+        grid-column: 1 / -1;
+        padding-inline: 0.6rem;
+        font-size: 0.75rem;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    }
+
     /* The bar is drawn in its own units and stretched to its box; it reads from the start side in either direction. */
     .load-bar {
         display: block;
