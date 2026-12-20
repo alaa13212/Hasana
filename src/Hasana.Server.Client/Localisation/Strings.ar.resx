@@ -4953,8 +4953,8 @@
   <data name="WeeklyCapacityHint" xml:space="preserve">
     <value>أقصى ما ينبغي أن يحمله كل عضو في أسبوع واحد. يستطيع مدير مساحة العمل أو القائد تحديد مقدار مختلف لعضو بعينه.</value>
   </data>
-  <data name="TasksAWeek" xml:space="preserve">
-    <value>المهام في الأسبوع</value>
+  <data name="TaskCount" xml:space="preserve">
+    <value>عدد المهام</value>
   </data>
   <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
     <value>الافتراضي {0}</value>
@@ -5298,9 +5298,6 @@
   <data name="WorkloadOver" xml:space="preserve">
     <value>تجاوز السعة</value>
   </data>
-  <data name="WorkloadCell" xml:space="preserve">
-    <value>المهام: {0} من {1}. عمل هذا العرض: {2}. عمل آخر: {3}. مهام خاصة: {4}.</value>
-  </data>
   <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
     <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح عبء عمله.</value>
   </data>
@@ -5309,9 +5306,6 @@
   </data>
   <data name="WorkloadMeasure" xml:space="preserve">
     <value>القياس بـ{0}</value>
-  </data>
-  <data name="WorkloadTaskCount" xml:space="preserve">
-    <value>عدد المهام</value>
   </data>
   <data name="WorkloadUnvalued" xml:space="preserve">
     <value>بلا قيمة: {0}</value>

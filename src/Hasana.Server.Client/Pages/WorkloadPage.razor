@@ -38,7 +38,10 @@ else
         <span><i class="workload-swatch is-view"></i>@Localizer["WorkloadInView"]</span>
         <span><i class="workload-swatch is-other"></i>@Localizer["WorkloadOther"]</span>
         <span><i class="workload-swatch is-private"></i>@Localizer["WorkloadPrivate"]</span>
-        <span><i class="workload-swatch is-over"></i>@Localizer["WorkloadOver"]</span>
+        @if (workload.Groups.SelectMany(group => group.Members).Any(member => member.Capacity is not null))
+        {
+            <span><i class="workload-swatch is-over"></i>@Localizer["WorkloadOver"]</span>
+        }
     </p>
     <WorkloadGrid Workload="workload"/>
 }
@@ -91,20 +94,15 @@ else
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _workload = await Workloads.GetTeamAsync(new TeamWorkloadQuery
-        {
-            TeamId = TeamId,
-            From = FromAddress(),
-            Kind = string.IsNullOrEmpty(Field) ? WeeklyCapacityMeasureKind.TaskCount : WeeklyCapacityMeasureKind.NumberField,
-            FieldName = Field ?? string.Empty,
-        }, cancellationToken);
+        _workload = await Workloads.GetTeamAsync(new TeamWorkloadQuery { TeamId = TeamId, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)),
+            cancellationToken);
 
     private DateOnly? FromAddress() =>
         Week.TryParseIsoDate(out DateOnly day) ? day : null;
 
     /// <summary>The address of the weeks shown in <paramref name="measure" />.</summary>
     private string AddressOf(WeeklyCapacityMeasure measure) =>
-        Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.IsTaskCount ? null : measure.FieldName);
+        Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.AddressName());
 
     /// <summary>Shows the weeks starting <paramref name="weeks" /> weeks from the first one shown.</summary>
     private Task Move(int weeks)

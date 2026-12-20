@@ -18,8 +18,8 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
     ];
 
     [Theory]
-    [InlineData("en", "Weekly capacity", "Tasks a week")]
-    [InlineData("ar", "السعة الأسبوعية", "المهام في الأسبوع")]
+    [InlineData("en", "Weekly capacity", "Task count")]
+    [InlineData("ar", "السعة الأسبوعية", "عدد المهام")]
     public void The_Organisation_settings_page_lists_each_measure_in_its_language(string code, string heading, string tasks)
     {
         UseLanguage(code);

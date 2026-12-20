@@ -326,6 +326,42 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_task_the_reader_may_not_read_adds_its_value_to_the_weeks_but_shows_none_to_the_API_or_an_agent()
+    {
+        long secret = await _dina.CreateProjectAsync("Secret", (_design, ProjectVisibility.Private));
+        await _dina.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _sara.Id, Role = TeamRole.Member }, Ct);
+        long secretHours = await FieldAsync(_dina, (secret, "Hours"));
+        long hush = await TaskOfAsync(_sara, new Work("Hush", _week, Project: secret, By: _dina));
+        await SetHoursAsync(_dina, (hush, secretHours, 7));
+        Connected connected = await _workspace.Server.Agents.ConnectAsync(_mona.Browser, AgentAccess.ReadOnly);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
+
+        WorkloadMember seen = Member(await ReadAsync(_mona, WeeklyCapacityMeasure.OfField("Hours")), _sara);
+        TeamWorkload byAgent = await agent.ReadAsync<TeamWorkload>("get_workload", new { query = new { teamId = _art, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
+
+        Assert.Equal([new WorkloadTask(null, null, _week, _week, WorkloadTaskKind.Private)], seen.Tasks);
+        Assert.Equal((7m, 0), (seen.Weeks[0].Private, seen.Weeks[0].Unvalued));
+        Assert.Null(Member(byAgent, _sara).Tasks.Single().Value);
+        Assert.Equal(7m, Member(byAgent, _sara).Weeks[0].Private);
+    }
+
+    [Fact]
+    public async Task A_watched_Workload_hears_of_a_number_field_renamed_or_taken_off_its_list_in_any_project()
+    {
+        long campaign = await _dina.CreateProjectAsync("Campaign", _design);
+        long hours = await FieldAsync(_dina, (campaign, "Hours"));
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_lead.Browser).WatchAsync(new LiveItem(LiveItemKind.Workload, _art), signal.SignalAsync);
+
+        await _dina.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = hours, Name = "Effort" }, Ct);
+        await signal.WaitAsync();
+        await signal.DrainAsync();
+
+        await _dina.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = hours, IsListed = false }, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
     public async Task An_agent_reads_a_Workload_in_a_number_field()
     {
         long hours = await FieldAsync(_lead, (_spring, "Hours"));

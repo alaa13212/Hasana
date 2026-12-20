@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Capacity;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -6,10 +7,12 @@ using Hasana.Application.Teams;
 using Hasana.Application.Workload;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Teams;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -23,9 +26,12 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
     private readonly StubChangeFeed _feed = new();
 
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
+
     public WorkloadScreenTests()
     {
         Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<TimeProvider>(_clock);
         Answer(new WorkloadWeek(WEEK, 4, 2, 1), new WorkloadWeek(WEEK.AddDays(7), 1, 0, 0), new WorkloadWeek(WEEK.AddDays(14), 0, 0, 0));
     }
 
@@ -119,6 +125,34 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.EndsWith("?field=Story%20points", page.Find("#workload-measure-1").GetAttribute("href"));
     }
 
+    [Fact]
+    public void A_failed_read_of_the_measures_leaves_the_menu_offering_the_known_ones()
+    {
+        UseLanguage("en");
+        Answer(new WorkloadSetup(WeeklyCapacityMeasure.OfField("Story points"), null), new WorkloadWeek(WEEK, 1, 0, 0));
+        Server.Fault<IWeeklyCapacityService, IReadOnlyList<WeeklyCapacityLine>>(service => service.GetDefaultsAsync(default), new InvalidOperationException("Down"));
+        IRenderedComponent<WorkloadPage> page = RenderPage(field: "Story points");
+
+        page.Find("#workload-measure").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(["Task count", "Story points"], page.FindAll("#workload-measures a").Select(option => option.TextContent.Trim())));
+    }
+
+    [Fact]
+    public void A_read_of_the_measures_that_never_answers_is_given_up_and_leaves_the_known_ones()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<IReadOnlyList<WeeklyCapacityLine>> held = Server.Hold<IWeeklyCapacityService, IReadOnlyList<WeeklyCapacityLine>>(service => service.GetDefaultsAsync(default));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-measure").Click();
+        _clock.Advance(WorkloadMeasureMenu.READ_LIMIT);
+        page.WaitForAssertion(() => Assert.Single(Server.CallsTo<IWeeklyCapacityService>(service => service.GetDefaultsAsync(default))));
+        held.SetResult([new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6, null), new WeeklyCapacityLine(WeeklyCapacityMeasure.OfField("Story points"), null, null)]);
+
+        page.WaitForAssertion(() => Assert.Equal(["Task count"], page.FindAll("#workload-measures a").Select(option => option.TextContent.Trim())));
+    }
+
     [Theory]
     [InlineData("en", "2 with no value")]
     [InlineData("ar", "بلا قيمة: 2")]
@@ -137,6 +171,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#workload-cell-1-4-2026-12-13 .workload-unvalued"));
         Assert.Equal(["is-view 0% 33.33%"], Segments(page, "2026-12-13"));
         Assert.Empty(page.FindAll(".workload-load.is-over"));
+        Assert.Empty(page.FindAll(".workload-legend .is-over"));
         AssertFitsAPhone(page);
     }
 

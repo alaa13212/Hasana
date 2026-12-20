@@ -4953,8 +4953,8 @@
   <data name="WeeklyCapacityHint" xml:space="preserve">
     <value>The most each member should carry in one week. A workspace admin or a lead can set a different amount for one member.</value>
   </data>
-  <data name="TasksAWeek" xml:space="preserve">
-    <value>Tasks a week</value>
+  <data name="TaskCount" xml:space="preserve">
+    <value>Task count</value>
   </data>
   <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
     <value>Default {0}</value>
@@ -5298,9 +5298,6 @@
   <data name="WorkloadOver" xml:space="preserve">
     <value>Over capacity</value>
   </data>
-  <data name="WorkloadCell" xml:space="preserve">
-    <value>{0} of {1} tasks. Work in this view: {2}. Other work: {3}. Private tasks: {4}.</value>
-  </data>
   <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
     <value>Only members of the team or a team above it, and workspace admins, can open its workload.</value>
   </data>
@@ -5309,9 +5306,6 @@
   </data>
   <data name="WorkloadMeasure" xml:space="preserve">
     <value>Measured in {0}</value>
-  </data>
-  <data name="WorkloadTaskCount" xml:space="preserve">
-    <value>Task count</value>
   </data>
   <data name="WorkloadUnvalued" xml:space="preserve">
     <value>{0} with no value</value>

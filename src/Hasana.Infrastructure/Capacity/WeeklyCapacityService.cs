@@ -3,7 +3,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Capacity;
-using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -15,7 +14,7 @@ namespace Hasana.Infrastructure.Capacity;
 
 internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson currentPerson, ICurrentSession session, ILiveReach reach) : IWeeklyCapacityService
 {
-    public async Task<IReadOnlyList<WeeklyCapacityLine>> GetDefaultsAsync(CancellationToken cancellationToken) => await db.ReadWeeklyCapacityDefaultsAsync(await ReadMeasuresAsync(cancellationToken), cancellationToken);
+    public async Task<IReadOnlyList<WeeklyCapacityLine>> GetDefaultsAsync(CancellationToken cancellationToken) => await db.ReadWeeklyCapacityDefaultsAsync(await db.ReadWeeklyCapacityMeasuresAsync(cancellationToken), cancellationToken);
 
     public Task<IReadOnlyList<MemberWeeklyCapacities>> GetForWorkspaceAsync(CancellationToken cancellationToken) =>
         ReadForAsync(db.People.Where(person => person.DeactivatedAt == null).Select(person => person.Id), cancellationToken);
@@ -27,7 +26,7 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         RefusalRules.Enforce(form);
-        WeeklyCapacityMeasure measure = await ResolveAsync(form.Measure, cancellationToken);
+        WeeklyCapacityMeasure measure = await db.ResolveWeeklyCapacityMeasureAsync(form.Measure, cancellationToken);
         if (!measure.AcceptsAsDefault(form.Value))
             throw new RefusedException(Refusal.InvalidWeeklyCapacity);
 
@@ -50,7 +49,7 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
         if (!await MayOverrideAsync(form.PersonId, cancellationToken))
             throw new RefusedException(Refusal.WeeklyCapacityChangeNotAllowed);
 
-        WeeklyCapacityMeasure measure = await ResolveAsync(form.Measure, cancellationToken);
+        WeeklyCapacityMeasure measure = await db.ResolveWeeklyCapacityMeasureAsync(form.Measure, cancellationToken);
         if (form.Value is { } value && !measure.Accepts(value))
             throw new RefusedException(Refusal.InvalidWeeklyCapacity);
 
@@ -87,36 +86,7 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
 
     /// <summary>The Weekly capacity of every measure of each person <paramref name="personIds" /> selects, by person id.</summary>
     private async Task<IReadOnlyList<MemberWeeklyCapacities>> ReadForAsync(IQueryable<long> personIds, CancellationToken cancellationToken) =>
-        await db.ReadWeeklyCapacitiesAsync(await ReadMeasuresAsync(cancellationToken), personIds, cancellationToken);
-
-    /// <summary>Task count, then each Number custom field name of the workspace by name, one for names that differ only in case.</summary>
-    private async Task<IReadOnlyList<WeeklyCapacityMeasure>> ReadMeasuresAsync(CancellationToken cancellationToken)
-    {
-        List<string> names = await db.CustomFields.AsNoTracking()
-            .Where(field => field.Kind == CustomFieldKind.Number)
-            .Select(field => field.Name)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        IEnumerable<WeeklyCapacityMeasure> fields = names
-            .GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.Min(StringComparer.Ordinal)!)
-            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(WeeklyCapacityMeasure.OfField);
-        return [WeeklyCapacityMeasure.TASK_COUNT, .. fields];
-    }
-
-    /// <summary>The workspace's own measure that <paramref name="asked" /> names, or refuses when none does.</summary>
-    private async Task<WeeklyCapacityMeasure> ResolveAsync(WeeklyCapacityMeasure asked, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<WeeklyCapacityMeasure> measures = await ReadMeasuresAsync(cancellationToken);
-        foreach (WeeklyCapacityMeasure measure in measures)
-        {
-            if (measure.IsSameAs(asked))
-                return measure;
-        }
-
-        throw new RefusedException(Refusal.UnknownWeeklyCapacityMeasure);
-    }
+        await db.ReadWeeklyCapacitiesAsync(await db.ReadWeeklyCapacityMeasuresAsync(cancellationToken), personIds, cancellationToken);
 
     private async Task<bool> MayOverrideAsync(long personId, CancellationToken cancellationToken)
     {

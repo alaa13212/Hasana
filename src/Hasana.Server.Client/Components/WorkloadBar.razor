@@ -44,12 +44,9 @@
 
     private bool IsOver => Week.Total > Capacity;
 
-    private string Description => (Measure.IsTaskCount, Capacity) switch
-    {
-        (true, { } capacity) => Localizer["WorkloadCell", Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()],
-        (false, { } capacity) => Localizer["WorkloadFieldCell", Measure.FieldName, Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()],
-        _ => Localizer["WorkloadUncappedCell", Measure.FieldName, Week.Total.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()],
-    };
+    private string Description => Capacity is { } capacity
+        ? Localizer["WorkloadFieldCell", Localizer.MeasureLabel(Measure), Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()]
+        : Localizer["WorkloadUncappedCell", Localizer.MeasureLabel(Measure), Week.Total.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()];
 
     /// <summary>Each kind of work up to the capacity, then what runs past it, as shares of a bar holding the capacity, or the peak with none, or all the work.</summary>
     private IEnumerable<(string Kind, decimal Start, decimal Length)> Segments()

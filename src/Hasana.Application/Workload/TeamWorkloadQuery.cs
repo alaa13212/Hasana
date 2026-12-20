@@ -29,4 +29,12 @@ public sealed class TeamWorkloadQuery
 
     /// <summary>The measure the Workload is in.</summary>
     public WeeklyCapacityMeasure Measure => new(Kind, FieldName);
+
+    /// <summary>Asks for the Workload in <paramref name="measure" />.</summary>
+    public TeamWorkloadQuery MeasuredIn(WeeklyCapacityMeasure measure)
+    {
+        Kind = measure.Kind;
+        FieldName = measure.FieldName;
+        return this;
+    }
 }
