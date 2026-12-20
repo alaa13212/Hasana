@@ -239,6 +239,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();
         services.AddScoped<ITaskFiltering, TaskFiltering>();
+        services.AddScoped<IProjectFiltering, ProjectFiltering>();
         services.AddScoped<ITaskFilterService, TaskFilterService>();
         services.AddScoped<IRichText, RichTextService>();
         AddAttachmentStorage(services, configuration);

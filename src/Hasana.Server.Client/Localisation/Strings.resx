@@ -4153,7 +4153,7 @@
     <value>“{0}” was searched as words. Pick a match from the list to filter by it.</value>
   </data>
   <data name="SearchHintOperators" xml:space="preserve">
-    <value>Try assignee:me, is:open or due:today.</value>
+    <value>Try assignee:me, is:open, due:today or find:projects.</value>
   </data>
   <data name="CopySearchLink" xml:space="preserve">
     <value>Copy link</value>
@@ -5780,5 +5780,62 @@
   </data>
   <data name="RefusalSupersedingLoop" xml:space="preserve">
     <value>A decision can’t supersede one that supersedes it.</value>
+  </data>
+  <data name="FilterOfTasks" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="FilterOfProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="FilterOfLabel" xml:space="preserve">
+    <value>Search for</value>
+  </data>
+  <data name="FilterFieldProjectKind" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="FilterFieldProjectTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="FilterFieldProjectStartDate" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+  <data name="FilterFieldTargetFinish" xml:space="preserve">
+    <value>Target finish</value>
+  </data>
+  <data name="FilterFieldProjectLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="FilterFieldProjectCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="FilterProjectOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="FilterFieldProjectStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="FilterFieldProjectOwner" xml:space="preserve">
+    <value>Project owner</value>
+  </data>
+  <data name="SearchValueNoStatus" xml:space="preserve">
+    <value>None yet</value>
+  </data>
+  <data name="NoProjectFilterResults" xml:space="preserve">
+    <value>No projects match this filter.</value>
+  </data>
+  <data name="SearchOperatorFind" xml:space="preserve">
+    <value>find</value>
+  </data>
+  <data name="SearchOperatorKind" xml:space="preserve">
+    <value>kind</value>
+  </data>
+  <data name="SearchOperatorFinish" xml:space="preserve">
+    <value>finish</value>
+  </data>
+  <data name="SearchOperatorStatus" xml:space="preserve">
+    <value>status</value>
+  </data>
+  <data name="SearchOperatorOwner" xml:space="preserve">
+    <value>owner</value>
   </data>
 </root>

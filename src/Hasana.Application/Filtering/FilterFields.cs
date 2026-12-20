@@ -12,8 +12,29 @@ public static class FilterFields
     private static readonly FilterFieldShape PERSON = new(FilterFieldKind.Choice, FilterValueType.Person);
     private static readonly FilterFieldShape TEAM = new(FilterFieldKind.Choice, FilterValueType.Team);
 
+    private static readonly HashSet<FilterField> PROJECT_FIELDS =
+    [
+        FilterField.ProjectKind, FilterField.ProjectTeam, FilterField.ProjectStartDate, FilterField.TargetFinish, FilterField.ProjectLate, FilterField.ProjectCompleted,
+        FilterField.ProjectStatus, FilterField.ProjectOwner,
+    ];
+
     /// <summary>The kinds of thing whose ids a filter holds and whose names can be looked up.</summary>
     public static IReadOnlyList<FilterValueType> NamedTypes { get; } = [FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Section, FilterValueType.Tag, FilterValueType.Task];
+
+    /// <summary>The built-in fields a filter of <paramref name="of" /> offers, Custom fields left out.</summary>
+    public static IReadOnlyList<FilterField> FieldsOf(FilterOf of) =>
+        Enum.GetValues<FilterField>().Where(field => field != FilterField.CustomField && Of(field) == of).ToList();
+
+    /// <summary>A new condition of a filter of <paramref name="of" />: its first field, compared the default way, with no value yet.</summary>
+    public static FilterCondition FirstOf(FilterOf of)
+    {
+        FilterCondition condition = new() { Field = FieldsOf(of)[0] };
+        condition.Operator = OperatorsOf(condition)[0];
+        return condition;
+    }
+
+    /// <summary>What a filter whose condition tests <paramref name="field" /> narrows.</summary>
+    public static FilterOf Of(FilterField field) => PROJECT_FIELDS.Contains(field) ? FilterOf.Projects : FilterOf.Tasks;
 
     /// <summary>What the field of <paramref name="condition" /> takes.</summary>
     public static FilterFieldShape ShapeOf(FilterCondition condition) => condition.Field switch
@@ -21,7 +42,13 @@ public static class FilterFields
         FilterField.Name or FilterField.Description => TEXT,
         FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.PushCount or FilterField.ShiftPushCount => NUMBER,
         FilterField.DueDate or FilterField.StartDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => DATE,
+        FilterField.ProjectStartDate or FilterField.TargetFinish => DATE,
         FilterField.Late or FilterField.StaleApprovals or FilterField.Repeats or FilterField.Blocked or FilterField.Blocking => FLAG,
+        FilterField.ProjectLate or FilterField.ProjectCompleted => FLAG,
+        FilterField.ProjectKind => new(FilterFieldKind.Fixed, FilterValueType.ProjectKind),
+        FilterField.ProjectTeam => new(FilterFieldKind.Fixed, FilterValueType.Team),
+        FilterField.ProjectStatus => new(FilterFieldKind.Choice, FilterValueType.StatusUpdateValue),
+        FilterField.ProjectOwner => PERSON,
         FilterField.Status => new(FilterFieldKind.Fixed, FilterValueType.Status),
         FilterField.ReviewState => new(FilterFieldKind.Fixed, FilterValueType.ReviewState),
         FilterField.DueVersusRequested => new(FilterFieldKind.Fixed, FilterValueType.DueVersusRequested),

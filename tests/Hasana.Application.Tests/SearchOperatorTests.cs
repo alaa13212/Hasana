@@ -44,7 +44,7 @@ public sealed class SearchOperatorTests
     [Fact]
     public void Values_that_need_no_lookup_become_conditions_and_leave_the_words()
     {
-        SearchTyped typed = SearchOperators.Extract("fix  assignee:me is:open due:next-week the bug", NAMES);
+        SearchTyped typed = TypedConditions.Tasks.Extract("fix  assignee:me is:open due:next-week the bug", NAMES);
 
         Assert.Equal("fix the bug", typed.Words);
         Assert.Equal([FilterField.Assignee, FilterField.Status, FilterField.DueDate], typed.Conditions.Select(condition => condition.Field));
@@ -56,7 +56,7 @@ public sealed class SearchOperatorTests
     [Fact]
     public void A_value_never_picked_stays_in_the_words()
     {
-        SearchTyped typed = SearchOperators.Extract("assignee:mona is:later due:someday tag:me", NAMES);
+        SearchTyped typed = TypedConditions.Tasks.Extract("assignee:mona is:later due:someday tag:me", NAMES);
 
         Assert.Equal("assignee:mona is:later due:someday tag:me", typed.Words);
         Assert.Empty(typed.Conditions);
@@ -65,7 +65,7 @@ public sealed class SearchOperatorTests
     [Fact]
     public void A_settled_extract_leaves_the_token_still_being_typed()
     {
-        SearchTyped typed = SearchOperators.ExtractSettled("is:done assignee:me", NAMES);
+        SearchTyped typed = TypedConditions.Tasks.ExtractSettled("is:done assignee:me", NAMES);
 
         Assert.Equal("assignee:me", typed.Words);
         Assert.Equal(FilterField.Status, Assert.Single(typed.Conditions).Field);
@@ -74,8 +74,8 @@ public sealed class SearchOperatorTests
     [Fact]
     public void Open_means_not_closed_and_done_means_completed()
     {
-        FilterCondition open = SearchOperators.ConditionOf(SearchOperator.Is, "open")!;
-        FilterCondition done = SearchOperators.ConditionOf(SearchOperator.Is, "DONE")!;
+        FilterCondition open = TypedConditions.Tasks.ConditionOf(SearchOperator.Is, "open")!;
+        FilterCondition done = TypedConditions.Tasks.ConditionOf(SearchOperator.Is, "DONE")!;
 
         Assert.Equal(FilterOperator.IsNot, open.Operator);
         Assert.Equal([nameof(WorkStatus.Done), nameof(WorkStatus.Approved), nameof(WorkStatus.Rejected)], open.Values);
@@ -91,7 +91,7 @@ public sealed class SearchOperatorTests
     [InlineData("+999999d", RelativeDay.DaysAhead, FilterDate.MAX_COUNT)]
     public void A_due_value_is_a_period_or_a_count_of_days(string value, RelativeDay kind, int count)
     {
-        FilterDate date = SearchOperators.ConditionOf(SearchOperator.Due, value)!.Date!;
+        FilterDate date = TypedConditions.Tasks.ConditionOf(SearchOperator.Due, value)!.Date!;
 
         Assert.Equal((kind, count), (date.Kind, date.Count));
     }
@@ -99,33 +99,33 @@ public sealed class SearchOperatorTests
     [Fact]
     public void A_due_value_may_be_a_written_date_and_nothing_else_is_one()
     {
-        Assert.Equal(new DateOnly(2026, 12, 25), SearchOperators.ConditionOf(SearchOperator.Due, "2026-12-25")!.Date!.On);
-        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Due, "2026-13-45"));
-        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Due, "3d"));
-        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Due, "soon"));
+        Assert.Equal(new DateOnly(2026, 12, 25), TypedConditions.Tasks.ConditionOf(SearchOperator.Due, "2026-12-25")!.Date!.On);
+        Assert.Null(TypedConditions.Tasks.ConditionOf(SearchOperator.Due, "2026-13-45"));
+        Assert.Null(TypedConditions.Tasks.ConditionOf(SearchOperator.Due, "3d"));
+        Assert.Null(TypedConditions.Tasks.ConditionOf(SearchOperator.Due, "soon"));
     }
 
     [Fact]
     public void A_start_value_is_read_like_a_due_value_and_tests_the_start_date()
     {
-        FilterCondition condition = SearchOperators.ConditionOf(SearchOperator.Start, "+3d")!;
+        FilterCondition condition = TypedConditions.Tasks.ConditionOf(SearchOperator.Start, "+3d")!;
 
         Assert.Equal((FilterField.StartDate, RelativeDay.DaysAhead, 3), (condition.Field, condition.Date!.Kind, condition.Date.Count));
         Assert.Equal("+3d", SearchOperators.ValueOf(condition));
-        Assert.Equal(SearchOperators.StaticValuesOf(SearchOperator.Due), SearchOperators.StaticValuesOf(SearchOperator.Start));
+        Assert.Equal(TypedConditions.Tasks.StaticValuesOf(SearchOperator.Due), TypedConditions.Tasks.StaticValuesOf(SearchOperator.Start));
         Assert.Equal(SearchOperator.Start, SearchOperators.EnglishNames["start"]);
     }
 
     [Fact]
     public void A_related_value_names_a_task_and_tests_the_Related_to_field()
     {
-        FilterCondition condition = SearchOperators.ConditionOf(SearchOperator.Related, 42);
+        FilterCondition condition = TypedConditions.Tasks.ConditionOf(SearchOperator.Related, 42);
 
         Assert.Equal((FilterField.RelatedTo, FilterOperator.Is), (condition.Field, condition.Operator));
         Assert.Equal(["42"], condition.Values);
-        Assert.Equal((FilterField.RelatedTo, FilterValueType.Task), (SearchOperators.FieldOf(SearchOperator.Related), SearchOperators.NamedTypeOf(SearchOperator.Related)));
-        Assert.Empty(SearchOperators.StaticValuesOf(SearchOperator.Related));
-        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Related, "me"));
+        Assert.Equal((FilterField.RelatedTo, FilterValueType.Task), (TypedConditions.Tasks.FieldOf(SearchOperator.Related), SearchOperators.NamedTypeOf(SearchOperator.Related)));
+        Assert.Empty(TypedConditions.Tasks.StaticValuesOf(SearchOperator.Related));
+        Assert.Null(TypedConditions.Tasks.ConditionOf(SearchOperator.Related, "me"));
         Assert.Equal(SearchOperator.Related, SearchOperators.EnglishNames["related"]);
         Assert.True(FilterRules.IsValid(new FilterGroup { Conditions = [condition] }));
         Assert.False(FilterRules.IsValid(new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["x"] }] }));
@@ -138,16 +138,16 @@ public sealed class SearchOperatorTests
         {
             Conditions =
             [
-                SearchOperators.ConditionOf(SearchOperator.Team, FilterValues.ME)!,
-                SearchOperators.ConditionOf(SearchOperator.Project, 4),
-                SearchOperators.ConditionOf(SearchOperator.Section, 5),
-                SearchOperators.ConditionOf(SearchOperator.Tag, 6),
-                SearchOperators.ConditionOf(SearchOperator.Follower, 7),
-                SearchOperators.ConditionOf(SearchOperator.Reviewer, 8),
-                SearchOperators.ConditionOf(SearchOperator.Requester, 9),
-                SearchOperators.ConditionOf(SearchOperator.Is, "open")!,
-                SearchOperators.ConditionOf(SearchOperator.Due, "+3d")!,
-                SearchOperators.ConditionOf(SearchOperator.Start, "today")!,
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Team, FilterValues.ME)!,
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Project, 4),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Section, 5),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Tag, 6),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Follower, 7),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Reviewer, 8),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Requester, 9),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Is, "open")!,
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Due, "+3d")!,
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Start, "today")!,
             ],
         };
 
@@ -158,10 +158,10 @@ public sealed class SearchOperatorTests
     [Fact]
     public void Only_people_and_teams_take_me_and_the_other_names_take_none()
     {
-        Assert.Equal([FilterValues.ME], SearchOperators.StaticValuesOf(SearchOperator.Requester));
-        Assert.Equal([FilterValues.ME], SearchOperators.StaticValuesOf(SearchOperator.Team));
-        Assert.Empty(SearchOperators.StaticValuesOf(SearchOperator.Project));
-        Assert.Null(SearchOperators.ConditionOf(SearchOperator.Project, FilterValues.ME));
+        Assert.Equal([FilterValues.ME], TypedConditions.Tasks.StaticValuesOf(SearchOperator.Requester));
+        Assert.Equal([FilterValues.ME], TypedConditions.Tasks.StaticValuesOf(SearchOperator.Team));
+        Assert.Empty(TypedConditions.Tasks.StaticValuesOf(SearchOperator.Project));
+        Assert.Null(TypedConditions.Tasks.ConditionOf(SearchOperator.Project, FilterValues.ME));
     }
 
     [Fact]

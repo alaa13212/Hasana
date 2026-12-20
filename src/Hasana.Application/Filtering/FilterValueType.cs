@@ -34,4 +34,10 @@ public enum FilterValueType
 
     /// <summary>The name of an option of a dropdown Custom field.</summary>
     Option,
+
+    /// <summary>A project's kind, by name.</summary>
+    ProjectKind,
+
+    /// <summary>A Status update value, by name.</summary>
+    StatusUpdateValue,
 }

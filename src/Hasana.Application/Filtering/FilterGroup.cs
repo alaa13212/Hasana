@@ -1,8 +1,14 @@
+using System.Text.Json.Serialization;
+
 namespace Hasana.Application.Filtering;
 
 /// <summary>Conditions and nested groups that all have to hold, or any of which has to.</summary>
 public sealed class FilterGroup
 {
+    /// <summary>What the filter narrows, read on the outermost group only; every condition in it is of that kind.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public FilterOf Of { get; set; }
+
     /// <summary>Whether one holding is enough (OR) instead of all having to (AND).</summary>
     public bool IsAny { get; set; }
 
@@ -10,12 +16,19 @@ public sealed class FilterGroup
 
     public List<FilterGroup> Groups { get; set; } = new();
 
-    /// <summary>A filter in which this one and <paramref name="more" /> all have to hold.</summary>
+    /// <summary>Whether the filter holds no condition and no group.</summary>
+    [JsonIgnore]
+    public bool IsEmpty => Conditions.Count == 0 && Groups.Count == 0;
+
+    /// <summary>A filter of the same kind in which this one and <paramref name="more" /> all have to hold.</summary>
     public FilterGroup With(IReadOnlyList<FilterCondition> more)
     {
         bool isMixed = IsAny && Conditions.Count + Groups.Count > 1;
-        return isMixed ? new FilterGroup { Conditions = [.. more], Groups = [this] } : new FilterGroup { Conditions = [.. Conditions, .. more], Groups = Groups };
+        return isMixed ? new FilterGroup { Of = Of, Conditions = [.. more], Groups = [this] } : new FilterGroup { Of = Of, Conditions = [.. Conditions, .. more], Groups = Groups };
     }
+
+    /// <summary>A filter of the same kind with the condition at <paramref name="index" /> of the outermost group taken out.</summary>
+    public FilterGroup Without(int index) => new() { Of = Of, IsAny = IsAny, Conditions = Conditions.Where((_, at) => at != index).ToList(), Groups = Groups };
 
     /// <summary>The conditions of the group and of the groups in it, at any depth.</summary>
     public IEnumerable<FilterCondition> AllConditions() => Conditions.Concat(Groups.SelectMany(inner => inner.AllConditions()));

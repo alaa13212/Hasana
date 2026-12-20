@@ -58,13 +58,13 @@
 
     private Task AddAsync()
     {
-        Group.Conditions.Add(new FilterCondition { Field = FilterField.Name });
+        Group.Conditions.Add(FilterFields.FirstOf(Setup.Of));
         return OnChanged.InvokeAsync();
     }
 
     private Task AddGroupAsync()
     {
-        Group.Groups.Add(new FilterGroup { IsAny = !Group.IsAny, Conditions = [new FilterCondition { Field = FilterField.Name }] });
+        Group.Groups.Add(new FilterGroup { IsAny = !Group.IsAny, Conditions = [FilterFields.FirstOf(Setup.Of)] });
         return OnChanged.InvokeAsync();
     }
 

@@ -179,6 +179,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Whether the project is late on <paramref name="today" /> and nobody was told yet of its Target finish passing.</summary>
     public bool HasPastTargetFinishNewsOn(DateOnly today) => IsLateOn(today) && IS_PAST_TARGET_FINISH_UNTOLD(this);
 
+    /// <summary>The projects late on <paramref name="today" />: open Delivery projects whose Target finish is before it.</summary>
+    public static Expression<Func<Project, bool>> LateOn(DateOnly today) => LATE.With(today);
+
     /// <summary>The projects late on <paramref name="today" /> whose Target finish nobody was told of passing yet.</summary>
     public static Expression<Func<Project, bool>> PastTargetFinishNewsOn(DateOnly today) => LATE.With(today).And(PAST_TARGET_FINISH_UNTOLD);
 

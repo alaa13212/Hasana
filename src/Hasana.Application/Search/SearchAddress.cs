@@ -61,11 +61,14 @@ public static class SearchAddress
 
     /// <summary>
     ///     The search the parameters of an address hold; what they name wrongly is left out. The operators typed in the words, such as <c>assignee:me</c>,
-    ///     become conditions of the filter, and a value that names nobody stays in the words.
+    ///     become conditions of the filter, and a value that names nobody stays in the words. A filter of projects drops the scope, which only narrows tasks.
     /// </summary>
     public static SearchQuery Read(SearchAddressParts parts)
     {
-        SearchTyped typed = SearchOperators.Extract(parts.Text ?? string.Empty, SearchOperators.EnglishNames);
-        return new SearchQuery(typed.Words, typed.Within(FilterAddress.Read(parts.Filter)), SearchScope.Read(parts.Scope), EnumParser.ReadDefined<SearchKind>(parts.Kind));
+        FilterGroup? filter = FilterAddress.Read(parts.Filter);
+        SearchTyped typed = TypedConditions.For(filter?.Of ?? FilterOf.Tasks).Extract(parts.Text ?? string.Empty, SearchOperators.EnglishNames);
+        FilterGroup? where = typed.Within(filter);
+        SearchScope? scope = where?.Of == FilterOf.Projects ? null : SearchScope.Read(parts.Scope);
+        return new SearchQuery(typed.Words, where, scope, EnumParser.ReadDefined<SearchKind>(parts.Kind));
     }
 }

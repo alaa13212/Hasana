@@ -538,7 +538,7 @@ Finding tasks, projects, teams, people and Recorded decisions by the words typed
 _Avoid_: Lookup, find box
 
 **Search operator**:
-A word and a colon typed in the search box that turns the value after it into a chip of the Filter: `assignee:`, `requester:`, `follower:`, `reviewer:`, `team:` (Assignee team), `project:`, `section:`, `tag:`, `is:open` or `is:done`, and `due:` or `start:` with a relative day (`today`, `next-week`, `+3d`), a written date or none. English names always work and the interface's language adds its own. For a person, team, project, section or tag, suggestions list the matches the searcher may read and picking one makes the chip; `me` works as in the Filter. A value never picked stays in the words, with a short hint.
+A word and a colon typed in the search box that turns the value after it into a chip of the Filter: `assignee:`, `requester:`, `follower:`, `reviewer:`, `team:` (Assignee team), `project:`, `section:`, `tag:`, `is:open` or `is:done`, and `due:` or `start:` with a relative day (`today`, `next-week`, `+3d`), a written date or none. `find:projects` switches to the Projects filter, where `kind:`, `team:` (Project team), `owner:`, `status:` (a Status update value or none), `start:`, `finish:` (Target finish) and `is:open`, `is:done` or `is:late` read as project conditions. English names always work and the interface's language adds its own. For a person, team, project, section or tag, suggestions list the matches the searcher may read and picking one makes the chip; `me` works as in the Filter. A value never picked stays in the words, with a short hint.
 _Avoid_: Prefix, keyword
 
 **Search scope**:

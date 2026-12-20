@@ -1,6 +1,7 @@
 @using System.Globalization
 @using Hasana.Application.Filtering
 @using Hasana.Application.Search
+@using Hasana.Domain.Projects
 @using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -15,7 +16,15 @@
     </SearchChip>
 }
 
-@if (Where is { } filter)
+@if (Where is { Of: FilterOf.Projects })
+{
+    string projects = Localizer.Name(FilterOf.Projects);
+    <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", projects]" OnRemove="OnClearSwitch">
+        <span id="search-chip-switch">@projects</span>
+    </SearchChip>
+}
+
+@if (Where is { IsEmpty: false } filter)
 {
     @if (IsFlat(filter))
     {
@@ -64,14 +73,24 @@
     [Parameter, EditorRequired]
     public EventCallback OnClearFilter { get; set; }
 
+    /// <summary>Runs when the chip of the switch to projects is taken off, which searches tasks again.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClearSwitch { get; set; }
+
     private static bool IsFlat(FilterGroup filter) => filter.Groups.Count == 0 && (!filter.IsAny || filter.Conditions.Count < 2);
 
     private string TextOf(FilterCondition condition)
     {
         string field = condition.Field == FilterField.CustomField ? condition.CustomName ?? string.Empty : Localizer.Name(condition.Field);
         string value = ValueOf(condition);
+        if (condition.Field == FilterField.ProjectCompleted)
+            return Localizer.IsValue(condition);
+
         if (FilterFields.KindOf(condition) == FilterFieldKind.Flag && !condition.IsNo)
             return field;
+
+        if (condition is { Field: FilterField.ProjectStatus, Operator: FilterOperator.IsEmpty })
+            return $"{field}: {Localizer["SearchValueNoStatus"]}";
 
         if (FilterFields.IsUnary(condition.Operator))
             return $"{field} {Localizer.Name(condition.Operator)}";
@@ -83,8 +102,8 @@
     private string ValueOf(FilterCondition condition)
     {
         string? typed = SearchOperators.ValueOf(condition);
-        if (typed is SearchOperators.OPEN or SearchOperators.DONE)
-            return Localizer.StaticValue(SearchOperator.Is, typed);
+        if (condition.Field == FilterField.Status && typed is SearchOperators.OPEN or SearchOperators.DONE)
+            return Localizer.IsValue(condition);
 
         if (condition.Date is { } date)
             return DateText(date, typed);
@@ -94,6 +113,8 @@
             FilterValueType.Status => Enums<WorkStatus>(condition),
             FilterValueType.ReviewState => Enums<ReviewState>(condition),
             FilterValueType.DueVersusRequested => Enums<DueVersusRequested>(condition),
+            FilterValueType.ProjectKind => Enums<ProjectKind>(condition),
+            FilterValueType.StatusUpdateValue => Enums<StatusUpdateValue>(condition),
             FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => string.Join(", ", condition.Values.Select(value => NamedValue(condition, value))),
             FilterValueType.Flag => Localizer[condition.IsNo ? "FilterNo" : "FilterYes"],
             _ => string.Join(", ", condition.Values),

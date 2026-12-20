@@ -2,6 +2,7 @@
 @using System.Globalization
 @using Hasana.Application.Filtering
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Projects
 @using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -74,6 +75,8 @@
         FilterValueType.Status => Named<WorkStatus>(),
         FilterValueType.ReviewState => Named<ReviewState>(),
         FilterValueType.DueVersusRequested => Named<DueVersusRequested>(),
+        FilterValueType.ProjectKind => Named<ProjectKind>(),
+        FilterValueType.StatusUpdateValue => Named<StatusUpdateValue>(),
         FilterValueType.Person => [new(FilterValues.ME, Localizer["FilterMe"]), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
         FilterValueType.Team => [new(FilterValues.ME, Localizer["FilterMyTeams"]), .. Of(Choices.Teams)],
         FilterValueType.Project => Of(Choices.Projects),

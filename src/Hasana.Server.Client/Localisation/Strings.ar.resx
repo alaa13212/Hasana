@@ -4153,7 +4153,7 @@
     <value>بُحث عن «{0}» ككلمات. اختر نتيجة من القائمة لتصفية بها.</value>
   </data>
   <data name="SearchHintOperators" xml:space="preserve">
-    <value>جرّب assignee:me أو is:open أو due:today.</value>
+    <value>جرّب assignee:me أو is:open أو due:today أو find:projects.</value>
   </data>
   <data name="CopySearchLink" xml:space="preserve">
     <value>نسخ الرابط</value>
@@ -5780,5 +5780,62 @@
   </data>
   <data name="RefusalSupersedingLoop" xml:space="preserve">
     <value>لا يمكن لقرار أن يحلّ محلّ قرار يحلّ محلّه.</value>
+  </data>
+  <data name="FilterOfTasks" xml:space="preserve">
+    <value>المهام</value>
+  </data>
+  <data name="FilterOfProjects" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="FilterOfLabel" xml:space="preserve">
+    <value>ابحث عن</value>
+  </data>
+  <data name="FilterFieldProjectKind" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="FilterFieldProjectTeam" xml:space="preserve">
+    <value>الفريق</value>
+  </data>
+  <data name="FilterFieldProjectStartDate" xml:space="preserve">
+    <value>تاريخ البدء</value>
+  </data>
+  <data name="FilterFieldTargetFinish" xml:space="preserve">
+    <value>موعد الانتهاء المستهدف</value>
+  </data>
+  <data name="FilterFieldProjectLate" xml:space="preserve">
+    <value>متأخر</value>
+  </data>
+  <data name="FilterFieldProjectCompleted" xml:space="preserve">
+    <value>مكتمل</value>
+  </data>
+  <data name="FilterProjectOpen" xml:space="preserve">
+    <value>مفتوح</value>
+  </data>
+  <data name="FilterFieldProjectStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="FilterFieldProjectOwner" xml:space="preserve">
+    <value>مالك المشروع</value>
+  </data>
+  <data name="SearchValueNoStatus" xml:space="preserve">
+    <value>لا يوجد بعد</value>
+  </data>
+  <data name="NoProjectFilterResults" xml:space="preserve">
+    <value>لا توجد مشاريع تطابق عامل التصفية.</value>
+  </data>
+  <data name="SearchOperatorFind" xml:space="preserve">
+    <value>البحث</value>
+  </data>
+  <data name="SearchOperatorKind" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="SearchOperatorFinish" xml:space="preserve">
+    <value>الانتهاء</value>
+  </data>
+  <data name="SearchOperatorStatus" xml:space="preserve">
+    <value>الوضع</value>
+  </data>
+  <data name="SearchOperatorOwner" xml:space="preserve">
+    <value>المالك</value>
   </data>
 </root>
