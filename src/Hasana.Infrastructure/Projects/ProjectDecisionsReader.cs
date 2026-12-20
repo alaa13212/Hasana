@@ -23,8 +23,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     public async Task<int> CountSupersededAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> supersededRequestIds = SupersededRequestIds();
-        return await Rounds(scope, query).CountAsync(round => supersededRequestIds.Contains(round.RequestId), cancellationToken)
+        return await Rounds(scope, query).OfSupersededRequests().CountAsync(cancellationToken)
                + await Recorded(scope, query).Where(decision => decision.WithdrawnAt == null).Superseded().CountAsync(cancellationToken);
     }
 
@@ -50,9 +49,8 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     {
         (ProjectDecisionsQuery query, int count, bool isSuperseded) = read;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> supersededRequestIds = SupersededRequestIds();
         List<DecisionRound> asked = await Rounds(scope, query)
-            .Where(round => supersededRequestIds.Contains(round.RequestId) == isSuperseded)
+            .OfSupersededRequests(isSuperseded)
             .Include(round => round.Request).ThenInclude(request => request.Task)
             .Include(round => round.Request).ThenIncludeSuperseding()
             .Include(round => round.Options.Where(option => option.IsChosen))
@@ -79,9 +77,6 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     /// <summary>Reads each task <paramref name="decisions" /> link as the reader sees it.</summary>
     private Task<LinkedTasks> TasksOfAsync(ReadScope scope, IReadOnlyList<RecordedDecision> decisions, CancellationToken cancellationToken) =>
         linkedTasks.ReadAsync(scope, decisions.SelectMany(decision => decision.Tasks).Select(link => link.TaskId).Distinct().ToArray(), cancellationToken);
-
-    /// <summary>The ids of the Decision requests a Recorded decision not withdrawn supersedes.</summary>
-    private IQueryable<long> SupersededRequestIds() => db.DecisionRequests.Superseded().Select(request => request.Id);
 
     /// <summary>The deciding rounds of the project on readable tasks that pass the filters of <paramref name="query" />.</summary>
     private IQueryable<DecisionRound> Rounds(ReadScope scope, ProjectDecisionsQuery query)
