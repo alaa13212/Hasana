@@ -594,10 +594,10 @@
   <data name="ProjectKindBacklog" xml:space="preserve">
     <value>قائمة الأعمال المؤجلة</value>
   </data>
-  <data name="ProjectVisibilityPublic" xml:space="preserve">
+  <data name="ItemVisibilityPublic" xml:space="preserve">
     <value>عام لمساحة العمل</value>
   </data>
-  <data name="ProjectVisibilityPrivate" xml:space="preserve">
+  <data name="ItemVisibilityPrivate" xml:space="preserve">
     <value>خاص</value>
   </data>
   <data name="ProjectVisibility" xml:space="preserve">
@@ -612,7 +612,7 @@
   <data name="AddToProject" xml:space="preserve">
     <value>إضافة إلى المشروع</value>
   </data>
-  <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
+  <data name="RefusalUnknownVisibility" xml:space="preserve">
     <value>اختر عامًا لمساحة العمل أو خاصًا.</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
@@ -5859,7 +5859,7 @@
   <data name="RefusalPortfolioChangeNotAllowed" xml:space="preserve">
     <value>لا يستطيع تغيير هذه المحفظة إلا من يعملون على مشاريع الفريق المالك.</value>
   </data>
-  <data name="RefusalPortfolioDeletionNotAllowed" xml:space="preserve">
+  <data name="RefusalPortfolioDeleteNotAllowed" xml:space="preserve">
     <value>لا يستطيع حذف هذه المحفظة إلا قادة الفريق المالك وقادة أي فريق أعلى منه ومديرو مساحة العمل.</value>
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">

@@ -5,9 +5,9 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
-@using Hasana.Domain.Projects
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Visibility
 @inject IPortfolioService PortfolioService
 @inject ITeamService TeamService
 @inject NavigationManager Navigation
@@ -22,16 +22,7 @@
                 <TextField Id="portfolio-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newPortfolio.Name"/>
                 <OptionField TValue="long?" Id="portfolio-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_newPortfolio.TeamId"/>
                 <p class="field-hint">@Localizer["PortfolioTeamHint"]</p>
-                <EnumField TEnum="ProjectVisibility" Id="portfolio-visibility" Label="@Localizer["PortfolioVisibility"]" @bind-Value="_newPortfolio.Visibility"/>
-                @if (_newPortfolio.Visibility == ProjectVisibility.Private)
-                {
-                    <PeopleField Id="portfolio-members" Label="@Localizer["SharedWith"]" People="_people" @bind-Value="_newPortfolio.MemberIds"/>
-                    <p class="field-hint">@Localizer["PortfolioSharedWithTeam"]</p>
-                }
-                else
-                {
-                    <p id="portfolio-shared-with-everyone" class="field-hint"><strong>@Localizer["SharedWith"]</strong> @Localizer["SharedWithEveryone"]</p>
-                }
+                <VisibilityFields Kind="portfolio" Label="@Localizer["PortfolioVisibility"]" TeamHint="@Localizer["PortfolioSharedWithTeam"]" Form="_newPortfolio" People="_people"/>
             </FormDialog>
         }
     </Actions>
@@ -78,7 +69,7 @@
 
     private async Task CreateAsync(NewPortfolioForm form)
     {
-        form.MemberIds = form.Visibility == ProjectVisibility.Private ? form.MemberIds : [];
+        form.MemberIds = form.Visibility == ItemVisibility.Private ? form.MemberIds : [];
         _createdId = await PortfolioService.CreatePortfolioAsync(form, CancellationToken.None);
     }
 

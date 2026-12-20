@@ -11,6 +11,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -68,11 +69,11 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Equal(name, page.Find("label[for=portfolio-name]").TextContent);
         page.Find("#portfolio-name").Change("Roadmap");
         page.Find("#portfolio-team").Change("1");
-        page.Find("#portfolio-visibility").Change(((int)ProjectVisibility.Private).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        page.Find("#portfolio-visibility").Change(((int)ItemVisibility.Private).ToString(System.Globalization.CultureInfo.InvariantCulture));
         page.Find("#create-portfolio-form").Submit();
 
         NewPortfolioForm sent = Assert.Single(Server.Sent<IPortfolioService, NewPortfolioForm>(service => service.CreatePortfolioAsync(default!, default)));
-        Assert.Equal(("Roadmap", (long?)DefaultServerAnswers.ART, ProjectVisibility.Private), (sent.Name, sent.TeamId, sent.Visibility));
+        Assert.Equal(("Roadmap", (long?)DefaultServerAnswers.ART, ItemVisibility.Private), (sent.Name, sent.TeamId, sent.Visibility));
         Assert.EndsWith(PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
@@ -96,8 +97,26 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Contains("7", page.Find($"{backlog} .headline-open").TextContent, StringComparison.Ordinal);
         Assert.Contains(throughput, page.Find($"{backlog} .headline-throughput").TextContent, StringComparison.Ordinal);
         Assert.Contains(age, page.Find($"{backlog} .headline-oldest").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Fix the roof", page.Find($"{backlog} .headline-oldest a bdi").TextContent);
+        Assert.Equal(ProjectLink.OverviewTaskPathOf(DefaultServerAnswers.IDEAS, 31), page.Find($"{backlog} .headline-oldest a").GetAttribute("href"));
         Assert.Equal(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH), page.Find($"{delivery} a.row-link").GetAttribute("href"));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "40 days")]
+    [InlineData("ar", "40 يومًا")]
+    public void A_Backlog_row_shows_an_oldest_task_the_reader_may_not_read_by_its_age_alone(string code, string age)
+    {
+        UseLanguage(code);
+        PortfolioProjectRow hidden = new(DefaultServerAnswers.IDEAS, "Ideas", ItemVisibility.Public, "Art",
+            DefaultServerAnswers.IDEAS_HEADLINE with { Backlog = new BacklogHealth(1, new OldestOpenTask(40, null, null), 0, 14) });
+        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [hidden] });
+
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        Assert.Equal(age, page.Find(".headline-oldest .headline-value").TextContent);
+        Assert.Empty(page.FindAll(".headline-oldest a"));
     }
 
     [Theory]
@@ -106,7 +125,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     public void A_completed_Delivery_project_waits_behind_Show_completed(string code, string toggle)
     {
         UseLanguage(code);
-        PortfolioProjectRow done = new(9, "Pilot", ProjectVisibility.Public, "Art", DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, IsLate = false });
+        PortfolioProjectRow done = new(9, "Pilot", ItemVisibility.Public, "Art", DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, IsLate = false });
         AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [.. DefaultServerAnswers.ROADMAP_DETAIL.Projects, done] });
         IRenderedComponent<PortfolioPage> page = Show();
 
@@ -122,7 +141,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     public void An_editor_adds_a_project_the_portfolio_does_not_list_and_removes_one()
     {
         UseLanguage("en");
-        ProjectSummary summer = new(3, "Summer", ProjectKind.Delivery, ProjectVisibility.Public, DefaultServerAnswers.ART, "Art");
+        ProjectSummary summer = new(3, "Summer", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.ART, "Art");
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), [.. DefaultServerAnswers.PROJECTS, summer]);
         IRenderedComponent<PortfolioPage> page = Show();
 
@@ -175,7 +194,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     public void Settings_of_a_private_portfolio_list_its_members_and_deleting_leaves_for_the_list(string code, string members, string delete, string intro)
     {
         UseLanguage(code);
-        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Visibility = ProjectVisibility.Private, Members = [DefaultServerAnswers.SAAD] });
+        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Visibility = ItemVisibility.Private, Members = [DefaultServerAnswers.SAAD] });
         IRenderedComponent<PortfolioSettingsPage> page = ShowSettings();
 
         Assert.Equal(members, page.Find("#portfolio-members-section h2").TextContent);

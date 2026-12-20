@@ -13,15 +13,15 @@ internal interface ILiveReach
     /// <summary>Resolves the live-update items reached by <paramref name="changes" /> once the save has populated database-generated keys.</summary>
     Task<IReadOnlyList<LiveItem>> ResolveSaveAsync(HasanaDbContext db, IReadOnlyList<PendingChange> changes, CancellationToken cancellationToken);
 
-    /// <summary>The items reached when access to <paramref name="projectId" /> changes.</summary>
-    IReadOnlyList<LiveItem> ProjectAccess(long projectId);
+    /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project and the portfolios listing it.</summary>
+    Task<IReadOnlyList<LiveItem>> ProjectAccessAsync(HasanaDbContext db, long projectId, CancellationToken cancellationToken);
 
     /// <summary>The items reached when a task and its descendants are handed over to another owning project.</summary>
     IReadOnlyList<LiveItem> HandOver(HandOver handOver);
 
     /// <summary>
-    ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the project list and private project items, and the
-    ///     Workloads of the team and of those above it.
+    ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the project list, private project and portfolio items, the portfolios and
+    ///     Overviews that list or show those, and the Workloads of the team and of those above it.
     /// </summary>
     Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
 

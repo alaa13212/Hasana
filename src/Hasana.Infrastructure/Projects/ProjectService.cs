@@ -88,7 +88,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     public async Task<ProjectSettings> GetProjectSettingsAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
-        return ProjectSettings.From(project, new ProjectRights(await access.CanWorkAsync(project.TeamId, cancellationToken), await deletionRights.MayDeleteProjectAsync(project, cancellationToken)));
+        return ProjectSettings.From(project, new ProjectRights(await access.CanWorkAsync(project.TeamId, cancellationToken), await deletionRights.MayDeleteOwnedByAsync(project.TeamId, cancellationToken)));
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
@@ -163,7 +163,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             await changes.DeleteInBulkAsync(db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId),
-                reach.ProjectAccess(form.ProjectId), cancellationToken);
+                await reach.ProjectAccessAsync(db, form.ProjectId, cancellationToken), cancellationToken);
             await roles.DropAsync(role => role.ProjectId == form.ProjectId && role.PersonId == personId, cancellationToken);
         }, cancellationToken);
     }
@@ -209,14 +209,14 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         RefusalRules.Enforce(form);
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            ProjectVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
+            ItemVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
             if (previous != form.Visibility)
                 activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous, form.Visibility));
 
             await changes.UpdateInBulkAsync(
                 new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
                     setters => setters.SetProperty(project => project.Visibility, form.Visibility),
-                    reach.ProjectAccess(form.ProjectId)), cancellationToken);
+                    await reach.ProjectAccessAsync(db, form.ProjectId, cancellationToken)), cancellationToken);
             await roles.DropAsync(role => role.ProjectId == form.ProjectId, cancellationToken);
         }, cancellationToken);
     }

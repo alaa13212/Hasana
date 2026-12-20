@@ -2,6 +2,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Portfolios;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -14,20 +15,22 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _lina = null!;
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _omar = null!;
+    private long _art;
     private long _project;
     private long _portfolio;
 
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
-        long art = await _workspace.CreateTeamAsync("Art");
-        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        _art = await _workspace.CreateTeamAsync("Art");
+        _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
-        _project = await _mona.CreateProjectAsync("Spring release", art);
-        _portfolio = await _workspace.Server.Api<IPortfolioService>(lina.Browser).CreatePortfolioAsync(new NewPortfolioForm { Name = "Launches", TeamId = art }, Ct);
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+        _portfolio = await _workspace.Server.Api<IPortfolioService>(_lina.Browser).CreatePortfolioAsync(new NewPortfolioForm { Name = "Launches", TeamId = _art }, Ct);
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -58,6 +61,23 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
         Assert.Equal(("Refused: AgentIsReadOnly.", "Refused: PortfolioChangeNotAllowed."), (TextOf(readOnly), TextOf(notAllowed)));
         IList<McpClientTool> tools = await outsider.ListToolsAsync(cancellationToken: Ct);
         Assert.Equal(["get_portfolio", "list_portfolios", "update_portfolio"], tools.Select(tool => tool.Name).Where(name => name.Contains("portfolio")).Order());
+    }
+
+    [Fact]
+    public async Task Get_project_names_the_portfolios_listing_it_that_the_agents_person_may_read()
+    {
+        IPortfolioService portfolios = _workspace.Server.Api<IPortfolioService>(_lina.Browser);
+        long hidden = await portfolios.CreatePortfolioAsync(new NewPortfolioForm { Name = "Board only", TeamId = _art, Visibility = ItemVisibility.Private }, Ct);
+        await portfolios.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = _portfolio, AddedProjectIds = [_project] }, Ct);
+        await portfolios.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = hidden, AddedProjectIds = [_project] }, Ct);
+        await using McpClient outsider = await OpenAsync(_omar);
+        await using McpClient member = await OpenAsync(_mona);
+
+        AgentProject seenByOutsider = await outsider.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        AgentProject seenByMember = await member.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        Assert.Equal([new AgentNamed(_portfolio, "Launches")], seenByOutsider.Portfolios);
+        Assert.Equal(["Board only", "Launches"], seenByMember.Portfolios.Select(portfolio => portfolio.Name));
     }
 
     private async Task<McpClient> OpenAsync(TestWorkspace.Member person, AgentAccess access = AgentAccess.ReadAndChange) =>

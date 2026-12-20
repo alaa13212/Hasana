@@ -42,6 +42,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -95,12 +96,12 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<ProjectSummary> PROJECTS =
     [
-        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, ProjectVisibility.Public, ART, "Art"),
-        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, CHARACTERS, "الشخصيات"),
+        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, ItemVisibility.Public, ART, "Art"),
+        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, ItemVisibility.Public, CHARACTERS, "الشخصيات"),
     ];
 
     public static readonly ProjectDetail LAUNCH_DETAIL = new(
-        LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, CHARACTERS, "الشخصيات", true, TaskFilter.All, 14, null,
+        LAUNCH, "Launch", ProjectKind.Delivery, ItemVisibility.Public, CHARACTERS, "الشخصيات", true, TaskFilter.All, 14, null,
         [
             new SectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
             new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
@@ -108,24 +109,24 @@ internal static class DefaultServerAnswers
 
     public static readonly ProjectOverview LAUNCH_OVERVIEW = new(true, "Ship **launch**", "<p>Ship <strong>launch</strong></p>", null, new OverviewCounts(2, 3, 1), [], false);
 
-    public static readonly ProjectHeadline LAUNCH_HEADLINE = new(ProjectKind.Delivery, false, 10, 4, StatusUpdateValue.AtRisk, new DateOnly(2026, 12, 1), true, 0, 14, null);
-    public static readonly ProjectHeadline IDEAS_HEADLINE = new(ProjectKind.Backlog, false, 9, 2, null, null, false, 3, 14, 40);
+    public static readonly ProjectHeadline LAUNCH_HEADLINE = new(ProjectKind.Delivery, false, 10, 4, StatusUpdateValue.AtRisk, new DateOnly(2026, 12, 1), true, null);
+    public static readonly ProjectHeadline IDEAS_HEADLINE = new(ProjectKind.Backlog, false, 9, 2, null, null, false, new BacklogHealth(7, new OldestOpenTask(40, 31, "Fix the roof"), 3, 14));
 
     public static readonly IReadOnlyList<PortfolioSummary> PORTFOLIOS =
     [
-        new PortfolioSummary(ROADMAP, "خارطة الطريق", ProjectVisibility.Public, ART, "Art"),
-        new PortfolioSummary(52, "Hiring", ProjectVisibility.Private, ENGINEERING, "Engineering"),
+        new PortfolioSummary(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art"),
+        new PortfolioSummary(52, "Hiring", ItemVisibility.Private, ENGINEERING, "Engineering"),
     ];
 
-    public static readonly PortfolioDetail ROADMAP_DETAIL = new(ROADMAP, "خارطة الطريق", ProjectVisibility.Public, ART, "Art", true, true, [],
+    public static readonly PortfolioDetail ROADMAP_DETAIL = new(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art", true, true, [],
     [
-        new PortfolioProjectRow(LAUNCH, "Launch", ProjectVisibility.Public, "الشخصيات", LAUNCH_HEADLINE),
-        new PortfolioProjectRow(IDEAS, "أفكار", ProjectVisibility.Public, "Art", IDEAS_HEADLINE),
+        new PortfolioProjectRow(LAUNCH, "Launch", ItemVisibility.Public, "الشخصيات", LAUNCH_HEADLINE),
+        new PortfolioProjectRow(IDEAS, "أفكار", ItemVisibility.Public, "Art", IDEAS_HEADLINE),
     ]);
 
     public static readonly StatusUpdateList NO_STATUS_UPDATES = new(true, null, []);
 
-    public static readonly ProjectSettings LAUNCH_SETTINGS = new(LAUNCH, "Launch", CHARACTERS, "الشخصيات", ProjectVisibility.Public, true, false);
+    public static readonly ProjectSettings LAUNCH_SETTINGS = new(LAUNCH, "Launch", CHARACTERS, "الشخصيات", ItemVisibility.Public, true, false);
 
     public static readonly ProjectDetail LAUNCH_WITH_CLOSED_TASKS = LAUNCH_DETAIL with
     {

@@ -46,7 +46,7 @@ public interface IPortfolioService
 
     /// <summary>
     ///     Deletes a portfolio for good, leaving the projects it listed as they are; refuses with <see cref="Refusal.UnknownPortfolio" /> and with
-    ///     <see cref="Refusal.PortfolioDeletionNotAllowed" /> unless the caller leads the owning team or a team above it, or is a workspace admin.
+    ///     <see cref="Refusal.PortfolioDeleteNotAllowed" /> unless the caller leads the owning team or a team above it, or is a workspace admin.
     /// </summary>
     Task DeletePortfolioAsync(long portfolioId, CancellationToken cancellationToken);
 }

@@ -11,6 +11,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -39,7 +40,7 @@ public sealed class StatusUpdateCommentTests(PostgresContainer postgres) : IAsyn
         _sami = await _workspace.AddPersonToAsync("Sami Nasser", (_art, TeamRole.Lead));
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
         _project = await _mona.CreateProjectAsync("Spring release", _art);
-        _private = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        _private = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
         _update = await PostAsync(_project);
     }
 

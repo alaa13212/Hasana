@@ -6,6 +6,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -80,7 +81,7 @@ public sealed class ProjectOwnerTests(PostgresContainer postgres) : IAsyncLifeti
     [Fact]
     public async Task Someone_added_as_a_Project_member_is_told_once_whether_added_later_or_with_the_project()
     {
-        long secret = await _mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Secret", TeamId = _art, Visibility = ProjectVisibility.Private, MemberIds = [_omar.Id] }, Ct);
+        long secret = await _mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Secret", TeamId = _art, Visibility = ItemVisibility.Private, MemberIds = [_omar.Id] }, Ct);
         ProjectMemberForm form = new() { ProjectId = secret, PersonId = _guest.Id };
         await _mona.Projects.AddMemberAsync(form, Ct);
         await _mona.Projects.AddMemberAsync(form, Ct);

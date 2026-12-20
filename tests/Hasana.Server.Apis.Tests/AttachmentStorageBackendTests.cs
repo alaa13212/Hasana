@@ -5,7 +5,6 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
@@ -15,6 +14,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -165,7 +165,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
             install.Outsider = await install._workspace.AddPersonAsync("Omar Said");
             long team = await install._workspace.CreateTeamAsync("Art");
             install.Owner = await install._workspace.AddPersonToAsync("Mona Al-Saud", (team, TeamRole.Lead));
-            long project = await install.Owner.CreateProjectAsync("Film", (team, ProjectVisibility.Private));
+            long project = await install.Owner.CreateProjectAsync("Film", (team, ItemVisibility.Private));
             install._task = await install.Owner.QuickAddAsync(project, "Poster");
             return install;
         }

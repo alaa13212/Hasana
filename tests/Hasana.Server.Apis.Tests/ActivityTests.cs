@@ -3,11 +3,11 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.RemoteService;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -201,7 +201,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_task_home_in_a_project_a_reader_may_not_read_is_left_out_of_the_activity_they_see()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = id, ProjectId = secret }, Ct);
 
@@ -214,7 +214,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_person_who_reads_a_task_only_through_a_second_project_sees_its_activity()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = _project }, Ct);
@@ -229,7 +229,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Activity_is_unknown_to_anyone_who_cannot_read_the_task()
     {
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long id = await _mona.QuickAddAsync(secret, "Merge teams");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(id, Ct));
@@ -238,7 +238,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_reader_of_a_private_parent_task_sees_its_subtask_activity()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long parent = await _mona.QuickAddAsync(secret, "Sketch");
         long section = await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = parent, Name = "Inking" }, Ct);
         long first = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Outline" }, Ct);

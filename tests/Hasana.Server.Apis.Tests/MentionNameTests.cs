@@ -11,11 +11,11 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Localisation;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -55,7 +55,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
         await StartSecretIdsApartAsync();
         long project = await _mona.CreateProjectAsync("Spring release", art);
         _task = await _mona.QuickAddAsync(project, "Sketch the hero");
-        _secretProject = await _mona.CreateProjectAsync(SECRET_PROJECT, (air, ProjectVisibility.Private));
+        _secretProject = await _mona.CreateProjectAsync(SECRET_PROJECT, (air, ItemVisibility.Private));
         _secretTask = await _mona.QuickAddAsync(_secretProject, SECRET_TASK);
         _secretFile = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = _secretTask }, SECRET_FILE);
     }

@@ -7,9 +7,9 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -71,7 +71,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     {
         long engineeringProject = await _cast.Lina.CreateProjectAsync("Platform", _cast.EngineeringId);
         long platform = await _cast.Lina.QuickAddAsync(engineeringProject, "Upgrade the renderer");
-        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ProjectVisibility.Private));
+        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ItemVisibility.Private));
         long secret = await _cast.Lina.QuickAddAsync(secretProject, "Merge teams");
 
         await RelateAsync(_cast.Mona, (_hero, platform));
@@ -127,7 +127,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         long undated = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Undated");
         long first = await DatedAsync("Finished first", DUE);
         long second = await DatedAsync("Finished second", DUE);
-        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ProjectVisibility.Private));
+        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ItemVisibility.Private));
         long secret = await _cast.Lina.QuickAddAsync(secretProject, "Merge teams");
         foreach (long task in new[] { later, first, undated, secret, second, soon })
             await RelateAsync(task == secret ? _cast.Lina : _cast.Mona, (_release, task));
@@ -148,7 +148,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_related_task_the_reader_may_not_read_shows_as_private_with_nothing_else_unless_they_may_change_the_task()
     {
-        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long secret = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
         await RelateAsync(_cast.Mona, (secret, _hero));
 
@@ -282,7 +282,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     {
         long cape = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Rig the cape");
         long lone = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Lone task");
-        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ProjectVisibility.Private));
+        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ItemVisibility.Private));
         long secret = await _cast.Lina.QuickAddAsync(secretProject, "Merge teams");
         await RelateAsync(_cast.Mona, (_release, _hero));
         await RelateAsync(_cast.Mona, (_release, cape));
@@ -308,7 +308,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         long child = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _hero, Name = "Hero colours" }, Ct);
         long related = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Hero cape");
         long free = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Hero mask");
-        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ProjectVisibility.Private));
+        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ItemVisibility.Private));
         await _cast.Lina.QuickAddAsync(secretProject, "Hero secret");
         await RelateAsync(_cast.Mona, (_hero, related));
 

@@ -11,7 +11,6 @@ using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Drafts;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -19,6 +18,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -295,13 +295,13 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         await SaveAsync(omar, (DraftKind.Comment, "Mine"));
 
-        await SetVisibilityAsync(ProjectVisibility.Private);
+        await SetVisibilityAsync(ItemVisibility.Private);
 
         Assert.Null(await ReadAsync(omar, DraftKind.Comment));
         Assert.Empty(await ListAsync(omar));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => SaveAsync(omar, (DraftKind.Comment, "More")));
 
-        await SetVisibilityAsync(ProjectVisibility.Public);
+        await SetVisibilityAsync(ItemVisibility.Public);
 
         Assert.Equal("Mine", (await ReadAsync(omar, DraftKind.Comment))!.Text);
         Assert.Single(await ListAsync(omar));
@@ -429,7 +429,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task<HttpStatusCode> DownloadStatusAsync(long attachmentId) => new AttachmentCalls(_workspace, _mona).DownloadStatusAsync(attachmentId);
 
-    private Task SetVisibilityAsync(ProjectVisibility visibility) =>
+    private Task SetVisibilityAsync(ItemVisibility visibility) =>
         _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = visibility }, Ct);
 
     private async Task<int> DraftCountAsync()

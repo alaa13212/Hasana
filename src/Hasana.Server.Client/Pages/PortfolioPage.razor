@@ -49,11 +49,8 @@
         <div class="flex flex-wrap items-center justify-end gap-2">
             @if (CompletedCount > 0)
             {
-                <label class="label gap-2 text-sm" for="show-completed-projects">
-                    <input id="show-completed-projects" type="checkbox" class="toggle toggle-sm toggle-primary" checked="@_isCompletedShown"
-                           @onchange="e => _isCompletedShown = e.Value is true"/>
-                    <span class="text-base-content">@Localizer["ShowCompletedProjects", CompletedCount]</span>
-                </label>
+                <ToggleField Id="show-completed-projects" Class="toggle-sm" Label="@Localizer["ShowCompletedProjects", CompletedCount]" Value="_isCompletedShown"
+                             ValueChanged="ShowCompleted" ValueExpression="() => _isCompletedShown"/>
             }
         </div>
 
@@ -67,7 +64,7 @@
                         <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", row.TeamName)</span>
                         <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
                     </div>
-                    <ProjectHeadlineLine Headline="row.Headline"/>
+                    <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
                 </div>
                 @if (detail.CanEdit)
                 {
@@ -105,6 +102,8 @@
         [.. base.WatchingOf(detail), .. detail.Projects.Select(row => new LiveItem(LiveItemKind.Project, row.ProjectId))];
 
     protected override void OnPortfolioChanged() => _isCompletedShown = false;
+
+    private void ShowCompleted(bool isShown) => _isCompletedShown = isShown;
 
     private static bool IsCompletedDelivery(PortfolioProjectRow row) => row.Headline is { Kind: ProjectKind.Delivery, IsCompleted: true };
 

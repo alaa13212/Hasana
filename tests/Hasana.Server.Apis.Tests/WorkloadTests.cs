@@ -7,7 +7,6 @@ using Hasana.Application.Teams;
 using Hasana.Application.Workload;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Capacity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.AspNetCore.SignalR;
@@ -16,6 +15,7 @@ using ModelContextProtocol.Client;
 using Hasana.Server.Apis.Tests.Extensions;
 
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -95,7 +95,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     public async Task A_listing_in_a_team_project_the_reader_may_not_read_does_not_put_a_task_in_view()
     {
         long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
-        long hidden = await Cast.Sara.CreateProjectAsync("Hidden rigs", (Cast.CharactersId, ProjectVisibility.Private));
+        long hidden = await Cast.Sara.CreateProjectAsync("Hidden rigs", (Cast.CharactersId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
         long task = await TaskOfAsync(Cast.Sara, new Work("Shared", Cast.Week, Project: campaign, By: Cast.Dina));
         await Cast.Sara.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = hidden }, Ct);
@@ -110,7 +110,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     [Fact]
     public async Task A_task_the_reader_may_not_read_is_private_work_with_its_dates_and_no_name_or_id()
     {
-        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
         await TaskOfAsync(Cast.Sara, new Work("Hush", Cast.Week.AddDays(7), Cast.Week, secret, Cast.Dina));
 
@@ -125,7 +125,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     [Fact]
     public async Task A_readable_task_listed_in_no_project_the_reader_may_read_is_other_work_with_no_project()
     {
-        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
         long task = await TaskOfAsync(Cast.Sara, new Work("Hush", Cast.Week, Project: secret, By: Cast.Dina));
         await Cast.Dina.Teams.RemoveMemberAsync(Cast.DesignId, Cast.Sara.Id, Ct);
@@ -315,7 +315,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     [Fact]
     public async Task A_task_the_reader_may_not_read_adds_its_value_to_the_weeks_but_shows_none_to_the_API_or_an_agent()
     {
-        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
         long secretHours = await FieldAsync(Cast.Dina, (secret, "Hours"));
         long hush = await TaskOfAsync(Cast.Sara, new Work("Hush", Cast.Week, Project: secret, By: Cast.Dina));

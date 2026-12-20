@@ -13,6 +13,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -93,7 +94,7 @@ public sealed class SavedViewTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Someone_who_cannot_change_the_project_is_refused_and_a_project_they_cannot_read_is_unknown()
     {
-        long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_outsider).SaveDefaultAsync(Save(Project(_project), ViewLayout.Board), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Views(_outsider).GetDefaultAsync(Project(secret), Ct));

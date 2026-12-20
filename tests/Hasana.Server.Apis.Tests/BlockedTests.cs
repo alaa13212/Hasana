@@ -8,10 +8,10 @@ using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -199,7 +199,7 @@ public sealed class BlockedTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long legal = await _workspace.CreateTeamAsync("Legal");
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (legal, TeamRole.Lead));
-        long hidden = await lina.CreateProjectAsync("Secret", (legal, ProjectVisibility.Private));
+        long hidden = await lina.CreateProjectAsync("Secret", (legal, ItemVisibility.Private));
         long secret = await lina.QuickAddAsync(hidden, "Contract");
         await Dependencies(lina).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = secret }, Ct);
         await BlocksAsync(_sketch, _paint);

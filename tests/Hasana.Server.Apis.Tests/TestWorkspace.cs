@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -282,9 +283,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
     internal sealed record Member(long Id, string Email, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections, IDecisionRequestService DecisionRequests, ITaskDateService Dates)
     {
-        public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ProjectVisibility.Public));
+        public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ItemVisibility.Public));
 
-        public Task<long> CreateProjectAsync(string name, (long TeamId, ProjectVisibility Visibility) place) =>
+        public Task<long> CreateProjectAsync(string name, (long TeamId, ItemVisibility Visibility) place) =>
             Projects.CreateProjectAsync(new NewProjectForm { Name = name, TeamId = place.TeamId, Visibility = place.Visibility }, Ct);
 
         public Task<long> CreateBacklogAsync(string name, long teamId) =>

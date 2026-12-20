@@ -7,9 +7,9 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -30,7 +30,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         await workspace.AddPersonToAsync("Gus Farouk", (engineering, TeamRole.Guest));
 
         long engProject = await lina.CreateProjectAsync("Core", engineering);
-        long privateDesign = await sara.CreateProjectAsync("Secret", (design, ProjectVisibility.Private));
+        long privateDesign = await sara.CreateProjectAsync("Secret", (design, ItemVisibility.Private));
         await sara.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = privateDesign, PersonId = omar.Id }, Ct);
 
         long t1 = await lina.QuickAddAsync(engProject, "Overdue task");

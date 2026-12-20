@@ -8,12 +8,12 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -42,7 +42,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
         _engLead = await _workspace.AddPersonToAsync("Tariq Mansour", (_engineering, TeamRole.Lead));
         _huda = await _workspace.AddPersonAsync("Huda Karim");
-        _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }
 

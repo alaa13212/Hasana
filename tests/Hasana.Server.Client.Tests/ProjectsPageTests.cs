@@ -7,6 +7,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -23,7 +24,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
         Assert.Equal([LiveItem.ProjectList], _feed.Watching);
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
-            [.. DefaultServerAnswers.PROJECTS, new ProjectSummary(3, "Summer", ProjectKind.Delivery, ProjectVisibility.Public, DefaultServerAnswers.ART, "Art")]);
+            [.. DefaultServerAnswers.PROJECTS, new ProjectSummary(3, "Summer", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.ART, "Art")]);
 
         await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
 
@@ -80,8 +81,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
         [
-            new ProjectSummary(1, "Reorganisation", ProjectKind.Delivery, ProjectVisibility.Private, DefaultServerAnswers.ART, "Art"),
-            new ProjectSummary(2, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, DefaultServerAnswers.ART, "Art"),
+            new ProjectSummary(1, "Reorganisation", ProjectKind.Delivery, ItemVisibility.Private, DefaultServerAnswers.ART, "Art"),
+            new ProjectSummary(2, "Launch", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.ART, "Art"),
         ]);
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
@@ -128,7 +129,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
-        Assert.StartsWith(label, page.Find("#shared-with-everyone").TextContent);
+        Assert.StartsWith(label, page.Find("#project-shared-with-everyone").TextContent);
         Assert.Empty(page.FindAll("#project-members"));
 
         page.Find("#project-visibility").Change("1");

@@ -1,6 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
-using Hasana.Domain.Projects;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Projects;
 
@@ -9,6 +9,6 @@ public sealed class ProjectVisibilityForm
 {
     public long ProjectId { get; set; }
 
-    [DefinedValue(Refusal.UnknownProjectVisibility)]
-    public ProjectVisibility Visibility { get; set; }
+    [DefinedValue(Refusal.UnknownVisibility)]
+    public ItemVisibility Visibility { get; set; }
 }

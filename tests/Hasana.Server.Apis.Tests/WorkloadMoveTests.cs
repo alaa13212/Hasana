@@ -2,8 +2,8 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Workload;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -91,7 +91,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     public async Task Other_work_and_private_tasks_never_move_from_the_Workload()
     {
         long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
-        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Mona.Id, Role = TeamRole.Member }, Ct);
         long other = await TaskOfAsync(Cast.Mona, new Work("Theirs", Cast.Week.AddDays(2), Project: campaign, By: Cast.Dina));
         long hidden = await TaskOfAsync(Cast.Mona, new Work("Hidden", Cast.Week.AddDays(2), Project: secret, By: Cast.Dina));

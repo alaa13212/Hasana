@@ -55,13 +55,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     }
 
     public Task ProduceNamedOwnerAsync(long projectId, long personId, CancellationToken cancellationToken) =>
-        ProduceAboutProjectAsync(new Notice { Kind = NoticeKind.NamedProjectOwner, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
+        ProduceForAsync(new Notice { Kind = NoticeKind.NamedProjectOwner, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
     public Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken) =>
-        ProduceAboutProjectAsync(new Notice { Kind = NoticeKind.AddedToProject, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
+        ProduceForAsync(new Notice { Kind = NoticeKind.AddedToProject, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
     public Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken) =>
-        DeliverAsync([new Delivery(new Notice { Kind = NoticeKind.AddedToPortfolio, ActorId = actor.RequirePersonId(), PortfolioId = portfolioId, At = clock.GetUtcNow() }, [personId])], cancellationToken);
+        ProduceForAsync(new Notice { Kind = NoticeKind.AddedToPortfolio, ActorId = actor.RequirePersonId(), PortfolioId = portfolioId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
     public async Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken)
     {
@@ -401,7 +401,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, admins, ShouldIncludeActor: true)], cancellationToken);
     }
 
-    private Task ProduceAboutProjectAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
+    /// <summary>Delivers <paramref name="notice" /> to the person with <paramref name="personId" /> alone, unless they made it.</summary>
+    private Task ProduceForAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
 
     /// <summary>Delivers a notice no person's change produced, about a project, as by its owner or else its first recipient.</summary>

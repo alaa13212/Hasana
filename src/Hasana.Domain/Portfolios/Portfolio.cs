@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Names;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Domain.Portfolios;
 
@@ -15,7 +15,7 @@ public sealed class Portfolio : INamed
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
 
     /// <summary>Who may read the portfolio.</summary>
-    public ProjectVisibility Visibility { get; set; }
+    public ItemVisibility Visibility { get; set; }
 
     /// <summary>The id of the team that owns the portfolio.</summary>
     public long TeamId { get; set; }

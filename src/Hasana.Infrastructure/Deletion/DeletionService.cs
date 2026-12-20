@@ -60,7 +60,7 @@ internal sealed class DeletionService(
         await changes.ChangeProjectsAsync(held, async () =>
         {
             Project project = await projects.RequireReadAsync(projectId, cancellationToken);
-            if (!await rights.MayDeleteProjectAsync(project, cancellationToken))
+            if (!await rights.MayDeleteOwnedByAsync(project.TeamId, cancellationToken))
                 throw new RefusedException(Refusal.ProjectDeleteNotAllowed);
 
             long me = session.RequirePersonId();
@@ -78,7 +78,7 @@ internal sealed class DeletionService(
             await dependencies.RemoveOfAsync(taskIds, cancellationToken);
             await relatedTasks.RemoveAllAsync(taskIds, cancellationToken);
             await changes.UpdateInBulkAsync(new BulkUpdate<Project>(db.Projects.Where(item => item.Id == projectId),
-                setters => setters.SetProperty(item => item.DeletedAt, now).SetProperty(item => item.DeletedById, me), reach.ProjectAccess(projectId)), cancellationToken);
+                setters => setters.SetProperty(item => item.DeletedAt, now).SetProperty(item => item.DeletedById, me), await reach.ProjectAccessAsync(db, projectId, cancellationToken)), cancellationToken);
         }, cancellationToken);
     }
 

@@ -222,7 +222,7 @@ A reader's request, from a portfolio's banner of items they may not read, to be 
 _Avoid_: Share request, permission request
 
 **Portfolio member**:
-A person added to a Private portfolio by whoever may change it, so that people outside its owning team may read it; a portfolio member may read but not change it, and reads none of the projects in it by that alone.
+A person added to a portfolio by whoever may change it, so that while it is Private people outside its owning team may read it, as a Project member reads a Private project; a portfolio member may read but not change it, and reads none of the projects in it by that alone.
 _Avoid_: Portfolio viewer, collaborator
 
 **Portfolio field**:
@@ -230,7 +230,7 @@ A Text, Number or Dropdown field that belongs to one portfolio, with a value per
 _Avoid_: Custom field (that belongs to a project and is valued per task)
 
 **Project headline**:
-The one line that sums up a project in a portfolio's row and at the top of its Overview: a Delivery project's task progress, latest Status update and Target finish, red when late; a Backlog's open tasks, tasks completed in the Backlog completion window and its oldest open task's age, counted as its Backlog health is. A portfolio hides completed Delivery projects behind Show completed.
+The one line that sums up a project in a portfolio's row and heads its Overview: a Delivery project's task progress, latest Status update and Target finish, red when late, which the Overview shows as its editable dates; a Backlog's Backlog health: its open tasks, tasks completed in the Backlog completion window and its oldest open task's age, with its name to a reader who may read it. A portfolio hides completed Delivery projects behind Show completed.
 _Avoid_: Project summary, project card
 
 **Project owner**:
@@ -251,7 +251,7 @@ A Delivery project whose Status update is past its due day: its last status stil
 What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window. It counts every one of the Backlog's tasks whatever the reader may read, so everyone sees the same numbers, and an oldest task the reader may not read shows its age without its name or a link.
 
 **Overview**:
-A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its counts of tasks Waiting in Intake (open ones in a team's Intake), In review (a review status other than Awaiting decision) and Awaiting decision, each only of tasks the reader may read and linking to the project's List with that filter, its latest Decisions and its Project activity; a Delivery project adds its dates, Milestones and Status updates, a Backlog its Backlog health. Whoever may save the project's default view may make Overview the tab the project opens on.
+A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its counts of tasks Waiting in Intake (open ones in a team's Intake), In review (a review status other than Awaiting decision) and Awaiting decision, each only of tasks the reader may read and linking to the project's List with that filter, its latest Decisions and its Project activity; it is headed by its Project headline, and a Delivery project adds its Milestones and Status updates. Whoever may save the project's default view may make Overview the tab the project opens on.
 _Avoid_: Project home, project brief
 
 **Project activity**:

@@ -2,10 +2,8 @@
 @inherits PortfolioPageBase
 @using Hasana.Application.People
 @using Hasana.Application.Portfolios
-@using Hasana.Application.Teams
-@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
-@inject ITeamService TeamService
+@using Hasana.Domain.Visibility
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -18,36 +16,14 @@
 
         <RefusalAlert Refusal="Refusal"/>
 
-        <SettingPicker TValue="ProjectVisibility" Id="portfolio-visibility" Heading="@Localizer["PortfolioVisibility"]" Intro="@Localizer["PortfolioVisibilityIntro"]"
+        <SettingPicker TValue="ItemVisibility" Id="portfolio-visibility" Heading="@Localizer["PortfolioVisibility"]" Intro="@Localizer["PortfolioVisibilityIntro"]"
                        Items="VISIBILITIES" ItemText="Localizer.Name" Value="detail.Visibility" ValueChanged="VisibilityAsync" CanEdit="detail.CanEdit" TeamName="@detail.TeamName"/>
 
-        @if (detail.Visibility == ProjectVisibility.Private)
+        @if (detail.Visibility == ItemVisibility.Private)
         {
-            <PageSection Id="portfolio-members-section" Heading="@Localizer["PortfolioMembers"]">
-                <Actions>
-                    @if (detail.CanEdit)
-                    {
-                        <FormDialog Id="add-portfolio-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToPortfolio"]" Model="_member" Send="AddMemberAsync"
-                                    OnOpening="ReadPeopleAsync" OnAccepted="ReloadAsync">
-                            <OptionField TValue="long?" Id="new-portfolio-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText" @bind-Value="_member.PersonId"/>
-                        </FormDialog>
-                    }
-                </Actions>
-                <ChildContent>
-                    <p class="text-muted mb-2 text-sm">@Localizer["PortfolioMembersIntro"]</p>
-                    <ItemList TItem="PersonSummary" Id="portfolio-members" Items="detail.Members" EmptyText="@Localizer["NoPortfolioMembers"]">
-                        <ItemTemplate Context="person">
-                            <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
-                            <span class="list-col-grow"><UserText Text="@person.Name"/></span>
-                            @if (detail.CanEdit)
-                            {
-                                <ActionButton Id="@($"remove-portfolio-member-{person.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
-                                              AriaLabel="@Localizer["RemoveMember", person.Name]" OnClick="() => RemoveMemberAsync(person.Id)"/>
-                            }
-                        </ItemTemplate>
-                    </ItemList>
-                </ChildContent>
-            </PageSection>
+            <MemberSection TMember="PersonSummary" TForm="PortfolioMemberForm" Kind="portfolio" Heading="@Localizer["PortfolioMembers"]" Intro="@Localizer["PortfolioMembersIntro"]"
+                           EmptyText="@Localizer["NoPortfolioMembers"]" SubmitText="@Localizer["AddToPortfolio"]" CanEdit="detail.CanEdit" Read="ReadMembersAsync"
+                           PersonIdOf="PersonIdOf" NameOf="NameOf" NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
         }
 
         <PageSection Id="delete-portfolio-section" Heading="@Localizer["DeletePortfolio"]">
@@ -71,13 +47,7 @@
     /// <summary>Where a portfolio's settings page lives.</summary>
     public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}/settings";
 
-    private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
-
-    private readonly PortfolioMemberForm _member = new();
-    private IReadOnlyList<PersonSummary> _people = [];
-    /// <summary>No one yet, then every active person who is not a Portfolio member.</summary>
-    private IReadOnlyList<long?> Candidates =>
-        [null, .. _people.Where(person => Detail?.Members.All(member => member.Id != person.Id) ?? true).Select(person => (long?)person.Id)];
+    private static readonly IReadOnlyList<ItemVisibility> VISIBILITIES = Enum.GetValues<ItemVisibility>();
 
     /// <summary>The settings page of the portfolio with <paramref name="portfolioId" />.</summary>
     public static string RouteOf(long portfolioId) => $"{PortfolioLink.PathOf(portfolioId)}/settings";
@@ -88,22 +58,21 @@
         new(PortfolioLink.PathOf(detail.Id), detail.Name, IsTyped: true),
     ];
 
-    private async Task ReadPeopleAsync()
-    {
-        _member.PortfolioId = PortfolioId;
-        _member.PersonId = null;
-        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
-    }
-
-    private string PersonText(long? personId) => Localizer.PersonChoice(new PersonAmong(_people, personId), "ChoosePerson");
-
-    private Task VisibilityAsync(ProjectVisibility visibility) =>
+    private Task VisibilityAsync(ItemVisibility visibility) =>
         ActAsync(() => PortfolioService.SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = PortfolioId, Visibility = visibility }, CancellationToken.None));
+
+    private static long PersonIdOf(PersonSummary member) => member.Id;
+
+    private static string NameOf(PersonSummary member) => member.Name;
+
+    private async Task<IReadOnlyList<PersonSummary>> ReadMembersAsync(CancellationToken cancellationToken) =>
+        (await PortfolioService.GetPortfolioAsync(PortfolioId, cancellationToken)).Members;
+
+    private PortfolioMemberForm NewMemberForm() => new() { PortfolioId = PortfolioId };
 
     private Task AddMemberAsync(PortfolioMemberForm form) => PortfolioService.AddMemberAsync(form, CancellationToken.None);
 
-    private Task RemoveMemberAsync(long personId) =>
-        ActAsync(() => PortfolioService.RemoveMemberAsync(new PortfolioMemberForm { PortfolioId = PortfolioId, PersonId = personId }, CancellationToken.None));
+    private Task RemoveMemberAsync(PortfolioMemberForm form) => PortfolioService.RemoveMemberAsync(form, CancellationToken.None);
 
     private async Task DeleteAsync()
     {

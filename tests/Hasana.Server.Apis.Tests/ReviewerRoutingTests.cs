@@ -9,10 +9,10 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -52,7 +52,7 @@ public sealed class ReviewerRoutingTests(PostgresContainer postgres) : IAsyncLif
         await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _omar.Id, Role = TeamRole.Member }, Ct);
         _tariq = await _workspace.AddPersonToAsync("Tariq Aziz", (_engineering, TeamRole.Member));
         _guest = await _workspace.AddPersonToAsync("Gus Farouk", (_engineering, TeamRole.Guest));
-        _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }
 
@@ -80,7 +80,7 @@ public sealed class ReviewerRoutingTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task Requester_request_chain_predecessor_and_required_reviewer_are_allowed_directly()
     {
-        long engProject = await _engLead.CreateProjectAsync("Eng Work", (_engineering, ProjectVisibility.Public));
+        long engProject = await _engLead.CreateProjectAsync("Eng Work", (_engineering, ItemVisibility.Public));
         long requestedTask = await _omar.QuickAddAsync(engProject, "For Art");
         await _omar.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = requestedTask, TeamId = _art }, Ct);
         await _artLead.AssignAsync(requestedTask, _mona.Id);

@@ -8,26 +8,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectHeadlines(HasanaDbContext db, IWorkingCalendarService calendar, TimeProvider clock) : IProjectHeadlines
+internal sealed class ProjectHeadlines(HasanaDbContext db, IWorkingCalendarService calendar, IBacklogHealthReader health, TimeProvider clock) : IProjectHeadlines
 {
     public async Task<IReadOnlyList<HeadlinedProject>> ReadAsync(IQueryable<Project> projects, CancellationToken cancellationToken)
     {
-        DateTimeOffset now = clock.GetUtcNow();
-        int windowDays = await db.ReadBacklogWindowDaysAsync(cancellationToken);
-        DateTimeOffset since = now.DaysBefore(windowDays);
-        HeadlineMoment moment = new(now, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today, windowDays);
-        IQueryable<TaskItem> topLevel = db.Tasks.Where(task => task.ParentId == null);
-        List<Counted> counted = await projects.AsNoTracking().Include(project => project.Team)
-            .Select(project => new Counted(project, new ProjectTally(
-                topLevel.Count(task => db.TaskHomes.Any(home => home.ProjectId == project.Id && home.TaskId == task.Id)),
-                topLevel.Count(task => task.ClosedAt != null && db.TaskHomes.Any(home => home.ProjectId == project.Id && home.TaskId == task.Id)),
-                topLevel.Count(task => task.ClosedAt >= since && db.TaskHomes.Any(home => home.ProjectId == project.Id && home.TaskId == task.Id)),
-                topLevel.Where(task => task.ClosedAt == null && db.TaskHomes.Any(home => home.ProjectId == project.Id && home.TaskId == task.Id)).Min(task => (DateTimeOffset?)task.CreatedAt),
-                db.StatusUpdates.Where(update => update.ProjectId == project.Id).OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
-                    .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefault())))
-            .ToListAsync(cancellationToken);
-        return counted.Select(row => new HeadlinedProject(row.Project, ProjectHeadline.From(row.Project, new ProjectHeadlineReadout(row.Tally, moment)))).ToList();
+        DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
+        List<Project> listed = await projects.AsNoTracking().Include(project => project.Team).ToListAsync(cancellationToken);
+        List<HeadlinedProject> headlined = new(listed.Count);
+        foreach (Project project in listed)
+        {
+            BacklogHealth? backlog = project.Kind == ProjectKind.Backlog ? await health.ReadAsync(project.Id, cancellationToken) : null;
+            ProjectHeadlineReadout readout = new(await CountAsync(project.Id, cancellationToken), today, backlog);
+            headlined.Add(new HeadlinedProject(project, ProjectHeadline.From(project, readout)));
+        }
+
+        return headlined;
     }
 
-    private sealed record Counted(Project Project, ProjectTally Tally);
+    private async Task<ProjectTally> CountAsync(long projectId, CancellationToken cancellationToken)
+    {
+        IQueryable<TaskItem> counted = db.TopLevelTasksOf(projectId).AsNoTracking();
+        StatusUpdateValue? status = await db.StatusUpdates.AsNoTracking().Where(update => update.ProjectId == projectId)
+            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+            .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefaultAsync(cancellationToken);
+        return new ProjectTally(await counted.CountAsync(cancellationToken), await counted.CountAsync(task => task.ClosedAt != null, cancellationToken), status);
+    }
 }

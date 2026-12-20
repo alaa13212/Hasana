@@ -1,6 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Domain.Portfolios;
-using Hasana.Domain.Projects;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Portfolios;
 
@@ -10,7 +10,7 @@ namespace Hasana.Application.Portfolios;
 public sealed record PortfolioDetail(
     long Id,
     string Name,
-    ProjectVisibility Visibility,
+    ItemVisibility Visibility,
     long TeamId,
     string TeamName,
     bool CanEdit,

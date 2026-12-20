@@ -1,7 +1,7 @@
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -51,7 +51,7 @@ internal sealed class ReorganisationCast : IAsyncDisposable
         TestWorkspace.Member huda = hudaRole is { } role
             ? await workspace.AddPersonToAsync("Huda Karim", (art, role))
             : await workspace.AddPersonAsync("Huda Karim");
-        long project = await mona.CreateProjectAsync("Reorganisation", (art, ProjectVisibility.Private));
+        long project = await mona.CreateProjectAsync("Reorganisation", (art, ItemVisibility.Private));
         long task = await mona.QuickAddAsync(project, "Sketch the hero");
         return new ReorganisationCast
         {

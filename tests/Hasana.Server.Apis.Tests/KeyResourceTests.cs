@@ -5,6 +5,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -55,7 +56,7 @@ public sealed class KeyResourceTests(PostgresContainer postgres) : IAsyncLifetim
     {
         long brief = await Files(_mona).UploadAsync(Place(_project), "brief.pdf");
 
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Private }, Ct);
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, await Files(_omar).DownloadStatusAsync(brief));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => Files(_omar).Service.RemoveAsync(brief, Ct));

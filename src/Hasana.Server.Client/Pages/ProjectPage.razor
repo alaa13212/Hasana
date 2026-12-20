@@ -74,7 +74,7 @@ else
                 </div>
             </div>
 
-            @if (detail.Kind == ProjectKind.Delivery)
+            @if (detail.Kind == ProjectKind.Delivery && !IsOverview)
             {
                 <ProjectDateBar @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnChanged="ReloadAsync"/>
             }
@@ -130,7 +130,7 @@ else
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Dates="detail.Dates" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
                 }
                 else
                 {

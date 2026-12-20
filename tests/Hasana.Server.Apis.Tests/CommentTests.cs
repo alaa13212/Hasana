@@ -4,10 +4,10 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Localisation;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -71,7 +71,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_mention_of_an_unreadable_or_missing_item_renders_as_a_private_element_of_its_kind_with_no_words_and_the_same_in_every_language()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         const long missing = TestWorkspace.UNKNOWN_ID;
         string markdown = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{secretTask}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{secret}) [Plan](hasana:portfolio/{missing})";
@@ -93,7 +93,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_mention_of_a_task_or_project_a_reader_may_read_shows_it_while_one_they_may_not_shows_as_private()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         string markdown = $"[x](hasana:task/{secretTask}) [x](hasana:project/{secret}) [x](hasana:task/{_task})";
 
@@ -110,7 +110,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_person_who_reads_a_task_only_through_a_second_project_comments_on_it_and_mentioning_it_links_to_that_project()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long open = await _mona.CreateProjectAsync("Public board", _art);
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = open }, Ct);
@@ -157,7 +157,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Anyone_who_can_read_a_task_comments_and_no_one_else_can_see_or_add_comments_on_a_private_one()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long task = await _mona.QuickAddAsync(secret, "Merge teams");
         long open = await CommentAsync(_omarComments, "Hello from outside the team");
 

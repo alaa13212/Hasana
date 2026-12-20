@@ -594,10 +594,10 @@
   <data name="ProjectKindBacklog" xml:space="preserve">
     <value>Backlog</value>
   </data>
-  <data name="ProjectVisibilityPublic" xml:space="preserve">
+  <data name="ItemVisibilityPublic" xml:space="preserve">
     <value>Public to the workspace</value>
   </data>
-  <data name="ProjectVisibilityPrivate" xml:space="preserve">
+  <data name="ItemVisibilityPrivate" xml:space="preserve">
     <value>Private</value>
   </data>
   <data name="ProjectVisibility" xml:space="preserve">
@@ -612,7 +612,7 @@
   <data name="AddToProject" xml:space="preserve">
     <value>Add to project</value>
   </data>
-  <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
+  <data name="RefusalUnknownVisibility" xml:space="preserve">
     <value>Choose public to the workspace or private.</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
@@ -5859,7 +5859,7 @@
   <data name="RefusalPortfolioChangeNotAllowed" xml:space="preserve">
     <value>Only people who work on the owning team's projects can change this portfolio.</value>
   </data>
-  <data name="RefusalPortfolioDeletionNotAllowed" xml:space="preserve">
+  <data name="RefusalPortfolioDeleteNotAllowed" xml:space="preserve">
     <value>Only the owning team's leads, the leads of a team above it and workspace admins can delete this portfolio.</value>
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">

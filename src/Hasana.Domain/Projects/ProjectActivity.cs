@@ -3,6 +3,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Domain.Projects;
 
@@ -27,10 +28,10 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     public ProjectActivityKind Kind { get; set; }
 
     /// <summary>The Visibility before, for a <see cref="ProjectActivityKind.VisibilityChanged" /> entry; stored as its number, so renaming a Visibility breaks no entry.</summary>
-    public ProjectVisibility? FromVisibility { get; set; }
+    public ItemVisibility? FromVisibility { get; set; }
 
     /// <summary>The Visibility after, for a <see cref="ProjectActivityKind.VisibilityChanged" /> entry.</summary>
-    public ProjectVisibility? ToVisibility { get; set; }
+    public ItemVisibility? ToVisibility { get; set; }
 
     /// <summary>The Status cadence before, for a <see cref="ProjectActivityKind.StatusCadenceChanged" /> entry.</summary>
     public StatusCadence? FromCadence { get; set; }

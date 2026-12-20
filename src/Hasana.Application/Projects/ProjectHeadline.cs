@@ -3,8 +3,8 @@ using Hasana.Domain.Projects;
 namespace Hasana.Application.Projects;
 
 /// <summary>
-///     What a project reports at a glance in its portfolio row and Overview header: a Delivery project its progress, latest Status update and Target finish;
-///     a Backlog its open tasks, those completed in the last <c>WindowDays</c> days and its oldest open task's age. Counts skip subtasks, not unreadable tasks.
+///     What a project reports at a glance in its portfolio row and as its Overview header: a Delivery project its progress, latest Status update and Target finish,
+///     counting top-level tasks; a Backlog its <c>Backlog</c> health.
 /// </summary>
 public sealed record ProjectHeadline(
     ProjectKind Kind,
@@ -14,23 +14,13 @@ public sealed record ProjectHeadline(
     StatusUpdateValue? Status,
     DateOnly? TargetFinish,
     bool IsLate,
-    int CompletedInWindowCount,
-    int WindowDays,
-    int? OldestOpenAgeDays)
+    BacklogHealth? Backlog)
 {
-    /// <summary>How many of the tasks are open.</summary>
-    public int OpenTaskCount => TaskCount - CompletedTaskCount;
-
     /// <summary>The headline of <paramref name="project" /> as <paramref name="readout" /> counts it.</summary>
-    public static ProjectHeadline From(Project project, ProjectHeadlineReadout readout)
-    {
-        ProjectTally tally = readout.Tally;
-        HeadlineMoment moment = readout.Moment;
-        int? oldestAgeDays = tally.OldestOpenCreatedAt is { } created ? Math.Max(0, (moment.Now - created).Days) : null;
-        return new ProjectHeadline(project.Kind, project.IsCompleted, tally.TaskCount, tally.CompletedTaskCount, tally.Status, project.TargetFinish,
-            project.IsLateOn(moment.Today), tally.CompletedInWindowCount, moment.WindowDays, oldestAgeDays);
-    }
+    public static ProjectHeadline From(Project project, ProjectHeadlineReadout readout) =>
+        new(project.Kind, project.IsCompleted, readout.Tally.TaskCount, readout.Tally.CompletedTaskCount, readout.Tally.Status, project.TargetFinish,
+            project.IsLateOn(readout.Today), readout.Backlog);
 }
 
-/// <summary>What a project's headline is counted from: its tally of tasks and the moment it is counted at.</summary>
-public readonly record struct ProjectHeadlineReadout(ProjectTally Tally, HeadlineMoment Moment);
+/// <summary>What a project's headline is counted from: its tally of tasks, the workspace's today and, for a Backlog, its Backlog health.</summary>
+public readonly record struct ProjectHeadlineReadout(ProjectTally Tally, DateOnly Today, BacklogHealth? Backlog);

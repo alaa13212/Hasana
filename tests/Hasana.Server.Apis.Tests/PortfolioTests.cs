@@ -8,6 +8,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -41,7 +42,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         _huda = await _workspace.AddPersonToAsync("Huda Karim", (air, TeamRole.Member));
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
         _release = await _mona.CreateProjectAsync("Spring release", _art);
-        _secret = await _huda.CreateProjectAsync("Zeppelin", (air, ProjectVisibility.Private));
+        _secret = await _huda.CreateProjectAsync("Zeppelin", (air, ItemVisibility.Private));
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -56,7 +57,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.PortfolioCreationNotAllowed, () => Portfolios(_omar).CreatePortfolioAsync(NewPortfolio("Mine"), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingPortfolioName, () => Portfolios(_lina).CreatePortfolioAsync(NewPortfolio(" "), Ct));
         PortfolioDetail detail = await Portfolios(_omar).GetPortfolioAsync(byLeadAbove, Ct);
-        Assert.Equal(("Programmes", ProjectVisibility.Public, _art, "Art"), (detail.Name, detail.Visibility, detail.TeamId, detail.TeamName));
+        Assert.Equal(("Programmes", ItemVisibility.Public, _art, "Art"), (detail.Name, detail.Visibility, detail.TeamId, detail.TeamName));
         Assert.Equal(["Launches", "Programmes"], (await Portfolios(_omar).GetPortfoliosAsync(Ct)).Where(item => item.Id == byLead || item.Id == byLeadAbove).Select(item => item.Name));
     }
 
@@ -64,7 +65,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Whoever_works_on_the_owning_teams_projects_lists_a_project_they_may_read_and_listing_grants_and_changes_nothing()
     {
         long portfolio = await CreatePrivateAsync("Launches", _omar.Id);
-        long privateArt = await _mona.CreateProjectAsync("Hidden art", (_art, ProjectVisibility.Private));
+        long privateArt = await _mona.CreateProjectAsync("Hidden art", (_art, ItemVisibility.Private));
 
         await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, _release, privateArt), Ct);
         await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, _release), Ct);
@@ -104,7 +105,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_Private_portfolio_is_read_by_admins_the_owning_teams_project_workers_and_its_members_who_may_not_change_it()
     {
         long portfolio = await CreateAsync("Launches");
-        await Portfolios(_mona).SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = portfolio, Visibility = ProjectVisibility.Private }, Ct);
+        await Portfolios(_mona).SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = portfolio, Visibility = ItemVisibility.Private }, Ct);
         await Portfolios(_mona).AddMemberAsync(new PortfolioMemberForm { PortfolioId = portfolio, PersonId = _omar.Id }, Ct);
 
         foreach (TestWorkspace.Member reader in new[] { _workspace.Admin, _sara, _lina, _mona, _omar })
@@ -170,7 +171,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _release, Title = "Week", Value = StatusUpdateValue.AtRisk }, Ct);
         DateOnly finish = DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime);
         await Projects(_mona).SetDatesAsync(new ProjectDatesForm { ProjectId = _release, TargetFinish = new DateUpdate(finish) }, Ct);
-        await _mona.QuickAddAsync(backlog, "Oldest");
+        long oldest = await _mona.QuickAddAsync(backlog, "Oldest");
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = await _mona.QuickAddAsync(backlog, "Swept"), Status = WorkStatus.Done }, Ct);
         await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, _release, backlog), Ct);
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(3));
@@ -181,7 +182,8 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((ProjectKind.Delivery, 2, 1, (StatusUpdateValue?)StatusUpdateValue.AtRisk, (DateOnly?)finish, true),
             (delivery.Kind, delivery.TaskCount, delivery.CompletedTaskCount, delivery.Status, delivery.TargetFinish, delivery.IsLate));
         ProjectHeadline chores = detail.Projects[1].Headline;
-        Assert.Equal((ProjectKind.Backlog, 1, 1, 14, (int?)3), (chores.Kind, chores.OpenTaskCount, chores.CompletedInWindowCount, chores.WindowDays, chores.OldestOpenAgeDays));
+        Assert.Equal((ProjectKind.Backlog, new BacklogHealth(1, new OldestOpenTask(3, oldest, "Oldest"), 1, 14)), (chores.Kind, chores.Backlog));
+        Assert.Equal(await HealthOfAsync(_omar, backlog), chores.Backlog);
     }
 
     [Fact]
@@ -239,6 +241,61 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_listed_project_made_Public_reaches_a_reader_watching_the_portfolio_who_then_sees_its_row()
+    {
+        long portfolio = await CreateAsync("Launches");
+        long hiddenArt = await _mona.CreateProjectAsync("Hidden art", (_art, ItemVisibility.Private));
+        await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, hiddenArt), Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Portfolio, portfolio), signal.SignalAsync);
+
+        await Projects(_mona).SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = hiddenArt, Visibility = ItemVisibility.Public }, Ct);
+
+        await signal.WaitAsync();
+        Assert.Equal([hiddenArt], (await Portfolios(_omar).GetPortfolioAsync(portfolio, Ct)).Projects.Select(row => row.ProjectId));
+    }
+
+    [Fact]
+    public async Task Being_added_as_a_Project_member_of_a_listed_project_reaches_the_portfolio_the_new_member_watches()
+    {
+        long portfolio = await CreateAsync("Launches");
+        long hiddenArt = await _mona.CreateProjectAsync("Hidden art", (_art, ItemVisibility.Private));
+        await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, hiddenArt), Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Portfolio, portfolio), signal.SignalAsync);
+
+        await Projects(_mona).AddMemberAsync(new ProjectMemberForm { ProjectId = hiddenArt, PersonId = _omar.Id }, Ct);
+
+        await signal.WaitAsync();
+        Assert.Equal([hiddenArt], (await Portfolios(_omar).GetPortfolioAsync(portfolio, Ct)).Projects.Select(row => row.ProjectId));
+    }
+
+    [Theory]
+    [InlineData("rename")]
+    [InlineData("visibility")]
+    [InlineData("member")]
+    [InlineData("delete")]
+    public async Task A_change_to_a_portfolio_reaches_the_Overview_of_a_project_it_lists(string change)
+    {
+        long portfolio = await CreatePrivateAsync("Launches");
+        await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, _release), Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _release), signal.SignalAsync);
+
+        await (change switch
+        {
+            "rename" => Portfolios(_mona).RenameAsync(new PortfolioNameForm { PortfolioId = portfolio, Name = "Spring launches" }, Ct),
+            "visibility" => Portfolios(_mona).SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = portfolio, Visibility = ItemVisibility.Public }, Ct),
+            "member" => Portfolios(_mona).AddMemberAsync(new PortfolioMemberForm { PortfolioId = portfolio, PersonId = _omar.Id }, Ct),
+            _ => Portfolios(_lina).DeletePortfolioAsync(portfolio, Ct),
+        });
+
+        await signal.WaitAsync();
+        long[] shown = change == "delete" ? [] : [portfolio];
+        Assert.Equal(shown, (await Overviews(_mona).GetOverviewAsync(_release, Ct)).Portfolios.Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task The_owning_teams_lead_a_lead_above_or_an_admin_deletes_a_portfolio_leaving_its_projects_and_a_member_is_refused()
     {
         long first = await CreateAsync("Launches");
@@ -246,7 +303,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         long third = await CreateAsync("Archive");
         await Portfolios(_mona).ChangeItemsAsync(Adding(first, _release), Ct);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.PortfolioDeletionNotAllowed, () => Portfolios(_mona).DeletePortfolioAsync(first, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.PortfolioDeleteNotAllowed, () => Portfolios(_mona).DeletePortfolioAsync(first, Ct));
         await Portfolios(_lina).DeletePortfolioAsync(first, Ct);
         await Portfolios(_sara).DeletePortfolioAsync(second, Ct);
         await Portfolios(_workspace.Admin).DeletePortfolioAsync(third, Ct);
@@ -261,11 +318,15 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
     private Task<long> CreateAsync(string name) => Portfolios(_lina).CreatePortfolioAsync(NewPortfolio(name), Ct);
 
     private Task<long> CreatePrivateAsync(string name, params long[] memberIds) =>
-        Portfolios(_lina).CreatePortfolioAsync(new NewPortfolioForm { Name = name, TeamId = _art, Visibility = ProjectVisibility.Private, MemberIds = memberIds }, Ct);
+        Portfolios(_lina).CreatePortfolioAsync(new NewPortfolioForm { Name = name, TeamId = _art, Visibility = ItemVisibility.Private, MemberIds = memberIds }, Ct);
 
     private static PortfolioItemsForm Adding(long portfolioId, params long[] projectIds) => new() { PortfolioId = portfolioId, AddedProjectIds = projectIds };
 
     private IPortfolioService Portfolios(TestWorkspace.Member member) => _workspace.Server.Api<IPortfolioService>(member.Browser);
+
+    private IProjectOverviewService Overviews(TestWorkspace.Member member) => _workspace.Server.Api<IProjectOverviewService>(member.Browser);
+
+    private async Task<BacklogHealth?> HealthOfAsync(TestWorkspace.Member member, long projectId) => (await Overviews(member).GetOverviewAsync(projectId, Ct)).Headline?.Backlog;
 
     private IProjectService Projects(TestWorkspace.Member member) => _workspace.Server.Api<IProjectService>(member.Browser);
 }

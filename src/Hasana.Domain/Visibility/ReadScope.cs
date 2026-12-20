@@ -37,9 +37,9 @@ public sealed class ReadScope
         CanWorkOnProjects = reach.WorkedTeamIds.Count > 0;
         bool isAdmin = reach.IsWorkspaceAdmin;
         IReadOnlyCollection<long> workedTeamIds = reach.WorkedTeamIds;
-        Projects = new ReaderConditions<Project>(_ => isAdmin, project => project.Visibility == ProjectVisibility.Public,
+        Projects = new ReaderConditions<Project>(_ => isAdmin, project => project.Visibility == ItemVisibility.Public,
             project => workedTeamIds.Contains(project.TeamId), project => project.Members.Any(member => member.PersonId == personId)).MayRead;
-        Portfolios = new ReaderConditions<Portfolio>(_ => isAdmin, portfolio => portfolio.Visibility == ProjectVisibility.Public,
+        Portfolios = new ReaderConditions<Portfolio>(_ => isAdmin, portfolio => portfolio.Visibility == ItemVisibility.Public,
             portfolio => workedTeamIds.Contains(portfolio.TeamId), portfolio => portfolio.Members.Any(member => member.PersonId == personId)).MayRead;
         TasksThroughProjects = ThroughProjects(Projects);
         IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;

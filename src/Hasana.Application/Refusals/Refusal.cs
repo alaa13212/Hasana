@@ -150,8 +150,8 @@ public enum Refusal
     /// <summary>The project kind is not Delivery or Backlog.</summary>
     UnknownProjectKind,
 
-    /// <summary>The project visibility is not Public or Private.</summary>
-    UnknownProjectVisibility,
+    /// <summary>The visibility of a project or portfolio is not Public or Private.</summary>
+    UnknownVisibility,
 
     /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
     UnknownStatusCadence,
@@ -1008,5 +1008,5 @@ public enum Refusal
     PortfolioChangeNotAllowed,
 
     /// <summary>Only the owning team's lead, the lead of a team above it, or a workspace admin deletes a portfolio.</summary>
-    PortfolioDeletionNotAllowed,
+    PortfolioDeleteNotAllowed,
 }

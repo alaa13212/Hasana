@@ -1,10 +1,38 @@
 @using Hasana.Application.Projects
-@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@Id" class="@($"project-headline flex flex-wrap items-center gap-x-4 gap-y-1 text-sm {Class}")" data-kind="@Headline.Kind">
-    @if (Headline.Kind == ProjectKind.Delivery)
+    @if (Headline.Backlog is { } backlog)
+    {
+        <span class="headline-open whitespace-nowrap">
+            <span class="text-muted">@Localizer["BacklogHealthOpenTasks"]</span>
+            <span class="headline-value font-medium">@backlog.OpenTaskCount</span>
+        </span>
+        <span class="headline-oldest flex min-w-0 flex-wrap items-center gap-x-1">
+            <span class="text-muted">@Localizer["BacklogHealthOldestOpen"]</span>
+            @if (backlog.Oldest is not { } oldest)
+            {
+                <span class="headline-value font-medium">@Localizer["BacklogHealthNoOpenTasks"]</span>
+            }
+            else if (oldest is { TaskId: { } taskId, Name: { } name })
+            {
+                <a class="headline-value link link-hover flex min-w-0 items-center gap-1" href="@ProjectLink.OverviewTaskPathOf(ProjectId, taskId)">
+                    <span class="font-medium whitespace-nowrap">@Age(oldest.AgeDays)</span>
+                    <span class="truncate"><UserText Text="@name"/></span>
+                </a>
+            }
+            else
+            {
+                <span class="headline-value font-medium">@Age(oldest.AgeDays)</span>
+            }
+        </span>
+        <span class="headline-throughput whitespace-nowrap">
+            <span class="text-muted">@Localizer["BacklogHealthCompleted"]</span>
+            <span class="headline-value font-medium">@Localizer["BacklogHealthCompletedCount".PluralKey(backlog.WindowDays), backlog.CompletedTaskCount, backlog.WindowDays]</span>
+        </span>
+    }
+    else
     {
         <span class="headline-progress flex items-center gap-2">
             <progress class="progress progress-primary w-20" value="@Headline.CompletedTaskCount" max="@Math.Max(1, Headline.TaskCount)"></progress>
@@ -18,39 +46,21 @@
         {
             <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
         }
-        @if (Headline.TargetFinish is { } finish)
+        @if (Dates is not null)
+        {
+            @Dates
+        }
+        else if (Headline.TargetFinish is { } finish)
         {
             <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")">
                 <span class="@(Headline.IsLate ? null : "text-muted")">@Localizer["TargetFinish"]</span>
                 <span class="font-medium">@finish.ToShortDate()</span>
                 @if (Headline.IsLate)
                 {
-                    <LateBadge Class="headline-late"Text="@Localizer["ProjectLate"]"/>
+                    <LateBadge Class="headline-late" Text="@Localizer["ProjectLate"]"/>
                 }
             </span>
         }
-    }
-    else
-    {
-        <span class="headline-open whitespace-nowrap">
-            <span class="text-muted">@Localizer["BacklogHealthOpenTasks"]</span>
-            <span class="font-medium">@Headline.OpenTaskCount</span>
-        </span>
-        <span class="headline-throughput whitespace-nowrap">
-            <span class="text-muted">@Localizer["BacklogHealthCompleted"]</span>
-            <span class="font-medium">@Localizer["BacklogHealthCompletedCount".PluralKey(Headline.WindowDays), Headline.CompletedInWindowCount, Headline.WindowDays]</span>
-        </span>
-        <span class="headline-oldest whitespace-nowrap">
-            @if (Headline.OldestOpenAgeDays is { } days)
-            {
-                <span class="text-muted">@Localizer["BacklogHealthOldestOpen"]</span>
-                <span class="font-medium">@Localizer["BacklogHealthAge".PluralKey(days), days]</span>
-            }
-            else
-            {
-                <span class="text-muted">@Localizer["BacklogHealthNoOpenTasks"]</span>
-            }
-        </span>
     }
 </div>
 
@@ -59,11 +69,21 @@
     [Parameter]
     public string? Id { get; set; }
 
-    /// <summary>What the project reports at a glance: a Delivery project its progress, Status and Target finish; a Backlog its open tasks, throughput and oldest task's age.</summary>
+    /// <summary>The id of the project, on whose Overview a Backlog's oldest task opens.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>What the project reports at a glance: a Delivery project its progress, Status and Target finish; a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]
     public ProjectHeadline Headline { get; set; } = null!;
+
+    /// <summary>What a Delivery project shows of its dates in place of the Target finish alone, such as the dates it lets the reader change; null for the Target finish.</summary>
+    [Parameter]
+    public RenderFragment? Dates { get; set; }
 
     /// <summary>Classes added to the line.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    private string Age(int days) => Localizer["BacklogHealthAge".PluralKey(days), days];
 }

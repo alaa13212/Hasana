@@ -6,9 +6,9 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -284,7 +284,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Whoever_handed_off_the_task_of_a_Private_project_follows_and_reads_it_until_they_stop()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long task = await _mona.QuickAddAsync(secret, "Ink the hero");
         await _mona.AssignTeamAsync(task, _engineering);
         await _lina.AssignAsync(task, _omar.Id);

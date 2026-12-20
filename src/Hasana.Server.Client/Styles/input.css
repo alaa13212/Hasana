@@ -1172,7 +1172,7 @@
         border-radius: var(--radius-field);
     }
 
-    .row-linked :is(.btn, .dropdown, .drag-handle, .expand-button) {
+    .row-linked :is(.btn, .dropdown, .drag-handle, .expand-button, .project-headline a) {
         position: relative;
         z-index: 1;
     }

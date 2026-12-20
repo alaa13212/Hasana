@@ -2,9 +2,9 @@ using Hasana.Application.Comments;
 using Hasana.Application.Intake;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Application.Activity;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -103,7 +103,7 @@ public sealed class MentionRelateTests(PostgresContainer postgres) : IAsyncLifet
     {
         long child = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _hero, Name = "Pick colours" }, Ct);
         long grandchild = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = child, Name = "Check contrast" }, Ct);
-        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ProjectVisibility.Private));
+        long secretProject = await _cast.Lina.CreateProjectAsync("Reorganisation", (_cast.EngineeringId, ItemVisibility.Private));
         long secret = await _cast.Lina.QuickAddAsync(secretProject, "Merge teams");
 
         await _cast.Mona.DescribeAsync(child, $"{Mention(child)} {Mention(_hero)} {Mention(grandchild)} {Mention(secret)} {Mention(0)}");
