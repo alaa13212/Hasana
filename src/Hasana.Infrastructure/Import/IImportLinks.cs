@@ -1,3 +1,6 @@
+using Hasana.Application.Import;
+using Hasana.Domain.Visibility;
+
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>Turns the links to Asana tasks in what a load brought in into Mentions, relating the tasks they name.</summary>
@@ -8,4 +11,10 @@ internal interface IImportLinks
     ///     task, and relates the two tasks when they may be related, recording nothing in their activity; throws <see cref="ImportEndedException" /> once the load is no longer running.
     /// </summary>
     Task LinkAsync(long loadId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The links to Asana tasks that Hasana holds still written in the descriptions and comments of the tasks the load with the id <paramref name="loadId" /> added, which its
+    ///     link step could not make, those between tasks <paramref name="scope" /> may read shown up to <see cref="UnmadeImportLinks.MAX_SHOWN" />, in the order of the tasks.
+    /// </summary>
+    Task<UnmadeImportLinks> UnmadeAsync(long loadId, ReadScope scope, CancellationToken cancellationToken);
 }

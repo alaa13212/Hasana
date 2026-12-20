@@ -176,4 +176,7 @@ public enum NoticeKind
 
     /// <summary>A finish to start blocking task of a task assigned to the recipient was completed.</summary>
     BlockingTaskCompleted,
+
+    /// <summary>An import from the Raw crawl into Hasana failed in its link step and kept what it had added.</summary>
+    ImportLinksFailed,
 }

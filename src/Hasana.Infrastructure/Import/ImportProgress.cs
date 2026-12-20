@@ -54,4 +54,25 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
 
         await db.SaveChangesAsync(cancellationToken);
     });
+
+    public async Task<bool> FailLinkingAsync(long loadId, CancellationToken cancellationToken)
+    {
+        bool hasEnded = false;
+        await db.ChangeHoldingImportAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            ImportLoad load = await db.ImportLoads.Running().SingleOrDefaultAsync(row => row.Id == loadId, cancellationToken) ?? throw new ImportEndedException();
+            load.LinkFailures++;
+            hasEnded = load.LinkFailures >= IImportProgress.LINK_TRIES;
+            if (hasEnded)
+            {
+                load.FailKeeping(clock.GetUtcNow());
+                load.Slice++;
+                await notices.ProduceImportEndedAsync(new ImportEnding(NoticeKind.ImportLinksFailed, load.StartedById), cancellationToken);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+        });
+        return hasEnded;
+    }
 }

@@ -6,7 +6,8 @@ namespace Hasana.Infrastructure.Import;
 
 /// <summary>
 ///     Brings the next crawled project of a load into Hasana and queues the slice after it, ending the load failed when one cannot be brought in; once none is left, runs the link step,
-///     which turns the links to Asana tasks the load brought in into Mentions, and ends the load. A failed link step keeps what the load brought in and is run again with the job.
+///     which turns the links to Asana tasks the load brought in into Mentions, and ends the load. A failed link step keeps what the load brought in and is run again with the job, until
+///     it has failed every try and the load ends failed, still keeping it.
 /// </summary>
 internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoader loader, IImportLinks links, ILogger<ImportSliceHandler> logger) : IJobHandler<ImportSlice>
 {
@@ -36,7 +37,7 @@ internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoade
         }
     }
 
-    /// <summary>Runs the link step and ends the load finished; throws, keeping the load running, when the step fails, so the job runs it again.</summary>
+    /// <summary>Runs the link step and ends the load finished; when the step fails, throws, keeping the load running, so the job runs it again, or after its last try ends the load failed.</summary>
     private async Task LinkAsync(ImportStep step, CancellationToken cancellationToken)
     {
         try
@@ -49,9 +50,30 @@ internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoade
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning(exception, "Asana import: the link step, which writes the links to Asana tasks as Mentions, failed; the load keeps what it added and the step runs again. Load={LoadId}",
-                step.LoadId);
-            throw;
+            if (await ShouldLinkAgainAsync(step, exception, cancellationToken))
+                throw;
         }
+    }
+
+    /// <summary>Counts the failure of the link step of <paramref name="step" />; whether the job is to run it again, false once the load has ended.</summary>
+    private async Task<bool> ShouldLinkAgainAsync(ImportStep step, Exception exception, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await progress.FailLinkingAsync(step.LoadId, cancellationToken))
+            {
+                logger.LogError(exception, "Asana import: the link step, which writes the links to Asana tasks as Mentions, failed its last try; the load failed and keeps what it added. Load={LoadId}",
+                    step.LoadId);
+                return false;
+            }
+        }
+        catch (ImportEndedException)
+        {
+            return false;
+        }
+
+        logger.LogWarning(exception, "Asana import: the link step, which writes the links to Asana tasks as Mentions, failed; the load keeps what it added and the step runs again. Load={LoadId}",
+            step.LoadId);
+        return true;
     }
 }

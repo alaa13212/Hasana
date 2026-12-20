@@ -4332,6 +4332,18 @@
   <data name="AsanaImportAdded" xml:space="preserve">
     <value>المضاف: {0}، و{1}، و{2}، و{3}</value>
   </data>
+  <data name="AsanaImportLinksFailed" xml:space="preserve">
+    <value>بقيت المهام، لكن تعذّرت كتابة الروابط بينها إشاراتٍ، فما زالت هذه المهام تحمل روابط Asana:</value>
+  </data>
+  <data name="AsanaImportUnmadeLinks" xml:space="preserve">
+    <value>روابط لم تُنشأ</value>
+  </data>
+  <data name="AsanaImportLinksTo" xml:space="preserve">
+    <value>تشير إلى</value>
+  </data>
+  <data name="AsanaImportUnmadeMore" xml:space="preserve">
+    <value>لم تُنشأ روابط أخرى أيضًا. لا تعرض هذه القائمة أكثر من {0}، ولا تعرض إلا الروابط بين مهام يمكنك فتحها.</value>
+  </data>
   <data name="AsanaImportAddedProjectsZero" xml:space="preserve">
     <value>لا مشاريع</value>
   </data>
