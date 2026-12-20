@@ -2,7 +2,12 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="@($"decision-tag badge badge-sm whitespace-nowrap {(Outcome == DecisionOutcome.Declined ? "badge-error badge-soft" : "badge-success badge-soft")}")">
-    @Localizer[Outcome == DecisionOutcome.Declined ? "DecisionTagDeclined" : "DecisionTagPicked"]
+    @Localizer[Outcome switch
+    {
+        DecisionOutcome.Declined => "DecisionTagDeclined",
+        DecisionOutcome.Answered => "DecisionTagDecided",
+        _ => "DecisionTagPicked"
+    }]
 </span>
 
 @code {

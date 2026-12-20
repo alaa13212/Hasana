@@ -5241,6 +5241,9 @@
   <data name="DecisionTagPicked" xml:space="preserve">
     <value>Picked</value>
   </data>
+  <data name="DecisionTagDecided" xml:space="preserve">
+    <value>Decided</value>
+  </data>
   <data name="DecisionTagDeclined" xml:space="preserve">
     <value>Declined</value>
   </data>
