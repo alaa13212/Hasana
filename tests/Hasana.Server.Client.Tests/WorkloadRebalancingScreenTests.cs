@@ -1,11 +1,13 @@
 using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Application.Workload;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Dates;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
@@ -27,6 +29,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     private static readonly PersonSummary LINA = new(3, "Lina Al-Harbi", "lina@alnoor.example");
     private static readonly PersonSummary MONA = new(4, "Mona Al-Saud", "mona@alnoor.example");
     private static readonly PersonSummary SARA = new(5, "Sara Al-Noor", "sara@alnoor.example");
+    private static readonly PersonSummary HALA = new(6, "Hala Al-Qahtani", "hala@alnoor.example");
 
     private static readonly WorkloadTask[] TASKS =
     [
@@ -43,12 +46,15 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
+        Server.Answer<ITaskDateService>(service => service.CloseDateChangeAsync(default, default));
         Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload());
         Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), false));
         Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), new WorkloadMoveChoices(null,
         [
-            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), false, Refusal.AssignmentNotAllowed),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), false),
             new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), false),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, HALA.Id), false, Refusal.AssignmentNotAllowed),
             new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), true),
         ]));
     }
@@ -112,10 +118,10 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Week of 6 Dec 2026", "Week earlier", "Week later", "Reassign", "Goes to the Intake of Characters as Suggested assignee", "Other work moves only from its own task.", "Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.")]
-    [InlineData("ar", "أسبوع 6\u200F\u200F/12\u200F\u200F/2026", "تقديم أسبوع", "تأخير أسبوع", "إعادة الإسناد", "تذهب إلى طلبات فريق Characters مُسنَدًا إليه مقترحًا", "يُنقل العمل الآخر من مهمته فقط.", "عندما يقتصر الإسناد على القيادة، لا يسند مهام الفريق إلا قائده أو موزّعوه، أو قائد فريق أعلى منه أو موزّعوه. وفيما عدا ذلك يسندها أعضاؤه، أما الضيوف ومن هم خارجه فلا يسندون إلا إذا كانوا قادة أو موزّعين في فريق أعلى منه.")]
-    public void Clicking_a_week_opens_a_pane_of_its_tasks_with_Reassign_greying_those_the_person_may_not_assign(
-        string code, string week, string earlier, string later, string reassign, string throughIntake, string otherNote, string notAllowed)
+    [InlineData("en", "Week of 6 Dec 2026", "Week earlier", "Week later", "Reassign", "You can't assign them directly. Drag the task onto their row to hand it off to the Intake of Characters.", "Other work moves only from its own task.", "Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.")]
+    [InlineData("ar", "أسبوع 6\u200F\u200F/12\u200F\u200F/2026", "تقديم أسبوع", "تأخير أسبوع", "إعادة الإسناد", "لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق Characters.", "يُنقل العمل الآخر من مهمته فقط.", "عندما يقتصر الإسناد على القيادة، لا يسند مهام الفريق إلا قائده أو موزّعوه، أو قائد فريق أعلى منه أو موزّعوه. وفيما عدا ذلك يسندها أعضاؤه، أما الضيوف ومن هم خارجه فلا يسندون إلا إذا كانوا قادة أو موزّعين في فريق أعلى منه.")]
+    public void Clicking_a_week_opens_a_pane_of_its_tasks_with_Reassign_greying_all_but_those_the_person_assigns_directly(
+        string code, string week, string earlier, string later, string reassign, string byDragging, string otherNote, string notAllowed)
     {
         UseLanguage(code);
         IRenderedComponent<WorkloadPage> page = RenderPage();
@@ -130,28 +136,62 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.Contains(otherNote, page.Find("#workload-week-task-12").TextContent);
         Assert.Empty(page.FindAll("#workload-week-task-12 .btn"));
         Assert.Empty(page.FindAll("#reassign-11-1-4"));
-        Assert.True(page.Find("#reassign-11-1-3").HasAttribute("disabled"));
-        Assert.Contains(notAllowed, page.Find("#reassign-11-1-3").TextContent);
-        Assert.Contains(throughIntake, page.Find("#reassign-11-2-5").TextContent);
+        Assert.False(page.Find("#reassign-11-1-3").HasAttribute("disabled"));
+        Assert.True(page.Find("#reassign-11-1-6").HasAttribute("disabled"));
+        Assert.Contains(notAllowed, page.Find("#reassign-11-1-6").TextContent);
+        Assert.True(page.Find("#reassign-11-2-5").HasAttribute("disabled"));
+        Assert.Contains(byDragging, page.Find("#reassign-11-2-5").TextContent);
         Assert.Equal("1 / 6", page.Find("#reassign-11-2-5 .workload-seat-load").TextContent);
         AssertFitsAPhone(page);
     }
 
     [Fact]
-    public void The_pane_moves_a_task_a_week_and_reassigns_it_saying_when_it_went_to_an_Intake()
+    public void The_pane_moves_a_task_a_week_and_reassigns_it_to_someone_the_person_assigns_directly()
     {
         UseLanguage("en");
-        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(new DateChangeResult(), true));
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
         page.WaitForElement("#week-later-11");
 
         page.Find("#week-later-11").Click();
         page.Find("#reassign-11").Click();
-        page.Find("#reassign-11-2-5").Click();
+        page.Find("#reassign-11-1-3").Click();
 
-        Assert.Equal([(7, null), (0, new WorkloadSeat(CHARACTERS, SARA.Id))], SentMoves().Select(form => (form.Days, form.Seat)));
-        Assert.Equal("Rig now waits in the Intake of Characters, with Sara Al-Noor as Suggested assignee.", page.Find("#workload-suggested").TextContent.Trim());
+        Assert.Equal([(7, null), (0, new WorkloadSeat(ART, LINA.Id))], SentMoves().Select(form => (form.Days, form.Seat)));
+    }
+
+    [Theory]
+    [InlineData("en", "Undo puts back only the dates; the task stays with Sara Al-Noor.")]
+    [InlineData("ar", "التراجع يعيد التواريخ فقط؛ وتبقى المهمة مع Sara Al-Noor.")]
+    public void Undo_after_a_drop_that_also_reassigned_says_the_task_stays_with_its_new_assignee(string code, string kept)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DateUndoMessage> message = Render<DateUndoMessage>();
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, 1));
+
+        message.WaitForAssertion(() => Assert.Equal(kept, message.Find("#date-undo-kept").TextContent.Trim()));
+    }
+
+    [Theory]
+    [InlineData("en", "Rig now waits in the Intake of Characters, with Sara Al-Noor as Suggested assignee.",
+        "Undo puts back only the dates; the task stays in the Intake of Characters, with Sara Al-Noor as Suggested assignee.")]
+    [InlineData("ar", "تنتظر Rig الآن في طلبات فريق Characters، وSara Al-Noor المُسنَد إليه المقترح.",
+        "التراجع يعيد التواريخ فقط؛ وتبقى المهمة في طلبات فريق Characters، وSara Al-Noor مُسنَدًا إليه مقترحًا.")]
+    public void Dropping_on_a_member_the_person_may_not_assign_hands_the_task_off_to_their_Intake_and_Undo_leaves_it_there(string code, string sent, string kept)
+    {
+        UseLanguage(code);
+        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), true));
+        IRenderedComponent<DateUndoMessage> message = Render<DateUndoMessage>();
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, 1));
+
+        page.WaitForAssertion(() => Assert.Equal(sent, page.Find("#workload-suggested").TextContent.Trim()));
+        message.WaitForAssertion(() => Assert.Equal(kept, message.Find("#date-undo-kept").TextContent.Trim()));
     }
 
     [Fact]
@@ -205,7 +245,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         return new TeamWorkload(ART, "Art", WeeklyCapacityMeasure.TASK_COUNT, weeks.Select(week => week.Start).ToList(), WEEK,
             [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday],
             [
-                new WorkloadGroup(ART, "Art", [new WorkloadMember(LINA, 6, idle, []), new WorkloadMember(MONA, 6, weeks, TASKS)]),
+                new WorkloadGroup(ART, "Art", [new WorkloadMember(LINA, 6, idle, []), new WorkloadMember(MONA, 6, weeks, TASKS), new WorkloadMember(HALA, 6, idle, [])]),
                 new WorkloadGroup(CHARACTERS, "Characters", [new WorkloadMember(SARA, 6, idle, [])]),
             ]);
     }

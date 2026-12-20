@@ -54,15 +54,17 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Dropping_on_another_members_row_on_another_day_reassigns_and_moves_the_dates_as_one_change()
+    public async Task Dropping_on_another_members_row_on_another_day_reassigns_and_moves_the_dates_as_one_change_and_Undo_puts_back_only_the_dates()
     {
         long task = await TaskOfAsync(_mona, new Work("Rig", _week.AddDays(2)));
 
         WorkloadMoveResult moved = await Moves(_lead).MoveAsync(new WorkloadMoveForm { TeamId = _art, TaskId = task, Days = 7, Seat = new WorkloadSeat(_characters, _sara.Id) }, Ct);
         TaskDetail after = await _lead.Tasks.GetTaskAsync(task, Ct);
+        await _lead.Dates.UndoDateChangeAsync(moved.Dates.UndoToken!.Value, Ct);
+        TaskDetail undone = await _lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.Equal((_sara.Id, "Characters", _week.AddDays(9), false), (after.Assignee!.Id, after.AssigneeTeam!.Name, after.DueDate, moved.IsSuggested));
-        Assert.NotNull(moved.Dates.UndoToken);
+        Assert.Equal((_sara.Id, "Characters", _week.AddDays(2)), (undone.Assignee!.Id, undone.AssigneeTeam!.Name, undone.DueDate));
     }
 
     [Fact]
@@ -150,11 +152,12 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : IAsyncLifeti
         WorkloadMoveChoices leadOnly = await Moves(_mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = _art, TaskId = leads }, Ct);
 
         Assert.Null(byLead.DatesRefusal);
-        Assert.All(byLead.Seats, choice => Assert.Equal((false, null), (choice.IsSuggested, choice.Refusal)));
+        Assert.All(byLead.Seats, choice => Assert.Equal((false, null, true), (choice.IsSuggested, choice.Refusal, choice.IsPickable)));
         Assert.Equal(3, byLead.Seats.Count);
         Assert.Equal(Refusal.DueDateNotAllowed, byMona.DatesRefusal);
         Assert.Equal(new WorkloadReassignChoice(new WorkloadSeat(_characters, _sara.Id), true), byMona.Seats.Single(choice => choice.Seat.PersonId == _sara.Id));
         Assert.Equal(new WorkloadReassignChoice(new WorkloadSeat(_art, _mona.Id), false), byMona.Seats.Single(choice => choice.Seat.PersonId == _mona.Id));
+        Assert.Equal(new[] { _lead.Id, _mona.Id }.Order(), byMona.Seats.Where(choice => choice.IsPickable).Select(choice => choice.Seat.PersonId).Order());
         Assert.Empty(leadOnly.Seats);
     }
 
@@ -166,7 +169,8 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : IAsyncLifeti
 
         WorkloadMoveChoices choices = await Moves(_mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = _art, TaskId = task }, Ct);
 
-        Assert.Equal(Refusal.TriageNotAllowed, choices.Seats.Single(choice => choice.Seat == new WorkloadSeat(_art, _lead.Id)).Refusal);
+        WorkloadReassignChoice toLead = choices.Seats.Single(choice => choice.Seat == new WorkloadSeat(_art, _lead.Id));
+        Assert.Equal((Refusal.TriageNotAllowed, false), (toLead.Refusal, toLead.IsPickable));
         await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => Moves(_mona).MoveAsync(new WorkloadMoveForm { TeamId = _art, TaskId = task, Seat = new WorkloadSeat(_art, _lead.Id) }, Ct));
     }
 

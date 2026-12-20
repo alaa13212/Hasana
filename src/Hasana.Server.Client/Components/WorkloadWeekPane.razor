@@ -83,7 +83,7 @@
                                             continue;
 
                                         WorkloadWeek? week = member.Weeks.FirstOrDefault(item => item.Start == Pick.Week);
-                                        <button type="button" id="@($"reassign-{task.TaskId}-{group.TeamId}-{member.Person.Id}")" class="workload-seat" disabled="@(choice.Refusal is not null)"
+                                        <button type="button" id="@($"reassign-{task.TaskId}-{group.TeamId}-{member.Person.Id}")" class="workload-seat" disabled="@(!choice.IsPickable)"
                                                 @onclick="() => ReassignAsync(task, seat)">
                                             <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
                                             <span class="min-w-0 flex-1">
@@ -94,7 +94,7 @@
                                                 }
                                                 else if (choice.IsSuggested)
                                                 {
-                                                    <span class="block text-xs">@Localizer.WithUserText("WorkloadThroughIntake", group.TeamName)</span>
+                                                    <span class="block text-xs">@Localizer.WithUserText("WorkloadHandOffByDragging", group.TeamName)</span>
                                                 }
                                             </span>
                                             @if (week is not null)

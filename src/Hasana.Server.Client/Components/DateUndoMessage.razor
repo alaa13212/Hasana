@@ -18,6 +18,14 @@
                 <div class="min-w-0 flex-1 wrap-anywhere" role="status">
                     <p class="text-sm font-semibold">@Sentence(offer.Change)</p>
                     <p class="text-muted text-xs"><UserText Text="@offer.TaskName"/></p>
+                    @if (offer.Kept is { } kept && offer.Change.UndoToken is not null)
+                    {
+                        <p id="date-undo-kept" class="text-xs">
+                            @(kept.IntakeTeamName is { } team
+                                ? Localizer.WithUserText("UndoKeepsIntake", team, kept.PersonName)
+                                : Localizer.WithUserText("UndoKeepsAssignee", kept.PersonName))
+                        </p>
+                    }
                 </div>
                 <ActionButton Id="date-undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
             </div>

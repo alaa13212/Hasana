@@ -5454,8 +5454,14 @@
   <data name="Reassign" xml:space="preserve">
     <value>إعادة الإسناد</value>
   </data>
-  <data name="WorkloadThroughIntake" xml:space="preserve">
-    <value>تذهب إلى طلبات فريق {0} مُسنَدًا إليه مقترحًا</value>
+  <data name="WorkloadHandOffByDragging" xml:space="preserve">
+    <value>لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق {0}.</value>
+  </data>
+  <data name="UndoKeepsAssignee" xml:space="preserve">
+    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة مع {0}.</value>
+  </data>
+  <data name="UndoKeepsIntake" xml:space="preserve">
+    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة في طلبات فريق {0}، و{1} مُسنَدًا إليه مقترحًا.</value>
   </data>
   <data name="WorkloadSentToIntake" xml:space="preserve">
     <value>تنتظر {0} الآن في طلبات فريق {1}، و{2} المُسنَد إليه المقترح.</value>

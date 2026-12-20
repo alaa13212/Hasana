@@ -131,17 +131,27 @@ else
 
     private void ClosePane() => _picked = null;
 
-    /// <summary>Makes <paramref name="move" />, offering to undo the dates it moved and saying when it sent the task to an Intake instead of assigning it.</summary>
+    /// <summary>
+    ///     Makes <paramref name="move" />, offering to undo the dates it moved, which leaves a reassignment made with them, and saying when it sent the task
+    ///     to an Intake instead of assigning it.
+    /// </summary>
     private Task MoveAsync(WorkloadMove move) => ActAsync(async () =>
     {
         _suggested = null;
         WorkloadMoveResult result = await Moves.MoveAsync(move.Form, CancellationToken.None);
+        WorkloadSeat? seat = move.Form.Seat;
+        WorkloadGroup? team = seat is null ? null : _workload?.GroupOf(seat.TeamId);
+        WorkloadMember? member = seat is null ? null : _workload?.MemberAt(seat);
         if (result.Dates.UndoToken is not null)
-            UndoOffers.Offer(new DateUndoOffer(move.TaskName, result.Dates));
+            UndoOffers.Offer(new DateUndoOffer(move.TaskName, result.Dates, KeptOf(result, team, member)));
 
-        if (result.IsSuggested && move.Form.Seat is { } seat && _workload?.GroupOf(seat.TeamId) is { } team && _workload.MemberAt(seat) is { } member)
+        if (result.IsSuggested && team is not null && member is not null)
             _suggested = new SuggestedMove(move.TaskName, team.TeamName, member.Person.Name);
     });
+
+    /// <summary>Who the move gave the task to, which Undo of its dates leaves; null when it kept its assignee.</summary>
+    private static KeptReassignment? KeptOf(WorkloadMoveResult result, WorkloadGroup? team, WorkloadMember? member) =>
+        member is null ? null : new KeptReassignment(member.Person.Name, result.IsSuggested ? team?.TeamName : null);
 
     /// <summary>Shows the weeks starting <paramref name="weeks" /> weeks from the first one shown.</summary>
     private Task Move(int weeks)

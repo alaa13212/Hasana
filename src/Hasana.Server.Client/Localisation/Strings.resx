@@ -5454,8 +5454,14 @@
   <data name="Reassign" xml:space="preserve">
     <value>Reassign</value>
   </data>
-  <data name="WorkloadThroughIntake" xml:space="preserve">
-    <value>Goes to the Intake of {0} as Suggested assignee</value>
+  <data name="WorkloadHandOffByDragging" xml:space="preserve">
+    <value>You can't assign them directly. Drag the task onto their row to hand it off to the Intake of {0}.</value>
+  </data>
+  <data name="UndoKeepsAssignee" xml:space="preserve">
+    <value>Undo puts back only the dates; the task stays with {0}.</value>
+  </data>
+  <data name="UndoKeepsIntake" xml:space="preserve">
+    <value>Undo puts back only the dates; the task stays in the Intake of {0}, with {1} as Suggested assignee.</value>
   </data>
   <data name="WorkloadSentToIntake" xml:space="preserve">
     <value>{0} now waits in the Intake of {1}, with {2} as Suggested assignee.</value>
