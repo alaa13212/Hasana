@@ -929,4 +929,10 @@ public enum Refusal
 
     /// <summary>Someone else made the Date change under this token.</summary>
     DateUndoNotYours,
+
+    /// <summary>Only members of the team or a team above and workspace admins may open a team's Workload.</summary>
+    WorkloadNotAllowed,
+
+    /// <summary>A Workload was asked for no weeks, too many weeks or a date out of range.</summary>
+    InvalidWorkloadRange,
 }
