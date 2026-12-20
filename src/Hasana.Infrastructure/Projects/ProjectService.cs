@@ -352,8 +352,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     }
 
     private async Task<bool> IsLatestUpdateCompleteAsync(long projectId, CancellationToken cancellationToken) =>
-        await db.StatusUpdates.Where(update => update.ProjectId == projectId)
-            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+        await db.StatusUpdates.Where(update => update.ProjectId == projectId).NewestFirst()
             .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefaultAsync(cancellationToken) == StatusUpdateValue.Complete;
 
     private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken) =>

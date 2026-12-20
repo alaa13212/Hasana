@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Server.Client.Extensions;
@@ -11,7 +12,10 @@ public sealed class SearchValueSuggestions(ISearchService searching, IStringLoca
 {
     private long _version;
 
-    /// <summary>The operator and value typed last, when the text ends with one; null for none.</summary>
+    /// <summary>What the operators stand for: the conditions of the kind the search's filter is of.</summary>
+    public TypedConditions Reading { get; set; } = TypedConditions.Tasks;
+
+    /// <summary>The operator and value typed last, when the text ends with one that the kind has; null for none.</summary>
     public SearchToken? Active { get; private set; }
 
     public IReadOnlyList<SuggestedValue> Items { get; private set; } = [];
@@ -31,16 +35,16 @@ public sealed class SearchValueSuggestions(ISearchService searching, IStringLoca
     /// <summary>Starts suggesting for <paramref name="token" />, the values that need no lookup at once; null to suggest nothing.</summary>
     public void Start(SearchToken? token)
     {
-        Active = token;
+        Active = token is not null && Reading.IsFor(token.Operator) ? token : null;
         Highlighted = -1;
-        Items = token is null ? [] : StaticItems(token);
-        IsLoaded = token is not null && SearchOperators.NamedTypeOf(token.Operator) is null;
+        Items = Active is null ? [] : StaticItems(Active);
+        IsLoaded = Active is not null && Reading.NamedTypeOf(Active.Operator) is null;
     }
 
     /// <summary>Adds the values <paramref name="token" /> may name to its static ones; true when <see cref="Items" /> then holds them.</summary>
     public async Task<bool> LoadAsync(SearchToken token, SearchScope? scope)
     {
-        if (SearchOperators.NamedTypeOf(token.Operator) is null)
+        if (Reading.NamedTypeOf(token.Operator) is null)
             return false;
 
         long version = ++_version;
@@ -49,7 +53,7 @@ public sealed class SearchValueSuggestions(ISearchService searching, IStringLoca
         try
         {
             IReadOnlyList<SearchSuggestion> found = await searching.SuggestAsync(form, CancellationToken.None);
-            items.AddRange(found.Select(suggestion => new SuggestedValue(suggestion.Name, suggestion.Detail, SearchOperators.ConditionOf(token.Operator, suggestion.Id))));
+            items.AddRange(found.Select(suggestion => new SuggestedValue(suggestion.Name, suggestion.Detail, Reading.ConditionOf(token.Operator, suggestion.Id))));
         }
         catch (RefusedException)
         {
@@ -76,10 +80,10 @@ public sealed class SearchValueSuggestions(ISearchService searching, IStringLoca
     private IReadOnlyList<SuggestedValue> StaticItems(SearchToken token)
     {
         string typed = token.Value.ToLowerInvariant();
-        return SearchOperators.StaticValuesOf(token.Operator)
-            .Select(key => (Key: key, Text: localizer.StaticValue(token.Operator, key)))
-            .Where(value => typed.Length == 0 || value.Key.Contains(typed, StringComparison.Ordinal) || value.Text.Contains(typed, StringComparison.CurrentCultureIgnoreCase))
-            .Select(value => new SuggestedValue(value.Text, null, SearchOperators.ConditionOf(token.Operator, value.Key)!))
+        return Reading.ValuesOf(token.Operator)
+            .Select(value => (Value: value, Words: localizer.Words(value)))
+            .Where(item => typed.Length == 0 || item.Value.Text.Contains(typed, StringComparison.Ordinal) || item.Words.Contains(typed, StringComparison.CurrentCultureIgnoreCase))
+            .Select(item => new SuggestedValue(item.Words, null, item.Value.Condition?.Invoke(), item.Value.Words as FilterOf?))
             .ToList();
     }
 }

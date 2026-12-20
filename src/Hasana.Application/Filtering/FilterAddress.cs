@@ -17,9 +17,9 @@ public static class FilterAddress
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutUnavailable } },
     };
 
-    /// <summary>The text of <paramref name="filter" />; null for none or one with nothing in it.</summary>
+    /// <summary>The text of <paramref name="filter" />; null for none or a filter of tasks with nothing in it.</summary>
     public static string? Write(FilterGroup? filter) =>
-        filter is null || (filter.Conditions.Count == 0 && filter.Groups.Count == 0) ? null : JsonSerializer.Serialize(filter, OPTIONS);
+        filter is null || (filter.IsEmpty && filter.Of == FilterOf.Tasks) ? null : JsonSerializer.Serialize(filter, OPTIONS);
 
     /// <summary>The filter <paramref name="text" /> names; null for none, for text that is not a filter and for one that cannot be run.</summary>
     public static FilterGroup? Read(string? text)

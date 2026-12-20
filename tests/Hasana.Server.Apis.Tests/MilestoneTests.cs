@@ -7,12 +7,14 @@ using Hasana.Application.Inbox;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -294,6 +296,25 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
         long posted = await StatusUpdates(_cast.Mona).PostAsync(week, Ct);
         ProgressSnapshot snapshot = (await StatusUpdates(_cast.Mona).GetStatusUpdateAsync(posted, Ct)).Progress!;
         Assert.Equal((4, 1), (snapshot.MilestoneCount, snapshot.ReachedMilestoneCount));
+    }
+
+    [Fact]
+    public async Task A_Rejected_Milestone_is_neither_counted_nor_listed_on_the_Overview_or_in_a_Status_update_snapshot()
+    {
+        await MarkAsync(_cast.Mona, _task);
+        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_cast.Sami.Id] }] }, Ct);
+        long deliverable = (await DetailAsync(_cast.Sami, _task)).Review!.Deliverables[0].Id;
+        await _cast.Sami.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = deliverable, Round = 1, Verdict = Verdict.Reject, Comment = "Cut it" }, Ct);
+        await Tasks(_cast.Mona).SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Rejected }, Ct);
+
+        ProjectMilestones milestones = (await Overview(_cast.Omar).GetOverviewAsync(_cast.ProjectId, Ct)).Milestones!;
+
+        Assert.Equal((0, 0), (milestones.Progress.Count, milestones.Progress.ReachedCount));
+        Assert.Empty(milestones.Listed);
+        NewStatusUpdateForm week = new() { ProjectId = _cast.ProjectId, Value = StatusUpdateValue.OnTrack, Title = "Week", CurrentProgress = "Going.", NextSteps = "More." };
+        long posted = await StatusUpdates(_cast.Mona).PostAsync(week, Ct);
+        ProgressSnapshot snapshot = (await StatusUpdates(_cast.Mona).GetStatusUpdateAsync(posted, Ct)).Progress!;
+        Assert.Equal((0, 0), (snapshot.MilestoneCount, snapshot.ReachedMilestoneCount));
     }
 
     [Fact]

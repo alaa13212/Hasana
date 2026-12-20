@@ -1,6 +1,9 @@
 namespace Hasana.Application.Search;
 
-/// <summary>A word typed before a colon in a search that turns the value after it into a filter condition.</summary>
+/// <summary>
+///     A word typed before a colon in a search that turns the value after it into a filter condition, or, for <see cref="Find" />, picks whether the filter is of tasks or of projects.
+///     Each operator stands for a condition of the kind the filter narrows, and one the kind does not have stays in the words.
+/// </summary>
 public enum SearchOperator
 {
     /// <summary>The person the task is assigned to.</summary>
@@ -15,7 +18,7 @@ public enum SearchOperator
     /// <summary>A person asked to review the task.</summary>
     Reviewer,
 
-    /// <summary>The team the task is assigned to.</summary>
+    /// <summary>The team the task is assigned to, or the team that owns the project.</summary>
     Team,
 
     /// <summary>A project that lists the task.</summary>
@@ -27,15 +30,30 @@ public enum SearchOperator
     /// <summary>A tag the task carries.</summary>
     Tag,
 
-    /// <summary>Whether the task is open, done, Blocked or Blocking.</summary>
+    /// <summary>Whether the task is open, done, Blocked or Blocking, or the project open, done or late.</summary>
     Is,
 
     /// <summary>The day or period the task is due.</summary>
     Due,
 
-    /// <summary>The day or period the task starts.</summary>
+    /// <summary>The day or period the task or project starts.</summary>
     Start,
 
     /// <summary>A task the task is related to.</summary>
     Related,
+
+    /// <summary>Whether the search's filter is of tasks or of projects.</summary>
+    Find,
+
+    /// <summary>The project's kind.</summary>
+    Kind,
+
+    /// <summary>The day or period of the project's Target finish.</summary>
+    Finish,
+
+    /// <summary>The value of the project's latest Status update, or none.</summary>
+    Status,
+
+    /// <summary>The project's Project owner.</summary>
+    Owner,
 }

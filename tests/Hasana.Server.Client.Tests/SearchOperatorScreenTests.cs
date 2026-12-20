@@ -58,7 +58,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Status: Open", "Open", "Done", "Blocked", "Blocking", "Milestone")]
-    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة", "بانتظار مهمة أخرى", "تعترض مهام", "علم")]
+    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة", "بانتظار مهمة أخرى", "تعترض مهام", "معلم")]
     public void The_open_and_done_values_show_as_a_chip_that_says_so(string code, string chip, string open, string done, string blocked, string blocking, string milestone)
     {
         UseLanguage(code);
@@ -78,7 +78,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     [InlineData("ar", "الحالة:blocked", FilterField.Blocked, "بانتظار مهمة أخرى")]
     [InlineData("ar", "الحالة:blocking", FilterField.Blocking, "تعترض مهام")]
     [InlineData("en", "is:milestone", FilterField.Milestone, "Milestone")]
-    [InlineData("ar", "الحالة:milestone", FilterField.Milestone, "علم")]
+    [InlineData("ar", "الحالة:milestone", FilterField.Milestone, "معلم")]
     public void Blocked_and_blocking_are_typed_and_show_as_chips_with_their_label_alone(string code, string typed, FilterField field, string chip)
     {
         UseLanguage(code);
@@ -245,7 +245,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     public void Taking_a_chip_off_a_search_changes_it_in_place_and_the_words_stay()
     {
         UseLanguage("en");
-        FilterGroup filter = new() { Conditions = [SearchOperators.ConditionOf(SearchOperator.Assignee, MONA), SearchOperators.ConditionOf(SearchOperator.Project, SPRING)] };
+        FilterGroup filter = new() { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, MONA), TypedConditions.Tasks.ConditionOf(SearchOperator.Project, SPRING)] };
         Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter, SearchScope.Read("team:3"))));
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
         box.WaitForAssertion(() => Assert.Equal(["Assignee: Mona Al-Saud", "Project: Spring release"], box.FindAll(".search-chip-filter").Select(chip => chip.TextContent)));
@@ -262,7 +262,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     public void A_project_the_opener_may_not_read_shows_as_a_private_chip(string code, string chip)
     {
         UseLanguage(code);
-        FilterGroup filter = new() { Conditions = [SearchOperators.ConditionOf(SearchOperator.Project, 99)] };
+        FilterGroup filter = new() { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Project, 99)] };
         Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter)));
 
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
@@ -274,7 +274,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     public void A_filter_of_groups_is_one_chip_that_clears_it()
     {
         UseLanguage("en");
-        FilterGroup filter = new() { Groups = [new FilterGroup { Conditions = [SearchOperators.ConditionOf(SearchOperator.Tag, 1), SearchOperators.ConditionOf(SearchOperator.Tag, 2)] }] };
+        FilterGroup filter = new() { Groups = [new FilterGroup { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Tag, 1), TypedConditions.Tasks.ConditionOf(SearchOperator.Tag, 2)] }] };
         Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter)));
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
@@ -346,7 +346,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         UseLanguage(code);
         StubClipboard clipboard = new();
         Services.AddSingleton<IBrowserClipboard>(clipboard);
-        FilterGroup filter = new() { Conditions = [SearchOperators.ConditionOf(SearchOperator.Assignee, MONA), SearchOperators.ConditionOf(SearchOperator.Is, "done")!] };
+        FilterGroup filter = new() { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, MONA), TypedConditions.Tasks.ConditionOf(SearchOperator.Is, "done")!] };
         SearchQuery search = new("rig & cape", filter, SearchScope.Read("intake:3"), SearchKind.Task);
         Navigation.NavigateTo(SearchAddress.Write(search));
         IRenderedComponent<SearchPage> page = Render<SearchPage>();

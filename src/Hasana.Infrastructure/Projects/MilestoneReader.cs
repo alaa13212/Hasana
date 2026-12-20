@@ -34,7 +34,9 @@ internal sealed class MilestoneReader(HasanaDbContext db, IVisibility visibility
         return new ProjectMilestones(progress, listed.Select(task => MilestoneView.From(task, today)).ToList());
     }
 
-    private IQueryable<TaskItem> Owned(long projectId) => db.Tasks.AsNoTracking().Where(task => task.IsMilestone && task.ProjectId == projectId);
+    /// <summary>The project's Milestones still open or reached; a Rejected one is dropped, neither counted nor listed.</summary>
+    private IQueryable<TaskItem> Owned(long projectId) =>
+        db.Tasks.AsNoTracking().Where(task => task.IsMilestone && task.ProjectId == projectId && task.Status != WorkStatus.Rejected);
 
     private static async Task<MilestoneCount> CountAsync(IQueryable<TaskItem> milestones, CancellationToken cancellationToken) =>
         new(await milestones.CountAsync(cancellationToken), await milestones.CountAsync(task => REACHED.Contains(task.Status), cancellationToken));
