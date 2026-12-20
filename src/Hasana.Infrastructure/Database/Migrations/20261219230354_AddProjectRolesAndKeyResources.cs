@@ -11,7 +11,7 @@ internal partial class AddProjectRolesAndKeyResources : Migration
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AddColumn<string>(
-            name: "from_text",
+            name: "from_label_or_name",
             table: "project_activities",
             type: "character varying(255)",
             maxLength: 255,
@@ -24,7 +24,7 @@ internal partial class AddProjectRolesAndKeyResources : Migration
             nullable: true);
 
         migrationBuilder.AddColumn<string>(
-            name: "to_text",
+            name: "to_label_or_name",
             table: "project_activities",
             type: "character varying(255)",
             maxLength: 255,
@@ -132,7 +132,7 @@ internal partial class AddProjectRolesAndKeyResources : Migration
             table: "attachments");
 
         migrationBuilder.DropColumn(
-            name: "from_text",
+            name: "from_label_or_name",
             table: "project_activities");
 
         migrationBuilder.DropColumn(
@@ -140,7 +140,7 @@ internal partial class AddProjectRolesAndKeyResources : Migration
             table: "project_activities");
 
         migrationBuilder.DropColumn(
-            name: "to_text",
+            name: "to_label_or_name",
             table: "project_activities");
 
         migrationBuilder.DropColumn(

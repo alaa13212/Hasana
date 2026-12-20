@@ -177,7 +177,7 @@
   <data name="MentionedInStatusUpdate" xml:space="preserve">
     <value>ذكرك {0} في تحديث حالة لمشروع {7}</value>
   </data>
-  <data name="MentionedTeamInStatusUpdate" xml:space="preserve">
+  <data name="MentionedYourTeamInStatusUpdate" xml:space="preserve">
     <value>ذكر {0} فريق {2} في تحديث حالة لمشروع {7}</value>
   </data>
   <data name="MentionedInProject" xml:space="preserve">

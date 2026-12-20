@@ -53,13 +53,13 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     public async Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken)
     {
         ProjectSettings settings = await projects.GetProjectSettingsAsync(projectId, cancellationToken);
-        string stored = await db.Projects.AsNoTracking().Where(project => project.Id == projectId).Select(project => project.Description).SingleAsync(cancellationToken);
+        var stored = await db.Projects.AsNoTracking().Where(project => project.Id == projectId).Select(project => new { project.Description, project.Kind }).SingleAsync(cancellationToken);
         AgentNamed? owner = await db.Projects.Where(project => project.Id == projectId && project.OwnerId != null)
             .Select(project => new AgentNamed(project.Owner!.Id, project.Owner.Name)).SingleOrDefaultAsync(cancellationToken);
         StatusUpdateList updates = await statusUpdates.GetStatusUpdatesAsync(projectId, cancellationToken);
-        return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored, settings.CanEdit, cancellationToken), settings.CanEdit, owner)
+        return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored.Description, settings.CanEdit, cancellationToken), settings.CanEdit, owner)
         {
-            BacklogHealth = await health.ReadAsync(projectId, cancellationToken),
+            BacklogHealth = stored.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
             LatestStatusUpdate = updates.Latest is null ? null : await ShowAsync(updates.Latest, cancellationToken),
             EarlierStatusUpdates = updates.Earlier,
             RequestedStatusUpdate = statusUpdateId is { } requested ? await ReadStatusUpdateAsync(projectId, requested, cancellationToken) : null,

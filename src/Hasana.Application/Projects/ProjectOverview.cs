@@ -23,7 +23,7 @@ public sealed record ProjectOverview(
     public IReadOnlyList<ProjectDecision> Decisions { get; init; } = [];
 
     /// <summary>The Backlog health of a Backlog; null for a Delivery project.</summary>
-    public BacklogHealth? Health { get; init; }
+    public BacklogHealth? BacklogHealth { get; init; }
 
     /// <summary>The Project roles, the Project owner's first when they hold one, the rest by name.</summary>
     public IReadOnlyList<ProjectRoleView> Roles { get; init; } = [];

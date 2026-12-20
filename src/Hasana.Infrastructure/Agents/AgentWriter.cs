@@ -123,11 +123,12 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
 
     public Task<long> PostStatusUpdateAsync(NewStatusUpdateForm form, CancellationToken cancellationToken) => statusUpdates.PostAsync(form, cancellationToken);
 
-    public Task EditStatusUpdateAsync(AgentStatusUpdateEdit edit, CancellationToken cancellationToken) =>
-        changes.ChangeTogetherAsync(async () =>
+    /// <remarks>One decision, so no one else changes the update between reading the parts the agent left out and saving.</remarks>
+    public async Task EditStatusUpdateAsync(AgentStatusUpdateEdit edit, CancellationToken cancellationToken)
+    {
+        long projectId = (await statusUpdates.GetStatusUpdateAsync(edit.StatusUpdateId, cancellationToken)).ProjectId;
+        await changes.ChangeProjectAsync(projectId, async () =>
         {
-            StatusUpdateView held = await statusUpdates.GetStatusUpdateAsync(edit.StatusUpdateId, cancellationToken);
-            await changes.ChangeProjectAsync(held.ProjectId, () => Task.CompletedTask, cancellationToken);
             StatusUpdateView current = await statusUpdates.GetStatusUpdateAsync(edit.StatusUpdateId, cancellationToken);
             await statusUpdates.EditAsync(new StatusUpdateEditForm
             {
@@ -136,8 +137,10 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskHomeService homes, IT
                 Title = edit.Title ?? current.Summary.Title,
                 CurrentProgress = edit.CurrentProgress ?? current.CurrentProgress,
                 NextSteps = edit.NextSteps ?? current.NextSteps,
+                Previous = StatusUpdateContent.Of(current),
             }, cancellationToken);
         }, cancellationToken);
+    }
 
     public Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) => statusUpdates.DeleteAsync(statusUpdateId, cancellationToken);
 

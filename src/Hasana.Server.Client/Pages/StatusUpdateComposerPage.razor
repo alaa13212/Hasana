@@ -40,10 +40,15 @@ else
                 </PageSection>
             }
             <RefusalForm @key="_form" TModel="StatusUpdateContentBase" Id="status-update-form" Model="_form" Send="SendAsync" Class="max-w-3xl!"
-                         SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="Leave">
+                         SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="Leave" OnRefused="ReadOvertakenAsync">
                 <FormSection>
-                    <ChoiceField TValue="StatusUpdateValue?" Id="status-update-value" Label="@Localizer["StatusUpdateValueLabel"]" Items="VALUES" ItemText="value => Localizer.Name(value!.Value)"
-                                 @bind-Value="_form.Value"/>
+                    <OptionField TValue="StatusUpdateValue?" Id="status-update-value" Label="@Localizer["StatusUpdateValueLabel"]" Items="VALUES" ItemText="value => Localizer.Name(value!.Value)"
+                                 @bind-Value="_form.Value">
+                        <Control Context="choice">
+                            <ChoiceChips TValue="StatusUpdateValue?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
+                                         IsPicked="value => value == choice.Value" ValueChanged="choice.ValueChanged"/>
+                        </Control>
+                    </OptionField>
                     <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Title"/>
                     <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" @bind-Value="_form.CurrentProgress"/>
                     <MentionPicker IdPrefix="current-mention" ProjectId="ProjectId" OnPicked="link => _form.CurrentProgress = _form.CurrentProgress.AppendWord(link)"/>
@@ -70,6 +75,7 @@ else
     private StatusUpdateContentBase _form = null!;
     private Refusal? _notAllowed;
     private bool _isFilled;
+    private bool _isOvertaken;
     private (long, long?) _shown;
 
     /// <summary>The id of the project the update belongs to.</summary>
@@ -95,6 +101,7 @@ else
             _progress = null;
             _notAllowed = null;
             _isFilled = false;
+            _isOvertaken = false;
             _form = IsEditing
                 ? new StatusUpdateEditForm { StatusUpdateId = StatusUpdateId!.Value }
                 : new NewStatusUpdateForm { ProjectId = ProjectId };
@@ -123,6 +130,10 @@ else
 
         _notAllowed = update.CanEdit ? null : Application.Refusals.Refusal.ProjectChangeNotAllowed;
         _progress = update.Progress;
+        if (_isOvertaken && _form is StatusUpdateEditForm overtaken)
+            overtaken.Previous = StatusUpdateContent.Of(update);
+
+        _isOvertaken = false;
         if (_isFilled)
             return;
 
@@ -131,6 +142,17 @@ else
         _form.Title = update.Summary.Title;
         _form.CurrentProgress = update.CurrentProgress;
         _form.NextSteps = update.NextSteps;
+        ((StatusUpdateEditForm)_form).Previous = StatusUpdateContent.Of(update);
+    }
+
+    /// <summary>Once told that someone else changed the update, saving again replaces what they saved.</summary>
+    private Task ReadOvertakenAsync(Application.Refusals.Refusal refusal)
+    {
+        if (refusal != Application.Refusals.Refusal.StatusUpdateChanged)
+            return Task.CompletedTask;
+
+        _isOvertaken = true;
+        return ReloadAsync();
     }
 
     private async Task ReadNewAsync(ProjectDetail project, CancellationToken cancellationToken)

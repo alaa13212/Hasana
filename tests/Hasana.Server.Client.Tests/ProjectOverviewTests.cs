@@ -161,10 +161,10 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     public void Posting_and_deleting_a_Status_update_read_as_sentences(string code, string posted, string deleted)
     {
         UseLanguage(code);
-        ProjectActivityView entry = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusUpdatePosted, null, null) { ToText = "Week one" };
+        ProjectActivityView entry = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusUpdatePosted, null, null) { ToLabelOrName = "Week one" };
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
         {
-            Activity = [entry, entry with { Kind = ProjectActivityKind.StatusUpdateDeleted, ToText = null, FromText = "Week one" }],
+            Activity = [entry, entry with { Kind = ProjectActivityKind.StatusUpdateDeleted, ToLabelOrName = null, FromLabelOrName = "Week one" }],
         });
 
         IRenderedComponent<ProjectPage> page = Show();
@@ -189,12 +189,12 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         {
             Activity =
             [
-                role with { ToText = "Design" },
-                role with { FromText = "Design", ToText = "Delivery" },
-                role with { FromText = "Delivery" },
-                resource with { ToText = "brief.pdf" },
-                resource with { Kind = ProjectActivityKind.KeyResourceRemoved, FromText = "brief.pdf" },
-                resource with { Kind = ProjectActivityKind.KeyResourceRestored, ToText = "brief.pdf" },
+                role with { ToLabelOrName = "Design" },
+                role with { FromLabelOrName = "Design", ToLabelOrName = "Delivery" },
+                role with { FromLabelOrName = "Delivery" },
+                resource with { ToLabelOrName = "brief.pdf" },
+                resource with { Kind = ProjectActivityKind.KeyResourceRemoved, FromLabelOrName = "brief.pdf" },
+                resource with { Kind = ProjectActivityKind.KeyResourceRestored, ToLabelOrName = "brief.pdf" },
             ],
         });
 
@@ -319,8 +319,8 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Backlog health", "Open tasks", "Oldest open task", "Completed", "23 days", "12 in 14 days")]
-    [InlineData("ar", "صحة قائمة الأعمال", "المهام المفتوحة", "أقدم مهمة مفتوحة", "المنجزة", "الأيام: 23", "12 خلال 14 يومًا")]
+    [InlineData("en", "Backlog health", "Open tasks", "Oldest open task", "Completed", "23 days", "12 in the last 14 days")]
+    [InlineData("ar", "صحة قائمة الأعمال المؤجلة", "المهام المفتوحة", "أقدم مهمة مفتوحة", "المكتملة", "23 يومًا", "12 خلال آخر 14 يومًا")]
     public void A_Backlog_shows_its_health_instead_of_Status_updates_with_the_oldest_task_linked(
         string code, string heading, string open, string oldest, string completed, string age, string count)
     {
@@ -341,7 +341,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "23 days", "No open tasks")]
-    [InlineData("ar", "الأيام: 23", "لا مهام مفتوحة")]
+    [InlineData("ar", "23 يومًا", "لا توجد مهام مفتوحة")]
     public void An_oldest_task_the_reader_may_not_read_shows_its_age_alone_and_no_open_task_says_so(string code, string age, string none)
     {
         UseLanguage(code);
@@ -355,6 +355,25 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         ShowBacklog(new BacklogHealth(0, null, 0, 14));
 
         Assert.Equal(none, Show().Find("#backlog-health-oldest").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", 0, "0 days", "3 in the last 30 days")]
+    [InlineData("en", 1, "1 day", "3 in the last 1 day")]
+    [InlineData("ar", 0, "اليوم", "3 خلال آخر 30 يومًا")]
+    [InlineData("ar", 1, "يوم واحد", "3 خلال آخر يوم")]
+    [InlineData("ar", 2, "يومان", "3 خلال آخر يومين")]
+    [InlineData("ar", 3, "3 أيام", "3 خلال آخر 3 أيام")]
+    [InlineData("ar", 100, "100 يوم", "3 خلال آخر 100 يوم")]
+    public void The_oldest_age_and_the_completion_window_read_correctly_for_any_number_of_days(string code, int days, string age, string count)
+    {
+        UseLanguage(code);
+        ShowBacklog(new BacklogHealth(1, new OldestOpenTask(days, null, null), 3, days == 0 ? 30 : days));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(age, page.Find("#backlog-health-oldest").TextContent);
+        Assert.Equal(count, page.Find("#backlog-health-completed").TextContent);
     }
 
     [Fact]
@@ -376,7 +395,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     private void ShowBacklog(BacklogHealth health)
     {
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Kind = ProjectKind.Backlog });
-        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Health = health });
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { BacklogHealth = health });
     }
 
     private IRenderedComponent<ProjectPage> Show()

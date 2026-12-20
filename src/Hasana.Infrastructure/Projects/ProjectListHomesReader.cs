@@ -24,8 +24,8 @@ internal sealed class ProjectListHomesReader(HasanaDbContext db, IWorkingCalenda
         homes = filter switch
         {
             TaskFilter.Incomplete => homes.Where(home => home.Task.ClosedAt == null),
-            TaskFilter.OpenAndRecentlyClosed => homes.Where(home => home.Task.ClosedAt == null || home.Task.ClosedAt >= since),
-            TaskFilter.CompletedOnly => homes.Where(home => home.Task.ClosedAt != null && home.Task.ClosedAt >= since),
+            TaskFilter.OpenAndRecentlyClosed => homes.WherePart(home => home.Task, CompletionWindow.OpenOrClosedSince(since)),
+            TaskFilter.CompletedOnly => homes.WherePart(home => home.Task, CompletionWindow.ClosedSince(since)),
             _ => homes,
         };
 

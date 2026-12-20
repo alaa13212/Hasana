@@ -5037,6 +5037,9 @@
   <data name="ProjectActivityStatusUpdateDeleted" xml:space="preserve">
     <value>deleted the status update “{0}”</value>
   </data>
+  <data name="RefusalStatusUpdateChanged" xml:space="preserve">
+    <value>Someone else changed this status update. Cancel to read theirs, or save again to replace it with yours.</value>
+  </data>
   <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
     <value>That status update no longer exists.</value>
   </data>
@@ -5154,8 +5157,41 @@
   <data name="BacklogHealthCompleted" xml:space="preserve">
     <value>Completed</value>
   </data>
-  <data name="BacklogHealthCompletedCount" xml:space="preserve">
-    <value>{0} in {1} days</value>
+  <data name="BacklogHealthCompletedCountZero" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOne" xml:space="preserve">
+    <value>{0} in the last {1} day</value>
+  </data>
+  <data name="BacklogHealthCompletedCountTwo" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthCompletedCountFew" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthCompletedCountMany" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOther" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthAgeZero" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="BacklogHealthAgeOne" xml:space="preserve">
+    <value>{0} day</value>
+  </data>
+  <data name="BacklogHealthAgeTwo" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="BacklogHealthAgeFew" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="BacklogHealthAgeMany" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="BacklogHealthAgeOther" xml:space="preserve">
+    <value>{0} days</value>
   </data>
   <data name="ViewDecisions" xml:space="preserve">
     <value>Decisions</value>
