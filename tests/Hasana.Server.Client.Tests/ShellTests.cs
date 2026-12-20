@@ -27,8 +27,9 @@ public sealed class ShellTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#account-menu").Click();
 
-        Assert.Equal(settings, shell.Find(".dropdown summary").GetAttribute("aria-label"));
+        Assert.Equal(settings, shell.Find("#account-menu").GetAttribute("aria-label"));
         Assert.Equal(home, shell.Find(".drawer-side a[href='']").TextContent);
         Assert.Equal(language, shell.Find("dialog h2").TextContent);
         Assert.Equal(signOut, shell.Find("#sign-out").TextContent);
@@ -74,9 +75,51 @@ public sealed class ShellTests : LocalisedContextBase
 
         Assert.NotNull(shell.Find("nav.navbar"));
         Assert.NotNull(shell.Find(".drawer > input.drawer-toggle"));
-        Assert.NotNull(shell.Find("details.dropdown > ul.dropdown-content"));
+        shell.Find("#account-menu").Click();
+        Assert.NotNull(shell.Find(".dropdown > .dropdown-content > ul.menu"));
         IElement dialog = shell.Find("dialog.modal");
         Assert.Equal(dialog.Id, shell.Find("[command=show-modal]").GetAttribute("commandfor"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_click_outside_the_open_account_menu_closes_it(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#account-menu").Click();
+        Assert.Equal("true", shell.Find("#account-menu").GetAttribute("aria-expanded"));
+
+        shell.Find(".dropdown > button[aria-hidden=true]").Click();
+
+        Assert.Empty(shell.FindAll("#account-menu-content"));
+        Assert.Equal("false", shell.Find("#account-menu").GetAttribute("aria-expanded"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Escape_closes_the_account_menu_and_returns_to_its_button(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#account-menu").Click();
+
+        shell.Find("#account-authenticator-code").KeyDown("Escape");
+
+        Assert.Empty(shell.FindAll("#account-menu-content"));
+        JSInterop.VerifyFocusAsyncInvoke();
+    }
+
+    [Fact]
+    public void Opening_a_place_in_the_account_menu_closes_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#account-menu").Click();
+
+        shell.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(AuthenticatorCodePage.ROUTE));
+
+        Assert.Empty(shell.FindAll("#account-menu-content"));
     }
 
     [Theory]
@@ -139,6 +182,7 @@ public sealed class ShellTests : LocalisedContextBase
         UseLanguage("en");
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#account-menu").Click();
 
         IElement name = shell.Find(".dropdown-content bdi[dir=auto]");
         Assert.Equal(DefaultServerAnswers.ADMIN.Name, name.TextContent);
@@ -164,6 +208,7 @@ public sealed class ShellTests : LocalisedContextBase
         UseLanguage("en");
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#account-menu").Click();
 
         IElement link = shell.Find(".dropdown-content #account-authenticator-code");
         Assert.Equal(AuthenticatorCodePage.ROUTE, link.GetAttribute("href"));
@@ -215,6 +260,7 @@ public sealed class ShellTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#account-menu").Click();
 
         shell.Find("#sign-out").Click();
 

@@ -1,8 +1,15 @@
 <div class="@($"dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(IsOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscapeAsync" @onkeydown:stopPropagation="IsOpen || _didCloseOnKey">
-    <button id="@ButtonId" type="button" class="@($"btn btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}")" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@(IsTextShown ? null : ButtonText)"
+    <button @ref="_button" id="@ButtonId" type="button" class="@ButtonClasses" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@(IsTextShown ? null : ButtonText)"
             @onclick="ToggleAsync">
-        <Icon Name="ButtonIcon" Class="size-4"/>
-        <span class="@(IsTextShown ? null : "sr-only")">@(ButtonContent ?? (RenderFragment)(builder => builder.AddContent(0, ButtonText)))</span>
+        @if (ButtonFace is null)
+        {
+            <Icon Name="ButtonIcon" Class="size-4"/>
+            <span class="@(IsTextShown ? null : "sr-only")">@(ButtonContent ?? (RenderFragment)(builder => builder.AddContent(0, ButtonText)))</span>
+        }
+        else
+        {
+            @ButtonFace
+        }
     </button>
     @if (IsOpen)
     {
@@ -14,6 +21,7 @@
 </div>
 
 @code {
+    private ElementReference _button;
     private bool _didCloseOnKey;
 
     /// <summary>Whether the content shows.</summary>
@@ -36,8 +44,8 @@
     [Parameter]
     public string? ContentId { get; set; }
 
-    /// <summary>The icon on the button.</summary>
-    [Parameter, EditorRequired]
+    /// <summary>The icon on the button, unless <see cref="ButtonFace" /> stands in its place.</summary>
+    [Parameter]
     public IconName ButtonIcon { get; set; }
 
     /// <summary>The words on the button, which name the icon on hover unless <see cref="IsTextShown" />.</summary>
@@ -47,6 +55,10 @@
     /// <summary>What stands on the button in place of <see cref="ButtonText" />, for words a person typed.</summary>
     [Parameter]
     public RenderFragment? ButtonContent { get; set; }
+
+    /// <summary>What the button shows in place of its icon and words, such as a person's avatar.</summary>
+    [Parameter]
+    public RenderFragment? ButtonFace { get; set; }
 
     /// <summary>Whether the words stand beside the icon instead of naming it on hover.</summary>
     [Parameter]
@@ -68,11 +80,17 @@
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
+    private string ButtonClasses => ButtonFace is null ? $"btn btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}" : $"btn {ButtonClass}";
+
     private Task ToggleAsync() => IsOpenChanged.InvokeAsync(!IsOpen);
 
-    private Task CloseOnEscapeAsync(KeyboardEventArgs args)
+    private async Task CloseOnEscapeAsync(KeyboardEventArgs args)
     {
         _didCloseOnKey = IsOpen && args.Key == "Escape";
-        return _didCloseOnKey ? ToggleAsync() : Task.CompletedTask;
+        if (!_didCloseOnKey)
+            return;
+
+        await ToggleAsync();
+        await _button.FocusAsync();
     }
 }
