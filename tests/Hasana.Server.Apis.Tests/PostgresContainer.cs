@@ -19,7 +19,19 @@ namespace Hasana.Server.Apis.Tests;
 /// </summary>
 public sealed class PostgresContainer : IAsyncLifetime
 {
-    private const int MAX_CONNECTIONS = 300;
+    /// <summary>Connections kept free for creating, cloning and resetting databases outside the test pools.</summary>
+    public const int ADMIN_CONNECTIONS = 10;
+
+    /// <summary>The most tests xunit.runner.json lets run at once, each on at most one isolated database.</summary>
+    private const int MAX_PARALLEL_TESTS = 16;
+
+    /// <summary>The pool every parallel test on the shared database draws from.</summary>
+    private const int SHARED_POOL_SIZE = 100;
+
+    /// <summary>The pool of one isolated database, which only one test uses at a time.</summary>
+    private const int ISOLATED_POOL_SIZE = 20;
+
+    private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + MAX_PARALLEL_TESTS * ISOLATED_POOL_SIZE + ADMIN_CONNECTIONS;
     private const string TEMPLATE_DATABASE = "hasana_template";
     private const string SHARED_DATABASE = "hasana_shared";
 
@@ -72,7 +84,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     {
         await Task.WhenAll(_container.StartAsync(), _redis.StartAsync());
 
-        string templateConnection = ConnectionFor(TEMPLATE_DATABASE);
+        string templateConnection = ConnectionFor(TEMPLATE_DATABASE, ISOLATED_POOL_SIZE);
         await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {TEMPLATE_DATABASE}");
         await using (HasanaDbContext db = TestDatabase.Open(templateConnection))
             await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
@@ -81,7 +93,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         NpgsqlConnection.ClearAllPools();
         await TerminateConnectionsAsync(TEMPLATE_DATABASE);
 
-        _sharedDatabase = await CloneFromTemplateAsync(SHARED_DATABASE);
+        _sharedDatabase = await CloneFromTemplateAsync(SHARED_DATABASE, SHARED_POOL_SIZE);
         _sharedServer = Track(new HasanaServer(_sharedDatabase, HasanaServer.WebOnly));
 
         CookieContainer adminBrowser = new();
@@ -134,7 +146,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         ConcurrentBag<IsolatedSlot> pool = _isolatedServers.GetOrAdd(kind, _ => new ConcurrentBag<IsolatedSlot>());
         if (!pool.TryTake(out IsolatedSlot? slot))
         {
-            string database = await CloneFromTemplateAsync($"hasana_iso_{Interlocked.Increment(ref _databaseCounter)}");
+            string database = await CloneFromTemplateAsync($"hasana_iso_{Interlocked.Increment(ref _databaseCounter)}", ISOLATED_POOL_SIZE);
             HasanaServer server = Track(new HasanaServer(database, builder =>
             {
                 ConfigurationOf(kind)(builder);
@@ -153,9 +165,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         return new HasanaSession(slot.Server, slot.Server.Clock, async () =>
         {
             await slot.Server.StopWorkersAsync();
-            await using (NpgsqlConnection idle = new(slot.Database))
-                NpgsqlConnection.ClearPool(idle);
-
+            ClearPool(slot.Database);
             pool.Add(slot);
         });
     }
@@ -164,11 +174,15 @@ public sealed class PostgresContainer : IAsyncLifetime
     internal async Task<IsolatedDatabase> TakeIsolatedDatabaseAsync()
     {
         if (!_isolatedDatabases.TryTake(out string? database))
-            database = await CloneFromTemplateAsync($"hasana_db_{Interlocked.Increment(ref _databaseCounter)}");
+            database = await CloneFromTemplateAsync($"hasana_db_{Interlocked.Increment(ref _databaseCounter)}", ISOLATED_POOL_SIZE);
         else
             await ExecuteAsync(database, _truncateAllTablesSql);
 
-        return new IsolatedDatabase(database, returned => _isolatedDatabases.Add(returned));
+        return new IsolatedDatabase(database, returned =>
+        {
+            ClearPool(returned);
+            _isolatedDatabases.Add(returned);
+        });
     }
 
     private HasanaServer Track(HasanaServer server)
@@ -177,7 +191,14 @@ public sealed class PostgresContainer : IAsyncLifetime
         return server;
     }
 
-    private string ConnectionFor(string databaseName)
+    /// <summary>Closes the idle connections of a database's pool, so a database waiting to be reused holds none.</summary>
+    private static void ClearPool(string database)
+    {
+        using NpgsqlConnection idle = new(database);
+        NpgsqlConnection.ClearPool(idle);
+    }
+
+    private string ConnectionFor(string databaseName, int poolSize)
     {
         NpgsqlConnectionStringBuilder builder = new(_container.GetConnectionString())
         {
@@ -186,7 +207,7 @@ public sealed class PostgresContainer : IAsyncLifetime
             AutoPrepareMinUsages = 2,
             NoResetOnClose = true,
             Enlist = false,
-            MaxPoolSize = 100,
+            MaxPoolSize = poolSize,
         };
         if (string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase))
             builder.Host = "127.0.0.1";
@@ -194,13 +215,13 @@ public sealed class PostgresContainer : IAsyncLifetime
         return builder.ConnectionString;
     }
 
-    private async Task<string> CloneFromTemplateAsync(string databaseName)
+    private async Task<string> CloneFromTemplateAsync(string databaseName, int poolSize)
     {
         await _templateLock.WaitAsync();
         try
         {
             await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {databaseName} TEMPLATE {TEMPLATE_DATABASE}");
-            return ConnectionFor(databaseName);
+            return ConnectionFor(databaseName, poolSize);
         }
         finally
         {
