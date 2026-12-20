@@ -4,12 +4,17 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Ties an attachment to the comment or round it is on, keeps whoever added it, and hides attachments taken off.</summary>
+/// <summary>Ties an attachment to the one task or project it belongs to and the comment or round it is on, keeps whoever added it, and hides attachments taken off.</summary>
 internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachment>
 {
+    private const string ONE_OWNER_CONSTRAINT = "ck_attachments_one_owner";
+
     public void Configure(EntityTypeBuilder<Attachment> builder)
     {
         builder.HasQueryFilter(attachment => attachment.DeletedAt == null);
+        builder.ToTable(table => table.HasCheckConstraint(ONE_OWNER_CONSTRAINT, "(task_id IS NULL) <> (project_id IS NULL)"));
+        builder.HasOne(attachment => attachment.Task).WithMany().OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(attachment => attachment.Project).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(attachment => attachment.AddedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(attachment => attachment.Comment).WithMany(comment => comment.Attachments).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(attachment => attachment.ReviewRound).WithMany(round => round.Attachments).OnDelete(DeleteBehavior.Cascade);

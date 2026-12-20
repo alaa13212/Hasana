@@ -95,11 +95,11 @@ public sealed class DialogAbandonTests : LocalisedContextBase
     [Fact]
     public async Task An_untouched_dialog_that_asks_again_follows_the_question_though_it_offers_a_default_date()
     {
-        Ask(Decision("Which vendor?") with { CanAskAgain = true, IsWaiting = false });
+        Ask(SentBack("Which vendor?"));
         IRenderedComponent<TaskPane> pane = ShowPane();
         Assert.Equal("Which vendor?", ValueOf(pane, "#again-7-question"));
 
-        Ask(Decision("Which vendor, and when?") with { CanAskAgain = true, IsWaiting = false });
+        Ask(SentBack("Which vendor, and when?"));
         await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
 
         Assert.Equal("Which vendor, and when?", ValueOf(pane, "#again-7-question"));
@@ -133,6 +133,12 @@ public sealed class DialogAbandonTests : LocalisedContextBase
 
     private static DecisionRequestView Decision(string question) => new(7, 3, true, true, true, false,
         [new DecisionRoundView(1, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), DefaultServerAnswers.SARA, question, string.Empty, new(new DateOnly(2026, 12, 3), 2), [], ASKED)]);
+
+    private static DecisionRequestView SentBack(string question)
+    {
+        DecisionRequestView asked = Decision(question);
+        return asked with { CanAskAgain = true, IsWaiting = false, Rounds = [asked.Rounds[0] with { Outcome = DecisionOutcome.RevisionAsked }] };
+    }
 
     private void Ask(DecisionRequestView decision) =>
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { DecisionRequests = [decision] });

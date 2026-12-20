@@ -286,6 +286,51 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task A_role_given_while_its_team_moves_away_from_the_persons_lead_never_stays()
+    {
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        long ink = await _workspace.CreateTeamAsync("Ink", studio);
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Farouk", (studio, TeamRole.Lead));
+        TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Aziz", (ink, TeamRole.Member));
+        long secret = await nora.CreateProjectAsync("Secret", (ink, ProjectVisibility.Private));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE project_roles IN SHARE MODE", Ct);
+
+        Task give = _workspace.Server.Api<IProjectRoleService>(nora.Browser).SetRoleAsync(new ProjectRoleForm { ProjectId = secret, PersonId = lina.Id, Label = "Sponsor" }, Ct);
+        await WaitForBlockedAsync(1);
+        Task move = _workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = ink, ParentId = null }, Ct);
+        await Task.WhenAny(move, WaitForBlockedAsync(2));
+        await stall.CommitAsync(Ct);
+        await give;
+        await move;
+
+        Assert.Empty((await _workspace.Server.Api<IProjectOverviewService>(nora.Browser).GetOverviewAsync(secret, Ct)).Roles);
+    }
+
+    [Fact]
+    public async Task A_team_move_that_drops_a_role_as_it_is_removed_still_moves_the_team()
+    {
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        long ink = await _workspace.CreateTeamAsync("Ink", studio);
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Farouk", (studio, TeamRole.Lead));
+        TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Aziz", (ink, TeamRole.Member));
+        long secret = await nora.CreateProjectAsync("Secret", (ink, ProjectVisibility.Private));
+        await _workspace.Server.Api<IProjectRoleService>(nora.Browser).SetRoleAsync(new ProjectRoleForm { ProjectId = secret, PersonId = lina.Id, Label = "Sponsor" }, Ct);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction removal = await db.Database.BeginTransactionAsync(Ct);
+        await db.ProjectRoles.IgnoreQueryFilters().Where(role => role.ProjectId == secret).ExecuteDeleteAsync(Ct);
+
+        Task move = _workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = ink, ParentId = null }, Ct);
+        await WaitForBlockedAsync(1);
+        await removal.CommitAsync(Ct);
+        await move;
+
+        TeamList teams = await _workspace.Admin.Teams.GetTeamsAsync(Ct);
+        Assert.Null(teams.Teams.Single(team => team.Id == ink).ParentId);
+    }
+
+    [Fact]
     public async Task A_change_that_deadlocks_as_it_takes_its_rows_is_made_again()
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
@@ -339,6 +384,28 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await stall.CommitAsync(Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => removal);
+    }
+
+    [Fact]
+    public async Task An_owner_leaving_while_another_is_named_is_not_recorded_as_cleared()
+    {
+        TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Saleh", (_art, TeamRole.Member));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR NO KEY UPDATE", Ct);
+
+        Task naming = _mona.Projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = _project, PersonId = nora.Id }, Ct);
+        await WaitForBlockedAsync(1);
+        Task removal = _workspace.Admin.Teams.RemoveMemberAsync(_art, _mona.Id, Ct);
+        await WaitForBlockedAsync(2);
+        await stall.CommitAsync(Ct);
+        await naming;
+        await removal;
+
+        IProjectOverviewService overviews = _workspace.Server.Api<IProjectOverviewService>(nora.Browser);
+        Assert.Equal(nora.Id, (await overviews.GetOverviewAsync(_project, Ct)).Owner?.Id);
+        ProjectActivityView named = Assert.Single(await overviews.GetActivityAsync(_project, Ct));
+        Assert.Equal(nora.Id, named.ToOwner?.Id);
     }
 
     [Fact]

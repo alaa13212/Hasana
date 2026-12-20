@@ -13,7 +13,10 @@ public interface IAttachmentService
     /// <summary>Of the attachments with <paramref name="attachmentIds" /> the caller may read, those that are not ready, with where each stands.</summary>
     Task<IReadOnlyDictionary<long, ScanState>> GetBlockedAsync(long[] attachmentIds, CancellationToken cancellationToken);
 
-    /// <summary>Attaches a link to a task or a waiting round of one of its reviews, for whoever may change it; the id of the attachment.</summary>
+    /// <summary>
+    ///     Attaches a link to a task or a waiting round of one of its reviews, for whoever may change it, or to a project as a Key resource,
+    ///     for whoever works on the owning team's projects; the id of the attachment.
+    /// </summary>
     /// <exception cref="RefusedException">The address is not http or https, or the place does not take it from the caller.</exception>
     Task<long> AddLinkAsync(NewLinkForm form, CancellationToken cancellationToken);
 

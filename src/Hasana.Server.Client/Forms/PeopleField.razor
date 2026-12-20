@@ -1,3 +1,4 @@
+@using Hasana.Server.Client.Extensions
 @using Hasana.Application.People
 @inject IStringLocalizer<Strings> Localizer
 
@@ -60,7 +61,7 @@
     private IReadOnlyList<long?> Candidates => [null, .. People.Where(person => !Value.Contains(person.Id)).Select(person => (long?)person.Id)];
 
     private string PersonText(long? personId) =>
-        People.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["AddPerson"];
+        Localizer.PersonChoice(new PersonAmong(People, personId), "AddPerson");
 
     private Task AddAsync(long? personId) => personId is { } id ? ValueChanged.InvokeAsync([.. Value, id]) : Task.CompletedTask;
 }

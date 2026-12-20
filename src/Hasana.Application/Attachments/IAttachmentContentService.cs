@@ -6,7 +6,7 @@ namespace Hasana.Application.Attachments;
 public interface IAttachmentContentService
 {
     /// <summary>
-    ///     Stores a file and attaches it: to a task or a waiting round of one of its reviews for whoever may change it, or to a comment
+    ///     Stores a file and attaches it where its place says, as <see cref="IAttachmentService.AddLinkAsync" /> allows, or to a comment
     ///     the caller, who reads the task, has not posted yet. The id of the attachment.
     /// </summary>
     /// <exception cref="RefusedException">The file is over the attachment size limit, or the place does not take it from the caller.</exception>

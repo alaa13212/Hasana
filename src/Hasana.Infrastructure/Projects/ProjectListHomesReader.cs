@@ -18,14 +18,14 @@ internal sealed class ProjectListHomesReader(HasanaDbContext db, IWorkingCalenda
         (Project project, ProjectQuery query, ReadScope scope) = request;
         TaskFilter filter = query.Filter ?? project.DefaultFilter;
         bool isWindowed = filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
-        int windowDays = query.WindowDays ?? (isWindowed ? await ReadBacklogWindowDaysAsync(cancellationToken) : Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS);
+        int windowDays = query.WindowDays ?? (isWindowed ? await db.ReadBacklogWindowDaysAsync(cancellationToken) : Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS);
         DateTimeOffset since = query.Since is { } day ? (await calendar.ReadCalendarAsync(clock, cancellationToken)).StartOf(day) : clock.GetUtcNow().DaysBefore(windowDays);
         IQueryable<TaskHome> homes = db.TaskHomes.AsNoTracking().Where(home => home.ProjectId == project.Id);
         homes = filter switch
         {
             TaskFilter.Incomplete => homes.Where(home => home.Task.ClosedAt == null),
-            TaskFilter.OpenAndRecentlyClosed => homes.Where(home => home.Task.ClosedAt == null || home.Task.ClosedAt >= since),
-            TaskFilter.CompletedOnly => homes.Where(home => home.Task.ClosedAt != null && home.Task.ClosedAt >= since),
+            TaskFilter.OpenAndRecentlyClosed => homes.WherePart(home => home.Task, CompletionWindow.OpenOrClosedSince(since)),
+            TaskFilter.CompletedOnly => homes.WherePart(home => home.Task, CompletionWindow.ClosedSince(since)),
             _ => homes,
         };
 
@@ -34,8 +34,4 @@ internal sealed class ProjectListHomesReader(HasanaDbContext db, IWorkingCalenda
 
         return new ProjectListHomes(homes, filter, windowDays);
     }
-
-    private async Task<int> ReadBacklogWindowDaysAsync(CancellationToken cancellationToken) =>
-        await db.Organisations.Select(organisation => (int?)organisation.BacklogCompletionWindowDays).FirstOrDefaultAsync(cancellationToken)
-        ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS;
 }

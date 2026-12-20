@@ -241,7 +241,7 @@ How often a Delivery project owes a Status update: weekly, every 2 weeks (the de
 A Delivery project whose Status update is past its due day: its last status still shows, with its date and a late mark, wherever the project's status shows, until an update is posted, and the owning team's own lead and Dispatchers (or the nearest ancestor lead if it has none) are told once.
 
 **Backlog health**:
-What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window.
+What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window. It counts every one of the Backlog's tasks whatever the reader may read, so everyone sees the same numbers, and an oldest task the reader may not read shows its age without its name or a link.
 
 **Overview**:
 A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its counts of tasks Waiting in Intake (open ones in a team's Intake), In review (a review status other than Awaiting decision) and Awaiting decision, each only of tasks the reader may read and linking to the project's List with that filter, its latest Decisions and its Project activity; a Delivery project adds its dates, Milestones and Status updates, a Backlog its Backlog health. Whoever may save the project's default view may make Overview the tab the project opens on.
@@ -256,11 +256,11 @@ Rich text on a project's Overview saying what the project is for, changed by who
 _Avoid_: Project brief
 
 **Project role**:
-A person named on a project's Overview with a label of free text, such as "Designer", the Project owner always first; whoever works on the owning team's projects names anyone who may read the project, and the role goes when that person may no longer read it. A role grants nothing.
+A person named on a project's Overview with a label of free text, such as "Designer", at most one per person and the Project owner's always first; whoever works on the owning team's projects names anyone who may read the project, and the role goes, recorded in the Project activity, when that person may no longer read it. A role grants nothing and tells nobody.
 _Avoid_: Project member (that grants reading a Private project), project team
 
 **Key resource**:
-An Attachment on a project, shown on its Overview, added and taken off by whoever works on the owning team's projects.
+An Attachment on a project, shown on its Overview, added and taken off by whoever works on the owning team's projects and read by whoever may read the project. It is under the Attachment rules; search does not look in it.
 _Avoid_: Project file, project link
 
 **Project settings**:
@@ -400,7 +400,7 @@ One person's consent for one Agent client to act as them, either Read only or Re
 _Avoid_: Grant, token
 
 **Attachment**:
-A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by the people who can read what it is on; an image pasted into text is an attachment too. A file that waits for a Malware scan, or that one blocked, is listed by name and nobody downloads it, whoever added it, admins and Agents included. With S3 or Azure Blob storage a download goes through a signed link, which works for 60 minutes for whoever holds it. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off Deletes it: it comes back when an admin restores it, and is gone for good once purged.
+A file or a link to an outside service (such as Google Drive) on a task, comment, Review round or project (a Key resource), downloadable by the people who can read what it is on; an image pasted into text is an attachment too. A file that waits for a Malware scan, or that one blocked, is listed by name and nobody downloads it, whoever added it, admins and Agents included. With S3 or Azure Blob storage a download goes through a signed link, which works for 60 minutes for whoever holds it. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off Deletes it: it comes back when an admin restores it, and is gone for good once purged.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Malware scan**:

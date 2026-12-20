@@ -1,0 +1,156 @@
+using Bunit;
+using Hasana.Application.Attachments;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class ProjectRolesScreenTests : LocalisedContextBase
+{
+    private static readonly PersonSummary HUDA = new(9, "Huda Nasser", "h@alnoor.example");
+
+    private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
+
+    private readonly StubBrowserFiles _files = new();
+
+    public ProjectRolesScreenTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserFiles>(_files);
+        Services.AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DefaultServerAnswers.POSTED));
+    }
+
+    [Theory]
+    [InlineData("en", "Add role", "Change the role of Huda Nasser", "Remove the role of Huda Nasser")]
+    [InlineData("ar", "إضافة دور", "تغيير دور Huda Nasser", "إزالة دور Huda Nasser")]
+    public void The_roles_are_listed_as_the_server_orders_them_with_ways_to_change_them(string code, string add, string edit, string remove)
+    {
+        UseLanguage(code);
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(MONA, "Delivery"), new ProjectRoleView(HUDA, "Design")] });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["Mona Al-Saud Delivery", "Huda Nasser Design"],
+            page.FindAll("#project-roles .list-col-grow").Select(row => string.Join(' ', row.QuerySelectorAll(":scope > span").Select(span => span.TextContent.Trim()))));
+        Assert.Equal(add, page.Find("#add-project-role-open").TextContent.Trim());
+        Assert.Equal(edit, Unisolated(page.Find("#edit-project-role-9-open").TextContent));
+        Assert.Equal(remove, Unisolated(page.Find("#remove-project-role-9").GetAttribute("aria-label")!));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_reader_sees_the_roles_and_Key_resources_and_changes_neither()
+    {
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            CanEdit = false,
+            Roles = [new ProjectRoleView(HUDA, "Design")],
+            KeyResources = [Resource() with { CanRemove = false }],
+        });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Contains("Design", page.Find("#project-roles").TextContent);
+        Assert.Single(page.FindAll("#key-resources-4"));
+        Assert.Empty(page.FindAll("#project-roles-card button, #project-key-resources-card button, #key-resource-attach"));
+    }
+
+    [Theory]
+    [InlineData("en", "No roles yet.", "No Key resources yet.")]
+    [InlineData("ar", "لا توجد أدوار بعد.", "لا توجد موارد أساسية بعد.")]
+    public void A_project_with_neither_says_so(string code, string roles, string resources)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(roles, page.Find("#project-roles-card p").TextContent);
+        Assert.Equal(resources, page.Find("#project-key-resources-card p").TextContent);
+    }
+
+    [Fact]
+    public void A_role_is_given_to_a_reader_who_holds_none()
+    {
+        Server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), new[] { HUDA, MONA });
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(["Mona Al-Saud"], page.FindAll("#new-project-role-person option").Skip(1).Select(option => option.TextContent.Split('(', '<')[0].Trim().Trim('\u2068', '\u2069')));
+        page.Find("#new-project-role-person").Change("1");
+        page.Find("#new-project-role-label").Change("Delivery");
+        page.Find("#add-project-role-form").Submit();
+
+        ProjectRoleForm sent = Assert.Single(Server.Sent<IProjectRoleService, ProjectRoleForm>(service => service.SetRoleAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, (long?)MONA.Id, "Delivery"), (sent.ProjectId, sent.PersonId, sent.Label));
+    }
+
+    [Fact]
+    public void A_role_is_relabelled_and_removed()
+    {
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal("Design", page.Find("#project-role-label-9").GetAttribute("value"));
+        page.Find("#project-role-label-9").Change("Design and QA");
+        page.Find("#edit-project-role-9-form").Submit();
+        page.Find("#remove-project-role-9").Click();
+
+        ProjectRoleForm sent = Assert.Single(Server.Sent<IProjectRoleService, ProjectRoleForm>(service => service.SetRoleAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, (long?)9, "Design and QA"), (sent.ProjectId, sent.PersonId, sent.Label));
+        Assert.Single(Server.CallsTo<IProjectRoleService>(service => service.RemoveRoleAsync(0, 0, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Enter a role.")]
+    [InlineData("ar", "أدخل الدور.")]
+    public void A_role_with_no_label_is_refused_on_the_field(string code, string refusal)
+    {
+        UseLanguage(code);
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#project-role-label-9").Change(string.Empty);
+        page.Find("#edit-project-role-9-form").Submit();
+
+        Assert.Contains(refusal, page.Find("#edit-project-role-9").TextContent);
+        Assert.Empty(Server.CallsTo<IProjectRoleService>(service => service.SetRoleAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Key_resources_are_uploaded_linked_and_removed_on_the_project(string code)
+    {
+        UseLanguage(code);
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { KeyResources = [Resource()] });
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#key-resource-attach-file").Change(string.Empty);
+        page.Find("#key-resource-attach-link-url").Change("https://drive.example/plan");
+        page.Find("#key-resource-attach-link-form").Submit();
+        page.Find("#remove-key-resources-4").Click();
+
+        Assert.Equal(DefaultServerAnswers.LAUNCH, Assert.Single(_files.Sent).Place.ProjectId);
+        NewLinkForm link = Assert.Single(Server.Sent<IAttachmentService, NewLinkForm>(service => service.AddLinkAsync(default!, default)));
+        Assert.Equal(DefaultServerAnswers.LAUNCH, link.Place.ProjectId);
+        Assert.Equal([4], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
+        AssertFitsAPhone(page);
+    }
+
+    private static AttachmentView Resource() => new(4, "brief.pdf", null, 2048, false, HUDA, DefaultServerAnswers.POSTED, true);
+
+    private static string Unisolated(string text) => text.Replace("⁨", string.Empty).Replace("⁩", string.Empty).Trim();
+
+    private void Shows(ProjectOverview overview) =>
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), overview);
+
+    private IRenderedComponent<ProjectPage> Show()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH));
+        return Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+    }
+}

@@ -159,6 +159,18 @@ public enum NoticeKind
     /// <summary>Someone else made a task assigned to the recipient wait on a blocking task that is still open, by a finish to start dependency.</summary>
     BlockingTaskAdded,
 
+    /// <summary>The recipient was named Project owner.</summary>
+    NamedProjectOwner,
+
+    /// <summary>The recipient was added as a Project member.</summary>
+    AddedToProject,
+
+    /// <summary>A Status update mentioned the recipient.</summary>
+    MentionedInStatusUpdate,
+
+    /// <summary>A Status update mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInStatusUpdate,
+
     /// <summary>A move of the Due date the recipient was told of was undone.</summary>
     DueDateChangeUndone,
 
