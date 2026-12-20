@@ -9,8 +9,7 @@
 # checkout's path, so they stay the same across runs. When something else holds a port, start says so; set
 # HASANA_RUN_SLOT (0-999) to pick another slot. The slot is remembered for this checkout (in its git directory), so
 # later commands use it until HASANA_RUN_SLOT is set to something else.
-# Each slot has its own host name under localhost, which browsers send to this machine, so each run keeps its own
-# session cookie: browsers share a host's cookies across ports, and one run's session cookie signs another out.
+# Each slot has its own host name under localhost, hasana-<slot>.localhost, which browsers send to this machine.
 # Each command that changes a running app first checks that this checkout started it, and refuses otherwise.
 set -eu
 cd "$(dirname "$0")/.."
@@ -50,6 +49,7 @@ else
 fi
 app_port=$((7000 + slot))
 db_port=$((17000 + slot))
+listen=http://localhost:$app_port
 address=http://hasana-$slot.localhost:$app_port
 container=hasana-run-pg-$checksum
 state=/tmp/hasana-run-$checksum
@@ -183,7 +183,7 @@ start() {
   (
     cd src/Hasana.Server
     export ConnectionStrings__Hasana="Host=localhost;Port=$db_port;Database=hasana;Username=hasana;Password=hasana"
-    export Hasana__SecretKey=dev-secret-key-0123456789abcdefghijklmnop ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="http://localhost:$app_port"
+    export Hasana__SecretKey=dev-secret-key-0123456789abcdefghijklmnop ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="$listen"
     exec nohup dotnet "$app" > "$state/app.log" 2>&1 < /dev/null
   ) &
   echo $! > "$state/pid"

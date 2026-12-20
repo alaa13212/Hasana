@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220123444_KeepImportAfterFailedLinks";
+    public override string LastMigrationId => "20261220144952_AddProviderTokenTrades";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3291,6 +3291,43 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_admin_sign_in_links_token_hash");
 
                 b.ToTable("admin_sign_in_links");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SignIn.ProviderTokenTrade", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("EncryptedGivenToken")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("encrypted_given_token");
+
+                b.Property<DateTimeOffset>("TradedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("traded_at");
+
+                b.Property<string>("TradedTokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("traded_token_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_provider_token_trades");
+
+                b.HasIndex("TradedAt")
+                    .HasDatabaseName("ix_provider_token_trades_traded_at");
+
+                b.HasIndex("TradedTokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_provider_token_trades_traded_token_hash");
+
+                b.ToTable("provider_token_trades");
             });
 
         modelBuilder.Entity("Hasana.Domain.SignIn.SignInProvider", b =>

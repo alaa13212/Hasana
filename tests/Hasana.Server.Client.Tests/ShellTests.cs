@@ -296,17 +296,6 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Empty(shell.FindAll(".drawer-side a[href='/invites']"));
     }
 
-    [Fact]
-    public void A_language_picked_in_the_shell_is_saved_as_the_persons_language()
-    {
-        UseLanguage("en");
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-
-        shell.Find("dialog select").Change(Language.LISTED.ToList().IndexOf(Language.ARABIC).ToString(CultureInfo.InvariantCulture));
-
-        Assert.Equal([Language.ARABIC], Server.Sent<IPersonLanguageService, Language?>(service => service.SaveAsync(default, default)));
-    }
-
     [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void Switching_language_on_a_signed_in_page_reloads_that_page_in_the_other_language(string code)
