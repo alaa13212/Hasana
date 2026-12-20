@@ -32,6 +32,11 @@
                                     <span>@Localizer["RecordedDecisionWithdrawn"]</span>
                                 }
                             </span>
+                            @if (decision.IsSuperseded)
+                            {
+                                <SupersededByNote Id="@($"task-recorded-decision-superseded-{decision.Id}")" Decision="decision.SupersededBy" DetailsId="@DETAILS_ID"
+                                                  OnOpen="decisionId => _openDecisionId = decisionId"/>
+                            }
                         </div>
                     </ItemTemplate>
                 </ItemList>
@@ -43,7 +48,7 @@
         </ChildContent>
     </PageSection>
 }
-<RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnChanged="LoadAsync"/>
+<RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnOpenDecision="decisionId => _openDecisionId = decisionId" OnChanged="LoadAsync"/>
 
 @code {
     private const string DETAILS_ID = "task-recorded-decision-details";

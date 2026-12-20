@@ -231,4 +231,10 @@
   <data name="PastTargetFinish" xml:space="preserve">
     <value>تجاوز المشروع {7} موعد الانتهاء المستهدف</value>
   </data>
+  <data name="DecisionSuperseded" xml:space="preserve">
+    <value>سجّل {0} قرارًا يحلّ محلّ القرار المتّخذ بشأن {1}</value>
+  </data>
+  <data name="DecisionStandsAgain" xml:space="preserve">
+    <value>عاد القرار المتّخذ بشأن {1} نافذًا: غيّر {0} القرار المسجَّل الذي حلّ محلّه</value>
+  </data>
 </root>

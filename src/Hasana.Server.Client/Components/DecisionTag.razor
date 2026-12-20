@@ -1,17 +1,15 @@
 @using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="@($"decision-tag badge badge-sm whitespace-nowrap {TagClass}")">
-    @Localizer[IsRecorded ? "DecisionTagRecorded" : Outcome switch
-    {
-        DecisionOutcome.Declined => "DecisionTagDeclined",
-        DecisionOutcome.Answered => "DecisionTagDecided",
-        _ => "DecisionTagPicked"
-    }]
+@{
+    (string key, string tagClass) = Look;
+}
+<span class="@($"decision-tag badge badge-sm whitespace-nowrap {tagClass}")">
+    @Localizer[key]
 </span>
 
 @code {
-    /// <summary>What decided the Decision request; unused for a Recorded decision.</summary>
+    /// <summary>What decided the Decision request; unused for a Recorded or superseded decision.</summary>
     [Parameter]
     public DecisionOutcome Outcome { get; set; }
 
@@ -19,5 +17,17 @@
     [Parameter]
     public bool IsRecorded { get; set; }
 
-    private string TagClass => IsRecorded ? "badge-info badge-soft" : Outcome == DecisionOutcome.Declined ? "badge-error badge-soft" : "badge-success badge-soft";
+    /// <summary>Whether the tag marks a superseded decision, of either kind.</summary>
+    [Parameter]
+    public bool IsSuperseded { get; set; }
+
+    /// <summary>The key of the tag's words and the classes that colour it.</summary>
+    private (string Key, string Class) Look => (IsSuperseded, IsRecorded, Outcome) switch
+    {
+        (true, _, _) => ("DecisionTagSuperseded", "badge-ghost"),
+        (_, true, _) => ("DecisionTagRecorded", "badge-info badge-soft"),
+        (_, _, DecisionOutcome.Declined) => ("DecisionTagDeclined", "badge-error badge-soft"),
+        (_, _, DecisionOutcome.Answered) => ("DecisionTagDecided", "badge-success badge-soft"),
+        _ => ("DecisionTagPicked", "badge-success badge-soft"),
+    };
 }

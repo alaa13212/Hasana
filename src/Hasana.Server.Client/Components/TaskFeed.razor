@@ -40,6 +40,10 @@
                 <p class="font-semibold"><UserText Text="@decided.Question"/></p>
                 <DecisionAnswer Result="DecisionResult.From(decided)" IsExplained="true"/>
                 <p class="text-muted flex flex-wrap gap-x-2 text-sm"><UserText Text="@decided.Decider!.Name"/> <RelativeTime At="decided.DecidedAt!.Value"/></p>
+                @if (decision.IsSuperseded)
+                {
+                    <SupersededByNote Id="@($"decision-superseded-{decision.Id}")" Decision="decision.SupersededBy"/>
+                }
             </div>
         }
         <ItemList TItem="FeedEntry" Id="task-feed" Items="Shown" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"

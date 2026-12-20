@@ -231,4 +231,10 @@
   <data name="PastTargetFinish" xml:space="preserve">
     <value>The project {7} passed its Target finish</value>
   </data>
+  <data name="DecisionSuperseded" xml:space="preserve">
+    <value>{0} recorded a decision that supersedes the Decision on {1}</value>
+  </data>
+  <data name="DecisionStandsAgain" xml:space="preserve">
+    <value>The Decision on {1} stands again: {0} changed the recorded decision that superseded it</value>
+  </data>
 </root>

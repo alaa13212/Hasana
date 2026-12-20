@@ -4,16 +4,19 @@ using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
+using Hasana.Application.Visibility;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
+internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
 {
     public Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken) =>
         db.WorkReviews
@@ -38,6 +41,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
     public async Task<IReadOnlyList<DecisionRequestView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
         List<DecisionRequest> decisions = await db.DecisionRequests.AsNoTrackingWithIdentityResolution()
+            .IncludeSuperseding()
             .Include(decision => decision.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Author)
             .Include(decision => decision.Rounds).ThenInclude(round => round.Decider)
             .Include(decision => decision.Rounds).ThenInclude(round => round.Team)
@@ -50,11 +54,12 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         long viewerId = session.RequirePersonId();
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, decisions.Any(d => d.CurrentRound.TeamId is not null), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
+        HashSet<long> readableProjectIds = await ReadableSupersedingProjectsAsync(decisions, cancellationToken);
         return decisions.Select(decision =>
         {
             bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
             bool isLate = !task.IsClosed && decision.IsAnswerLate(today);
-            return ViewOf(decision, new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute)) with { IsLate = isLate };
+            return ViewOf(decision, new DecisionReading(new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute), isLate, readableProjectIds));
         }).ToList();
     }
 
@@ -85,9 +90,22 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         return new WorkReviewView(review.Outcome, review.IsWithdrawn, deliverables, rights.CanChange, rights.CanCancel);
     }
 
-    private static DecisionRequestView ViewOf(DecisionRequest decision, ReviewViewer viewer)
+    /// <summary>The ids of the projects the caller may read among those of the Recorded decisions that supersede <paramref name="decisions" />.</summary>
+    private async Task<HashSet<long>> ReadableSupersedingProjectsAsync(List<DecisionRequest> decisions, CancellationToken cancellationToken)
     {
-        DecisionRights rights = decision.RightsFor(viewer);
+        long[] projectIds = decisions.SelectMany(decision => decision.SupersededBy).Select(link => link.Decision.ProjectId).Distinct().ToArray();
+        if (projectIds.Length == 0)
+            return [];
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return (await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
+    /// <summary>The view of <paramref name="decision" />, read with the standing Recorded decisions that supersede it, as <paramref name="reading" /> sees it.</summary>
+    private static DecisionRequestView ViewOf(DecisionRequest decision, DecisionReading reading)
+    {
+        DecisionRights rights = decision.RightsFor(reading.Viewer);
+        SupersededDecision[] readableSuperseding = decision.SupersededBy.Where(link => reading.ReadableProjectIds.Contains(link.Decision.ProjectId)).ToArray();
         return new DecisionRequestView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
             decision.Rounds.Select(round => ViewOf(round, rights.CanAttach && round == decision.CurrentRound) with { Names = decision.Outcomes }).ToList(),
             rights.CanAnswer,
@@ -96,7 +114,10 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             rights.CanWithdraw,
             rights.CanAttach,
             rights.CanRoute,
-            TypeName: decision.TypeName);
+            reading.IsLate,
+            decision.TypeName,
+            decision.SupersededBy.Count > 0,
+            SupersedingDecisionView.From(readableSuperseding));
     }
 
     private static DecisionRoundView ViewOf(DecisionRound round, bool canRemove) =>
@@ -143,4 +164,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
 
         return (await db.ReadTeamTreeAsync(cancellationToken), await db.ReadStandingAsync(personId, cancellationToken));
     }
+
+    /// <summary>Who reads a Decision request, whether its answer is late, and the projects the reader may read, whose Recorded decisions "Superseded by" may name.</summary>
+    private readonly record struct DecisionReading(ReviewViewer Viewer, bool IsLate, IReadOnlySet<long> ReadableProjectIds);
 }

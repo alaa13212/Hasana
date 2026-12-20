@@ -190,7 +190,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     }
 
     private static ProjectDecisions Listed(IReadOnlyList<ProjectDecision> asked, bool hasMore = false) =>
-        new(asked.Select(ProjectDecisionEntry.From).ToList(), [], asked.Select(decision => decision.Decider).Distinct().ToList(), hasMore, 0, false, CanRecord: false);
+        new(asked.Select(ProjectDecisionEntry.From).ToList(), asked.Select(decision => decision.Decider).Distinct().ToList(), hasMore, CanRecord: false, new([], 0, false), new([], 0, false));
 
     private IReadOnlyList<ProjectDecisionsQuery> Sent() =>
         Server.Sent<IProjectDecisionsService, ProjectDecisionsQuery>(service => service.GetAsync(default!, default));

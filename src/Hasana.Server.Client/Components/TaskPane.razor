@@ -210,6 +210,10 @@
                             {
                                 <div @key="decision.Id" id="decision-field-@decision.Id" title="@decision.Rounds[^1].Question">
                                     <DecisionAnswer Result="DecisionResult.From(decision.Rounds[^1])"/>
+                                    @if (decision.IsSuperseded)
+                                    {
+                                        <SupersededByNote Id="@($"decision-field-superseded-{decision.Id}")" Decision="decision.SupersededBy"/>
+                                    }
                                 </div>
                             }
                         </div>

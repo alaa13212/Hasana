@@ -1,8 +1,8 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Search
-@inject IStringLocalizer<Strings> Localizer
+@typeparam TItem
 
-<div id="@Id" class="task-picker flex flex-col gap-1" @onkeydown="CloseOnEscape">
+<div id="@Id" class="search-picker flex flex-col gap-1" @onkeydown="CloseOnEscape">
     <input id="@($"{Id}-text")" type="text" class="input input-sm w-full" dir="auto" role="combobox" aria-expanded="@(_found is null ? "false" : "true")" aria-controls="@($"{Id}-results")"
            aria-label="@Label" placeholder="@Placeholder" maxlength="@MaxLength" value="@_text" @oninput="TypeAsync" @onfocus="SearchAsync"/>
     @if (_found is { } found)
@@ -10,17 +10,17 @@
         <div id="@($"{Id}-results")" class="rounded-box border border-base-300 bg-base-100 p-1">
             @if (found.Count == 0)
             {
-                <p id="@($"{Id}-none")" class="text-muted px-2 py-1 text-sm">@Localizer["TaskPickerNoMatch", _text.Trim()]</p>
+                <p id="@($"{Id}-none")" class="text-muted px-2 py-1 text-sm">@NoMatch(_text.Trim())</p>
             }
             else
             {
-                <ItemList TItem="SearchSuggestion" Items="found" Label="@Label" IsPlain="true" EmptyText="@string.Empty">
+                <ItemList TItem="TItem" Items="found" Label="@Label" IsPlain="true" EmptyText="@string.Empty">
                     <ItemTemplate Context="item">
-                        <ActionButton Id="@($"{Id}-pick-{item.Id}")" Text="@item.Name" Class="btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start" OnClick="() => PickAsync(item)">
-                            <span class="font-medium"><UserText Text="@item.Name"/></span>
-                            @if (item.Detail is not null)
+                        <ActionButton Id="@($"{Id}-pick-{KeyOf(item)}")" Text="@NameOf(item)" Class="btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start" OnClick="() => PickAsync(item)">
+                            <span class="font-medium"><UserText Text="@NameOf(item)"/></span>
+                            @if (DetailOf(item) is { } detail)
                             {
-                                <span class="text-muted truncate text-sm"><UserText Text="@item.Detail"/></span>
+                                <span class="text-muted truncate text-sm"><UserText Text="@detail"/></span>
                             }
                         </ActionButton>
                     </ItemTemplate>
@@ -32,7 +32,7 @@
 
 @code {
     private string _text = string.Empty;
-    private IReadOnlyList<SearchSuggestion>? _found;
+    private IReadOnlyList<TItem>? _found;
     private long _version;
 
     /// <summary>The element id of the picker; its parts start with it.</summary>
@@ -47,13 +47,13 @@
     [Parameter, EditorRequired]
     public string Placeholder { get; set; } = string.Empty;
 
-    /// <summary>Finds the tasks whose name has the typed words, as many as may be picked.</summary>
+    /// <summary>Finds the items whose words have the typed words, as many as may be picked.</summary>
     [Parameter, EditorRequired]
-    public Func<string, Task<IReadOnlyList<SearchSuggestion>>> Find { get; set; } = null!;
+    public Func<string, Task<IReadOnlyList<TItem>>> Find { get; set; } = null!;
 
-    /// <summary>Runs with the task the person picked.</summary>
+    /// <summary>Runs with the item the person picked.</summary>
     [Parameter, EditorRequired]
-    public EventCallback<SearchSuggestion> OnPick { get; set; }
+    public EventCallback<TItem> OnPick { get; set; }
 
     /// <summary>The most characters that may be typed.</summary>
     [Parameter]
@@ -68,7 +68,7 @@
     private async Task SearchAsync()
     {
         long version = ++_version;
-        IReadOnlyList<SearchSuggestion> found;
+        IReadOnlyList<TItem> found;
         try
         {
             found = await Find(_text);
@@ -82,7 +82,7 @@
             _found = found;
     }
 
-    private async Task PickAsync(SearchSuggestion item)
+    private async Task PickAsync(TItem item)
     {
         Close();
         await OnPick.InvokeAsync(item);

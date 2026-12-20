@@ -35,16 +35,21 @@ internal sealed class RecordedDecisionService(
     INoticeProducer notices,
     IWorkingCalendarService calendars,
     IRecordedDecisionTasks linkedTasks,
+    ISupersededDecisions superseding,
+    ISupersedingNotices supersedingNotices,
+    ISupersededDecisionNames supersededNames,
     TimeProvider clock) : IRecordedDecisionService
 {
     public async Task<RecordedDecisionView> GetAsync(long recordedDecisionId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         RecordedDecision decision = await Readable(scope).AsNoTracking()
+                                        .IncludeSuperseding()
                                         .Include(item => item.Project)
                                         .Include(item => item.Deciders).ThenInclude(decider => decider.Person)
                                         .Include(item => item.WithdrawnBy)
                                         .Include(item => item.Tasks)
+                                        .Include(item => item.Supersedes)
                                         .AsSplitQuery()
                                         .SingleOrDefaultAsync(item => item.Id == recordedDecisionId, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
@@ -55,7 +60,11 @@ internal sealed class RecordedDecisionService(
             .Where(attachment => attachment.RecordedDecisionId == recordedDecisionId).ToListAsync(cancellationToken);
         (string why, string whyHtml) = await richText.ShowAsync(decision.Why, canEdit, cancellationToken);
         RecordedDecisionHistory pastChanges = await ReadHistoryAsync(scope, new RecordedDecisionHistoryQuery { RecordedDecisionId = recordedDecisionId }, cancellationToken);
-        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), attachments.ToViews(_ => canEdit), pastChanges));
+        long[] earlierIds = decision.Supersedes.Select(link => link.EarlierDecisionId).OfType<long>().ToArray();
+        long[] requestIds = decision.Supersedes.Select(link => link.RequestId).OfType<long>().ToArray();
+        SupersededNames earlier = await supersededNames.ReadAsync(earlierIds, requestIds, cancellationToken);
+        List<SupersededDecisionView> supersedes = [.. earlierIds.Select(earlier.OfDecision), .. requestIds.Select(earlier.OfRequest)];
+        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), attachments.ToViews(_ => canEdit), pastChanges, supersedes));
     }
 
     public async Task<RecordedDecisionHistory> GetHistoryAsync(RecordedDecisionHistoryQuery query, CancellationToken cancellationToken)
@@ -83,6 +92,7 @@ internal sealed class RecordedDecisionService(
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         long[] taskIds = [taskId, .. await linkedTasks.MergedIntoAsync(taskId, cancellationToken)];
         List<RecordedDecision> linked = await Readable(scope).AsNoTracking()
+            .IncludeSuperseding()
             .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
             .Include(decision => decision.WithdrawnBy)
             .Where(decision => decision.Tasks.Any(link => taskIds.Contains(link.TaskId)))
@@ -107,9 +117,11 @@ internal sealed class RecordedDecisionService(
                 Tasks = (await RequireReadableTasksAsync(form.TaskIds, cancellationToken)).Select(taskId => new RecordedDecisionTask { TaskId = taskId }).ToList(),
             };
             recorded.DecideOn(form.DecidedOn!.Value, content.Calendar);
+            SupersedingPlan plan = await superseding.PlanAsync(recorded, form, cancellationToken);
             db.RecordedDecisions.Add(recorded);
             history.Record(recorded, RecordedDecisionChangeKind.Recorded);
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionRecorded) { ToLabelOrName = recorded.What });
+            await superseding.ApplyAsync(recorded, plan, cancellationToken);
             RecordLinked(recorded, recorded.Tasks.Select(link => link.TaskId));
             await notices.ProduceRecordedDecisionMentionsAsync(recorded, string.Empty, cancellationToken);
         }, cancellationToken);
@@ -131,7 +143,8 @@ internal sealed class RecordedDecisionService(
             if (kept.Count + linked.Count > RecordedDecisionContentBase.MAX_TASKS)
                 throw new RefusedException(Refusal.TooManyRecordedDecisionLinks);
 
-            if (decision.What == content.What && decision.Why == content.Why.Value && decision.DecidedOn == form.DecidedOn && linked.Count == 0 && unlinked.Count == 0
+            SupersedingPlan plan = await superseding.PlanAsync(decision, form, cancellationToken);
+            if (decision.What == content.What && decision.Why == content.Why.Value && decision.DecidedOn == form.DecidedOn && linked.Count == 0 && unlinked.Count == 0 && plan.IsEmpty
                 && decision.Deciders.Select(decider => decider.PersonId).ToHashSet().SetEquals(deciderIds))
                 return;
 
@@ -145,6 +158,10 @@ internal sealed class RecordedDecisionService(
             edited.FromDeciders = string.Join(RecordedDecisionChange.NAME_SEPARATOR, decision.Deciders.Select(decider => decider.Person.Name).Order(StringComparer.CurrentCultureIgnoreCase));
             edited.LinkedTaskIds = linked.ToArray();
             edited.UnlinkedTaskIds = unlinked.ToArray();
+            edited.SupersededDecisionIds = plan.Added.Select(link => link.EarlierDecision?.Id).OfType<long>().ToArray();
+            edited.SupersededRequestIds = plan.Added.Select(link => link.Request?.Id).OfType<long>().ToArray();
+            edited.UnsupersededDecisionIds = plan.Removed.Select(link => link.EarlierDecisionId).OfType<long>().ToArray();
+            edited.UnsupersededRequestIds = plan.Removed.Select(link => link.RequestId).OfType<long>().ToArray();
             string previous = decision.Why;
             decision.What = content.What;
             decision.Why = content.Why.Value;
@@ -156,34 +173,38 @@ internal sealed class RecordedDecisionService(
             decision.Tasks.RemoveAll(link => unlinked.Contains(link.TaskId));
             decision.Tasks.AddRange(linked.Select(taskId => new RecordedDecisionTask { TaskId = taskId }));
             RecordLinked(decision, linked);
+            await superseding.ApplyAsync(decision, plan, cancellationToken);
             await notices.ProduceRecordedDecisionMentionsAsync(decision, previous, cancellationToken);
         }, cancellationToken);
     }
 
     public Task WithdrawAsync(long recordedDecisionId, CancellationToken cancellationToken) =>
-        ChangeAsync(recordedDecisionId, decision =>
+        ChangeAsync(recordedDecisionId, async decision =>
         {
             if (decision.IsWithdrawn)
-                return Task.CompletedTask;
+                return;
 
             RecordedDecisionChange withdrawn = history.Record(decision, RecordedDecisionChangeKind.Withdrawn);
             decision.WithdrawnAt = withdrawn.At;
             decision.WithdrawnById = withdrawn.ActorId;
             activity.Record(decision.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionWithdrawn) { ToLabelOrName = decision.What });
-            return Task.CompletedTask;
+            await supersedingNotices.TellAsync(await superseding.SoleAsync(decision, cancellationToken), isStandingAgain: true, cancellationToken);
         }, cancellationToken);
 
     public Task ReinstateAsync(long recordedDecisionId, CancellationToken cancellationToken) =>
-        ChangeAsync(recordedDecisionId, decision =>
+        ChangeAsync(recordedDecisionId, async decision =>
         {
             if (!decision.IsWithdrawn)
-                return Task.CompletedTask;
+                return;
 
-            history.Record(decision, RecordedDecisionChangeKind.Reinstated);
+            RecordedDecisionChange reinstated = history.Record(decision, RecordedDecisionChangeKind.Reinstated);
+            IReadOnlyList<SupersededDecision> dropped = await superseding.DropSupersededElsewhereAsync(decision, cancellationToken);
+            reinstated.UnsupersededDecisionIds = dropped.Select(link => link.EarlierDecisionId).OfType<long>().ToArray();
+            reinstated.UnsupersededRequestIds = dropped.Select(link => link.RequestId).OfType<long>().ToArray();
             decision.WithdrawnAt = null;
             decision.WithdrawnById = null;
             activity.Record(decision.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionReinstated) { ToLabelOrName = decision.What });
-            return Task.CompletedTask;
+            await supersedingNotices.TellAsync(decision.Supersedes, isStandingAgain: false, cancellationToken);
         }, cancellationToken);
 
     /// <summary>Tells the activity of each of <paramref name="taskIds" /> that <paramref name="decision" /> now links it.</summary>
@@ -208,6 +229,10 @@ internal sealed class RecordedDecisionService(
             RecordedDecision decision = await db.RecordedDecisions
                                             .Include(item => item.Deciders).ThenInclude(decider => decider.Person)
                                             .Include(item => item.Tasks)
+                                            .Include(item => item.Supersedes).ThenInclude(link => link.EarlierDecision)
+                                            .Include(item => item.Supersedes).ThenInclude(link => link.Request!).ThenInclude(request => request.Rounds)
+                                            .Include(item => item.Supersedes).ThenInclude(link => link.Request!).ThenInclude(request => request.Task)
+                                            .AsSplitQuery()
                                             .SingleOrDefaultAsync(item => item.Id == recordedDecisionId, cancellationToken)
                                         ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
             await decide(decision);
@@ -218,7 +243,8 @@ internal sealed class RecordedDecisionService(
     private async Task<Content> CheckAsync(RecordedDecisionContentBase form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        if (form.DeciderIds.Distinct().Count() > RecordedDecisionContentBase.MAX_DECIDERS || form.TaskIds.Distinct().Count() > RecordedDecisionContentBase.MAX_TASKS)
+        if (form.DeciderIds.Distinct().Count() > RecordedDecisionContentBase.MAX_DECIDERS || form.TaskIds.Distinct().Count() > RecordedDecisionContentBase.MAX_TASKS
+            || form.SupersededDecisionIds.Distinct().Count() + form.SupersededRequestIds.Distinct().Count() > RecordedDecisionContentBase.MAX_SUPERSEDED)
             throw new RefusedException(Refusal.TooManyRecordedDecisionLinks);
 
         StoredText why = TextLimit.OF_RECORDED_DECISION_WHY.Store(form.Why, markdownText);
@@ -256,8 +282,11 @@ internal sealed class RecordedDecisionService(
             .ToListAsync(cancellationToken);
         long[] taskIds = page.SelectMany(change => change.LinkedTaskIds.Concat(change.UnlinkedTaskIds)).Distinct().ToArray();
         LinkedTasks named = await linkedTasks.ReadAsync(scope, taskIds, cancellationToken);
+        SupersededNames earlier = await supersededNames.ReadAsync(
+            page.SelectMany(change => change.SupersededDecisionIds.Concat(change.UnsupersededDecisionIds)).Distinct().ToArray(),
+            page.SelectMany(change => change.SupersededRequestIds.Concat(change.UnsupersededRequestIds)).Distinct().ToArray(), cancellationToken);
         return new RecordedDecisionHistory(
-            page.Take(RecordedDecisionHistory.PAGE_SIZE).Select(change => RecordedDecisionChangeView.From(change, named.ViewOf)).ToList(),
+            page.Take(RecordedDecisionHistory.PAGE_SIZE).Select(change => RecordedDecisionChangeView.From(change, new RecordedDecisionChangeNames(named.ViewOf, earlier))).ToList(),
             page.Count > RecordedDecisionHistory.PAGE_SIZE);
     }
 

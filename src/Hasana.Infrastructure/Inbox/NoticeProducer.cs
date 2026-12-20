@@ -327,6 +327,18 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, decision.Why.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
+    public async Task ProduceSupersedingAsync(SupersedingNotice notice, CancellationToken cancellationToken)
+    {
+        Notice told = new() { Kind = notice.Kind, ActorId = actor.RequirePersonId(), At = clock.GetUtcNow() };
+        List<Delivery> deliveries = notice.Requests.Select(request =>
+        {
+            DecisionRound decided = request.CurrentRound;
+            long?[] concerned = [decided.DeciderId, decided.AuthorId, request.Task.AssigneeId];
+            return new Delivery(told with { TaskId = request.TaskId }, concerned.OfType<long>().Distinct().ToArray());
+        }).ToList();
+        await DeliverAsync(deliveries, cancellationToken);
+    }
+
     public async Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken)
     {
         long authorId = comment.StatusUpdate.AuthorId;

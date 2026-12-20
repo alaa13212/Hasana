@@ -57,6 +57,9 @@ public enum ProjectActivityKind
     /// <summary>A withdrawn Recorded decision was reinstated.</summary>
     DecisionReinstated,
 
+    /// <summary>A Recorded decision came to supersede an earlier Recorded decision or a task's Decision.</summary>
+    DecisionSuperseded,
+
     /// <summary>The Shift mode changed, from and to the Shift mode.</summary>
     ShiftModeChanged,
 

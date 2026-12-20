@@ -46,6 +46,21 @@ public sealed class AgentDecisionToolTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task An_agent_records_a_decision_that_supersedes_an_earlier_one_which_lists_it_as_superseded()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        CreatedItem earlier = await agent.ReadAsync<CreatedItem>("record_decision", new { decision = new { projectId = _project, what = "Ship in May", decidedOn = "2026-12-07" } });
+
+        CreatedItem newer = await agent.ReadAsync<CreatedItem>("record_decision",
+            new { decision = new { projectId = _project, what = "Ship in June", decidedOn = "2026-12-08", supersededDecisionIds = new[] { earlier.Id } } });
+        ProjectDecisions listed = await agent.ReadAsync<ProjectDecisions>("list_decisions", new { query = new { projectId = _project } });
+
+        Assert.Equal(newer.Id, Assert.Single(listed.Items).Recorded!.Id);
+        RecordedDecisionSummary superseded = Assert.Single(listed.Superseded.Items).Recorded!;
+        Assert.Equal((earlier.Id, new SupersedingDecisionView(newer.Id, "Ship in June")), (superseded.Id, superseded.SupersededBy));
+    }
+
+    [Fact]
     public async Task A_connection_that_may_only_read_lists_and_is_refused_recording_and_a_person_who_may_not_change_is_refused()
     {
         await using McpClient reader = await OpenAsync(_mona, AgentAccess.ReadOnly);

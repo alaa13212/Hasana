@@ -33,7 +33,7 @@
     {
         <p>@Localizer["Loading"]</p>
     }
-    else if (shown.Items.Count == 0 && shown.Withdrawn.Count == 0)
+    else if (shown.Items.Count == 0 && shown.Withdrawn.Items.Count == 0 && shown.Superseded.Items.Count == 0)
     {
         <p id="decisions-empty" class="text-muted">@Localizer[FilterCount > 0 ? "NoDecisionsMatchFilter" : "NoProjectDecisions"]</p>
     }
@@ -110,29 +110,42 @@
                 <ActionButton Id="decisions-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMore"]" OnClick="MoreAsync"/>
             }
         }
-        @if (shown.Withdrawn.Count > 0)
-        {
-            <FoldedSection Id="decisions-withdrawn" Heading="@Localizer["RecordedDecisionsWithdrawn", shown.WithdrawnCount]">
-                <ItemList TItem="RecordedDecisionSummary" Id="withdrawn-decisions" Items="shown.Withdrawn" Label="@Localizer["RecordedDecisionsWithdrawn", shown.WithdrawnCount]" IsPlain="true"
-                          EmptyText="@string.Empty" ItemKey="@(decision => decision.Id)">
-                    <ItemTemplate Context="withdrawn">
-                        <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                            <RecordedDecisionLink Id="@($"recorded-decision-open-{withdrawn.Id}")" Decision="withdrawn" DetailsId="@DETAILS_ID" Class="text-muted line-through" OnOpen="Open"/>
-                            <span class="text-muted flex flex-wrap gap-x-2 text-sm">
-                                <span>@Localizer["RecordedDecisionWithdrawnBy"] <UserText Text="@(withdrawn.WithdrawnBy?.Name ?? string.Empty)"/></span>
-                                <RelativeTime At="withdrawn.WithdrawnAt!.Value"/>
-                            </span>
-                        </div>
-                    </ItemTemplate>
-                </ItemList>
-                @if (shown.HasMoreWithdrawn)
+        <DecisionsFold TItem="ProjectDecisionEntry" Id="superseded" Page="shown.Superseded" Heading="@Localizer["RecordedDecisionsSuperseded", shown.Superseded.Count]"
+                       MoreText="@Localizer["DecisionsShowMoreSuperseded"]" ItemKey="@(entry => entry.Key)" OnMore="MoreSupersededAsync">
+            <ItemTemplate Context="entry">
+                @if (entry.Asked is { } asked)
                 {
-                    <ActionButton Id="decisions-withdrawn-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMoreWithdrawn"]" OnClick="MoreWithdrawnAsync"/>
+                    <div id="@($"superseded-decision-{entry.Key}")" class="text-muted">
+                        <ProjectDecisionWhat Decision="asked"/>
+                    </div>
+                    <span class="text-muted flex flex-wrap gap-x-2 text-sm">
+                        <button type="button" class="decision-source link text-start" @onclick="() => OnOpen.InvokeAsync(asked.TaskId)">
+                            <UserText Text="@asked.TaskName"/>
+                        </button>
+                        <RelativeTime At="asked.DecidedAt"/>
+                    </span>
+                    <SupersededByNote Id="@($"superseded-by-{entry.Key}")" Decision="asked.SupersededBy" DetailsId="@DETAILS_ID" OnOpen="Open"/>
                 }
-            </FoldedSection>
-        }
+                else if (entry.Recorded is { } recorded)
+                {
+                    <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="text-muted" OnOpen="Open"/>
+                    <span class="text-muted text-sm">@recorded.DecidedOn.ToShortDate()</span>
+                    <SupersededByNote Id="@($"superseded-by-{entry.Key}")" Decision="recorded.SupersededBy" DetailsId="@DETAILS_ID" OnOpen="Open"/>
+                }
+            </ItemTemplate>
+        </DecisionsFold>
+        <DecisionsFold TItem="RecordedDecisionSummary" Id="withdrawn" Page="shown.Withdrawn" Heading="@Localizer["RecordedDecisionsWithdrawn", shown.Withdrawn.Count]"
+                       MoreText="@Localizer["DecisionsShowMoreWithdrawn"]" ItemKey="@(decision => decision.Id)" OnMore="MoreWithdrawnAsync">
+            <ItemTemplate Context="withdrawn">
+                <RecordedDecisionLink Id="@($"recorded-decision-open-{withdrawn.Id}")" Decision="withdrawn" DetailsId="@DETAILS_ID" Class="text-muted line-through" OnOpen="Open"/>
+                <span class="text-muted flex flex-wrap gap-x-2 text-sm">
+                    <span>@Localizer["RecordedDecisionWithdrawnBy"] <UserText Text="@(withdrawn.WithdrawnBy?.Name ?? string.Empty)"/></span>
+                    <RelativeTime At="withdrawn.WithdrawnAt!.Value"/>
+                </span>
+            </ItemTemplate>
+        </DecisionsFold>
     }
-    <RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnChanged="LoadAsync"/>
+    <RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnOpenDecision="Open" OnChanged="LoadAsync"/>
 </div>
 
 @code {
@@ -208,6 +221,7 @@
     {
         _query.Pages = 1;
         _query.WithdrawnPages = 1;
+        _query.SupersededPages = 1;
         return LoadAsync();
     }
 
@@ -216,6 +230,12 @@
     private Task MoreAsync()
     {
         _query.Pages++;
+        return LoadAsync();
+    }
+
+    private Task MoreSupersededAsync()
+    {
+        _query.SupersededPages++;
         return LoadAsync();
     }
 

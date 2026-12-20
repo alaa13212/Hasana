@@ -31,4 +31,7 @@ public sealed class ProjectDecisionsQuery
 
     /// <summary>How many pages of withdrawn Recorded decisions to list, from the last withdrawn.</summary>
     public int WithdrawnPages { get; set; } = 1;
+
+    /// <summary>How many pages of superseded Decisions to list, from the newest.</summary>
+    public int SupersededPages { get; set; } = 1;
 }
