@@ -286,7 +286,6 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     public void Tapping_a_bar_shows_its_whole_name_and_tapping_again_cuts_it()
     {
         UseLanguage("en");
-        Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), new WorkloadMoveChoices(null, []));
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 

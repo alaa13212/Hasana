@@ -39,10 +39,12 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     ];
 
     private readonly StubBrowserDragging _dragging = new();
+    private readonly StubBrowserDocument _document = new();
 
     public WorkloadRebalancingScreenTests()
     {
         Services.AddSingleton<IBrowserDragging>(_dragging);
+        Services.AddSingleton<IBrowserDocument>(_document);
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
@@ -146,22 +148,50 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Week of 6 Dec 2026")]
-    [InlineData("ar", "أسبوع 6\u200F\u200F/12\u200F\u200F/2026")]
-    public void Tapping_a_bar_opens_the_pane_of_the_week_it_starts_in_as_a_bottom_sheet_and_tapping_it_again_keeps_it_open(string code, string week)
+    [InlineData("en", "Week of 13 Dec 2026")]
+    [InlineData("ar", "أسبوع 13\u200F\u200F/12\u200F\u200F/2026")]
+    public void Tapping_a_bar_on_a_phone_opens_the_pane_of_the_week_tapped_as_a_bottom_sheet_and_tapping_it_again_keeps_it_open(string code, string week)
     {
         UseLanguage(code);
+        _document.IsNarrow = true;
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
-        page.Find("#workload-tasks-1-4 .workload-task").Click();
+        page.FindAll("#workload-tasks-1-4 .workload-task")[0].QuerySelectorAll(".workload-task-week")[1].Click();
         page.WaitForElement("#week-earlier-11");
-        page.Find("#workload-tasks-1-4 .workload-task").Click();
+        page.FindAll("#workload-tasks-1-4 .workload-task")[0].QuerySelectorAll(".workload-task-week")[1].Click();
 
         Assert.Equal(week, page.Find("#workload-week-pane header p").TextContent.Trim());
-        Assert.Contains("is-sheet", page.Find("#workload-week-pane").ClassList);
-        Assert.Contains("is-picked", page.Find("#workload-cell-1-4-2026-12-06").ClassList);
+        AssertIsSheet(page);
+        Assert.Contains("is-picked", page.Find("#workload-cell-1-4-2026-12-13").ClassList);
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Tapping_a_week_on_a_phone_opens_its_pane_as_a_bottom_sheet()
+    {
+        UseLanguage("en");
+        _document.IsNarrow = true;
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForElement("#week-earlier-11");
+
+        AssertIsSheet(page);
+    }
+
+    [Fact]
+    public void Clicking_a_bar_on_a_wide_screen_shows_its_whole_name_and_opens_no_pane()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        page.Find("#workload-tasks-1-4 .workload-task-week").Click();
+
+        Assert.Contains("is-shown", page.Find("#workload-tasks-1-4 .workload-task").ClassList);
+        Assert.Empty(page.FindAll("#workload-week-pane"));
+        Assert.Empty(page.FindAll(".workload-cell.is-picked"));
     }
 
     [Fact]
@@ -252,6 +282,14 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, null));
 
         page.WaitForAssertion(() => Assert.Equal("Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.", page.Find("[role=alert]").TextContent.Trim()));
+    }
+
+    /// <summary>Asserts the week pane rises from the bottom of a narrow screen, leaving the page above it in view, instead of covering the page.</summary>
+    private static void AssertIsSheet(IRenderedComponent<WorkloadPage> page)
+    {
+        IReadOnlyList<string> classes = page.Find("#workload-week-pane").ClassList.ToList();
+        Assert.Contains("bottom-0", classes);
+        Assert.DoesNotContain("inset-0", classes);
     }
 
     private static DateChangeResult Moved() =>

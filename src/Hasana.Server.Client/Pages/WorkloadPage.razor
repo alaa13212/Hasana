@@ -127,7 +127,7 @@ else
     private string AddressOf(WeeklyCapacityMeasure measure) =>
         Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.AddressName());
 
-    private void Pick(WorkloadWeekPick pick) => _picked = pick == _picked ? null : pick;
+    private void Pick(WorkloadWeekPick? pick) => _picked = pick;
 
     private void ClosePane() => _picked = null;
 

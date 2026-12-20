@@ -1,4 +1,4 @@
-<aside id="@Id" class="@(IsSheet ? SHEET : FULL)" aria-label="@Label">
+<aside id="@Id" class="@($"{PANE} {(IsSheet ? SHEET : COVER)}")" aria-label="@Label">
     @Edge
     <header class="task-pane-head">
         @Heading
@@ -15,10 +15,14 @@
 </aside>
 
 @code {
-    private const string FULL = "task-pane fixed inset-0 z-30 flex flex-col bg-base-100 lg:sticky lg:z-auto lg:shrink-0";
+    /// <summary>Every pane: beside the page from 64rem, over it below that.</summary>
+    private const string PANE = "task-pane fixed z-30 flex flex-col bg-base-100 lg:sticky lg:z-auto lg:shrink-0";
 
-    private const string SHEET = "task-pane is-sheet fixed inset-x-0 bottom-0 z-30 flex max-h-[70dvh] flex-col rounded-t-box border-t border-base-300 bg-base-100 shadow-2xl "
-                                 + "lg:sticky lg:bottom-auto lg:z-auto lg:max-h-none lg:shrink-0 lg:rounded-none lg:border-t-0 lg:shadow-none";
+    /// <summary>A pane that covers the whole page below 64rem.</summary>
+    private const string COVER = "inset-0";
+
+    /// <summary>A pane that rises from the bottom below 64rem, as tall as its <c>pane-sheet</c> rule lets it.</summary>
+    private const string SHEET = "pane-sheet inset-x-0 bottom-0 rounded-t-box border-t border-base-300 shadow-2xl lg:bottom-auto lg:rounded-none lg:border-t-0 lg:shadow-none";
 
     /// <summary>The pane's element id.</summary>
     [Parameter, EditorRequired]

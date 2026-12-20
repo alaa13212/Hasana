@@ -2231,8 +2231,8 @@
         background: color-mix(in oklab, var(--color-primary) 10%, transparent);
     }
 
-    /* A bar that moves from the Workload is picked up wider than a phone, and the one being dragged stays faint where it was. */
-    @media (width >= 40rem) {
+    /* A bar that moves from the Workload is picked up where panes sit beside the page, the width page.js names, and the one being dragged stays faint where it was. */
+    @media (width >= 64rem) {
         .workload-task[data-slot-item] {
             cursor: grab;
         }
@@ -2310,6 +2310,19 @@
         line-height: 1.3;
         text-align: start;
         cursor: pointer;
+    }
+
+    /* A bar's part in one week, laid over it so a click says which week was clicked. The lane's days run the same way in every language, so in an
+       Arabic bar a part starts from the bar's end. */
+    .workload-task-week {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: calc((var(--week-from) - var(--from)) / (var(--to) - var(--from)) * 100%);
+        inline-size: calc((var(--week-to) - var(--week-from)) / (var(--to) - var(--from)) * 100%);
+    }
+
+    .workload-task[dir="rtl"] .workload-task-week {
+        inset-inline-start: calc((var(--to) - var(--week-to)) / (var(--to) - var(--from)) * 100%);
     }
 
     .workload-task::before {
@@ -2542,6 +2555,21 @@
     /* The task pane */
     .task-pane {
         border-inline-start: 1px solid var(--color-base-300);
+    }
+
+    /* A pane risen from the bottom of a narrow screen, and room under the page before it as tall as the pane can be, so the page's last rows scroll up above it. */
+    @media (width < 64rem) {
+        :root {
+            --pane-sheet-size: 70dvh;
+        }
+
+        .pane-sheet {
+            max-block-size: var(--pane-sheet-size);
+        }
+
+        :has(+ .pane-sheet) {
+            padding-block-end: var(--pane-sheet-size);
+        }
     }
 
     @media (width >= 64rem) {
