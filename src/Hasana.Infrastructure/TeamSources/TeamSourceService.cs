@@ -5,7 +5,6 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -106,8 +105,11 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
     }
 
     /// <summary>Adds <paramref name="change" /> to the change list as made now by <paramref name="admin" />.</summary>
-    private void Add(Person admin, OrganisationSettingChange change) =>
-        db.OrganisationSettingChanges.AddRange(new[] { change }.MadeBy(admin, clock.GetUtcNow()));
+    private void Add(Person admin, OrganisationSettingChange change)
+    {
+        change.RecordAuthor(admin, clock.GetUtcNow());
+        db.OrganisationSettingChanges.Add(change);
+    }
 
     private async Task<TeamSourceSettings> ReadAsync(CancellationToken cancellationToken)
     {

@@ -8,13 +8,7 @@
 <div class="flex max-w-2xl flex-col gap-6">
     <PageHeading Text="@Localizer["AgentConnections"]"/>
 
-    @if (!Person.IsWorkspaceAdmin)
-    {
-        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
-    }
-    else
-    {
-        <RefusalAlert Refusal="Refusal"/>
+    <AdminOnly Refused="Refusal">
 
         <AgentConnectionList Connections="_agents?.Connections" ShouldShowPerson="true" OnRevoke="connection => ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None))">
             <Actions Context="connection">
@@ -45,7 +39,7 @@
                 </Action>
             </AgentClientList>
         </PageSection>
-    }
+    </AdminOnly>
 </div>
 
 @code {

@@ -10,6 +10,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 {
     private readonly Dictionary<LiveItem, IAsyncDisposable> _watches = new();
     private readonly SemaphoreSlim _watchLock = new(1, 1);
+    private readonly List<IAsyncDisposable> _ownedUntilDisposed = new();
     private CancellationTokenSource? _loadCancellation;
     private Task? _inFlightLoad;
     private Task? _pendingReload;
@@ -42,6 +43,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         _isDisposed = true;
         CancelInFlightLoad();
+        foreach (IAsyncDisposable owned in _ownedUntilDisposed)
+            await owned.DisposeAsync();
+
         await _watchLock.WaitAsync();
         try
         {
@@ -60,6 +64,13 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
     /// <summary>Reads the component's data from the server.</summary>
     protected virtual Task ReadAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>Keeps <paramref name="owned" /> until the component leaves the screen, then disposes it.</summary>
+    protected T DisposeWithComponent<T>(T owned) where T : IAsyncDisposable
+    {
+        _ownedUntilDisposed.Add(owned);
+        return owned;
+    }
 
     /// <summary>Clears any earlier refusal or missing state, cancels any earlier load and reads anew.</summary>
     protected Task LoadAsync()

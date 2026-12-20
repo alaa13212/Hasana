@@ -253,7 +253,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Empty((await DetailAsync()).Attachments!);
         await PurgeAsync(id);
-        await _workspace.ReleasedAsync(0);
+        await _workspace.RunJobsUntilFilesKeptAsync(0);
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains((ActivityKind.AttachmentRemoved, "hero.png", null), await HistoryAsync());
         Assert.Single(_workspace.Server.Files.Keys);
         await PurgeAsync(id);
-        await _workspace.ReleasedAsync(0);
+        await _workspace.RunJobsUntilFilesKeptAsync(0);
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
 
-        await _workspace.ReleasedAsync(2);
+        await _workspace.RunJobsUntilFilesKeptAsync(2);
         Assert.Equal(2, (await DetailAsync()).Attachments!.Count);
         Assert.Equal(HttpStatusCode.OK, await Files(_mona).DownloadStatusAsync(posted));
     }

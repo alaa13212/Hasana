@@ -180,7 +180,7 @@
     private IReadOnlyList<long?> TypeIdsFor(DeliverableForm part) =>
         [null, .. WorkTypes.Where(type => type.Id == part.TypeId || Request.Deliverables.All(other => other.TypeId != type.Id)).Select(type => (long?)type.Id)];
 
-    private IEnumerable<OfferedReviewType> WorkTypes => (Options.Types ?? []).Where(type => type.Kind == ReviewKind.WorkReview && !type.IsPending);
+    private IEnumerable<OfferedReviewType> WorkTypes => Options.Types.Where(type => type.Kind == ReviewKind.WorkReview && !type.IsPending);
 
     private string TypeText(long? typeId) =>
         WorkTypes.FirstOrDefault(type => type.Id == typeId) is { } found ? found.TeamName is null ? found.Name : Localizer["ReviewTypeOfTeam", found.Name, found.TeamName] : Localizer["PlainDeliverable"];

@@ -177,12 +177,12 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
         await SaveAsync(_mona, form);
 
         Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(dropped));
-        await _workspace.ReleasedAsync(1);
+        await _workspace.RunJobsUntilFilesKeptAsync(1);
 
         await Drafts(_mona).DiscardDraftAsync(new DraftQuery { TaskId = _task, Kind = DraftKind.Comment }, Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(kept));
-        await _workspace.ReleasedAsync(0);
+        await _workspace.RunJobsUntilFilesKeptAsync(0);
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
 
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(7));
 
-        await _workspace.ReleasedAsync(1);
+        await _workspace.RunJobsUntilFilesKeptAsync(1);
         Assert.Equal(held, Assert.Single((await ReadAsync(_mona, DraftKind.Comment))!.Files).Id);
     }
 

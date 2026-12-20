@@ -115,13 +115,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The folded name of the task, which search ranks by.</summary>
     public string NameSearchText { get; set; } = string.Empty;
 
-    /// <inheritdoc />
     public long? ImportLoadId { get; set; }
 
-    /// <inheritdoc />
     [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
 
-    /// <inheritdoc />
     public ImportLoad? ImportLoad { get; set; }
 
     public Project Project { get; set; } = null!;

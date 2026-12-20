@@ -68,10 +68,10 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// </summary>
     protected static string? PlainSpaces(string? text) => text?.Replace('\u202F', ' ');
 
-    /// <summary>Renders the page as the shell does for Huda, signed in with the id <paramref name="personId" /> and no workspace admin.</summary>
-    protected IRenderedComponent<TPage> RenderSignedIn<TPage>(long personId) where TPage : IComponent =>
+    /// <summary>Renders the page as the shell does for <paramref name="person" /> signed in.</summary>
+    protected IRenderedComponent<TPage> RenderSignedIn<TPage>(SignedInPerson person) where TPage : IComponent =>
         Render<CascadingValue<SignedInPerson>>(parameters => parameters
-            .Add(value => value.Value, new SignedInPerson(personId, "Huda", false))
+            .Add(value => value.Value, person)
             .AddChildContent<TPage>()).FindComponent<TPage>();
 
     /// <summary>

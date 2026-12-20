@@ -1,0 +1,28 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (!Person.IsWorkspaceAdmin)
+{
+    <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
+}
+else
+{
+    <RefusalAlert Refusal="Refused"/>
+    @ChildContent
+}
+
+@code {
+    /// <summary>The person signed in, as the shell passes them down.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    /// <summary>What the page's last read or action was refused for; null for nothing.</summary>
+    [Parameter]
+    public Refusal? Refused { get; set; }
+
+    /// <summary>What a workspace admin sees.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

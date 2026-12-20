@@ -28,7 +28,7 @@ internal sealed class StudioCast : IAsyncDisposable
 
     public required long ProjectId { get; init; }
 
-    public required long TaskId { get; set; }
+    public required long TaskId { get; init; }
 
     public static async Task<StudioCast> StartAsync(PostgresContainer postgres)
     {

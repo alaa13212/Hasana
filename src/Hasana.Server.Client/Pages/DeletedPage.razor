@@ -9,14 +9,8 @@
 <div class="flex max-w-3xl flex-col gap-6">
     <PageHeading Text="@Localizer["DeletedItems"]"/>
 
-    @if (!Person.IsWorkspaceAdmin)
-    {
-        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
-    }
-    else
-    {
+    <AdminOnly Refused="Refusal">
         <p>@Localizer["DeletedIntro", DeletionRetention.DAYS]</p>
-        <RefusalAlert Refusal="Refusal"/>
 
         <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items" EmptyText="@Localizer["NoDeletedItems"]" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
             <ItemTemplate Context="item">
@@ -38,7 +32,7 @@
                 </ConfirmButton>
             </ItemTemplate>
         </ItemList>
-    }
+    </AdminOnly>
 </div>
 
 @code {

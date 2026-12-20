@@ -1,5 +1,5 @@
 @attribute [Route(AgentActivityPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits LoadOnParametersComponentBase
 @using System.Globalization
 @using Hasana.Application.Activity
 @using Hasana.Application.Projects
@@ -71,12 +71,6 @@
     /// <summary>The address of what the agents of <paramref name="personId" /> did from <paramref name="since" /> on.</summary>
     public static string PathOf(long personId, DateTimeOffset since) =>
         string.Create(CultureInfo.InvariantCulture, $"{ROUTE}?{PERSON_QUERY}={personId}&{SINCE_QUERY}={since.ToUnixTimeSeconds()}");
-
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        await LoadAsync();
-    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

@@ -10,11 +10,7 @@
         <ItemList TItem="SuggestedValue" Items="Items" Label="@Localizer["SearchSuggestions"]" IsPlain="true" EmptyText="@string.Empty">
             <ItemTemplate Context="item">
                 <ActionButton Text="@item.Text" Id="@($"search-suggestion-{_listed.IndexOf(item)}")" aria-current="@(IsHighlighted(item) ? "true" : null)" Class="@ButtonClass(item)" OnClick="() => OnPick.InvokeAsync(item)">
-                    <span class="font-medium"><UserText Text="@item.Text"/></span>
-                    @if (item.Detail is not null)
-                    {
-                        <span class="text-muted truncate text-sm"><UserText Text="@item.Detail"/></span>
-                    }
+                    <NameAndDetail Name="@item.Text" Detail="@item.Detail"/>
                 </ActionButton>
             </ItemTemplate>
         </ItemList>

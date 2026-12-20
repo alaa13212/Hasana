@@ -1,7 +1,7 @@
 @using Hasana.Application.Decisions
-@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
@@ -16,7 +16,7 @@
 }
 
 @code {
-    private ReviewRequestOptions _options = new([], []);
+    private ReviewRequestOptions _options = ReviewRequestOptions.None;
 
     /// <summary>The task whose open Decision requests show.</summary>
     [Parameter, EditorRequired]
@@ -33,13 +33,6 @@
         if (!Open.Any(decision => decision.CanChange || decision.CanAskAgain))
             return;
 
-        try
-        {
-            _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            _options = new([], []);
-        }
+        _options = await Reviews.GetRequestOptionsOrNoneAsync(Detail.Id);
     }
 }

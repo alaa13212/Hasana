@@ -69,27 +69,29 @@ internal sealed class ReorganisationCast : IAsyncDisposable
         };
     }
 
-    /// <summary>Mona requests approval of the task for <paramref name="deliverables" />; each that names Omar is asked of Engineering instead and routed to him by its lead.</summary>
+    /// <summary>A deliverable named <paramref name="name" /> asked of Engineering, for Tariq to route to Omar, and of <paramref name="alsoAsked" /> directly.</summary>
+    public DeliverableForm ThroughTariqToOmar(string name, params TestWorkspace.Member[] alsoAsked) =>
+        new() { Name = name, TeamId = EngineeringId, ReviewerIds = alsoAsked.Select(reviewer => reviewer.Id).ToList() };
+
+    /// <summary>Mona requests approval of the task for <paramref name="deliverables" />, then Tariq routes to Omar each one asked of Engineering.</summary>
     public async Task RequestApprovalAsync(params DeliverableForm[] deliverables)
     {
-        List<int> routeOmar = new();
-        for (int index = 0; index < deliverables.Length; index++)
-        {
-            if (deliverables[index].ReviewerIds.Contains(Omar.Id))
-            {
-                deliverables[index].ReviewerIds = deliverables[index].ReviewerIds.Where(id => id != Omar.Id).ToList();
-                deliverables[index].TeamId = EngineeringId;
-                routeOmar.Add(index);
-            }
-        }
-
         await Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = TaskId, Deliverables = deliverables.ToList() }, Ct);
-        if (routeOmar.Count == 0)
+        await RouteToOmarAsync(deliverables.Select(deliverable => deliverable.TeamId == EngineeringId).ToList());
+    }
+
+    /// <summary>Tariq routes to Omar each deliverable of the request, in order, that <paramref name="isRouted" /> marks.</summary>
+    public async Task RouteToOmarAsync(IReadOnlyList<bool> isRouted)
+    {
+        if (!isRouted.Contains(true))
             return;
 
         TaskDetail detail = await Mona.Tasks.GetTaskAsync(TaskId, Ct);
-        foreach (int index in routeOmar)
-            await EngLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = TaskId, DeliverableId = detail.Review!.Deliverables[index].Id, TargetId = Omar.Id }, Ct);
+        for (int index = 0; index < isRouted.Count; index++)
+        {
+            if (isRouted[index])
+                await EngLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = TaskId, DeliverableId = detail.Review!.Deliverables[index].Id, TargetId = Omar.Id }, Ct);
+        }
     }
 
     public ValueTask DisposeAsync() => Workspace.DisposeAsync();

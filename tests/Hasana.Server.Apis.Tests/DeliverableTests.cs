@@ -27,7 +27,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Each_deliverable_has_its_own_reviewers_verdicts_and_rounds()
     {
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Omar));
+        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(VIDEO));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.NotAReviewer, () => VerdictAsync(_cast.Sara, (VIDEO, Verdict.Approve)));
         await VerdictAsync(_cast.Sara, (CODE, Verdict.Approve));
@@ -50,7 +50,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_Reject_of_one_deliverable_outranks_the_changes_asked_on_another()
     {
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Omar));
+        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(VIDEO));
         await VerdictAsync(_cast.Omar, (VIDEO, Verdict.Reject));
         await VerdictAsync(_cast.Sara, (CODE, Verdict.RequestChanges));
         Assert.Equal(WorkStatus.ReviewRejected, (await DetailAsync()).Status);
@@ -65,7 +65,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task An_optional_deliverable_does_not_hold_the_review_up_or_send_the_task_back()
     {
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Optional(VIDEO, _cast.Omar));
+        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Optional(_cast.ThroughTariqToOmar(VIDEO)));
         await VerdictAsync(_cast.Omar, (VIDEO, Verdict.Reject));
         Assert.Equal(WorkStatus.InReview, (await DetailAsync()).Status);
         await ResubmitAsync(VIDEO);
@@ -82,9 +82,9 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_review_has_a_deliverable_that_is_not_optional_and_names_several_apart()
     {
         await TestWorkspace.AssertRefusedAsync(Refusal.NoRequiredDeliverable, () => _cast.RequestApprovalAsync());
-        await TestWorkspace.AssertRefusedAsync(Refusal.NoRequiredDeliverable, () => _cast.RequestApprovalAsync(Optional(CODE, _cast.Sara)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingDeliverableName, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(" ", _cast.Omar)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateDeliverableName, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked("code ", _cast.Omar)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoRequiredDeliverable, () => _cast.RequestApprovalAsync(Optional(Asked(CODE, _cast.Sara))));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingDeliverableName, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(" ")));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateDeliverableName, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar("code ")));
         await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableNameTooLong, () => _cast.RequestApprovalAsync(Asked(new string('a', Deliverable.MAX_NAME_LENGTH + 1), _cast.Sara)));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingReviewer, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO)));
         await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotReview, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Mona)));
@@ -95,7 +95,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_person_asked_on_several_deliverables_is_told_once()
     {
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Sara, _cast.Omar));
+        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(VIDEO, _cast.Sara));
 
         Assert.Single(await Inbox(_cast.Sara).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
         Assert.Single(await Inbox(_cast.Omar).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
@@ -109,7 +109,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_reviewer_of_one_deliverable_reads_the_task_while_theirs_stands()
     {
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Omar), Asked(VIDEO, _cast.Huda));
+        await _cast.RequestApprovalAsync(_cast.ThroughTariqToOmar(CODE), Asked(VIDEO, _cast.Huda));
 
         await _cast.Omar.Tasks.GetTaskAsync(_cast.TaskId, Ct);
         await _cast.Mona.Reviews.CancelRequestAsync(_cast.TaskId, Ct);
@@ -126,7 +126,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
         await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara));
         long code = Named(await DetailAsync(), CODE).Id;
 
-        await ChangeAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Omar));
+        await ChangeAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(VIDEO));
 
         TaskDetail detail = await DetailAsync();
         Assert.Equal((code, "Mona Al-Saud"), (Named(detail, CODE).Id, Named(detail, VIDEO).Rounds[0].Author.Name));
@@ -140,17 +140,17 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task An_answered_deliverable_stays_and_a_sent_back_one_is_not_made_optional()
     {
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Omar));
+        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(VIDEO));
         await VerdictAsync(_cast.Omar, (VIDEO, Verdict.RequestChanges));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableHasVerdicts, () => ChangeAsync(Asked(CODE, _cast.Sara)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableSentBack, () => ChangeAsync(Asked(CODE, _cast.Sara), Optional(VIDEO, _cast.Omar)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableSentBack, () => ChangeAsync(Asked(CODE, _cast.Sara), Optional(Asked(VIDEO, _cast.Omar))));
 
         Assert.Equal(WorkStatus.ChangesRequested, (await DetailAsync()).Status);
         await ResubmitAsync(VIDEO);
-        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableSentBack, () => ChangeAsync(Asked(CODE, _cast.Sara), Optional(VIDEO, _cast.Omar)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableSentBack, () => ChangeAsync(Asked(CODE, _cast.Sara), Optional(Asked(VIDEO, _cast.Omar))));
         await VerdictAsync(_cast.Omar, (VIDEO, Verdict.Approve));
-        await ChangeAsync(Asked(CODE, _cast.Sara), Optional(VIDEO, _cast.Omar));
+        await ChangeAsync(Asked(CODE, _cast.Sara), Optional(Asked(VIDEO, _cast.Omar)));
         await VerdictAsync(_cast.Sara, (CODE, Verdict.Approve));
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
     }
@@ -158,7 +158,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Cancelling_the_request_leaves_the_task_sent_back_while_an_objection_stands()
     {
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Omar));
+        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(VIDEO));
         await VerdictAsync(_cast.Sara, (CODE, Verdict.Reject));
 
         await _cast.Mona.Reviews.CancelRequestAsync(_cast.TaskId, Ct);
@@ -184,7 +184,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Rework_leaves_the_other_deliverables_with_their_reviewers_and_is_not_taken_up_by_hand()
     {
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Omar));
+        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(VIDEO));
         await VerdictAsync(_cast.Sara, (CODE, Verdict.RequestChanges));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.ReviewOrDecisionOpen, () => StatusAsync(WorkStatus.InProgress));
@@ -257,7 +257,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
         DeliverableForm code = Asked(CODE, _cast.Sara);
         code.Rule = ApprovalRule.AnyOne;
 
-        await _cast.RequestApprovalAsync(code, Optional(VIDEO, _cast.Omar));
+        await _cast.RequestApprovalAsync(code, Optional(_cast.ThroughTariqToOmar(VIDEO)));
 
         TaskDetail detail = await DetailAsync();
         Assert.Equal(["Huda Karim", "Sara Nasser"], NamesOf(Named(detail, CODE)));
@@ -267,7 +267,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
         DeliverableView waiting = Named(await DetailAsync(), CODE);
         Assert.Equal((ReviewOutcome.Pending, 1, 2), (waiting.Outcome, waiting.Approvals, waiting.ApprovalsNeeded));
         Assert.Equal(["Huda Karim"], waiting.WaitingOn.Select(person => person.Name));
-        await ChangeAsync(code, Optional(VIDEO, _cast.Omar));
+        await ChangeAsync(code, Optional(Asked(VIDEO, _cast.Omar)));
         Assert.Equal(["Huda Karim", "Sara Nasser"], NamesOf(Named(await DetailAsync(), CODE)));
         await VerdictAsync(_cast.Huda, (CODE, Verdict.Approve));
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
@@ -302,7 +302,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task An_Approve_counts_on_the_next_round_only_where_the_project_counts_stale_approvals(bool isCounted, ReviewOutcome outcome, WorkStatus status)
     {
         await SetRulesAsync(_cast.Lina, new ReviewRulesForm { ShouldCountStaleApprovals = isCounted });
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara, _cast.Omar));
+        await _cast.RequestApprovalAsync(_cast.ThroughTariqToOmar(CODE, _cast.Sara));
         await VerdictAsync(_cast.Sara, (CODE, Verdict.Approve));
         await _cast.Mona.Reviews.CancelRequestAsync(_cast.TaskId, Ct);
 
@@ -324,7 +324,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task Counted_Approves_do_not_approve_over_the_objection_of_someone_asked_again(ApprovalRule rule)
     {
         await SetRulesAsync(_cast.Lina, new ReviewRulesForm { ShouldCountStaleApprovals = true });
-        DeliverableForm code = Asked(CODE, _cast.Sara, _cast.Omar);
+        DeliverableForm code = _cast.ThroughTariqToOmar(CODE, _cast.Sara);
         (code.Rule, code.ApprovalsAsked) = (rule, 1);
         await _cast.RequestApprovalAsync(code);
         await VerdictAsync(_cast.Omar, (CODE, Verdict.RequestChanges));
@@ -344,7 +344,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_counted_Approve_gives_way_to_a_verdict_on_the_new_round()
     {
         await SetRulesAsync(_cast.Lina, new ReviewRulesForm { ShouldCountStaleApprovals = true });
-        await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara, _cast.Omar));
+        await _cast.RequestApprovalAsync(_cast.ThroughTariqToOmar(CODE, _cast.Sara));
         await VerdictAsync(_cast.Sara, (CODE, Verdict.Approve));
         await VerdictAsync(_cast.Omar, (CODE, Verdict.RequestChanges));
         await ResubmitAsync(CODE);
@@ -360,7 +360,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task Where_approval_does_not_complete_the_task_an_approved_task_goes_back_to_In_progress()
     {
         await SetRulesAsync(_cast.Lina, new ReviewRulesForm { ShouldCompleteOnApproval = false });
-        DeliverableForm code = Asked(CODE, _cast.Sara, _cast.Omar);
+        DeliverableForm code = _cast.ThroughTariqToOmar(CODE, _cast.Sara);
         code.Rule = ApprovalRule.AnyOne;
         await _cast.RequestApprovalAsync(code);
 
@@ -393,9 +393,8 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     private static DeliverableForm Asked(string name, params TestWorkspace.Member[] reviewers) =>
         new() { Name = name, ReviewerIds = reviewers.Select(reviewer => reviewer.Id).ToList() };
 
-    private static DeliverableForm Optional(string name, params TestWorkspace.Member[] reviewers)
+    private static DeliverableForm Optional(DeliverableForm form)
     {
-        DeliverableForm form = Asked(name, reviewers);
         form.IsOptional = true;
         return form;
     }
@@ -408,31 +407,20 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
 
     private Task<TaskDetail> DetailAsync() => _cast.Mona.Tasks.GetTaskAsync(_cast.TaskId, Ct);
 
-    /// <summary>Changes the request, keeping the deliverables whose names it names.</summary>
+    /// <summary>Changes the request, keeping the deliverables whose names it names; Tariq routes to Omar each one asked of Engineering that he is not on yet.</summary>
     private async Task ChangeAsync(params DeliverableForm[] deliverables)
     {
         TaskDetail detail = await DetailAsync();
-        List<int> routeOmar = new();
-        for (int index = 0; index < deliverables.Length; index++)
+        List<bool> isRouted = new();
+        foreach (DeliverableForm form in deliverables)
         {
-            DeliverableForm form = deliverables[index];
             DeliverableView? existing = detail.Review!.Deliverables.SingleOrDefault(deliverable => deliverable.Name == form.Name);
             form.Id = existing?.Id;
-            if (form.ReviewerIds.Contains(_cast.Omar.Id) && existing?.Reviewers.All(r => r.Person.Id != _cast.Omar.Id) != false)
-            {
-                form.ReviewerIds = form.ReviewerIds.Where(id => id != _cast.Omar.Id).ToList();
-                form.TeamId = _cast.EngineeringId;
-                routeOmar.Add(index);
-            }
+            isRouted.Add(form.TeamId == _cast.EngineeringId && existing?.Reviewers.All(reviewer => reviewer.Person.Id != _cast.Omar.Id) != false);
         }
 
         await _cast.Mona.Reviews.ChangeRequestAsync(Form(_cast.TaskId, deliverables), Ct);
-        if (routeOmar.Count > 0)
-        {
-            TaskDetail updated = await DetailAsync();
-            foreach (int index in routeOmar)
-                await _cast.EngLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _cast.TaskId, DeliverableId = updated.Review!.Deliverables[index].Id, TargetId = _cast.Omar.Id }, Ct);
-        }
+        await _cast.RouteToOmarAsync(isRouted);
     }
 
     private async Task ResubmitAsync(string name) =>

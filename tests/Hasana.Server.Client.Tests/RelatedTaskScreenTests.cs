@@ -202,7 +202,7 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         IRenderedComponent<FilterConditionRow> editor = Render<FilterConditionRow>(parameters => parameters
             .Add(component => component.Id, "f")
             .Add(component => component.Condition, condition)
-            .Add(component => component.Context, new FilterEditorContext(new FilterChoices([], [], [], [], [], []),
+            .Add(component => component.Setup, new FilterEditorSetup(new FilterChoices([], [], [], [], [], []),
                 new WorkingCalendar(new CalendarSettings([DayOfWeek.Sunday], "Asia/Riyadh"), TimeProvider.System), IsInProject: false))
             .Add(component => component.OnChanged, () => changes++));
 

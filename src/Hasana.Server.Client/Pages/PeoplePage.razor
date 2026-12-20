@@ -2,7 +2,6 @@
 @inherits AdminPageBase
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
-@using Hasana.Server.Client.Extensions
 @inject IPersonService PersonService
 @inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
@@ -10,13 +9,7 @@
 <div class="flex max-w-xl flex-col gap-6">
     <PageHeading Text="@Localizer["People"]"/>
 
-    @if (!Person.IsWorkspaceAdmin)
-    {
-        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
-    }
-    else
-    {
-        <RefusalAlert Refusal="Refusal"/>
+    <AdminOnly Refused="Refusal">
         <p>@Localizer["DeactivateIntro"]</p>
 
         <ItemList TItem="ListedPerson" Items="_people" EmptyText="@Localizer["NoPeople"]" ItemId="@(person => $"person-{person.Id}")">
@@ -42,7 +35,7 @@
                 }
             </ItemTemplate>
         </ItemList>
-    }
+    </AdminOnly>
 </div>
 
 @code {

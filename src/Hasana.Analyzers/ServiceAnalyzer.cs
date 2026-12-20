@@ -9,7 +9,7 @@ namespace Hasana.Analyzers;
 
 /// <summary>Reports services registered without an interface from a layer at or below theirs, and services that take concrete classes.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class ServiceAnalyzer : DiagnosticAnalyzer
+public sealed class ServiceAnalyzer : CompilationStartAnalyzerBase
 {
     private const string REGISTRATION_NAMESPACE = "Microsoft.Extensions.DependencyInjection";
     private const string HOSTED_SERVICE = "AddHostedService";
@@ -31,14 +31,7 @@ public sealed class ServiceAnalyzer : DiagnosticAnalyzer
         Descriptors.SERVICE_INTERFACE,
         Descriptors.CONCRETE_DEPENDENCY);
 
-    public override void Initialize(AnalysisContext context)
-    {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.EnableConcurrentExecution();
-        context.RegisterCompilationStartAction(Start);
-    }
-
-    private static void Start(CompilationStartAnalysisContext context)
+    protected override void Start(CompilationStartAnalysisContext context)
     {
         INamedTypeSymbol? dbContext = context.Compilation.GetTypeByMetadataName(DB_CONTEXT);
         Registrations registrations = new();

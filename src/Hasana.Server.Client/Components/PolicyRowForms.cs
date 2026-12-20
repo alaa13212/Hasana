@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Components;
+
 namespace Hasana.Server.Client.Components;
 
 /// <summary>The forms a Team policies section keeps open: one per row being changed, and one for the row being added.</summary>
@@ -19,9 +21,17 @@ public sealed class PolicyRowForms<TRow, TForm>(Func<TRow, long> idOf, Func<TRow
     /// <summary>Drops the form that changes <paramref name="row" />.</summary>
     public void Forget(TRow row) => _changing.Remove(idOf(row));
 
-    /// <summary>Drops every form that changes a row, after one was saved.</summary>
-    public void Saved() => _changing.Clear();
+    /// <summary>Drops every form that changes a row, after one was saved, then tells <paramref name="changed" />.</summary>
+    public Task SavedAsync(EventCallback changed)
+    {
+        _changing.Clear();
+        return changed.InvokeAsync();
+    }
 
-    /// <summary>Starts the form that adds a row afresh, after one was added.</summary>
-    public void Added() => _adding = new TForm();
+    /// <summary>Starts the form that adds a row afresh, after one was added, then tells <paramref name="changed" />.</summary>
+    public Task AddedAsync(EventCallback changed)
+    {
+        _adding = new TForm();
+        return changed.InvokeAsync();
+    }
 }

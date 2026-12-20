@@ -1,6 +1,5 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Decisions
-@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -25,7 +24,7 @@
             <ChildContent>
                 @if (Model is DecisionRequestForm decision)
                 {
-                    <DecisionFields @key="decision" Form="decision" Deciders="_options.Candidates" Teams="_options.Teams ?? []"/>
+                    <DecisionFields @key="decision" Form="decision" Deciders="_options.Candidates" Teams="_options.Teams"/>
                 }
                 else
                 {
@@ -46,7 +45,7 @@
 @code {
     private readonly RequestApprovalForm _review = new() { Deliverables = [new DeliverableForm()] };
     private DecisionRequestForm _decision = new();
-    private ReviewRequestOptions _options = new([], []);
+    private ReviewRequestOptions _options = ReviewRequestOptions.None;
     private Choice? _choice;
     private object? _typed;
 
@@ -67,7 +66,7 @@
     private IReadOnlyList<Choice> Choices =>
     [
         .. Enum.GetValues<ReviewKind>().Where(kind => kind != ReviewKind.WorkReview || Detail.Review is null).Select(kind => new Choice(kind)),
-        .. (_options.Types ?? []).Where(type => !type.IsPending).Select(type => new Choice(type.Kind, type.Id)),
+        .. _options.Types.Where(type => !type.IsPending).Select(type => new Choice(type.Kind, type.Id)),
     ];
 
     private Choice Picked => _choice is { } choice && Choices.Contains(choice) ? choice : Choices[0];
@@ -79,20 +78,13 @@
         if (!IsOffered)
             return;
 
-        try
-        {
-            _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            _options = new([], []);
-        }
+        _options = await Reviews.GetRequestOptionsOrNoneAsync(Detail.Id);
     }
 
     private void Pick(Choice choice)
     {
         _choice = choice;
-        OfferedReviewType? type = (_options.Types ?? []).FirstOrDefault(offered => offered.Id == choice.TypeId);
+        OfferedReviewType? type = _options.Types.FirstOrDefault(offered => offered.Id == choice.TypeId);
         _typed = type is null ? null : type.Kind == ReviewKind.DecisionRequest ? DecisionOf(type) : ReviewOf(type);
     }
 
@@ -136,7 +128,7 @@
 
     private string TextOf(Choice choice)
     {
-        if ((_options.Types ?? []).FirstOrDefault(type => type.Id == choice.TypeId) is not { } offered)
+        if (_options.Types.FirstOrDefault(type => type.Id == choice.TypeId) is not { } offered)
             return Localizer.Name(choice.Kind);
 
         return offered.TeamName is null ? offered.Name : Localizer["ReviewTypeOfTeam", offered.Name, offered.TeamName];

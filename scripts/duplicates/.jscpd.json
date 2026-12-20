@@ -1,6 +1,6 @@
 {
   "minLines": 10,
-  "minTokens": 50,
+  "minTokens": 30,
   "format": ["csharp", "razor"],
   "ignore": ["**/Migrations/**", "**/bin/**", "**/obj/**", "**/node_modules/**"],
   "ignorePattern": [

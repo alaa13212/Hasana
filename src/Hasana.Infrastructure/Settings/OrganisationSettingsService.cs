@@ -1,10 +1,10 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +33,9 @@ internal sealed class OrganisationSettingsService(
 
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         Organisation organisation = await db.Organisations.FromSql($"SELECT * FROM organisations FOR UPDATE").SingleAsync(cancellationToken);
-        db.OrganisationSettingChanges.AddRange(organisation.Apply(form.ToValues(), ceiling.Megabytes).MadeBy(admin, clock.GetUtcNow()));
+        IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(form.ToValues(), ceiling.Megabytes);
+        changes.RecordAuthor(admin, clock.GetUtcNow());
+        db.OrganisationSettingChanges.AddRange(changes);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

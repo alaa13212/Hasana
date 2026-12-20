@@ -17,11 +17,7 @@
                 <ItemList TItem="SearchSuggestion" Items="found" Label="@Label" IsPlain="true" EmptyText="@string.Empty">
                     <ItemTemplate Context="item">
                         <ActionButton Id="@($"{Id}-pick-{item.Id}")" Text="@item.Name" Class="btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start" OnClick="() => PickAsync(item)">
-                            <span class="font-medium"><UserText Text="@item.Name"/></span>
-                            @if (item.Detail is not null)
-                            {
-                                <span class="text-muted truncate text-sm"><UserText Text="@item.Detail"/></span>
-                            }
+                            <NameAndDetail Name="@item.Name" Detail="@item.Detail"/>
                         </ActionButton>
                     </ItemTemplate>
                 </ItemList>

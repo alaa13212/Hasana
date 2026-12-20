@@ -20,7 +20,7 @@ internal sealed class StubBrowserDragging : IBrowserDragging
         Enabled++;
         _onDropped = onDropped;
         _onFirstDropped ??= onDropped;
-        return Task.FromResult<IAsyncDisposable>(new Stop(() => _onDropped = _onDropped == onDropped ? null : _onDropped));
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onDropped = _onDropped == onDropped ? null : _onDropped));
     }
 
     /// <summary>Drops a card as the browser would.</summary>
@@ -28,13 +28,4 @@ internal sealed class StubBrowserDragging : IBrowserDragging
 
     /// <summary>Drops a row in the list dragging was first switched on for.</summary>
     public Task DropOnFirstAsync(ItemDrop drop) => _onFirstDropped!(drop);
-
-    private sealed class Stop(Action stop) : IAsyncDisposable
-    {
-        public ValueTask DisposeAsync()
-        {
-            stop();
-            return ValueTask.CompletedTask;
-        }
-    }
 }

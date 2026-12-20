@@ -80,13 +80,10 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>How the project's tasks move when a task they wait on moves later.</summary>
     public ShiftMode ShiftMode { get; set; }
 
-    /// <inheritdoc />
     public long? ImportLoadId { get; set; }
 
-    /// <inheritdoc />
     [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
 
-    /// <inheritdoc />
     public ImportLoad? ImportLoad { get; set; }
 
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>

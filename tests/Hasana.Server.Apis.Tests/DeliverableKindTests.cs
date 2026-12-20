@@ -172,8 +172,8 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
         await AskAsync(Linked(figma, "https://embed.figma.com/design/xyz"));
 
         Assert.Equal("https://embed.figma.com/design/xyz", Assert.Single((await DetailAsync()).Review!.Deliverables).Link);
-        _cast.TaskId = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Another sketch");
-        await AskAsync(Linked(link, "https://example.com/anything"));
+        long another = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Another sketch");
+        await AskAsync(another, Linked(link, "https://example.com/anything"));
     }
 
     [Fact]
@@ -209,9 +209,9 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.DoesNotContain(figma, (await _cast.Mona.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Kinds.Select(kind => kind.Id));
         Assert.Equal(("Figma file", FIGMA), (Assert.Single((await DetailAsync()).Review!.Deliverables).Kind!.Name, Assert.Single((await DetailAsync()).Review!.Deliverables).Link));
-        _cast.TaskId = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Another sketch");
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => AskAsync(Linked(figma, FIGMA)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => AskAsync(Linked(foreign, FIGMA)));
+        long another = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Another sketch");
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => AskAsync(another, Linked(figma, FIGMA)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => AskAsync(another, Linked(foreign, FIGMA)));
     }
 
     [Fact]
@@ -244,11 +244,12 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
         await _cast.Mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _cast.TaskId, DeliverableId = id }, Ct);
 
         Assert.Equal(FIGMA, Assert.Single((await DetailAsync()).Review!.Deliverables).Link);
-        _cast.TaskId = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Another sketch");
-        await AskAsync(new DeliverableForm { ReviewerIds = [_cast.Huda.Id] });
-        await SendBackAsync();
-        long plain = Assert.Single((await DetailAsync()).Review!.Deliverables).Id;
-        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableKindCarriesOther, () => ResubmitAsync(plain, "https://example.com/x"));
+        long another = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Another sketch");
+        await AskAsync(another, new DeliverableForm { ReviewerIds = [_cast.Huda.Id] });
+        await SendBackAsync(another);
+        long plain = Assert.Single((await DetailAsync(another)).Review!.Deliverables).Id;
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableKindCarriesOther,
+            () => _cast.Mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = another, DeliverableId = plain, Link = "https://example.com/x" }, Ct));
     }
 
     [Fact]
@@ -300,23 +301,28 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
         return KindNamed(await _cast.Lina.Teams.GetPoliciesAsync(_cast.ArtId, Ct), form.Name).Id;
     }
 
-    private Task AskAsync(DeliverableForm deliverable)
+    private Task AskAsync(DeliverableForm deliverable) => AskAsync(_cast.TaskId, deliverable);
+
+    /// <summary>Mona asks Huda, unless <paramref name="deliverable" /> names its reviewers, to approve task <paramref name="taskId" /> for it.</summary>
+    private Task AskAsync(long taskId, DeliverableForm deliverable)
     {
         if (deliverable.ReviewerIds.Count == 0)
             deliverable.ReviewerIds = [_cast.Huda.Id];
 
-        return _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [deliverable] }, Ct);
+        return _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = taskId, Deliverables = [deliverable] }, Ct);
     }
 
     private Task ResubmitAsync(long deliverableId, string link) =>
         _cast.Mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _cast.TaskId, DeliverableId = deliverableId, Link = link }, Ct);
 
-    private async Task SendBackAsync()
+    private Task SendBackAsync() => SendBackAsync(_cast.TaskId);
+
+    private async Task SendBackAsync(long taskId)
     {
-        DeliverableView deliverable = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        DeliverableView deliverable = Assert.Single((await DetailAsync(taskId)).Review!.Deliverables);
         await _cast.Huda.Reviews.GiveVerdictAsync(new VerdictForm
         {
-            TaskId = _cast.TaskId,
+            TaskId = taskId,
             DeliverableId = deliverable.Id,
             Round = deliverable.Rounds.Count,
             Verdict = Verdict.RequestChanges,
@@ -324,5 +330,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
         }, Ct);
     }
 
-    private Task<TaskDetail> DetailAsync() => _cast.Mona.Tasks.GetTaskAsync(_cast.TaskId, Ct);
+    private Task<TaskDetail> DetailAsync() => DetailAsync(_cast.TaskId);
+
+    private Task<TaskDetail> DetailAsync(long taskId) => _cast.Mona.Tasks.GetTaskAsync(taskId, Ct);
 }

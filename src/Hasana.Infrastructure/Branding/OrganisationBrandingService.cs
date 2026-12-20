@@ -3,6 +3,7 @@ using Hasana.Application.Branding;
 using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
@@ -50,7 +51,9 @@ internal sealed class OrganisationBrandingService(HasanaDbContext db, ICurrentPe
             throw new RefusedException(Refusal.DarkLogoWithoutLogo);
 
         BrandingValues values = new() { Name = form.Name, Colour = colour, DarkColour = darkColour, LogoId = logoId, DarkLogoId = darkLogoId };
-        db.OrganisationSettingChanges.AddRange(organisation.ApplyBranding(values).MadeBy(admin, clock.GetUtcNow()));
+        IReadOnlyList<OrganisationSettingChange> changes = organisation.ApplyBranding(values);
+        changes.RecordAuthor(admin, clock.GetUtcNow());
+        db.OrganisationSettingChanges.AddRange(changes);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

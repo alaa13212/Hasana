@@ -59,14 +59,14 @@
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil"
                         Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams ?? []" Prefill="Prefill"/>
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Decision.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
                         Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams ?? []" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)

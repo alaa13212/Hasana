@@ -181,23 +181,16 @@ internal sealed class TestWorkspace : IAsyncDisposable
         }
     }
 
-    /// <summary>Adds an Art team with Mona Al-Saud in it as a member.</summary>
-    public async Task<(long ArtId, Member Mona)> AddArtWithMonaAsync()
+    /// <summary>Lets the job worker run until only <paramref name="count" /> files are kept.</summary>
+    public async Task RunJobsUntilFilesKeptAsync(int count)
     {
-        long art = await CreateTeamAsync("Art");
-        return (art, await AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member)));
-    }
-
-    /// <summary>Lets the job worker run until only <paramref name="files" /> files are kept.</summary>
-    public async Task ReleasedAsync(int files)
-    {
-        for (int attempt = 0; attempt < 400 && Server.Files.Keys.Count > files; attempt++)
+        for (int attempt = 0; attempt < 400 && Server.Files.Keys.Count > count; attempt++)
         {
             Server.Clock.Advance(TimeSpan.FromSeconds(1));
             await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
         }
 
-        Assert.Equal(files, Server.Files.Keys.Count);
+        Assert.Equal(count, Server.Files.Keys.Count);
     }
 
     /// <summary>Gives a task a status straight in the database, as a review, a decision or a closing action would.</summary>

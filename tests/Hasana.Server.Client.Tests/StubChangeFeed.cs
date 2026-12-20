@@ -21,7 +21,7 @@ internal sealed class StubChangeFeed : IChangeFeed
 
         (LiveItem, Func<Task>) watch = (item, onChanged);
         _watches.Add(watch);
-        return new Stop(() => _watches.Remove(watch));
+        return new StopWatching(() => _watches.Remove(watch));
     }
 
     /// <summary>Runs the callbacks of everyone watching <paramref name="item" />, as a live update would.</summary>
@@ -29,14 +29,5 @@ internal sealed class StubChangeFeed : IChangeFeed
     {
         foreach ((LiveItem Item, Func<Task> Callback) watch in _watches.Where(watch => watch.Item == item).ToList())
             await watch.Callback();
-    }
-
-    private sealed class Stop(Action stop) : IAsyncDisposable
-    {
-        public ValueTask DisposeAsync()
-        {
-            stop();
-            return ValueTask.CompletedTask;
-        }
     }
 }

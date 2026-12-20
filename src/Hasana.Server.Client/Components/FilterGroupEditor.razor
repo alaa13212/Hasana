@@ -7,14 +7,14 @@
     @for (int index = 0; index < Group.Conditions.Count; index++)
     {
         FilterCondition condition = Group.Conditions[index];
-        <FilterConditionRow @key="condition" Id="@($"{Id}-{index}")" Condition="condition" Context="Context" OnChanged="OnChanged"
+        <FilterConditionRow @key="condition" Id="@($"{Id}-{index}")" Condition="condition" Setup="Setup" OnChanged="OnChanged"
                             OnRemove="() => RemoveAsync(condition)"/>
     }
     @for (int index = 0; index < Group.Groups.Count; index++)
     {
         FilterGroup inner = Group.Groups[index];
         <div @key="inner" class="filter-inner rounded-box border border-base-300 p-2">
-            <FilterGroupEditor Id="@($"{Id}-g{index}")" Group="inner" Context="Context" Depth="Depth + 1" OnChanged="OnChanged"/>
+            <FilterGroupEditor Id="@($"{Id}-g{index}")" Group="inner" Setup="Setup" Depth="Depth + 1" OnChanged="OnChanged"/>
             <ActionButton Id="@($"{Id}-g{index}-remove")" Class="btn-ghost btn-sm" Text="@Localizer["FilterRemoveGroup"]" OnClick="() => RemoveGroupAsync(inner)"/>
         </div>
     }
@@ -38,7 +38,7 @@
     public FilterGroup Group { get; set; } = null!;
 
     [Parameter, EditorRequired]
-    public FilterEditorContext Context { get; set; } = null!;
+    public FilterEditorSetup Setup { get; set; } = null!;
 
     /// <summary>How deep the group is nested, the outermost being 1.</summary>
     [Parameter]
