@@ -53,6 +53,15 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
 
     public async Task<ShiftList> ShiftAsync(ShiftCause cause, CancellationToken cancellationToken)
     {
+        List<long> conflicts = [.. cause.Moved.Keys];
+        ShiftList shifted = await ShiftDependentsAsync(cause, conflicts, cancellationToken);
+        await TellConflictsAsync(cause.Ticket, conflicts, cancellationToken);
+        return shifted;
+    }
+
+    /// <summary>The dependents <paramref name="cause" /> moved and those it kept, adding to <paramref name="conflicts" /> the kept ones whose assignees are told.</summary>
+    private async Task<ShiftList> ShiftDependentsAsync(ShiftCause cause, List<long> conflicts, CancellationToken cancellationToken)
+    {
         long[] roots = cause.Moved.Where(pair => pair.Value.IsLater).Select(pair => pair.Key).Concat(cause.Links.Select(link => link.BlockedTaskId)).Distinct().ToArray();
         if (roots.Length == 0)
             return ShiftList.EMPTY;
@@ -92,7 +101,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         }
 
         await recorder.RecordAsync(made, cancellationToken);
-        await TellConflictsAsync(cause.Ticket, run.Conflicts, cancellationToken);
+        conflicts.AddRange(run.Conflicts);
         return new ShiftList(made.Select(item => ShiftedTask.From(item.Task, item.Change)).ToList(), run.Kept);
     }
 
@@ -132,10 +141,17 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
     /// </summary>
     private async Task TellConflictsAsync(DateChangeTicket ticket, IReadOnlyList<long> conflictIds, CancellationToken cancellationToken)
     {
+        if (conflictIds.Count == 0)
+            return;
+
         if (ticket.IsNoticeHeld)
-            db.HeldConflicts.AddRange(conflictIds.Select(id => new HeldConflict { Token = ticket.Token, TaskId = id }));
-        else
-            await notices.ProduceLeftInConflictAsync(conflictIds, cancellationToken);
+        {
+            db.HeldConflicts.AddRange(conflictIds.Distinct().Select(id => new HeldConflict { Token = ticket.Token, TaskId = id }));
+            return;
+        }
+
+        await changes.SaveSoFarAsync(cancellationToken);
+        await notices.ProduceLeftInConflictAsync(conflictIds, cancellationToken);
     }
 
     /// <summary>Why <paramref name="task" />, which a shift would move, keeps its dates; null when it moves.</summary>

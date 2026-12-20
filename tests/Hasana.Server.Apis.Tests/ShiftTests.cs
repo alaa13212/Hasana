@@ -670,12 +670,35 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_dependency_tells_of_the_conflicts_its_shifts_leave_but_not_of_its_own_blocked_task()
+    public async Task A_task_someone_else_moves_earlier_than_its_blocking_task_allows_tells_its_assignee_and_never_the_mover()
+    {
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        await BlocksAsync((_sketch, ink), _mona);
+
+        await MoveDueAsync(new DueMove(_huda, ink, MONDAY));
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        await MoveDueAsync(new DueMove(_huda, ink, THURSDAY));
+        DateChangeResult held = await MoveDueAsync(new DueMove(_mona, ink, MONDAY, IsHeld: true));
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        await _mona.Dates.CloseDateChangeAsync(held.UndoToken!.Value, Ct);
+
+        InboxItemView told = Assert.Single(await _workspace.Server.Api<IInboxService>(_huda.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.LeftInConflict);
+        Assert.Equal((ink, "Mona Al-Saud"), (told.TaskId!.Value, told.Actor.Name));
+        await MoveDueAsync(new DueMove(_mona, ink, TUESDAY));
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        foreach (TestWorkspace.Member other in new[] { _mona, _lina, _omar })
+            Assert.Equal(0, await _workspace.ToldAsync(other, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task A_dependency_tells_of_the_conflicts_its_shifts_leave_and_its_own_blocked_task_once_saying_whether_it_is_in_conflict()
     {
         long backlog = await _mona.CreateBacklogAsync("Ideas", _art);
         long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
         long idea = await ArtTaskAsync((backlog, "Try a darker palette"), THURSDAY);
         long poster = await ArtTaskAsync((backlog, "Print the poster"), MONDAY);
+        long frame = await ArtTaskAsync((backlog, "Frame the page"), NEXT_MONDAY);
         await BlocksAsync((ink, idea), _mona);
         await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
 
@@ -687,9 +710,13 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
 
         DateChangeResult blocked = await BlocksAsync((_sketch, poster));
+        await BlocksAsync((_sketch, frame));
 
         Assert.Equal(poster, Assert.Single(blocked.Kept).TaskId);
         Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        IReadOnlyList<InboxItemView> told = await _workspace.Server.Api<IInboxService>(_huda.Browser).GetItemsAsync(InboxQueue.Activity, Ct);
+        Assert.Equal([NoticeKind.BlockingTaskAddedInConflict], told.Where(item => item.TaskId == poster).Select(item => item.Kind));
+        Assert.Equal([NoticeKind.BlockingTaskAdded], told.Where(item => item.TaskId == frame).Select(item => item.Kind));
     }
 
     private static Task<DateChangeResult> MoveDueAsync(DueMove move) =>

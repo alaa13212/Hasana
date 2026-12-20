@@ -89,8 +89,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
 
-    public Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
-        ProduceToOneAsync(new OnePersonNotice(blocked, NoticeKind.BlockingTaskAdded, blocked.AssigneeId), cancellationToken);
+    public Task ProduceBlockingTaskAddedAsync(TaskItem blocked, bool isInConflict, CancellationToken cancellationToken) =>
+        ProduceToOneAsync(new OnePersonNotice(blocked, isInConflict ? NoticeKind.BlockingTaskAddedInConflict : NoticeKind.BlockingTaskAdded, blocked.AssigneeId), cancellationToken);
 
     public Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(blocked, NoticeKind.BlockingTaskCompleted, blocked.AssigneeId), cancellationToken);

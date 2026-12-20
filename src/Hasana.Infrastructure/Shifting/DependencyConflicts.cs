@@ -25,6 +25,14 @@ internal sealed class DependencyConflicts(HasanaDbContext db, IWorkingCalendarSe
         return open.Where(task => TaskSpan.Of(task) is { } span && blocking[task.Id].Any(link => link.Overlaps(span, calendar))).ToList();
     }
 
+    public async Task<bool> OverlapsAsync(Dependency link, CancellationToken cancellationToken)
+    {
+        TaskItem blocking = await db.Tasks.SingleAsync(task => task.Id == link.BlockingTaskId, cancellationToken);
+        TaskItem blocked = await db.Tasks.SingleAsync(task => task.Id == link.BlockedTaskId, cancellationToken);
+        return TaskSpan.Of(blocked) is { } span
+               && new BlockingSpan(blocked.Id, link.Type, blocking.StartDate, blocking.DueDate).Overlaps(span, await calendars.ReadCalendarAsync(clock, cancellationToken));
+    }
+
     /// <summary>The span of a task the blocked task with <paramref name="BlockedTaskId" /> waits on, and how the link between them ties it.</summary>
     private sealed record BlockingSpan(long BlockedTaskId, DependencyType Type, DateOnly? Start, DateOnly? Due)
     {
