@@ -77,6 +77,20 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_ready_made_filters_of_tasks_hide_while_the_search_lists_projects()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(Projects(new FilterCondition { Field = FilterField.ProjectLate, Operator = FilterOperator.Is }))));
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+
+        Assert.Empty(page.FindAll("#ready-filters"));
+        page.Find("#filter-builder-toggle").Click();
+        page.Find($"#filter-of-{FilterOf.Tasks}").Change(true);
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#ready-filters")));
+    }
+
+    [Fact]
     public void The_builder_under_the_search_box_has_no_switch()
     {
         UseLanguage("en");

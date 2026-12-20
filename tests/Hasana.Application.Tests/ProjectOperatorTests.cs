@@ -58,10 +58,10 @@ public sealed class ProjectOperatorTests
 
         Assert.Equal((FilterField.ProjectStatus, FilterOperator.IsEmpty), (none.Field, none.Operator));
         Assert.Equal((FilterField.ProjectCompleted, true), (open.Field, open.IsNo));
-        Assert.Equal(SearchOperators.NONE, SearchOperators.ValueOf(none));
-        Assert.Equal(SearchOperators.OPEN, SearchOperators.ValueOf(open));
-        Assert.Equal(["on-track", "at-risk", "off-track", "on-hold", "complete", "dropped", "none"], TypedConditions.Projects.StaticValuesOf(SearchOperator.Status));
-        Assert.Equal(["tasks", "projects"], TypedConditions.Tasks.StaticValuesOf(SearchOperator.Find));
+        Assert.Equal(SearchOperators.NONE, TypedConditions.ValueOf(none)?.Text);
+        Assert.Equal(SearchOperators.OPEN, TypedConditions.ValueOf(open)?.Text);
+        Assert.Equal(["on-track", "at-risk", "off-track", "on-hold", "complete", "dropped", "none"], TypedConditions.Projects.ValuesOf(SearchOperator.Status).Select(value => value.Text));
+        Assert.Equal(["tasks", "projects"], TypedConditions.Tasks.ValuesOf(SearchOperator.Find).Select(value => value.Text));
     }
 
     [Fact]

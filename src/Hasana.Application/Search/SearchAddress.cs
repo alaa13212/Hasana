@@ -61,7 +61,7 @@ public static class SearchAddress
 
     /// <summary>
     ///     The search the parameters of an address hold; what they name wrongly is left out. The operators typed in the words, such as <c>assignee:me</c>,
-    ///     become conditions of the filter, and a value that names nobody stays in the words. A filter of projects drops the scope, which only narrows tasks.
+    ///     become conditions of the filter, and a value that names nobody stays in the words. A filter of projects drops the scope.
     /// </summary>
     public static SearchQuery Read(SearchAddressParts parts)
     {

@@ -534,7 +534,7 @@ The date a reviewer should give a verdict by, one per Deliverable: two Working d
 ## Search
 
 **Search**:
-Finding tasks, projects, teams, people and Recorded decisions by the words typed in the top bar. Every word must match, each anywhere in a task's texts or a Recorded decision's what and why (a word of one or two letters only at the start of a word); tasks with the words in their name and Recorded decisions with them in what come first, and a withdrawn Recorded decision, marked Withdrawn, comes after the standing ones that match as well. With a Filter or a Search scope it lists tasks only, and needs no words. Matches the searcher cannot open are left out, counts included. Every search has a Search link that reopens it exactly.
+Finding tasks, projects, teams, people and Recorded decisions by the words typed in the top bar. Every word must match, each anywhere in a task's texts or a Recorded decision's what and why (a word of one or two letters only at the start of a word); tasks with the words in their name and Recorded decisions with them in what come first, and a withdrawn Recorded decision, marked Withdrawn, comes after the standing ones that match as well. With a Filter or a Search scope it lists tasks only, or projects only with a Filter of projects, and needs no words. Matches the searcher cannot open are left out, counts included. Every search has a Search link that reopens it exactly.
 _Avoid_: Lookup, find box
 
 **Search operator**:
@@ -542,7 +542,7 @@ A word and a colon typed in the search box that turns the value after it into a 
 _Avoid_: Prefix, keyword
 
 **Search scope**:
-The place a search is limited to, shown as a removable chip: a project (its tasks with a Home there, subtasks included), a team (tasks whose Assignee team is it or a team below it) or an Intake (the tasks waiting in that team's Intake or those below it). Searching from a project, team or Intake page starts with its chip. Like a Filter it makes the search list tasks only; a scope the searcher may not read finds nothing.
+The place a search is limited to, shown as a removable chip: a project (its tasks with a Home there, subtasks included), a team (tasks whose Assignee team is it or a team below it) or an Intake (the tasks waiting in that team's Intake or those below it). Searching from a project, team or Intake page starts with its chip. Like a Filter it makes the search list tasks only; a Filter of projects drops it. A scope the searcher may not read finds nothing.
 _Avoid_: Search in, context
 
 **Search link**:

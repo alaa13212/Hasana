@@ -38,6 +38,14 @@ public static class FilterRules
             throw new RefusedException(Refusal.InvalidFilter);
     }
 
+    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" /> turns down or one of tasks, where only projects are narrowed.</summary>
+    public static void EnforceProjects(FilterGroup? filter)
+    {
+        Enforce(filter);
+        if (filter?.Of == FilterOf.Tasks)
+            throw new RefusedException(Refusal.InvalidFilter);
+    }
+
     /// <summary>Whether <paramref name="filter" /> is within the limits and every condition is of the filter's kind and compares what its field takes.</summary>
     public static bool IsValid(FilterGroup filter)
     {

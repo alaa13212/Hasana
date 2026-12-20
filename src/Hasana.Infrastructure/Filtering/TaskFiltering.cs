@@ -1,16 +1,14 @@
 using System.Linq.Expressions;
-using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Filtering;
 
-internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService calendars, IComputedFilters computed, IFieldFilters fields, IStaleConditions stale, TimeProvider clock) : ITaskFiltering
+internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, IComputedFilters computed, IFieldFilters fields) : ITaskFiltering
 {
     public async Task<Expression<Func<TaskItem, bool>>?> CompileAsync(FilterRequest request, CancellationToken cancellationToken)
     {
@@ -18,17 +16,14 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
         if (request.Filter is null)
             return null;
 
-        await stale.MarkAsync(request.Filter, request.ProjectId, cancellationToken);
-        long personId = request.Scope.PersonId;
-        List<long> myTeamIds = await db.TeamMemberships.Where(membership => membership.PersonId == personId).Select(membership => membership.TeamId).ToListAsync(cancellationToken);
-        FilterRun run = new(request.Scope, request.ProjectId, await calendars.ReadCalendarAsync(clock, cancellationToken), myTeamIds);
-        return await ConditionTests.GroupAsync<TaskItem>(request.Filter, condition => CompileConditionAsync(condition, run, cancellationToken));
+        FilterRun run = await runs.StartAsync(request, cancellationToken);
+        return await ConditionExpressions.GroupAsync<TaskItem>(request.Filter, condition => CompileConditionAsync(condition, run, cancellationToken));
     }
 
     /// <summary>The test of one condition that asks something, compared positively.</summary>
     private async Task<Expression<Func<TaskItem, bool>>?> CompileConditionAsync(FilterCondition condition, FilterRun run, CancellationToken cancellationToken)
     {
-        ConditionTests.DateTest dated = new(condition, run.Calendar);
+        ConditionExpressions.DateTest dated = new(condition, run.Calendar);
         return condition.Field switch
         {
             FilterField.Name or FilterField.Description => Words(condition),
@@ -36,21 +31,21 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
             FilterField.ShiftPushCount => Number(condition, task => task.ShiftPushCount),
             FilterField.RoundCount => Number(condition, computed.LatestRound()),
             FilterField.ReviewWaitDays => Number(condition, computed.WaitedDays(run)),
-            FilterField.DueDate => ConditionTests.Dated(dated, ConditionTests.Days<TaskItem>(task => task.DueDate)),
-            FilterField.StartDate => ConditionTests.Dated(dated, ConditionTests.Days<TaskItem>(task => task.StartDate)),
-            FilterField.OriginalDueDate => ConditionTests.Dated(dated, ConditionTests.Days<TaskItem>(task => task.OriginalDueDate)),
-            FilterField.RequestedDate => ConditionTests.Dated(dated, ConditionTests.Days<TaskItem>(task => task.RequestedDate)),
-            FilterField.CreatedOn => ConditionTests.Dated(dated, new ConditionTests.DateColumn<TaskItem, DateTimeOffset>(task => task.CreatedAt, run.Calendar.StartOf)),
-            FilterField.CompletedOn => ConditionTests.Dated(dated, new ConditionTests.DateColumn<TaskItem, DateTimeOffset>(task => task.ClosedAt, run.Calendar.StartOf)),
+            FilterField.DueDate => ConditionExpressions.Dated(dated, ConditionExpressions.Days<TaskItem>(task => task.DueDate)),
+            FilterField.StartDate => ConditionExpressions.Dated(dated, ConditionExpressions.Days<TaskItem>(task => task.StartDate)),
+            FilterField.OriginalDueDate => ConditionExpressions.Dated(dated, ConditionExpressions.Days<TaskItem>(task => task.OriginalDueDate)),
+            FilterField.RequestedDate => ConditionExpressions.Dated(dated, ConditionExpressions.Days<TaskItem>(task => task.RequestedDate)),
+            FilterField.CreatedOn => ConditionExpressions.Dated(dated, new ConditionExpressions.DateColumn<TaskItem, DateTimeOffset>(task => task.CreatedAt, run.Calendar.StartOf)),
+            FilterField.CompletedOn => ConditionExpressions.Dated(dated, new ConditionExpressions.DateColumn<TaskItem, DateTimeOffset>(task => task.ClosedAt, run.Calendar.StartOf)),
             FilterField.Status => Statuses(condition),
             FilterField.DueVersusRequested => Against(condition),
             FilterField.ReviewState => computed.ReviewStates(condition),
             FilterField.WhoMustAct => await computed.WhoMustActAsync(run.PeopleOf(condition), cancellationToken),
-            FilterField.Late => ConditionTests.Flag(condition, IsLate(run.Calendar.Today)),
-            FilterField.StaleApprovals => ConditionTests.Flag(condition, computed.StaleApprovals()),
-            FilterField.Repeats => ConditionTests.Flag<TaskItem>(condition, task => task.Repeat != null),
-            FilterField.Blocked => ConditionTests.Flag(condition, TaskWaits.IS_BLOCKED),
-            FilterField.Blocking => ConditionTests.Flag(condition, TaskWaits.IS_BLOCKING),
+            FilterField.Late => ConditionExpressions.Flag(condition, IsLate(run.Calendar.Today)),
+            FilterField.StaleApprovals => ConditionExpressions.Flag(condition, computed.StaleApprovals()),
+            FilterField.Repeats => ConditionExpressions.Flag<TaskItem>(condition, task => task.Repeat != null),
+            FilterField.Blocked => ConditionExpressions.Flag(condition, TaskWaits.IS_BLOCKED),
+            FilterField.Blocking => ConditionExpressions.Flag(condition, TaskWaits.IS_BLOCKING),
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };

@@ -3828,10 +3828,10 @@
   <data name="NothingToPick" xml:space="preserve">
     <value>لا يوجد ما يُختار.</value>
   </data>
-  <data name="FilterMe" xml:space="preserve">
+  <data name="SearchValueMe" xml:space="preserve">
     <value>أنا</value>
   </data>
-  <data name="FilterMyTeams" xml:space="preserve">
+  <data name="SearchValueMyTeams" xml:space="preserve">
     <value>فِرقي</value>
   </data>
   <data name="FilterYes" xml:space="preserve">
@@ -5808,7 +5808,7 @@
   <data name="FilterFieldProjectCompleted" xml:space="preserve">
     <value>مكتمل</value>
   </data>
-  <data name="FilterProjectOpen" xml:space="preserve">
+  <data name="SearchValueOpenProject" xml:space="preserve">
     <value>مفتوح</value>
   </data>
   <data name="FilterFieldProjectStatus" xml:space="preserve">

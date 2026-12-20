@@ -1,45 +1,36 @@
 using System.Linq.Expressions;
-using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Views;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Filtering;
 
-internal sealed class ProjectFiltering(HasanaDbContext db, IWorkingCalendarService calendars, IStaleConditions stale, TimeProvider clock) : IProjectFiltering
+internal sealed class ProjectFiltering(HasanaDbContext db, IFilterRuns runs) : IProjectFiltering
 {
     public async Task<Expression<Func<Project, bool>>?> CompileAsync(FilterRequest request, CancellationToken cancellationToken)
     {
-        FilterRules.Enforce(request.Filter);
+        FilterRules.EnforceProjects(request.Filter);
         if (request.Filter is null)
             return null;
 
-        if (request.Filter.Of != FilterOf.Projects)
-            throw new RefusedException(Refusal.InvalidFilter);
-
-        await stale.MarkAsync(request.Filter, null, cancellationToken);
-        long personId = request.Scope.PersonId;
-        List<long> myTeamIds = await db.TeamMemberships.Where(membership => membership.PersonId == personId).Select(membership => membership.TeamId).ToListAsync(cancellationToken);
-        FilterRun run = new(request.Scope, null, await calendars.ReadCalendarAsync(clock, cancellationToken), myTeamIds);
-        return await ConditionTests.GroupAsync<Project>(request.Filter, condition => Task.FromResult(CompileCondition(condition, run)));
+        FilterRun run = await runs.StartAsync(request with { ProjectId = null }, cancellationToken);
+        return await ConditionExpressions.GroupAsync<Project>(request.Filter, condition => Task.FromResult(CompileCondition(condition, run)));
     }
 
     /// <summary>The test of one condition that asks something, compared positively.</summary>
     private Expression<Func<Project, bool>>? CompileCondition(FilterCondition condition, FilterRun run)
     {
-        ConditionTests.DateTest dated = new(condition, run.Calendar);
+        ConditionExpressions.DateTest dated = new(condition, run.Calendar);
         return condition.Field switch
         {
             FilterField.ProjectKind => Kinds(condition),
             FilterField.ProjectTeam => OwnedBy(run.IdsOf(condition)),
-            FilterField.ProjectStartDate => ConditionTests.Dated(dated, ConditionTests.Days<Project>(project => project.StartDate)),
-            FilterField.TargetFinish => ConditionTests.Dated(dated, ConditionTests.Days<Project>(project => project.TargetFinish)),
-            FilterField.ProjectLate => ConditionTests.Flag(condition, Project.LateOn(run.Calendar.Today)),
-            FilterField.ProjectCompleted => ConditionTests.Flag<Project>(condition, project => project.CompletedAt != null),
+            FilterField.ProjectStartDate => ConditionExpressions.Dated(dated, ConditionExpressions.Days<Project>(project => project.StartDate)),
+            FilterField.TargetFinish => ConditionExpressions.Dated(dated, ConditionExpressions.Days<Project>(project => project.TargetFinish)),
+            FilterField.ProjectLate => ConditionExpressions.Flag(condition, Project.LateOn(run.Calendar.Today)),
+            FilterField.ProjectCompleted => ConditionExpressions.Flag(condition, Project.Completed),
             FilterField.ProjectStatus => Statuses(condition),
             FilterField.ProjectOwner => Owners(condition, run),
             _ => throw new RefusedException(Refusal.InvalidFilter),
@@ -65,13 +56,12 @@ internal sealed class ProjectFiltering(HasanaDbContext db, IWorkingCalendarServi
     /// <summary>The projects whose latest Status update has one of the values, or, for any value, that have one.</summary>
     private Expression<Func<Project, bool>> Statuses(FilterCondition condition)
     {
-        IQueryable<StatusUpdate> updates = db.StatusUpdates;
+        IQueryable<StatusUpdate> newestFirst = db.StatusUpdates.NewestFirst();
         if (condition.Operator == FilterOperator.IsNotEmpty)
-            return project => updates.Any(update => update.ProjectId == project.Id);
+            return project => newestFirst.Any(update => update.ProjectId == project.Id);
 
         List<StatusUpdateValue?> values = condition.Named<StatusUpdateValue>().Select(value => (StatusUpdateValue?)value).ToList();
-        return project => values.Contains(updates.Where(update => update.ProjectId == project.Id)
-            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+        return project => values.Contains(newestFirst.Where(update => update.ProjectId == project.Id)
             .Select(update => (StatusUpdateValue?)update.Value)
             .FirstOrDefault());
     }

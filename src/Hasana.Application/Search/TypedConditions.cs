@@ -1,119 +1,133 @@
 using System.Globalization;
 using Hasana.Application.Filtering;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Search;
 
-/// <summary>The conditions the operators typed in a search stand for in a filter of one kind, tasks or projects.</summary>
+/// <summary>
+///     The conditions the operators typed in a search stand for in a filter of one kind, tasks or projects: for each operator, the field it tests, what its value names,
+///     and the values that need no lookup with the condition each stands for.
+/// </summary>
 public sealed class TypedConditions
 {
     private static readonly WorkStatus[] OPEN_STATUSES_EXCLUDED = [WorkStatus.Done, WorkStatus.Approved, WorkStatus.Rejected];
     private static readonly WorkStatus[] DONE_STATUSES = [WorkStatus.Done, WorkStatus.Approved];
 
+    private static readonly RelativeDay[] PERIODS =
+    [
+        RelativeDay.Today, RelativeDay.Yesterday, RelativeDay.Tomorrow, RelativeDay.ThisWeek, RelativeDay.LastWeek, RelativeDay.NextWeek, RelativeDay.ThisMonth,
+        RelativeDay.LastMonth, RelativeDay.NextMonth,
+    ];
+
+    private static readonly OperatorKind FIND = new(null, null, Enum.GetValues<FilterOf>().Select(of => new TypedValue(SearchOperators.Spelled(of), of, null)).ToList());
+
     /// <summary>The conditions of a filter of tasks.</summary>
     public static TypedConditions Tasks { get; } = new(new Dictionary<SearchOperator, OperatorKind>
     {
-        [SearchOperator.Assignee] = new(FilterField.Assignee, FilterValueType.Person),
-        [SearchOperator.Requester] = new(FilterField.Requester, FilterValueType.Person),
-        [SearchOperator.Follower] = new(FilterField.Follower, FilterValueType.Person),
-        [SearchOperator.Reviewer] = new(FilterField.Reviewer, FilterValueType.Person),
-        [SearchOperator.Team] = new(FilterField.AssigneeTeam, FilterValueType.Team),
-        [SearchOperator.Project] = new(FilterField.Project, FilterValueType.Project),
-        [SearchOperator.Section] = new(FilterField.Section, FilterValueType.Section),
-        [SearchOperator.Tag] = new(FilterField.Tag, FilterValueType.Tag),
-        [SearchOperator.Is] = new(null, null),
-        [SearchOperator.Due] = new(FilterField.DueDate, null),
-        [SearchOperator.Start] = new(FilterField.StartDate, null),
-        [SearchOperator.Related] = new(FilterField.RelatedTo, FilterValueType.Task),
-        [SearchOperator.Find] = new(null, null),
-    }, new Dictionary<string, Func<FilterCondition>>
-    {
-        [SearchOperators.OPEN] = () => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.IsNot, Values = OPEN_STATUSES_EXCLUDED.Select(status => status.ToString()).ToList() },
-        [SearchOperators.DONE] = () => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = DONE_STATUSES.Select(status => status.ToString()).ToList() },
-        [SearchOperators.BLOCKED] = () => new FilterCondition { Field = FilterField.Blocked, Operator = FilterOperator.Is },
-        [SearchOperators.BLOCKING] = () => new FilterCondition { Field = FilterField.Blocking, Operator = FilterOperator.Is },
+        [SearchOperator.Assignee] = Named(FilterField.Assignee, FilterValueType.Person),
+        [SearchOperator.Requester] = Named(FilterField.Requester, FilterValueType.Person),
+        [SearchOperator.Follower] = Named(FilterField.Follower, FilterValueType.Person),
+        [SearchOperator.Reviewer] = Named(FilterField.Reviewer, FilterValueType.Person),
+        [SearchOperator.Team] = Named(FilterField.AssigneeTeam, FilterValueType.Team),
+        [SearchOperator.Project] = Named(FilterField.Project, FilterValueType.Project),
+        [SearchOperator.Section] = Named(FilterField.Section, FilterValueType.Section),
+        [SearchOperator.Tag] = Named(FilterField.Tag, FilterValueType.Tag),
+        [SearchOperator.Is] = new(null, null,
+        [
+            new TypedValue(SearchOperators.OPEN, SearchValue.Open, () => Statuses(FilterOperator.IsNot, OPEN_STATUSES_EXCLUDED)),
+            new TypedValue(SearchOperators.DONE, SearchValue.Done, () => Statuses(FilterOperator.Is, DONE_STATUSES)),
+            new TypedValue(SearchOperators.BLOCKED, FilterField.Blocked, () => new FilterCondition { Field = FilterField.Blocked, Operator = FilterOperator.Is }),
+            new TypedValue(SearchOperators.BLOCKING, FilterField.Blocking, () => new FilterCondition { Field = FilterField.Blocking, Operator = FilterOperator.Is }),
+        ]),
+        [SearchOperator.Due] = Dated(FilterField.DueDate),
+        [SearchOperator.Start] = Dated(FilterField.StartDate),
+        [SearchOperator.Related] = Named(FilterField.RelatedTo, FilterValueType.Task),
+        [SearchOperator.Find] = FIND,
     });
 
     /// <summary>The conditions of a filter of projects.</summary>
     public static TypedConditions Projects { get; } = new(new Dictionary<SearchOperator, OperatorKind>
     {
-        [SearchOperator.Team] = new(FilterField.ProjectTeam, FilterValueType.Team),
-        [SearchOperator.Owner] = new(FilterField.ProjectOwner, FilterValueType.Person),
-        [SearchOperator.Is] = new(null, null),
-        [SearchOperator.Start] = new(FilterField.ProjectStartDate, null),
-        [SearchOperator.Finish] = new(FilterField.TargetFinish, null),
-        [SearchOperator.Kind] = new(FilterField.ProjectKind, null),
-        [SearchOperator.Status] = new(FilterField.ProjectStatus, null),
-        [SearchOperator.Find] = new(null, null),
-    }, new Dictionary<string, Func<FilterCondition>>
-    {
-        [SearchOperators.OPEN] = () => new FilterCondition { Field = FilterField.ProjectCompleted, Operator = FilterOperator.Is, IsNo = true },
-        [SearchOperators.DONE] = () => new FilterCondition { Field = FilterField.ProjectCompleted, Operator = FilterOperator.Is },
-        [SearchOperators.LATE] = () => new FilterCondition { Field = FilterField.ProjectLate, Operator = FilterOperator.Is },
+        [SearchOperator.Team] = Named(FilterField.ProjectTeam, FilterValueType.Team),
+        [SearchOperator.Owner] = Named(FilterField.ProjectOwner, FilterValueType.Person),
+        [SearchOperator.Is] = new(null, null,
+        [
+            new TypedValue(SearchOperators.OPEN, SearchValue.OpenProject, () => new FilterCondition { Field = FilterField.ProjectCompleted, Operator = FilterOperator.Is, IsNo = true }),
+            new TypedValue(SearchOperators.DONE, FilterField.ProjectCompleted, () => new FilterCondition { Field = FilterField.ProjectCompleted, Operator = FilterOperator.Is }),
+            new TypedValue(SearchOperators.LATE, FilterField.ProjectLate, () => new FilterCondition { Field = FilterField.ProjectLate, Operator = FilterOperator.Is }),
+        ]),
+        [SearchOperator.Start] = Dated(FilterField.ProjectStartDate),
+        [SearchOperator.Finish] = Dated(FilterField.TargetFinish),
+        [SearchOperator.Kind] = new(FilterField.ProjectKind, null, Enum.GetValues<ProjectKind>().Select(kind => Choice(FilterField.ProjectKind, kind)).ToList()),
+        [SearchOperator.Status] = new(FilterField.ProjectStatus, null,
+        [
+            .. Enum.GetValues<StatusUpdateValue>().Select(value => Choice(FilterField.ProjectStatus, value)),
+            new TypedValue(SearchOperators.NONE, SearchValue.NoStatus, () => new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.IsEmpty }),
+        ]),
+        [SearchOperator.Find] = FIND,
     });
 
     private readonly Dictionary<SearchOperator, OperatorKind> _kinds;
-    private readonly Dictionary<string, Func<FilterCondition>> _isConditions;
 
-    private TypedConditions(Dictionary<SearchOperator, OperatorKind> kinds, Dictionary<string, Func<FilterCondition>> isConditions)
-    {
-        _kinds = kinds;
-        _isConditions = isConditions;
-    }
+    private TypedConditions(Dictionary<SearchOperator, OperatorKind> kinds) => _kinds = kinds;
 
     /// <summary>The conditions of a filter of <paramref name="of" />.</summary>
     public static TypedConditions For(FilterOf of) => of == FilterOf.Projects ? Projects : Tasks;
+
+    /// <summary>
+    ///     The value typed after an operator that writes <paramref name="condition" />, such as <c>open</c>, <c>on-track</c> or <c>+3d</c>, read in a filter of the kind its
+    ///     field is of; null for a condition no operator writes.
+    /// </summary>
+    public static TypedValue? ValueOf(FilterCondition condition)
+    {
+        TypedConditions reading = For(FilterFields.Of(condition.Field));
+        if (reading._kinds.Values.SelectMany(kind => kind.Values).FirstOrDefault(value => value.Condition is { } make && IsSame(make(), condition)) is { } typed)
+            return typed;
+
+        bool isDated = reading._kinds.Values.Any(kind => kind.IsDated && kind.Field == condition.Field);
+        return isDated && condition is { Operator: FilterOperator.Is, Date: { } date } && SearchOperators.WrittenTextOf(date) is { } text
+            ? new TypedValue(text, date.Kind, () => condition)
+            : null;
+    }
 
     /// <summary>Whether <paramref name="searchOperator" /> stands for a condition, or the switch, in a filter of this kind.</summary>
     public bool IsFor(SearchOperator searchOperator) => _kinds.ContainsKey(searchOperator);
 
     /// <summary>The filter field the operator tests; null for an operator that names more than one, or none.</summary>
-    public FilterField? FieldOf(SearchOperator searchOperator) => _kinds.TryGetValue(searchOperator, out OperatorKind kind) ? kind.Field : null;
+    public FilterField? FieldOf(SearchOperator searchOperator) => _kinds.TryGetValue(searchOperator, out OperatorKind? kind) ? kind.Field : null;
 
     /// <summary>What the value of <paramref name="searchOperator" /> names; null when its values need no lookup or the kind lacks it.</summary>
-    public FilterValueType? NamedTypeOf(SearchOperator searchOperator) => _kinds.GetValueOrDefault(searchOperator).Named;
+    public FilterValueType? NamedTypeOf(SearchOperator searchOperator) => _kinds.GetValueOrDefault(searchOperator)?.Named;
 
     /// <summary>
-    ///     The values of <paramref name="searchOperator" /> that need no lookup: switch kinds, project kinds, Status update values, days, the values of
-    ///     <see cref="SearchOperator.Is" />, and <see cref="FilterValues.ME" /> for people and teams; none for an operator the kind lacks.
+    ///     The values of <paramref name="searchOperator" /> that need no lookup, in the order they are offered: switch kinds, the values of <see cref="SearchOperator.Is" />,
+    ///     periods, project kinds, Status update values, and <see cref="FilterValues.ME" /> for people and teams; none for an operator the kind lacks.
     /// </summary>
-    public IReadOnlyList<string> StaticValuesOf(SearchOperator searchOperator)
-    {
-        if (!IsFor(searchOperator))
-            return [];
-
-        return searchOperator switch
-        {
-            SearchOperator.Is => _isConditions.Keys.ToList(),
-            SearchOperator.Find or SearchOperator.Due or SearchOperator.Start or SearchOperator.Finish or SearchOperator.Kind or SearchOperator.Status => SearchOperators.ValuesOf(searchOperator),
-            _ when NamedTypeOf(searchOperator) is FilterValueType.Person or FilterValueType.Team => [FilterValues.ME],
-            _ => [],
-        };
-    }
+    public IReadOnlyList<TypedValue> ValuesOf(SearchOperator searchOperator) => _kinds.GetValueOrDefault(searchOperator)?.Values ?? [];
 
     /// <summary>
-    ///     The condition a value that needs no lookup stands for; null for a value that is not one of <see cref="StaticValuesOf" />, a date or a day count, for an operator
-    ///     the kind lacks, and for <see cref="SearchOperator.Find" />.
+    ///     The condition a value that needs no lookup stands for; null for a value that is not one of <see cref="ValuesOf" />, a written date or a day count, for an
+    ///     operator the kind lacks, and for <see cref="SearchOperator.Find" />.
     /// </summary>
     public FilterCondition? ConditionOf(SearchOperator searchOperator, string value)
     {
-        if (!IsFor(searchOperator))
+        if (!_kinds.TryGetValue(searchOperator, out OperatorKind? kind))
             return null;
 
         string text = value.ToLowerInvariant();
-        return searchOperator switch
-        {
-            SearchOperator.Is => _isConditions.TryGetValue(text, out Func<FilterCondition>? make) ? make() : null,
-            SearchOperator.Find => null,
-            _ when FieldOf(searchOperator) is { } field && NamedTypeOf(searchOperator) is null => SearchOperators.ConditionOf(field, text),
-            _ => text == FilterValues.ME && NamedTypeOf(searchOperator) is FilterValueType.Person or FilterValueType.Team ? Named(FieldOf(searchOperator)!.Value, FilterValues.ME) : null,
-        };
+        if (kind.Values.FirstOrDefault(typed => typed.Text == text) is { } found)
+            return found.Condition?.Invoke();
+
+        return kind is { IsDated: true, Field: { } field } && SearchOperators.WrittenDateOf(text) is { } date
+            ? new FilterCondition { Field = field, Operator = FilterOperator.Is, Date = date }
+            : null;
     }
 
     /// <summary>The condition for the person, team, project, section, tag or task with <paramref name="id" />, for an operator whose value names one that the kind has.</summary>
     public FilterCondition ConditionOf(SearchOperator searchOperator, long id) =>
         FieldOf(searchOperator) is { } field && NamedTypeOf(searchOperator) is not null
-            ? Named(field, id.ToString(CultureInfo.InvariantCulture))
+            ? Is(field, id.ToString(CultureInfo.InvariantCulture))
             : throw new ArgumentOutOfRangeException(nameof(searchOperator), searchOperator, null);
 
     /// <summary>
@@ -125,12 +139,32 @@ public sealed class TypedConditions
     /// <summary>Like <see cref="Extract" />, but the token the text ends with stays in the words.</summary>
     public SearchTyped ExtractSettled(string text, IReadOnlyDictionary<string, SearchOperator> names) => Split(new Tokenized(text, SearchOperators.Tokens(text, names), text.Length));
 
-    /// <summary>The value of <see cref="SearchOperator.Is" /> that writes <paramref name="condition" />; null for none.</summary>
-    internal string? IsValueOf(FilterCondition condition) => _isConditions.FirstOrDefault(pair => IsSame(pair.Value(), condition)).Key;
+    private static OperatorKind Named(FilterField field, FilterValueType type) => new(field, type, type switch
+    {
+        FilterValueType.Person => [new TypedValue(FilterValues.ME, SearchValue.Me, () => Is(field, FilterValues.ME))],
+        FilterValueType.Team => [new TypedValue(FilterValues.ME, SearchValue.MyTeams, () => Is(field, FilterValues.ME))],
+        _ => [],
+    });
 
-    private static bool IsSame(FilterCondition first, FilterCondition second) => first.Field == second.Field && first.Operator == second.Operator && first.IsNo == second.IsNo && first.Values.SequenceEqual(second.Values);
+    private static OperatorKind Dated(FilterField field) =>
+        new(field, null, PERIODS.Select(period => new TypedValue(SearchOperators.Spelled(period), period, () => new FilterCondition { Field = field, Operator = FilterOperator.Is, Date = new FilterDate { Kind = period } })).ToList())
+        {
+            IsDated = true,
+        };
 
-    private static FilterCondition Named(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
+    private static TypedValue Choice<T>(FilterField field, T value) where T : struct, Enum => new(SearchOperators.Spelled(value), value, () => Is(field, value.ToString()));
+
+    private static FilterCondition Statuses(FilterOperator comparison, WorkStatus[] statuses) =>
+        new() { Field = FilterField.Status, Operator = comparison, Values = statuses.Select(status => status.ToString()).ToList() };
+
+    private static FilterCondition Is(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
+
+    private static bool IsSame(FilterCondition first, FilterCondition second) =>
+        first.Field == second.Field && first.Operator == second.Operator && first.IsNo == second.IsNo && first.Values.SequenceEqual(second.Values) &&
+        IsSame(first.Date, second.Date);
+
+    private static bool IsSame(FilterDate? first, FilterDate? second) =>
+        first is null || second is null ? first == second : first.Kind == second.Kind && first.Count == second.Count && first.On == second.On;
 
     private SearchTyped Split(Tokenized typed)
     {
@@ -140,7 +174,7 @@ public sealed class TypedConditions
         FilterOf? switched = null;
         foreach (SearchToken token in settled.Where(token => token.Operator == SearchOperator.Find))
         {
-            if (SearchOperators.FindOf(token.Value) is not { } kind)
+            if (FIND.Values.FirstOrDefault(value => value.Text == token.Value.ToLowerInvariant()) is not { Words: FilterOf kind })
                 continue;
 
             switched = kind;
@@ -162,8 +196,11 @@ public sealed class TypedConditions
         return new SearchTyped(SearchOperators.Squeezed(words), conditions, switched);
     }
 
-    /// <summary>The filter field an operator tests and what its value names; either is null when it has none.</summary>
-    private readonly record struct OperatorKind(FilterField? Field, FilterValueType? Named);
+    /// <summary>The filter field an operator tests, what its value names, and its values that need no lookup; a dated one also takes written dates and day counts.</summary>
+    private sealed record OperatorKind(FilterField? Field, FilterValueType? Named, IReadOnlyList<TypedValue> Values)
+    {
+        public bool IsDated { get; init; }
+    }
 
     /// <summary>Typed text with its tokens; those that end before <c>SettledEnd</c> are done being typed.</summary>
     private readonly record struct Tokenized(string Text, IReadOnlyList<SearchToken> Found, int SettledEnd);

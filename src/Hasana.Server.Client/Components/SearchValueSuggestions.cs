@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Server.Client.Extensions;
@@ -79,10 +80,10 @@ public sealed class SearchValueSuggestions(ISearchService searching, IStringLoca
     private IReadOnlyList<SuggestedValue> StaticItems(SearchToken token)
     {
         string typed = token.Value.ToLowerInvariant();
-        return Reading.StaticValuesOf(token.Operator)
-            .Select(key => (Key: key, Text: token.Operator == SearchOperator.Is ? localizer.IsValue(Reading.ConditionOf(token.Operator, key)!) : localizer.StaticValue(token.Operator, key)))
-            .Where(value => typed.Length == 0 || value.Key.Contains(typed, StringComparison.Ordinal) || value.Text.Contains(typed, StringComparison.CurrentCultureIgnoreCase))
-            .Select(value => new SuggestedValue(value.Text, null, Reading.ConditionOf(token.Operator, value.Key), token.Operator == SearchOperator.Find ? SearchOperators.FindOf(value.Key) : null))
+        return Reading.ValuesOf(token.Operator)
+            .Select(value => (Value: value, Words: localizer.Words(value)))
+            .Where(item => typed.Length == 0 || item.Value.Text.Contains(typed, StringComparison.Ordinal) || item.Words.Contains(typed, StringComparison.CurrentCultureIgnoreCase))
+            .Select(item => new SuggestedValue(item.Words, null, item.Value.Condition?.Invoke(), item.Value.Words as FilterOf?))
             .ToList();
     }
 }

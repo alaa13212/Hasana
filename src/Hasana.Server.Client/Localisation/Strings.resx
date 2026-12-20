@@ -3828,10 +3828,10 @@
   <data name="NothingToPick" xml:space="preserve">
     <value>Nothing to pick.</value>
   </data>
-  <data name="FilterMe" xml:space="preserve">
+  <data name="SearchValueMe" xml:space="preserve">
     <value>Me</value>
   </data>
-  <data name="FilterMyTeams" xml:space="preserve">
+  <data name="SearchValueMyTeams" xml:space="preserve">
     <value>My teams</value>
   </data>
   <data name="FilterYes" xml:space="preserve">
@@ -5808,7 +5808,7 @@
   <data name="FilterFieldProjectCompleted" xml:space="preserve">
     <value>Completed</value>
   </data>
-  <data name="FilterProjectOpen" xml:space="preserve">
+  <data name="SearchValueOpenProject" xml:space="preserve">
     <value>Open</value>
   </data>
   <data name="FilterFieldProjectStatus" xml:space="preserve">

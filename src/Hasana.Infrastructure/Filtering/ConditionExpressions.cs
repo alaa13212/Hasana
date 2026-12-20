@@ -6,7 +6,7 @@ using Hasana.Domain.Extensions;
 namespace Hasana.Infrastructure.Filtering;
 
 /// <summary>Builds the tests a filter's groups, flags and dates make of any kind of row.</summary>
-internal static class ConditionTests
+internal static class ConditionExpressions
 {
     /// <summary>
     ///     The test of <paramref name="group" />, each condition still asking something tested by <paramref name="positive" /> and a negated comparison as the opposite of the

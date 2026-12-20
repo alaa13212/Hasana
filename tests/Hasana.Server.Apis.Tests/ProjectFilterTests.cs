@@ -12,6 +12,7 @@ using Hasana.Domain.Views;
 using Hasana.Domain.Teams;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -151,6 +152,33 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Empty(typed.Tasks.Items);
         Assert.True(older.IsTasksOnly);
         Assert.Equal([poster], (await FindAsync(_cast.Mona, new SearchForm { Text = older.Text, Where = older.Where })).Tasks.Items.Select(task => task.Id));
+    }
+
+    [Fact]
+    public async Task The_agent_s_task_lists_list_no_tasks_by_a_filter_of_projects_and_My_Tasks_refuses_one()
+    {
+        await _cast.Mona.QuickAddAsync(_spring, "Poster");
+        await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(_cast.Mona.Browser, AgentAccess.ReadOnly)).AccessToken);
+
+        AgentPage<AgentTaskRow> listed = await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "find:projects kind:delivery" } });
+        CallToolResult mine = await agent.CallToolAsync("list_my_tasks", McpClientCalls.Args(new { mine = new { query = "find:projects kind:delivery" } }), cancellationToken: Ct);
+
+        Assert.Empty(listed.Items);
+        Assert.Equal("Refused: InvalidFilter.", string.Concat(mine.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+    }
+
+    [Fact]
+    public async Task A_team_or_person_the_searcher_may_not_read_keeps_its_name_back_and_narrows_to_nothing_beyond_what_they_may_read()
+    {
+        FilterGroup unknown = Projects(Is(FilterField.ProjectTeam, TestWorkspace.UNKNOWN_ID.ToString()), Owned(FilterOperator.Is, TestWorkspace.UNKNOWN_ID));
+        SearchNames names = await _cast.Workspace.Server.Api<ISearchService>(_hadi.Browser).NameAsync(new SearchNameForm { Where = unknown }, Ct);
+
+        Assert.Contains(names.Items, item => item is { Type: FilterValueType.Team, Name: null } && item.Id == TestWorkspace.UNKNOWN_ID);
+        Assert.Contains(names.Items, item => item is { Type: FilterValueType.Person, Name: null } && item.Id == TestWorkspace.UNKNOWN_ID);
+        Assert.Equal(Sorted(_spring, _chores, _engine), Ids(await SearchAsync(_hadi, Projects(Is(FilterField.ProjectTeam, TestWorkspace.UNKNOWN_ID.ToString())))));
+        Assert.Empty(Ids(await SearchAsync(_hadi, Projects(Owned(FilterOperator.Is, _cast.Sami.Id)))));
+        Assert.Equal([_secret], Ids(await SearchAsync(_cast.Mona, Projects(Owned(FilterOperator.Is, _cast.Sami.Id)))));
+        Assert.Equal(Sorted(_spring, _chores), Ids(await SearchAsync(_hadi, Projects(Is(FilterField.ProjectTeam, _cast.ArtId.ToString())))));
     }
 
     private static FilterGroup Projects(params FilterCondition[] conditions) => new() { Of = FilterOf.Projects, Conditions = [.. conditions] };

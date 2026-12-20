@@ -26,7 +26,10 @@
 
         <div class="search-tools">
             <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true" CanSwitchKind="true"/>
-            <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
+            @if (!Query.IsProjectsOnly)
+            {
+                <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
+            }
         </div>
 
         @if (IsSavedGone)

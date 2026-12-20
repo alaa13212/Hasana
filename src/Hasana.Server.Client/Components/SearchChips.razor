@@ -82,31 +82,28 @@
     private string TextOf(FilterCondition condition)
     {
         string field = condition.Field == FilterField.CustomField ? condition.CustomName ?? string.Empty : Localizer.Name(condition.Field);
-        string value = ValueOf(condition);
-        if (condition.Field == FilterField.ProjectCompleted)
-            return Localizer.IsValue(condition);
+        TypedValue? typed = TypedConditions.ValueOf(condition);
+        bool isFlag = FilterFields.KindOf(condition) == FilterFieldKind.Flag;
+        if (isFlag && typed is not null)
+            return Localizer.Words(typed);
 
-        if (FilterFields.KindOf(condition) == FilterFieldKind.Flag && !condition.IsNo)
+        if (isFlag && !condition.IsNo)
             return field;
 
-        if (condition is { Field: FilterField.ProjectStatus, Operator: FilterOperator.IsEmpty })
-            return $"{field}: {Localizer["SearchValueNoStatus"]}";
+        if (typed is { Words: SearchValue })
+            return $"{field}: {Localizer.Words(typed)}";
 
         if (FilterFields.IsUnary(condition.Operator))
             return $"{field} {Localizer.Name(condition.Operator)}";
 
-        bool isPlain = condition.Operator is FilterOperator.Is or FilterOperator.Contains || SearchOperators.ValueOf(condition) is SearchOperators.OPEN or SearchOperators.DONE;
-        return isPlain ? $"{field}: {value}" : $"{field} {Localizer.Name(condition.Operator)} {value}";
+        string value = ValueOf(condition, typed);
+        return condition.Operator is FilterOperator.Is or FilterOperator.Contains ? $"{field}: {value}" : $"{field} {Localizer.Name(condition.Operator)} {value}";
     }
 
-    private string ValueOf(FilterCondition condition)
+    private string ValueOf(FilterCondition condition, TypedValue? typed)
     {
-        string? typed = SearchOperators.ValueOf(condition);
-        if (condition.Field == FilterField.Status && typed is SearchOperators.OPEN or SearchOperators.DONE)
-            return Localizer.IsValue(condition);
-
         if (condition.Date is { } date)
-            return DateText(date, typed);
+            return DateText(date, typed?.Text);
 
         return FilterFields.ShapeOf(condition).ValueType switch
         {
