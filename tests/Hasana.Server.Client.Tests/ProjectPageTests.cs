@@ -450,7 +450,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, false));
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, CanAddToProject = false });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false, CanAddToProject = false, Homes = [new TaskHomeView(DefaultServerAnswers.IDEAS, "أفكار", null, null, false)] });
         IRenderedComponent<ProjectPage> page = Show();
 
         page.Find("#task-name-21").Click();

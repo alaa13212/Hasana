@@ -280,6 +280,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, update.WrittenText.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
+    public async Task ProduceRecordedDecisionMentionsAsync(RecordedDecision decision, string previous, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.MentionedInRecordedDecision, ActorId = actor.RequirePersonId(), ProjectId = decision.ProjectId, At = clock.GetUtcNow() };
+        await TellMentionedAsync(notice, decision.Why.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+    }
+
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)
     {
         long[] people = mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.Id).ToArray();
@@ -300,6 +306,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     {
         NoticeKind.MentionedInProject => NoticeKind.MentionedYourTeamInProject,
         NoticeKind.MentionedInStatusUpdate => NoticeKind.MentionedYourTeamInStatusUpdate,
+        NoticeKind.MentionedInRecordedDecision => NoticeKind.MentionedYourTeamInRecordedDecision,
         _ => NoticeKind.MentionedYourTeam,
     };
 

@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted attachments.</summary>
-internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, ITaskRemoval removal, IDeletedContainers containers, IRichText richText) : IDeletedKindHandler
+internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskRemoval removal, IDeletedContainers containers, IRichText richText) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Attachment;
 
@@ -97,7 +97,7 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
     public async Task<IReadOnlyList<long>> ExpiredAsync(DateTimeOffset cutOff, CancellationToken cancellationToken) =>
         await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.DeletedAt <= cutOff).Select(attachment => attachment.Id).ToListAsync(cancellationToken);
 
-    /// <summary>Restores a Key resource to its project, whose row is held.</summary>
+    /// <summary>Restores a Key resource to its project, or an attachment to its Recorded decision; the project's row is held.</summary>
     private async Task RestoreKeyResourceAsync(long id, CancellationToken cancellationToken)
     {
         Attachment attachment = await db.Attachments.IgnoreQueryFilters().SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
@@ -107,6 +107,9 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             throw new RefusedException(Refusal.DeletedWithin);
 
         attachment.Restore();
-        projectActivity.Record(projectId, new ProjectActivityChange(ProjectActivityKind.KeyResourceRestored) { ToLabelOrName = attachment.Name });
+        if (attachment.RecordedDecisionId is { } decisionId)
+            decisionHistory.Record(decisionId, RecordedDecisionChangeKind.AttachmentRestored).AttachmentName = attachment.Name;
+        else
+            projectActivity.Record(projectId, new ProjectActivityChange(ProjectActivityKind.KeyResourceRestored) { ToLabelOrName = attachment.Name });
     }
 }

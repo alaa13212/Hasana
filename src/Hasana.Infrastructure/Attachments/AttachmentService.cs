@@ -26,7 +26,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, IProjectActivityLog projectActivity, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -126,13 +126,16 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         }
     }
 
-    /// <summary>Takes a Key resource off its project, whose row is held.</summary>
+    /// <summary>Takes a Key resource off its project, or an attachment off its Recorded decision; the project's row is held.</summary>
     private async Task RemoveKeyResourceAsync(long attachmentId, CancellationToken cancellationToken)
     {
         Attachment attachment = await db.Attachments.SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                 ?? throw new RefusedException(Refusal.UnknownAttachment);
         attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
-        projectActivity.Record(attachment.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceRemoved) { FromLabelOrName = attachment.Name });
+        if (attachment.RecordedDecisionId is { } decisionId)
+            decisionHistory.Record(decisionId, RecordedDecisionChangeKind.AttachmentRemoved).AttachmentName = attachment.Name;
+        else
+            projectActivity.Record(attachment.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceRemoved) { FromLabelOrName = attachment.Name });
     }
 
     /// <summary>Takes <paramref name="attachment" /> off the place it is on, once the caller may; its task's row is held.</summary>
@@ -194,6 +197,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             {
                 TaskId = spot.Task?.Id,
                 ProjectId = place.ProjectId,
+                RecordedDecisionId = place.RecordedDecisionId,
                 Name = attachment.Name,
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
@@ -206,6 +210,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             db.Attachments.Add(added);
             if (spot.Task is not null)
                 await RecordOnTaskAsync(spot, added, cancellationToken);
+            else if (place.RecordedDecisionId is { } decisionId)
+                decisionHistory.Record(decisionId, RecordedDecisionChangeKind.AttachmentAdded).AttachmentName = added.Name;
             else
                 projectActivity.Record(place.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceAdded) { ToLabelOrName = added.Name });
 
@@ -248,8 +254,14 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 throw new RefusedException(Refusal.UnknownAttachment);
 
             await projects.RequireWorkOnProjectAsync(projectId, cancellationToken);
+            if (place.RecordedDecisionId is { } decisionId && !await db.RecordedDecisions.AnyAsync(decision => decision.Id == decisionId && decision.ProjectId == projectId, cancellationToken))
+                throw new RefusedException(Refusal.UnknownRecordedDecision);
+
             return new Spot(null);
         }
+
+        if (place.RecordedDecisionId is not null)
+            throw new RefusedException(Refusal.UnknownAttachment);
 
         if (place.IsForComment)
             return new Spot(await tasks.RequireReadAsync(place.TaskId, cancellationToken));

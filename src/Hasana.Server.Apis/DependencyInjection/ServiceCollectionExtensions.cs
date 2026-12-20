@@ -58,6 +58,7 @@ public static class ServiceCollectionExtensions
             .WithTools<WhoamiTool>()
             .WithTools<AgentReadTools>()
             .WithTools<AgentWriteTools>()
+            .WithTools<AgentDecisionTools>()
             .WithRequestFilters(filters => filters.AddCallToolFilter(AgentToolGuard.Guard));
     }
 

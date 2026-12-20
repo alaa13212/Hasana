@@ -198,4 +198,10 @@
   <data name="AddedToProject" xml:space="preserve">
     <value>أضافك {0} إلى المشروع {7}</value>
   </data>
+  <data name="MentionedInRecordedDecision" xml:space="preserve">
+    <value>ذكرك {0} في قرار مسجَّل على مشروع {7}</value>
+  </data>
+  <data name="MentionedYourTeamInRecordedDecision" xml:space="preserve">
+    <value>ذكر {0} فريق {2} في قرار مسجَّل على مشروع {7}</value>
+  </data>
 </root>

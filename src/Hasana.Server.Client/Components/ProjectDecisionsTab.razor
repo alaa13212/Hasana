@@ -3,12 +3,18 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
 @using Hasana.Application.Search
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Browser
 @inject IProjectDecisionsService Decisions
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="project-decisions" class="flex flex-col gap-3">
+    @if (_shown is { CanRecord: true })
+    {
+        <RecordDecisionDialog Id="record-decision" Projects="RecordIn" ButtonClass="btn-primary btn-sm self-start" OnRecorded="LoadAsync"/>
+    }
     <button id="decisions-filter-chip" type="button" class="@($"btn btn-sm self-start sm:hidden {(FilterCount > 0 ? "btn-active filter-on" : "btn-ghost")}")"
             aria-expanded="@(_isFilterOpen ? "true" : "false")" aria-controls="decisions-filters" @onclick="() => _isFilterOpen = !_isFilterOpen">
         <Icon Name="IconName.Filter" Class="size-4"/>
@@ -28,54 +34,99 @@
     {
         <p>@Localizer["Loading"]</p>
     }
-    else if (shown.Items.Count == 0)
+    else if (shown.Items.Count == 0 && shown.Withdrawn.Count == 0)
     {
         <p id="decisions-empty" class="text-muted">@Localizer[FilterCount > 0 ? "NoDecisionsMatchFilter" : "NoProjectDecisions"]</p>
     }
     else
     {
-        <div class="overflow-x-auto">
-            <table class="decision-table table">
-                <thead>
-                    <tr>
-                        <th>@Localizer["DecisionsWhat"]</th>
-                        <th>@Localizer["Decider"]</th>
-                        <th>@Localizer["DecisionsDate"]</th>
-                        <th>@Localizer["DecisionsSource"]</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (ProjectDecision decision in shown.Items)
-                    {
-                        <tr @key="decision.RequestId" id="@($"project-decision-{decision.RequestId}")">
-                            <td class="decision-what"><ProjectDecisionWhat Decision="decision"/></td>
-                            <td><UserText Text="@decision.Decider.Name"/></td>
-                            <td class="whitespace-nowrap"><RelativeTime At="decision.DecidedAt"/></td>
-                            <td>
-                                <button type="button" class="decision-source link text-start" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
-                                    <UserText Text="@decision.TaskName"/>
-                                </button>
-                            </td>
-                            <td><DecisionTag Outcome="decision.Result.Outcome"/></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        @if (shown.HasMore)
+        @if (shown.Items.Count > 0)
         {
-            <ActionButton Id="decisions-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMore"]" OnClick="MoreAsync"/>
+            <div class="overflow-x-auto">
+                <table class="decision-table table">
+                    <thead>
+                        <tr>
+                            <th>@Localizer["DecisionsWhat"]</th>
+                            <th>@Localizer["Decider"]</th>
+                            <th>@Localizer["DecisionsDate"]</th>
+                            <th>@Localizer["DecisionsSource"]</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (ProjectDecisionEntry entry in shown.Items)
+                        {
+                            @if (entry.Asked is { } decision)
+                            {
+                                <tr @key="entry.Key" id="@($"project-decision-{decision.RequestId}")">
+                                    <td class="decision-what"><ProjectDecisionWhat Decision="decision"/></td>
+                                    <td><UserText Text="@decision.Decider.Name"/></td>
+                                    <td class="whitespace-nowrap"><RelativeTime At="decision.DecidedAt"/></td>
+                                    <td>
+                                        <button type="button" class="decision-source link text-start" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
+                                            <UserText Text="@decision.TaskName"/>
+                                        </button>
+                                    </td>
+                                    <td><DecisionTag Outcome="decision.Result.Outcome"/></td>
+                                </tr>
+                            }
+                            else if (entry.Recorded is { } recorded)
+                            {
+                                <tr @key="entry.Key" id="@($"recorded-decision-{recorded.Id}")">
+                                    <td class="decision-what">
+                                        <button id="@($"recorded-decision-open-{recorded.Id}")" type="button" class="link text-start font-medium wrap-break-word" commandfor="@DETAILS_ID" command="show-modal"
+                                                @onclick="() => _openDecisionId = recorded.Id">
+                                            <UserText Text="@recorded.What"/>
+                                        </button>
+                                    </td>
+                                    <td><UserText Text="@string.Join(Localizer["ListSeparator"], recorded.Deciders.Select(person => person.Name))"/></td>
+                                    <td class="whitespace-nowrap">@recorded.DecidedOn.ToShortDate()</td>
+                                    <td></td>
+                                    <td><DecisionTag IsRecorded="true"/></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (shown.HasMore)
+            {
+                <ActionButton Id="decisions-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMore"]" OnClick="MoreAsync"/>
+            }
+        }
+        @if (shown.Withdrawn.Count > 0)
+        {
+            <FoldedSection Id="decisions-withdrawn" Heading="@Localizer["RecordedDecisionsWithdrawn", shown.Withdrawn.Count]">
+                <ItemList TItem="RecordedDecisionSummary" Id="withdrawn-decisions" Items="shown.Withdrawn" Label="@Localizer["RecordedDecisionsWithdrawn", shown.Withdrawn.Count]" IsPlain="true"
+                          EmptyText="@string.Empty" ItemKey="@(decision => decision.Id)">
+                    <ItemTemplate Context="withdrawn">
+                        <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                            <button id="@($"recorded-decision-open-{withdrawn.Id}")" type="button" class="link text-muted text-start line-through wrap-break-word" commandfor="@DETAILS_ID"
+                                    command="show-modal" @onclick="() => _openDecisionId = withdrawn.Id">
+                                <UserText Text="@withdrawn.What"/>
+                            </button>
+                            <span class="text-muted flex flex-wrap gap-x-2 text-sm">
+                                <span>@Localizer["RecordedDecisionWithdrawnBy"] <UserText Text="@(withdrawn.WithdrawnBy?.Name ?? string.Empty)"/></span>
+                                <RelativeTime At="withdrawn.WithdrawnAt!.Value"/>
+                            </span>
+                        </div>
+                    </ItemTemplate>
+                </ItemList>
+            </FoldedSection>
         }
     }
+    <RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnChanged="LoadAsync"/>
 </div>
 
 @code {
+    private const string DETAILS_ID = "recorded-decision-details";
+
     private readonly ProjectDecisionsQuery _query = new();
     private readonly TypingPause _typing = new();
     private ProjectDecisions? _shown;
     private ProjectDetail? _readFor;
     private bool _isFilterOpen;
+    private long? _openDecisionId;
 
     /// <summary>The id of the project whose Decisions show.</summary>
     [Parameter, EditorRequired]
@@ -90,6 +141,8 @@
     public EventCallback<long> OnOpen { get; set; }
 
     private int FilterCount => (string.IsNullOrWhiteSpace(_query.Text) ? 0 : 1) + (_query.DeciderId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(_query.Source) ? 0 : 1);
+
+    private IReadOnlyList<TaskHomeView> RecordIn => [new TaskHomeView(ProjectId, Detail.Name, null, null, CanEdit: true)];
 
     private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
 

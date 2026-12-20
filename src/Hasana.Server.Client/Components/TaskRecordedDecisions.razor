@@ -1,0 +1,82 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Decisions
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IRecordedDecisionService RecordedDecisions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (RecordIn.Count > 0 || _linked.Count > 0)
+{
+    <PageSection Id="task-recorded-decisions" Heading="@Localizer["RecordedDecisions"]" HeadingLevel="3">
+        <Actions>
+            @if (RecordIn.Count > 0)
+            {
+                <RecordDecisionDialog Id="task-record-decision" Projects="RecordIn" TaskId="Detail.Id" TaskNames="@(new Dictionary<long, string> { [Detail.Id] = Detail.Name })" OnRecorded="LoadAsync"/>
+            }
+        </Actions>
+        <ChildContent>
+            <RefusalAlert Refusal="Refusal"/>
+            @if (_linked.Count > 0)
+            {
+                <ItemList TItem="RecordedDecisionSummary" Id="task-recorded-decision-list" Items="_linked" Label="@Localizer["RecordedDecisions"]" IsPlain="true" EmptyText="@string.Empty"
+                          ItemKey="@(decision => decision.Id)">
+                    <ItemTemplate Context="decision">
+                        <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                            <button id="@($"task-recorded-decision-{decision.Id}")" type="button" class="@($"link text-start wrap-break-word {(decision.IsWithdrawn ? "text-muted line-through" : "font-medium")}")"
+                                    commandfor="@DETAILS_ID" command="show-modal" @onclick="() => _openDecisionId = decision.Id">
+                                <UserText Text="@decision.What"/>
+                            </button>
+                            <span class="text-muted flex flex-wrap gap-x-2 text-sm">
+                                <span>@decision.DecidedOn.ToShortDate()</span>
+                                @if (decision.IsWithdrawn)
+                                {
+                                    <span>@Localizer["RecordedDecisionWithdrawn"]</span>
+                                }
+                            </span>
+                        </div>
+                    </ItemTemplate>
+                </ItemList>
+            }
+            else
+            {
+                <p id="task-recorded-decisions-none" class="text-muted text-sm">@Localizer["NoRecordedDecisions"]</p>
+            }
+        </ChildContent>
+    </PageSection>
+}
+<RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnChanged="LoadAsync"/>
+
+@code {
+    private const string DETAILS_ID = "task-recorded-decision-details";
+
+    private IReadOnlyList<RecordedDecisionSummary> _linked = [];
+    private TaskDetail? _readFor;
+    private long? _openDecisionId;
+
+    /// <summary>The task whose Recorded decisions show.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>The id of the project the task is viewed in, which a new decision is recorded on by default; null for none.</summary>
+    [Parameter]
+    public long? ViewedProjectId { get; set; }
+
+    /// <summary>Runs with the id of a linked task to open.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>The task's projects the person may change, the one viewed first.</summary>
+    private IReadOnlyList<TaskHomeView> RecordIn => Detail.Homes.Where(home => home.CanEdit).OrderBy(home => home.ProjectId != ViewedProjectId).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (ReferenceEquals(_readFor, Detail))
+            return;
+
+        _readFor = Detail;
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _linked = await RecordedDecisions.GetForTaskAsync(Detail.Id, cancellationToken);
+}

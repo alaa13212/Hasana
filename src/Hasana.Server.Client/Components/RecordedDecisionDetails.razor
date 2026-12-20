@@ -1,0 +1,209 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Attachments
+@using Hasana.Application.Decisions
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
+@using Hasana.Application.Refusals
+@using Hasana.Application.Teams
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IRecordedDecisionService RecordedDecisions
+@inject ITeamService Teams
+@inject IStringLocalizer<Strings> Localizer
+
+<Modal Id="@Id" Title="@Localizer["RecordedDecision"]" BoxClass="max-w-2xl">
+    <div id="@($"{Id}-body")" class="flex flex-col gap-4">
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_shown is not { } shown || shown.Summary.Id != DecisionId)
+        {
+            @if (Refusal is null)
+            {
+                <p>@Localizer["Loading"]</p>
+            }
+        }
+        else if (_edit is { } edit)
+        {
+            <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync">
+                <FormSection>
+                    <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="_people" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
+                                            HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)"/>
+                </FormSection>
+            </RefusalForm>
+            <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm self-start" Text="@Localizer["Cancel"]" OnClick="CancelEdit"/>
+        }
+        else
+        {
+            @if (shown.Summary is { IsWithdrawn: true, WithdrawnAt: { } withdrawnAt } withdrawn)
+            {
+                <p id="@($"{Id}-withdrawn")" class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
+                    <span class="badge badge-ghost badge-sm">@Localizer["RecordedDecisionWithdrawn"]</span>
+                    <span>@Localizer["RecordedDecisionWithdrawnBy"] <UserText Text="@(withdrawn.WithdrawnBy?.Name ?? string.Empty)"/></span>
+                    <RelativeTime At="withdrawnAt"/>
+                </p>
+            }
+            <div class="flex flex-col gap-1">
+                <p id="@($"{Id}-what")" class="text-lg font-semibold wrap-break-word"><UserText Text="@shown.Summary.What"/></p>
+                <p class="text-muted flex flex-wrap gap-x-3 text-sm">
+                    <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", shown.Summary.DecidedOn.ToShortDate()]</span>
+                    @if (shown.Summary.Deciders.Count > 0)
+                    {
+                        <span id="@($"{Id}-deciders")">@Localizer["RecordedDecisionDecidedBy"] <UserText Text="@string.Join(Localizer["ListSeparator"], shown.Summary.Deciders.Select(person => person.Name))"/></span>
+                    }
+                    <span><UserText Text="@shown.ProjectName"/></span>
+                </p>
+            </div>
+            @if (shown.CanEdit)
+            {
+                <div class="flex flex-wrap gap-2">
+                    <ActionButton Id="@($"{Id}-edit-open")" Class="btn-sm" Icon="IconName.Pencil" Text="@Localizer["Edit"]" OnClick="() => StartEditAsync(shown)"/>
+                    @if (shown.Summary.IsWithdrawn)
+                    {
+                        <ActionButton Id="@($"{Id}-reinstate")" Class="btn-sm" Text="@Localizer["RecordedDecisionReinstate"]" OnClick="ReinstateAsync"/>
+                    }
+                    else
+                    {
+                        <ActionButton Id="@($"{Id}-withdraw")" Class="btn-ghost btn-sm" Text="@Localizer["RecordedDecisionWithdraw"]" OnClick="WithdrawAsync"/>
+                    }
+                </div>
+            }
+            <RichTextView Html="@shown.WhyHtml" EmptyText="@Localizer["RecordedDecisionNoWhy"]" id="@($"{Id}-why")" class="rich-text"/>
+            <PageSection Id="@($"{Id}-tasks")" Heading="@Localizer["RecordedDecisionTasks"]" HeadingLevel="3">
+                <ItemList TItem="RecordedDecisionTaskView" Items="shown.Tasks" Label="@Localizer["RecordedDecisionTasks"]" IsPlain="true" EmptyText="@Localizer["RecordedDecisionNoTasks"]">
+                    <ItemTemplate Context="task">
+                        @if (task.Id is { } taskId)
+                        {
+                            <button id="@($"{Id}-open-{taskId}")" type="button" class="list-col-grow link text-start" commandfor="@Id" command="close" @onclick="() => OnOpenTask.InvokeAsync(taskId)">
+                                <UserText Text="@(task.Name!)"/>
+                            </button>
+                        }
+                        else
+                        {
+                            <span class="list-col-grow text-muted">@Localizer["PrivateTask"]</span>
+                        }
+                    </ItemTemplate>
+                </ItemList>
+            </PageSection>
+            @if (shown.CanEdit || shown.Attachments.Count > 0)
+            {
+                <PageSection Id="@($"{Id}-attachments")" Heading="@Localizer["Attachments"]" HeadingLevel="3">
+                    <AttachmentList Id="@($"{Id}-files")" Items="shown.Attachments" IsReadOnly="!shown.CanEdit" OnChanged="LoadAsync"/>
+                    @if (shown.CanEdit)
+                    {
+                        <AttachmentAdder Id="@($"{Id}-attach")" Place="@(new AttachmentPlace { ProjectId = shown.Summary.ProjectId, RecordedDecisionId = shown.Summary.Id })" OnChanged="LoadAsync"/>
+                    }
+                </PageSection>
+            }
+            <FoldedSection Id="@($"{Id}-history")" Heading="@Localizer["RecordedDecisionHistory"]">
+                <ItemList TItem="RecordedDecisionChangeView" Items="shown.History" Label="@Localizer["RecordedDecisionHistory"]" IsPlain="true" EmptyText="@string.Empty" ItemKey="@(change => change.Id)">
+                    <ItemTemplate Context="change">
+                        <div class="list-col-grow flex min-w-0 flex-col gap-1 text-sm">
+                            <p class="flex flex-wrap gap-x-2">
+                                <span class="font-medium"><UserText Text="@change.Actor.Name"/></span>
+                                <span>@Localizer.Name(change.Kind)</span>
+                                @if (change.AttachmentName is { } attachmentName)
+                                {
+                                    <span class="wrap-break-word"><UserText Text="@attachmentName"/></span>
+                                }
+                                <RelativeTime At="change.At"/>
+                            </p>
+                            @if (change.Kind == RecordedDecisionChangeKind.Edited)
+                            {
+                                <div class="text-muted flex flex-col gap-1 border-s-2 border-base-300 ps-3">
+                                    <span>@Localizer["RecordedDecisionBefore"]</span>
+                                    <span class="wrap-break-word"><UserText Text="@(change.FromWhat ?? string.Empty)"/></span>
+                                    @if (change.FromDecidedOn is { } before)
+                                    {
+                                        <span>@Localizer["RecordedDecisionDecidedOn", before.ToShortDate()]</span>
+                                    }
+                                    @if (change.FromDeciders is [_, ..] deciders)
+                                    {
+                                        <span>@Localizer["RecordedDecisionDecidedBy"] <UserText Text="@string.Join(Localizer["ListSeparator"], deciders)"/></span>
+                                    }
+                                    <RichTextView Html="@(change.FromWhyHtml ?? string.Empty)" EmptyText="@Localizer["RecordedDecisionNoWhy"]" class="rich-text"/>
+                                </div>
+                            }
+                        </div>
+                    </ItemTemplate>
+                </ItemList>
+            </FoldedSection>
+        }
+    </div>
+</Modal>
+
+@code {
+    private RecordedDecisionView? _shown;
+    private RecordedDecisionEditForm? _edit;
+    private IReadOnlyList<PersonSummary> _people = [];
+    private long? _readFor;
+
+    /// <summary>The dialog's element id, which buttons open it by.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the Recorded decision shown; null for none yet.</summary>
+    [Parameter]
+    public long? DecisionId { get; set; }
+
+    /// <summary>Runs with the id of a linked task to open.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpenTask { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => _shown is { } shown ? [new LiveItem(LiveItemKind.Project, shown.Summary.ProjectId)] : [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (DecisionId == _readFor)
+            return;
+
+        _readFor = DecisionId;
+        _edit = null;
+        if (DecisionId is not null)
+            await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (DecisionId is not { } decisionId)
+            return;
+
+        _shown = await RecordedDecisions.GetAsync(decisionId, cancellationToken);
+    }
+
+    private static IReadOnlyDictionary<long, string> TaskNames(RecordedDecisionView shown) =>
+        shown.Tasks.Where(task => task.Id is not null).ToDictionary(task => task.Id!.Value, task => task.Name!);
+
+    private async Task StartEditAsync(RecordedDecisionView shown)
+    {
+        _people = await Teams.GetPeopleAsync(CancellationToken.None);
+        _people = [.. _people, .. shown.Summary.Deciders.Where(decider => _people.All(person => person.Id != decider.Id))];
+        _edit = RecordedDecisionEditForm.Of(shown);
+    }
+
+    private void CancelEdit() => _edit = null;
+
+    /// <summary>Saves the edit; over a newer change it is refused once, and the next save replaces that change.</summary>
+    private async Task SaveAsync(RecordedDecisionEditForm form)
+    {
+        try
+        {
+            await RecordedDecisions.EditAsync(form, CancellationToken.None);
+        }
+        catch (RefusedException refused) when (refused.Reason == Hasana.Application.Refusals.Refusal.RecordedDecisionChanged)
+        {
+            form.SeenChangeId = (await RecordedDecisions.GetAsync(form.RecordedDecisionId, CancellationToken.None)).LatestChangeId;
+            throw;
+        }
+    }
+
+    private async Task EditedAsync()
+    {
+        _edit = null;
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private Task WithdrawAsync() => ActAsync(() => RecordedDecisions.WithdrawAsync(DecisionId!.Value, CancellationToken.None));
+
+    private Task ReinstateAsync() => ActAsync(() => RecordedDecisions.ReinstateAsync(DecisionId!.Value, CancellationToken.None));
+}

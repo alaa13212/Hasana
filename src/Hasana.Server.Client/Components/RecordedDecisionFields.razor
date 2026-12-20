@@ -1,0 +1,94 @@
+@using Hasana.Server.Client.Extensions
+@using Hasana.Application.Calendar
+@using Hasana.Application.Decisions
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Application.Search
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Names
+@inject IWorkingCalendarService CalendarService
+@inject IProjectOverviewService Overviews
+@inject ISearchService Search
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<TextField Id="@($"{Id}-what")" Label="@Localizer["RecordedDecisionWhat"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.What"/>
+<RichTextField Id="@($"{Id}-why")" Label="@Localizer["RecordedDecisionWhy"]" Preview="PreviewAsync" @bind-Value="Form.Why"/>
+<MentionPicker IdPrefix="@($"{Id}-mention")" ProjectId="ProjectId" OnPicked="link => Form.Why = Form.Why.AppendWord(link)"/>
+<PeopleField Id="@($"{Id}-deciders")" Label="@Localizer["RecordedDecisionDeciders"]" People="People" Value="Form.DeciderIds" ValueChanged="ids => Form.DeciderIds = ids.ToList()"/>
+@if (_calendar is { } calendar)
+{
+    <DatePicker Id="@($"{Id}-date")" Label="@Localizer["RecordedDecisionDate"]" Calendar="calendar" @bind-Value="Form.DecidedOn"/>
+}
+<div class="flex flex-col gap-2">
+    <span class="label">@Localizer["RecordedDecisionTasks"]</span>
+    @if (Form.TaskIds.Count > 0)
+    {
+        <ItemList TItem="long" Id="@($"{Id}-tasks")" Items="Form.TaskIds" Label="@Localizer["RecordedDecisionTasks"]" IsPlain="true" EmptyText="@string.Empty">
+            <ItemTemplate Context="taskId">
+                <span class="list-col-grow"><UserText Text="@TaskName(taskId)"/></span>
+                <ActionButton Id="@($"{Id}-unlink-{taskId}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                              AriaLabel="@Localizer["RecordedDecisionUnlink", TaskName(taskId)]" OnClick="() => Unlink(taskId)"/>
+            </ItemTemplate>
+        </ItemList>
+    }
+    @if (HiddenTaskCount > 0)
+    {
+        <p id="@($"{Id}-private-tasks")" class="text-muted text-sm">@Localizer["RecordedDecisionPrivateTasks", HiddenTaskCount]</p>
+    }
+    <TaskPicker Id="@($"{Id}-link")" Label="@Localizer["RecordedDecisionLink"]" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="Link"/>
+</div>
+
+@code {
+    private readonly Dictionary<long, string> _picked = new();
+    private WorkingCalendar? _calendar;
+
+    /// <summary>What the element ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The answers the fields fill in.</summary>
+    [Parameter, EditorRequired]
+    public RecordedDecisionContentBase Form { get; set; } = null!;
+
+    /// <summary>Everyone who can be named as having decided.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+
+    /// <summary>The project the decision is recorded on, whose tasks can be mentioned.</summary>
+    [Parameter, EditorRequired]
+    public long? ProjectId { get; set; }
+
+    /// <summary>The names of the tasks the form links already.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<long, string> TaskNames { get; set; } = new Dictionary<long, string>();
+
+    /// <summary>How many linked tasks the person may not read, which stay linked.</summary>
+    [Parameter]
+    public int HiddenTaskCount { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        Form.DecidedOn ??= _calendar.Today;
+    }
+
+    private string TaskName(long taskId) => _picked.GetValueOrDefault(taskId) ?? TaskNames.GetValueOrDefault(taskId) ?? Localizer["PrivateTask"];
+
+    private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
+
+    private async Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text)
+    {
+        IReadOnlyList<SearchSuggestion> found = await Search.SuggestAsync(new SearchSuggestForm { Operator = SearchOperator.Related, Text = text }, CancellationToken.None);
+        return found.Where(task => !Form.TaskIds.Contains(task.Id)).ToList();
+    }
+
+    private void Link(SearchSuggestion task)
+    {
+        _picked[task.Id] = task.Name;
+        if (!Form.TaskIds.Contains(task.Id))
+            Form.TaskIds.Add(task.Id);
+    }
+
+    private void Unlink(long taskId) => Form.TaskIds.Remove(taskId);
+}

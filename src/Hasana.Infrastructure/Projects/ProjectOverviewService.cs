@@ -41,7 +41,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             Decisions = await decisions.ReadAsync(new ProjectDecisionsQuery { ProjectId = projectId }, ProjectOverview.LATEST_DECISIONS, cancellationToken),
             BacklogHealth = project.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
             Roles = await ReadRolesAsync(project, cancellationToken),
-            KeyResources = (await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId).ToListAsync(cancellationToken))
+            KeyResources = (await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId && attachment.RecordedDecisionId == null).ToListAsync(cancellationToken))
                 .ToViews(_ => canEdit),
         };
     }

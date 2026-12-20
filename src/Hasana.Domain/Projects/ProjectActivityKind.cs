@@ -32,4 +32,13 @@ public enum ProjectActivityKind
 
     /// <summary>A Status update was deleted.</summary>
     StatusUpdateDeleted,
+
+    /// <summary>A Recorded decision was recorded.</summary>
+    DecisionRecorded,
+
+    /// <summary>A Recorded decision was withdrawn.</summary>
+    DecisionWithdrawn,
+
+    /// <summary>A withdrawn Recorded decision was reinstated.</summary>
+    DecisionReinstated,
 }

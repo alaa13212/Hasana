@@ -14,6 +14,8 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
 
     public static readonly TextLimit OF_STATUS_UPDATE_TEXT = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.StatusUpdateTextTooLong) { IsTrimmed = true };
 
+    public static readonly TextLimit OF_RECORDED_DECISION_WHY = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.RecordedDecisionWhyTooLong) { IsTrimmed = true };
+
     /// <summary>Whether white space around the text is left out.</summary>
     public bool IsTrimmed { get; init; }
 

@@ -295,6 +295,21 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case StatusUpdate update:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, update.ProjectId));
                 break;
+            case RecordedDecision decision:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, decision.ProjectId));
+                foreach (RecordedDecisionTask link in decision.Tasks)
+                    reach.Items.Add(new LiveItem(LiveItemKind.Task, link.TaskId));
+
+                break;
+            case RecordedDecisionTask link:
+                reach.Items.Add(new LiveItem(LiveItemKind.Task, link.TaskId));
+                if (link.Decision is { } linkedBy)
+                    reach.Items.Add(new LiveItem(LiveItemKind.Project, linkedBy.ProjectId));
+
+                break;
+            case RecordedDecisionChange { Decision: { } changed }:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, changed.ProjectId));
+                break;
             case ProjectRequiredReviewer reviewer:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, reviewer.ProjectId));
                 break;

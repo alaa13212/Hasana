@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Ties an attachment to the one task or project it belongs to and the comment or round it is on, keeps whoever added it, and hides attachments taken off.</summary>
+/// <summary>Ties an attachment to the one task or project it belongs to and the comment, round or Recorded decision it is on, keeps whoever added it, and hides attachments taken off.</summary>
 internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachment>
 {
     private const string ONE_OWNER_CONSTRAINT = "ck_attachments_one_owner";
@@ -19,5 +19,6 @@ internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachm
         builder.HasOne(attachment => attachment.Comment).WithMany(comment => comment.Attachments).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(attachment => attachment.ReviewRound).WithMany(round => round.Attachments).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(attachment => attachment.DecisionRound).WithMany(round => round.Attachments).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(attachment => attachment.RecordedDecision).WithMany().OnDelete(DeleteBehavior.Cascade);
     }
 }

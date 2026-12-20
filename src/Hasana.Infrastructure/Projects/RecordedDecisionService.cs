@@ -1,0 +1,244 @@
+using Hasana.Application.Calendar;
+using Hasana.Application.Decisions;
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Search;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.Tasks;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Projects;
+
+internal sealed class RecordedDecisionService(
+    HasanaDbContext db,
+    IWorkChanges changes,
+    IProjectAccess access,
+    ITaskAccess tasks,
+    IVisibility visibility,
+    IRichText richText,
+    IMarkdownText markdownText,
+    IProjectActivityLog activity,
+    IActivityLog taskActivity,
+    IRecordedDecisionLog history,
+    INoticeProducer notices,
+    IWorkingCalendarService calendars,
+    TimeProvider clock) : IRecordedDecisionService
+{
+    private const string NAME_SEPARATOR = "\n";
+
+    public async Task<RecordedDecisionView> GetAsync(long recordedDecisionId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        RecordedDecision decision = await Readable(scope).AsNoTracking()
+                                        .Include(item => item.Project)
+                                        .Include(item => item.Deciders).ThenInclude(decider => decider.Person)
+                                        .Include(item => item.WithdrawnBy)
+                                        .Include(item => item.Tasks).ThenInclude(link => link.Task)
+                                        .Include(item => item.Changes).ThenInclude(change => change.Actor)
+                                        .AsSplitQuery()
+                                        .SingleOrDefaultAsync(item => item.Id == recordedDecisionId, cancellationToken)
+                                    ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
+        bool canEdit = await access.CanWorkAsync(decision.Project.TeamId, cancellationToken);
+        long[] linkedIds = decision.Tasks.Select(link => link.TaskId).ToArray();
+        HashSet<long> readable = (await db.Tasks.Where(scope.Tasks).Where(task => linkedIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        List<Attachment> attachments = await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy)
+            .Where(attachment => attachment.RecordedDecisionId == recordedDecisionId).ToListAsync(cancellationToken);
+        (string why, string whyHtml) = await richText.ShowAsync(decision.Why, canEdit, cancellationToken);
+        List<RecordedDecisionChange> newestFirst = decision.Changes.OrderByDescending(change => change.Id).ToList();
+        List<RecordedDecisionChangeView> changed = new();
+        foreach (RecordedDecisionChange change in newestFirst)
+            changed.Add(await ViewAsync(change, cancellationToken));
+
+        return new RecordedDecisionView(RecordedDecisionSummary.From(decision), decision.Project.Name, canEdit, why, whyHtml,
+            decision.Tasks.OrderBy(link => link.TaskId).Select(link => readable.Contains(link.TaskId) ? RecordedDecisionTaskView.From(link.Task) : RecordedDecisionTaskView.Private).ToList(),
+            attachments.ToViews(_ => canEdit), changed, newestFirst[0].Id);
+    }
+
+    public async Task<IReadOnlyList<RecordedDecisionSummary>> GetForTaskAsync(long taskId, CancellationToken cancellationToken)
+    {
+        await tasks.RequireReadAsync(taskId, cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<RecordedDecision> linked = await Readable(scope).AsNoTracking()
+            .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
+            .Include(decision => decision.WithdrawnBy)
+            .Where(decision => decision.Tasks.Any(link => link.TaskId == taskId))
+            .OrderBy(decision => decision.WithdrawnAt != null).ThenByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
+            .ToListAsync(cancellationToken);
+        return linked.Select(RecordedDecisionSummary.From).ToList();
+    }
+
+    public async Task<long> RecordAsync(RecordDecisionForm form, CancellationToken cancellationToken)
+    {
+        Content content = await CheckAsync(form, cancellationToken);
+        RecordedDecision recorded = null!;
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            recorded = new RecordedDecision
+            {
+                ProjectId = form.ProjectId,
+                What = content.What,
+                Why = content.Why.Value,
+                RecordedAt = content.Calendar.Now,
+                Deciders = (await RequireDecidersAsync(form.DeciderIds, [], cancellationToken)).Select(personId => new RecordedDecisionDecider { PersonId = personId }).ToList(),
+                Tasks = (await RequireReadableTasksAsync(form.TaskIds, cancellationToken)).Select(taskId => new RecordedDecisionTask { TaskId = taskId }).ToList(),
+            };
+            recorded.DecideOn(form.DecidedOn!.Value, content.Calendar);
+            db.RecordedDecisions.Add(recorded);
+            history.Record(recorded, RecordedDecisionChangeKind.Recorded);
+            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionRecorded) { ToLabelOrName = recorded.What });
+            RecordLinked(recorded, recorded.Tasks.Select(link => link.TaskId));
+            await notices.ProduceRecordedDecisionMentionsAsync(recorded, string.Empty, cancellationToken);
+        }, cancellationToken);
+        return recorded.Id;
+    }
+
+    public async Task EditAsync(RecordedDecisionEditForm form, CancellationToken cancellationToken)
+    {
+        Content content = await CheckAsync(form, cancellationToken);
+        await ChangeAsync(form.RecordedDecisionId, async decision =>
+        {
+            List<long> deciderIds = await RequireDecidersAsync(form.DeciderIds, decision.Deciders.Select(decider => decider.PersonId).ToList(), cancellationToken);
+            List<long> taskIds = [.. await RequireReadableTasksAsync(form.TaskIds, cancellationToken), .. await UnreadableLinksAsync(decision, cancellationToken)];
+            if (decision.What == content.What && decision.Why == content.Why.Value && decision.DecidedOn == form.DecidedOn
+                && decision.Deciders.Select(decider => decider.PersonId).ToHashSet().SetEquals(deciderIds)
+                && decision.Tasks.Select(link => link.TaskId).ToHashSet().SetEquals(taskIds))
+                return;
+
+            if (await db.RecordedDecisionChanges.Where(change => change.DecisionId == decision.Id).MaxAsync(change => change.Id, cancellationToken) != form.SeenChangeId)
+                throw new RefusedException(Refusal.RecordedDecisionChanged);
+
+            RecordedDecisionChange edited = history.Record(decision, RecordedDecisionChangeKind.Edited);
+            edited.FromWhat = decision.What;
+            edited.FromWhy = decision.Why;
+            edited.FromDecidedOn = decision.DecidedOn;
+            edited.FromDeciders = string.Join(NAME_SEPARATOR, decision.Deciders.Select(decider => decider.Person.Name).Order(StringComparer.CurrentCultureIgnoreCase));
+            string previous = decision.Why;
+            decision.What = content.What;
+            decision.Why = content.Why.Value;
+            decision.DecideOn(form.DecidedOn!.Value, content.Calendar);
+            decision.Deciders.RemoveAll(decider => !deciderIds.Contains(decider.PersonId));
+            decision.Deciders.AddRange(deciderIds.Where(personId => decision.Deciders.All(decider => decider.PersonId != personId)).Select(personId => new RecordedDecisionDecider { PersonId = personId }));
+            decision.Tasks.RemoveAll(link => !taskIds.Contains(link.TaskId));
+            List<long> linked = taskIds.Where(taskId => decision.Tasks.All(link => link.TaskId != taskId)).ToList();
+            decision.Tasks.AddRange(linked.Select(taskId => new RecordedDecisionTask { TaskId = taskId }));
+            RecordLinked(decision, linked);
+            await notices.ProduceRecordedDecisionMentionsAsync(decision, previous, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public Task WithdrawAsync(long recordedDecisionId, CancellationToken cancellationToken) =>
+        ChangeAsync(recordedDecisionId, decision =>
+        {
+            if (decision.IsWithdrawn)
+                return Task.CompletedTask;
+
+            RecordedDecisionChange withdrawn = history.Record(decision, RecordedDecisionChangeKind.Withdrawn);
+            decision.WithdrawnAt = withdrawn.At;
+            decision.WithdrawnById = withdrawn.ActorId;
+            activity.Record(decision.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionWithdrawn) { ToLabelOrName = decision.What });
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    public Task ReinstateAsync(long recordedDecisionId, CancellationToken cancellationToken) =>
+        ChangeAsync(recordedDecisionId, decision =>
+        {
+            if (!decision.IsWithdrawn)
+                return Task.CompletedTask;
+
+            history.Record(decision, RecordedDecisionChangeKind.Reinstated);
+            decision.WithdrawnAt = null;
+            decision.WithdrawnById = null;
+            activity.Record(decision.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionReinstated) { ToLabelOrName = decision.What });
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    /// <summary>Tells the activity of each of <paramref name="taskIds" /> that <paramref name="decision" /> now links it.</summary>
+    private void RecordLinked(RecordedDecision decision, IEnumerable<long> taskIds) =>
+        taskActivity.RecordAll(taskIds, new ActivityChange(ActivityKind.RecordedDecisionLinked, To: decision.What, TargetId: decision.ProjectId));
+
+    /// <summary>The Recorded decisions on projects the <paramref name="scope" /> may read.</summary>
+    private IQueryable<RecordedDecision> Readable(ReadScope scope)
+    {
+        IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        return db.RecordedDecisions.Where(decision => readable.Contains(decision.ProjectId));
+    }
+
+    /// <summary>Runs <paramref name="decide" /> on the decision with <paramref name="recordedDecisionId" />, read with its deciders and links, once the caller may change its project.</summary>
+    private async Task ChangeAsync(long recordedDecisionId, Func<RecordedDecision, Task> decide, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        long projectId = await Readable(scope).Where(decision => decision.Id == recordedDecisionId).Select(decision => (long?)decision.ProjectId).SingleOrDefaultAsync(cancellationToken)
+                         ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
+        await changes.ChangeProjectAsync(projectId, async () =>
+        {
+            RecordedDecision decision = await db.RecordedDecisions
+                                            .Include(item => item.Deciders).ThenInclude(decider => decider.Person)
+                                            .Include(item => item.Tasks)
+                                            .SingleOrDefaultAsync(item => item.Id == recordedDecisionId, cancellationToken)
+                                        ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
+            await decide(decision);
+        }, cancellationToken);
+    }
+
+    /// <summary>What <paramref name="form" /> says, once its rules, counts and date pass.</summary>
+    private async Task<Content> CheckAsync(RecordedDecisionContentBase form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        if (form.DeciderIds.Distinct().Count() > RecordedDecisionContentBase.MAX_DECIDERS || form.TaskIds.Distinct().Count() > RecordedDecisionContentBase.MAX_TASKS)
+            throw new RefusedException(Refusal.TooManyRecordedDecisionLinks);
+
+        StoredText why = TextLimit.OF_RECORDED_DECISION_WHY.Store(form.Why, markdownText);
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        if (form.DecidedOn > calendar.Today)
+            throw new RefusedException(Refusal.DecidedOnInFuture);
+
+        return new Content(form.What.Trim(), why, calendar);
+    }
+
+    /// <summary>The distinct <paramref name="personIds" />, refused unless each is an active person or among <paramref name="kept" />.</summary>
+    private async Task<List<long>> RequireDecidersAsync(IReadOnlyList<long> personIds, IReadOnlyList<long> kept, CancellationToken cancellationToken)
+    {
+        List<long> distinct = personIds.Distinct().ToList();
+        int found = await db.People.CountAsync(person => distinct.Contains(person.Id) && (person.DeactivatedAt == null || kept.Contains(person.Id)), cancellationToken);
+        return found == distinct.Count ? distinct : throw new RefusedException(Refusal.UnknownPerson);
+    }
+
+    /// <summary>The distinct <paramref name="taskIds" />, refused unless the caller may read each.</summary>
+    private async Task<List<long>> RequireReadableTasksAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<long> distinct = taskIds.Distinct().ToList();
+        int found = await db.Tasks.Where(scope.Tasks).CountAsync(task => distinct.Contains(task.Id), cancellationToken);
+        return found == distinct.Count ? distinct : throw new RefusedException(Refusal.UnknownTask);
+    }
+
+    /// <summary>The ids of the tasks <paramref name="decision" /> links that the caller may not read, which an edit keeps.</summary>
+    private async Task<List<long>> UnreadableLinksAsync(RecordedDecision decision, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        long[] linkedIds = decision.Tasks.Select(link => link.TaskId).ToArray();
+        List<long> readable = await db.Tasks.Where(scope.Tasks).Where(task => linkedIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken);
+        return linkedIds.Except(readable).ToList();
+    }
+
+    private async Task<RecordedDecisionChangeView> ViewAsync(RecordedDecisionChange change, CancellationToken cancellationToken) =>
+        new(change.Id, change.Kind, PersonSummary.Of(change.Actor, change.IsByAgent), change.At, change.FromWhat,
+            change.FromWhy is { } fromWhy ? await richText.RenderAsync(fromWhy, cancellationToken) : null, change.FromDecidedOn,
+            change.FromDeciders?.Split(NAME_SEPARATOR, StringSplitOptions.RemoveEmptyEntries), change.AttachmentName);
+
+    /// <summary>What a form says, ready to store, with the calendar it is stored by.</summary>
+    private readonly record struct Content(string What, StoredText Why, WorkingCalendar Calendar);
+}

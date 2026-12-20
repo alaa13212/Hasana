@@ -168,6 +168,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBacklogHealthReader, BacklogHealthReader>();
         services.AddScoped<IProjectDecisionsReader, ProjectDecisionsReader>();
         services.AddScoped<IProjectDecisionsService, ProjectDecisionsService>();
+        services.AddScoped<IRecordedDecisionService, RecordedDecisionService>();
+        services.AddScoped<IRecordedDecisionLog, RecordedDecisionLog>();
         services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
         services.AddScoped<IProjectRoleService, ProjectRoleService>();
         services.AddScoped<IStatusUpdateService, StatusUpdateService>();

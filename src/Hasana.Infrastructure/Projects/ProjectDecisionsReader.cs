@@ -1,6 +1,7 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Visibility;
@@ -12,9 +13,41 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility visibility) : IProjectDecisionsReader
 {
-    public async Task<IReadOnlyList<ProjectDecision>> ReadAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ProjectDecisionEntry>> ReadAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<DecisionRound> asked = await Rounds(scope, query)
+            .Include(round => round.Request).ThenInclude(request => request.Task)
+            .Include(round => round.Options.Where(option => option.IsChosen))
+            .Include(round => round.Decider)
+            .OrderByDescending(round => round.DecidedAt).ThenByDescending(round => round.Id)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+        List<RecordedDecision> recorded = await Recorded(scope, query).Where(decision => decision.WithdrawnAt == null)
+            .OrderByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+        return asked.Select(round => (At: round.DecidedAt!.Value, Entry: new ProjectDecisionEntry(ProjectDecision.From(round))))
+            .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: new ProjectDecisionEntry(Recorded: RecordedDecisionSummary.From(decision)))))
+            .OrderByDescending(item => item.At)
+            .Take(count)
+            .Select(item => item.Entry)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<RecordedDecisionSummary>> ReadWithdrawnAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<RecordedDecision> withdrawn = await Recorded(scope, query).Where(decision => decision.WithdrawnAt != null)
+            .OrderByDescending(decision => decision.WithdrawnAt).ThenByDescending(decision => decision.Id)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+        return withdrawn.Select(RecordedDecisionSummary.From).ToList();
+    }
+
+    /// <summary>The deciding rounds of the project on readable tasks that pass the filters of <paramref name="query" />.</summary>
+    private IQueryable<DecisionRound> Rounds(ReadScope scope, ProjectDecisionsQuery query)
+    {
         IQueryable<DecisionRound> rounds = db.ProjectDecisionRounds(scope, query.ProjectId).AsNoTracking();
         if (query.DeciderId is { } deciderId)
             rounds = rounds.Where(round => round.DeciderId == deciderId);
@@ -25,19 +58,31 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             rounds = rounds.Where(SearchExtensions.Matches<DecisionRound>(round => round.SearchText, term).Or(round => pickedRoundIds.Contains(round.Id)));
         }
 
-        if (!string.IsNullOrWhiteSpace(query.Source))
-        {
-            IQueryable<long> sourceIds = db.Tasks.ReadableNamed(scope, query.Source).Select(task => task.Id);
-            rounds = rounds.Where(round => sourceIds.Contains(round.Request.TaskId));
-        }
+        if (string.IsNullOrWhiteSpace(query.Source))
+            return rounds;
 
-        List<DecisionRound> found = await rounds
-            .Include(round => round.Request).ThenInclude(request => request.Task)
-            .Include(round => round.Options.Where(option => option.IsChosen))
-            .Include(round => round.Decider)
-            .OrderByDescending(round => round.DecidedAt).ThenByDescending(round => round.Id)
-            .Take(count)
-            .ToListAsync(cancellationToken);
-        return found.Select(ProjectDecision.From).ToList();
+        IQueryable<long> sourceIds = db.Tasks.ReadableNamed(scope, query.Source).Select(task => task.Id);
+        return rounds.Where(round => sourceIds.Contains(round.Request.TaskId));
+    }
+
+    /// <summary>The Recorded decisions of the project that pass the filters of <paramref name="query" />, read with their deciders and who withdrew them.</summary>
+    private IQueryable<RecordedDecision> Recorded(ReadScope scope, ProjectDecisionsQuery query)
+    {
+        IQueryable<RecordedDecision> recorded = db.RecordedDecisions.AsNoTracking()
+            .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
+            .Include(decision => decision.WithdrawnBy)
+            .Where(decision => decision.ProjectId == query.ProjectId);
+        if (query.DeciderId is { } deciderId)
+            recorded = recorded.Where(decision => decision.Deciders.Any(decider => decider.PersonId == deciderId));
+
+        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        if (terms.Count > 0)
+            recorded = recorded.MatchingAll(decision => decision.SearchText, terms);
+
+        if (string.IsNullOrWhiteSpace(query.Source))
+            return recorded;
+
+        IQueryable<long> sourceIds = db.Tasks.ReadableNamed(scope, query.Source).Select(task => task.Id);
+        return recorded.Where(decision => decision.Tasks.Any(link => sourceIds.Contains(link.TaskId)));
     }
 }

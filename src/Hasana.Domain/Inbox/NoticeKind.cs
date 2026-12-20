@@ -176,4 +176,10 @@ public enum NoticeKind
 
     /// <summary>A finish to start blocking task of a task assigned to the recipient was completed.</summary>
     BlockingTaskCompleted,
+
+    /// <summary>The why of a Recorded decision mentioned the recipient.</summary>
+    MentionedInRecordedDecision,
+
+    /// <summary>The why of a Recorded decision mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInRecordedDecision,
 }

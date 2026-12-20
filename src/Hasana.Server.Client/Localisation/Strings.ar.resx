@@ -5307,4 +5307,136 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>لا يمكن عرض هذه الأسابيع.</value>
   </data>
+  <data name="RecordADecision" xml:space="preserve">
+    <value>تسجيل قرار</value>
+  </data>
+  <data name="RecordDecisionProject" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="RecordedDecisionWhat" xml:space="preserve">
+    <value>ما الذي تقرّر</value>
+  </data>
+  <data name="RecordedDecisionWhy" xml:space="preserve">
+    <value>السبب</value>
+  </data>
+  <data name="RecordedDecisionDeciders" xml:space="preserve">
+    <value>من قرّر</value>
+  </data>
+  <data name="RecordedDecisionDate" xml:space="preserve">
+    <value>تاريخ القرار</value>
+  </data>
+  <data name="RecordedDecisionTasks" xml:space="preserve">
+    <value>المهام المرتبطة</value>
+  </data>
+  <data name="RecordedDecisionUnlink" xml:space="preserve">
+    <value>إلغاء ربط {0}</value>
+  </data>
+  <data name="RecordedDecisionPrivateTasks" xml:space="preserve">
+    <value>تبقى {0} من المهام الخاصة مرتبطة.</value>
+  </data>
+  <data name="RecordedDecisionLink" xml:space="preserve">
+    <value>ربط مهمة</value>
+  </data>
+  <data name="RecordedDecision" xml:space="preserve">
+    <value>قرار مسجَّل</value>
+  </data>
+  <data name="RecordedDecisions" xml:space="preserve">
+    <value>القرارات المسجَّلة</value>
+  </data>
+  <data name="RecordedDecisionWithdrawn" xml:space="preserve">
+    <value>مسحوب</value>
+  </data>
+  <data name="RecordedDecisionWithdrawnBy" xml:space="preserve">
+    <value>سحبه</value>
+  </data>
+  <data name="RecordedDecisionDecidedOn" xml:space="preserve">
+    <value>تقرّر في {0}</value>
+  </data>
+  <data name="RecordedDecisionDecidedBy" xml:space="preserve">
+    <value>قرّره</value>
+  </data>
+  <data name="RecordedDecisionReinstate" xml:space="preserve">
+    <value>إعادة اعتماد</value>
+  </data>
+  <data name="RecordedDecisionWithdraw" xml:space="preserve">
+    <value>سحب</value>
+  </data>
+  <data name="RecordedDecisionNoWhy" xml:space="preserve">
+    <value>لم يُكتب سبب.</value>
+  </data>
+  <data name="RecordedDecisionNoTasks" xml:space="preserve">
+    <value>لا توجد مهام مرتبطة.</value>
+  </data>
+  <data name="RecordedDecisionHistory" xml:space="preserve">
+    <value>السجل</value>
+  </data>
+  <data name="RecordedDecisionBefore" xml:space="preserve">
+    <value>قبل التعديل:</value>
+  </data>
+  <data name="RecordedDecisionChangeKindRecorded" xml:space="preserve">
+    <value>سجّله</value>
+  </data>
+  <data name="RecordedDecisionChangeKindEdited" xml:space="preserve">
+    <value>عدّله</value>
+  </data>
+  <data name="RecordedDecisionChangeKindWithdrawn" xml:space="preserve">
+    <value>سحبه</value>
+  </data>
+  <data name="RecordedDecisionChangeKindReinstated" xml:space="preserve">
+    <value>أعاد اعتماده</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentAdded" xml:space="preserve">
+    <value>أرفق</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentRemoved" xml:space="preserve">
+    <value>أزال المرفق</value>
+  </data>
+  <data name="RecordedDecisionChangeKindAttachmentRestored" xml:space="preserve">
+    <value>استعاد المرفق</value>
+  </data>
+  <data name="RecordedDecisionsWithdrawn" xml:space="preserve">
+    <value>المسحوبة ({0})</value>
+  </data>
+  <data name="NoRecordedDecisions" xml:space="preserve">
+    <value>لا توجد قرارات مسجَّلة مرتبطة بهذه المهمة.</value>
+  </data>
+  <data name="DecisionTagRecorded" xml:space="preserve">
+    <value>مسجَّل</value>
+  </data>
+  <data name="ProjectActivityDecisionRecorded" xml:space="preserve">
+    <value>سجّل القرار «{0}»</value>
+  </data>
+  <data name="ProjectActivityDecisionWithdrawn" xml:space="preserve">
+    <value>سحب القرار «{0}»</value>
+  </data>
+  <data name="ProjectActivityDecisionReinstated" xml:space="preserve">
+    <value>أعاد اعتماد القرار «{0}»</value>
+  </data>
+  <data name="RefusalMissingRecordedDecisionWhat" xml:space="preserve">
+    <value>اكتب ما الذي تقرّر.</value>
+  </data>
+  <data name="RefusalInvalidRecordedDecisionWhat" xml:space="preserve">
+    <value>اكتب ما تقرّر في سطر واحد لا يتجاوز 200 حرف.</value>
+  </data>
+  <data name="RefusalRecordedDecisionWhyTooLong" xml:space="preserve">
+    <value>السبب أطول من المسموح.</value>
+  </data>
+  <data name="RefusalMissingDecidedOn" xml:space="preserve">
+    <value>اختر تاريخ القرار.</value>
+  </data>
+  <data name="RefusalDecidedOnInFuture" xml:space="preserve">
+    <value>لا يمكن أن يكون تاريخ القرار بعد اليوم.</value>
+  </data>
+  <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
+    <value>يذكر القرار المسجَّل 50 شخصًا على الأكثر ويرتبط بـ100 مهمة على الأكثر.</value>
+  </data>
+  <data name="RefusalUnknownRecordedDecision" xml:space="preserve">
+    <value>لم يعد هذا القرار المسجَّل موجودًا.</value>
+  </data>
+  <data name="RefusalRecordedDecisionChanged" xml:space="preserve">
+    <value>غيّر شخص آخر هذا القرار. ألغِ لتقرأ ما كتبه، أو احفظ من جديد ليحلّ ما كتبته محلّه.</value>
+  </data>
+  <data name="ActivityRecordedDecisionLinked" xml:space="preserve">
+    <value>ربطها بالقرار المسجَّل «{0}»</value>
+  </data>
 </root>

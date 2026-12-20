@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220005015_RepeatStartedBy";
+    public override string LastMigrationId => "20261220052122_AddRecordedDecisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -401,6 +401,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
+                b.Property<long?>("RecordedDecisionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("recorded_decision_id");
+
                 b.Property<long?>("ReviewRoundId")
                     .HasColumnType("bigint")
                     .HasColumnName("review_round_id");
@@ -452,6 +456,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_attachments_project_id");
+
+                b.HasIndex("RecordedDecisionId")
+                    .HasDatabaseName("ix_attachments_recorded_decision_id");
 
                 b.HasIndex("ReviewRoundId")
                     .HasDatabaseName("ix_attachments_review_round_id");
@@ -2081,6 +2088,173 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_project_roles_person_id");
 
                 b.ToTable("project_roles");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecision", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateOnly>("DecidedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("decided_on");
+
+                b.Property<DateTimeOffset>("ListedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("listed_at");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<DateTimeOffset>("RecordedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_at");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
+                b.Property<string>("What")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("what");
+
+                b.Property<string>("Why")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("why");
+
+                b.Property<DateTimeOffset?>("WithdrawnAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("withdrawn_at");
+
+                b.Property<long?>("WithdrawnById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("withdrawn_by_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_recorded_decisions");
+
+                b.HasIndex("WithdrawnById")
+                    .HasDatabaseName("ix_recorded_decisions_withdrawn_by_id");
+
+                b.HasIndex("ProjectId", "ListedAt")
+                    .HasDatabaseName("ix_recorded_decisions_project_id_listed_at");
+
+                b.ToTable("recorded_decisions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecisionChange", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("ActorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("actor_id");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<string>("AttachmentName")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("attachment_name");
+
+                b.Property<long>("DecisionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decision_id");
+
+                b.Property<DateOnly?>("FromDecidedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("from_decided_on");
+
+                b.Property<string>("FromDeciders")
+                    .HasMaxLength(10000)
+                    .HasColumnType("character varying(10000)")
+                    .HasColumnName("from_deciders");
+
+                b.Property<string>("FromWhat")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("from_what");
+
+                b.Property<string>("FromWhy")
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("from_why");
+
+                b.Property<bool>("IsByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_agent");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("kind");
+
+                b.HasKey("Id")
+                    .HasName("pk_recorded_decision_changes");
+
+                b.HasIndex("ActorId")
+                    .HasDatabaseName("ix_recorded_decision_changes_actor_id");
+
+                b.HasIndex("DecisionId")
+                    .HasDatabaseName("ix_recorded_decision_changes_decision_id");
+
+                b.ToTable("recorded_decision_changes");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecisionDecider", b =>
+            {
+                b.Property<long>("DecisionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decision_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("DecisionId", "PersonId")
+                    .HasName("pk_recorded_decision_deciders");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_recorded_decision_deciders_person_id");
+
+                b.ToTable("recorded_decision_deciders");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecisionTask", b =>
+            {
+                b.Property<long>("DecisionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decision_id");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.HasKey("DecisionId", "TaskId")
+                    .HasName("pk_recorded_decision_tasks");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_recorded_decision_tasks_task_id");
+
+                b.ToTable("recorded_decision_tasks");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Section", b =>
@@ -4315,6 +4489,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_attachments_projects_project_id");
 
+                b.HasOne("Hasana.Domain.Projects.RecordedDecision", "RecordedDecision")
+                    .WithMany()
+                    .HasForeignKey("RecordedDecisionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_recorded_decisions_recorded_decision_id");
+
                 b.HasOne("Hasana.Domain.Reviews.ReviewRound", "ReviewRound")
                     .WithMany("Attachments")
                     .HasForeignKey("ReviewRoundId")
@@ -4338,6 +4518,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Draft");
 
                 b.Navigation("Project");
+
+                b.Navigation("RecordedDecision");
 
                 b.Navigation("ReviewRound");
 
@@ -4874,6 +5056,89 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Person");
 
                 b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecision", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_recorded_decisions_projects_project_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "WithdrawnBy")
+                    .WithMany()
+                    .HasForeignKey("WithdrawnById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_recorded_decisions_people_withdrawn_by_id");
+
+                b.Navigation("Project");
+
+                b.Navigation("WithdrawnBy");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecisionChange", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Actor")
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_recorded_decision_changes_people_actor_id");
+
+                b.HasOne("Hasana.Domain.Projects.RecordedDecision", "Decision")
+                    .WithMany("Changes")
+                    .HasForeignKey("DecisionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_recorded_decision_changes_recorded_decisions_decision_id");
+
+                b.Navigation("Actor");
+
+                b.Navigation("Decision");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecisionDecider", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.RecordedDecision", "Decision")
+                    .WithMany("Deciders")
+                    .HasForeignKey("DecisionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_recorded_decision_deciders_recorded_decisions_decision_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_recorded_decision_deciders_people_person_id");
+
+                b.Navigation("Decision");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecisionTask", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.RecordedDecision", "Decision")
+                    .WithMany("Tasks")
+                    .HasForeignKey("DecisionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_recorded_decision_tasks_recorded_decisions_decision_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_recorded_decision_tasks_tasks_task_id");
+
+                b.Navigation("Decision");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Section", b =>
@@ -5713,6 +5978,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Projects.ProjectActivity", b =>
             {
                 b.Navigation("Revision");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.RecordedDecision", b =>
+            {
+                b.Navigation("Changes");
+
+                b.Navigation("Deciders");
+
+                b.Navigation("Tasks");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionRequest", b =>
