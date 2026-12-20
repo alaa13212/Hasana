@@ -22,7 +22,7 @@ Hasana reads Asana and never writes to it.
 
 ## 1. Crawl while people still work
 
-1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list.
+1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The crawl also keeps portfolios, with their items and members, and each project's status updates in the Raw crawl; no import loads them yet. Asana lists a personal access token only the portfolios its owner owns (a service account token lists all of them), and a portfolio it does not list is kept only when a listed one holds it.
 2. **Skip projects by unticking them** in the Projects list **before the crawl**. A skipped project is neither crawled nor imported. Tick it and crawl again to bring it in later (see [Later projects](#later-projects)).
 3. **Start crawl.** It runs on the server at the pace Asana's rate limit allows and shows how many minutes are left; when Asana asks it to wait, it says until when. One crawl runs at a time, and any workspace admin may stop it. If it stops or fails, crawling again skips what is stored.
 
