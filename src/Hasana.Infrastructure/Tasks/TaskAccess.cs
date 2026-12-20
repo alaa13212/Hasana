@@ -1,15 +1,30 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IVisibility visibility) : ITaskAccess
+internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IVisibility visibility, ITeamRights rights, ICurrentSession session) : ITaskAccess
 {
+    public async Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        if (task.IsClosed)
+            throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
+
+        long callerId = session.RequirePersonId();
+        TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
+        if (!task.MayChangeDueDate(callerId, teamRights))
+            throw new RefusedException(Refusal.DueDateNotAllowed);
+    }
+
     public async Task<TaskItem> RequireReadAsync(long taskId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);

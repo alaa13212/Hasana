@@ -20,6 +20,8 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     private const long CHARACTERS = 2;
     private const long RIG = 11;
 
+    private const string MONAS_ROW = "1-4";
+
     private static readonly DateOnly WEEK = new(2026, 12, 6);
 
     private static readonly PersonSummary LINA = new(3, "Lina Al-Harbi", "lina@alnoor.example");
@@ -33,9 +35,11 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         new(null, null, null, WEEK.AddDays(4), WEEK.AddDays(5), WorkloadTaskKind.Private),
     ];
 
+    private readonly StubBrowserDragging _dragging = new();
 
     public WorkloadRebalancingScreenTests()
     {
+        Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
@@ -58,11 +62,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
-        IReadOnlyList<DateUndoOffer> offers = OffersDuring(() =>
-        {
-            DragRig(page, 3);
-            page.Find("#workload-tasks-1-4 .workload-day-drop[data-day='5']").Drop();
-        });
+        IReadOnlyList<DateUndoOffer> offers = OffersDuring(() => DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, MONAS_ROW, 5, null)));
 
         WorkloadMoveForm sent = Assert.Single(SentMoves());
         Assert.Equal((ART, RIG, 2, null), (sent.TeamId, sent.TaskId, sent.Days, sent.Seat));
@@ -76,8 +76,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
-        DragRig(page, 3);
-        page.Find("#workload-cell-2-5-2026-12-13").Drop();
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, 1));
 
         WorkloadMoveForm sent = Assert.Single(SentMoves());
         Assert.Equal((7, new WorkloadSeat(CHARACTERS, SARA.Id)), (sent.Days, sent.Seat));
@@ -90,23 +89,26 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
-        DragRig(page, 2);
-        page.Find("#workload-member-1-4").Drop();
-        DragRig(page, 2);
-        page.Find("#workload-member-1-3").Drop();
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 2, MONAS_ROW, null, null));
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 2, "1-3", null, null));
 
         WorkloadMoveForm sent = Assert.Single(SentMoves());
         Assert.Equal((0, new WorkloadSeat(ART, LINA.Id)), (sent.Days, sent.Seat));
     }
 
     [Fact]
-    public void Only_work_in_the_view_can_be_dragged()
+    public void Only_work_in_the_view_can_be_dragged_and_lanes_names_and_weeks_take_it()
     {
         UseLanguage("en");
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
-        Assert.Equal(["true", null, null], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar => bar.GetAttribute("draggable")));
+        Assert.Equal(1, _dragging.SlotsEnabled);
+        Assert.Equal([true, false, false], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar => bar.HasAttribute("data-slot-item")));
+        Assert.Equal(MONAS_ROW, page.Find("#workload-tasks-1-4[data-slot-list]").GetAttribute("data-drop-slot"));
+        Assert.Equal(14, page.FindAll("#workload-tasks-1-4 [data-drop-day]").Count);
+        Assert.Equal(MONAS_ROW, page.Find("#workload-member-1-4").GetAttribute("data-drop-slot"));
+        Assert.Equal("1", page.Find("#workload-cell-1-4-2026-12-13").GetAttribute("data-drop-week"));
     }
 
     [Theory]
@@ -168,6 +170,19 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_task_whose_moves_cannot_be_read_says_why_in_the_pane()
+    {
+        UseLanguage("en");
+        Server.Refuse<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), Refusal.OtherWorkNotMoved);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Other work and private tasks move only from their own task.", page.Find("#workload-week-task-11 [role=alert]").TextContent.Trim()));
+        Assert.Empty(page.FindAll("#week-earlier-11"));
+    }
+
+    [Fact]
     public void A_refused_drop_says_why()
     {
         UseLanguage("en");
@@ -175,8 +190,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
-        DragRig(page, 3);
-        page.Find("#workload-member-2-5").Drop();
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, null));
 
         page.WaitForAssertion(() => Assert.Equal("Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.", page.Find("[role=alert]").TextContent.Trim()));
     }
@@ -196,18 +210,13 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
             ]);
     }
 
-    /// <summary>Starts dragging Rig on Mona's open row by the day it is held by.</summary>
-    private static void DragRig(IRenderedComponent<WorkloadPage> page, int day)
-    {
-        page.Find($"#workload-tasks-1-4 .workload-task-days > i[data-day='{day}']").PointerDown();
-        page.Find("#workload-tasks-1-4 .workload-task").DragStart();
-    }
+    /// <summary>Drops Rig as the browser reports it.</summary>
+    private void DropRig(IRenderedComponent<WorkloadPage> page, SlotDrop drop) => page.InvokeAsync(() => _dragging.DropOnSlotAsync(drop)).GetAwaiter().GetResult();
 
     private IReadOnlyList<WorkloadMoveForm> SentMoves() => Server.Sent<IWorkloadMoveService, WorkloadMoveForm>(service => service.MoveAsync(default!, default));
 
     private IRenderedComponent<WorkloadPage> RenderPage()
     {
-
         IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.TeamId, ART));
         page.WaitForElement("#workload-member-1-4");
         return page;

@@ -155,7 +155,19 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal(Refusal.DueDateNotAllowed, byMona.DatesRefusal);
         Assert.Equal(new WorkloadReassignChoice(new WorkloadSeat(_characters, _sara.Id), true), byMona.Seats.Single(choice => choice.Seat.PersonId == _sara.Id));
         Assert.Equal(new WorkloadReassignChoice(new WorkloadSeat(_art, _mona.Id), false), byMona.Seats.Single(choice => choice.Seat.PersonId == _mona.Id));
-        Assert.All(leadOnly.Seats, choice => Assert.Equal(Refusal.AssignmentNotAllowed, choice.Refusal));
+        Assert.Empty(leadOnly.Seats);
+    }
+
+    [Fact]
+    public async Task The_choices_say_what_the_assignment_does_for_a_task_waiting_in_an_Intake_its_mover_may_not_triage()
+    {
+        long task = await _lead.QuickAddAsync(_spring, "Waiting");
+        await _lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = _art }, Ct);
+
+        WorkloadMoveChoices choices = await Moves(_mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = _art, TaskId = task }, Ct);
+
+        Assert.Equal(Refusal.TriageNotAllowed, choices.Seats.Single(choice => choice.Seat == new WorkloadSeat(_art, _lead.Id)).Refusal);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => Moves(_mona).MoveAsync(new WorkloadMoveForm { TeamId = _art, TaskId = task, Seat = new WorkloadSeat(_art, _lead.Id) }, Ct));
     }
 
     private IWorkloadMoveService Moves(TestWorkspace.Member member) => _workspace.Server.Api<IWorkloadMoveService>(member.Browser);

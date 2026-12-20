@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Tasks;
 
@@ -14,6 +15,12 @@ internal interface ITaskHands
 
     /// <summary>Every team with its active people who are not Guests, by name.</summary>
     Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Where assigning as <paramref name="form" /> asks places <paramref name="task" />: on the person, or in their team's Intake with them as its Suggested
+    ///     assignee; refuses as assigning does.
+    /// </summary>
+    Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>Executes <paramref name="intention" />, checking rights, closed-task rules, Intake, Request chain, Followers, Activity history and Notices.</summary>
     Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken);

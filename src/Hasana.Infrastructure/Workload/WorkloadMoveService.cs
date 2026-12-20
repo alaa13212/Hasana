@@ -1,12 +1,10 @@
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
+using Hasana.Application.People;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Application.Workload;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -23,32 +21,23 @@ internal sealed class WorkloadMoveService(
     ITaskHands hands,
     ITaskService taskService,
     ITaskDateService dates,
-    ITeamRights rights,
     IVisibility visibility,
-    ICurrentSession session) : IWorkloadMoveService
+    IWorkloadAccess access) : IWorkloadMoveService
 {
     public async Task<WorkloadMoveChoices> GetChoicesAsync(WorkloadTaskQuery query, CancellationToken cancellationToken)
     {
-        TeamSubtree shown = await db.ReadWorkloadTeamsAsync(query.TeamId, session.RequirePersonId(), cancellationToken);
+        TeamSubtree shown = await access.RequireTeamsAsync(query.TeamId, cancellationToken);
         TaskItem task = await RequireInViewAsync(shown, query.TaskId, cancellationToken);
-        bool canAssign = await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken);
+        Refusal? datesRefusal = await RefusalOfAsync(() => tasks.RequireMayChangeDatesAsync(task, cancellationToken));
         long[] teamIds = shown.Ids;
-        List<WorkloadSeat> seats = await db.TeamMemberships.AsNoTracking()
-            .Where(membership => teamIds.Contains(membership.TeamId) && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
-            .Select(membership => new WorkloadSeat(membership.TeamId, membership.PersonId))
-            .ToListAsync(cancellationToken);
-        Dictionary<long, HashSet<long>> assignable = new();
-        if (canAssign)
+        List<WorkloadReassignChoice> seats = [];
+        foreach (TeamChoice team in (await taskService.GetDestinationsAsync(task.Id, cancellationToken)).Where(team => teamIds.Contains(team.Id)))
         {
-            foreach (long teamId in teamIds)
-                assignable[teamId] = (await hands.ListAssignableAsync(teamId, cancellationToken)).Select(person => person.Id).ToHashSet();
+            foreach (PersonSummary person in team.People)
+                seats.Add(await ChoiceOfAsync(task, new WorkloadSeat(team.Id, person.Id), cancellationToken));
         }
 
-        return new WorkloadMoveChoices(await DatesRefusalAsync(task, cancellationToken), seats
-            .Select(seat => canAssign
-                ? new WorkloadReassignChoice(seat, !assignable[seat.TeamId].Contains(seat.PersonId))
-                : new WorkloadReassignChoice(seat, false, Refusal.AssignmentNotAllowed))
-            .ToList());
+        return new WorkloadMoveChoices(datesRefusal, seats);
     }
 
     public async Task<WorkloadMoveResult> MoveAsync(WorkloadMoveForm form, CancellationToken cancellationToken)
@@ -57,16 +46,16 @@ internal sealed class WorkloadMoveService(
         if (Math.Abs(form.Days) > WorkloadMoveForm.MAX_DAYS)
             throw new RefusedException(Refusal.WorkloadMoveTooFar);
 
-        TeamSubtree shown = await db.ReadWorkloadTeamsAsync(form.TeamId, session.RequirePersonId(), cancellationToken);
+        TeamSubtree shown = await access.RequireTeamsAsync(form.TeamId, cancellationToken);
         WorkloadMoveResult result = new(new DateChangeResult(), false);
-        await changes.ChangeTasksAsync([form.TaskId], async () =>
+        await changes.ChangeTogetherAsync(async () =>
         {
             TaskItem task = await RequireInViewAsync(shown, form.TaskId, cancellationToken);
             DateChangeResult moved = form.Days == 0 || task.DueDate is null ? new DateChangeResult() : await dates.ChangeDatesAsync(MovedDates(task, form.Days), cancellationToken);
             bool isSuggested = false;
             if (form.Seat is { } seat && (seat.PersonId != task.AssigneeId || seat.TeamId != task.AssigneeTeamId))
             {
-                await taskService.AssignTaskAsync(new AssignTaskForm { TaskId = task.Id, PersonId = seat.PersonId, TeamId = seat.TeamId }, cancellationToken);
+                await taskService.AssignTaskAsync(AssignmentOf(task.Id, seat), cancellationToken);
                 isSuggested = await db.Tasks.Where(item => item.Id == form.TaskId).Select(item => item.AssigneeId == null).SingleAsync(cancellationToken);
             }
 
@@ -84,26 +73,39 @@ internal sealed class WorkloadMoveService(
         IsNoticeHeld = true,
     };
 
-    /// <summary>The task, read for change, when a project of the Workload's view lists it; refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.OtherWorkNotMoved" />.</summary>
+    /// <summary>The task, when a project of the Workload's view lists it; refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.OtherWorkNotMoved" />.</summary>
     private async Task<TaskItem> RequireInViewAsync(TeamSubtree shown, long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> viewed = db.WorkloadViewProjectIds(scope, shown.Ids);
+        IQueryable<long> viewed = access.ViewProjectIds(scope, shown.Ids);
         if (!await db.TaskListings().AnyAsync(listing => listing.TaskId == taskId && viewed.Contains(listing.ProjectId), cancellationToken))
             throw new RefusedException(Refusal.OtherWorkNotMoved);
 
         return task;
     }
 
-    /// <summary>Why the caller may not move the task's dates, or null when they may.</summary>
-    private async Task<Refusal?> DatesRefusalAsync(TaskItem task, CancellationToken cancellationToken)
+    /// <summary>What assigning the task to <paramref name="seat" /> does, as the assignment itself decides it.</summary>
+    private async Task<WorkloadReassignChoice> ChoiceOfAsync(TaskItem task, WorkloadSeat seat, CancellationToken cancellationToken)
     {
-        if (task.IsClosed)
-            return Refusal.ClosedTaskDatesNotChanged;
+        AssignmentPlacement placement = default;
+        Refusal? refusal = await RefusalOfAsync(async () => placement = await hands.PlaceAsync(task, AssignmentOf(task.Id, seat), cancellationToken));
+        return new WorkloadReassignChoice(seat, refusal is null && placement.AssigneeId is null, refusal);
+    }
 
-        long callerId = session.RequirePersonId();
-        TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
-        return task.MayChangeDueDate(callerId, teamRights) ? null : Refusal.DueDateNotAllowed;
+    private static AssignTaskForm AssignmentOf(long taskId, WorkloadSeat seat) => new() { TaskId = taskId, PersonId = seat.PersonId, TeamId = seat.TeamId };
+
+    /// <summary>Why <paramref name="check" /> refuses, or null when it does not.</summary>
+    private static async Task<Refusal?> RefusalOfAsync(Func<Task> check)
+    {
+        try
+        {
+            await check();
+            return null;
+        }
+        catch (RefusedException refused)
+        {
+            return refused.Reason;
+        }
     }
 }

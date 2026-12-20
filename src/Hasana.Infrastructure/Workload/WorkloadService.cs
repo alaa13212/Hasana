@@ -2,7 +2,6 @@ using Hasana.Application.Calendar;
 using Hasana.Application.Capacity;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Application.Workload;
@@ -18,12 +17,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Workload;
 
-internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IWorkloadService
+internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility, IWorkingCalendarService calendars, IWorkloadAccess access, TimeProvider clock) : IWorkloadService
 {
     public async Task<TeamWorkload> GetTeamAsync(TeamWorkloadQuery query, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(query);
-        TeamSubtree shown = await db.ReadWorkloadTeamsAsync(query.TeamId, session.RequirePersonId(), cancellationToken);
+        TeamSubtree shown = await access.RequireTeamsAsync(query.TeamId, cancellationToken);
         CalendarSettings settings = await calendars.GetCalendarSettingsAsync(cancellationToken);
         WorkingCalendar calendar = new(settings, clock);
         DateOnly[] weekStarts = WeekStarts(calendar, query);
@@ -84,7 +83,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                                                                              && task.DueDate >= from && (task.StartDate ?? task.DueDate) <= to);
         IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
         IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
-        IQueryable<long> viewed = db.WorkloadViewProjectIds(scope, teamIds);
+        IQueryable<long> viewed = access.ViewProjectIds(scope, teamIds);
         IQueryable<TaskListing> listings = db.TaskListings();
         bool isMeasured = !window.Measure.IsTaskCount;
         IQueryable<CustomField> fields = db.CustomFields.Where(field => !field.IsOffList && field.Kind == CustomFieldKind.Number).WhereNameIs(field => field.Name, window.Measure.FieldName);

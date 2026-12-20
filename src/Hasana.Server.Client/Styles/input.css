@@ -2225,18 +2225,13 @@
         background: color-mix(in oklab, var(--color-primary) 10%, transparent);
     }
 
-    /* The days a bar spans, one slice each, which say which day it is held by and take a drop; they run left to right as the weeks do. */
-    .workload-task-days {
-        direction: ltr;
-        position: absolute;
-        inset: 0;
-        display: grid;
-        grid-auto-flow: column;
-        grid-auto-columns: 1fr;
+    /* A bar that moves from the Workload is picked up, and the one being dragged stays faint where it was. */
+    .workload-task[data-slot-item] {
+        cursor: grab;
     }
 
-    .workload-task[draggable=true] {
-        cursor: grab;
+    .workload-task.sortable-ghost {
+        opacity: 0.4;
     }
 
     .workload-week-task {

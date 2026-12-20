@@ -139,8 +139,8 @@ else
         if (result.Dates.UndoToken is not null)
             UndoOffers.Offer(new DateUndoOffer(move.TaskName, result.Dates));
 
-        if (result.IsSuggested && move.Form.Seat is { } seat && _workload?.Groups.FirstOrDefault(group => group.TeamId == seat.TeamId) is { } team)
-            _suggested = new SuggestedMove(move.TaskName, team.TeamName, team.Members.First(member => member.Person.Id == seat.PersonId).Person.Name);
+        if (result.IsSuggested && move.Form.Seat is { } seat && _workload?.GroupOf(seat.TeamId) is { } team && _workload.MemberAt(seat) is { } member)
+            _suggested = new SuggestedMove(move.TaskName, team.TeamName, member.Person.Name);
     });
 
     /// <summary>Shows the weeks starting <paramref name="weeks" /> weeks from the first one shown.</summary>

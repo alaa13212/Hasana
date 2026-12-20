@@ -9,14 +9,23 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     private const string IMPORT = "import";
     private const string MODULE = "./js/dragging.js";
     private const string ENABLE_DRAGGING = "enableDragging";
+    private const string ENABLE_SLOT_DRAGGING = "enableSlotDragging";
 
-    public async Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<ItemDrop, Task> onDropped)
+    public Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<ItemDrop, Task> onDropped) =>
+        EnableWithAsync(new Enabling(ENABLE_DRAGGING, root), new DropReceiver(onDropped));
+
+    public Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped) =>
+        EnableWithAsync(new Enabling(ENABLE_SLOT_DRAGGING, root), new SlotDropReceiver(onDropped));
+
+    /// <summary>Switches dragging on as <paramref name="enabling" /> says, passing the drops to <paramref name="receiving" />.</summary>
+    private async Task<IAsyncDisposable> EnableWithAsync<TReceiver>(Enabling enabling, TReceiver receiving)
+        where TReceiver : class
     {
-        DotNetObjectReference<DropReceiver> receiver = DotNetObjectReference.Create(new DropReceiver(onDropped));
+        DotNetObjectReference<TReceiver> receiver = DotNetObjectReference.Create(receiving);
         try
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            return new Dragging(await module.InvokeAsync<IJSObjectReference>(ENABLE_DRAGGING, root, receiver), receiver);
+            return new Dragging(await module.InvokeAsync<IJSObjectReference>(enabling.Function, enabling.Root, receiver), receiver);
         }
         catch (JSException)
         {
@@ -57,5 +66,15 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     {
         [JSInvokable]
         public Task OnDropped(ItemDrop drop) => onDropped(drop);
+    }
+
+    /// <summary>The script's function that switches dragging on, and the element it does so under.</summary>
+    private readonly record struct Enabling(string Function, ElementReference Root);
+
+    /// <summary>Takes the drops on slots the script reports.</summary>
+    private sealed class SlotDropReceiver(Func<SlotDrop, Task> onDropped)
+    {
+        [JSInvokable]
+        public Task OnSlotDropped(SlotDrop drop) => onDropped(drop);
     }
 }
