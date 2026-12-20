@@ -153,6 +153,32 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_new_view_saved_while_the_shown_one_is_read_again_is_the_only_one_active()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?named={PLAIN}");
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        Server.ClearCalls();
+        TaskCompletionSource<FoundView> first = Server.HoldNext<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default));
+        TaskCompletionSource<FoundView> second = Server.HoldNext<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default));
+
+        page.Find("#new-view-name").Change("Mine");
+        page.Find("#new-view-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal(2, ViewsRead().Count));
+        (TaskCompletionSource<FoundView> made, TaskCompletionSource<FoundView> plain) = ViewsRead()[0].ViewId == MADE ? (first, second) : (second, first);
+        made.SetResult(new FoundView(new SavedViewSummary(MADE, "Mine", false, new SavedViewSettings())));
+        page.WaitForAssertion(() => Assert.Equal("Mine", page.Find("#view-menu-toggle").TextContent.Trim()));
+        plain.SetResult(new FoundView(new SavedViewSummary(PLAIN, "Plain", false, new SavedViewSettings())));
+
+        Server.Answer<ISavedViewService, PageViews>(service => service.GetViewsAsync(default!, default), new PageViews(
+            [new ViewListing(MADE, "Mine", false), new ViewListing(PLAIN, "Plain", false), new ViewListing(BOARD, "Late board", true)], true));
+        page.WaitForAssertion(() => Assert.Equal("Mine", page.Find("#view-menu-toggle").TextContent.Trim()));
+        page.Find("#view-menu-toggle").Click();
+        Assert.Equal($"view-item-{MADE}", Assert.Single(page.FindAll("#view-menu-list [aria-current=true]")).Id);
+        Assert.Contains($"named={MADE}", Navigation.Uri);
+    }
+
+    [Fact]
     public void A_taken_name_is_refused_in_the_dialog()
     {
         UseLanguage("en");
@@ -358,6 +384,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     }
 
     private MyTasksQuery LastMyTasks() => Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default)).Last();
+
+    private IReadOnlyList<ViewReference> ViewsRead() => Server.Sent<ISavedViewService, ViewReference>(service => service.GetViewAsync(default!, default));
 
     private IRenderedComponent<ProjectPage> ShowProject() => Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, PROJECT));
 }

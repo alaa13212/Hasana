@@ -59,12 +59,19 @@ public abstract class DefaultedPageBase : FilteredPageBase
         return base.OnParametersSetAsync();
     }
 
-    /// <summary>Reads the page's default and the named view it shows again, once either has been saved.</summary>
+    /// <summary>
+    ///     Reads the page's default and the named view it shows again, once either has been saved. A view the page moved to while
+    ///     the read was out stays, as a new view the address names does.
+    /// </summary>
     protected async Task ReadDefaultAsync()
     {
         Default = await Views.TryGetDefaultAsync(Target);
-        if (ActiveView is { } active)
-            ActiveView = await Views.TryGetViewAsync(Target, active.Id);
+        if (ActiveView is not { } active)
+            return;
+
+        SavedViewSummary? read = await Views.TryGetViewAsync(Target, active.Id);
+        if (ActiveView == active)
+            ActiveView = read;
     }
 
     /// <summary>
