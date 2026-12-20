@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Inbox;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -391,6 +392,24 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Equal([7L], Server.Sent<IInboxService, long>(service => service.MarkSeenAsync(0, default)));
         Assert.EndsWith(ProjectLink.DecisionsPathOf(DefaultServerAnswers.LAUNCH), navigation.Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "Omar Salem added you to the portfolio Hiring")]
+    [InlineData("ar", "أضافك Omar Salem إلى المحفظة Hiring")]
+    public void Opening_word_of_being_added_to_a_portfolio_goes_to_the_portfolio(string code, string text)
+    {
+        UseLanguage(code);
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
+            queue => queue == InboxQueue.Activity
+                ? [new InboxItemView(8, NoticeKind.AddedToPortfolio, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, null, text, DefaultServerAnswers.POSTED, true, PortfolioId: 52)]
+                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        Assert.Equal(text, Show(InboxPage.PathOf(InboxView.Activity)).Find("#inbox-open-8").TextContent.Trim());
+        Show(InboxPage.PathOf(InboxView.Activity, 8));
+
+        Assert.EndsWith(PortfolioLink.PathOf(52), navigation.Uri);
     }
 
     private void AnswerInbox(params InboxItemView[] items) =>

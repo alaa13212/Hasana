@@ -74,8 +74,8 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         const long missing = TestWorkspace.UNKNOWN_ID;
-        string markdown = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{secretTask}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{secret}) [Plan](hasana:portfolio/1)";
-        string absent = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{missing}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{missing}) [Plan](hasana:portfolio/1)";
+        string markdown = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{secretTask}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{secret}) [Plan](hasana:portfolio/{missing})";
+        string absent = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{missing}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{missing}) [Plan](hasana:portfolio/{missing})";
         await CommentAsync(_monaComments, "Unrelated");
         await _workspace.Server.Api<IPersonLanguageService>(_omar.Browser).SaveAsync(Language.ARABIC, Ct);
 

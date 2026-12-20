@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 
@@ -16,6 +17,9 @@ public sealed class ReadScope
 
     /// <summary>The projects the person may read.</summary>
     public Expression<Func<Project, bool>> Projects { get; }
+
+    /// <summary>The portfolios the person may read.</summary>
+    public Expression<Func<Portfolio, bool>> Portfolios { get; }
 
     /// <summary>The tasks the person may read, among them the tasks above a task they follow and the subtasks of one.</summary>
     public Expression<Func<TaskItem, bool>> Tasks { get; }
@@ -35,6 +39,8 @@ public sealed class ReadScope
         IReadOnlyCollection<long> workedTeamIds = reach.WorkedTeamIds;
         Projects = new ReaderConditions<Project>(_ => isAdmin, project => project.Visibility == ProjectVisibility.Public,
             project => workedTeamIds.Contains(project.TeamId), project => project.Members.Any(member => member.PersonId == personId)).MayRead;
+        Portfolios = new ReaderConditions<Portfolio>(_ => isAdmin, portfolio => portfolio.Visibility == ProjectVisibility.Public,
+            portfolio => workedTeamIds.Contains(portfolio.TeamId), portfolio => portfolio.Members.Any(member => member.PersonId == personId)).MayRead;
         TasksThroughProjects = ThroughProjects(Projects);
         IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;
         HeldTasks = WithSubtasks(task => task.AssigneeId == personId

@@ -214,7 +214,7 @@ A person added to a Private project, as it is created or later, by someone who w
 _Avoid_: Collaborator, guest (a guest is a team role)
 
 **Portfolio**:
-A named collection of projects and other portfolios, created for one team by its lead or a lead above and changed by whoever works on that team's projects; Public or Private as a project is, and workspace admins read every one. A project or portfolio may sit in many portfolios, at any depth but never inside itself, and being listed in one grants nothing on it. Items a reader may not read are left out of its rows and totals and named only in its Access request banner.
+A named collection of projects and other portfolios, created for one team by its lead or a lead above and changed by whoever works on that team's projects; Public or Private as a project is, and workspace admins read every one. A project or portfolio may sit in many portfolios, at any depth but never inside itself, and being listed in one grants nothing on it. Only that team's lead, a lead above or a workspace admin deletes one, which leaves what it lists untouched. Items a reader may not read are left out of its rows and totals and named only in its Access request banner.
 _Avoid_: Program, folder
 
 **Access request**:
@@ -228,6 +228,10 @@ _Avoid_: Portfolio viewer, collaborator
 **Portfolio field**:
 A Text, Number or Dropdown field that belongs to one portfolio, with a value per project or portfolio in it set by whoever may change the portfolio; the same project may hold different values in different portfolios.
 _Avoid_: Custom field (that belongs to a project and is valued per task)
+
+**Project headline**:
+The one line that sums up a project in a portfolio's row and at the top of its Overview: a Delivery project's task progress, latest Status update and Target finish, red when late; a Backlog's open tasks, tasks completed in the Backlog completion window and its oldest open task's age, counted as its Backlog health is. A portfolio hides completed Delivery projects behind Show completed.
+_Avoid_: Project summary, project card
 
 **Project owner**:
 The one person a project may name as answerable for its Status updates, its creator by default; whoever works on the owning team's projects names them from among those people, and a Departure that takes them out of that group clears it. A Delivery project with no owner sends its Status update reminders to those its Status late notice goes to.
@@ -314,7 +318,7 @@ Text with formatting, such as a task's description, stored as CommonMark Markdow
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A saved description or Comment that holds a Mention of a person new to it makes that person a Follower, and one of a task new to it relates that task (see Related task). Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A saved description or Comment that holds a Mention of a person new to it makes that person a Follower, and one of a task new to it relates that task (see Related task). Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`).
 _Avoid_: Tag, @-name
 
 **Comment**:

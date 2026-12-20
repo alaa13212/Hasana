@@ -1,0 +1,114 @@
+@attribute [Route(PortfolioSettingsPage.ROUTE)]
+@inherits PortfolioPageBase
+@using Hasana.Application.People
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Teams
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
+    <div class="flex max-w-3xl flex-col gap-8">
+        <div class="flex flex-col gap-2">
+            <Breadcrumbs Items="Crumbs(detail)"/>
+            <PageHeading Text="@Localizer["PortfolioSettings"]"/>
+        </div>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        <SettingPicker TValue="ProjectVisibility" Id="portfolio-visibility" Heading="@Localizer["PortfolioVisibility"]" Intro="@Localizer["PortfolioVisibilityIntro"]"
+                       Items="VISIBILITIES" ItemText="Localizer.Name" Value="detail.Visibility" ValueChanged="VisibilityAsync" CanEdit="detail.CanEdit" TeamName="@detail.TeamName"/>
+
+        @if (detail.Visibility == ProjectVisibility.Private)
+        {
+            <PageSection Id="portfolio-members-section" Heading="@Localizer["PortfolioMembers"]">
+                <Actions>
+                    @if (detail.CanEdit)
+                    {
+                        <FormDialog Id="add-portfolio-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToPortfolio"]" Model="_member" Send="AddMemberAsync"
+                                    OnOpening="ReadPeopleAsync" OnAccepted="ReloadAsync">
+                            <OptionField TValue="long?" Id="new-portfolio-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText" @bind-Value="_member.PersonId"/>
+                        </FormDialog>
+                    }
+                </Actions>
+                <ChildContent>
+                    <p class="text-muted mb-2 text-sm">@Localizer["PortfolioMembersIntro"]</p>
+                    <ItemList TItem="PersonSummary" Id="portfolio-members" Items="detail.Members" EmptyText="@Localizer["NoPortfolioMembers"]">
+                        <ItemTemplate Context="person">
+                            <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                            <span class="list-col-grow"><UserText Text="@person.Name"/></span>
+                            @if (detail.CanEdit)
+                            {
+                                <ActionButton Id="@($"remove-portfolio-member-{person.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                                              AriaLabel="@Localizer["RemoveMember", person.Name]" OnClick="() => RemoveMemberAsync(person.Id)"/>
+                            }
+                        </ItemTemplate>
+                    </ItemList>
+                </ChildContent>
+            </PageSection>
+        }
+
+        <PageSection Id="delete-portfolio-section" Heading="@Localizer["DeletePortfolio"]">
+            @if (detail.CanDelete)
+            {
+                <div>
+                    <ConfirmButton Id="delete-portfolio" Class="btn-error btn-outline" Text="@Localizer["DeletePortfolio"]" Title="@Localizer["DeletePortfolio"]" OnConfirm="DeleteAsync">
+                        <Message>@Localizer.WithUserText("DeletePortfolioIntro", detail.Name)</Message>
+                    </ConfirmButton>
+                </div>
+            }
+            else
+            {
+                <SettingNote Id="delete-portfolio-note" Key="DeletePortfolioChangeNote" TeamName="@detail.TeamName"/>
+            }
+        </PageSection>
+    </div>
+</PortfolioFrame>
+
+@code {
+    /// <summary>Where a portfolio's settings page lives.</summary>
+    public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}/settings";
+
+    private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
+
+    private readonly PortfolioMemberForm _member = new();
+    private IReadOnlyList<PersonSummary> _people = [];
+    /// <summary>No one yet, then every active person who is not a Portfolio member.</summary>
+    private IReadOnlyList<long?> Candidates =>
+        [null, .. _people.Where(person => Detail?.Members.All(member => member.Id != person.Id) ?? true).Select(person => (long?)person.Id)];
+
+    /// <summary>The settings page of the portfolio with <paramref name="portfolioId" />.</summary>
+    public static string RouteOf(long portfolioId) => $"{PortfolioLink.PathOf(portfolioId)}/settings";
+
+    private IReadOnlyList<Crumb> Crumbs(PortfolioDetail detail) =>
+    [
+        new(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false),
+        new(PortfolioLink.PathOf(detail.Id), detail.Name, IsTyped: true),
+    ];
+
+    private async Task ReadPeopleAsync()
+    {
+        _member.PortfolioId = PortfolioId;
+        _member.PersonId = null;
+        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+    }
+
+    private string PersonText(long? personId) => Localizer.PersonChoice(new PersonAmong(_people, personId), "ChoosePerson");
+
+    private Task VisibilityAsync(ProjectVisibility visibility) =>
+        ActAsync(() => PortfolioService.SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = PortfolioId, Visibility = visibility }, CancellationToken.None));
+
+    private Task AddMemberAsync(PortfolioMemberForm form) => PortfolioService.AddMemberAsync(form, CancellationToken.None);
+
+    private Task RemoveMemberAsync(long personId) =>
+        ActAsync(() => PortfolioService.RemoveMemberAsync(new PortfolioMemberForm { PortfolioId = PortfolioId, PersonId = personId }, CancellationToken.None));
+
+    private async Task DeleteAsync()
+    {
+        await ActAsync(() => PortfolioService.DeletePortfolioAsync(PortfolioId, CancellationToken.None), shouldReload: false);
+        if (Refusal is null)
+            Navigation.NavigateTo(PortfoliosPage.ROUTE);
+    }
+}

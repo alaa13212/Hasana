@@ -3,12 +3,14 @@ using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.People;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -24,7 +26,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering, IBacklogHealthReader health, IProjectDecisionsReader decisions) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering, IBacklogHealthReader health, IProjectDecisionsReader decisions, IProjectHeadlines headlines) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -45,6 +47,8 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             KeyResources = AttachmentView.ListOf(
                 await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId && attachment.RecordedDecisionId == null).ToListAsync(cancellationToken),
                 _ => canEdit),
+            Headline = (await headlines.ReadAsync(db.Projects.Where(item => item.Id == projectId), cancellationToken)).Single().Headline,
+            Portfolios = await ReadPortfoliosAsync(projectId, cancellationToken),
         };
     }
 
@@ -129,5 +133,15 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         Dictionary<long, long> revisions = await db.ProjectDescriptionRevisions.AsNoTracking().Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
         return entries.Select(entry => ProjectActivityView.From(entry, revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null)).ToList();
+    }
+
+    /// <summary>The portfolios listing the project that the caller may read, by name.</summary>
+    private async Task<IReadOnlyList<PortfolioSummary>> ReadPortfoliosAsync(long projectId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<Portfolio> listing = await db.Portfolios.AsNoTracking().Include(portfolio => portfolio.Team).Where(scope.Portfolios)
+            .Where(portfolio => portfolio.Items.Any(item => item.ProjectId == projectId))
+            .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).ToListAsync(cancellationToken);
+        return listing.Select(PortfolioSummary.From).ToList();
     }
 }

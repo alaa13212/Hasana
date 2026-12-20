@@ -994,4 +994,19 @@ public enum Refusal
 
     /// <summary>Only a Delivery project has a start date and Target finish.</summary>
     ProjectDatesNeedDeliveryProject,
+
+    /// <summary>The portfolio name is empty, longer than the limit or holds a control character.</summary>
+    MissingPortfolioName,
+
+    /// <summary>No portfolio the caller may read has this id.</summary>
+    UnknownPortfolio,
+
+    /// <summary>Only a team's lead, or the lead of a team above it, creates portfolios for the team.</summary>
+    PortfolioCreationNotAllowed,
+
+    /// <summary>Only people who work on the owning team's projects change its portfolios.</summary>
+    PortfolioChangeNotAllowed,
+
+    /// <summary>Only the owning team's lead, the lead of a team above it, or a workspace admin deletes a portfolio.</summary>
+    PortfolioDeletionNotAllowed,
 }

@@ -1,0 +1,136 @@
+@attribute [Route(PortfolioPage.ROUTE)]
+@inherits PortfolioPageBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Projects
+@using Hasana.Domain.Names
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IProjectService ProjectService
+@inject IStringLocalizer<Strings> Localizer
+
+<PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
+    <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2">
+            <Breadcrumbs Items="Crumbs"/>
+            <div class="flex flex-wrap items-center gap-3">
+                <NameTile ItemId="detail.Id" Name="@detail.Name"/>
+                <div class="flex min-w-60 flex-1 flex-col">
+                    <PageHeading Text="@detail.Name" IsTyped="true">
+                        <Actions>
+                            @if (detail.CanEdit)
+                            {
+                                <FormDialog Id="add-portfolio-project" Title="@Localizer["AddProjectToPortfolio"]" SubmitText="@Localizer["AddToPortfolio"]" Model="_added"
+                                            Send="AddAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadCandidatesAsync" OnAccepted="ReloadAsync">
+                                    <OptionField TValue="long?" Id="portfolio-project" Label="@Localizer["Project"]" Items="Candidates" ItemText="ProjectText"
+                                                 Value="_addedProjectId" ValueChanged="id => _addedProjectId = id" ValueExpression="() => _addedProjectId"/>
+                                </FormDialog>
+                                <FormDialog Id="rename-portfolio" Title="@Localizer["RenamePortfolio"]" ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="_rename"
+                                            Send="RenameAsync" OnOpening="FillName" OnAccepted="ReloadAsync">
+                                    <TextField Id="portfolio-new-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
+                                </FormDialog>
+                            }
+                            <a id="portfolio-settings" class="btn btn-ghost btn-sm btn-square" href="@PortfolioSettingsPage.RouteOf(PortfolioId)"
+                               title="@Localizer["PortfolioSettings"]" aria-label="@Localizer["PortfolioSettings"]">
+                                <Icon Name="IconName.Settings" Class="size-4"/>
+                            </a>
+                        </Actions>
+                    </PageHeading>
+                    <div class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
+                        <p id="portfolio-owned-by" dir="auto">@Localizer.WithUserText("PortfolioOwnedBy", detail.TeamName)</p>
+                        <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            @if (CompletedCount > 0)
+            {
+                <label class="label gap-2 text-sm" for="show-completed-projects">
+                    <input id="show-completed-projects" type="checkbox" class="toggle toggle-sm toggle-primary" checked="@_isCompletedShown"
+                           @onchange="e => _isCompletedShown = e.Value is true"/>
+                    <span class="text-base-content">@Localizer["ShowCompletedProjects", CompletedCount]</span>
+                </label>
+            }
+        </div>
+
+        <ItemList TItem="PortfolioProjectRow" Id="portfolio-projects" Items="Shown" EmptyText="@Localizer["NoPortfolioProjects"]" ItemClass="@(_ => "row-linked")"
+                  ItemId="@(row => $"portfolio-project-{row.ProjectId}")">
+            <ItemTemplate Context="row">
+                <NameTile ItemId="row.ProjectId" Name="@row.Name" IsSmall="true"/>
+                <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-x-2">
+                        <a class="row-link font-medium" href="@ProjectLink.OverviewPathOf(row.ProjectId)"><UserText Text="@row.Name"/></a>
+                        <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", row.TeamName)</span>
+                        <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
+                    </div>
+                    <ProjectHeadlineLine Headline="row.Headline"/>
+                </div>
+                @if (detail.CanEdit)
+                {
+                    <ActionButton Id="@($"remove-portfolio-project-{row.ProjectId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]"
+                                  AriaLabel="@Localizer["RemoveFromPortfolio", row.Name]" OnClick="() => RemoveAsync(row.ProjectId)">
+                        <Icon Name="IconName.Close" Class="size-4"/>
+                    </ActionButton>
+                }
+            </ItemTemplate>
+        </ItemList>
+    </div>
+</PortfolioFrame>
+
+@code {
+    /// <summary>Where a portfolio's page lives.</summary>
+    public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}";
+
+    private readonly PortfolioItemsForm _added = new();
+    private readonly PortfolioNameForm _rename = new();
+    private IReadOnlyList<ProjectSummary> _projects = [];
+    private long? _addedProjectId;
+    private bool _isCompletedShown;
+    /// <summary>The rows shown: every readable project, less completed Delivery projects unless the person shows them.</summary>
+    private IReadOnlyList<PortfolioProjectRow> Shown => Detail?.Projects.Where(row => _isCompletedShown || !IsCompletedDelivery(row)).ToList() ?? [];
+
+    private int CompletedCount => Detail?.Projects.Count(IsCompletedDelivery) ?? 0;
+
+    /// <summary>No project yet, then each active project the person may read that the portfolio does not list.</summary>
+    private IReadOnlyList<long?> Candidates =>
+        [null, .. _projects.Where(project => Detail?.Projects.All(row => row.ProjectId != project.Id) ?? true).Select(project => (long?)project.Id)];
+
+    private IReadOnlyList<Crumb> Crumbs => [new(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false)];
+
+    protected override IEnumerable<LiveItem> WatchingOf(PortfolioDetail detail) =>
+        [.. base.WatchingOf(detail), .. detail.Projects.Select(row => new LiveItem(LiveItemKind.Project, row.ProjectId))];
+
+    protected override void OnPortfolioChanged() => _isCompletedShown = false;
+
+    private static bool IsCompletedDelivery(PortfolioProjectRow row) => row.Headline is { Kind: ProjectKind.Delivery, IsCompleted: true };
+
+    private async Task ReadCandidatesAsync()
+    {
+        _addedProjectId = null;
+        _projects = await ProjectService.GetActiveProjectsAsync(CancellationToken.None);
+    }
+
+    private string ProjectText(long? projectId) => _projects.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
+
+    private Task AddAsync(PortfolioItemsForm form)
+    {
+        form.PortfolioId = PortfolioId;
+        form.AddedProjectIds = _addedProjectId is { } projectId ? [projectId] : [];
+        return PortfolioService.ChangeItemsAsync(form, CancellationToken.None);
+    }
+
+    private Task RemoveAsync(long projectId) =>
+        ActAsync(() => PortfolioService.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = PortfolioId, RemovedProjectIds = [projectId] }, CancellationToken.None));
+
+    private void FillName()
+    {
+        _rename.PortfolioId = PortfolioId;
+        _rename.Name = Detail?.Name ?? string.Empty;
+    }
+
+    private Task RenameAsync(PortfolioNameForm form) => PortfolioService.RenameAsync(form, CancellationToken.None);
+}

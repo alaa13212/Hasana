@@ -160,6 +160,9 @@ internal interface INoticeProducer
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
     Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken);
 
+    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
+    Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken);
+
     /// <summary>Tells whoever uploaded <paramref name="file" />, and nobody else, that malware was found in it.</summary>
     Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken);
 

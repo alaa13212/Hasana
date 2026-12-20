@@ -4,6 +4,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
@@ -40,10 +41,28 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(tab, page.Find("#view-overview").TextContent);
         Assert.Equal("true", page.Find("#view-overview").GetAttribute("aria-selected"));
-        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, code == "en" ? "Decisions" : "القرارات", activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, code == "en" ? "Decisions" : "القرارات", activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية", code == "en" ? "Portfolios" : "المحافظ", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(empty, page.Find("#project-activity-section p").TextContent);
         Assert.Equal([intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
         Assert.Equal(["2", "3", "1"], page.FindAll("#overview-counts-card a span:last-child").Select(count => count.TextContent));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "4 of 10 tasks completed", "Late")]
+    [InlineData("ar", "اكتمل 4 من 10 من المهام", "متأخر")]
+    public void The_Overview_heads_with_the_row_a_portfolio_shows_and_lists_the_portfolios_that_list_the_project(string code, string progress, string late)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE, Portfolios = [DefaultServerAnswers.PORTFOLIOS[1]] });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Contains(progress, page.Find("#overview-headline .headline-progress").TextContent, StringComparison.Ordinal);
+        Assert.Equal(late, page.Find("#overview-headline .headline-late").TextContent);
+        Assert.Equal(PortfolioLink.PathOf(DefaultServerAnswers.PORTFOLIOS[1].Id), page.Find("#overview-portfolios a").GetAttribute("href"));
+        Assert.Equal("Hiring", page.Find("#overview-portfolios a bdi").TextContent);
         AssertFitsAPhone(page);
     }
 
@@ -352,7 +371,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["Mona Al-Saud"], page.FindAll("#overview-members .list-col-grow").Select(member => member.TextContent));
-        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-decisions-card", "project-members-card", "overview-counts-card", "project-activity-section"],
+        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-decisions-card", "project-members-card", "overview-portfolios-card", "overview-counts-card", "project-activity-section"],
             page.FindAll("#project-overview section").OrderBy(section => PhoneOrderOf(section)).Select(section => section.Id));
         Assert.All(page.FindAll("#project-overview section"), section => Assert.Contains("lg:order-none", section.ClassList));
     }

@@ -9,6 +9,9 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
     /// <summary>The workspace's list of projects.</summary>
     public static LiveItem ProjectList => new(LiveItemKind.ProjectList, PROJECT_LIST_ID);
 
+    /// <summary>The workspace's list of portfolios.</summary>
+    public static LiveItem PortfolioList => new(LiveItemKind.PortfolioList, 0);
+
     /// <summary>The workspace's import from Asana.</summary>
     public static LiveItem Import => new(LiveItemKind.Import, 0);
 

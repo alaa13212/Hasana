@@ -4,6 +4,7 @@ using Hasana.Domain.Drafts;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.SavedSearches;
@@ -293,6 +294,18 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 reach.Items.Add(LiveItem.ProjectList);
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, member.ProjectId));
                 break;
+            case Portfolio portfolio:
+                reach.Items.Add(LiveItem.PortfolioList);
+                reach.Items.Add(new LiveItem(LiveItemKind.Portfolio, portfolio.Id));
+                break;
+            case PortfolioMember member:
+                reach.Items.Add(LiveItem.PortfolioList);
+                reach.Items.Add(new LiveItem(LiveItemKind.Portfolio, member.PortfolioId));
+                break;
+            case PortfolioItem listing:
+                reach.Items.Add(new LiveItem(LiveItemKind.Portfolio, listing.PortfolioId));
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, listing.ProjectId));
+                break;
             case ProjectActivity entry:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, entry.ProjectId));
                 break;
@@ -471,10 +484,18 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .Where(project => project.Visibility == ProjectVisibility.Private && affectedTeams.Contains(project.TeamId))
             .Select(project => project.Id)
             .ToListAsync(cancellationToken);
-        if (privateProjectIds.Count == 0)
-            return [];
+        List<long> privatePortfolioIds = await db.Portfolios.AsNoTracking()
+            .Where(portfolio => portfolio.Visibility == ProjectVisibility.Private && affectedTeams.Contains(portfolio.TeamId))
+            .Select(portfolio => portfolio.Id)
+            .ToListAsync(cancellationToken);
+        List<LiveItem> items = new();
+        if (privateProjectIds.Count > 0)
+            items.AddRange([LiveItem.ProjectList, .. privateProjectIds.Select(id => new LiveItem(LiveItemKind.Project, id))]);
 
-        return [LiveItem.ProjectList, .. privateProjectIds.Select(id => new LiveItem(LiveItemKind.Project, id))];
+        if (privatePortfolioIds.Count > 0)
+            items.AddRange([LiveItem.PortfolioList, .. privatePortfolioIds.Select(id => new LiveItem(LiveItemKind.Portfolio, id))]);
+
+        return items;
     }
 
     /// <summary>Publishes the items without holding up the caller.</summary>

@@ -221,4 +221,7 @@ public enum NoticeKind
 
     /// <summary>The Recorded decision that superseded the Decision on a task the recipient decided, asked it of or is assigned stopped superseding it.</summary>
     DecisionStandsAgain,
+
+    /// <summary>The recipient was added as a Portfolio member.</summary>
+    AddedToPortfolio,
 }

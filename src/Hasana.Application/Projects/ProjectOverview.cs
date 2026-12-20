@@ -1,6 +1,7 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.People;
+using Hasana.Application.Portfolios;
 
 namespace Hasana.Application.Projects;
 
@@ -30,4 +31,10 @@ public sealed record ProjectOverview(
 
     /// <summary>The Key resources, the first added first, each removable when the caller may change them.</summary>
     public IReadOnlyList<AttachmentView> KeyResources { get; init; } = [];
+
+    /// <summary>What the project reports at a glance, as its row in a portfolio shows it.</summary>
+    public ProjectHeadline? Headline { get; init; }
+
+    /// <summary>The portfolios listing the project that the caller may read, by name.</summary>
+    public IReadOnlyList<PortfolioSummary> Portfolios { get; init; } = [];
 }

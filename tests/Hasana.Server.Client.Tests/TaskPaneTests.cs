@@ -412,7 +412,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
 
         pane.Find("#comment-body-mention-open").Click();
-        pane.Find("#comment-body-mention-kind").Change("3");
+        pane.Find("#comment-body-mention-kind").Change("4");
         Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#comment-body-mention-target option").Select(option => option.TextContent));
         Assert.DoesNotContain("role=\"alert\"", pane.Find(".task-pane-foot").InnerHtml);
     }
@@ -427,7 +427,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21);
 
         pane.Find("#comment-body-mention-open").Click();
-        pane.Find("#comment-body-mention-kind").Change("3");
+        pane.Find("#comment-body-mention-kind").Change("4");
         Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#comment-body-mention-target option").Select(option => option.TextContent));
     }
 

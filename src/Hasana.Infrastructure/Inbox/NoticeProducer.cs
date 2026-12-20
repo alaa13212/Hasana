@@ -60,6 +60,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     public Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken) =>
         ProduceAboutProjectAsync(new Notice { Kind = NoticeKind.AddedToProject, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
+    public Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken) =>
+        DeliverAsync([new Delivery(new Notice { Kind = NoticeKind.AddedToPortfolio, ActorId = actor.RequirePersonId(), PortfolioId = portfolioId, At = clock.GetUtcNow() }, [personId])], cancellationToken);
+
     public async Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken)
     {
         long actorId = actor.RequirePersonId();
