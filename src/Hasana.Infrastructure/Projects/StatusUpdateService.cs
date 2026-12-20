@@ -87,7 +87,11 @@ internal sealed class StatusUpdateService(
             };
             db.StatusUpdates.Add(posted);
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToLabelOrName = posted.Title });
-            completion.Set(project, posted.Value == StatusUpdateValue.Complete);
+            if (posted.Value == StatusUpdateValue.Complete)
+                completion.Complete(project);
+            else
+                completion.Reopen(project);
+
             await notices.ProduceStatusUpdateMentionsAsync(posted, string.Empty, cancellationToken);
         }, cancellationToken);
         return posted.Id;

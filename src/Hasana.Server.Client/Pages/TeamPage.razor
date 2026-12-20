@@ -209,7 +209,7 @@ else
             return;
 
         _members = await TeamService.GetMembersAsync(TeamId, cancellationToken);
-        _projects = (await ProjectService.GetProjectsAsync(cancellationToken)).Where(project => project.TeamId == TeamId && !project.IsArchived).ToList();
+        _projects = (await ProjectService.GetActiveProjectsAsync(cancellationToken)).Where(project => project.TeamId == TeamId).ToList();
         _capacities = CanSetCapacity
             ? (await CapacityService.GetForTeamAsync(TeamId, cancellationToken)).ToDictionary(capacities => capacities.PersonId)
             : new Dictionary<long, MemberWeeklyCapacities>();

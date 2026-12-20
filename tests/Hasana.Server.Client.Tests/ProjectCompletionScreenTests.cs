@@ -4,9 +4,7 @@ using Hasana.Application.Projects;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.LiveUpdates;
-using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -120,19 +118,6 @@ public sealed class ProjectCompletionScreenTests : LocalisedContextBase
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), [DefaultServerAnswers.PROJECTS[0]]);
         IRenderedComponent<ProjectsPage> empty = Render<ProjectsPage>();
         Assert.Equal(none, empty.Find("p.text-muted").TextContent);
-    }
-
-    [Fact]
-    public async Task An_archived_project_leaves_the_pinned_projects()
-    {
-        UseLanguage("en");
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
-            [DefaultServerAnswers.PROJECTS[0] with { IsPinned = true, IsArchived = true }, DefaultServerAnswers.PROJECTS[1] with { IsPinned = true }]);
-
-        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().LoadAsync());
-
-        Assert.Equal("projects/1", Assert.Single(shell.FindAll("#pinned-projects a")).GetAttribute("href"));
     }
 
     [Theory]

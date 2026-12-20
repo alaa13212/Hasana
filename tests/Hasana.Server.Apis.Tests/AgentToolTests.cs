@@ -681,6 +681,18 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_is_told_a_Backlog_never_completes()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Daily", _art);
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("set_project_completed", Args(new { projectId = backlog, isCompleted = true }), cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: StatusUpdateNeedsDeliveryProject.", TextOf(refused));
+    }
+
+    [Fact]
     public async Task An_agent_reads_a_Backlog_s_health()
     {
         long backlog = await _mona.CreateBacklogAsync("Daily", _art);

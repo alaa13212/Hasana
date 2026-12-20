@@ -5,16 +5,21 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class ProjectCompletion(IProjectActivityLog activity, IChangeActor actor, TimeProvider clock) : IProjectCompletion
 {
-    public void Set(Project project, bool isCompleted)
+    public void Complete(Project project)
     {
-        if (project.IsCompleted == isCompleted)
+        if (project.IsCompleted)
             return;
 
-        if (isCompleted)
-            project.Complete(actor.RequirePersonId(), clock.GetUtcNow());
-        else
-            project.Reopen();
+        project.Complete(actor.RequirePersonId(), clock.GetUtcNow());
+        activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Completed));
+    }
 
-        activity.Record(project.Id, new ProjectActivityChange(isCompleted ? ProjectActivityKind.Completed : ProjectActivityKind.Reopened));
+    public void Reopen(Project project)
+    {
+        if (!project.IsCompleted)
+            return;
+
+        project.Reopen();
+        activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Reopened));
     }
 }

@@ -58,10 +58,11 @@ else
                         }
                         @if (detail.CanEdit)
                         {
-                            <button id="project-archive" type="button" class="btn btn-ghost btn-sm justify-start" @onclick="() => SetArchivedAsync(!detail.IsArchived)">
+                            <ActionButton Id="project-archive" Class="btn-ghost btn-sm justify-start" Text="@Localizer[detail.IsArchived ? "UnarchiveProject" : "ArchiveProject"]"
+                                          OnClick="() => SetArchivedAsync(!detail.IsArchived)">
                                 <Icon Name="IconName.Archive" Class="size-4"/>
                                 @Localizer[detail.IsArchived ? "UnarchiveProject" : "ArchiveProject"]
-                            </button>
+                            </ActionButton>
                         }
                     </MoreActionsMenu>
                 </div>
@@ -76,7 +77,7 @@ else
                     <span class="flex-1">@Localizer["ProjectArchivedBanner"]</span>
                     @if (detail.CanEdit)
                     {
-                        <button id="project-unarchive" type="button" class="btn btn-sm" @onclick="() => SetArchivedAsync(false)">@Localizer["UnarchiveProject"]</button>
+                        <ActionButton Id="project-unarchive" Class="btn-sm" Text="@Localizer["UnarchiveProject"]" OnClick="() => SetArchivedAsync(false)"/>
                     }
                 </div>
             }

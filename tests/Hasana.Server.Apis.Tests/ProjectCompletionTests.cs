@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -94,7 +95,20 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
     {
         long backlog = await _mona.CreateBacklogAsync("Chores", _art);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectCompletionNeedsCompleteUpdate, () => _mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = backlog, IsCompleted = true }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.StatusUpdateNeedsDeliveryProject, () => _mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = backlog, IsCompleted = true }, Ct));
+    }
+
+    [Fact]
+    public async Task An_archived_project_leaves_the_active_projects_and_the_filter_builder_s_project_choice()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Chores", _art);
+
+        await SetArchivedAsync(_mona, new ProjectArchiveForm { ProjectId = backlog, IsArchived = true });
+
+        long[] ours = [_project, backlog];
+        Assert.Equal([_project], (await _mona.Projects.GetActiveProjectsAsync(Ct)).Select(project => project.Id).Intersect(ours));
+        Assert.Equal([_project], (await _workspace.Server.Api<ITaskFilterService>(_mona.Browser).GetChoicesAsync(null, Ct)).Projects.Select(project => project.Id).Intersect(ours));
+        Assert.Equal(ours.Order(), (await _mona.Projects.GetProjectsAsync(Ct)).Select(project => project.Id).Intersect(ours).Order());
     }
 
     [Fact]

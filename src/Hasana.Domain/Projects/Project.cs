@@ -1,6 +1,7 @@
 using Hasana.Domain.Comments;
 using Hasana.Domain.Import;
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
@@ -19,6 +20,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 {
     private static readonly Func<ReaderFacts, bool> IS_READABLE = new ReaderConditions<ReaderFacts>(facts => facts.IsWorkspaceAdmin, facts => facts.IsPublic,
         facts => facts.CanWorkOnTeam, facts => facts.IsMember).MayRead.Compile();
+
+    /// <summary>Which projects the side navigation, the team page and project pickers offer: those not archived.</summary>
+    public static Expression<Func<Project, bool>> IsActive { get; } = project => !project.IsArchived;
 
     public long Id { get; set; }
 
@@ -52,8 +56,11 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The id of the person who completed the project; null while it is open.</summary>
     public long? CompletedById { get; private set; }
 
-    /// <summary>Whether the project is archived: out of the side navigation, the default project list and project pickers.</summary>
-    public bool IsArchived { get; set; }
+    /// <summary>
+    ///     Whether the project is archived: out of the side navigation, the default project list, the team page's project list and project pickers, the filter
+    ///     builder's and the mention picker's among them.
+    /// </summary>
+    public bool IsArchived { get; private set; }
 
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
@@ -99,6 +106,12 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
         CompletedAt = at;
         CompletedById = personId;
     }
+
+    /// <summary>Puts the project away in the archive.</summary>
+    public void Archive() => IsArchived = true;
+
+    /// <summary>Brings the project back from the archive.</summary>
+    public void Unarchive() => IsArchived = false;
 
     /// <summary>Puts a completed project back to open.</summary>
     public void Reopen()

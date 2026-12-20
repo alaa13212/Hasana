@@ -52,7 +52,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 
     [McpServerTool(Name = "set_project_completed", Title = "Complete or reopen a project")]
     [Description("Completes a Delivery project, even with open tasks, or reopens it with isCompleted false; both are recorded in its Project activity. " +
-                 "Completing is refused as project-completion-needs-complete-update unless the project's latest Status update is Complete: post_status_update with value Complete completes it in one step, and any other value reopens it.")]
+                 "Completing a Backlog is refused as status-update-needs-delivery-project, since a Backlog never completes, and completing a Delivery project as project-completion-needs-complete-update unless the project's latest Status update is Complete: post_status_update with value Complete completes it in one step, and any other value reopens it.")]
     public Task SetProjectCompletedAsync(long projectId, bool isCompleted, CancellationToken cancellationToken) =>
         writer.SetProjectCompletedAsync(new ProjectCompletionForm { ProjectId = projectId, IsCompleted = isCompleted }, cancellationToken);
 

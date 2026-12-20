@@ -41,13 +41,13 @@ public sealed class ShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         Assert.Empty(shell.FindAll("#pinned-projects"));
 
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default),
             [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsPinned = true }]);
         await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(DefaultServerAnswers.LAUNCH, true));
 
         Assert.Equal("Pinned projects", shell.Find("#pinned-projects .menu-title").TextContent);
         Assert.Equal("projects/1", Assert.Single(shell.FindAll("#pinned-projects a")).GetAttribute("href"));
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), DefaultServerAnswers.PROJECTS);
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), DefaultServerAnswers.PROJECTS);
         await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(DefaultServerAnswers.LAUNCH, false));
         Assert.Empty(shell.FindAll("#pinned-projects"));
     }

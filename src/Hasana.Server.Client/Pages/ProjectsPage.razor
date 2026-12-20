@@ -33,10 +33,10 @@
     </Actions>
 </PageHeading>
 
-<div id="project-list-views" class="join mb-3 self-start">
-    <a id="projects-active" class="@ViewClass(!IsArchivedShown)" aria-current="@(IsArchivedShown ? null : "page")" href="@ROUTE">@Localizer["ActiveProjects"]</a>
-    <a id="projects-archived" class="@ViewClass(IsArchivedShown)" aria-current="@(IsArchivedShown ? "page" : null)" href="@ARCHIVED_ROUTE">@Localizer["ArchivedProjects"]</a>
-</div>
+<SegmentedTabs Id="project-list-views" Class="mb-3 self-start">
+    <SegmentedTab Id="projects-active" IsActive="!IsArchivedShown" Href="@ROUTE">@Localizer["ActiveProjects"]</SegmentedTab>
+    <SegmentedTab Id="projects-archived" IsActive="IsArchivedShown" Href="@ARCHIVED_ROUTE">@Localizer["ArchivedProjects"]</SegmentedTab>
+</SegmentedTabs>
 
 <ItemList TItem="ProjectSummary" Id="projects" Items="Shown" EmptyText="@Localizer[IsArchivedShown ? "NoArchivedProjects" : "NoProjects"]" ItemClass="@(_ => "row-linked")">
     <ItemTemplate Context="project">
@@ -103,8 +103,6 @@
 
         _createdId = await ProjectService.CreateProjectAsync(form, CancellationToken.None);
     }
-
-    private static string ViewClass(bool isActive) => $"btn btn-sm join-item {(isActive ? "btn-active" : "btn-ghost")}";
 
     private void OpenCreated() => Navigation.NavigateTo(ProjectPage.RouteOf(_createdId));
 
