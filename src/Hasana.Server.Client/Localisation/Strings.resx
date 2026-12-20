@@ -4509,6 +4509,9 @@
   <data name="DeleteViewIntro" xml:space="preserve">
     <value>The view {0} is deleted for everyone. The tasks stay as they are.</value>
   </data>
+  <data name="DeletePersonalViewIntro" xml:space="preserve">
+    <value>The view {0} is deleted. The tasks stay as they are.</value>
+  </data>
   <data name="ViewGoneNotice" xml:space="preserve">
     <value>That view was deleted, so this page opened on its default.</value>
   </data>
@@ -5264,5 +5267,41 @@
   </data>
   <data name="ReasonSaved" xml:space="preserve">
     <value>Reason saved</value>
+  </data>
+  <data name="Workload" xml:space="preserve">
+    <value>Workload</value>
+  </data>
+  <data name="WorkloadOf" xml:space="preserve">
+    <value>Workload of {0}</value>
+  </data>
+  <data name="PreviousWeek" xml:space="preserve">
+    <value>Previous week</value>
+  </data>
+  <data name="NextWeek" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="WeeklyCapacityAWeek" xml:space="preserve">
+    <value>{0} a week</value>
+  </data>
+  <data name="WorkloadInView" xml:space="preserve">
+    <value>Work in this view</value>
+  </data>
+  <data name="WorkloadOther" xml:space="preserve">
+    <value>Other work</value>
+  </data>
+  <data name="WorkloadPrivate" xml:space="preserve">
+    <value>Private tasks</value>
+  </data>
+  <data name="WorkloadOver" xml:space="preserve">
+    <value>Over capacity</value>
+  </data>
+  <data name="WorkloadCell" xml:space="preserve">
+    <value>{0} of {1} tasks. Work in this view: {2}. Other work: {3}. Private tasks: {4}.</value>
+  </data>
+  <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
+    <value>Only members of the team or a team above it, and workspace admins, can open its workload.</value>
+  </data>
+  <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
+    <value>Those weeks cannot be shown.</value>
   </data>
 </root>

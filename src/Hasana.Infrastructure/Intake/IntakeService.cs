@@ -55,13 +55,9 @@ internal sealed class IntakeService(
     public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(IntakeQuery query, CancellationToken cancellationToken)
     {
         long teamId = query.TeamId;
-        List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
-        TeamTree tree = new(teams.Select(team => team.ToNode()));
-        if (!tree.Contains(teamId))
-            throw new RefusedException(Refusal.UnknownTeam);
-
-        List<Team> shown = InTreeOrder(teams, teams.Single(team => team.Id == teamId)).ToList();
-        long[] teamIds = shown.Select(team => team.Id).ToArray();
+        TeamSubtree subtree = await db.ReadTeamSubtreeAsync(teamId, cancellationToken);
+        IReadOnlyList<Team> shown = subtree.Teams;
+        long[] teamIds = subtree.Ids;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<TaskItem> waitingTasks = db.Tasks.AsNoTracking().Where(scope.Tasks)
@@ -281,9 +277,6 @@ internal sealed class IntakeService(
 
         return waiting;
     }
-
-    private static IEnumerable<Team> InTreeOrder(List<Team> teams, Team top) =>
-        teams.Where(team => team.ParentId == top.Id).SelectMany(child => InTreeOrder(teams, child)).Prepend(top);
 
     private static IntakeRow RowOf(TaskItem task, bool isPastTriageTarget) =>
         new(task.Id, task.Name, task.Status,

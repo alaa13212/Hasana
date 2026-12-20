@@ -846,7 +846,7 @@ public enum Refusal
     /// <summary>The caller may not save the default of this page.</summary>
     SavedDefaultNotAllowed,
 
-    /// <summary>A shared view has no name or a name longer than the limit.</summary>
+    /// <summary>A named view has no name or a name longer than the limit.</summary>
     InvalidViewName,
 
     /// <summary>Another view of the page has the name, whatever its letter case.</summary>
@@ -929,4 +929,10 @@ public enum Refusal
 
     /// <summary>Someone else made the Date change under this token.</summary>
     DateUndoNotYours,
+
+    /// <summary>Only members of the team or a team above and workspace admins may open a team's Workload.</summary>
+    WorkloadNotAllowed,
+
+    /// <summary>A Workload was asked for no weeks, too many weeks or a date out of range.</summary>
+    InvalidWorkloadRange,
 }

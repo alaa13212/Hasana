@@ -152,7 +152,7 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Intake_views_are_made_by_those_who_triage_and_personal_pages_have_no_shared_views()
+    public async Task Intake_views_are_made_by_those_who_triage_and_the_Inbox_has_none()
     {
         TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
 
@@ -161,9 +161,82 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_mona).CreateViewAsync(On(Intake(_art), New("Mine", Of(ViewLayout.List))), Ct));
         Assert.Equal(["Oldest"], (await Views(_mona).GetViewsAsync(Intake(_art), Ct)).Views.Select(view => view.Name).ToArray());
         Assert.NotNull((await Views(_mona).GetViewAsync(Ref(Intake(_art), id), Ct)).View);
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidSavedViewTarget, () => Views(_mona).GetViewsAsync(new SavedViewTarget { Page = SavedViewPage.MyTasks }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidSavedViewTarget, () => Views(_mona).GetViewsAsync(new SavedViewTarget { Page = SavedViewPage.Inbox }, Ct));
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.Equal(1, await db.SavedViews.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_member_makes_renames_changes_marks_default_and_deletes_their_own_My_Tasks_views()
+    {
+        long board = await Views(_reader).CreateViewAsync(On(MyTasks(), New("Board", Of(ViewLayout.Board, ReadyFilters.Of(ReadyFilter.Late)))), Ct);
+        await Views(_reader).CreateViewAsync(On(MyTasks(), New("Apart", Of(ViewLayout.List))), Ct);
+
+        await Views(_reader).RenameViewAsync(new RenameViewForm { Target = MyTasks(), ViewId = board, Name = "Late board" }, Ct);
+        await Views(_reader).SetDefaultViewAsync(Ref(MyTasks(), board), Ct);
+
+        Assert.Equal(["Late board", "Apart"], (await Views(_reader).GetViewsAsync(MyTasks(), Ct)).Views.Select(view => view.Name).ToArray());
+        PageDefault page = await Views(_reader).GetDefaultAsync(MyTasks(), Ct);
+        Assert.Equal(("Late board", ViewLayout.Board), (page.View!.Name, page.View.Settings.Layout));
+        Assert.NotNull(page.View.Settings.Where);
+
+        await Views(_reader).ChangeViewAsync(new ChangeViewForm { Target = MyTasks(), ViewId = board, Settings = Of(ViewLayout.List) }, Ct);
+        SavedViewSummary changed = (await Views(_reader).GetViewAsync(Ref(MyTasks(), board), Ct)).View!;
+        Assert.Equal((ViewLayout.List, true), (changed.Settings.Layout, changed.Settings.Where is null));
+
+        await Views(_reader).DeleteViewAsync(Ref(MyTasks(), board), Ct);
+
+        Assert.Null((await Views(_reader).GetDefaultAsync(MyTasks(), Ct)).View);
+        Assert.Equal(["Apart"], (await Views(_reader).GetViewsAsync(MyTasks(), Ct)).Views.Select(view => view.Name).ToArray());
+    }
+
+    [Fact]
+    public async Task Nobody_else_sees_or_changes_a_persons_My_Tasks_views_and_their_names_do_not_clash()
+    {
+        long mine = await Views(_reader).CreateViewAsync(On(MyTasks(), New("Board", Of(ViewLayout.Board))), Ct);
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
+
+        foreach (TestWorkspace.Member other in new[] { _mona, lead, _workspace.Admin })
+        {
+            Assert.Empty((await Views(other).GetViewsAsync(MyTasks(), Ct)).Views);
+            Assert.Null((await Views(other).GetViewAsync(Ref(MyTasks(), mine), Ct)).View);
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(other).RenameViewAsync(new RenameViewForm { Target = MyTasks(), ViewId = mine, Name = "Theirs" }, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(other).ChangeViewAsync(new ChangeViewForm { Target = MyTasks(), ViewId = mine, Settings = Of(ViewLayout.List) }, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(other).SetDefaultViewAsync(Ref(MyTasks(), mine), Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(other).DeleteViewAsync(Ref(MyTasks(), mine), Ct));
+        }
+
+        await Views(_mona).CreateViewAsync(On(MyTasks(), New("Board", Of(ViewLayout.List))), Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ViewNameTaken, () => Views(_reader).CreateViewAsync(On(MyTasks(), New("BOARD", Of(ViewLayout.List))), Ct));
+        Assert.Equal(ViewLayout.Board, (await Views(_reader).GetViewAsync(Ref(MyTasks(), mine), Ct)).View!.Settings.Layout);
+    }
+
+    [Fact]
+    public async Task A_personal_views_id_finds_nothing_on_a_shared_page()
+    {
+        long mine = await Views(_mona).CreateViewAsync(On(MyTasks(), New("Board", Of(ViewLayout.Board))), Ct);
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
+
+        foreach ((TestWorkspace.Member member, SavedViewTarget page) in new[] { (_mona, Project(_project)), (lead, Intake(_art)) })
+        {
+            Assert.Empty((await Views(member).GetViewsAsync(page, Ct)).Views);
+            Assert.Null((await Views(member).GetViewAsync(Ref(page, mine), Ct)).View);
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(member).RenameViewAsync(new RenameViewForm { Target = page, ViewId = mine, Name = "Shared" }, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(member).ChangeViewAsync(new ChangeViewForm { Target = page, ViewId = mine, Settings = Of(ViewLayout.List) }, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(member).SetDefaultViewAsync(Ref(page, mine), Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownNamedView, () => Views(member).DeleteViewAsync(Ref(page, mine), Ct));
+        }
+    }
+
+    [Fact]
+    public async Task Two_My_Tasks_views_made_at_once_under_one_name_leave_one()
+    {
+        Task<long>[] makes = [.. Enumerable.Range(0, 4).Select(_ => Views(_mona).CreateViewAsync(On(MyTasks(), New("Same", Of(ViewLayout.List))), Ct))];
+
+        await Task.WhenAll(makes.Select(make => Task.WhenAny(make)));
+
+        Assert.Equal(1, makes.Count(make => make.IsCompletedSuccessfully));
+        Assert.Single((await Views(_mona).GetViewsAsync(MyTasks(), Ct)).Views);
     }
 
     [Fact]
@@ -199,6 +272,8 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
     private static ViewReference Ref(SavedViewTarget target, long viewId) => new() { Target = target, ViewId = viewId };
 
     private static SavedViewTarget Project(long projectId) => new() { Page = SavedViewPage.Project, ProjectId = projectId };
+
+    private static SavedViewTarget MyTasks() => new() { Page = SavedViewPage.MyTasks };
 
     private static SavedViewTarget Intake(long teamId) => new() { Page = SavedViewPage.Intake, TeamId = teamId };
 

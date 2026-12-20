@@ -4509,6 +4509,9 @@
   <data name="DeleteViewIntro" xml:space="preserve">
     <value>يُحذف العرض {0} للجميع. وتبقى المهام كما هي.</value>
   </data>
+  <data name="DeletePersonalViewIntro" xml:space="preserve">
+    <value>يُحذف العرض {0}. وتبقى المهام كما هي.</value>
+  </data>
   <data name="ViewGoneNotice" xml:space="preserve">
     <value>حُذف ذلك العرض، لذلك فُتحت الصفحة على عرضها الافتراضي.</value>
   </data>
@@ -5264,5 +5267,41 @@
   </data>
   <data name="ReasonSaved" xml:space="preserve">
     <value>حُفظ السبب</value>
+  </data>
+  <data name="Workload" xml:space="preserve">
+    <value>عبء العمل</value>
+  </data>
+  <data name="WorkloadOf" xml:space="preserve">
+    <value>عبء عمل {0}</value>
+  </data>
+  <data name="PreviousWeek" xml:space="preserve">
+    <value>الأسبوع السابق</value>
+  </data>
+  <data name="NextWeek" xml:space="preserve">
+    <value>الأسبوع التالي</value>
+  </data>
+  <data name="WeeklyCapacityAWeek" xml:space="preserve">
+    <value>السعة: {0} في الأسبوع</value>
+  </data>
+  <data name="WorkloadInView" xml:space="preserve">
+    <value>عمل هذا العرض</value>
+  </data>
+  <data name="WorkloadOther" xml:space="preserve">
+    <value>عمل آخر</value>
+  </data>
+  <data name="WorkloadPrivate" xml:space="preserve">
+    <value>مهام خاصة</value>
+  </data>
+  <data name="WorkloadOver" xml:space="preserve">
+    <value>تجاوز السعة</value>
+  </data>
+  <data name="WorkloadCell" xml:space="preserve">
+    <value>المهام: {0} من {1}. عمل هذا العرض: {2}. عمل آخر: {3}. مهام خاصة: {4}.</value>
+  </data>
+  <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
+    <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح عبء عمله.</value>
+  </data>
+  <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
+    <value>لا يمكن عرض هذه الأسابيع.</value>
   </data>
 </root>

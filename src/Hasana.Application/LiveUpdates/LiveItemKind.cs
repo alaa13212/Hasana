@@ -38,4 +38,7 @@ public enum LiveItemKind
 
     /// <summary>The saved searches of one person, named by the person's id, which only that person watches.</summary>
     SavedSearches,
+
+    /// <summary>A team's Workload, named by the team's id.</summary>
+    Workload,
 }

@@ -1,0 +1,56 @@
+@using System.Globalization
+@using Hasana.Application.Workload
+@using Hasana.Domain.Localisation
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="@($"workload-load {(Week.Total > Capacity ? "is-over" : null)}")" dir="@Language.Current.HtmlDirection">
+    <svg class="workload-bar" role="img" aria-label="@Description">
+        <title>@Description</title>
+        @foreach ((string kind, double start, double length) in Segments())
+        {
+            <rect class="workload-segment @kind" x="@Percent(start)" width="@Percent(length)" height="100%" fill="@(kind == "is-private" ? $"url(#{HATCH})" : null)"/>
+        }
+    </svg>
+    @if (Week.Total > 0)
+    {
+        <bdi class="workload-count" dir="ltr">@Week.Total / @Capacity.ToCapacityText()</bdi>
+    }
+</div>
+
+@code {
+    /// <summary>The id of the pattern private work is hatched with, which the grid defines.</summary>
+    public const string HATCH = "workload-hatch";
+
+    /// <summary>The member's tasks of the week.</summary>
+    [Parameter, EditorRequired]
+    public WorkloadWeek Week { get; set; } = null!;
+
+    /// <summary>The member's Weekly capacity.</summary>
+    [Parameter, EditorRequired]
+    public decimal Capacity { get; set; }
+
+    private string Description => Localizer["WorkloadCell", Week.Total, Capacity.ToCapacityText(), Week.InView, Week.Other, Week.Private];
+
+    /// <summary>Each kind of work up to the capacity, then what runs past it, as shares of a bar holding the capacity or all the work.</summary>
+    private IEnumerable<(string Kind, double Start, double Length)> Segments()
+    {
+        double capacity = (double)Capacity;
+        double scale = Math.Max(1, Math.Max(capacity, Week.Total));
+        double filled = 0;
+        foreach ((string kind, int count) in new[] { ("is-view", Week.InView), ("is-other", Week.Other), ("is-private", Week.Private) })
+        {
+            double within = Math.Min(count, capacity - filled);
+            if (within <= 0)
+                continue;
+
+            yield return (kind, filled / scale, within / scale);
+            filled += within;
+        }
+
+        if (Week.Total > capacity)
+            yield return ("is-over", capacity / scale, (Week.Total - capacity) / scale);
+    }
+
+    private static string Percent(double share) => share.ToString("0.##%", CultureInfo.InvariantCulture).Replace(" ", string.Empty);
+}

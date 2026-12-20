@@ -12,10 +12,8 @@ internal static class DecisionQueryExtensions
     /// </summary>
     public static IQueryable<DecisionRound> ProjectDecisionRounds(this HasanaDbContext db, ReadScope scope, long projectId)
     {
-        IQueryable<long> listedIds = db.TaskHomes.Where(home => home.ProjectId == projectId).Select(home => home.TaskId);
-        IQueryable<long> readableIds = db.Tasks.Where(scope.Tasks)
-            .Where(task => listedIds.Contains(task.Id) || task.Ancestors.Any(above => listedIds.Contains(above.AncestorId)))
-            .Select(task => task.Id);
+        IQueryable<long> listedIds = db.TaskListings().Where(listing => listing.ProjectId == projectId).Select(listing => listing.TaskId);
+        IQueryable<long> readableIds = db.Tasks.Where(scope.Tasks).Where(task => listedIds.Contains(task.Id)).Select(task => task.Id);
         return db.DecisionRounds.Where(round =>
             round.Outcome != null && DecisionRound.DECIDING_OUTCOMES.Contains(round.Outcome.Value) && readableIds.Contains(round.Request.TaskId));
     }
