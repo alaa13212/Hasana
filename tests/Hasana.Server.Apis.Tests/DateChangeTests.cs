@@ -4,7 +4,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Agents;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -157,7 +156,7 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_agent_moves_dates_with_notices_at_once_and_its_undo_sends_a_second_notice()
     {
-        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_omar.Browser, AgentAccess.ReadAndChange)).AccessToken);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_omar.Browser)).AccessToken);
 
         DateChangeResult moved = await agent.ReadAsync<DateChangeResult>("change_dates", new { dates = new { taskId = _task, due = new { date = "2026-12-25" } } });
 
@@ -173,7 +172,7 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_agent_undo_of_dates_changed_since_is_refused()
     {
-        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_omar.Browser, AgentAccess.ReadAndChange)).AccessToken);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_omar.Browser)).AccessToken);
         DateChangeResult moved = await agent.ReadAsync<DateChangeResult>("change_dates", new { dates = new { taskId = _task, due = new { date = "2026-12-25" } } });
         await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, START), Ct);
 

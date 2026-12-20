@@ -146,7 +146,7 @@ else
     }
 
     /// <summary>Once told that someone else changed the update, saving again replaces what they saved.</summary>
-    private Task ReadOvertakenAsync(Application.Refusals.Refusal refusal)
+    private Task ReadOvertakenAsync(Refusal refusal)
     {
         if (refusal != Application.Refusals.Refusal.StatusUpdateChanged)
             return Task.CompletedTask;

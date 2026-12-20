@@ -20,7 +20,7 @@ internal static class TaskPageExtensions
     {
         IQueryable<TaskItem> readableTasks = source.AsNoTracking().Where(scope.Tasks);
         List<ReadableTask> tasks = await readableTasks.Select(task => new ReadableTask(task.Id, task.Name, task.ProjectId)).ToListAsync(cancellationToken);
-        IQueryable<TaskListing> listings = db.TaskListings().Where(listing => readableTasks.Any(task => task.Id == listing.TaskId));
+        IQueryable<TaskListing> listings = db.TaskListings(readableTasks);
         ILookup<long, long> readable = (await (
                 from listing in listings
                 join project in db.Projects.AsNoTracking().Where(scope.Projects) on listing.ProjectId equals project.Id

@@ -22,7 +22,7 @@ internal sealed class DateChangeExpiryHandler(HasanaDbContext db, IWorkChanges c
                 return;
 
             actor.RecordAs(change.ActorId);
-            if (change.IsNoticeHeld && await db.Tasks.Include(task => task.Project).SingleOrDefaultAsync(task => task.Id == id, cancellationToken) is { } task)
+            if (change.IsNoticeHeld && await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == id, cancellationToken) is { } task)
                 await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
 
             db.DateChanges.Remove(change);

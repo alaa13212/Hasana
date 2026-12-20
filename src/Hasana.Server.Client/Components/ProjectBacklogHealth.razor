@@ -14,11 +14,11 @@
             {
                 <span id="backlog-health-oldest">@Localizer["BacklogHealthNoOpenTasks"]</span>
             }
-            else if (oldest.TaskId is { } taskId)
+            else if (oldest is { TaskId: { } taskId, Name: { } name })
             {
                 <a id="backlog-health-oldest" class="link link-hover flex flex-col gap-1" href="@ProjectLink.OverviewTaskPathOf(ProjectId, taskId)">
                     <span class="text-2xl font-semibold">@Age(oldest.AgeDays)</span>
-                    <span class="break-words text-sm"><UserText Text="@oldest.Name"/></span>
+                    <span class="break-words text-sm"><UserText Text="@name"/></span>
                 </a>
             }
             else
