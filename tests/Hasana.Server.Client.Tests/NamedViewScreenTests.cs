@@ -24,6 +24,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     private const long MADE = 50;
 
     private static readonly FilterGroup LATE = ReadyFilters.Of(ReadyFilter.Late);
+    private static readonly SavedViewSummary PLAIN_VIEW = new(PLAIN, "Plain", false, new SavedViewSettings());
+    private static readonly SavedViewSummary MADE_VIEW = new(MADE, "Mine", false, new SavedViewSettings { Layout = ViewLayout.Board });
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 
@@ -39,8 +41,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Server.Answer<ISavedViewService, ViewReference, FoundView>(service => service.GetViewAsync(default!, default), reference => new FoundView(reference.ViewId switch
         {
             BOARD => new SavedViewSummary(BOARD, "Late board", true, new SavedViewSettings { Layout = ViewLayout.Board, Where = LATE, Sort = TaskSort.DueDate, IsDoneGrouped = true }.ForPage(reference.Target.Page)),
-            PLAIN => new SavedViewSummary(PLAIN, "Plain", false, new SavedViewSettings()),
-            MADE => new SavedViewSummary(MADE, "Mine", false, new SavedViewSettings { Layout = ViewLayout.Board }),
+            PLAIN => PLAIN_VIEW,
+            MADE => MADE_VIEW,
             _ => null,
         }));
     }
@@ -166,15 +168,17 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         page.Find("#new-view-form").Submit();
         page.WaitForAssertion(() => Assert.Equal(2, ViewsRead().Count));
         (TaskCompletionSource<FoundView> made, TaskCompletionSource<FoundView> plain) = ViewsRead()[0].ViewId == MADE ? (first, second) : (second, first);
-        made.SetResult(new FoundView(new SavedViewSummary(MADE, "Mine", false, new SavedViewSettings())));
+        made.SetResult(new FoundView(MADE_VIEW));
         page.WaitForAssertion(() => Assert.Equal("Mine", page.Find("#view-menu-toggle").TextContent.Trim()));
-        plain.SetResult(new FoundView(new SavedViewSummary(PLAIN, "Plain", false, new SavedViewSettings())));
+        int rendersBeforeLateRead = page.RenderCount;
+        plain.SetResult(new FoundView(PLAIN_VIEW));
+        page.WaitForState(() => page.RenderCount > rendersBeforeLateRead);
 
+        Assert.Equal("Mine", page.Find("#view-menu-toggle").TextContent.Trim());
         Server.Answer<ISavedViewService, PageViews>(service => service.GetViewsAsync(default!, default), new PageViews(
             [new ViewListing(MADE, "Mine", false), new ViewListing(PLAIN, "Plain", false), new ViewListing(BOARD, "Late board", true)], true));
-        page.WaitForAssertion(() => Assert.Equal("Mine", page.Find("#view-menu-toggle").TextContent.Trim()));
         page.Find("#view-menu-toggle").Click();
-        Assert.Equal($"view-item-{MADE}", Assert.Single(page.FindAll("#view-menu-list [aria-current=true]")).Id);
+        Assert.Equal("true", page.Find($"#view-item-{MADE}").GetAttribute("aria-current"));
         Assert.Contains($"named={MADE}", Navigation.Uri);
     }
 

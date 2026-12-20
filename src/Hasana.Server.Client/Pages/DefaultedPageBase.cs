@@ -60,8 +60,8 @@ public abstract class DefaultedPageBase : FilteredPageBase
     }
 
     /// <summary>
-    ///     Reads the page's default and the named view it shows again, once either has been saved. A view the page moved to while
-    ///     the read was out stays, as a new view the address names does.
+    ///     Reads the page's default and the named view it shows again, once either has been saved. Keeps the view the page moved to
+    ///     while the read was pending.
     /// </summary>
     protected async Task ReadDefaultAsync()
     {
@@ -70,7 +70,7 @@ public abstract class DefaultedPageBase : FilteredPageBase
             return;
 
         SavedViewSummary? read = await Views.TryGetViewAsync(Target, active.Id);
-        if (ActiveView == active)
+        if (ReferenceEquals(ActiveView, active))
             ActiveView = read;
     }
 
