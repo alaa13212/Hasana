@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using StackExchange.Redis;
 
 namespace Hasana.Server.Apis.DependencyInjection;
 
@@ -66,8 +67,18 @@ public static class ServiceCollectionExtensions
     {
         ISignalRServerBuilder signalR = services.AddSignalR();
         if (settings.RedisAddress is { } address)
-            signalR.AddStackExchangeRedis(address);
+            signalR.AddStackExchangeRedis(address, options => options.ConnectionFactory = log => ConnectAtOnce(options.Configuration, log));
 
         services.Replace(ServiceDescriptor.Singleton<IChangePublisher, HubChangePublisher>());
+    }
+
+    /// <summary>
+    ///     Connects to Redis before returning, so the backplane is connected the moment it is built, and keeps retrying in the
+    ///     background while Redis is unreachable.
+    /// </summary>
+    private static Task<IConnectionMultiplexer> ConnectAtOnce(ConfigurationOptions configuration, TextWriter log)
+    {
+        configuration.AbortOnConnectFail = false;
+        return Task.FromResult<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(configuration, log));
     }
 }

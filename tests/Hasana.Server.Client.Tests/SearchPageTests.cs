@@ -313,6 +313,7 @@ public sealed class SearchPageTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.EndsWith("/search?q=rig%20%26%20%D9%A3", navigation.Uri));
         Assert.Single(navigation.History);
         box.Find("#search-box").Input("rig & ٣ x");
+        box.WaitForAssertion(() => Assert.Equal("rig & ٣ x", box.Find("#search-box").GetAttribute("value")));
         clock.Advance(TimeSpan.FromSeconds(1));
         box.WaitForAssertion(() => Assert.EndsWith("%20x", navigation.Uri));
         Assert.True(navigation.History.First().Options.ReplaceHistoryEntry);
