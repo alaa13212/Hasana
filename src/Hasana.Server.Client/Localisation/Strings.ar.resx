@@ -5433,6 +5433,51 @@
   <data name="WorkloadUncappedCell" xml:space="preserve">
     <value>{0}: {1}. عمل هذا العرض: {2}. عمل آخر: {3}. مهام خاصة: {4}.</value>
   </data>
+  <data name="RefusalOtherWorkNotMoved" xml:space="preserve">
+    <value>لا يُنقل العمل الآخر ولا المهام الخاصة إلا من المهمة نفسها.</value>
+  </data>
+  <data name="RefusalWorkloadMoveTooFar" xml:space="preserve">
+    <value>لا يمكن نقل المهمة إلى هذا البعد من صفحة عبء العمل.</value>
+  </data>
+  <data name="WorkloadOpenWeek" xml:space="preserve">
+    <value>فتح أسبوع {1} لدى {0}</value>
+  </data>
+  <data name="WorkloadWeekPane" xml:space="preserve">
+    <value>مهام الأسبوع</value>
+  </data>
+  <data name="WorkloadWeekOf" xml:space="preserve">
+    <value>أسبوع {0}</value>
+  </data>
+  <data name="WorkloadWeekNoTasks" xml:space="preserve">
+    <value>لا مهام في هذا الأسبوع.</value>
+  </data>
+  <data name="WorkloadOtherWorkNote" xml:space="preserve">
+    <value>يُنقل العمل الآخر من مهمته فقط.</value>
+  </data>
+  <data name="WorkloadOpenTask" xml:space="preserve">
+    <value>فتح المهمة</value>
+  </data>
+  <data name="WeekEarlier" xml:space="preserve">
+    <value>تقديم أسبوع</value>
+  </data>
+  <data name="WeekLater" xml:space="preserve">
+    <value>تأخير أسبوع</value>
+  </data>
+  <data name="Reassign" xml:space="preserve">
+    <value>إعادة الإسناد</value>
+  </data>
+  <data name="WorkloadHandOffByDragging" xml:space="preserve">
+    <value>لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق {0}.</value>
+  </data>
+  <data name="UndoKeepsAssignee" xml:space="preserve">
+    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة مع {0}.</value>
+  </data>
+  <data name="UndoKeepsIntake" xml:space="preserve">
+    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة في طلبات فريق {0}، و{1} مُسنَدًا إليه مقترحًا.</value>
+  </data>
+  <data name="WorkloadSentToIntake" xml:space="preserve">
+    <value>تنتظر {0} الآن في طلبات فريق {1}، و{2} المُسنَد إليه المقترح.</value>
+  </data>
   <data name="RecordADecision" xml:space="preserve">
     <value>تسجيل قرار</value>
   </data>

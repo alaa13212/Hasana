@@ -4,10 +4,16 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="workload-lane" style="@($"--workload-days: {Days.ToString(CultureInfo.InvariantCulture)}; --workload-week-days: {WorkingCalendar.DAYS_IN_WEEK.ToString(CultureInfo.InvariantCulture)}")">
+<div id="@Id" class="workload-lane" data-slot-list data-drop-slot="@Slot" style="@($"--workload-days: {Days.ToString(CultureInfo.InvariantCulture)}; --workload-week-days: {WorkingCalendar.DAYS_IN_WEEK.ToString(CultureInfo.InvariantCulture)}")">
     @foreach (int day in DaysOff())
     {
         <i class="workload-day-off" aria-hidden="true" style="@($"--day: {(day + 1).ToString(CultureInfo.InvariantCulture)}; --rows: {Rows.ToString(CultureInfo.InvariantCulture)}")"></i>
+    }
+    @for (int day = 0; day < Days; day++)
+    {
+        int dropped = day;
+        <i @key="@($"drop-{dropped}")" class="workload-day-drop" aria-hidden="true" data-drop-day="@dropped"
+           style="@($"--day: {(dropped + 1).ToString(CultureInfo.InvariantCulture)}; --rows: {Rows.ToString(CultureInfo.InvariantCulture)}")"></i>
     }
     @if (_bars.Count == 0)
     {
@@ -17,7 +23,7 @@
     {
         <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {bar.Task.Kind.ToCssClass()}")" title="@FullName(bar.Task)"
                 style="@($"--from: {bar.From.ToString(CultureInfo.InvariantCulture)}; --to: {bar.To.ToString(CultureInfo.InvariantCulture)}; --row: {bar.Row.ToString(CultureInfo.InvariantCulture)}")"
-                dir="@Language.Current.HtmlDirection" @onclick="() => Show(bar)">
+                dir="@Language.Current.HtmlDirection" data-slot-item="@IsMovable(bar.Task)" data-drag-id="@bar.Task.TaskId" @onclick="() => Show(bar)">
             <span class="workload-task-name"><UserText Text="@NameOf(bar.Task)" IsBlock="true"/></span>
             @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
             {
@@ -28,8 +34,8 @@
 </div>
 
 @code {
-    /// <summary>What stands between a task's name and its project's.</summary>
-    private const string SEPARATOR = " · ";
+    /// <summary>What stands between a task's name or dates and its project's.</summary>
+    public const string SEPARATOR = " · ";
 
     private IReadOnlyList<TaskBar> _bars = [];
     private TaskBar? _shown;
@@ -49,6 +55,10 @@
     /// <summary>The member's tasks, earliest first.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<WorkloadTask> Tasks { get; set; } = [];
+
+    /// <summary>The name of the member's row the lane opens under, which a bar dragged from it or dropped on it names.</summary>
+    [Parameter, EditorRequired]
+    public string Slot { get; set; } = string.Empty;
 
     private int Rows => _bars.Count == 0 ? 1 : _bars.Max(bar => bar.Row);
 
@@ -94,6 +104,10 @@
     /// <summary>The days shown, counted from 0, that are not in the work week.</summary>
     private IEnumerable<int> DaysOff() =>
         WeekStarts.Count == 0 ? [] : Enumerable.Range(0, Days).Where(day => !WorkWeek.Contains(WeekStarts[0].AddDays(day).DayOfWeek));
+
+    /// <summary>Whether the task moves from the Workload: work in its view does, other and private work only from its own task.</summary>
+    private static bool IsMovable(WorkloadTask task) => task.Kind == WorkloadTaskKind.InView;
+
 
     /// <summary>The task's name, or that it is private when the reader may not read it.</summary>
     private string NameOf(WorkloadTask task) => task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : task.Name!;

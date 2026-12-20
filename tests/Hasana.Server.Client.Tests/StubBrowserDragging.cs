@@ -8,9 +8,13 @@ internal sealed class StubBrowserDragging : IBrowserDragging
 {
     private Func<ItemDrop, Task>? _onDropped;
     private Func<ItemDrop, Task>? _onFirstDropped;
+    private Func<SlotDrop, Task>? _onSlotDropped;
 
     /// <summary>How many times dragging was switched on.</summary>
     public int Enabled { get; private set; }
+
+    /// <summary>How many times dragging onto slots was switched on.</summary>
+    public int SlotsEnabled { get; private set; }
 
     /// <summary>Whether dragging is on now.</summary>
     public bool IsDragging => _onDropped is not null;
@@ -22,6 +26,16 @@ internal sealed class StubBrowserDragging : IBrowserDragging
         _onFirstDropped ??= onDropped;
         return Task.FromResult<IAsyncDisposable>(new Stop(() => _onDropped = _onDropped == onDropped ? null : _onDropped));
     }
+
+    public Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped)
+    {
+        SlotsEnabled++;
+        _onSlotDropped = onDropped;
+        return Task.FromResult<IAsyncDisposable>(new Stop(() => _onSlotDropped = _onSlotDropped == onDropped ? null : _onSlotDropped));
+    }
+
+    /// <summary>Drops an item on a slot as the browser would.</summary>
+    public Task DropOnSlotAsync(SlotDrop drop) => _onSlotDropped!(drop);
 
     /// <summary>Drops a card as the browser would.</summary>
     public Task DropAsync(ItemDrop drop) => _onDropped!(drop);

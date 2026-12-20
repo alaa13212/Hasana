@@ -64,6 +64,15 @@ internal sealed class TaskHands(
         return teams.Select(team => new TeamChoice(team.Id, team.Name, people[team.Id].ToList())).ToList();
     }
 
+    public async Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken)
+    {
+        AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await PlaceInTeamAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
+        if (task.IsClosed && (placement.AssigneeId is null || placement.TeamId != task.AssigningTeamId))
+            throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
+
+        return placement;
+    }
+
     public Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken) =>
         intention switch
         {
@@ -81,9 +90,7 @@ internal sealed class TaskHands(
         await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushDueLaterAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             bool isInIntake = task.IsInIntake;
-            AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await PlaceAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
-            if (task.IsClosed && (placement.AssigneeId is null || placement.TeamId != task.AssigningTeamId))
-                throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
+            AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
 
             if (placement.AssigneeId is not null)
                 await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake) { Downstream = downstream }, cancellationToken);
@@ -207,13 +214,7 @@ internal sealed class TaskHands(
         if (assignment.IsInIntake || assignment.DueDate is not { } explicitDue || explicitDue == task.DueDate)
             return;
 
-        if (task.IsClosed)
-            throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
-
-        long actorId = session.RequirePersonId();
-        TeamRights actorRights = await rights.GetAsync(actorId, task.AssigningTeamId, cancellationToken);
-        if (!task.MayChangeDueDate(actorId, actorRights))
-            throw new RefusedException(Refusal.DueDateNotAllowed);
+        await tasks.RequireMayChangeDatesAsync(task, cancellationToken);
     }
 
     private async Task ApplyDueDateOnAssignAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
@@ -282,7 +283,7 @@ internal sealed class TaskHands(
         activity.RecordStartMoved(task, task.EnterIntake(clock.GetUtcNow(), shouldKeepAge: isForward));
     }
 
-    private async Task<AssignmentPlacement> PlaceAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)
+    private async Task<AssignmentPlacement> PlaceInTeamAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)
     {
         if (!await MayAssignAsync(teamId, cancellationToken))
             throw new RefusedException(Refusal.AssignmentNotAllowed);

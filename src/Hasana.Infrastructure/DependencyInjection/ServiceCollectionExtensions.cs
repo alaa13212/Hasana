@@ -157,6 +157,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IWeeklyCapacityService, WeeklyCapacityService>();
         services.AddScoped<IWorkloadService, WorkloadService>();
+        services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
+        services.AddScoped<IWorkloadAccess, WorkloadAccess>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();

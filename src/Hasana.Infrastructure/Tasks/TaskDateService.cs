@@ -2,12 +2,10 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -19,7 +17,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, IDateShifts shifts, ITaskAccess tasks, ITeamRights rights, IActivityLog activity, IReviewFollowUp followUp, IDateChangeRecorder recorder, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : ITaskDateService
+internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, IDateShifts shifts, ITaskAccess tasks, IActivityLog activity, IReviewFollowUp followUp, IDateChangeRecorder recorder, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : ITaskDateService
 {
     public async Task<DateChangeResult> ChangeDatesAsync(ChangeDatesForm form, CancellationToken cancellationToken)
     {
@@ -28,7 +26,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushLaterAsync(form, cancellationToken)), async downstream =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            await RequireMayChangeDatesAsync(task, cancellationToken);
+            await tasks.RequireMayChangeDatesAsync(task, cancellationToken);
 
             string? reason = await FormatReasonAsync(form.ReasonPreset, form.ReasonText, cancellationToken);
             DueDatePause? pause = await db.OpenDueDatePauses.SingleOrDefaultAsync(item => item.TaskId == task.Id, cancellationToken);
@@ -88,7 +86,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
             foreach (DateChange change in await RequireOwnAsync(undoToken, cancellationToken))
             {
                 TaskItem task = await tasks.RequireReadAsync(change.TaskId, cancellationToken);
-                await RequireMayChangeDatesAsync(task, cancellationToken);
+                await tasks.RequireMayChangeDatesAsync(task, cancellationToken);
                 await RequireUnchangedSinceAsync(task, change, cancellationToken);
 
                 task.UndoDateChange(change);
@@ -129,7 +127,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         await changes.ChangeTaskAsReaderAsync(moved.TaskId, async task =>
         {
             DateChange change = (await RequireOwnAsync(form.UndoToken, cancellationToken)).Single(item => !item.IsShift);
-            await RequireMayChangeDatesAsync(task, cancellationToken);
+            await tasks.RequireMayChangeDatesAsync(task, cancellationToken);
             string? reason = await FormatReasonAsync(form.ReasonPreset, form.ReasonText, cancellationToken);
             TaskActivity? entry = await db.TaskActivities.SingleOrDefaultAsync(item => change.ActivityIds.Contains(item.Id) && item.Kind == ActivityKind.DueDateChanged, cancellationToken);
             if (entry is not null)
@@ -184,16 +182,6 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         };
         if (refusal is { } reason)
             throw new RefusedException(reason);
-    }
-
-    private async Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        if (task.IsClosed)
-            throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
-
-        TeamRights teamRights = await rights.GetAsync(session.RequirePersonId(), task.AssigningTeamId, cancellationToken);
-        if (!task.MayChangeDueDate(session.RequirePersonId(), teamRights))
-            throw new RefusedException(Refusal.DueDateNotAllowed);
     }
 
     private async Task<string?> FormatReasonAsync(string? reasonPreset, string reasonText, CancellationToken cancellationToken)

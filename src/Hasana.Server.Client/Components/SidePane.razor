@@ -1,0 +1,61 @@
+<aside id="@Id" class="task-pane fixed inset-0 z-30 flex flex-col bg-base-100 lg:sticky lg:z-auto lg:shrink-0" aria-label="@Label">
+    @Edge
+    <header class="task-pane-head">
+        @Heading
+        <div class="task-pane-bar">
+            @Bar
+            <div class="flex shrink-0 items-center gap-1">
+                @Tools
+                <ActionButton Id="@CloseId" Class="btn-ghost btn-sm btn-square" Text="@CloseText" Icon="IconName.Close" AriaLabel="@CloseText" OnClick="OnClose"/>
+            </div>
+        </div>
+        @Head
+    </header>
+    @ChildContent
+</aside>
+
+@code {
+    /// <summary>The pane's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the pane is, read out for it.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The close button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string CloseId { get; set; } = string.Empty;
+
+    /// <summary>The close button's name.</summary>
+    [Parameter, EditorRequired]
+    public string CloseText { get; set; } = string.Empty;
+
+    /// <summary>Closes the pane.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>The start of the pane's top bar, across from its close button.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Bar { get; set; } = null!;
+
+    /// <summary>Buttons beside the close button.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
+
+    /// <summary>What sits at the pane's edge, outside its head.</summary>
+    [Parameter]
+    public RenderFragment? Edge { get; set; }
+
+    /// <summary>The head's heading, above its top bar.</summary>
+    [Parameter]
+    public RenderFragment? Heading { get; set; }
+
+    /// <summary>The rest of the head, under its top bar.</summary>
+    [Parameter]
+    public RenderFragment? Head { get; set; }
+
+    /// <summary>The pane's body, under its head.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

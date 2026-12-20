@@ -10,6 +10,11 @@ const TOUCH_HOLD_MS = 200;
 const ANIMATION_MS = 120;
 const TOUCH_START_THRESHOLD_PX = 4;
 const DROPPED_CALLBACK = "OnDropped";
+const SLOT_LIST = "[data-slot-list]";
+const SLOT_ITEM = "[data-slot-item]";
+const SLOT = "[data-drop-slot]";
+const DAY = "[data-drop-day]";
+const SLOT_DROPPED_CALLBACK = "OnSlotDropped";
 
 /** Lets the items under root be dragged between its drop lists, by their handles when they have any, and its sections within their list by their handles, until the returned handle's remove is called. */
 export function enableDragging(root, receiver) {
@@ -52,4 +57,83 @@ function report(event, receiver) {
     from.insertBefore(item, from.querySelectorAll(`:scope > ${ITEM}`)[oldDraggableIndex] ?? null);
     const sectionId = to.dataset.sectionId ? Number(to.dataset.sectionId) : null;
     receiver.invokeMethodAsync(DROPPED_CALLBACK, { itemId: Number(item.dataset.dragId), sectionId, position: newDraggableIndex + 1, isSection: to.matches(SECTION_LIST) });
+}
+
+/** Lets the items of the slot lists under root, which come and go with it, be dragged onto its slots: a day of a list, or a whole slot, until the returned handle's remove is called. */
+export function enableSlotDragging(root, receiver) {
+    const sortables = new Map();
+    let point = null;
+    let heldDay = 0;
+    const follow = event => point = pointOf(event);
+
+    function sync() {
+        const lists = new Set(root.querySelectorAll(SLOT_LIST));
+        sortables.forEach((sortable, list) => {
+            if (!lists.has(list)) {
+                sortable.destroy();
+                sortables.delete(list);
+            }
+        });
+        lists.forEach(list => {
+            if (!sortables.has(list))
+                sortables.set(list, Sortable.create(list, {
+                    group: { name: root.id, pull: true, put: false },
+                    draggable: SLOT_ITEM,
+                    sort: false,
+                    forceFallback: true,
+                    delay: TOUCH_HOLD_MS,
+                    delayOnTouchOnly: true,
+                    touchStartThreshold: TOUCH_START_THRESHOLD_PX,
+                    onChoose: event => {
+                        point = pointOf(event.originalEvent);
+                        heldDay = dayAt(list, point.x) ?? 0;
+                    },
+                    onStart: () => {
+                        document.addEventListener("pointermove", follow);
+                        document.addEventListener("touchmove", follow);
+                    },
+                    onEnd: event => {
+                        document.removeEventListener("pointermove", follow);
+                        document.removeEventListener("touchmove", follow);
+                        reportSlot(event.item, list, heldDay, point, root, receiver);
+                    },
+                }));
+        });
+    }
+
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { childList: true, subtree: true });
+    sync();
+
+    function remove() {
+        observer.disconnect();
+        sortables.forEach(sortable => sortable.destroy());
+        sortables.clear();
+    }
+
+    return { remove };
+}
+
+function pointOf(event) {
+    const touch = event?.changedTouches?.[0] ?? event?.touches?.[0] ?? event;
+    return { x: touch?.clientX ?? 0, y: touch?.clientY ?? 0 };
+}
+
+/** The day of a slot list under the point's x, by its day cells; null when none is. */
+function dayAt(list, x) {
+    const day = [...list.querySelectorAll(DAY)].find(cell => {
+        const { left, right } = cell.getBoundingClientRect();
+        return x >= left && x < right;
+    });
+    return day ? Number(day.dataset.dropDay) : null;
+}
+
+function reportSlot(item, from, heldDay, point, root, receiver) {
+    const slot = point && document.elementFromPoint(point.x, point.y)?.closest(SLOT);
+    if (!slot || !root.contains(slot))
+        return;
+
+    const day = slot.matches(SLOT_LIST) ? dayAt(slot, point.x) : null;
+    const week = slot.dataset.dropWeek ? Number(slot.dataset.dropWeek) : null;
+    receiver.invokeMethodAsync(SLOT_DROPPED_CALLBACK, { itemId: Number(item.dataset.dragId), from: from.dataset.dropSlot, heldDay, to: slot.dataset.dropSlot, day, week });
 }
