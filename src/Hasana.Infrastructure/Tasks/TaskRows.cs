@@ -20,8 +20,8 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
         ILookup<long?, TaskRow> bySection = rows.ToLookup(row => row.SectionId, row => row.Row);
         return
         [
-            new SectionView(null, null, bySection[null].ToList()),
-            .. sections.Select(section => new SectionView(section.Id, section.Name, bySection[section.Id].ToList())),
+            SectionView.From(null, bySection[null].ToList()),
+            .. sections.Select(section => SectionView.From(new SectionHeading(section.Id, section.Name), bySection[section.Id].ToList())),
         ];
     }
 
@@ -48,7 +48,7 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
 
     private Expression<Func<TaskItem, TaskRow>> RowOf(DateOnly today) => task => new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id),
             task.Assignee == null ? null : new PersonSummary(task.Assignee.Id, task.Assignee.Name, task.Assignee.Email), task.Review != null,
-            db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount,
+            db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             db.TasksLateOn(today).Any(late => late.Id == task.Id),
             task.ClosedAt == null && db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
             db.Dependencies.Where(Dependency.IS_HOLDING).Count(dependency => dependency.BlockedTaskId == task.Id));

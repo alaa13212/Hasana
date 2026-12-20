@@ -14,27 +14,17 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility visibility, IRecordedDecisionTasks linkedTasks) : IProjectDecisionsReader
 {
-    public async Task<IReadOnlyList<ProjectDecisionEntry>> ReadAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ProjectDecisionEntry>> ReadAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken) =>
+        ReadEntriesAsync(new DecisionsRead(query, count, IsSuperseded: false), cancellationToken);
+
+    public Task<IReadOnlyList<ProjectDecisionEntry>> ReadSupersededAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken) =>
+        ReadEntriesAsync(new DecisionsRead(query, count, IsSuperseded: true), cancellationToken);
+
+    public async Task<int> CountSupersededAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<DecisionRound> asked = await Rounds(scope, query)
-            .Include(round => round.Request).ThenInclude(request => request.Task)
-            .Include(round => round.Options.Where(option => option.IsChosen))
-            .Include(round => round.Decider)
-            .OrderByDescending(round => round.DecidedAt).ThenByDescending(round => round.Id)
-            .Take(count)
-            .ToListAsync(cancellationToken);
-        List<RecordedDecision> recorded = await Recorded(scope, query).Where(decision => decision.WithdrawnAt == null)
-            .OrderByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
-            .Take(count)
-            .ToListAsync(cancellationToken);
-        LinkedTasks tasks = await TasksOfAsync(scope, recorded, cancellationToken);
-        return asked.Select(round => (At: round.DecidedAt!.Value, Entry: ProjectDecisionEntry.From(ProjectDecision.From(round))))
-            .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: ProjectDecisionEntry.From(RecordedDecisionSummary.From(decision, tasks.Distinct(decision.Tasks.Select(link => link.TaskId)))))))
-            .OrderByDescending(item => item.At)
-            .Take(count)
-            .Select(item => item.Entry)
-            .ToList();
+        return await Rounds(scope, query).OfSupersededRequests().CountAsync(cancellationToken)
+               + await Recorded(scope, query).Where(decision => decision.WithdrawnAt == null).Superseded().CountAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<RecordedDecisionSummary>> ReadWithdrawnAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken)
@@ -52,6 +42,36 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         return await Recorded(scope, query).CountAsync(decision => decision.WithdrawnAt != null, cancellationToken);
+    }
+
+    /// <summary>The newest Decisions <paramref name="read" /> asks for, on readable tasks and Recorded decisions not withdrawn, superseded or standing as it says.</summary>
+    private async Task<IReadOnlyList<ProjectDecisionEntry>> ReadEntriesAsync(DecisionsRead read, CancellationToken cancellationToken)
+    {
+        (ProjectDecisionsQuery query, int count, bool isSuperseded) = read;
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<DecisionRound> asked = await Rounds(scope, query)
+            .OfSupersededRequests(isSuperseded)
+            .Include(round => round.Request).ThenInclude(request => request.Task)
+            .Include(round => round.Request).ThenIncludeSuperseding()
+            .Include(round => round.Options.Where(option => option.IsChosen))
+            .Include(round => round.Decider)
+            .AsSplitQuery()
+            .OrderByDescending(round => round.DecidedAt).ThenByDescending(round => round.Id)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+        List<RecordedDecision> recorded = await Recorded(scope, query)
+            .Where(decision => decision.WithdrawnAt == null)
+            .Superseded(isSuperseded)
+            .OrderByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+        LinkedTasks tasks = await TasksOfAsync(scope, recorded, cancellationToken);
+        return asked.Select(round => (At: round.DecidedAt!.Value, Entry: ProjectDecisionEntry.From(ProjectDecision.From(round))))
+            .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: ProjectDecisionEntry.From(RecordedDecisionSummary.From(decision, tasks.Distinct(decision.Tasks.Select(link => link.TaskId)))))))
+            .OrderByDescending(item => item.At)
+            .Take(count)
+            .Select(item => item.Entry)
+            .ToList();
     }
 
     /// <summary>Reads each task <paramref name="decisions" /> link as the reader sees it.</summary>
@@ -78,12 +98,10 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         return rounds.Where(round => sourceIds.Contains(round.Request.TaskId));
     }
 
-    /// <summary>The Recorded decisions of the project that pass the filters of <paramref name="query" />, read with their deciders, who withdrew them and their links.</summary>
+    /// <summary>The Recorded decisions of the project that pass the filters of <paramref name="query" />, read with their deciders, who withdrew them, their links and what supersedes them.</summary>
     private IQueryable<RecordedDecision> Recorded(ReadScope scope, ProjectDecisionsQuery query)
     {
-        IQueryable<RecordedDecision> recorded = db.RecordedDecisions.AsNoTracking()
-            .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
-            .Include(decision => decision.WithdrawnBy)
+        IQueryable<RecordedDecision> recorded = db.RecordedDecisions.AsNoTracking().ForSummary()
             .Include(decision => decision.Tasks)
             .AsSplitQuery()
             .Where(decision => decision.ProjectId == query.ProjectId);
@@ -101,4 +119,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         IQueryable<long> mergedIds = db.TaskActivities.Where(entry => entry.Kind == ActivityKind.MergedInto && entry.TargetId != null && sourceIds.Contains(entry.TargetId.Value)).Select(entry => entry.TaskId);
         return recorded.Where(decision => decision.Tasks.Any(link => sourceIds.Contains(link.TaskId) || mergedIds.Contains(link.TaskId)));
     }
+
+    /// <summary>How many of the newest Decisions to read, and whether the superseded ones or the standing ones.</summary>
+    private readonly record struct DecisionsRead(ProjectDecisionsQuery Query, int Count, bool IsSuperseded);
 }

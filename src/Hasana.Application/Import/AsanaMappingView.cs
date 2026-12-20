@@ -8,4 +8,8 @@ public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects,
 {
     /// <summary>Whether the import was closed, which leaves the mapping read only.</summary>
     public bool IsClosed { get; init; }
+
+    /// <summary>The mapping of <paramref name="projects" /> with what the caller sees of <paramref name="people" />.</summary>
+    public static AsanaMappingView From(AsanaMappingProjects projects, AsanaMappingPeople people) =>
+        new(projects.Rows, projects.Count, people.UnmatchedTeams, people.Users, people.UserCount) { IsClosed = projects.IsClosed };
 }

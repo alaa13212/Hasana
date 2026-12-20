@@ -35,7 +35,7 @@
             {
                 DeliverableKindForm form = _forms.For(kind);
                 <FormDialog Id="@($"edit-deliverable-kind-{kind.Id}")" Title="@Localizer["ChangeDeliverableKind"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
-                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="SavedAsync" OnClosed="() => _forms.Forget(kind)">
+                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="() => _forms.SavedAsync(OnChanged)" OnClosed="() => _forms.Forget(kind)">
                     <DeliverableKindFields Id="@($"deliverable-kind-{kind.Id}-fields")" Form="form" DefaultName="@DefaultNameOf(kind)"/>
                 </FormDialog>
             }
@@ -59,7 +59,7 @@
     public bool CanEdit { get; set; }
 
     private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-primary btn-sm" Model="_forms.New(Seat)"
-                                                     Send="SaveAsync" OnAccepted="AddedAsync">
+                                                     Send="SaveAsync" OnAccepted="() => _forms.AddedAsync(OnChanged)">
         <DeliverableKindFields Id="new-deliverable-kind-fields" Form="_forms.New(Seat)"/>
     </FormDialog>;
 
@@ -79,16 +79,4 @@
     private void Seat(DeliverableKindForm form) => form.TeamId = TeamId;
 
     private string? DefaultNameOf(DeliverableKindView kind) => kind.IsBuiltIn ? Localizer.KindName(kind.Carries, string.Empty) : null;
-
-    private async Task SavedAsync()
-    {
-        _forms.Saved();
-        await OnChanged.InvokeAsync();
-    }
-
-    private async Task AddedAsync()
-    {
-        _forms.Added();
-        await OnChanged.InvokeAsync();
-    }
 }

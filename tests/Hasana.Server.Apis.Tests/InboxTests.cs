@@ -94,13 +94,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Mentioning_a_team_tells_its_lead_and_Dispatchers_but_not_its_members_or_the_leads_above()
     {
-        long studio = await _workspace.CreateTeamAsync("Studio");
-        long design = await _workspace.CreateTeamAsync("Design", studio);
-        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (design, TeamRole.Lead));
-        TestWorkspace.Member dispatcher = await _workspace.AddPersonToAsync("Dana Omar", (design, TeamRole.Dispatcher));
-        TestWorkspace.Member member = await _workspace.AddPersonToAsync("Sara Nasser", (design, TeamRole.Member));
-        TestWorkspace.Member above = await _workspace.AddPersonToAsync("Omar Haddad", (studio, TeamRole.Lead));
-        await _workspace.Server.Api<IPersonLanguageService>(dispatcher.Browser).SaveAsync(Language.ARABIC, Ct);
+        (long design, TestWorkspace.Member lead, TestWorkspace.Member dispatcher, TestWorkspace.Member member, TestWorkspace.Member above) = await DesignTeamAsync();
 
         await CommentAsync($"[Design](hasana:team/{design}) [Design again](hasana:team/{design})");
 
@@ -408,13 +402,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_description_mentioning_a_team_tells_its_lead_and_Dispatchers_but_not_its_members_or_the_leads_above()
     {
-        long studio = await _workspace.CreateTeamAsync("Studio");
-        long design = await _workspace.CreateTeamAsync("Design", studio);
-        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (design, TeamRole.Lead));
-        TestWorkspace.Member dispatcher = await _workspace.AddPersonToAsync("Dana Omar", (design, TeamRole.Dispatcher));
-        TestWorkspace.Member member = await _workspace.AddPersonToAsync("Sara Nasser", (design, TeamRole.Member));
-        TestWorkspace.Member above = await _workspace.AddPersonToAsync("Omar Haddad", (studio, TeamRole.Lead));
-        await _workspace.Server.Api<IPersonLanguageService>(dispatcher.Browser).SaveAsync(Language.ARABIC, Ct);
+        (long design, TestWorkspace.Member lead, TestWorkspace.Member dispatcher, TestWorkspace.Member member, TestWorkspace.Member above) = await DesignTeamAsync();
 
         await _mona.DescribeAsync(_task, $"[Design](hasana:team/{design})");
 
@@ -488,6 +476,19 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
             channel.Delivered.Select(delivery => (delivery.Notice.Kind, delivery.Recipients)));
         Assert.All(channel.Delivered, delivery => Assert.Equal((mona.Id, task), (delivery.Notice.ActorId, delivery.Notice.TaskId)));
         Assert.Equal(1, (await workspace.Server.Api<IInboxService>(lina.Browser).GetQueuesAsync(Ct)).Single(queue => queue.Queue == InboxQueue.Activity).NewCount);
+    }
+
+    /// <summary>A Design team under Studio with Lina leading it, Dana its Dispatcher, who reads Arabic, and Sara in it, and Omar leading Studio above it.</summary>
+    private async Task<(long Design, TestWorkspace.Member Lead, TestWorkspace.Member Dispatcher, TestWorkspace.Member Member, TestWorkspace.Member Above)> DesignTeamAsync()
+    {
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        long design = await _workspace.CreateTeamAsync("Design", studio);
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (design, TeamRole.Lead));
+        TestWorkspace.Member dispatcher = await _workspace.AddPersonToAsync("Dana Omar", (design, TeamRole.Dispatcher));
+        TestWorkspace.Member member = await _workspace.AddPersonToAsync("Sara Nasser", (design, TeamRole.Member));
+        TestWorkspace.Member above = await _workspace.AddPersonToAsync("Omar Haddad", (studio, TeamRole.Lead));
+        await _workspace.Server.Api<IPersonLanguageService>(dispatcher.Browser).SaveAsync(Language.ARABIC, Ct);
+        return (design, lead, dispatcher, member, above);
     }
 
     private IInboxService InboxOf(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser);

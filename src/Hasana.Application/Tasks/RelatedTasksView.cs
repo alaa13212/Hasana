@@ -1,3 +1,5 @@
+using Hasana.Domain.Tasks;
+
 namespace Hasana.Application.Tasks;
 
 /// <summary>
@@ -8,4 +10,8 @@ public sealed record RelatedTasksView(IReadOnlyList<RelatedTaskView> Items, int 
 {
     /// <summary>No related tasks.</summary>
     public static RelatedTasksView None { get; } = new([], 0, 0);
+
+    /// <summary>The related tasks <paramref name="items" />, counting those of <paramref name="readable" />, the ones the reader may read.</summary>
+    public static RelatedTasksView From(IReadOnlyList<RelatedTaskView> items, IReadOnlyCollection<TaskItem> readable) =>
+        new(items, readable.Count(task => task.IsClosed), readable.Count);
 }

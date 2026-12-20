@@ -1308,6 +1308,12 @@
         text-decoration: underline;
     }
 
+    /* A struck link, such as a withdrawn Recorded decision, keeps its line through, hovered or not. */
+    .link.line-through,
+    .link.line-through:hover {
+        text-decoration-line: line-through;
+    }
+
     .decision-table .link {
         text-decoration: none;
     }
@@ -2064,7 +2070,8 @@
 
     /* One colour for each kind of work, so the legend, the week bars and the task bars agree; private work is hatched in its colour. */
     .workload-legend,
-    .workload-scroll {
+    .workload-scroll,
+    .workload-week-task {
         --workload-view: var(--color-base-content);
         --workload-other: color-mix(in oklab, var(--color-base-content) 35%, transparent);
         --workload-private: color-mix(in oklab, var(--color-base-content) 55%, transparent);
@@ -2185,8 +2192,100 @@
         background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
     }
 
+    /* Every day of the lane takes a dropped bar, under the bars and the days off. */
+    .workload-day-drop {
+        grid-column: var(--day);
+        grid-row: 1 / span var(--rows);
+        align-self: stretch;
+        margin-block: calc(-1 * var(--workload-lane-padding));
+    }
+
     .workload-grid > .workload-lane-gap {
         padding: 0;
+    }
+
+    /* A week cell opens the member's week; the whole cell is the button. */
+    .workload-grid > .workload-cell {
+        padding: 0;
+    }
+
+    .workload-cell-open {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+        padding: 0.4rem 0.6rem;
+        cursor: pointer;
+        text-align: start;
+    }
+
+    .workload-cell-open:hover {
+        background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    .workload-cell-open:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+    }
+
+    .workload-cell.is-picked {
+        background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    }
+
+    /* A bar that moves from the Workload is picked up, and the one being dragged stays faint where it was. */
+    .workload-task[data-slot-item] {
+        cursor: grab;
+    }
+
+    .workload-task.sortable-ghost {
+        opacity: 0.4;
+    }
+
+    .workload-week-task {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+    }
+
+    .workload-seats {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+    }
+
+    .workload-seats-team {
+        padding-block: 0.35rem 0.1rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    }
+
+    .workload-seat {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-block-size: 2.75rem;
+        padding: 0.35rem 0.5rem;
+        border-radius: var(--radius-field);
+        cursor: pointer;
+        text-align: start;
+        font-size: 0.875rem;
+    }
+
+    .workload-seat:hover:enabled {
+        background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+    }
+
+    .workload-seat:disabled {
+        cursor: not-allowed;
+        color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+    }
+
+    .workload-seat-load {
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
     }
 
     /* A bar is tinted with its kind's colour and marked at its start the way the legend draws the kind. */

@@ -16,11 +16,12 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Shifting;
 
-internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeamRights rights, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
+internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeamRights rights, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
 {
     /// <summary>The walk down the dependencies from the tasks with ids <c>{0}</c>, each reached task with how many steps from them, stopping a step past <c>{1}</c>.</summary>
     private const string DOWNSTREAM = """
@@ -52,6 +53,15 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
 
     public async Task<ShiftList> ShiftAsync(ShiftCause cause, CancellationToken cancellationToken)
     {
+        List<long> conflicts = [.. cause.Moved.Keys];
+        ShiftList shifted = await ShiftDependentsAsync(cause, conflicts, cancellationToken);
+        await TellConflictsAsync(cause.Ticket, conflicts, cancellationToken);
+        return shifted;
+    }
+
+    /// <summary>The dependents <paramref name="cause" /> moved and those it kept, adding to <paramref name="conflicts" /> the kept ones whose assignees are told.</summary>
+    private async Task<ShiftList> ShiftDependentsAsync(ShiftCause cause, List<long> conflicts, CancellationToken cancellationToken)
+    {
         long[] roots = cause.Moved.Where(pair => pair.Value.IsLater).Select(pair => pair.Key).Concat(cause.Links.Select(link => link.BlockedTaskId)).Distinct().ToArray();
         if (roots.Length == 0)
             return ShiftList.EMPTY;
@@ -82,7 +92,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
             if (await KeptReasonAsync(task, run, cancellationToken) is { } reason)
             {
                 if (pull.OverlapDays > 0)
-                    run.Kept.Add(run.Readable.Contains(task.Id) ? KeptTask.From(task, reason) : KeptTask.Unreadable(reason));
+                    run.Keep(pull, reason);
 
                 continue;
             }
@@ -91,6 +101,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         }
 
         await recorder.RecordAsync(made, cancellationToken);
+        conflicts.AddRange(run.Conflicts);
         return new ShiftList(made.Select(item => ShiftedTask.From(item.Task, item.Change)).ToList(), run.Kept);
     }
 
@@ -122,6 +133,25 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
             entries.Add(started);
 
         return new MadeDateChange(task, change, entries);
+    }
+
+    /// <summary>
+    ///     Tells the assignees of the tasks with <paramref name="conflictIds" /> that the change of <paramref name="ticket" /> left them in conflict, or, while
+    ///     the ticket holds its notices, holds them under its token until its changes are closed, end or are undone.
+    /// </summary>
+    private async Task TellConflictsAsync(DateChangeTicket ticket, IReadOnlyList<long> conflictIds, CancellationToken cancellationToken)
+    {
+        if (conflictIds.Count == 0)
+            return;
+
+        if (ticket.IsNoticeHeld)
+        {
+            db.HeldConflicts.AddRange(conflictIds.Distinct().Select(id => new HeldConflict { Token = ticket.Token, TaskId = id }));
+            return;
+        }
+
+        await changes.SaveSoFarAsync(cancellationToken);
+        await notices.ProduceLeftInConflictAsync(conflictIds, cancellationToken);
     }
 
     /// <summary>Why <paramref name="task" />, which a shift would move, keeps its dates; null when it moves.</summary>
@@ -220,6 +250,18 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         public Dictionary<long, TeamRights> Rights { get; } = new();
 
         public List<KeptTask> Kept { get; } = [];
+
+        /// <summary>The ids of the kept tasks whose assignees are told they are left in conflict: open ones that a move, not a new link, pulls.</summary>
+        public List<long> Conflicts { get; } = [];
+
+        /// <summary>Lists the task <paramref name="pull" /> would move as kept for <paramref name="reason" />, unnamed when the caller may not read it.</summary>
+        public void Keep(Pull pull, ShiftKeptReason reason)
+        {
+            TaskItem task = pull.Blocked;
+            Kept.Add(Readable.Contains(task.Id) ? KeptTask.From(task, reason) : KeptTask.Unreadable(reason));
+            if (reason != ShiftKeptReason.Closed && !pull.IsLinked)
+                Conflicts.Add(task.Id);
+        }
 
         /// <summary>Every task reached, each after every task it waits on.</summary>
         public IEnumerable<TaskItem> InOrder()

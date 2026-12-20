@@ -69,6 +69,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<AdminSignInLink> AdminSignInLinks => Set<AdminSignInLink>();
 
+    public DbSet<ProviderTokenTrade> ProviderTokenTrades => Set<ProviderTokenTrade>();
+
     public DbSet<Team> Teams => Set<Team>();
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
@@ -102,6 +104,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<RecordedDecisionTask> RecordedDecisionTasks => Set<RecordedDecisionTask>();
 
     public DbSet<RecordedDecisionChange> RecordedDecisionChanges => Set<RecordedDecisionChange>();
+
+    public DbSet<SupersededDecision> SupersededDecisions => Set<SupersededDecision>();
 
     public DbSet<ProjectDescriptionRevision> ProjectDescriptionRevisions => Set<ProjectDescriptionRevision>();
 
@@ -150,6 +154,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<DueDatePause> DueDatePauses => Set<DueDatePause>();
 
     public DbSet<DateChange> DateChanges => Set<DateChange>();
+
+    public DbSet<HeldConflict> HeldConflicts => Set<HeldConflict>();
 
     public DbSet<Comment> Comments => Set<Comment>();
 

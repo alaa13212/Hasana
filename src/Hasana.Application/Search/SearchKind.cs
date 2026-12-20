@@ -10,4 +10,6 @@ public enum SearchKind
     Team,
 
     Person,
+
+    RecordedDecision,
 }

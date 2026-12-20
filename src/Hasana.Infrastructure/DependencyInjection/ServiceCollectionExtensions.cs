@@ -157,6 +157,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IWeeklyCapacityService, WeeklyCapacityService>();
         services.AddScoped<IWorkloadService, WorkloadService>();
+        services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
+        services.AddScoped<IWorkloadAccess, WorkloadAccess>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IIntakeService, IntakeService>();
@@ -172,6 +174,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRecordedDecisionService, RecordedDecisionService>();
         services.AddScoped<IRecordedDecisionLog, RecordedDecisionLog>();
         services.AddScoped<IRecordedDecisionTasks, RecordedDecisionTasks>();
+        services.AddScoped<ISupersededDecisions, SupersededDecisions>();
+        services.AddScoped<ISupersedingNotices, SupersedingNotices>();
+        services.AddScoped<ISupersededDecisionNames, SupersededDecisionNames>();
         services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
         services.AddScoped<IProjectRoleService, ProjectRoleService>();
         services.AddScoped<IStatusUpdateService, StatusUpdateService>();
@@ -180,6 +185,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUnreadableRoles, UnreadableRoles>();
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
         services.AddScoped<IProjectCompletion, ProjectCompletion>();
+        services.AddScoped<IPastTargetFinishes, PastTargetFinishes>();
         services.AddScoped<IStatusOwings, StatusOwings>();
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
@@ -208,6 +214,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDependencyEdits, DependencyEdits>();
         services.AddScoped<IDateShifts, DateShifts>();
         services.AddScoped<IDateChangeRecorder, DateChangeRecorder>();
+        services.AddScoped<IDependencyConflicts, DependencyConflicts>();
         services.AddScoped<ITaskOwnership, TaskOwnership>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
         services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();
@@ -266,6 +273,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<TriageReminderWorker>();
         services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<StatusCadenceWorker>();
+        services.AddHostedService<PastTargetFinishWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;

@@ -1,7 +1,6 @@
 using Hasana.Application.Agents;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
-using Hasana.Domain.Agents;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.SignIn;
@@ -17,8 +16,7 @@ internal sealed class AgentConsentService(HasanaDbContext db, IAgentApprovals ap
         long personId = session.RequirePersonId();
         string personName = await db.People.Where(person => person.Id == personId).Select(person => person.Name).SingleAsync(cancellationToken);
         string organisation = await db.Organisations.Select(candidate => candidate.Name).SingleAsync(cancellationToken);
-        return new ConsentView(check.Client.Name, check.Client.Host, check.ReturnAddress, RedirectAddress.IsLoopback(check.ReturnAddress),
-            organisation, personName, check.FaultAddress);
+        return ConsentView.From(check.Client, new ConsentReadout(check.ReturnAddress, organisation, personName, check.FaultAddress));
     }
 
     public async Task<string> ApproveAsync(ApproveAgentForm form, CancellationToken cancellationToken)

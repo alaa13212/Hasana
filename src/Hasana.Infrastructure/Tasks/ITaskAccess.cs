@@ -15,6 +15,12 @@ internal interface ITaskAccess
     /// <summary>Whether the caller may change <paramref name="task" />: they work on the owning team's projects, are its assignee, or lead or dispatch its assignee team.</summary>
     Task<bool> CanChangeAsync(TaskItem task, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Refuses with <see cref="Refusal.ClosedTaskDatesNotChanged" /> when <paramref name="task" /> is closed, or with <see cref="Refusal.DueDateNotAllowed" />
+    ///     when the caller may not change its dates.
+    /// </summary>
+    Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken);
+
     /// <summary>The ids of the <paramref name="tasks" /> the caller may change, as <see cref="CanChangeAsync" /> says, in one query for the held ones and one for each team.</summary>
     Task<IReadOnlySet<long>> FindChangeableAsync(IReadOnlyList<TaskItem> tasks, CancellationToken cancellationToken);
 

@@ -152,6 +152,26 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task Two_calls_of_one_provider_session_past_its_re_check_both_go_on_though_the_provider_refuses_a_reused_refresh_token()
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        CookieContainer sara = await SignedInThroughProviderAsync(server);
+        CookieContainer saraAgain = new();
+        saraAgain.Add(sara.GetAllCookies());
+        server.Clock.Advance(RECHECK);
+
+        SignInState[] states = await Task.WhenAll(
+            server.Api<ISignInService>(sara).GetStateAsync(Ct),
+            server.Api<ISignInService>(saraAgain).GetStateAsync(Ct));
+
+        Assert.All(states, state => Assert.NotNull(state.Person));
+        Assert.Equal(1, server.Provider.RefreshCount);
+        server.Clock.Advance(RECHECK);
+        Assert.NotNull((await server.Api<ISignInService>(sara).GetStateAsync(Ct)).Person);
+        Assert.NotNull((await server.Api<ISignInService>(saraAgain).GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
     public async Task A_provider_session_ends_at_the_re_check_after_the_provider_stops_honouring_it()
     {
         await using HasanaSession server = await HasanaServer.StartAsync(postgres);

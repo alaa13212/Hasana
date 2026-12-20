@@ -20,7 +20,7 @@
         <RefusalAlert Refusal="Refusal"/>
         @if (_shown is not { } shown || shown.Summary.Id != DecisionId)
         {
-            @if (Refusal is null)
+            @if (Refusal is null && DecisionId is not null)
             {
                 <p>@Localizer["Loading"]</p>
             }
@@ -30,7 +30,8 @@
             <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync">
                 <FormSection>
                     <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="_people" Calendar="_calendar" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
-                                            HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)" DeletedTaskCount="shown.Tasks.Count(task => task.IsDeleted)"/>
+                                            HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)" DeletedTaskCount="shown.Tasks.Count(task => task.IsDeleted)"
+                                            Supersedes="shown.Supersedes" DecisionId="shown.Summary.Id"/>
                 </FormSection>
             </RefusalForm>
             <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm self-start" Text="@Localizer["Cancel"]" OnClick="CancelEdit"/>
@@ -44,6 +45,10 @@
                     <span>@Localizer["RecordedDecisionWithdrawnBy"] <UserText Text="@(withdrawn.WithdrawnBy?.Name ?? string.Empty)"/></span>
                     <RelativeTime At="withdrawnAt"/>
                 </p>
+            }
+            @if (shown.Summary.SupersededBy is { } newer)
+            {
+                <SupersededByNote Id="@($"{Id}-superseded-by")" Decision="newer" OnOpen="OpenOther"/>
             }
             <div class="flex flex-col gap-1">
                 <p id="@($"{Id}-what")" class="text-lg font-semibold wrap-break-word"><UserText Text="@shown.Summary.What"/></p>
@@ -87,6 +92,32 @@
                     </ItemTemplate>
                 </ItemList>
             </PageSection>
+            @if (shown.Supersedes.Count > 0)
+            {
+                <PageSection Id="@($"{Id}-supersedes")" Heading="@Localizer["RecordedDecisionSupersedes"]" HeadingLevel="3">
+                    <ItemList TItem="SupersededDecisionView" Items="shown.Supersedes" Label="@Localizer["RecordedDecisionSupersedes"]" IsPlain="true" EmptyText="@string.Empty">
+                        <ItemTemplate Context="earlier">
+                            @if (earlier.RecordedDecisionId is { } earlierId)
+                            {
+                                <button id="@($"{Id}-open-earlier-{earlierId}")" type="button" class="list-col-grow link text-start wrap-break-word" @onclick="() => OpenOther(earlierId)">
+                                    <UserText Text="@(earlier.What!)"/>
+                                </button>
+                            }
+                            else if (earlier.TaskId is { } taskId)
+                            {
+                                <button id="@($"{Id}-open-request-{earlier.RequestId}")" type="button" class="list-col-grow link text-start wrap-break-word" commandfor="@Id" command="close"
+                                        @onclick="() => OnOpenTask.InvokeAsync(taskId)">
+                                    <SupersededDecisionName Decision="earlier"/>
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="list-col-grow"><SupersededDecisionName Decision="earlier"/></span>
+                            }
+                        </ItemTemplate>
+                    </ItemList>
+                </PageSection>
+            }
             @if (shown.CanEdit || shown.Attachments.Count > 0)
             {
                 <PageSection Id="@($"{Id}-attachments")" Heading="@Localizer["Attachments"]" HeadingLevel="3">
@@ -131,6 +162,14 @@
                                     {
                                         <span class="wrap-break-word">@Localizer["RecordedDecisionUnlinkedInEdit"] <LinkedTaskNames Tasks="unlinked"/></span>
                                     }
+                                    @if (change.Superseded is [_, ..] superseded)
+                                    {
+                                        <span class="wrap-break-word">@Localizer["RecordedDecisionSupersededInEdit"] <SupersededDecisionNames Decisions="superseded"/></span>
+                                    }
+                                    @if (change.Unsuperseded is [_, ..] unsuperseded)
+                                    {
+                                        <span class="wrap-break-word">@Localizer["RecordedDecisionUnsupersededInEdit"] <SupersededDecisionNames Decisions="unsuperseded"/></span>
+                                    }
                                     @if (!change.HasWhyBefore)
                                     {
                                         <span>@Localizer["RecordedDecisionNoWhy"]</span>
@@ -145,6 +184,12 @@
                                                       OnClick="() => ShowWhyBeforeAsync(change.Id)"/>
                                     }
                                 </div>
+                            }
+                            else if (change.Unsuperseded is [_, ..] dropped)
+                            {
+                                <p id="@($"{Id}-change-{change.Id}")" class="text-muted wrap-break-word border-s-2 border-base-300 ps-3">
+                                    @Localizer["RecordedDecisionUnsupersededOnReinstating"] <SupersededDecisionNames Decisions="dropped"/>
+                                </p>
                             }
                         </div>
                     </ItemTemplate>
@@ -182,6 +227,10 @@
     /// <summary>Runs with the id of a linked task to open.</summary>
     [Parameter]
     public EventCallback<long> OnOpenTask { get; set; }
+
+    /// <summary>Shows another Recorded decision of the project in the dialog instead.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpenDecision { get; set; }
 
     protected override IEnumerable<LiveItem> Watching => _shown is { } shown ? [new LiveItem(LiveItemKind.Project, shown.Summary.ProjectId)] : [];
 
@@ -290,6 +339,8 @@
         await LoadAsync();
         await OnChanged.InvokeAsync();
     }
+
+    private Task OpenOther(long decisionId) => OnOpenDecision.InvokeAsync(decisionId);
 
     private Task WithdrawAsync() => ActAsync(() => RecordedDecisions.WithdrawAsync(DecisionId!.Value, CancellationToken.None));
 

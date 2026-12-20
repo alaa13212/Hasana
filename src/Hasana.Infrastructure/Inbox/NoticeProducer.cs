@@ -10,12 +10,13 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChannel> channels, IChangeActor actor, TimeProvider clock) : INoticeProducer
+internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChannel> channels, IDependencyConflicts conflicts, IChangeActor actor, TimeProvider clock) : INoticeProducer
 {
     public async Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken)
     {
@@ -88,11 +89,27 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
 
-    public Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
-        ProduceToOneAsync(new OnePersonNotice(blocked, NoticeKind.BlockingTaskAdded, blocked.AssigneeId), cancellationToken);
+    public Task ProduceBlockingTaskAddedAsync(TaskItem blocked, bool isInConflict, CancellationToken cancellationToken) =>
+        ProduceToOneAsync(new OnePersonNotice(blocked, isInConflict ? NoticeKind.BlockingTaskAddedInConflict : NoticeKind.BlockingTaskAdded, blocked.AssigneeId), cancellationToken);
 
     public Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(blocked, NoticeKind.BlockingTaskCompleted, blocked.AssigneeId), cancellationToken);
+
+    public async Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
+    {
+        foreach (TaskItem task in await conflicts.AssignedInConflictAsync(taskIds, cancellationToken))
+            await ProduceToOneAsync(new OnePersonNotice(task, NoticeKind.LeftInConflict, task.AssigneeId), cancellationToken);
+    }
+
+    public async Task ProduceHeldAsync(DateChange change, CancellationToken cancellationToken)
+    {
+        change.IsNoticeHeld = false;
+        if (await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == change.TaskId, cancellationToken) is { } task)
+            await ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
+
+        List<long> held = await db.Database.SqlQuery<long>($"""DELETE FROM held_conflicts WHERE token = {change.Token} RETURNING task_id AS "Value" """).ToListAsync(cancellationToken);
+        await ProduceLeftInConflictAsync(held, cancellationToken);
+    }
 
     public Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(task, kind, task.RequesterId), cancellationToken);
@@ -177,6 +194,20 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     public async Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken) =>
         await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusLate, await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken)),
             cancellationToken);
+
+    public async Task ProducePastTargetFinishAsync(Project project, long? changedById, CancellationToken cancellationToken)
+    {
+        long[] leads = await TeamLeadsForAsync(project.TeamId, cancellationToken);
+        long[] recipients = project.OwnerId is { } ownerId ? leads.Prepend(ownerId).Distinct().ToArray() : leads;
+        if (changedById is not { } actorId)
+        {
+            await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.PastTargetFinish, recipients), cancellationToken);
+            return;
+        }
+
+        Notice notice = new() { Kind = NoticeKind.PastTargetFinish, ActorId = actorId, ProjectId = project.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
+    }
 
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
     {
@@ -294,6 +325,18 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInRecordedDecision, ActorId = actor.RequirePersonId(), ProjectId = decision.ProjectId, At = clock.GetUtcNow() };
         await TellMentionedAsync(notice, decision.Why.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+    }
+
+    public async Task ProduceSupersedingAsync(SupersedingNotice notice, CancellationToken cancellationToken)
+    {
+        Notice told = new() { Kind = notice.Kind, ActorId = actor.RequirePersonId(), At = clock.GetUtcNow() };
+        List<Delivery> deliveries = notice.Requests.Select(request =>
+        {
+            DecisionRound decided = request.CurrentRound;
+            long?[] concerned = [decided.DeciderId, decided.AuthorId, request.Task.AssigneeId];
+            return new Delivery(told with { TaskId = request.TaskId }, concerned.OfType<long>().Distinct().ToArray());
+        }).ToList();
+        await DeliverAsync(deliveries, cancellationToken);
     }
 
     public async Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken)

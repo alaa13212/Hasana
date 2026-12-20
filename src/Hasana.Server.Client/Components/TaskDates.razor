@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@using System.Globalization
 @using Hasana.Application.Calendar
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
@@ -18,29 +17,17 @@
 {
     <PageSection Heading="@Localizer["DueDate"]" HeadingLevel="3" Class="task-property">
         <div class="due-date-line">
-            @if (Detail.CanEditDueDate && _calendar is { } dueCalendar)
-            {
-                <DatePicker Id="task-due-date" Label="@Localizer["DueDate"]" IsLabelHidden="true" Calendar="dueCalendar" IsClearable="true" IsIconShown="true"
-                            Placeholder="@Localizer["NoDueDate"]" TriggerClass="@DueDateText.ColourOf(Detail)" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"/>
-            }
-            else
-            {
-                <DueDateText Detail="Detail"/>
-            }
+            <DateField Id="task-due-date" Label="@Localizer["DueDate"]" Calendar="Detail.CanEditDueDate ? _calendar : null" IsIconShown="true"
+                       Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"/>
             @if (Detail.IsLate)
             {
                 <LateBadge Id="task-late-badge"/>
             }
             @if (Detail.OriginalDueDate is { } original && original != Detail.DueDate)
             {
-                <span id="task-original-due-date" class="text-muted text-xs" title="@Localizer["OriginalDueDate"]">@Localizer["WasDate", original.ToShortDate()]</span>
+                <WasDate Id="task-original-due-date" Date="original" Title="@Localizer["OriginalDueDate"]"/>
             }
-            @if (Detail.PushCount > 0)
-            {
-                <span id="task-push-count" class="badge badge-ghost badge-sm" title="@Localizer["PushCount"]">
-                    @Localizer["PushedCount", Detail.PushCount.ToString(CultureInfo.CurrentCulture)]
-                </span>
-            }
+            <PushCountBadges Id="task" PushCount="Detail.PushCount" ShiftPushCount="Detail.ShiftPushCount"/>
         </div>
         @if (Detail.Pause is { } pause)
         {

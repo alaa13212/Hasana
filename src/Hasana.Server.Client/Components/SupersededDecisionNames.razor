@@ -1,0 +1,17 @@
+@using Hasana.Application.Decisions
+@inject IStringLocalizer<Strings> Localizer
+
+@for (int index = 0; index < Decisions.Count; index++)
+{
+    @if (index > 0)
+    {
+        @Localizer["ListSeparator"]
+    }
+    <SupersededDecisionName Decision="Decisions[index]"/>
+}
+
+@code {
+    /// <summary>The earlier decisions a Recorded decision supersedes, each by what it decided or by its question and task.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SupersededDecisionView> Decisions { get; set; } = [];
+}

@@ -1,0 +1,36 @@
+@using Hasana.Application.Decisions
+@inject IStringLocalizer<Strings> Localizer
+
+<span id="@Id" class="superseded-by text-muted text-sm wrap-break-word">
+    @if (Decision is not { } newer)
+    {
+        <DecisionTag IsSuperseded="true"/>
+    }
+    else if (OnOpen.HasDelegate)
+    {
+        @Localizer["RecordedDecisionSupersededBy"] <button id="@($"{Id}-open")" type="button" class="link text-start" commandfor="@DetailsId" command="@(DetailsId is null ? null : "show-modal")"
+                                                           @onclick="() => OnOpen.InvokeAsync(newer.Id)"><UserText Text="@newer.What"/></button>
+    }
+    else
+    {
+        @Localizer["RecordedDecisionSupersededBy"] <UserText Text="@newer.What"/>
+    }
+</span>
+
+@code {
+    /// <summary>The note's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The Recorded decision that supersedes; null when the reader may not read it, which leaves a Superseded tag alone.</summary>
+    [Parameter, EditorRequired]
+    public SupersedingDecisionView? Decision { get; set; }
+
+    /// <summary>The element id of the dialog the button opens; null when the dialog is open already.</summary>
+    [Parameter]
+    public string? DetailsId { get; set; }
+
+    /// <summary>Runs with the id of the superseding decision to show it; without it the note only names it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+}

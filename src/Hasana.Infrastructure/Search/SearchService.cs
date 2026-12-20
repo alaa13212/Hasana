@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq.Expressions;
+using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
@@ -22,7 +23,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, ISearchSuggester suggester, ISearchNamer namer) : ISearchService
+internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, ISearchSuggester suggester, ISearchNamer namer, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
 {
     public async Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken)
     {
@@ -53,7 +54,8 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
             await FindTasksAsync(request, cancellationToken),
             await FindProjectsAsync(request, cancellationToken),
             await FindAsync(new SearchSource<Team, TeamSummary>(SearchKind.Team, db.Teams, TeamSummary.From), request, cancellationToken),
-            await FindAsync(new SearchSource<Person, PersonSummary>(SearchKind.Person, db.People.Where(person => person.DeactivatedAt == null), PersonSummary.From), request, cancellationToken));
+            await FindAsync(new SearchSource<Person, PersonSummary>(SearchKind.Person, db.People.Where(person => person.DeactivatedAt == null), PersonSummary.From), request, cancellationToken),
+            await FindRecordedDecisionsAsync(request, cancellationToken));
     }
 
     public async Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken)
@@ -106,8 +108,34 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
     private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, CancellationToken cancellationToken)
     {
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(request.Scope, cancellationToken);
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         IQueryable<Project> readable = db.Projects.Include(project => project.Team).Where(request.Scope.Projects);
-        return await FindAsync(new SearchSource<Project, ProjectSummary>(SearchKind.Project, readable, project => ProjectSummary.From(project, pinned.Contains(project.Id))), request, cancellationToken);
+        return await FindAsync(new SearchSource<Project, ProjectSummary>(SearchKind.Project, readable, project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today))), request,
+            cancellationToken);
+    }
+
+    /// <summary>
+    ///     The Recorded decisions of the projects the searcher may read that have every word in what or why, those with the words in what first,
+    ///     the standing before the superseded and those before the withdrawn among each, the newest first.
+    /// </summary>
+    private async Task<SearchGroup<RecordedDecisionResult>> FindRecordedDecisionsAsync(SearchRequest request, CancellationToken cancellationToken)
+    {
+        if (!request.Includes(SearchKind.RecordedDecision))
+            return SearchGroup<RecordedDecisionResult>.Empty;
+
+        IQueryable<RecordedDecision> found = db.ReadableRecordedDecisions(request.Scope).MatchingAll(decision => decision.SearchText, request.Terms);
+        int total = await found.CountAsync(cancellationToken);
+        List<RecordedDecision> shown = await found.AsNoTracking()
+            .OrderByDescending(SearchExtensions.MatchesAll<RecordedDecision>(decision => decision.WhatSearchText, request.Terms))
+            .ThenBy(decision => decision.WithdrawnAt != null)
+            .ThenBy(decision => decision.SupersededBy.Any(link => link.Decision.WithdrawnAt == null))
+            .ThenByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
+            .Skip(request.Skip).Take(request.Take)
+            .ForSummary()
+            .Include(decision => decision.Project)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+        return new SearchGroup<RecordedDecisionResult>(shown.Select(RecordedDecisionResult.From).ToList(), total);
     }
 
     private static async Task<SearchGroup<TResult>> FindAsync<TRow, TResult>(SearchSource<TRow, TResult> source, SearchRequest request, CancellationToken cancellationToken)

@@ -74,6 +74,11 @@ else
                 </div>
             </div>
 
+            @if (detail.Kind == ProjectKind.Delivery)
+            {
+                <ProjectDateBar @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnChanged="ReloadAsync"/>
+            }
+
             <RefusalAlert Refusal="Refusal"/>
 
             @if (detail.IsArchived)

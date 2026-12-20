@@ -1,7 +1,6 @@
 @attribute [Route(DeletedPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits AdminPageBase
 @using Hasana.Application.Deletion
-@using Hasana.Application.SignIn
 @using Hasana.Domain.Deletion
 @using Hasana.Server.Client.Extensions
 @inject IDeletionService Deletion
@@ -10,14 +9,8 @@
 <div class="flex max-w-3xl flex-col gap-6">
     <PageHeading Text="@Localizer["DeletedItems"]"/>
 
-    @if (!Person.IsWorkspaceAdmin)
-    {
-        <p>@Localizer.Name(Application.Refusals.Refusal.NotWorkspaceAdmin)</p>
-    }
-    else
-    {
+    <AdminOnly Refused="Refusal">
         <p>@Localizer["DeletedIntro", DeletionRetention.DAYS]</p>
-        <RefusalAlert Refusal="Refusal"/>
 
         <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items" EmptyText="@Localizer["NoDeletedItems"]" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
             <ItemTemplate Context="item">
@@ -39,7 +32,7 @@
                 </ConfirmButton>
             </ItemTemplate>
         </ItemList>
-    }
+    </AdminOnly>
 </div>
 
 @code {
@@ -48,17 +41,8 @@
 
     private IReadOnlyList<DeletedItem>? _items;
 
-    /// <summary>The person signed in, as the shell passes them down.</summary>
-    [CascadingParameter]
-    private SignedInPerson Person { get; set; } = null!;
-
-    protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
-    {
-        if (Person.IsWorkspaceAdmin)
-            _items = await Deletion.GetDeletedAsync(cancellationToken);
-    }
+    protected override async Task ReadForAdminAsync(CancellationToken cancellationToken) =>
+        _items = await Deletion.GetDeletedAsync(cancellationToken);
 
     /// <summary>Which deleted item has to come back first, named in the words that fit what <paramref name="item" /> is and what it is in.</summary>
     private RenderFragment WithinNote(DeletedItem item, DeletedContainer container)

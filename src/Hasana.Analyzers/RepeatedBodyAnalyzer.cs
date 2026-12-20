@@ -10,18 +10,11 @@ namespace Hasana.Analyzers;
 
 /// <summary>Reports methods that repeat one body for different parameter types, which the Generics rule makes one generic method.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
-public sealed class RepeatedBodyAnalyzer : DiagnosticAnalyzer
+public sealed class RepeatedBodyAnalyzer : CompilationStartAnalyzerBase
 {
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Descriptors.REPEATED_BODY);
 
-    public override void Initialize(AnalysisContext context)
-    {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.EnableConcurrentExecution();
-        context.RegisterCompilationStartAction(Start);
-    }
-
-    private static void Start(CompilationStartAnalysisContext context)
+    protected override void Start(CompilationStartAnalysisContext context)
     {
         ConcurrentBag<Shape> shapes = new();
         context.RegisterSymbolAction(symbolContext => Collect(symbolContext, shapes), SymbolKind.Method);

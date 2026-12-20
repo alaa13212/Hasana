@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Bunit;
 using Hasana.Application.DependencyInjection;
+using Hasana.Application.Projects;
+using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
 using Hasana.RemoteService;
 using Hasana.Server.Client.DependencyInjection;
@@ -44,6 +46,9 @@ public abstract partial class LocalisedContextBase : BunitContext
         DefaultWaitTimeout = TimeSpan.FromSeconds(WAIT_LIMIT_SECONDS);
     }
 
+    /// <summary>Every query the screen has loaded a project with, in the order sent.</summary>
+    protected IReadOnlyList<ProjectQuery> ProjectLoads() => Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default));
+
     /// <summary>Applies the listed language with this code to the current test's async flow.</summary>
     protected static Language UseLanguage(string code)
     {
@@ -67,6 +72,15 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// </summary>
     protected static string? PlainSpaces(string? text) => text?.Replace('\u202F', ' ');
 
+    /// <summary><paramref name="text" /> with each run of whitespace, such as markup's line breaks, made one space.</summary>
+    protected static string Flat(string text) => Whitespace().Replace(text, " ");
+
+    /// <summary>Renders the page as the shell does for <paramref name="person" /> signed in.</summary>
+    protected IRenderedComponent<TPage> RenderSignedIn<TPage>(SignedInPerson person) where TPage : IComponent =>
+        Render<CascadingValue<SignedInPerson>>(parameters => parameters
+            .Add(value => value.Value, person)
+            .AddChildContent<TPage>()).FindComponent<TPage>();
+
     /// <summary>
     ///     Checks through the markup that <paramref name="screen" /> fits a phone: no inline styles beyond custom
     ///     properties, which lay nothing out by themselves, and no fixed width wider than a phone. bUnit has no layout engine to measure with.
@@ -85,6 +99,9 @@ public abstract partial class LocalisedContextBase : BunitContext
 
         Assert.True(int.Parse(width.Groups["units"].Value) * TAILWIND_SPACING_PX <= PHONE_WIDTH_PX, $"{cssClass} is wider than a phone.");
     }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
 
     [GeneratedRegex(@"^\s*(?:--[\w-]+\s*:[^;]*(?:;\s*|$))*$")]
     private static partial Regex CustomPropertiesOnly();

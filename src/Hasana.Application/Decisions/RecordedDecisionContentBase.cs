@@ -13,6 +13,9 @@ public abstract class RecordedDecisionContentBase
     /// <summary>The most tasks one Recorded decision links, counting those an editor may not read and so keeps.</summary>
     public const int MAX_TASKS = 100;
 
+    /// <summary>The most earlier decisions one Recorded decision supersedes, counting those an editor may not read and so keeps.</summary>
+    public const int MAX_SUPERSEDED = 50;
+
     /// <summary>What was decided, in one line.</summary>
     [NotBlank(Refusal.MissingRecordedDecisionWhat)]
     [ValidDisplayName(Refusal.InvalidRecordedDecisionWhat)]
@@ -31,4 +34,10 @@ public abstract class RecordedDecisionContentBase
 
     /// <summary>The ids of the tasks it is about.</summary>
     public List<long> TaskIds { get; set; } = new();
+
+    /// <summary>The ids of the earlier Recorded decisions on the project it supersedes.</summary>
+    public List<long> SupersededDecisionIds { get; set; } = new();
+
+    /// <summary>The ids of the decided Decision requests on the project's tasks whose Decisions it supersedes.</summary>
+    public List<long> SupersededRequestIds { get; set; } = new();
 }

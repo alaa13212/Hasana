@@ -2,7 +2,6 @@ using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.People;
 using Hasana.Application.Search;
-using Hasana.Application.Sections;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
@@ -282,24 +281,5 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
     }
 
-    private static TaskDetail Detail(TaskDependencies dependencies) => new(
-        Id: 1,
-        ProjectId: 1,
-        ProjectName: "Release",
-        ParentId: null,
-        Name: "Ship feature",
-        Description: string.Empty,
-        DescriptionHtml: string.Empty,
-        Status: WorkStatus.InProgress,
-        CanEdit: true,
-        SubtaskSections: [new SectionView(null, null, [])],
-        Assignee: null,
-        CanAssign: false,
-        Homes: [],
-        Fields: [],
-        Tags: [],
-        Followers: [],
-        IsFollowing: false,
-        CanAddToProject: false,
-        Dependencies: dependencies);
+    private static TaskDetail Detail(TaskDependencies dependencies) => DefaultServerAnswers.BARE_TASK_DETAIL with { Dependencies = dependencies };
 }

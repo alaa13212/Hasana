@@ -1,4 +1,5 @@
 @typeparam TValue
+@inherits PickerBase<TValue>
 
 <label class="@($"select {Class}")">
     <span class="@(IsLabelHidden ? "label sr-only" : "label")">@Label</span>
@@ -19,28 +20,13 @@
     [Parameter]
     public string? Class { get; set; }
 
-    /// <summary>The options, in the order they are listed.</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyList<TValue> Items { get; set; } = [];
-
     /// <summary>The option picked now.</summary>
     [Parameter]
     public TValue? Value { get; set; }
 
-    [Parameter]
-    public EventCallback<TValue> ValueChanged { get; set; }
-
-    /// <summary>The words shown beside the options.</summary>
-    [Parameter, EditorRequired]
-    public string Label { get; set; } = string.Empty;
-
     /// <summary>Whether the label is read by screen readers only, where a heading beside the picker names it.</summary>
     [Parameter]
     public bool IsLabelHidden { get; set; }
-
-    /// <summary>The words shown for an option.</summary>
-    [Parameter, EditorRequired]
-    public Func<TValue, string> ItemText { get; set; } = item => item?.ToString() ?? string.Empty;
 
     private int SelectedIndex => Items.ToList().FindIndex(item => EqualityComparer<TValue>.Default.Equals(item, Value));
 

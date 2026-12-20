@@ -61,15 +61,12 @@
     public override async ValueTask DisposeAsync()
     {
         Navigation.LocationChanged -= Refresh;
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
-
         await base.DisposeAsync();
     }
 
     protected override async Task OnInitializedAsync()
     {
-        _dragging = new ListDragging(Dragging, DropAsync);
+        _dragging = DisposeWithComponent(new ListDragging(Dragging, DropAsync));
         Navigation.LocationChanged += Refresh;
         await LoadAsync();
     }

@@ -12,14 +12,7 @@
 
 @if (_settings is null || _teams is null)
 {
-    @if (Refusal is { } loadRefusal)
-    {
-        <RefusalAlert Refusal="loadRefusal"/>
-    }
-    else
-    {
-        <p>@Localizer["Loading"]</p>
-    }
+    <LoadingOrRefusal Refusal="Refusal"/>
 }
 else
 {

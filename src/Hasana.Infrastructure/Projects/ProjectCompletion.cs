@@ -3,7 +3,7 @@ using Hasana.Infrastructure.People;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectCompletion(IProjectActivityLog activity, IChangeActor actor, TimeProvider clock) : IProjectCompletion
+internal sealed class ProjectCompletion(IProjectActivityLog activity, IPastTargetFinishes pastTargetFinishes, IChangeActor actor, TimeProvider clock) : IProjectCompletion
 {
     public void Complete(Project project)
     {
@@ -14,12 +14,13 @@ internal sealed class ProjectCompletion(IProjectActivityLog activity, IChangeAct
         activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Completed));
     }
 
-    public void Reopen(Project project)
+    public async Task ReopenAsync(Project project, CancellationToken cancellationToken)
     {
         if (!project.IsCompleted)
             return;
 
         project.Reopen(clock.GetUtcNow());
         activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Reopened));
+        await pastTargetFinishes.TellIfChangedPastAsync(project, cancellationToken);
     }
 }

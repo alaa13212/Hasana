@@ -1,4 +1,5 @@
 using Hasana.Application.Invites;
+using Hasana.Application.Workload;
 
 namespace Hasana.Application.Refusals;
 
@@ -945,6 +946,12 @@ public enum Refusal
     /// <summary>A Workload was asked for no weeks, too many weeks or a date out of range.</summary>
     InvalidWorkloadRange,
 
+    /// <summary>Work outside a Workload's view, or a task the caller may not read, moves only from its own task.</summary>
+    OtherWorkNotMoved,
+
+    /// <summary>A Workload move takes a task's dates further than <see cref="WorkloadMoveForm.MAX_DAYS" /> days.</summary>
+    WorkloadMoveTooFar,
+
     /// <summary>A project completes only while its latest Status update is a Complete one.</summary>
     ProjectCompletionNeedsCompleteUpdate,
 
@@ -970,6 +977,21 @@ public enum Refusal
     /// <summary>The Recorded decision changed since the caller last saw it.</summary>
     RecordedDecisionChanged,
 
+    /// <summary>A decision to supersede is not a Recorded decision or decided Decision of the project that the caller may read, or is the decision itself.</summary>
+    UnknownSupersededDecision,
+
+    /// <summary>A decision to supersede is withdrawn or superseded already.</summary>
+    SupersededDecisionNotStanding,
+
+    /// <summary>A Recorded decision cannot supersede a decision that supersedes it, directly or along a chain.</summary>
+    SupersedingLoop,
+
     /// <summary>A date change or dependency would shift more tasks, or follow more dependencies in a row, than a shift reaches.</summary>
     TooManyDependentsToShift,
+
+    /// <summary>A project's start date was set after its Target finish.</summary>
+    ProjectStartAfterTargetFinish,
+
+    /// <summary>Only a Delivery project has a start date and Target finish.</summary>
+    ProjectDatesNeedDeliveryProject,
 }

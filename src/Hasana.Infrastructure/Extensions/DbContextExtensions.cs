@@ -18,6 +18,9 @@ internal static class DbContextExtensions
     /// <summary>The advisory lock that keeps connecting a client apart from blocking one and deactivating a person.</summary>
     private const long CLIENT_BLOCK_LOCK_KEY = 0x48_41_53_41_4E_42;
 
+    /// <summary>The class of the two-key advisory locks that keep two trades of one provider refresh token apart.</summary>
+    private const int PROVIDER_TOKEN_LOCK_CLASS = 0x48_41_53_54;
+
     /// <summary>
     ///     Runs <paramref name="change" />, which reads what it changes and saves it, again on fresh data while another save of the
     ///     same rows wins the race.
@@ -128,6 +131,10 @@ internal static class DbContextExtensions
     /// <summary>Keeps the changes that add dependencies apart until the open transaction ends.</summary>
     public static Task HoldDependenciesAsync(this DbContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({DEPENDENCY_LOCK_KEY})", cancellationToken);
+
+    /// <summary>Keeps any other trade of the provider refresh token with <paramref name="tokenHash" /> waiting until the open transaction ends.</summary>
+    public static Task HoldProviderTokenAsync(this DbContext db, string tokenHash, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({PROVIDER_TOKEN_LOCK_CLASS}, hashtext({tokenHash}))", cancellationToken);
 
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
     public static bool IsDuplicate(this DbUpdateException exception) =>

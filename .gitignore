@@ -15,3 +15,4 @@ src/Hasana.Server/attachments/
 
 # Written by scripts/affected-projects.sh
 affected.slnf
+scripts/duplicates/node_modules/

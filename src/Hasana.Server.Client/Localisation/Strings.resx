@@ -2502,6 +2502,12 @@
   <data name="PushedCount" xml:space="preserve">
     <value>{0} pushed</value>
   </data>
+  <data name="ShiftPushCount" xml:space="preserve">
+    <value>Shift pushes</value>
+  </data>
+  <data name="ShiftPushedCount" xml:space="preserve">
+    <value>{0} shifted</value>
+  </data>
   <data name="ClearDate" xml:space="preserve">
     <value>Clear date</value>
   </data>
@@ -2878,7 +2884,7 @@
     <value>Search</value>
   </data>
   <data name="SearchHint" xml:space="preserve">
-    <value>Search tasks, projects, teams and people.</value>
+    <value>Search tasks, projects, teams, people and Recorded decisions.</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>Nothing matches “{0}”.</value>
@@ -2894,6 +2900,9 @@
   </data>
   <data name="SearchKindPerson" xml:space="preserve">
     <value>People</value>
+  </data>
+  <data name="SearchKindRecordedDecision" xml:space="preserve">
+    <value>Recorded decisions</value>
   </data>
   <data name="SeeAll" xml:space="preserve">
     <value>See all</value>
@@ -3911,6 +3920,9 @@
   </data>
   <data name="FilterFieldPushCount" xml:space="preserve">
     <value>Pushes</value>
+  </data>
+  <data name="FilterFieldShiftPushCount" xml:space="preserve">
+    <value>Shift pushes</value>
   </data>
   <data name="FilterFieldCustomField" xml:space="preserve">
     <value>Custom field</value>
@@ -5421,6 +5433,51 @@
   <data name="WorkloadUncappedCell" xml:space="preserve">
     <value>{0}: {1}. Work in this view: {2}. Other work: {3}. Private tasks: {4}.</value>
   </data>
+  <data name="RefusalOtherWorkNotMoved" xml:space="preserve">
+    <value>Other work and private tasks move only from their own task.</value>
+  </data>
+  <data name="RefusalWorkloadMoveTooFar" xml:space="preserve">
+    <value>A move on the workload cannot take a task that far.</value>
+  </data>
+  <data name="WorkloadOpenWeek" xml:space="preserve">
+    <value>Open the week of {1} for {0}</value>
+  </data>
+  <data name="WorkloadWeekPane" xml:space="preserve">
+    <value>Tasks of the week</value>
+  </data>
+  <data name="WorkloadWeekOf" xml:space="preserve">
+    <value>Week of {0}</value>
+  </data>
+  <data name="WorkloadWeekNoTasks" xml:space="preserve">
+    <value>No tasks this week.</value>
+  </data>
+  <data name="WorkloadOtherWorkNote" xml:space="preserve">
+    <value>Other work moves only from its own task.</value>
+  </data>
+  <data name="WorkloadOpenTask" xml:space="preserve">
+    <value>Open the task</value>
+  </data>
+  <data name="WeekEarlier" xml:space="preserve">
+    <value>Week earlier</value>
+  </data>
+  <data name="WeekLater" xml:space="preserve">
+    <value>Week later</value>
+  </data>
+  <data name="Reassign" xml:space="preserve">
+    <value>Reassign</value>
+  </data>
+  <data name="WorkloadHandOffByDragging" xml:space="preserve">
+    <value>You can't assign them directly. Drag the task onto their row to hand it off to the Intake of {0}.</value>
+  </data>
+  <data name="UndoKeepsAssignee" xml:space="preserve">
+    <value>Undo puts back only the dates; the task stays with {0}.</value>
+  </data>
+  <data name="UndoKeepsIntake" xml:space="preserve">
+    <value>Undo puts back only the dates; the task stays in the Intake of {0}, with {1} as Suggested assignee.</value>
+  </data>
+  <data name="WorkloadSentToIntake" xml:space="preserve">
+    <value>{0} now waits in the Intake of {1}, with {2} as Suggested assignee.</value>
+  </data>
   <data name="RecordADecision" xml:space="preserve">
     <value>Record a decision</value>
   </data>
@@ -5563,7 +5620,7 @@
     <value>A decision cannot be dated after today.</value>
   </data>
   <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
-    <value>A recorded decision names at most 50 people and links at most 100 tasks.</value>
+    <value>A recorded decision names at most 50 people, links at most 100 tasks and supersedes at most 50 decisions.</value>
   </data>
   <data name="RefusalUnknownRecordedDecision" xml:space="preserve">
     <value>That recorded decision no longer exists.</value>
@@ -5630,5 +5687,98 @@
   </data>
   <data name="DependentsInConflict" xml:space="preserve">
     <value>Dependent tasks now in conflict</value>
+  </data>
+  <data name="TargetFinish" xml:space="preserve">
+    <value>Target finish</value>
+  </data>
+  <data name="NoTargetFinish" xml:space="preserve">
+    <value>No Target finish</value>
+  </data>
+  <data name="FirstTargetFinish" xml:space="preserve">
+    <value>First Target finish</value>
+  </data>
+  <data name="ProjectActivityStartDateSet" xml:space="preserve">
+    <value>set the start date to {0}</value>
+  </data>
+  <data name="ProjectActivityStartDateMoved" xml:space="preserve">
+    <value>moved the start date from {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityStartDateCleared" xml:space="preserve">
+    <value>cleared the start date, which was {0}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishSet" xml:space="preserve">
+    <value>set the Target finish to {0}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishMoved" xml:space="preserve">
+    <value>moved the Target finish from {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishCleared" xml:space="preserve">
+    <value>cleared the Target finish, which was {0}</value>
+  </data>
+  <data name="RefusalProjectStartAfterTargetFinish" xml:space="preserve">
+    <value>The start date cannot be after the Target finish.</value>
+  </data>
+  <data name="RefusalProjectDatesNeedDeliveryProject" xml:space="preserve">
+    <value>Only Delivery projects have a start date and Target finish.</value>
+  </data>
+  <data name="ProjectLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="RecordedDecisionSupersededBy" xml:space="preserve">
+    <value>Superseded by</value>
+  </data>
+  <data name="DecisionTagSuperseded" xml:space="preserve">
+    <value>Superseded</value>
+  </data>
+  <data name="RecordedDecisionsSuperseded" xml:space="preserve">
+    <value>Superseded ({0})</value>
+  </data>
+  <data name="DecisionsShowMoreSuperseded" xml:space="preserve">
+    <value>Show more superseded</value>
+  </data>
+  <data name="RecordedDecisionSupersedes" xml:space="preserve">
+    <value>Supersedes</value>
+  </data>
+  <data name="RecordedDecisionSupersede" xml:space="preserve">
+    <value>Supersede an earlier decision</value>
+  </data>
+  <data name="FindDecision" xml:space="preserve">
+    <value>Find a decision on this project</value>
+  </data>
+  <data name="SupersedePickerNoMatch" xml:space="preserve">
+    <value>No standing decision matches “{0}”.</value>
+  </data>
+  <data name="RecordedDecisionUnsupersede" xml:space="preserve">
+    <value>Stop superseding “{0}”</value>
+  </data>
+  <data name="RecordedDecisionPrivateSuperseded" xml:space="preserve">
+    <value>Also supersedes {0} decisions on tasks you can’t see</value>
+  </data>
+  <data name="PrivateTaskDecision" xml:space="preserve">
+    <value>A decision on a private task</value>
+  </data>
+  <data name="RecordedDecisionSupersededInEdit" xml:space="preserve">
+    <value>Now supersedes:</value>
+  </data>
+  <data name="RecordedDecisionUnsupersededInEdit" xml:space="preserve">
+    <value>No longer supersedes:</value>
+  </data>
+  <data name="RecordedDecisionUnsupersededOnReinstating" xml:space="preserve">
+    <value>No longer supersedes, since another decision now does:</value>
+  </data>
+  <data name="ProjectActivityDecisionSuperseded" xml:space="preserve">
+    <value>superseded “{0}” with “{1}”</value>
+  </data>
+  <data name="ProjectActivityTaskDecisionSuperseded" xml:space="preserve">
+    <value>superseded a task’s decision with “{0}”</value>
+  </data>
+  <data name="RefusalUnknownSupersededDecision" xml:space="preserve">
+    <value>That isn’t a decision of this project you can see.</value>
+  </data>
+  <data name="RefusalSupersededDecisionNotStanding" xml:space="preserve">
+    <value>That decision was withdrawn or superseded already. Supersede the newer one instead.</value>
+  </data>
+  <data name="RefusalSupersedingLoop" xml:space="preserve">
+    <value>A decision can’t supersede one that supersedes it.</value>
   </data>
 </root>

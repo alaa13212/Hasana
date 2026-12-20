@@ -26,7 +26,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -80,8 +80,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .ThenBy(section => section.Id)
             .Select(section => new TaskRowsSection(section.Id, section.Name))
             .ToListAsync(cancellationToken);
-        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(readScope, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
-        return ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views));
+        DateOnly today = await TodayAsync(cancellationToken);
+        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(readScope, today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
+        return ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, today));
     }
 
     public async Task<ProjectSettings> GetProjectSettingsAsync(long projectId, CancellationToken cancellationToken)
@@ -226,7 +227,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
             if (!form.IsCompleted)
             {
-                completion.Reopen(project);
+                await completion.ReopenAsync(project, cancellationToken);
                 return;
             }
 
@@ -267,6 +268,28 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             project.ShiftMode = form.ShiftMode;
         }, cancellationToken);
     }
+
+    public async Task SetDatesAsync(ProjectDatesForm form, CancellationToken cancellationToken) =>
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            if (project.Kind != ProjectKind.Delivery)
+                throw new RefusedException(Refusal.ProjectDatesNeedDeliveryProject);
+
+            DateOnly? start = form.Start is { } startUpdate ? startUpdate.Date : project.StartDate;
+            DateOnly? targetFinish = form.TargetFinish is { } targetFinishUpdate ? targetFinishUpdate.Date : project.TargetFinish;
+            if (start > targetFinish)
+                throw new RefusedException(Refusal.ProjectStartAfterTargetFinish);
+
+            if (start != project.StartDate)
+                activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.StartDateMoved) { FromDate = project.StartDate, ToDate = start });
+
+            if (targetFinish != project.TargetFinish)
+                activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.TargetFinishMoved) { FromDate = project.TargetFinish, ToDate = targetFinish });
+
+            project.Plan(start, targetFinish);
+            await pastTargetFinishes.TellIfChangedPastAsync(project, cancellationToken);
+        }, cancellationToken);
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -324,7 +347,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Project> readable = await projects.AsNoTracking().Include(project => project.Team).Where(scope.Projects).OrderBy(project => project.Name).ThenBy(project => project.Id).ToListAsync(cancellationToken);
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(scope, cancellationToken);
-        return readable.Select(project => ProjectSummary.From(project, pinned.Contains(project.Id))).ToList();
+        DateOnly today = await TodayAsync(cancellationToken);
+        return readable.Select(project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today))).ToList();
     }
 
     private async Task<bool> IsLatestUpdateCompleteAsync(long projectId, CancellationToken cancellationToken) =>
@@ -334,7 +358,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
     private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken) =>
         ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query,
-            query.Filter ?? project.DefaultFilter, query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, []));
+            query.Filter ?? project.DefaultFilter, query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, [], await TodayAsync(cancellationToken)));
+
+    private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
 
     private Task<bool> IsPinnedAsync(long projectId, CancellationToken cancellationToken) =>
         db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == projectId, cancellationToken);

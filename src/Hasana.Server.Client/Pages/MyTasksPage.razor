@@ -155,14 +155,6 @@
 
     private IReadOnlyList<MyTaskSectionView> Sections => _mine?.Sections ?? [];
 
-    public override async ValueTask DisposeAsync()
-    {
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
-
-        await base.DisposeAsync();
-    }
-
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
@@ -176,7 +168,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _dragging ??= new ListDragging(Dragging, DropAsync);
+        _dragging ??= DisposeWithComponent(new ListDragging(Dragging, DropAsync));
         await _dragging.FollowAsync(_root, _mine is null || IsFiltered ? string.Empty : $"{View}:{string.Join(',', Sections.Select(section => section.Id))}");
     }
 

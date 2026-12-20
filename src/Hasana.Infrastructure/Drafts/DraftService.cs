@@ -34,7 +34,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         if (draft is null || ContentOf(draft).IsNothingOn(task))
             return new FoundDraft(null);
 
-        return new FoundDraft(DraftView.From(draft, task) with { Text = await richText.NameForEditingAsync(draft.Text, cancellationToken) });
+        return new FoundDraft(DraftView.From(draft, new DraftReadout(task, await richText.NameForEditingAsync(draft.Text, cancellationToken))));
     }
 
     public async Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken)

@@ -32,9 +32,10 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);
 
     [McpServerTool(Name = "update_project", Title = "Update a project")]
-    [Description("Changes a project's Overview text (its description) as Markdown, with the people it newly mentions told, and its Project owner; what is left out stays. " +
+    [Description("Changes a project's Overview text (its description) as Markdown, with the people it newly mentions told, its Project owner and a Delivery project's dates; what is left out stays. " +
                  "A description needs previousDescription, the description get_project gave: a change by someone else since is refused. " +
-                 "ownerId names a person who works on the owning team's projects, who is told, or 0 for no owner.")]
+                 "ownerId names a person who works on the owning team's projects, who is told, or 0 for no owner. " +
+                 "A Delivery project's start and targetFinish each take a date, or no date to clear it; the first Target finish stays as it was, a start after the Target finish is refused as ProjectStartAfterTargetFinish, and a Backlog's as ProjectDatesNeedDeliveryProject.")]
     public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) => writer.UpdateProjectAsync(update, cancellationToken);
 
     [McpServerTool(Name = "post_status_update", Title = "Post a status update", UseStructuredContent = true)]

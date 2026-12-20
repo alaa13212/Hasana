@@ -2502,6 +2502,12 @@
   <data name="PushedCount" xml:space="preserve">
     <value>تأجيل {0}</value>
   </data>
+  <data name="ShiftPushCount" xml:space="preserve">
+    <value>مرات الإزاحة</value>
+  </data>
+  <data name="ShiftPushedCount" xml:space="preserve">
+    <value>إزاحة {0}</value>
+  </data>
   <data name="ClearDate" xml:space="preserve">
     <value>مسح التاريخ</value>
   </data>
@@ -2878,7 +2884,7 @@
     <value>ابحث</value>
   </data>
   <data name="SearchHint" xml:space="preserve">
-    <value>ابحث عن المهام والمشاريع والفرق والأشخاص.</value>
+    <value>ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة.</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>لا شيء يطابق «{0}».</value>
@@ -2894,6 +2900,9 @@
   </data>
   <data name="SearchKindPerson" xml:space="preserve">
     <value>الأشخاص</value>
+  </data>
+  <data name="SearchKindRecordedDecision" xml:space="preserve">
+    <value>القرارات المسجَّلة</value>
   </data>
   <data name="SeeAll" xml:space="preserve">
     <value>عرض الكل</value>
@@ -3911,6 +3920,9 @@
   </data>
   <data name="FilterFieldPushCount" xml:space="preserve">
     <value>مرات التأجيل</value>
+  </data>
+  <data name="FilterFieldShiftPushCount" xml:space="preserve">
+    <value>مرات الإزاحة</value>
   </data>
   <data name="FilterFieldCustomField" xml:space="preserve">
     <value>حقل مخصص</value>
@@ -5421,6 +5433,51 @@
   <data name="WorkloadUncappedCell" xml:space="preserve">
     <value>{0}: {1}. عمل هذا العرض: {2}. عمل آخر: {3}. مهام خاصة: {4}.</value>
   </data>
+  <data name="RefusalOtherWorkNotMoved" xml:space="preserve">
+    <value>لا يُنقل العمل الآخر ولا المهام الخاصة إلا من المهمة نفسها.</value>
+  </data>
+  <data name="RefusalWorkloadMoveTooFar" xml:space="preserve">
+    <value>لا يمكن نقل المهمة إلى هذا البعد من صفحة عبء العمل.</value>
+  </data>
+  <data name="WorkloadOpenWeek" xml:space="preserve">
+    <value>فتح أسبوع {1} لدى {0}</value>
+  </data>
+  <data name="WorkloadWeekPane" xml:space="preserve">
+    <value>مهام الأسبوع</value>
+  </data>
+  <data name="WorkloadWeekOf" xml:space="preserve">
+    <value>أسبوع {0}</value>
+  </data>
+  <data name="WorkloadWeekNoTasks" xml:space="preserve">
+    <value>لا مهام في هذا الأسبوع.</value>
+  </data>
+  <data name="WorkloadOtherWorkNote" xml:space="preserve">
+    <value>يُنقل العمل الآخر من مهمته فقط.</value>
+  </data>
+  <data name="WorkloadOpenTask" xml:space="preserve">
+    <value>فتح المهمة</value>
+  </data>
+  <data name="WeekEarlier" xml:space="preserve">
+    <value>تقديم أسبوع</value>
+  </data>
+  <data name="WeekLater" xml:space="preserve">
+    <value>تأخير أسبوع</value>
+  </data>
+  <data name="Reassign" xml:space="preserve">
+    <value>إعادة الإسناد</value>
+  </data>
+  <data name="WorkloadHandOffByDragging" xml:space="preserve">
+    <value>لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق {0}.</value>
+  </data>
+  <data name="UndoKeepsAssignee" xml:space="preserve">
+    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة مع {0}.</value>
+  </data>
+  <data name="UndoKeepsIntake" xml:space="preserve">
+    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة في طلبات فريق {0}، و{1} مُسنَدًا إليه مقترحًا.</value>
+  </data>
+  <data name="WorkloadSentToIntake" xml:space="preserve">
+    <value>تنتظر {0} الآن في طلبات فريق {1}، و{2} المُسنَد إليه المقترح.</value>
+  </data>
   <data name="RecordADecision" xml:space="preserve">
     <value>تسجيل قرار</value>
   </data>
@@ -5563,7 +5620,7 @@
     <value>لا يمكن أن يكون تاريخ القرار بعد اليوم.</value>
   </data>
   <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
-    <value>يذكر القرار المسجَّل 50 شخصًا على الأكثر ويرتبط بـ100 مهمة على الأكثر.</value>
+    <value>يذكر القرار المسجَّل 50 شخصًا على الأكثر، ويرتبط بـ100 مهمة على الأكثر، ويحلّ محلّ 50 قرارًا على الأكثر.</value>
   </data>
   <data name="RefusalUnknownRecordedDecision" xml:space="preserve">
     <value>لم يعد هذا القرار المسجَّل موجودًا.</value>
@@ -5630,5 +5687,98 @@
   </data>
   <data name="DependentsInConflict" xml:space="preserve">
     <value>مهام تابعة صارت متعارضة</value>
+  </data>
+  <data name="TargetFinish" xml:space="preserve">
+    <value>موعد الانتهاء المستهدف</value>
+  </data>
+  <data name="NoTargetFinish" xml:space="preserve">
+    <value>لا يوجد موعد انتهاء مستهدف</value>
+  </data>
+  <data name="FirstTargetFinish" xml:space="preserve">
+    <value>أول موعد انتهاء مستهدف</value>
+  </data>
+  <data name="ProjectActivityStartDateSet" xml:space="preserve">
+    <value>حدّد تاريخ البدء بـ {0}</value>
+  </data>
+  <data name="ProjectActivityStartDateMoved" xml:space="preserve">
+    <value>نقل تاريخ البدء من {0} إلى {1}</value>
+  </data>
+  <data name="ProjectActivityStartDateCleared" xml:space="preserve">
+    <value>أزال تاريخ البدء، وكان {0}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishSet" xml:space="preserve">
+    <value>حدّد موعد الانتهاء المستهدف بـ {0}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishMoved" xml:space="preserve">
+    <value>نقل موعد الانتهاء المستهدف من {0} إلى {1}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishCleared" xml:space="preserve">
+    <value>أزال موعد الانتهاء المستهدف، وكان {0}</value>
+  </data>
+  <data name="RefusalProjectStartAfterTargetFinish" xml:space="preserve">
+    <value>لا يمكن أن يكون تاريخ البدء بعد موعد الانتهاء المستهدف.</value>
+  </data>
+  <data name="RefusalProjectDatesNeedDeliveryProject" xml:space="preserve">
+    <value>تاريخ البدء وموعد الانتهاء المستهدف لمشاريع التسليم فقط.</value>
+  </data>
+  <data name="ProjectLate" xml:space="preserve">
+    <value>متأخر</value>
+  </data>
+  <data name="RecordedDecisionSupersededBy" xml:space="preserve">
+    <value>حلّ محلّه</value>
+  </data>
+  <data name="DecisionTagSuperseded" xml:space="preserve">
+    <value>مُستبدَل</value>
+  </data>
+  <data name="RecordedDecisionsSuperseded" xml:space="preserve">
+    <value>المُستبدَلة ({0})</value>
+  </data>
+  <data name="DecisionsShowMoreSuperseded" xml:space="preserve">
+    <value>عرض مزيد من المُستبدَلة</value>
+  </data>
+  <data name="RecordedDecisionSupersedes" xml:space="preserve">
+    <value>يحلّ محلّ</value>
+  </data>
+  <data name="RecordedDecisionSupersede" xml:space="preserve">
+    <value>استبدال قرار سابق</value>
+  </data>
+  <data name="FindDecision" xml:space="preserve">
+    <value>ابحث عن قرار في هذا المشروع</value>
+  </data>
+  <data name="SupersedePickerNoMatch" xml:space="preserve">
+    <value>لا يطابق «{0}» أيّ قرار نافذ.</value>
+  </data>
+  <data name="RecordedDecisionUnsupersede" xml:space="preserve">
+    <value>إيقاف استبدال «{0}»</value>
+  </data>
+  <data name="RecordedDecisionPrivateSuperseded" xml:space="preserve">
+    <value>ويحلّ كذلك محلّ {0} من القرارات على مهام لا يمكنك رؤيتها</value>
+  </data>
+  <data name="PrivateTaskDecision" xml:space="preserve">
+    <value>قرار على مهمة خاصة</value>
+  </data>
+  <data name="RecordedDecisionSupersededInEdit" xml:space="preserve">
+    <value>صار يحلّ محلّ:</value>
+  </data>
+  <data name="RecordedDecisionUnsupersededInEdit" xml:space="preserve">
+    <value>لم يعد يحلّ محلّ:</value>
+  </data>
+  <data name="RecordedDecisionUnsupersededOnReinstating" xml:space="preserve">
+    <value>لم يعد يحلّ محلّ ما صار قرار آخر يحلّ محلّه:</value>
+  </data>
+  <data name="ProjectActivityDecisionSuperseded" xml:space="preserve">
+    <value>استبدل «{0}» بالقرار «{1}»</value>
+  </data>
+  <data name="ProjectActivityTaskDecisionSuperseded" xml:space="preserve">
+    <value>استبدل قرار مهمة بالقرار «{0}»</value>
+  </data>
+  <data name="RefusalUnknownSupersededDecision" xml:space="preserve">
+    <value>هذا ليس من قرارات هذا المشروع التي يمكنك رؤيتها.</value>
+  </data>
+  <data name="RefusalSupersededDecisionNotStanding" xml:space="preserve">
+    <value>سُحب هذا القرار أو استُبدل من قبل. استبدل القرار الأحدث بدلًا منه.</value>
+  </data>
+  <data name="RefusalSupersedingLoop" xml:space="preserve">
+    <value>لا يمكن لقرار أن يحلّ محلّ قرار يحلّ محلّه.</value>
   </data>
 </root>

@@ -1,7 +1,8 @@
 #!/bin/sh
-# Checks the checked-out commit before a push: whitespace, build and tests for the projects its changes can break
-# (scripts/affected-projects.sh) since the branch it is based on. Ticket pull requests run no CI, so this is their only
-# check; CI checks pull requests into development.
+# Checks the checked-out commit before a push: duplicated blocks across the solution (scripts/check-duplicates.sh),
+# then whitespace, build and tests for the projects its changes can break (scripts/affected-projects.sh) since the
+# branch it is based on. Ticket pull requests run no CI, so this is their only check; CI checks pull requests into
+# development.
 # Run: sh scripts/check.sh [base, such as origin/development]
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -25,6 +26,7 @@ fi
 git fetch -q origin
 base=${1:-$(closest_base)}
 echo "check: $(git rev-parse --short HEAD) against $base"
+sh scripts/check-duplicates.sh
 projects=$(sh scripts/affected-projects.sh "$base")
 if [ -z "$projects" ]; then
   echo "check: no project affected"

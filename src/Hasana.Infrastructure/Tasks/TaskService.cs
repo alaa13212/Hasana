@@ -107,7 +107,7 @@ internal sealed class TaskService(
             decisions,
             await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
             await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken),
-            task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount,
+            task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             task.MayChangeRequestedDate(callerId, canChange),
             task.MayChangeDueDate(callerId, teamRights),
             pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
@@ -324,7 +324,7 @@ internal sealed class TaskService(
             .Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null)
             .ToListAsync(cancellationToken);
         long me = session.RequirePersonId();
-        return attachments.ToViews(attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
+        return AttachmentView.ListOf(attachments, attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
     }
 
     private void StopRepeat(TaskItem task)

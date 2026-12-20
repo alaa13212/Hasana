@@ -1,6 +1,9 @@
 using Hasana.Application.Activity;
+using Hasana.Application.Filtering;
+using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
@@ -90,7 +93,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((new DateMove(WEDNESDAY, NEXT_SUNDAY), new DateMove(TUESDAY, THURSDAY)), (shifted.Due, shifted.Start));
         Assert.Empty(moved.Kept);
         TaskDetail detail = await _omar.Tasks.GetTaskAsync(ink, Ct);
-        Assert.Equal((THURSDAY, NEXT_SUNDAY, WEDNESDAY, 1), (detail.StartDate!.Value, detail.DueDate!.Value, detail.OriginalDueDate!.Value, detail.PushCount));
+        Assert.Equal((THURSDAY, NEXT_SUNDAY, WEDNESDAY, 0, 1), (detail.StartDate!.Value, detail.DueDate!.Value, detail.OriginalDueDate!.Value, detail.PushCount, detail.ShiftPushCount));
         Assert.Equal(NEXT_WEDNESDAY, (await _omar.Tasks.GetTaskAsync(colour, Ct)).DueDate);
         ActivityView push = Assert.Single(await ActivityAsync(_omar, ink), entry => entry.Kind == ActivityKind.DueDateShifted);
         Assert.Equal(("Sketch the hero", "Omar Salem", (long?)_sketch), (push.Reason, push.Actor.Name, push.ReasonTaskId));
@@ -277,7 +280,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         await _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct);
 
         TaskDetail inked = await _omar.Tasks.GetTaskAsync(ink, Ct);
-        Assert.Equal((NEXT_SUNDAY, NEXT_MONDAY, NEXT_MONDAY, 0), (inked.StartDate!.Value, inked.DueDate!.Value, inked.OriginalDueDate!.Value, inked.PushCount));
+        Assert.Equal((NEXT_SUNDAY, NEXT_MONDAY, NEXT_MONDAY, 0, 0), (inked.StartDate!.Value, inked.DueDate!.Value, inked.OriginalDueDate!.Value, inked.PushCount, inked.ShiftPushCount));
         Assert.Equal((NEXT_TUESDAY, 0), ((await _omar.Tasks.GetTaskAsync(colour, Ct)).DueDate!.Value, (await _omar.Tasks.GetTaskAsync(colour, Ct)).PushCount));
         Assert.Equal(MONDAY, (await _omar.Tasks.GetTaskAsync(_sketch, Ct)).DueDate);
         Assert.Equal(entries, (await ActivityAsync(_omar, colour)).Count);
@@ -395,7 +398,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([ink, colour, letter], moved.Shifted.Select(task => task.TaskId).Order());
         ShiftedTask lettered = Assert.Single(moved.Shifted, task => task.TaskId == letter);
         Assert.Equal((new DateMove(THURSDAY, NEXT_MONDAY), new DateMove(THURSDAY, NEXT_MONDAY)), (lettered.Due, lettered.Start));
-        Assert.Equal(1, (await _omar.Tasks.GetTaskAsync(letter, Ct)).PushCount);
+        Assert.Equal(1, (await _omar.Tasks.GetTaskAsync(letter, Ct)).ShiftPushCount);
     }
 
     [Fact]
@@ -478,7 +481,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _sketch, PersonId = _lina.Id, DueDate = WEDNESDAY }, Ct);
 
         TaskDetail detail = await _omar.Tasks.GetTaskAsync(ink, Ct);
-        Assert.Equal((THURSDAY, NEXT_SUNDAY, 1), (detail.StartDate!.Value, detail.DueDate!.Value, detail.PushCount));
+        Assert.Equal((THURSDAY, NEXT_SUNDAY, 1), (detail.StartDate!.Value, detail.DueDate!.Value, detail.ShiftPushCount));
         Assert.Equal("Lina Haddad", Assert.Single(await ActivityAsync(_omar, ink), entry => entry.Kind == ActivityKind.DueDateShifted).Actor.Name);
     }
 
@@ -550,6 +553,172 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(NEXT_TUESDAY, (await _omar.Tasks.GetTaskAsync(ink, Ct)).DueDate);
     }
 
+    [Fact]
+    public async Task Shift_pushes_count_and_filter_apart_from_pushes_people_made()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        await BlocksAsync((_sketch, ink));
+
+        await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+
+        TaskDetail sketched = await _omar.Tasks.GetTaskAsync(_sketch, Ct);
+        TaskDetail inked = await _omar.Tasks.GetTaskAsync(ink, Ct);
+        Assert.Equal((1, 0, 0, 1), (sketched.PushCount, sketched.ShiftPushCount, inked.PushCount, inked.ShiftPushCount));
+        Assert.Equal([_sketch], await FindAsync(_omar, new FilterCondition { Field = FilterField.PushCount, Operator = FilterOperator.AtLeast, Values = ["1"] }));
+        Assert.Equal([ink], await FindAsync(_omar, new FilterCondition { Field = FilterField.ShiftPushCount, Operator = FilterOperator.AtLeast, Values = ["1"] }));
+        Assert.Equal([_sketch], await FindAsync(_omar, new FilterCondition { Field = FilterField.ShiftPushCount, Operator = FilterOperator.Is, Values = ["0"] }));
+    }
+
+    [Fact]
+    public async Task A_move_under_None_tells_the_dependents_assignee_in_Activity_once_per_change_and_nobody_else()
+    {
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), WEDNESDAY);
+        await BlocksAsync((_sketch, idea), _mona);
+
+        DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+
+        Assert.Equal((idea, ShiftKeptReason.ShiftModeNone), (Assert.Single(moved.Kept).TaskId, moved.Kept[0].Reason));
+        InboxItemView told = Assert.Single(await _workspace.Server.Api<IInboxService>(_huda.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.LeftInConflict);
+        Assert.Equal((idea, "Omar Salem"), (told.TaskId!.Value, told.Actor.Name));
+
+        await MoveDueAsync(new DueMove(_omar, _sketch, NEXT_MONDAY));
+        await MoveDueAsync(new DueMove(_omar, _sketch, TUESDAY));
+
+        Assert.Equal(2, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        foreach (TestWorkspace.Member other in new[] { _mona, _lina, _omar })
+            Assert.Equal(0, await _workspace.ToldAsync(other, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task A_kept_dependent_tells_its_assignee_unless_it_is_closed_waits_in_an_Intake_or_is_the_movers_own()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Ideas", _art);
+        long closed = await ArtTaskAsync((_project, "Ink the hero"), WEDNESDAY);
+        long paused = await ArtTaskAsync((_project, "Colour the hero"), WEDNESDAY);
+        long others = await ArtTaskAsync((_project, "Letter the title"), WEDNESDAY);
+        long waiting = await ArtTaskAsync((_project, "Frame the page"), WEDNESDAY);
+        long own = await EngineeringTaskAsync((backlog, "Try a darker palette"), (null, WEDNESDAY));
+        foreach (long dependent in new[] { closed, paused, others, waiting, own })
+            await BlocksAsync((_sketch, dependent), _mona);
+        await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = closed, Status = WorkStatus.Done }, Ct);
+        await PauseAsync(paused);
+        await _mona.AssignTeamAsync(waiting, _engineering);
+
+        DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+
+        Assert.Equal(5, moved.Kept.Count);
+        Assert.Equal(new[] { paused, others }.Order(), (await _workspace.Server.Api<IInboxService>(_huda.Browser).GetItemsAsync(InboxQueue.Activity, Ct))
+            .Where(item => item.Kind == NoticeKind.LeftInConflict).Select(item => item.TaskId!.Value).Order());
+        foreach (TestWorkspace.Member other in new[] { _mona, _lina, _omar })
+            Assert.Equal(0, await _workspace.ToldAsync(other, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task A_held_move_tells_of_its_conflicts_once_its_message_closes_or_ends_and_an_undone_one_never()
+    {
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), WEDNESDAY);
+        await BlocksAsync((_sketch, idea), _mona);
+
+        DateChangeResult undone = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY, IsHeld: true));
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        await _omar.Dates.UndoDateChangeAsync(undone.UndoToken!.Value, Ct);
+        await _workspace.ExpireDateChangesAsync();
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        DateChangeResult closed = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY, IsHeld: true));
+        await _omar.Dates.CloseDateChangeAsync(closed.UndoToken!.Value, Ct);
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        await _workspace.ExpireDateChangesAsync();
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        await MoveDueAsync(new DueMove(_omar, _sketch, NEXT_MONDAY, IsHeld: true));
+        await _workspace.ExpireDateChangesAsync();
+        Assert.Equal(2, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task A_held_conflict_notice_goes_out_only_while_its_task_is_still_in_conflict()
+    {
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), WEDNESDAY);
+        await BlocksAsync((_sketch, idea), _mona);
+
+        DateChangeResult closed = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY, IsHeld: true));
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(idea, NEXT_MONDAY), Ct);
+        await _omar.Dates.CloseDateChangeAsync(closed.UndoToken!.Value, Ct);
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        await MoveDueAsync(new DueMove(_omar, _sketch, NEXT_MONDAY, IsHeld: true));
+        await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = idea, Status = WorkStatus.Done }, Ct);
+        await _workspace.ExpireDateChangesAsync();
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task A_held_move_with_shifts_tells_of_its_conflicts_once_for_the_whole_move()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), WEDNESDAY);
+        await BlocksAsync((_sketch, ink));
+        await BlocksAsync((_sketch, idea), _mona);
+
+        DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY, IsHeld: true));
+        Assert.Equal((ink, idea), (Assert.Single(moved.Shifted).TaskId, Assert.Single(moved.Kept).TaskId!.Value));
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        await _workspace.ExpireDateChangesAsync();
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task A_task_someone_else_moves_earlier_than_its_blocking_task_allows_tells_its_assignee_and_never_the_mover()
+    {
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        await BlocksAsync((_sketch, ink), _mona);
+
+        await MoveDueAsync(new DueMove(_huda, ink, MONDAY));
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        await MoveDueAsync(new DueMove(_huda, ink, THURSDAY));
+        DateChangeResult held = await MoveDueAsync(new DueMove(_mona, ink, MONDAY, IsHeld: true));
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        await _mona.Dates.CloseDateChangeAsync(held.UndoToken!.Value, Ct);
+
+        InboxItemView told = Assert.Single(await _workspace.Server.Api<IInboxService>(_huda.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.LeftInConflict);
+        Assert.Equal((ink, "Mona Al-Saud"), (told.TaskId!.Value, told.Actor.Name));
+        await MoveDueAsync(new DueMove(_mona, ink, TUESDAY));
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        foreach (TestWorkspace.Member other in new[] { _mona, _lina, _omar })
+            Assert.Equal(0, await _workspace.ToldAsync(other, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task A_dependency_tells_of_the_conflicts_its_shifts_leave_and_its_own_blocked_task_once_saying_whether_it_is_in_conflict()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Ideas", _art);
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        long idea = await ArtTaskAsync((backlog, "Try a darker palette"), THURSDAY);
+        long poster = await ArtTaskAsync((backlog, "Print the poster"), MONDAY);
+        long frame = await ArtTaskAsync((backlog, "Frame the page"), NEXT_MONDAY);
+        await BlocksAsync((ink, idea), _mona);
+        await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+
+        DateChangeResult linked = await _workspace.Server.Api<IDependencyService>(_omar.Browser).SetDependencyAsync(
+            new DependencyForm { TaskId = ink, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy, IsNoticeHeld = true }, Ct);
+        Assert.Equal((ink, idea), (Assert.Single(linked.Shifted).TaskId, Assert.Single(linked.Kept).TaskId!.Value));
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        await _omar.Dates.CloseDateChangeAsync(linked.UndoToken!.Value, Ct);
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        DateChangeResult blocked = await BlocksAsync((_sketch, poster));
+        await BlocksAsync((_sketch, frame));
+
+        Assert.Equal(poster, Assert.Single(blocked.Kept).TaskId);
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        IReadOnlyList<InboxItemView> told = await _workspace.Server.Api<IInboxService>(_huda.Browser).GetItemsAsync(InboxQueue.Activity, Ct);
+        Assert.Equal([NoticeKind.BlockingTaskAddedInConflict], told.Where(item => item.TaskId == poster).Select(item => item.Kind));
+        Assert.Equal([NoticeKind.BlockingTaskAdded], told.Where(item => item.TaskId == frame).Select(item => item.Kind));
+    }
+
     private static Task<DateChangeResult> MoveDueAsync(DueMove move) =>
         move.Mover.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = move.TaskId, Due = new DateUpdate(move.Due), IsNoticeHeld = move.IsHeld }, Ct);
 
@@ -584,6 +753,9 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         db.DueDatePauses.Add(new DueDatePause { TaskId = taskId, PausedAt = _workspace.Server.Clock.GetUtcNow() });
         await db.SaveChangesAsync(Ct);
     }
+
+    private async Task<long[]> FindAsync(TestWorkspace.Member member, FilterCondition condition) =>
+        (await _workspace.Server.Api<ISearchService>(member.Browser).SearchAsync(new SearchForm { Where = new FilterGroup { Conditions = [condition] } }, Ct)).Tasks.Items.Select(task => task.Id).Order().ToArray();
 
     private Task<IReadOnlyList<ActivityView>> ActivityAsync(TestWorkspace.Member reader, long taskId) =>
         _workspace.Server.Api<ITaskActivityService>(reader.Browser).GetActivityAsync(taskId, Ct);

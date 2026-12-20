@@ -1,0 +1,49 @@
+@using Hasana.Application.Decisions
+@typeparam TItem
+
+@if (Page.Items.Count > 0)
+{
+    <FoldedSection Id="@($"decisions-{Id}")" Heading="@Heading">
+        <ItemList TItem="TItem" Id="@($"{Id}-decisions")" Items="Page.Items" Label="@Heading" IsPlain="true" EmptyText="@string.Empty" ItemKey="ItemKey">
+            <ItemTemplate Context="item">
+                <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                    @ItemTemplate(item)
+                </div>
+            </ItemTemplate>
+        </ItemList>
+        @if (Page.HasMore)
+        {
+            <ActionButton Id="@($"decisions-{Id}-more")" Class="btn-ghost btn-sm self-start" Text="@MoreText" OnClick="OnMore"/>
+        }
+    </FoldedSection>
+}
+
+@code {
+    /// <summary>What the fold's element ids are made from, such as <c>withdrawn</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The decisions the fold shows and how many there are in all.</summary>
+    [Parameter, EditorRequired]
+    public FoldedPage<TItem> Page { get; set; } = null!;
+
+    /// <summary>The words that name the fold, which unfold it.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The words of the button that shows more.</summary>
+    [Parameter, EditorRequired]
+    public string MoreText { get; set; } = string.Empty;
+
+    /// <summary>What tells each decision apart.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, object> ItemKey { get; set; } = null!;
+
+    /// <summary>Shows one decision.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ItemTemplate { get; set; } = null!;
+
+    /// <summary>Shows one more page.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnMore { get; set; }
+}

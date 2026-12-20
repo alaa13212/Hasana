@@ -26,6 +26,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
     private readonly ConcurrentDictionary<string, Grant> _grants = new();
     private readonly ConcurrentDictionary<string, string> _refreshTokens = new();
+    private int _refreshCount;
 
     /// <summary>Whether the provider offers the refresh token grant in its configuration.</summary>
     public bool HasRefreshTokens { get; set; } = true;
@@ -37,7 +38,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     public bool ShouldSendEmailVerifiedAsText { get; set; }
 
     /// <summary>How many times Hasana has traded a refresh token for a fresh one.</summary>
-    public int RefreshCount { get; private set; }
+    public int RefreshCount => _refreshCount;
 
     /// <summary>Ends every grant the account with <paramref name="subject" /> gave Hasana, as removing its access at the provider does.</summary>
     public void Revoke(string subject)
@@ -54,7 +55,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         HasRefreshTokens = true;
         IsDown = false;
         ShouldSendEmailVerifiedAsText = false;
-        RefreshCount = 0;
+        _refreshCount = 0;
     }
 
     /// <summary>
@@ -152,7 +153,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         if (!IsHasana(request.Headers.Authorization) || !_refreshTokens.TryRemove(refreshToken, out string? subject))
             return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { error = "invalid_grant" }) };
 
-        RefreshCount++;
+        Interlocked.Increment(ref _refreshCount);
         return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, refresh_token = IssueRefreshToken(subject) });
     }
 

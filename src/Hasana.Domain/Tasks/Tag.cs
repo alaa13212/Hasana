@@ -15,13 +15,10 @@ public sealed class Tag : IWorkRecord, IImported
 
     public TagColour Colour { get; set; }
 
-    /// <inheritdoc />
     public long? ImportLoadId { get; set; }
 
-    /// <inheritdoc />
     [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
 
-    /// <inheritdoc />
     public ImportLoad? ImportLoad { get; set; }
 
     /// <summary>The projects that list the tag.</summary>

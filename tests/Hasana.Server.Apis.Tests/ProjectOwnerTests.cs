@@ -13,15 +13,15 @@ public sealed class ProjectOwnerTests(PostgresContainer postgres) : IAsyncLifeti
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private long _studio;
+    private long _art;
+    private long _project;
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _lina = null!;
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _sami = null!;
     private TestWorkspace.Member _guest = null!;
     private TestWorkspace.Member _omar = null!;
-    private long _studio;
-    private long _art;
-    private long _project;
 
     public async ValueTask InitializeAsync()
     {

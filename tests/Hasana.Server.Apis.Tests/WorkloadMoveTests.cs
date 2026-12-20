@@ -1,0 +1,149 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
+using Hasana.Application.Workload;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTestsBase(postgres)
+{
+    [Fact]
+    public async Task Dragging_a_bar_to_another_day_moves_both_dates_at_once_and_Undo_puts_them_back()
+    {
+        long task = await TaskOfAsync(Cast.Mona, new Work("Sketches", Cast.Week.AddDays(3), Cast.Week.AddDays(1)));
+
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 2 }, Ct);
+        TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+        await Cast.Lead.Dates.UndoDateChangeAsync(moved.Dates.UndoToken!.Value, Ct);
+        TaskDetail undone = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+
+        Assert.Equal((Cast.Week.AddDays(3), Cast.Week.AddDays(5), Cast.Mona.Id, false), (after.StartDate, after.DueDate, after.Assignee!.Id, moved.IsSuggested));
+        Assert.Equal((Cast.Week.AddDays(3), Cast.Week.AddDays(5)), (moved.Dates.Start.To, moved.Dates.Due.To));
+        Assert.Equal((Cast.Week.AddDays(1), Cast.Week.AddDays(3)), (undone.StartDate, undone.DueDate));
+    }
+
+    [Fact]
+    public async Task Dropping_on_another_members_row_on_another_day_reassigns_and_moves_the_dates_as_one_change_and_Undo_puts_back_only_the_dates()
+    {
+        long task = await TaskOfAsync(Cast.Mona, new Work("Rig", Cast.Week.AddDays(2)));
+
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) }, Ct);
+        TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+        await Cast.Lead.Dates.UndoDateChangeAsync(moved.Dates.UndoToken!.Value, Ct);
+        TaskDetail undone = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+
+        Assert.Equal((Cast.Sara.Id, "Characters", Cast.Week.AddDays(9), false), (after.Assignee!.Id, after.AssigneeTeam!.Name, after.DueDate, moved.IsSuggested));
+        Assert.Equal((Cast.Sara.Id, "Characters", Cast.Week.AddDays(2)), (undone.Assignee!.Id, undone.AssigneeTeam!.Name, undone.DueDate));
+    }
+
+    [Fact]
+    public async Task Dropping_on_another_person_on_the_same_day_only_reassigns()
+    {
+        long task = await TaskOfAsync(Cast.Mona, new Work("Rig", Cast.Week.AddDays(2)));
+
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct);
+        TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+
+        Assert.Equal((Cast.Lead.Id, Cast.Week.AddDays(2)), (after.Assignee!.Id, after.DueDate));
+        Assert.Null(moved.Dates.UndoToken);
+    }
+
+    [Fact]
+    public async Task A_drop_whose_date_move_is_refused_leaves_the_assignee_as_it_was()
+    {
+        long task = await TaskOfAsync(Cast.Lead, new Work("Lead's own", Cast.Week.AddDays(2)));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed,
+            () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 1, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct));
+        TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+
+        Assert.Equal((Cast.Lead.Id, Cast.Week.AddDays(2)), (after.Assignee!.Id, after.DueDate));
+    }
+
+    [Fact]
+    public async Task A_drop_whose_reassignment_is_refused_leaves_the_dates_as_they_were()
+    {
+        await Cast.Lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsLeadOnly = true, TriageTargetWorkingDays = 4 }, Ct);
+        long task = await TaskOfAsync(Cast.Mona, new Work("Mona's own", Cast.Week.AddDays(2)));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed,
+            () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 1, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct));
+        TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+
+        Assert.Equal((Cast.Mona.Id, Cast.Week.AddDays(2)), (after.Assignee!.Id, after.DueDate));
+    }
+
+    [Fact]
+    public async Task Dropping_on_a_member_of_a_team_the_dropper_may_not_assign_sends_the_task_to_its_Intake_with_them_suggested()
+    {
+        long task = await TaskOfAsync(Cast.Mona, new Work("Mona's own", Cast.Week.AddDays(2)));
+
+        WorkloadMoveResult moved = await Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) }, Ct);
+        TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+
+        Assert.True(moved.IsSuggested);
+        Assert.Equal((null, "Characters", Cast.Sara.Id), (after.Assignee?.Id, after.AssigneeTeam!.Name, after.SuggestedAssignee!.Id));
+    }
+
+    [Fact]
+    public async Task Other_work_and_private_tasks_never_move_from_the_Workload()
+    {
+        long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Mona.Id, Role = TeamRole.Member }, Ct);
+        long other = await TaskOfAsync(Cast.Mona, new Work("Theirs", Cast.Week.AddDays(2), Project: campaign, By: Cast.Dina));
+        long hidden = await TaskOfAsync(Cast.Mona, new Work("Hidden", Cast.Week.AddDays(2), Project: secret, By: Cast.Dina));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.OtherWorkNotMoved, () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = other, Days = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.OtherWorkNotMoved, () => Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = other }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = hidden, Days = 1 }, Ct));
+        Assert.Equal(Cast.Week.AddDays(2), (await Cast.Dina.Tasks.GetTaskAsync(other, Ct)).DueDate);
+    }
+
+    [Fact]
+    public async Task Outsiders_and_moves_past_the_limit_are_refused()
+    {
+        long task = await TaskOfAsync(Cast.Mona, new Work("Sketches", Cast.Week.AddDays(2)));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.WorkloadNotAllowed, () => Moves(Cast.Dina).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.WorkloadMoveTooFar,
+            () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = -WorkloadMoveForm.MAX_DAYS - 1 }, Ct));
+    }
+
+    [Fact]
+    public async Task The_choices_say_who_takes_the_task_at_once_who_through_their_Intake_and_why_the_dates_may_not_move()
+    {
+        long leads = await TaskOfAsync(Cast.Lead, new Work("Lead's own", Cast.Week.AddDays(2)));
+
+        WorkloadMoveChoices byLead = await Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = leads }, Ct);
+        WorkloadMoveChoices byMona = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = leads }, Ct);
+        await Cast.Lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsLeadOnly = true, TriageTargetWorkingDays = 4 }, Ct);
+        WorkloadMoveChoices leadOnly = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = leads }, Ct);
+
+        Assert.Null(byLead.DatesRefusal);
+        Assert.All(byLead.Seats, choice => Assert.Equal((false, null, true), (choice.IsSuggested, choice.Refusal, choice.IsPickable)));
+        Assert.Equal(3, byLead.Seats.Count);
+        Assert.Equal(Refusal.DueDateNotAllowed, byMona.DatesRefusal);
+        Assert.Equal(new WorkloadReassignChoice(new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id), true), byMona.Seats.Single(choice => choice.Seat.PersonId == Cast.Sara.Id));
+        Assert.Equal(new WorkloadReassignChoice(new WorkloadSeat(Cast.ArtId, Cast.Mona.Id), false), byMona.Seats.Single(choice => choice.Seat.PersonId == Cast.Mona.Id));
+        Assert.Equal(new[] { Cast.Lead.Id, Cast.Mona.Id }.Order(), byMona.Seats.Where(choice => choice.IsPickable).Select(choice => choice.Seat.PersonId).Order());
+        Assert.Empty(leadOnly.Seats);
+    }
+
+    [Fact]
+    public async Task The_choices_say_what_the_assignment_does_for_a_task_waiting_in_an_Intake_its_mover_may_not_triage()
+    {
+        long task = await Cast.Lead.QuickAddAsync(Cast.SpringId, "Waiting");
+        await Cast.Lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = Cast.ArtId }, Ct);
+
+        WorkloadMoveChoices choices = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = task }, Ct);
+
+        WorkloadReassignChoice toLead = choices.Seats.Single(choice => choice.Seat == new WorkloadSeat(Cast.ArtId, Cast.Lead.Id));
+        Assert.Equal((Refusal.TriageNotAllowed, false), (toLead.Refusal, toLead.IsPickable));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct));
+    }
+
+    private IWorkloadMoveService Moves(TestWorkspace.Member member) => Cast.Workspace.Server.Api<IWorkloadMoveService>(member.Browser);
+}

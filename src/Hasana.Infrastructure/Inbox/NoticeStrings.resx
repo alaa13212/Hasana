@@ -87,6 +87,12 @@
   <data name="BlockingTaskCompleted" xml:space="preserve">
     <value>{0} completed a task that {1} was waiting on</value>
   </data>
+  <data name="LeftInConflict" xml:space="preserve">
+    <value>{0} moved dates, leaving {1} in conflict with a task it waits on</value>
+  </data>
+  <data name="BlockingTaskAddedInConflict" xml:space="preserve">
+    <value>{0} made {1} wait on a task that is still open, and their dates are in conflict</value>
+  </data>
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>{1} in {2}'s Intake has passed the triage target</value>
   </data>
@@ -221,5 +227,14 @@
   </data>
   <data name="MentionedYourTeamInRecordedDecision" xml:space="preserve">
     <value>{0} mentioned {2} in a decision recorded on {7}</value>
+  </data>
+  <data name="PastTargetFinish" xml:space="preserve">
+    <value>The project {7} passed its Target finish</value>
+  </data>
+  <data name="DecisionSuperseded" xml:space="preserve">
+    <value>{0} recorded a decision that supersedes the Decision on {1}</value>
+  </data>
+  <data name="DecisionStandsAgain" xml:space="preserve">
+    <value>The Decision on {1} stands again: {0} changed the recorded decision that superseded it</value>
   </data>
 </root>

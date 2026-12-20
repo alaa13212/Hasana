@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 
 namespace Hasana.Application.Activity;
 
@@ -16,4 +17,18 @@ public sealed record ActivityView(
     string? Reason = null,
     long? RevisionId = null,
     bool IsByGitHub = false,
-    long? ReasonTaskId = null);
+    long? ReasonTaskId = null)
+{
+    /// <summary>The view of <paramref name="entry" />, which needs its actor loaded, with what <paramref name="readout" /> read beside it.</summary>
+    public static ActivityView Of(TaskActivity entry, ActivityReadout readout) =>
+        new(PersonSummary.Of(entry.Actor, entry.IsByAgent),
+            entry.At,
+            entry.Kind,
+            entry.From,
+            entry.To,
+            readout.Target is null ? null : PersonSummary.From(readout.Target),
+            entry.Reason,
+            readout.RevisionId,
+            entry.IsByGitHub,
+            entry.Kind.Target() == ActivityTarget.ReasonTask && entry.Reason is not null ? entry.TargetId : null);
+}

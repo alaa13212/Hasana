@@ -65,11 +65,11 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         await RequireReadAsync(reference.Target, cancellationToken);
         SavedView? view = await Scope(reference.Target).AsNoTracking().SingleOrDefaultAsync(found => found.Id == reference.ViewId, cancellationToken);
         if (view is null)
-            return new FoundView(null);
+            return FoundView.None;
 
         FilterGroup? where = FilterAddress.Read(view.FilterText);
         await stale.MarkAsync(where, view.ProjectId, cancellationToken);
-        return new FoundView(SavedViewSummary.From(view, where));
+        return FoundView.From(view, where);
     }
 
     public async Task<long> CreateViewAsync(NewViewForm form, CancellationToken cancellationToken)

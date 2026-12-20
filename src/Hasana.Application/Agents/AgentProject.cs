@@ -23,6 +23,9 @@ public sealed record AgentProject(long Id, string Name, string TeamName, Project
     /// <summary>The Backlog health of a Backlog; null for a Delivery project.</summary>
     public BacklogHealth? BacklogHealth { get; init; }
 
+    /// <summary>A Delivery project's start date, Target finish, first Target finish and whether it is late; null for a Backlog.</summary>
+    public ProjectDates? Dates { get; init; }
+
     /// <summary>How often a Delivery project owes a Status update, which agents only read; null for a Backlog.</summary>
     public StatusCadence? StatusCadence { get; init; }
 

@@ -32,7 +32,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
         {
             HashSet<long> others = tag.Listings.Select(listing => listing.ProjectId).Where(id => id != projectId && liveIds.Contains(id)).ToHashSet();
             List<string> names = readable.Where(project => others.Contains(project.Id)).Select(project => project.Name).ToList();
-            return new ProjectTagView(tag.Id, tag.Name, tag.Colour, names, names.Count < others.Count);
+            return ProjectTagView.From(tag, new ProjectTagReadout(names, names.Count < others.Count));
         }).ToList();
     }
 

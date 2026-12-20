@@ -10,7 +10,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A decision made outside Hasana that someone recorded on a project, with the tasks it is about.</summary>
 [Index(nameof(ProjectId), nameof(ListedAt))]
-public sealed class RecordedDecision : IWorkRecord, ISearchable
+public sealed class RecordedDecision : IWorkRecord, ISearchable, ISupersedable
 {
     public long Id { get; set; }
 
@@ -38,6 +38,9 @@ public sealed class RecordedDecision : IWorkRecord, ISearchable
     /// <summary>The folded text of what and why that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
+    /// <summary>The folded text of what alone.</summary>
+    public string WhatSearchText { get; set; } = string.Empty;
+
     public Project Project { get; set; } = null!;
 
     public Person? WithdrawnBy { get; set; }
@@ -48,6 +51,12 @@ public sealed class RecordedDecision : IWorkRecord, ISearchable
 
     /// <summary>Every change made to it, the recording first.</summary>
     public List<RecordedDecisionChange> Changes { get; set; } = new();
+
+    /// <summary>The earlier decisions it supersedes, while it is not withdrawn.</summary>
+    public List<SupersededDecision> Supersedes { get; set; } = new();
+
+    /// <summary>The newer Recorded decisions that supersede it; it is superseded while one of them is not withdrawn.</summary>
+    public List<SupersededDecision> SupersededBy { get; set; } = new();
 
     public bool IsWithdrawn => WithdrawnAt is not null;
 
@@ -61,6 +70,10 @@ public sealed class RecordedDecision : IWorkRecord, ISearchable
         ListedAt = decidedOn == calendar.Today ? calendar.Now : calendar.StartOf(decidedOn.AddDays(1)).AddTicks(-1);
     }
 
-    /// <summary>Folds what and why into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(What, markdown.TextOf(Why));
+    /// <summary>Folds what and why into <see cref="SearchText" /> and what into <see cref="WhatSearchText" />.</summary>
+    public void UpdateSearchText(IMarkdownText markdown)
+    {
+        SearchText = SearchFolding.Index(What, markdown.TextOf(Why));
+        WhatSearchText = SearchFolding.Index(What);
+    }
 }

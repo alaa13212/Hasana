@@ -44,6 +44,12 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The Shift mode after, for a <see cref="ProjectActivityKind.ShiftModeChanged" /> entry.</summary>
     public ShiftMode? ToShiftMode { get; set; }
 
+    /// <summary>The date before, for a <see cref="ProjectActivityKind.StartDateMoved" /> or <see cref="ProjectActivityKind.TargetFinishMoved" /> entry; null for none.</summary>
+    public DateOnly? FromDate { get; set; }
+
+    /// <summary>The date after, for a <see cref="ProjectActivityKind.StartDateMoved" /> or <see cref="ProjectActivityKind.TargetFinishMoved" /> entry; null for none.</summary>
+    public DateOnly? ToDate { get; set; }
+
     /// <summary>The Project owner before, for a <see cref="ProjectActivityKind.OwnerChanged" /> entry; null for none.</summary>
     public long? FromOwnerId { get; set; }
 
@@ -53,10 +59,10 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The person whose Project role a <see cref="ProjectActivityKind.RoleChanged" /> entry records.</summary>
     public long? RolePersonId { get; set; }
 
-    /// <summary>The label before a role change, the name of a Key resource taken off, or the title of a Status update deleted; null otherwise.</summary>
+    /// <summary>The label before a role change, the name of a Key resource taken off, the title of a Status update deleted, or what a superseded Recorded decision decided; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? FromLabelOrName { get; set; }
 
-    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, or what a Recorded decision recorded, withdrawn or reinstated decided; null otherwise.</summary>
+    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, or what a Recorded decision recorded, withdrawn, reinstated or superseding decided; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? ToLabelOrName { get; set; }
 
     public Project Project { get; set; } = null!;

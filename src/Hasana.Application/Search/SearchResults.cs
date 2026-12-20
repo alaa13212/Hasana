@@ -5,11 +5,17 @@ using Hasana.Application.Teams;
 namespace Hasana.Application.Search;
 
 /// <summary>What a search found, by kind.</summary>
-public sealed record SearchResults(SearchGroup<TaskResult> Tasks, SearchGroup<ProjectSummary> Projects, SearchGroup<TeamSummary> Teams, SearchGroup<PersonSummary> People)
+public sealed record SearchResults(
+    SearchGroup<TaskResult> Tasks,
+    SearchGroup<ProjectSummary> Projects,
+    SearchGroup<TeamSummary> Teams,
+    SearchGroup<PersonSummary> People,
+    SearchGroup<RecordedDecisionResult> RecordedDecisions)
 {
     /// <summary>Results with nothing found.</summary>
-    public static SearchResults Empty { get; } = new(SearchGroup<TaskResult>.Empty, SearchGroup<ProjectSummary>.Empty, SearchGroup<TeamSummary>.Empty, SearchGroup<PersonSummary>.Empty);
+    public static SearchResults Empty { get; } = new(SearchGroup<TaskResult>.Empty, SearchGroup<ProjectSummary>.Empty, SearchGroup<TeamSummary>.Empty, SearchGroup<PersonSummary>.Empty,
+        SearchGroup<RecordedDecisionResult>.Empty);
 
     /// <summary>Whether nothing of any kind was found.</summary>
-    public bool IsEmpty => Tasks.Total + Projects.Total + Teams.Total + People.Total == 0;
+    public bool IsEmpty => Tasks.Total + Projects.Total + Teams.Total + People.Total + RecordedDecisions.Total == 0;
 }

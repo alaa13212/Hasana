@@ -124,6 +124,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
             if (update.OwnerId is { } ownerId)
                 await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = UnlessNone(ownerId) }, cancellationToken);
+
+            if (update.Start is not null || update.TargetFinish is not null)
+                await projects.SetDatesAsync(new ProjectDatesForm { ProjectId = update.ProjectId, Start = update.Start, TargetFinish = update.TargetFinish }, cancellationToken);
         }, cancellationToken);
 
     public Task SetProjectCompletedAsync(ProjectCompletionForm form, CancellationToken cancellationToken) => projects.SetCompletedAsync(form, cancellationToken);
@@ -180,6 +183,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
             ShiftCause cause = new(shifts.IssueTicket(isNoticeHeld: false), downstream) { Links = links };
             result = (await shifts.ShiftAsync(cause, cancellationToken)).ToResult(cause.Ticket);
+            foreach (Dependency link in links)
+                await dependencyEdits.TellWaitingAsync(link, cancellationToken);
         }, cancellationToken);
         return result;
     }

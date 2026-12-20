@@ -15,6 +15,7 @@ public sealed record TaskRow(
     DateOnly? DueDate = null,
     DateOnly? OriginalDueDate = null,
     int PushCount = 0,
+    int ShiftPushCount = 0,
     bool IsLate = false,
     bool IsPaused = false,
     string? StatusName = null,

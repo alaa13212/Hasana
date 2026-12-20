@@ -92,21 +92,6 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
-    public async Task A_verdict_keeps_the_last_words_of_the_approver()
-    {
-        _crawl.Asana.Changed["tasks/2020/stories"] = """
-            {"data":[{"gid":"4101","type":"comment","text":"Needs a bigger logo","created_by":{"gid":"601","name":"Nour Aziz"},"created_at":"2025-02-02T09:00:00.000Z"},
-            {"gid":"4102","type":"comment","text":"Not my job","created_by":{"gid":"600","name":"Lina Haddad"},"created_at":"2025-02-03T09:00:00.000Z"}]}
-            """;
-
-        await LoadAsync(PENDING_SUBTASK.Replace("\"pending\"", "\"changes_requested\""));
-
-        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        TaskItem task = await db.Tasks.SingleAsync(item => item.AsanaGid == "2001", Ct);
-        Assert.Equal("Needs a bigger logo", (await ReviewOfAsync(db, task)).Deliverables.Single().CurrentRound.Verdicts.Single().Comment);
-    }
-
-    [Fact]
     public async Task A_decided_approval_of_a_deactivated_person_is_history_but_a_pending_one_stays_a_subtask()
     {
         string decided = PENDING_SUBTASK.Replace("\"601\"", "\"699\"").Replace("\"pending\"", "\"approved\"");
@@ -122,7 +107,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
-    public async Task The_other_comments_of_an_approval_go_to_the_parent_task_under_the_approval_name()
+    public async Task A_verdict_keeps_the_last_words_of_the_approver_and_the_other_comments_go_to_the_parent_task_under_the_approval_name()
     {
         _crawl.Asana.Changed["tasks/2020/stories"] = """
             {"data":[{"gid":"4101","type":"comment","text":"Needs a bigger logo","created_by":{"gid":"601","name":"Nour Aziz"},"created_at":"2025-02-02T09:00:00.000Z"},

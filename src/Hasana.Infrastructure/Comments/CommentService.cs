@@ -33,7 +33,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
         foreach (Comment comment in comments)
         {
             string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(CommentView.From(comment, new CommentReading(html, me)) with { Attachments = comment.IsDeleted ? [] : comment.Attachments.ToViews(_ => comment.AuthorId == me) });
+            views.Add(CommentView.OnTask(comment, new CommentReading(html, me)));
         }
 
         return views;

@@ -48,8 +48,6 @@
     private StatusUpdateView? _open;
     private IReadOnlyDictionary<long, IReadOnlyList<CommentView>> _comments = new Dictionary<long, IReadOnlyList<CommentView>>();
     private long? _openId;
-    private ProjectOverview? _readFor;
-
     /// <summary>What the Overview shows of the project; a new one reads the updates again.</summary>
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
@@ -67,12 +65,7 @@
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (ReferenceEquals(_readFor, Overview))
-            return;
-
-        bool isFirst = _readFor is null;
-        _readFor = Overview;
-        await (isFirst ? LoadAsync() : ReloadAsync());
+        await ReadForAsync(Overview);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)

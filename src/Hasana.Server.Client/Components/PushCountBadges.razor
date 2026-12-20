@@ -1,0 +1,32 @@
+@using System.Globalization
+@inject IStringLocalizer<Strings> Localizer
+
+@foreach (Badge badge in Badges().Where(badge => badge.Count > 0))
+{
+    <span id="@(Id is null ? null : $"{Id}-{badge.IdSuffix}")" class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer[badge.TitleKey]">
+        @Localizer[badge.TextKey, badge.Count.ToString(CultureInfo.CurrentCulture)]
+    </span>
+}
+
+@code {
+    /// <summary>How many times a person pushed the task's Due date.</summary>
+    [Parameter]
+    public int PushCount { get; set; }
+
+    /// <summary>How many times a shift pushed the task's Due date.</summary>
+    [Parameter]
+    public int ShiftPushCount { get; set; }
+
+    /// <summary>What the badges' element ids start with; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    private Badge[] Badges() =>
+    [
+        new(PushCount, "push-count", "PushCount", "PushedCount"),
+        new(ShiftPushCount, "shift-push-count", "ShiftPushCount", "ShiftPushedCount"),
+    ];
+
+    /// <summary>One count shown as a badge: its element id after <see cref="Id" />, and the keys of its tooltip and its text.</summary>
+    private sealed record Badge(int Count, string IdSuffix, string TitleKey, string TextKey);
+}

@@ -32,4 +32,32 @@ public sealed record DeliverableView(
     VerdictNames? Verdicts = null,
     PullRequestView? PullRequest = null,
     DeliverableKindSummary? Kind = null,
-    string Link = "");
+    string Link = "")
+{
+    /// <summary>
+    ///     The view of <paramref name="deliverable" /> as <paramref name="reading" /> reads it, which needs its team, kind, reviewers, and rounds
+    ///     with their authors, verdicts and attachments loaded.
+    /// </summary>
+    public static DeliverableView From(Deliverable deliverable, ReviewReading reading)
+    {
+        List<ReviewReviewer> reviewers = deliverable.Reviewers
+            .OrderBy(reviewer => reviewer.Person.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(reviewer => reviewer.PersonId)
+            .ToList();
+        HashSet<long> waiting = deliverable.WaitingOn.ToHashSet();
+        DeliverableRights rights = deliverable.RightsFor(reading.Viewer);
+        ReviewRound current = deliverable.CurrentRound;
+        return new DeliverableView(deliverable.Id, deliverable.Name, deliverable.IsOptional, deliverable.Rule, deliverable.Outcome, deliverable.IsOver,
+            deliverable.Approvals, deliverable.ApprovalsNeeded,
+            reviewers.Select(reviewer => ReviewerView.From(deliverable, reviewer)).ToList(),
+            reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
+            deliverable.Rounds.Select(round => ReviewRoundView.From(round, rights.CanAttach && round == current)).ToList(),
+            rights.CanAnswer,
+            rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
+            deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),
+            rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate,
+            !reading.Viewer.IsTaskClosed && deliverable.IsReviewLate(reading.Today), deliverable.TypeId, deliverable.Verdicts,
+            deliverable.PullRequest is null ? null : PullRequestView.From(deliverable),
+            deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link);
+    }
+}

@@ -1,0 +1,284 @@
+using Bunit;
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.Application.Settings;
+using Hasana.Application.Tasks;
+using Hasana.Application.Workload;
+using Hasana.Domain.Capacity;
+using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Dates;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
+{
+    private const long ART = 1;
+    private const long CHARACTERS = 2;
+    private const long RIG = 11;
+
+    private const string MONAS_ROW = "1-4";
+
+    private static readonly DateOnly WEEK = new(2026, 12, 6);
+
+    private static readonly PersonSummary LINA = new(3, "Lina Al-Harbi", "lina@alnoor.example");
+    private static readonly PersonSummary MONA = new(4, "Mona Al-Saud", "mona@alnoor.example");
+    private static readonly PersonSummary SARA = new(5, "Sara Al-Noor", "sara@alnoor.example");
+    private static readonly PersonSummary HALA = new(6, "Hala Al-Qahtani", "hala@alnoor.example");
+
+    private static readonly WorkloadTask[] TASKS =
+    [
+        new(RIG, "Rig", "Spring release", WEEK.AddDays(1), WEEK.AddDays(8), WorkloadTaskKind.InView),
+        new(12, "Brochure", "Campaign", WEEK.AddDays(3), WEEK.AddDays(3), WorkloadTaskKind.Other),
+        new(null, null, null, WEEK.AddDays(4), WEEK.AddDays(5), WorkloadTaskKind.Private),
+    ];
+
+    private readonly StubBrowserDragging _dragging = new();
+
+    public WorkloadRebalancingScreenTests()
+    {
+        Services.AddSingleton<IBrowserDragging>(_dragging);
+        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
+        Server.Answer<ITaskDateService>(service => service.CloseDateChangeAsync(default, default));
+        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload());
+        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), false));
+        Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), new WorkloadMoveChoices(null,
+        [
+            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), false),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), false),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, HALA.Id), false, Refusal.AssignmentNotAllowed),
+            new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), true),
+        ]));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Dragging_a_bar_to_another_day_moves_it_by_the_days_between_and_offers_Undo(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        IReadOnlyList<DateUndoOffer> offers = OffersDuring(() => DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, MONAS_ROW, 5, null)));
+
+        WorkloadMoveForm sent = Assert.Single(SentMoves());
+        Assert.Equal((ART, RIG, 2, null), (sent.TeamId, sent.TaskId, sent.Days, sent.Seat));
+        Assert.Equal("Rig", Assert.Single(offers).TaskName);
+    }
+
+    [Fact]
+    public void Dropping_a_bar_on_another_members_week_reassigns_it_and_moves_it_by_whole_weeks()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, 1));
+
+        WorkloadMoveForm sent = Assert.Single(SentMoves());
+        Assert.Equal((7, new WorkloadSeat(CHARACTERS, SARA.Id)), (sent.Days, sent.Seat));
+    }
+
+    [Fact]
+    public void Dropping_a_bar_on_another_members_name_reassigns_it_on_the_same_days_and_on_its_own_row_moves_nothing()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 2, MONAS_ROW, null, null));
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 2, "1-3", null, null));
+
+        WorkloadMoveForm sent = Assert.Single(SentMoves());
+        Assert.Equal((0, new WorkloadSeat(ART, LINA.Id)), (sent.Days, sent.Seat));
+    }
+
+    [Fact]
+    public void Only_work_in_the_view_can_be_dragged_and_lanes_names_and_weeks_take_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        Assert.Equal(1, _dragging.SlotsEnabled);
+        Assert.Equal([true, false, false], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar => bar.HasAttribute("data-slot-item")));
+        Assert.Equal(MONAS_ROW, page.Find("#workload-tasks-1-4[data-slot-list]").GetAttribute("data-drop-slot"));
+        Assert.Equal(14, page.FindAll("#workload-tasks-1-4 [data-drop-day]").Count);
+        Assert.Equal(MONAS_ROW, page.Find("#workload-member-1-4").GetAttribute("data-drop-slot"));
+        Assert.Equal("1", page.Find("#workload-cell-1-4-2026-12-13").GetAttribute("data-drop-week"));
+    }
+
+    [Theory]
+    [InlineData("en", "Week of 6 Dec 2026", "Week earlier", "Week later", "Reassign", "You can't assign them directly. Drag the task onto their row to hand it off to the Intake of Characters.", "Other work moves only from its own task.", "Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.")]
+    [InlineData("ar", "أسبوع 6\u200F\u200F/12\u200F\u200F/2026", "تقديم أسبوع", "تأخير أسبوع", "إعادة الإسناد", "لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق Characters.", "يُنقل العمل الآخر من مهمته فقط.", "عندما يقتصر الإسناد على القيادة، لا يسند مهام الفريق إلا قائده أو موزّعوه، أو قائد فريق أعلى منه أو موزّعوه. وفيما عدا ذلك يسندها أعضاؤه، أما الضيوف ومن هم خارجه فلا يسندون إلا إذا كانوا قادة أو موزّعين في فريق أعلى منه.")]
+    public void Clicking_a_week_opens_a_pane_of_its_tasks_with_Reassign_greying_all_but_those_the_person_assigns_directly(
+        string code, string week, string earlier, string later, string reassign, string byDragging, string otherNote, string notAllowed)
+    {
+        UseLanguage(code);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForElement("#week-earlier-11");
+        page.Find("#reassign-11").Click();
+
+        Assert.Equal(week, page.Find("#workload-week-pane header p").TextContent.Trim());
+        Assert.Equal(3, page.FindAll("#workload-week-pane .workload-week-task").Count);
+        Assert.Equal([earlier, later, reassign], page.FindAll("#workload-week-task-11 .btn").Select(button => button.TextContent.Trim()));
+        Assert.Contains(otherNote, page.Find("#workload-week-task-12").TextContent);
+        Assert.Empty(page.FindAll("#workload-week-task-12 .btn"));
+        Assert.Empty(page.FindAll("#reassign-11-1-4"));
+        Assert.False(page.Find("#reassign-11-1-3").HasAttribute("disabled"));
+        Assert.True(page.Find("#reassign-11-1-6").HasAttribute("disabled"));
+        Assert.Contains(notAllowed, page.Find("#reassign-11-1-6").TextContent);
+        Assert.True(page.Find("#reassign-11-2-5").HasAttribute("disabled"));
+        Assert.Contains(byDragging, page.Find("#reassign-11-2-5").TextContent);
+        Assert.Equal("1 / 6", page.Find("#reassign-11-2-5 .workload-seat-load").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void The_pane_moves_a_task_a_week_and_reassigns_it_to_someone_the_person_assigns_directly()
+    {
+        UseLanguage("en");
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForElement("#week-later-11");
+
+        page.Find("#week-later-11").Click();
+        page.Find("#reassign-11").Click();
+        page.Find("#reassign-11-1-3").Click();
+
+        Assert.Equal([(7, null), (0, new WorkloadSeat(ART, LINA.Id))], SentMoves().Select(form => (form.Days, form.Seat)));
+    }
+
+    [Theory]
+    [InlineData("en", "Undo puts back only the dates; the task stays with Sara Al-Noor.")]
+    [InlineData("ar", "التراجع يعيد التواريخ فقط؛ وتبقى المهمة مع Sara Al-Noor.")]
+    public void Undo_after_a_drop_that_also_reassigned_says_the_task_stays_with_its_new_assignee(string code, string kept)
+    {
+        UseLanguage(code);
+        IRenderedComponent<DateUndoMessage> message = Render<DateUndoMessage>();
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, 1));
+
+        message.WaitForAssertion(() => Assert.Equal(kept, message.Find("#date-undo-kept").TextContent.Trim()));
+    }
+
+    [Theory]
+    [InlineData("en", "Rig now waits in the Intake of Characters, with Sara Al-Noor as Suggested assignee.",
+        "Undo puts back only the dates; the task stays in the Intake of Characters, with Sara Al-Noor as Suggested assignee.")]
+    [InlineData("ar", "تنتظر Rig الآن في طلبات فريق Characters، وSara Al-Noor المُسنَد إليه المقترح.",
+        "التراجع يعيد التواريخ فقط؛ وتبقى المهمة في طلبات فريق Characters، وSara Al-Noor مُسنَدًا إليه مقترحًا.")]
+    public void Dropping_on_a_member_the_person_may_not_assign_hands_the_task_off_to_their_Intake_and_Undo_leaves_it_there(string code, string sent, string kept)
+    {
+        UseLanguage(code);
+        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), true));
+        IRenderedComponent<DateUndoMessage> message = Render<DateUndoMessage>();
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, 1));
+
+        page.WaitForAssertion(() => Assert.Equal(sent, page.Find("#workload-suggested").TextContent.Trim()));
+        message.WaitForAssertion(() => Assert.Equal(kept, message.Find("#date-undo-kept").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Someone_who_may_not_move_the_dates_sees_why_beside_the_disabled_week_buttons()
+    {
+        UseLanguage("en");
+        Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), new WorkloadMoveChoices(Refusal.DueDateNotAllowed, []));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForElement("#week-earlier-11");
+
+        Assert.True(page.Find("#week-earlier-11").HasAttribute("disabled"));
+        Assert.True(page.Find("#week-later-11").HasAttribute("disabled"));
+        Assert.Equal("Only the assignee, or a lead or Dispatcher of the task's team, can change the Due date.", page.Find("#workload-week-task-11 [role=alert]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_task_whose_moves_cannot_be_read_says_why_in_the_pane()
+    {
+        UseLanguage("en");
+        Server.Refuse<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), Refusal.OtherWorkNotMoved);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Other work and private tasks move only from their own task.", page.Find("#workload-week-task-11 [role=alert]").TextContent.Trim()));
+        Assert.Empty(page.FindAll("#week-earlier-11"));
+    }
+
+    [Fact]
+    public void A_refused_drop_says_why()
+    {
+        UseLanguage("en");
+        Server.Refuse<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), Refusal.AssignmentNotAllowed);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        DropRig(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, null));
+
+        page.WaitForAssertion(() => Assert.Equal("Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.", page.Find("[role=alert]").TextContent.Trim()));
+    }
+
+    private static DateChangeResult Moved() =>
+        new() { UndoToken = Guid.NewGuid(), Due = new DateMove(WEEK.AddDays(8), WEEK.AddDays(10)), Start = new DateMove(WEEK.AddDays(1), WEEK.AddDays(3)) };
+
+    private static TeamWorkload Workload()
+    {
+        WorkloadWeek[] weeks = [new(WEEK, 1, 1, 1), new(WEEK.AddDays(7), 1, 0, 0)];
+        WorkloadWeek[] idle = [new(WEEK, 1, 0, 0), new(WEEK.AddDays(7), 0, 0, 0)];
+        return new TeamWorkload(ART, "Art", WeeklyCapacityMeasure.TASK_COUNT, weeks.Select(week => week.Start).ToList(), WEEK,
+            [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday],
+            [
+                new WorkloadGroup(ART, "Art", [new WorkloadMember(LINA, 6, idle, []), new WorkloadMember(MONA, 6, weeks, TASKS), new WorkloadMember(HALA, 6, idle, [])]),
+                new WorkloadGroup(CHARACTERS, "Characters", [new WorkloadMember(SARA, 6, idle, [])]),
+            ]);
+    }
+
+    /// <summary>Drops Rig as the browser reports it.</summary>
+    private void DropRig(IRenderedComponent<WorkloadPage> page, SlotDrop drop) => page.InvokeAsync(() => _dragging.DropOnSlotAsync(drop)).GetAwaiter().GetResult();
+
+    private IReadOnlyList<WorkloadMoveForm> SentMoves() => Server.Sent<IWorkloadMoveService, WorkloadMoveForm>(service => service.MoveAsync(default!, default));
+
+    private IRenderedComponent<WorkloadPage> RenderPage()
+    {
+        IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.TeamId, ART));
+        page.WaitForElement("#workload-member-1-4");
+        return page;
+    }
+
+    /// <summary>The Undo offers made while <paramref name="act" /> runs.</summary>
+    private List<DateUndoOffer> OffersDuring(Action act)
+    {
+        List<DateUndoOffer> offers = [];
+        IDateUndoOffers source = Services.GetRequiredService<IDateUndoOffers>();
+        source.Offered += Record;
+        try
+        {
+            act();
+        }
+        finally
+        {
+            source.Offered -= Record;
+        }
+
+        return offers;
+
+        void Record(object? sender, DateUndoOffer offer) => offers.Add(offer);
+    }
+}

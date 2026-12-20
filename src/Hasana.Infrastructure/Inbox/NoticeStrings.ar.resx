@@ -87,6 +87,12 @@
   <data name="BlockingTaskCompleted" xml:space="preserve">
     <value>أكمل {0} مهمة كانت {1} تنتظرها</value>
   </data>
+  <data name="LeftInConflict" xml:space="preserve">
+    <value>غيّر {0} مواعيد، فتعارضت المهمة {1} مع مهمة تنتظرها</value>
+  </data>
+  <data name="BlockingTaskAddedInConflict" xml:space="preserve">
+    <value>جعل {0} المهمة {1} تنتظر مهمة ما زالت مفتوحة، ومواعيدهما متعارضة</value>
+  </data>
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>تجاوزت المهمة {1} في طلبات فريق {2} مهلة الفرز</value>
   </data>
@@ -221,5 +227,14 @@
   </data>
   <data name="MentionedYourTeamInRecordedDecision" xml:space="preserve">
     <value>ذكر {0} فريق {2} في قرار مسجَّل على مشروع {7}</value>
+  </data>
+  <data name="PastTargetFinish" xml:space="preserve">
+    <value>تجاوز المشروع {7} موعد الانتهاء المستهدف</value>
+  </data>
+  <data name="DecisionSuperseded" xml:space="preserve">
+    <value>سجّل {0} قرارًا يحلّ محلّ القرار المتّخذ بشأن {1}</value>
+  </data>
+  <data name="DecisionStandsAgain" xml:space="preserve">
+    <value>عاد القرار المتّخذ بشأن {1} نافذًا: غيّر {0} القرار المسجَّل الذي حلّ محلّه</value>
   </data>
 </root>

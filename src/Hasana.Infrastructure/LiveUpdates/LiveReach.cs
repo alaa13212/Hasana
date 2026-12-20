@@ -307,6 +307,17 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 foreach (RecordedDecisionTask link in decision.Tasks)
                     reach.Items.Add(new LiveItem(LiveItemKind.Task, link.TaskId));
 
+                foreach (SupersededDecision link in decision.Supersedes.Where(link => link.Request is not null))
+                    reach.Items.Add(new LiveItem(LiveItemKind.Task, link.Request!.TaskId));
+
+                break;
+            case SupersededDecision link:
+                if (link.Decision is { } superseding)
+                    reach.Items.Add(new LiveItem(LiveItemKind.Project, superseding.ProjectId));
+
+                if (link.Request is { } request)
+                    reach.Items.Add(new LiveItem(LiveItemKind.Task, request.TaskId));
+
                 break;
             case RecordedDecisionTask link:
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, link.TaskId));

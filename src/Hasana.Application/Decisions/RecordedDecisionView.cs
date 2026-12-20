@@ -15,9 +15,10 @@ public sealed record RecordedDecisionView(
     IReadOnlyList<RecordedDecisionTaskView> Tasks,
     IReadOnlyList<AttachmentView> Attachments,
     RecordedDecisionHistory History,
+    IReadOnlyList<SupersededDecisionView> Supersedes,
     long LatestChangeId)
 {
-    /// <summary>The view of <paramref name="decision" />, read with its project, deciders and who withdrew it, and what <paramref name="readout" /> holds.</summary>
+    /// <summary>The view of <paramref name="decision" />, read with its project and as <see cref="RecordedDecisionSummary.From(RecordedDecision)" /> needs, and what <paramref name="readout" /> holds.</summary>
     public static RecordedDecisionView From(RecordedDecision decision, RecordedDecisionReadout readout) =>
-        new(RecordedDecisionSummary.From(decision), decision.Project.Name, readout.CanEdit, readout.Why, readout.WhyHtml, readout.Tasks, readout.Attachments, readout.History, readout.History.Items[0].Id);
+        new(RecordedDecisionSummary.From(decision), decision.Project.Name, readout.CanEdit, readout.Why, readout.WhyHtml, readout.Tasks, readout.Attachments, readout.History, readout.Supersedes, readout.History.Items[0].Id);
 }

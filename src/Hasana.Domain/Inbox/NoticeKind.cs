@@ -177,6 +177,18 @@ public enum NoticeKind
     /// <summary>A finish to start blocking task of a task assigned to the recipient was completed.</summary>
     BlockingTaskCompleted,
 
+    /// <summary>
+    ///     Someone else moved dates and left a task assigned to the recipient in conflict with a task it waits on: a task it waits on, or the task itself, earlier
+    ///     than its blocking task allows.
+    /// </summary>
+    LeftInConflict,
+
+    /// <summary>
+    ///     Someone else made a task assigned to the recipient wait on a blocking task that is still open, by a finish to start dependency that leaves their
+    ///     dates in conflict; sent in place of <see cref="BlockingTaskAdded" />.
+    /// </summary>
+    BlockingTaskAddedInConflict,
+
     /// <summary>An import from the Raw crawl into Hasana failed in its link step and kept what it had added.</summary>
     ImportLinksFailed,
 
@@ -200,4 +212,13 @@ public enum NoticeKind
 
     /// <summary>The why of a Recorded decision mentioned a team the recipient leads or dispatches.</summary>
     MentionedYourTeamInRecordedDecision,
+
+    /// <summary>A Delivery project the recipient owns, or whose owning team they lead, passed its Target finish while open.</summary>
+    PastTargetFinish,
+
+    /// <summary>A Recorded decision came to supersede the Decision on a task the recipient decided, asked it of or is assigned.</summary>
+    DecisionSuperseded,
+
+    /// <summary>The Recorded decision that superseded the Decision on a task the recipient decided, asked it of or is assigned stopped superseding it.</summary>
+    DecisionStandsAgain,
 }

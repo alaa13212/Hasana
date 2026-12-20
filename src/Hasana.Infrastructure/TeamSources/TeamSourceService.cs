@@ -107,9 +107,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
     /// <summary>Adds <paramref name="change" /> to the change list as made now by <paramref name="admin" />.</summary>
     private void Add(Person admin, OrganisationSettingChange change)
     {
-        change.ChangedById = admin.Id;
-        change.ChangedByName = admin.Name;
-        change.ChangedAt = clock.GetUtcNow();
+        change.RecordAuthor(admin, clock.GetUtcNow());
         db.OrganisationSettingChanges.Add(change);
     }
 

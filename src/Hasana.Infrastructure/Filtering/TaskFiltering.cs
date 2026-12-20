@@ -62,6 +62,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
         {
             FilterField.Name or FilterField.Description => Words(condition),
             FilterField.PushCount => Number(condition, task => task.PushCount),
+            FilterField.ShiftPushCount => Number(condition, task => task.ShiftPushCount),
             FilterField.RoundCount => Number(condition, computed.LatestRound()),
             FilterField.ReviewWaitDays => Number(condition, computed.WaitedDays(run)),
             FilterField.DueDate => Dated(dated, Days(task => task.DueDate)),
