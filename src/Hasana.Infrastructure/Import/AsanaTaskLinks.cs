@@ -3,11 +3,11 @@ using Hasana.Domain.Comments;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>The links to Asana tasks in imported text, as <see cref="AsanaText" /> stores them.</summary>
+/// <summary>The links to Asana tasks in imported text, as <see cref="AsanaText" /> stores them, with Markdown's special characters escaped.</summary>
 internal static partial class AsanaTaskLinks
 {
-    /// <summary>What an imported text holds when it may hold a link to an Asana task.</summary>
-    public const string HOST = "app.asana.com/";
+    /// <summary>What an imported text holds when it may hold a link to an Asana task: the start of every such link after its scheme.</summary>
+    public const string LINK_MARK = "app.asana.com/";
 
     private const string GID_GROUP = "gid";
 
@@ -20,7 +20,8 @@ internal static partial class AsanaTaskLinks
             ? $"[]({new MentionLink(MentionKind.Task, taskId).ToAddress()})"
             : link.Value);
 
-    [GeneratedRegex(@"https?://app\.asana\.com/(?:0/\d+/(?<gid>\d+)(?:/[0-9a-z]+)*|1/\d+/(?:[a-z]+/\d+/)*task/(?<gid>\d+)(?:/[a-z]+/\d+)*)(?:\?[^\s()\\]*)?(?![0-9A-Za-z])",
+    /// <summary>A link to an Asana task, its query taking each escaped <c>_</c>, <c>*</c>, <c>#</c>, <c>~</c> or <c>|</c> whole.</summary>
+    [GeneratedRegex(@"https?://app\.asana\.com/(?:0/\d+/(?<gid>\d+)(?:/[0-9a-z]+)*|1/\d+/(?:[a-z]+/\d+/)*task/(?<gid>\d+)(?:/[a-z]+/\d+)*)(?:\?(?:[^\s()\\]|\\[_*#~|])*)?(?![0-9A-Za-z])",
         RegexOptions.CultureInvariant)]
     private static partial Regex Links();
 }

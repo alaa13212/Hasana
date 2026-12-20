@@ -18,6 +18,12 @@ internal interface IImportedWork
     Task ChangeTasksAsync(ImportedTasks tasks, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Holds the tasks with the ids <paramref name="taskIds" />, which may come from any load, until the open change of <see cref="ChangeTasksAsync" /> ends, as a change of
+    ///     them through <see cref="IWorkChanges" /> holds them.
+    /// </summary>
+    Task HoldTasksAsync(long[] taskIds, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Removes the projects, tasks and tags of <paramref name="removal" /> with all that belongs to them and queues the release of their files in the same transaction, in pages.
     ///     The context forgets everything it tracked, so a caller reads again what it still needs.
     /// </summary>

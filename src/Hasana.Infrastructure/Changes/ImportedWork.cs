@@ -41,11 +41,14 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
         if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == tasks.LoadId, cancellationToken))
             throw new ImportEndedException();
 
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+        await HoldTasksAsync(taskIds, cancellationToken);
         await decide();
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();
     });
+
+    public Task HoldTasksAsync(long[] taskIds, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
 
     public async Task RemoveAsync(ImportRemoval removal, CancellationToken cancellationToken)
     {

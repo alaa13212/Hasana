@@ -577,7 +577,7 @@ _Avoid_: Show more, view all
 The one-time move of every crawled project into a workspace that has no tasks yet (deleted tasks do not count), usually right after an announced Asana freeze. It refuses while a trial remains or any crawled project has no team.
 
 **Load**:
-One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped or failed load removes everything it added; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions or comments it brings in.
+One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, and closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project in, removes everything it added; a link step that fails keeps what the load added and is tried again later, the load running until it succeeds or is stopped; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions or comments it brings in.
 
 **Trial import**:
 Any crawled projects with a team, imported into the live workspace to check the mapping before the bulk import, then removed with everything they added. One trial stands at a time; a second waits until the first is removed.
