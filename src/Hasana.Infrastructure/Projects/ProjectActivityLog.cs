@@ -20,8 +20,8 @@ internal sealed class ProjectActivityLog(HasanaDbContext db, IChangeActor actor,
             FromOwnerId = change.FromOwnerId,
             ToOwnerId = change.ToOwnerId,
             RolePersonId = change.RolePersonId,
-            FromText = change.FromText,
-            ToText = change.ToText,
+            FromLabelOrName = change.FromLabelOrName,
+            ToLabelOrName = change.ToLabelOrName,
         };
         db.ProjectActivities.Add(entry);
         return entry;

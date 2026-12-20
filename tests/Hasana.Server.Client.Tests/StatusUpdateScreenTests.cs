@@ -51,7 +51,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         Assert.Equal(add, page.Find("#new-status-update").TextContent);
         Assert.Equal($"/projects/{DefaultServerAnswers.LAUNCH}/status-updates/new", page.Find("#new-status-update").GetAttribute("href"));
         IElement latest = page.Find($"#status-update-{LATEST}");
-        Assert.Equal("Week two", latest.QuerySelector("h3")!.TextContent.Trim());
+        Assert.Equal("Week two", latest.QuerySelector("[role=heading]")!.TextContent.Trim());
         Assert.Equal(value, latest.QuerySelector("[data-update=AtRisk]")!.TextContent);
         Assert.Equal(edited, latest.QuerySelector(".status-update-edited")!.TextContent);
         Assert.Equal([tasks, late], page.FindAll($"#status-update-progress-{LATEST} span").Select(span => span.TextContent));
@@ -61,6 +61,44 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         Assert.Contains("Week one", page.Find("#status-update-history").TextContent);
         Assert.Empty(page.FindAll($"#status-update-{EARLIER}"));
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task An_update_someone_else_posts_shows_on_the_open_Overview()
+    {
+        IRenderedComponent<ProjectPage> page = ShowOverview();
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default),
+            new StatusUpdateList(true, Update(32, StatusUpdateValue.OffTrack), [Update(LATEST, StatusUpdateValue.AtRisk).Summary]));
+
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), () => DefaultServerAnswers.LAUNCH_OVERVIEW with { });
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#status-update-32")));
+        Assert.NotEmpty(page.FindAll($"#status-update-open-{LATEST}"));
+    }
+
+    [Theory]
+    [InlineData("en", "Someone else changed this status update.")]
+    [InlineData("ar", "غيّر شخص آخر تحديث الحالة هذا.")]
+    public void A_save_overtaken_by_another_s_is_refused_and_saving_again_replaces_theirs(string code, string told)
+    {
+        UseLanguage(code);
+        IRenderedComponent<StatusUpdateComposerPage> page = Compose(EARLIER);
+        Server.Refuse<IStatusUpdateService>(service => service.EditAsync(default!, default), Refusal.StatusUpdateChanged);
+        Server.Answer<IStatusUpdateService, StatusUpdateView>(service => service.GetStatusUpdateAsync(0, default),
+            Update(EARLIER, StatusUpdateValue.OnTrack) with { NextSteps = "Theirs" });
+        page.Find("#status-update-title").Change("Mine");
+
+        page.Find("#status-update-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains(told, page.Find("#status-update-form").TextContent));
+        Server.Answer<IStatusUpdateService>(service => service.EditAsync(default!, default));
+        page.Find("#status-update-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(["Next", "Theirs"],
+            Server.Sent<IStatusUpdateService, StatusUpdateEditForm>(service => service.EditAsync(default!, default)).Select(form => form.Previous.NextSteps)));
+        Assert.Equal("Mine", page.Find("#status-update-title").GetAttribute("value"));
     }
 
     [Fact]

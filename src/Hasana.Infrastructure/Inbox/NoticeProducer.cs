@@ -273,8 +273,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     public async Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInStatusUpdate, ActorId = actor.RequirePersonId(), ProjectId = update.ProjectId, At = clock.GetUtcNow() };
-        string text = $"{update.CurrentProgress}\n\n{update.NextSteps}";
-        await TellMentionedAsync(notice, text.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+        await TellMentionedAsync(notice, update.WrittenText.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)
@@ -296,7 +295,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     private static NoticeKind TeamKindOf(NoticeKind kind) => kind switch
     {
         NoticeKind.MentionedInProject => NoticeKind.MentionedYourTeamInProject,
-        NoticeKind.MentionedInStatusUpdate => NoticeKind.MentionedTeamInStatusUpdate,
+        NoticeKind.MentionedInStatusUpdate => NoticeKind.MentionedYourTeamInStatusUpdate,
         _ => NoticeKind.MentionedYourTeam,
     };
 

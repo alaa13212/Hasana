@@ -199,19 +199,15 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
     public async Task<IReadOnlyList<PersonSummary>> GetOwnerCandidatesAsync(long projectId, CancellationToken cancellationToken)
     {
-        Project project = await access.RequireReadAsync(projectId, cancellationToken);
-        await access.RequireWorkAsync(project.TeamId, cancellationToken);
+        Project project = await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] teamIds = tree.SelfAndAbove(project.TeamId);
         List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person)
             .Where(membership => teamIds.Contains(membership.TeamId) && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
-        return memberships.GroupBy(membership => membership.PersonId)
+        return PersonSummary.ByName(memberships.GroupBy(membership => membership.PersonId)
             .Where(held => Project.CanBeOwner(tree.RightsIn(project.TeamId, held)))
-            .Select(held => held.First().Person)
-            .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(person => person.Id)
-            .Select(PersonSummary.From)
-            .ToList();
+            .Select(held => held.First().Person));
     }
 
     public async Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken)

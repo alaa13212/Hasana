@@ -88,19 +88,19 @@
         ProjectActivityKind.ReviewRulesChanged => Localizer["ProjectActivityReviewRulesChanged"],
         ProjectActivityKind.OwnerChanged => OwnerSentence(entry),
         ProjectActivityKind.RoleChanged => RoleSentence(entry),
-        ProjectActivityKind.KeyResourceAdded => Localizer["ProjectActivityKeyResourceAdded", entry.ToText!],
-        ProjectActivityKind.KeyResourceRemoved => Localizer["ProjectActivityKeyResourceRemoved", entry.FromText!],
-        ProjectActivityKind.KeyResourceRestored => Localizer["ProjectActivityKeyResourceRestored", entry.ToText!],
-        ProjectActivityKind.StatusUpdatePosted => Localizer["ProjectActivityStatusUpdatePosted", entry.ToText!],
-        ProjectActivityKind.StatusUpdateDeleted => Localizer["ProjectActivityStatusUpdateDeleted", entry.FromText!],
+        ProjectActivityKind.KeyResourceAdded => Localizer["ProjectActivityKeyResourceAdded", entry.ToLabelOrName!],
+        ProjectActivityKind.KeyResourceRemoved => Localizer["ProjectActivityKeyResourceRemoved", entry.FromLabelOrName!],
+        ProjectActivityKind.KeyResourceRestored => Localizer["ProjectActivityKeyResourceRestored", entry.ToLabelOrName!],
+        ProjectActivityKind.StatusUpdatePosted => Localizer["ProjectActivityStatusUpdatePosted", entry.ToLabelOrName!],
+        ProjectActivityKind.StatusUpdateDeleted => Localizer["ProjectActivityStatusUpdateDeleted", entry.FromLabelOrName!],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 
     private string RoleSentence(ProjectActivityView entry) => entry switch
     {
-        { FromText: { } from, ToText: { } to } => Localizer["ProjectActivityRoleChanged", entry.RolePerson!.Name, from, to],
-        { ToText: { } to } => Localizer["ProjectActivityRoleGiven", entry.RolePerson!.Name, to],
-        _ => Localizer["ProjectActivityRoleRemoved", entry.RolePerson!.Name, entry.FromText!],
+        { FromLabelOrName: { } from, ToLabelOrName: { } to } => Localizer["ProjectActivityRoleChanged", entry.RolePerson!.Name, from, to],
+        { ToLabelOrName: { } to } => Localizer["ProjectActivityRoleGiven", entry.RolePerson!.Name, to],
+        _ => Localizer["ProjectActivityRoleRemoved", entry.RolePerson!.Name, entry.FromLabelOrName!],
     };
 
     private string OwnerSentence(ProjectActivityView entry) => entry switch

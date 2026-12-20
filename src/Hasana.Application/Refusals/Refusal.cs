@@ -917,4 +917,7 @@ public enum Refusal
 
     /// <summary>A part of a Status update is too long.</summary>
     StatusUpdateTextTooLong,
+
+    /// <summary>The Status update changed since the caller last saw it.</summary>
+    StatusUpdateChanged,
 }

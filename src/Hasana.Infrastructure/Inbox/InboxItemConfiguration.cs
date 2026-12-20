@@ -8,11 +8,12 @@ namespace Hasana.Infrastructure.Inbox;
 internal sealed class InboxItemConfiguration : IEntityTypeConfiguration<InboxItem>
 {
     private const int MAX_NAME_LENGTH = 30;
+    private const int MAX_KIND_LENGTH = 40;
 
     public void Configure(EntityTypeBuilder<InboxItem> builder)
     {
         builder.Property(item => item.Queue).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
-        builder.Property(item => item.Kind).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
+        builder.Property(item => item.Kind).HasConversion<string>().HasMaxLength(MAX_KIND_LENGTH);
         builder.HasOne(item => item.Actor).WithMany().OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(item => item.Task).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(item => item.Comment).WithMany().OnDelete(DeleteBehavior.Cascade);

@@ -5037,6 +5037,9 @@
   <data name="ProjectActivityStatusUpdateDeleted" xml:space="preserve">
     <value>deleted the status update “{0}”</value>
   </data>
+  <data name="RefusalStatusUpdateChanged" xml:space="preserve">
+    <value>Someone else changed this status update. Cancel to read theirs, or save again to replace it with yours.</value>
+  </data>
   <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
     <value>That status update no longer exists.</value>
   </data>

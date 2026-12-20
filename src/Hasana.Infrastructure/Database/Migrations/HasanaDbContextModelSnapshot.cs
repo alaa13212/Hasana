@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219225813_AddStatusUpdates";
+    public override string LastMigrationId => "20261220000352_AddStatusUpdates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1315,8 +1315,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Kind")
                     .IsRequired()
-                    .HasMaxLength(30)
-                    .HasColumnType("character varying(30)")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
                     .HasColumnName("kind");
 
                 b.Property<int?>("MappingRows")
@@ -1901,14 +1901,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("at");
 
+                b.Property<string>("FromLabelOrName")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("from_label_or_name");
+
                 b.Property<long?>("FromOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("from_owner_id");
-
-                b.Property<string>("FromText")
-                    .HasMaxLength(255)
-                    .HasColumnType("character varying(255)")
-                    .HasColumnName("from_text");
 
                 b.Property<int?>("FromVisibility")
                     .HasColumnType("integer")
@@ -1932,14 +1932,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("role_person_id");
 
+                b.Property<string>("ToLabelOrName")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("to_label_or_name");
+
                 b.Property<long?>("ToOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("to_owner_id");
-
-                b.Property<string>("ToText")
-                    .HasMaxLength(255)
-                    .HasColumnType("character varying(255)")
-                    .HasColumnName("to_text");
 
                 b.Property<int?>("ToVisibility")
                     .HasColumnType("integer")

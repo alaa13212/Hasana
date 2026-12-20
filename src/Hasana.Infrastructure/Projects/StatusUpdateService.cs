@@ -36,27 +36,12 @@ internal sealed class StatusUpdateService(
     {
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
         bool canEdit = await access.CanWorkAsync(project.TeamId, cancellationToken);
-        List<StatusUpdate> newestFirst = await db.StatusUpdates.AsNoTracking()
+        List<StatusUpdate> newestFirst = await db.StatusUpdates.AsNoTracking().Include(update => update.Author)
             .Where(update => update.ProjectId == projectId)
             .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
-            .Select(update => new StatusUpdate
-            {
-                Id = update.Id,
-                Value = update.Value,
-                Title = update.Title,
-                Author = update.Author,
-                IsByAgent = update.IsByAgent,
-                PostedAt = update.PostedAt,
-                IsEdited = update.IsEdited,
-                IsImported = update.IsImported,
-            })
             .ToListAsync(cancellationToken);
-        StatusUpdate? newest = await db.StatusUpdates.AsNoTracking().Include(update => update.Author)
-            .Where(update => update.ProjectId == projectId)
-            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-        StatusUpdateView? latest = newest is null ? null : await ViewAsync(newest, canEdit, cancellationToken);
-        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Where(update => update.Id != newest?.Id).Select(StatusUpdateSummary.From).ToList());
+        StatusUpdateView? latest = newestFirst.Count > 0 ? await ViewAsync(newestFirst[0], canEdit, cancellationToken) : null;
+        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Skip(1).Select(StatusUpdateSummary.From).ToList());
     }
 
     public async Task<StatusUpdateView> GetStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
@@ -99,7 +84,7 @@ internal sealed class StatusUpdateService(
                 Progress = await CountProgressAsync(form.ProjectId, cancellationToken),
             };
             db.StatusUpdates.Add(posted);
-            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToText = posted.Title });
+            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToLabelOrName = posted.Title });
             await notices.ProduceStatusUpdateMentionsAsync(posted, string.Empty, cancellationToken);
         }, cancellationToken);
         return posted.Id;
@@ -116,7 +101,10 @@ internal sealed class StatusUpdateService(
             if (update.Value == form.Value && update.Title == title && update.CurrentProgress == currentProgress.Value && update.NextSteps == nextSteps.Value)
                 return;
 
-            string previous = $"{update.CurrentProgress}\n\n{update.NextSteps}";
+            if (!StillSays(update, form.Previous))
+                throw new RefusedException(Refusal.StatusUpdateChanged);
+
+            string previous = update.WrittenText;
             update.Value = form.Value!.Value;
             update.Title = title;
             update.CurrentProgress = currentProgress.Value;
@@ -129,17 +117,22 @@ internal sealed class StatusUpdateService(
     public Task DeleteAsync(long statusUpdateId, CancellationToken cancellationToken) =>
         ChangeAsync(statusUpdateId, update =>
         {
-            activity.Record(update.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdateDeleted) { FromText = update.Title });
+            activity.Record(update.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdateDeleted) { FromLabelOrName = update.Title });
             db.StatusUpdates.Remove(update);
             return Task.CompletedTask;
         }, cancellationToken);
 
-    private async Task<StatusUpdateView> ViewAsync(StatusUpdate update, bool canEdit, CancellationToken cancellationToken) =>
-        new(StatusUpdateSummary.From(update), update.ProjectId, canEdit,
-            canEdit ? await richText.NameForEditingAsync(update.CurrentProgress, cancellationToken) : string.Empty,
-            await richText.RenderAsync(update.CurrentProgress, cancellationToken),
-            canEdit ? await richText.NameForEditingAsync(update.NextSteps, cancellationToken) : string.Empty,
-            await richText.RenderAsync(update.NextSteps, cancellationToken), update.Progress);
+    private async Task<StatusUpdateView> ViewAsync(StatusUpdate update, bool canEdit, CancellationToken cancellationToken)
+    {
+        (string currentProgress, string currentProgressHtml) = await richText.ShowAsync(update.CurrentProgress, canEdit, cancellationToken);
+        (string nextSteps, string nextStepsHtml) = await richText.ShowAsync(update.NextSteps, canEdit, cancellationToken);
+        return new StatusUpdateView(StatusUpdateSummary.From(update), update.ProjectId, canEdit, currentProgress, currentProgressHtml, nextSteps, nextStepsHtml, update.Progress);
+    }
+
+    private bool StillSays(StatusUpdate update, StatusUpdateContent seen) =>
+        update.Value == seen.Value && update.Title == seen.Title
+        && update.CurrentProgress == StoredText.Of(seen.CurrentProgress, markdownText).Value
+        && update.NextSteps == StoredText.Of(seen.NextSteps, markdownText).Value;
 
     private StoredText Store(string typed) => TextLimit.OF_STATUS_UPDATE_TEXT.Store(typed, markdownText);
 

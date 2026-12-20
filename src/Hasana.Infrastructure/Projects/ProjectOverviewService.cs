@@ -33,8 +33,8 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         IReadOnlyList<ProjectMemberSummary>? members = project.Visibility == ProjectVisibility.Private ? await ReadMembersAsync(projectId, cancellationToken) : null;
         IReadOnlyList<ProjectActivityView> latest = await ReadActivityAsync(projectId, LATEST_ACTIVITY + 1, cancellationToken);
         Person? owner = await db.People.AsNoTracking().SingleOrDefaultAsync(person => person.Id == project.OwnerId, cancellationToken);
-        return new ProjectOverview(canEdit, canEdit ? await richText.NameForEditingAsync(project.Description, cancellationToken) : string.Empty,
-            await richText.RenderAsync(project.Description, cancellationToken), members, await CountAsync(projectId, cancellationToken),
+        (string description, string descriptionHtml) = await richText.ShowAsync(project.Description, canEdit, cancellationToken);
+        return new ProjectOverview(canEdit, description, descriptionHtml, members, await CountAsync(projectId, cancellationToken),
             latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner))
         {
             BacklogHealth = project.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
@@ -97,7 +97,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             .Where(role => role.ProjectId == project.Id)
             .OrderByDescending(role => role.PersonId == project.OwnerId).ThenBy(role => role.Person.Name).ThenBy(role => role.PersonId)
             .ToListAsync(cancellationToken);
-        return roles.Select(role => new ProjectRoleView(PersonSummary.From(role.Person), role.Label)).ToList();
+        return roles.Select(ProjectRoleView.From).ToList();
     }
 
     private async Task<OverviewCounts> CountAsync(long projectId, CancellationToken cancellationToken)
@@ -124,13 +124,6 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         long[] ids = entries.Where(entry => entry.Kind == ProjectActivityKind.DescriptionChanged).Select(entry => entry.Id).ToArray();
         Dictionary<long, long> revisions = await db.ProjectDescriptionRevisions.AsNoTracking().Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
-        return entries.Select(entry => new ProjectActivityView(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility,
-            revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null,
-            entry.FromOwner is null ? null : PersonSummary.From(entry.FromOwner), entry.ToOwner is null ? null : PersonSummary.From(entry.ToOwner))
-        {
-            RolePerson = entry.RolePerson is null ? null : PersonSummary.From(entry.RolePerson),
-            FromText = entry.FromText,
-            ToText = entry.ToText,
-        }).ToList();
+        return entries.Select(entry => ProjectActivityView.From(entry, revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null)).ToList();
     }
 }
