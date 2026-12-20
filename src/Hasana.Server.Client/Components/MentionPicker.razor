@@ -58,7 +58,7 @@
         _refusal = null;
         await AddAsync(async () => (await Teams.GetPeopleAsync(CancellationToken.None)).Select(person => new MentionTarget(MentionKind.Person, person.Id, person.Name)));
         await AddAsync(async () => (await Teams.GetTeamsAsync(CancellationToken.None)).Teams.Select(team => new MentionTarget(MentionKind.Team, team.Id, team.Name)));
-        await AddAsync(async () => (await Projects.GetProjectsAsync(CancellationToken.None)).Select(project => new MentionTarget(MentionKind.Project, project.Id, project.Name)));
+        await AddAsync(async () => (await Projects.GetActiveProjectsAsync(CancellationToken.None)).Select(project => new MentionTarget(MentionKind.Project, project.Id, project.Name)));
         await AddAsync(ReadTasksAsync);
     }
 

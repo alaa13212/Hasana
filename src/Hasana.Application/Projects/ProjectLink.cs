@@ -1,3 +1,5 @@
+using Hasana.Domain.Projects;
+
 namespace Hasana.Application.Projects;
 
 /// <summary>Where a project's page lives.</summary>
@@ -30,6 +32,9 @@ public static class ProjectLink
     /// <summary>The last segment of the path that composes a new Status update.</summary>
     public const string NEW_SEGMENT = "new";
 
+    /// <summary>The query name that picks the value a new Status update starts with.</summary>
+    public const string VALUE_QUERY = "value";
+
     /// <summary>The last segment of the path that edits a Status update.</summary>
     public const string EDIT_SEGMENT = "edit";
 
@@ -53,6 +58,9 @@ public static class ProjectLink
 
     /// <summary>The path of the page that composes a new Status update of a project.</summary>
     public static string NewStatusUpdatePathOf(long projectId) => $"{PathOf(projectId)}/{STATUS_UPDATES_SEGMENT}/{NEW_SEGMENT}";
+
+    /// <summary>The path of the page that composes a new Status update of a project, starting with <paramref name="value" /> chosen.</summary>
+    public static string NewStatusUpdatePathOf(long projectId, StatusUpdateValue value) => $"{NewStatusUpdatePathOf(projectId)}?{VALUE_QUERY}={value}";
 
     /// <summary>The path of the page that edits a Status update of a project.</summary>
     public static string StatusUpdateEditPathOf(long projectId, long statusUpdateId) => $"{PathOf(projectId)}/{STATUS_UPDATES_SEGMENT}/{statusUpdateId}/{EDIT_SEGMENT}";

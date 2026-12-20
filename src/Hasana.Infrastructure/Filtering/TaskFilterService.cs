@@ -2,6 +2,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -19,10 +20,10 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
         if (projectId is { } shown)
             await access.RequireReadAsync(shown, cancellationToken);
 
-        List<FilterChoice> projects = await db.Projects.Where(scope.Projects).OrderBy(project => project.Name).ThenBy(project => project.Id)
+        List<FilterChoice> projects = await db.Projects.Where(scope.Projects).Where(Project.IsActive).OrderBy(project => project.Name).ThenBy(project => project.Id)
             .Select(project => new FilterChoice(project.Id, project.Name))
             .ToListAsync(cancellationToken);
-        long[] listIds = projectId is { } one ? [one] : projects.Select(project => project.Id).ToArray();
+        long[] listIds = projectId is { } one ? [one] : await db.Projects.Where(scope.Projects).Select(project => project.Id).ToArrayAsync(cancellationToken);
         List<PersonSummary> people = (await db.People.AsNoTracking().OrderBy(person => person.Name).ThenBy(person => person.Id).ToListAsync(cancellationToken))
             .Select(PersonSummary.From).ToList();
         List<FilterChoice> teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id)

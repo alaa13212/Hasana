@@ -53,10 +53,10 @@
                     }
                     else if (Shown is InboxView.Archived or InboxView.Snoozed)
                     {
-                        <div id="put-away-views" class="join">
-                            <a id="inbox-Archived-list" class="@($"btn btn-sm join-item {(Shown == InboxView.Archived ? "btn-active" : "btn-ghost")}")" href="@PathOf(InboxView.Archived)">@Localizer["ArchivedItems"]</a>
-                            <a id="inbox-Snoozed" class="@($"btn btn-sm join-item {(Shown == InboxView.Snoozed ? "btn-active" : "btn-ghost")}")" href="@PathOf(InboxView.Snoozed)">@Localizer["SnoozedItems"]</a>
-                        </div>
+                        <SegmentedTabs Id="put-away-views">
+                            <SegmentedTab Id="inbox-Archived-list" IsActive="Shown == InboxView.Archived" Href="@PathOf(InboxView.Archived)">@Localizer["ArchivedItems"]</SegmentedTab>
+                            <SegmentedTab Id="inbox-Snoozed" IsActive="Shown == InboxView.Snoozed" Href="@PathOf(InboxView.Snoozed)">@Localizer["SnoozedItems"]</SegmentedTab>
+                        </SegmentedTabs>
                     }
                 </div>
             </div>

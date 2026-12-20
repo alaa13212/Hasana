@@ -5328,4 +5328,46 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>لا يمكن عرض هذه الأسابيع.</value>
   </data>
+  <data name="ProjectActivityCompleted" xml:space="preserve">
+    <value>أكمل المشروع</value>
+  </data>
+  <data name="ProjectActivityReopened" xml:space="preserve">
+    <value>أعاد فتح المشروع</value>
+  </data>
+  <data name="ProjectActivityArchived" xml:space="preserve">
+    <value>أرشف المشروع</value>
+  </data>
+  <data name="ProjectActivityUnarchived" xml:space="preserve">
+    <value>ألغى أرشفة المشروع</value>
+  </data>
+  <data name="RefusalProjectCompletionNeedsCompleteUpdate" xml:space="preserve">
+    <value>يكتمل المشروع بتحديث حالة «مكتمل». انشر تحديثًا كهذا لإكماله.</value>
+  </data>
+  <data name="CompleteProject" xml:space="preserve">
+    <value>إكمال المشروع</value>
+  </data>
+  <data name="ReopenProject" xml:space="preserve">
+    <value>إعادة فتح المشروع</value>
+  </data>
+  <data name="ArchiveProject" xml:space="preserve">
+    <value>أرشفة المشروع</value>
+  </data>
+  <data name="UnarchiveProject" xml:space="preserve">
+    <value>إلغاء الأرشفة</value>
+  </data>
+  <data name="ProjectArchivedBanner" xml:space="preserve">
+    <value>هذا المشروع مؤرشف. لا يظهر في الشريط الجانبي ولا في قائمة المشاريع، ويُفتح ويُعدَّل كما كان.</value>
+  </data>
+  <data name="ProjectCompleted" xml:space="preserve">
+    <value>مكتمل</value>
+  </data>
+  <data name="ActiveProjects" xml:space="preserve">
+    <value>النشطة</value>
+  </data>
+  <data name="ArchivedProjects" xml:space="preserve">
+    <value>المؤرشفة</value>
+  </data>
+  <data name="NoArchivedProjects" xml:space="preserve">
+    <value>لا توجد مشاريع مؤرشفة.</value>
+  </data>
 </root>

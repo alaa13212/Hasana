@@ -74,6 +74,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("post_status_update", new { statusUpdate = new { projectId = _project, value = "OnTrack", title = "Week" } }),
             Named("edit_status_update", new { statusUpdate = new { statusUpdateId = 1, title = "Week" } }),
             Named("delete_status_update", new { statusUpdateId = 1 }),
+            Named("set_project_completed", new { projectId = _project, isCompleted = false }),
             Named("change_dates", new { dates = new { taskId = _task, due = new { date = "2027-01-15" } } }),
             Named("undo_date_change", new { undoToken = Guid.NewGuid() }),
             Named("set_completed", new { taskId = _task, isCompleted = true }),
@@ -679,6 +680,39 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.False(place.TryGetProperty("required", out JsonElement required) && required.EnumerateArray().Any(name => name.GetString() is "taskId" or "statusUpdateId"));
         Assert.All(new[] { "taskId", "statusUpdateId" }, name => Assert.Contains("Exactly one of taskId and statusUpdateId is required.", place.GetProperty("properties").GetProperty(name).GetProperty("description").GetString()));
         Assert.Contains(await _workspace.Server.Api<IInboxService>(_mona.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.CommentedOnStatusUpdate);
+    }
+
+    [Fact]
+    public async Task An_agent_completes_a_project_only_after_a_Complete_update_and_reopens_it()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("set_project_completed", Args(new { projectId = _project, isCompleted = true }), cancellationToken: Ct);
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: ProjectCompletionNeedsCompleteUpdate.", TextOf(refused));
+
+        await agent.CallOkAsync("post_status_update", new { statusUpdate = new { projectId = _project, value = "Complete", title = "Shipped" } });
+        Assert.True((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).IsCompleted);
+        await agent.CallOkAsync("set_project_completed", new { projectId = _project, isCompleted = false });
+        Assert.False((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).IsCompleted);
+        await agent.CallOkAsync("set_project_completed", new { projectId = _project, isCompleted = true });
+
+        Assert.True((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).IsCompleted);
+        IReadOnlyList<ProjectActivityView> activity = await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct);
+        Assert.Equal([(ProjectActivityKind.Completed, true), (ProjectActivityKind.Reopened, true), (ProjectActivityKind.Completed, true)],
+            activity.Where(entry => entry.Kind is ProjectActivityKind.Completed or ProjectActivityKind.Reopened).Select(entry => (entry.Kind, entry.Actor.Name == "Mona Al-Saud[bot]")));
+    }
+
+    [Fact]
+    public async Task An_agent_is_told_a_Backlog_never_completes()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Daily", _art);
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CallToolResult refused = await agent.CallToolAsync("set_project_completed", Args(new { projectId = backlog, isCompleted = true }), cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: StatusUpdateNeedsDeliveryProject.", TextOf(refused));
     }
 
     [Fact]

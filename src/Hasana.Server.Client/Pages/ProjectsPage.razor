@@ -33,7 +33,12 @@
     </Actions>
 </PageHeading>
 
-<ItemList TItem="ProjectSummary" Id="projects" Items="_projects" EmptyText="@Localizer["NoProjects"]" ItemClass="@(_ => "row-linked")">
+<SegmentedTabs Id="project-list-views" Class="mb-3 self-start">
+    <SegmentedTab Id="projects-active" IsActive="!IsArchivedShown" Href="@ROUTE">@Localizer["ActiveProjects"]</SegmentedTab>
+    <SegmentedTab Id="projects-archived" IsActive="IsArchivedShown" Href="@ARCHIVED_ROUTE">@Localizer["ArchivedProjects"]</SegmentedTab>
+</SegmentedTabs>
+
+<ItemList TItem="ProjectSummary" Id="projects" Items="Shown" EmptyText="@Localizer[IsArchivedShown ? "NoArchivedProjects" : "NoProjects"]" ItemClass="@(_ => "row-linked")">
     <ItemTemplate Context="project">
         <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
         <div class="list-col-grow flex min-w-0 flex-col">
@@ -42,6 +47,10 @@
                 <span class="project-owner">@Localizer.WithUserText("OwnedBy", project.TeamName)</span>
                 <span aria-hidden="true">·</span>
                 <span class="project-kind">@Localizer.Name(project.Kind)</span>
+                @if (project.IsCompleted)
+                {
+                    <span class="badge badge-success badge-soft badge-sm project-completed">@Localizer["ProjectCompleted"]</span>
+                }
             </span>
         </div>
         <VisibilityBadge Visibility="project.Visibility"/>
@@ -53,11 +62,24 @@
     /// <summary>Where the list of projects lives.</summary>
     public const string ROUTE = ProjectLink.ROOT;
 
+    /// <summary>The query name that shows archived projects instead of the others.</summary>
+    public const string ARCHIVED_QUERY = "archived";
+
+    private const string ARCHIVED_ROUTE = $"{ROUTE}?{ARCHIVED_QUERY}=true";
+
     private readonly NewProjectForm _newProject = new();
     private IReadOnlyList<ProjectSummary>? _projects;
     private IReadOnlyList<PersonSummary> _people = [];
     private TeamList? _teams;
     private long _createdId;
+
+    /// <summary>Whether the address asks for the archived projects.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ARCHIVED_QUERY)]
+    public bool? Archived { get; set; }
+
+    private bool IsArchivedShown => Archived == true;
+
+    private IReadOnlyList<ProjectSummary>? Shown => _projects?.Where(project => project.IsArchived == IsArchivedShown).ToList();
 
     /// <summary>No team yet, then every team in the workspace.</summary>
     private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Select(team => (long?)team.Id) ?? []];

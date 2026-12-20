@@ -11,6 +11,12 @@ namespace Hasana.Application.Agents;
 /// </summary>
 public sealed record AgentProject(long Id, string Name, string TeamName, ProjectVisibility Visibility, string Description, bool CanEdit, AgentNamed? Owner)
 {
+    /// <summary>Whether the project is completed.</summary>
+    public bool IsCompleted { get; init; }
+
+    /// <summary>Whether the project is archived.</summary>
+    public bool IsArchived { get; init; }
+
     /// <summary>The Backlog health of a Backlog; null for a Delivery project.</summary>
     public BacklogHealth? BacklogHealth { get; init; }
 

@@ -86,6 +86,10 @@ else
     [Parameter]
     public long? StatusUpdateId { get; set; }
 
+    /// <summary>The value a new update starts with chosen; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VALUE_QUERY)]
+    public string? StartValue { get; set; }
+
     protected override IEnumerable<LiveItem> Watching => _project is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
 
     private bool IsEditing => StatusUpdateId is not null;
@@ -104,7 +108,7 @@ else
             _isOvertaken = false;
             _form = IsEditing
                 ? new StatusUpdateEditForm { StatusUpdateId = StatusUpdateId!.Value }
-                : new NewStatusUpdateForm { ProjectId = ProjectId };
+                : new NewStatusUpdateForm { ProjectId = ProjectId, Value = Enum.TryParse(StartValue, out StatusUpdateValue value) && Enum.IsDefined(value) ? value : null };
         }
 
         await base.OnParametersSetAsync();

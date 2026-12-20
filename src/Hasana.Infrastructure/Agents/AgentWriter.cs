@@ -123,6 +123,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
                 await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = UnlessNone(ownerId) }, cancellationToken);
         }, cancellationToken);
 
+    public Task SetProjectCompletedAsync(ProjectCompletionForm form, CancellationToken cancellationToken) => projects.SetCompletedAsync(form, cancellationToken);
+
     public Task<long> PostStatusUpdateAsync(NewStatusUpdateForm form, CancellationToken cancellationToken) => statusUpdates.PostAsync(form, cancellationToken);
 
     /// <remarks>One decision, so no one else changes the update between reading the parts the agent left out and saving.</remarks>

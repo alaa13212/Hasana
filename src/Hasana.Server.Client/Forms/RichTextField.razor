@@ -23,10 +23,10 @@
                 </button>
             }
         </div>
-        <div class="join" role="group" aria-labelledby="@LabelId">
-            <button id="@WriteId" type="button" class="@ModeClass(!_isPreview)" aria-pressed="@PressedOf(!_isPreview)" @onclick="ShowWriting">@Localizer["EditorWrite"]</button>
-            <button id="@PreviewId" type="button" class="@ModeClass(_isPreview)" aria-pressed="@PressedOf(_isPreview)" @onclick="PreviewAsync">@Localizer["EditorPreview"]</button>
-        </div>
+        <SegmentedTabs IsCompact="true" role="group" aria-labelledby="@LabelId">
+            <SegmentedTab Id="@WriteId" IsActive="!_isPreview" OnClick="ShowWriting">@Localizer["EditorWrite"]</SegmentedTab>
+            <SegmentedTab Id="@PreviewId" IsActive="_isPreview" OnClick="PreviewAsync">@Localizer["EditorPreview"]</SegmentedTab>
+        </SegmentedTabs>
     </div>
     @if (_isPreview)
     {
@@ -140,8 +140,6 @@
         _watching = await TextArea.WatchPastedImagesAsync(_textArea, () => InvokeAsync(SendPastedAsync));
     }
 
-    private static string ModeClass(bool isActive) => isActive ? "btn btn-xs btn-active join-item" : "btn btn-xs btn-ghost join-item";
-
     private static IconName IconOf(EditorFormat format) => format switch
     {
         EditorFormat.Bold => IconName.Bold,
@@ -155,8 +153,6 @@
         EditorFormat.Code => IconName.Code,
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
     };
-
-    private static string PressedOf(bool isPressed) => isPressed ? "true" : "false";
 
     private async Task FormatAsync(EditorFormat format)
     {

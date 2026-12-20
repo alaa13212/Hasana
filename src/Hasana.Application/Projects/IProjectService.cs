@@ -11,6 +11,9 @@ public interface IProjectService
     /// <summary>Every project the person may read, ordered by name.</summary>
     Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken);
 
+    /// <summary>Every project the person may read that is not archived, ordered by name: what the side navigation, the team page and project pickers offer.</summary>
+    Task<IReadOnlyList<ProjectSummary>> GetActiveProjectsAsync(CancellationToken cancellationToken);
+
     /// <summary>
     ///     Creates a project owned by a team, with the caller as its Project owner, and answers its id. Whoever works on the team's projects may; anyone else is
     ///     refused with <see cref="Refusal.ProjectChangeNotAllowed" />, and a person it is shared with who is not active with
@@ -65,6 +68,16 @@ public interface IProjectService
     ///     team or one above it, and with <see cref="Refusal.UnknownPerson" /> for a required reviewer who is not active.
     /// </summary>
     Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Completes a Delivery project, even with open tasks, or reopens it, recording either in its Project activity; asking for what it already is changes nothing.
+    ///     Under the same rule as <see cref="CreateProjectAsync" />; completing a Backlog refuses with <see cref="Refusal.StatusUpdateNeedsDeliveryProject" />, and
+    ///     completing a Delivery project with <see cref="Refusal.ProjectCompletionNeedsCompleteUpdate" /> unless its latest Status update is a Complete one.
+    /// </summary>
+    Task SetCompletedAsync(ProjectCompletionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Archives a project or brings it back, recording either in its Project activity, under the same rule as <see cref="CreateProjectAsync" />; asking for what it already is changes nothing.</summary>
+    Task SetArchivedAsync(ProjectArchiveForm form, CancellationToken cancellationToken);
 
     /// <summary>Pins a project to the caller's side navigation; pinning it again changes nothing. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task PinProjectAsync(long projectId, CancellationToken cancellationToken);

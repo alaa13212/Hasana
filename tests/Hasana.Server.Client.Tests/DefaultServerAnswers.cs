@@ -319,6 +319,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITeamService>(service => service.ChangePoliciesAsync(default!, default));
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
+        server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
         server.Answer<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), new ProjectDecisions([], [], false));
@@ -348,6 +349,8 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetVisibilityAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetArchivedAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetCompletedAsync(default!, default));
         server.Answer<IProjectService>(service => service.PinProjectAsync(0, default));
         server.Answer<IProjectService>(service => service.UnpinProjectAsync(0, default));
     }

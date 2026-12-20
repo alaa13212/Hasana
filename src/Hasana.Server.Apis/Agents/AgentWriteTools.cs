@@ -39,7 +39,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 
     [McpServerTool(Name = "post_status_update", Title = "Post a status update", UseStructuredContent = true)]
     [Description("Posts a Status update on a Delivery project: its value, a title and two Markdown parts, the current progress and what is next (Mentions are links such as [Huda](hasana:person/12), and those mentioned are told; nobody else is). " +
-                 "Hasana takes the snapshot of task and milestone progress itself.")]
+                 "Hasana takes the snapshot of task and milestone progress itself. A Complete update completes the project, and any other value reopens a completed one.")]
     public async Task<CreatedItem> PostStatusUpdateAsync(NewStatusUpdateForm statusUpdate, CancellationToken cancellationToken) => new(await writer.PostStatusUpdateAsync(statusUpdate, cancellationToken));
 
     [McpServerTool(Name = "edit_status_update", Title = "Edit a status update")]
@@ -49,6 +49,12 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     [McpServerTool(Name = "delete_status_update", Title = "Delete a status update")]
     [Description("Deletes a Status update for good.")]
     public Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) => writer.DeleteStatusUpdateAsync(statusUpdateId, cancellationToken);
+
+    [McpServerTool(Name = "set_project_completed", Title = "Complete or reopen a project")]
+    [Description("Completes a Delivery project, even with open tasks, or reopens it with isCompleted false; both are recorded in its Project activity. " +
+                 "Completing a Backlog is refused as status-update-needs-delivery-project, since a Backlog never completes, and completing a Delivery project as project-completion-needs-complete-update unless the project's latest Status update is Complete: post_status_update with value Complete completes it in one step, and any other value reopens it.")]
+    public Task SetProjectCompletedAsync(long projectId, bool isCompleted, CancellationToken cancellationToken) =>
+        writer.SetProjectCompletedAsync(new ProjectCompletionForm { ProjectId = projectId, IsCompleted = isCompleted }, cancellationToken);
 
     [McpServerTool(Name = "change_dates", Title = "Change a task's dates", UseStructuredContent = true)]
     [Description("Moves a task's Due date (due), Start date (start) or both: what you leave out stays, and a due or start with no date clears it. Ask for a reason (reasonPreset, reasonText) only when the Due date moves; it is optional. " +
