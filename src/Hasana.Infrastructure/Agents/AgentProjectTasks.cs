@@ -43,7 +43,7 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
         List<SectionedTaskRow> read = await taskRows.ReadPageAsync(source, new TaskRowsWindow(offset, AgentPage<AgentTaskRow>.SIZE + 1), cancellationToken);
         List<AgentTaskRow> rows = read
             .Take(AgentPage<AgentTaskRow>.SIZE)
-            .Select(row => AgentTaskRow.From(row.Row, new AgentTaskListing(project.Name, row.SectionId is { } id ? sections[id] : null)))
+            .Select(row => AgentTaskRow.From(row.Row, AgentTaskPlaceReadout.OnPage(project.Name, row.SectionId is { } id ? sections[id] : null)))
             .ToList();
         return new AgentPage<AgentTaskRow>(rows, read.Count > rows.Count ? (offset + rows.Count).ToString(CultureInfo.InvariantCulture) : null);
     }

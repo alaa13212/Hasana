@@ -44,7 +44,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             detail.Homes.Select(home => new AgentHome(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName)).ToList(),
             detail.Tags.Select(tag => new AgentNamed(tag.Id, tag.Name)).ToList(),
             detail.Fields.Select(AgentFieldValue.From).ToList(),
-            detail.SubtaskSections.Select(section => new AgentSection(section.Id, section.Name, section.Tasks.Select(row => AgentTaskRow.From(row, AgentTaskListing.NONE)).ToList())).ToList(),
+            detail.SubtaskSections.Select(section => new AgentSection(section.Id, section.Name, section.Tasks.Select(row => AgentTaskRow.From(row, AgentTaskPlaceReadout.NONE)).ToList())).ToList(),
             (detail.Attachments ?? []).Select(AgentAttachment.From).ToList(),
             (detail.Review?.Deliverables ?? []).Select(ToDeliverable).ToList(),
             await ReadCommentsAsync(detail, cancellationToken),
@@ -142,7 +142,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             await richText.NameForAgentAsync(stored.NextSteps, view.CanEdit, cancellationToken), view.Progress);
     }
 
-    private static IEnumerable<AgentTaskRow> PartOf(IEnumerable<MyTaskRow> rows, AgentMyTasksPart part) => rows.Select(row => AgentTaskRow.InPart(row.Task, part));
+    private static IEnumerable<AgentTaskRow> PartOf(IEnumerable<MyTaskRow> rows, AgentMyTasksPart part) => rows.Select(row => AgentTaskRow.From(row.Task, AgentTaskPlaceReadout.InPart(part)));
 
     private static SearchGroup<TOut> Show<TIn, TOut>(SearchGroup<TIn> group, Func<TIn, TOut> show) => new(group.Items.Select(show).ToList(), group.Total);
 
