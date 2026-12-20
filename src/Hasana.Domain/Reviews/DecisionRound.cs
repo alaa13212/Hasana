@@ -18,6 +18,9 @@ public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthor
 
     public const int MAX_ANSWER_LENGTH = 5_000;
 
+    /// <summary>The outcomes that record a decision; a round sent back records none.</summary>
+    public static readonly IReadOnlyList<DecisionOutcome> DECIDING_OUTCOMES = [DecisionOutcome.OptionPicked, DecisionOutcome.Answered, DecisionOutcome.Declined];
+
     public long Id { get; set; }
 
     public long RequestId { get; set; }

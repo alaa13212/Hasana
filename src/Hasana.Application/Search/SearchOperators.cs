@@ -13,6 +13,12 @@ public static class SearchOperators
     /// <summary>The value of <see cref="SearchOperator.Is" /> for tasks that are done.</summary>
     public const string DONE = "done";
 
+    /// <summary>The value of <see cref="SearchOperator.Is" /> for Blocked tasks.</summary>
+    public const string BLOCKED = "blocked";
+
+    /// <summary>The value of <see cref="SearchOperator.Is" /> for Blocking tasks.</summary>
+    public const string BLOCKING = "blocking";
+
     private const char SEPARATOR = ':';
     private const char QUOTE = '"';
     private const string DAYS_SUFFIX = "d";
@@ -23,10 +29,12 @@ public static class SearchOperators
     private static readonly WorkStatus[] OPEN_STATUSES_EXCLUDED = [WorkStatus.Done, WorkStatus.Approved, WorkStatus.Rejected];
     private static readonly WorkStatus[] DONE_STATUSES = [WorkStatus.Done, WorkStatus.Approved];
 
-    private static readonly Dictionary<string, Func<FilterCondition>> STATUS_CONDITIONS = new()
+    private static readonly Dictionary<string, Func<FilterCondition>> IS_CONDITIONS = new()
     {
         [OPEN] = () => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.IsNot, Values = OPEN_STATUSES_EXCLUDED.Select(status => status.ToString()).ToList() },
         [DONE] = () => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = DONE_STATUSES.Select(status => status.ToString()).ToList() },
+        [BLOCKED] = () => new FilterCondition { Field = FilterField.Blocked, Operator = FilterOperator.Is },
+        [BLOCKING] = () => new FilterCondition { Field = FilterField.Blocking, Operator = FilterOperator.Is },
     };
 
     private static readonly Dictionary<SearchOperator, OperatorKind> KINDS = new()
@@ -88,7 +96,7 @@ public static class SearchOperators
     /// <summary>The values that need no lookup: those of <see cref="SearchOperator.Is" />, <see cref="SearchOperator.Due" /> and <see cref="SearchOperator.Start" />, and <see cref="FilterValues.ME" /> for people and teams.</summary>
     public static IReadOnlyList<string> StaticValuesOf(SearchOperator searchOperator) => searchOperator switch
     {
-        SearchOperator.Is => STATUS_CONDITIONS.Keys.ToList(),
+        SearchOperator.Is => IS_CONDITIONS.Keys.ToList(),
         SearchOperator.Due or SearchOperator.Start => PERIODS.Keys.ToList(),
         _ when NamedTypeOf(searchOperator) is FilterValueType.Person or FilterValueType.Team => [FilterValues.ME],
         _ => [],
@@ -97,8 +105,8 @@ public static class SearchOperators
     /// <summary>The value that writes <paramref name="condition" /> as typed, such as <c>open</c> or <c>+3d</c>; null for a condition no operator writes.</summary>
     public static string? ValueOf(FilterCondition condition)
     {
-        if (condition.Field == FilterField.Status)
-            return STATUS_CONDITIONS.Keys.FirstOrDefault(value => IsSame(StatusCondition(value)!, condition));
+        if (condition.Field is FilterField.Status or FilterField.Blocked or FilterField.Blocking)
+            return IS_CONDITIONS.Keys.FirstOrDefault(value => IsSame(IsCondition(value)!, condition));
 
         if (condition.Field is not (FilterField.DueDate or FilterField.StartDate) || condition.Operator != FilterOperator.Is || condition.Date is not { } date)
             return null;
@@ -151,7 +159,7 @@ public static class SearchOperators
     {
         string text = value.ToLowerInvariant();
         if (searchOperator == SearchOperator.Is)
-            return StatusCondition(text);
+            return IsCondition(text);
 
         if (searchOperator is SearchOperator.Due or SearchOperator.Start)
             return DateCondition(FieldOf(searchOperator)!.Value, text);
@@ -205,12 +213,12 @@ public static class SearchOperators
         return (text[start..end], end);
     }
 
-    private static bool IsSame(FilterCondition first, FilterCondition second) => first.Operator == second.Operator && first.Values.SequenceEqual(second.Values);
+    private static bool IsSame(FilterCondition first, FilterCondition second) => first.Field == second.Field && first.Operator == second.Operator && first.IsNo == second.IsNo && first.Values.SequenceEqual(second.Values);
 
     private static FilterCondition NamedCondition(SearchOperator searchOperator, string value) =>
         new() { Field = FieldOf(searchOperator)!.Value, Operator = FilterOperator.Is, Values = [value] };
 
-    private static FilterCondition? StatusCondition(string value) => STATUS_CONDITIONS.TryGetValue(value, out Func<FilterCondition>? make) ? make() : null;
+    private static FilterCondition? IsCondition(string value) => IS_CONDITIONS.TryGetValue(value, out Func<FilterCondition>? make) ? make() : null;
 
     private static FilterCondition? DateCondition(FilterField field, string value)
     {

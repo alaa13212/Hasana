@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Hasana.Application.Agents;
+using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using ModelContextProtocol.Server;
 
@@ -31,13 +32,32 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);
 
     [McpServerTool(Name = "update_project", Title = "Update a project")]
-    [Description("Changes a project's Overview text (its description) as Markdown, with the people it newly mentions told. " +
-                 "It needs previousDescription, the description get_project gave: a change by someone else since is refused.")]
+    [Description("Changes a project's Overview text (its description) as Markdown, with the people it newly mentions told, and its Project owner; what is left out stays. " +
+                 "A description needs previousDescription, the description get_project gave: a change by someone else since is refused. " +
+                 "ownerId names a person who works on the owning team's projects, who is told, or 0 for no owner.")]
     public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) => writer.UpdateProjectAsync(update, cancellationToken);
 
-    [McpServerTool(Name = "change_due_date", Title = "Change the due date")]
-    [Description("Changes a task's Due date, or clears it with no dueDate, with an optional preset reason and text.")]
-    public Task ChangeDueDateAsync(ChangeDueDateForm dueDate, CancellationToken cancellationToken) => writer.ChangeDueDateAsync(dueDate, cancellationToken);
+    [McpServerTool(Name = "post_status_update", Title = "Post a status update", UseStructuredContent = true)]
+    [Description("Posts a Status update on a Delivery project: its value, a title and two Markdown parts, the current progress and what is next (Mentions are links such as [Huda](hasana:person/12), and those mentioned are told; nobody else is). " +
+                 "Hasana takes the snapshot of task and milestone progress itself.")]
+    public async Task<CreatedItem> PostStatusUpdateAsync(NewStatusUpdateForm statusUpdate, CancellationToken cancellationToken) => new(await writer.PostStatusUpdateAsync(statusUpdate, cancellationToken));
+
+    [McpServerTool(Name = "edit_status_update", Title = "Edit a status update")]
+    [Description("Changes a Status update's value, title or Markdown parts; what is left out stays. It keeps its snapshot and posting date and shows as Edited.")]
+    public Task EditStatusUpdateAsync(AgentStatusUpdateEdit statusUpdate, CancellationToken cancellationToken) => writer.EditStatusUpdateAsync(statusUpdate, cancellationToken);
+
+    [McpServerTool(Name = "delete_status_update", Title = "Delete a status update")]
+    [Description("Deletes a Status update for good.")]
+    public Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) => writer.DeleteStatusUpdateAsync(statusUpdateId, cancellationToken);
+
+    [McpServerTool(Name = "change_dates", Title = "Change a task's dates", UseStructuredContent = true)]
+    [Description("Moves a task's Due date (due), Start date (start) or both: what you leave out stays, and a due or start with no date clears it. Ask for a reason (reasonPreset, reasonText) only when the Due date moves; it is optional. " +
+                 "Those concerned are told at once. The answer's undoToken undoes the change with undo_date_change until its undoExpiresAt.")]
+    public Task<DateChangeResult> ChangeDatesAsync(AgentDatesChange dates, CancellationToken cancellationToken) => writer.ChangeDatesAsync(dates, cancellationToken);
+
+    [McpServerTool(Name = "undo_date_change", Title = "Undo a date change")]
+    [Description("Undoes a change_dates change by its undoToken, for a short time after it, as if it never happened; those told of it are told the dates are back. Refused as undo-dates-changed-since when a date it moved has changed since.")]
+    public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) => writer.UndoDateChangeAsync(undoToken, cancellationToken);
 
     [McpServerTool(Name = "change_dependencies", Title = "Change a task's dependencies")]
     [Description("Takes away the dependencies named in remove, then adds those in add, on the task taskId, all or none. Each link names the otherTaskId, a direction (BlockedBy, the default, when the other task blocks this one; Blocking when this task blocks the other) " +

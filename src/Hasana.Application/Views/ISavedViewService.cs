@@ -21,30 +21,31 @@ public interface ISavedViewService
     Task SaveDefaultAsync(SaveDefaultForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The shared views of a project or an Intake page, the default first and then the rest by name, and whether the caller may change them.
-    ///     Refuses with <see cref="Refusal.InvalidSavedViewTarget" /> for a page whose views are personal, and as <see cref="GetDefaultAsync" /> does.
+    ///     The named views of a page, the default first and then the rest by name, and whether the caller may change them. A project's or an
+    ///     Intake's are shared by its readers; My Tasks' are the caller's own, which nobody else sees.
+    ///     Refuses with <see cref="Refusal.InvalidSavedViewTarget" /> for the Inbox, which has none, and as <see cref="GetDefaultAsync" /> does.
     /// </summary>
     Task<PageViews> GetViewsAsync(SavedViewTarget target, CancellationToken cancellationToken);
 
-    /// <summary>The latest version of a shared view, its unavailable conditions marked; none once it is gone or when it is not of the page. Refuses as <see cref="GetViewsAsync" /> does.</summary>
+    /// <summary>The latest version of a named view, its unavailable conditions marked; none once it is gone or when it is not of the page. Refuses as <see cref="GetViewsAsync" /> does.</summary>
     Task<FoundView> GetViewAsync(ViewReference reference, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a shared view of what a page holds, telling nobody, and returns its id. Whoever may save the page's default may; others are refused
+    ///     Makes a named view of what a page holds, telling nobody, and returns its id. Whoever may save the page's default may; others are refused
     ///     with <see cref="Refusal.SavedDefaultNotAllowed" />. Refuses with <see cref="Refusal.InvalidViewName" /> or <see cref="Refusal.ViewNameTaken" />
     ///     (a name another view of the page has, letter case ignored), and as <see cref="SaveDefaultAsync" /> does.
     /// </summary>
     Task<long> CreateViewAsync(NewViewForm form, CancellationToken cancellationToken);
 
-    /// <summary>Replaces what a shared view holds with what a page holds now. Refuses with <see cref="Refusal.UnknownNamedView" /> and as <see cref="CreateViewAsync" /> does.</summary>
+    /// <summary>Replaces what a named view holds with what a page holds now. Refuses with <see cref="Refusal.UnknownNamedView" /> and as <see cref="CreateViewAsync" /> does.</summary>
     Task ChangeViewAsync(ChangeViewForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a shared view. Refuses as <see cref="CreateViewAsync" /> does, and with <see cref="Refusal.UnknownNamedView" />.</summary>
+    /// <summary>Renames a named view. Refuses as <see cref="CreateViewAsync" /> does, and with <see cref="Refusal.UnknownNamedView" />.</summary>
     Task RenameViewAsync(RenameViewForm form, CancellationToken cancellationToken);
 
-    /// <summary>Deletes a shared view, the default too, after which the page has no default. Refuses as <see cref="ChangeViewAsync" /> does.</summary>
+    /// <summary>Deletes a named view, the default too, after which the page has no default. Refuses as <see cref="ChangeViewAsync" /> does.</summary>
     Task DeleteViewAsync(ViewReference reference, CancellationToken cancellationToken);
 
-    /// <summary>Makes a shared view the page's default in place of the one there, which stays as a view. Refuses as <see cref="ChangeViewAsync" /> does.</summary>
+    /// <summary>Makes a named view the page's default in place of the one there, which stays as a view. Refuses as <see cref="ChangeViewAsync" /> does.</summary>
     Task SetDefaultViewAsync(ViewReference reference, CancellationToken cancellationToken);
 }

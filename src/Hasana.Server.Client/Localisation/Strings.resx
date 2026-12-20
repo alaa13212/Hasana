@@ -2496,9 +2496,6 @@
   <data name="ClearDate" xml:space="preserve">
     <value>Clear date</value>
   </data>
-  <data name="ChangeDueDate" xml:space="preserve">
-    <value>Change due date</value>
-  </data>
   <data name="DelayReason" xml:space="preserve">
     <value>Reason</value>
   </data>
@@ -2579,6 +2576,15 @@
   </data>
   <data name="RefusalRequestedDateNotAllowed" xml:space="preserve">
     <value>Only the Requester can change the Requested date once a Requester is set.</value>
+  </data>
+  <data name="RefusalDateUndoExpired" xml:space="preserve">
+    <value>This change of dates can no longer be undone.</value>
+  </data>
+  <data name="RefusalDateUndoNotYours" xml:space="preserve">
+    <value>Only the person who changed these dates can undo the change.</value>
+  </data>
+  <data name="RefusalUndoDatesChangedSince" xml:space="preserve">
+    <value>Those dates have changed since, so the change cannot be undone.</value>
   </data>
   <data name="RefusalDueDateNotAllowed" xml:space="preserve">
     <value>Only the assignee, or a lead or Dispatcher of the task's team, can change the Due date.</value>
@@ -4503,6 +4509,9 @@
   <data name="DeleteViewIntro" xml:space="preserve">
     <value>The view {0} is deleted for everyone. The tasks stay as they are.</value>
   </data>
+  <data name="DeletePersonalViewIntro" xml:space="preserve">
+    <value>The view {0} is deleted. The tasks stay as they are.</value>
+  </data>
   <data name="ViewGoneNotice" xml:space="preserve">
     <value>That view was deleted, so this page opened on its default.</value>
   </data>
@@ -4697,6 +4706,15 @@
   </data>
   <data name="ProjectActivityReviewRulesChanged" xml:space="preserve">
     <value>changed the review rules</value>
+  </data>
+  <data name="ProjectActivityOwnerChanged" xml:space="preserve">
+    <value>changed the Project owner from {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityOwnerNamed" xml:space="preserve">
+    <value>made {0} the Project owner</value>
+  </data>
+  <data name="ProjectActivityOwnerCleared" xml:space="preserve">
+    <value>removed {0} as Project owner</value>
   </data>
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>Tasks</value>
@@ -4920,6 +4938,12 @@
   <data name="RefusalUnknownRepeatKind" xml:space="preserve">
     <value>Choose how the task repeats.</value>
   </data>
+  <data name="FilterFieldBlocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="FilterFieldBlocking" xml:space="preserve">
+    <value>Blocking</value>
+  </data>
   <data name="FilterFieldRepeats" xml:space="preserve">
     <value>Repeats</value>
   </data>
@@ -4961,5 +4985,323 @@
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>Only a workspace admin or a lead of one of the member's teams can set their weekly capacity.</value>
+  </data>
+  <data name="RefusalProjectOwnerNotInTeam" xml:space="preserve">
+    <value>This person does not work on the owning team’s projects.</value>
+  </data>
+  <data name="ProjectOwner" xml:space="preserve">
+    <value>Project owner</value>
+  </data>
+  <data name="NoProjectOwner" xml:space="preserve">
+    <value>No owner</value>
+  </data>
+  <data name="ProjectActivityRoleChanged" xml:space="preserve">
+    <value>changed the Project role of {0} from “{1}” to “{2}”</value>
+  </data>
+  <data name="ProjectActivityRoleGiven" xml:space="preserve">
+    <value>gave {0} the Project role “{1}”</value>
+  </data>
+  <data name="ProjectActivityRoleRemoved" xml:space="preserve">
+    <value>removed the Project role “{1}” of {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceAdded" xml:space="preserve">
+    <value>added the Key resource {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceRemoved" xml:space="preserve">
+    <value>took off the Key resource {0}</value>
+  </data>
+  <data name="ProjectActivityKeyResourceRestored" xml:space="preserve">
+    <value>restored the Key resource {0}</value>
+  </data>
+  <data name="RefusalProjectRolePersonCannotRead" xml:space="preserve">
+    <value>This person can’t read the project.</value>
+  </data>
+  <data name="RefusalMissingProjectRole" xml:space="preserve">
+    <value>Enter a role.</value>
+  </data>
+  <data name="RefusalProjectRoleTooLong" xml:space="preserve">
+    <value>A role can be at most 100 characters.</value>
+  </data>
+  <data name="ProjectRoles" xml:space="preserve">
+    <value>Project roles</value>
+  </data>
+  <data name="AddProjectRole" xml:space="preserve">
+    <value>Add role</value>
+  </data>
+  <data name="ProjectRoleLabel" xml:space="preserve">
+    <value>Role</value>
+  </data>
+  <data name="EditProjectRole" xml:space="preserve">
+    <value>Change the role of {0}</value>
+  </data>
+  <data name="RemoveProjectRole" xml:space="preserve">
+    <value>Remove the role of {0}</value>
+  </data>
+  <data name="NoProjectRoles" xml:space="preserve">
+    <value>No roles yet.</value>
+  </data>
+  <data name="KeyResources" xml:space="preserve">
+    <value>Key resources</value>
+  </data>
+  <data name="NoKeyResources" xml:space="preserve">
+    <value>No Key resources yet.</value>
+  </data>
+  <data name="ProjectActivityStatusUpdatePosted" xml:space="preserve">
+    <value>posted the status update “{0}”</value>
+  </data>
+  <data name="ProjectActivityStatusUpdateDeleted" xml:space="preserve">
+    <value>deleted the status update “{0}”</value>
+  </data>
+  <data name="RefusalStatusUpdateChanged" xml:space="preserve">
+    <value>Someone else changed this status update. Cancel to read theirs, or save again to replace it with yours.</value>
+  </data>
+  <data name="RefusalUnknownStatusUpdate" xml:space="preserve">
+    <value>That status update no longer exists.</value>
+  </data>
+  <data name="RefusalStatusUpdateNeedsDeliveryProject" xml:space="preserve">
+    <value>Only Delivery projects post status updates.</value>
+  </data>
+  <data name="RefusalMissingStatusUpdateValue" xml:space="preserve">
+    <value>Choose how the project is going.</value>
+  </data>
+  <data name="RefusalUnknownStatusUpdateValue" xml:space="preserve">
+    <value>That status is not known.</value>
+  </data>
+  <data name="RefusalMissingStatusUpdateTitle" xml:space="preserve">
+    <value>Give the status update a title.</value>
+  </data>
+  <data name="RefusalStatusUpdateTitleTooLong" xml:space="preserve">
+    <value>That title is too long.</value>
+  </data>
+  <data name="RefusalStatusUpdateTextTooLong" xml:space="preserve">
+    <value>That text is too long.</value>
+  </data>
+  <data name="StatusUpdates" xml:space="preserve">
+    <value>Status updates</value>
+  </data>
+  <data name="NewStatusUpdate" xml:space="preserve">
+    <value>New status update</value>
+  </data>
+  <data name="EditStatusUpdate" xml:space="preserve">
+    <value>Edit status update</value>
+  </data>
+  <data name="PostStatusUpdate" xml:space="preserve">
+    <value>Post update</value>
+  </data>
+  <data name="NoStatusUpdates" xml:space="preserve">
+    <value>No status updates yet.</value>
+  </data>
+  <data name="EarlierStatusUpdates" xml:space="preserve">
+    <value>Earlier updates</value>
+  </data>
+  <data name="StatusUpdateNotFound" xml:space="preserve">
+    <value>Status update not found</value>
+  </data>
+  <data name="StatusUpdateValueLabel" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="StatusUpdateValueOnTrack" xml:space="preserve">
+    <value>On track</value>
+  </data>
+  <data name="StatusUpdateValueAtRisk" xml:space="preserve">
+    <value>At risk</value>
+  </data>
+  <data name="StatusUpdateValueOffTrack" xml:space="preserve">
+    <value>Off track</value>
+  </data>
+  <data name="StatusUpdateValueOnHold" xml:space="preserve">
+    <value>On hold</value>
+  </data>
+  <data name="StatusUpdateValueComplete" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+  <data name="StatusUpdateValueDropped" xml:space="preserve">
+    <value>Dropped</value>
+  </data>
+  <data name="StatusUpdateTitle" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="CurrentProgress" xml:space="preserve">
+    <value>Current progress</value>
+  </data>
+  <data name="NextSteps" xml:space="preserve">
+    <value>What's next</value>
+  </data>
+  <data name="StatusUpdateEdited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="DeleteStatusUpdate" xml:space="preserve">
+    <value>Delete status update</value>
+  </data>
+  <data name="DeleteStatusUpdateIntro" xml:space="preserve">
+    <value>This update is deleted for good.</value>
+  </data>
+  <data name="ProgressNow" xml:space="preserve">
+    <value>Progress saved with this update</value>
+  </data>
+  <data name="ProgressAtPosting" xml:space="preserve">
+    <value>Progress when posted</value>
+  </data>
+  <data name="ProgressTasks" xml:space="preserve">
+    <value>{0} of {1} tasks completed</value>
+  </data>
+  <data name="ProgressMilestones" xml:space="preserve">
+    <value>{0} of {1} milestones reached</value>
+  </data>
+  <data name="ProgressLateTasks" xml:space="preserve">
+    <value>Late open tasks: {0}</value>
+  </data>
+  <data name="BacklogHealth" xml:space="preserve">
+    <value>Backlog health</value>
+  </data>
+  <data name="BacklogHealthOpenTasks" xml:space="preserve">
+    <value>Open tasks</value>
+  </data>
+  <data name="BacklogHealthOldestOpen" xml:space="preserve">
+    <value>Oldest open task</value>
+  </data>
+  <data name="BacklogHealthNoOpenTasks" xml:space="preserve">
+    <value>No open tasks</value>
+  </data>
+  <data name="BacklogHealthCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="BacklogHealthCompletedCountZero" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOne" xml:space="preserve">
+    <value>{0} in the last {1} day</value>
+  </data>
+  <data name="BacklogHealthCompletedCountTwo" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthCompletedCountFew" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthCompletedCountMany" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOther" xml:space="preserve">
+    <value>{0} in the last {1} days</value>
+  </data>
+  <data name="BacklogHealthAgeZero" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="BacklogHealthAgeOne" xml:space="preserve">
+    <value>{0} day</value>
+  </data>
+  <data name="BacklogHealthAgeTwo" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="BacklogHealthAgeFew" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="BacklogHealthAgeMany" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="BacklogHealthAgeOther" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="ViewDecisions" xml:space="preserve">
+    <value>Decisions</value>
+  </data>
+  <data name="ProjectDecisionsHeading" xml:space="preserve">
+    <value>Decisions</value>
+  </data>
+  <data name="NoProjectDecisions" xml:space="preserve">
+    <value>No decisions yet.</value>
+  </data>
+  <data name="NoDecisionsMatchFilter" xml:space="preserve">
+    <value>No decisions match the filters.</value>
+  </data>
+  <data name="AllDecisions" xml:space="preserve">
+    <value>All decisions</value>
+  </data>
+  <data name="DecisionsSearchText" xml:space="preserve">
+    <value>Search what and why</value>
+  </data>
+  <data name="DecisionsAnyDecider" xml:space="preserve">
+    <value>Any decider</value>
+  </data>
+  <data name="DecisionsSource" xml:space="preserve">
+    <value>Source task</value>
+  </data>
+  <data name="DecisionsWhat" xml:space="preserve">
+    <value>What</value>
+  </data>
+  <data name="DecisionsDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="DecisionTagPicked" xml:space="preserve">
+    <value>Picked</value>
+  </data>
+  <data name="DecisionTagDeclined" xml:space="preserve">
+    <value>Declined</value>
+  </data>
+  <data name="DecisionsShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="DueDateChangedTo" xml:space="preserve">
+    <value>Due date changed to {0}</value>
+  </data>
+  <data name="DueDateCleared" xml:space="preserve">
+    <value>Due date cleared</value>
+  </data>
+  <data name="StartDateChangedTo" xml:space="preserve">
+    <value>Start date changed to {0}</value>
+  </data>
+  <data name="StartDateCleared" xml:space="preserve">
+    <value>Start date cleared</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="SaveReason" xml:space="preserve">
+    <value>Save reason</value>
+  </data>
+  <data name="ReasonSaved" xml:space="preserve">
+    <value>Reason saved</value>
+  </data>
+  <data name="Workload" xml:space="preserve">
+    <value>Workload</value>
+  </data>
+  <data name="WorkloadOf" xml:space="preserve">
+    <value>Workload of {0}</value>
+  </data>
+  <data name="PreviousWeek" xml:space="preserve">
+    <value>Previous week</value>
+  </data>
+  <data name="NextWeek" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="WeeklyCapacityAWeek" xml:space="preserve">
+    <value>{0} a week</value>
+  </data>
+  <data name="WorkloadInView" xml:space="preserve">
+    <value>Work in this view</value>
+  </data>
+  <data name="WorkloadOther" xml:space="preserve">
+    <value>Other work</value>
+  </data>
+  <data name="WorkloadPrivate" xml:space="preserve">
+    <value>Private tasks</value>
+  </data>
+  <data name="WorkloadOver" xml:space="preserve">
+    <value>Over capacity</value>
+  </data>
+  <data name="WorkloadCell" xml:space="preserve">
+    <value>{0} of {1} tasks. Work in this view: {2}. Other work: {3}. Private tasks: {4}.</value>
+  </data>
+  <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
+    <value>Only members of the team or a team above it, and workspace admins, can open its workload.</value>
+  </data>
+  <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
+    <value>Those weeks cannot be shown.</value>
   </data>
 </root>

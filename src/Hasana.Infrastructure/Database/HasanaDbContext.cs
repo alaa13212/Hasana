@@ -85,7 +85,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectRequiredReviewer> ProjectRequiredReviewers => Set<ProjectRequiredReviewer>();
 
+    public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
+
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
+
+    public DbSet<StatusUpdate> StatusUpdates => Set<StatusUpdate>();
 
     public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
 
@@ -134,6 +138,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<DeliverableKind> DeliverableKinds => Set<DeliverableKind>();
 
     public DbSet<DueDatePause> DueDatePauses => Set<DueDatePause>();
+
+    public DbSet<DateChange> DateChanges => Set<DateChange>();
 
     public DbSet<Comment> Comments => Set<Comment>();
 
@@ -193,6 +199,13 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>The Due date pauses still running.</summary>
     public IQueryable<DueDatePause> OpenDueDatePauses => DueDatePauses.Where(pause => pause.ResumedAt == null);
 
+    /// <summary>The tasks the project with <paramref name="projectId" /> owns or lists itself.</summary>
+    public IQueryable<TaskItem> TasksListedBy(long projectId) =>
+        Tasks.Where(task => TaskHomes.Any(home => home.ProjectId == projectId && home.TaskId == task.Id));
+
+    /// <summary>A project's top-level tasks: those <see cref="TasksListedBy" /> gives that are no other task's subtask.</summary>
+    public IQueryable<TaskItem> TopLevelTasksOf(long projectId) => TasksListedBy(projectId).Where(task => task.ParentId == null);
+
     /// <summary>The open tasks whose Due date is before <paramref name="today" /> and not paused.</summary>
     public IQueryable<TaskItem> TasksLateOn(DateOnly today) =>
         Tasks.Where(task => task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id));
@@ -231,7 +244,45 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     /// <summary>The workspace's team tree as it stands.</summary>
     public async Task<TeamTree> ReadTeamTreeAsync(CancellationToken cancellationToken) =>
-        new(await Teams.Select(team => new TeamNode(team.Id, team.ParentId)).ToListAsync(cancellationToken));
+        new(await ReadTeamNodesAsync(cancellationToken));
+
+    /// <summary>The team tree as the open change leaves it, the moves it has not saved yet included.</summary>
+    public async Task<TeamTree> ReadChangedTeamTreeAsync(CancellationToken cancellationToken)
+    {
+        Dictionary<long, TeamNode> nodes = (await ReadTeamNodesAsync(cancellationToken)).ToDictionary(node => node.Id);
+        foreach (Team team in ChangeTracker.Entries<Team>().Where(entry => entry.State == EntityState.Modified).Select(entry => entry.Entity))
+            nodes[team.Id] = new TeamNode(team.Id, team.ParentId);
+
+        return new TeamTree(nodes.Values);
+    }
+
+    /// <summary>The memberships of the people with <paramref name="personIds" />, as the open change leaves them, what it has not saved yet included.</summary>
+    public async Task<List<TeamMembership>> ReadMembershipsAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
+    {
+        List<TeamMembership> memberships = await TeamMemberships.Where(membership => personIds.Contains(membership.PersonId)).ToListAsync(cancellationToken);
+        memberships.RemoveAll(membership => Entry(membership).State == EntityState.Deleted);
+        memberships.AddRange(ChangeTracker.Entries<TeamMembership>()
+            .Where(entry => entry.State == EntityState.Added && personIds.Contains(entry.Entity.PersonId))
+            .Select(entry => entry.Entity));
+        return memberships;
+    }
+
+    /// <summary><paramref name="teamIds" /> and the ids of every team above one of them, read without the rest of the tree.</summary>
+    public async Task<long[]> ReadSelfAndAboveAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken)
+    {
+        long[] ids = teamIds.Distinct().ToArray();
+        if (ids.Length == 0)
+            return ids;
+
+        List<long> lineage = await Database.SqlQuery<long>($"""
+            WITH RECURSIVE lineage(id, parent_id) AS (
+                SELECT id, parent_id FROM teams WHERE id = ANY({ids})
+                UNION
+                SELECT team.id, team.parent_id FROM teams team JOIN lineage ON team.id = lineage.parent_id)
+            SELECT id AS "Value" FROM lineage
+            """).ToListAsync(cancellationToken);
+        return ids.Union(lineage).ToArray();
+    }
 
     /// <summary>Whether <paramref name="personId" /> is a workspace admin, and their role in each team they belong to.</summary>
     public async Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken)
@@ -254,4 +305,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         modelBuilder.HasDbFunction(typeof(CalendarFunctions).GetMethod(nameof(CalendarFunctions.WorkingDays))!).HasName(CalendarFunctions.WORKING_DAYS_NAME);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyMarker).Assembly);
     }
+
+    private Task<List<TeamNode>> ReadTeamNodesAsync(CancellationToken cancellationToken) =>
+        Teams.Select(team => new TeamNode(team.Id, team.ParentId)).ToListAsync(cancellationToken);
 }

@@ -70,6 +70,9 @@
     {
         string field = condition.Field == FilterField.CustomField ? condition.CustomName ?? string.Empty : Localizer.Name(condition.Field);
         string value = ValueOf(condition);
+        if (FilterFields.KindOf(condition) == FilterFieldKind.Flag && !condition.IsNo)
+            return field;
+
         if (FilterFields.IsUnary(condition.Operator))
             return $"{field} {Localizer.Name(condition.Operator)}";
 

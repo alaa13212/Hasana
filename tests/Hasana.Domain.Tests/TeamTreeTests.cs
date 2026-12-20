@@ -69,8 +69,8 @@ public sealed class TeamTreeTests
     {
         WorkspaceStanding dispatcher = Standing((CHARACTERS, TeamRole.Dispatcher));
 
-        Assert.Equal(new TeamRights(TeamRole.Dispatcher, TeamRight.Dispatch | TeamRight.WorkOnProjects), TREE.RightsIn(CHARACTERS, dispatcher));
-        Assert.Equal(new TeamRights(null, TeamRight.Dispatch | TeamRight.WorkOnProjects), TREE.RightsIn(RIGGING, dispatcher));
+        Assert.Equal(new TeamRights(TeamRole.Dispatcher, TeamRight.Dispatch | TeamRight.WorkOnProjects | TeamRight.SeeWorkload), TREE.RightsIn(CHARACTERS, dispatcher));
+        Assert.Equal(new TeamRights(null, TeamRight.Dispatch | TeamRight.WorkOnProjects | TeamRight.SeeWorkload), TREE.RightsIn(RIGGING, dispatcher));
         Assert.Equal(TeamRights.NONE, TREE.RightsIn(ART, dispatcher));
     }
 
@@ -79,13 +79,13 @@ public sealed class TeamTreeTests
     {
         WorkspaceStanding rigger = Standing((RIGGING, TeamRole.Member));
 
-        Assert.Equal(new TeamRights(TeamRole.Member, TeamRight.WorkOnProjects), TREE.RightsIn(RIGGING, rigger));
+        Assert.Equal(new TeamRights(TeamRole.Member, TeamRight.WorkOnProjects | TeamRight.SeeWorkload), TREE.RightsIn(RIGGING, rigger));
         Assert.Equal(TeamRights.NONE, TREE.RightsIn(CHARACTERS, rigger));
     }
 
     [Fact]
     public void A_member_works_on_their_teams_projects_and_manages_nothing() =>
-        Assert.Equal(new TeamRights(TeamRole.Member, TeamRight.WorkOnProjects), TREE.RightsIn(ART, Standing((ART, TeamRole.Member))));
+        Assert.Equal(new TeamRights(TeamRole.Member, TeamRight.WorkOnProjects | TeamRight.SeeWorkload), TREE.RightsIn(ART, Standing((ART, TeamRole.Member))));
 
     [Fact]
     public void A_guest_holds_their_role_and_no_rights() =>
@@ -125,7 +125,7 @@ public sealed class TeamTreeTests
 
         TeamRights rights = TREE.RightsIn(RIGGING, admin);
 
-        Assert.Equal(TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move, rights.Rights);
+        Assert.Equal(TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move | TeamRight.SeeWorkload, rights.Rights);
     }
 
     [Fact]

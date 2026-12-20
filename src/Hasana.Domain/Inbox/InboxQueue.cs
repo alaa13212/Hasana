@@ -13,8 +13,8 @@ public enum InboxQueue
     ReviewsForMe,
 
     /// <summary>
-    ///     Triage, rejected work, Due date changes and decisions on tasks the person requested, and verdicts, decisions and answers
-    ///     on tasks assigned to them.
+    ///     Triage, rejected work, Due date changes and decisions on tasks the person requested, and verdicts, decisions, answers
+    ///     and completed finish to start blocking tasks on tasks assigned to them.
     /// </summary>
     WaitingOnOthers,
 

@@ -70,8 +70,14 @@ internal interface INoticeProducer
     /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
     Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);
 
+    /// <summary>Tells the people <paramref name="update" /> mentions that <paramref name="previous" />, its text before, did not, apart from the caller.</summary>
+    Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken);
+
     /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that it now waits on a blocking task that is still open.</summary>
     Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken);
+
+    /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that a finish to start blocking task of it was completed.</summary>
+    Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken);
 
     /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
     Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
@@ -85,8 +91,11 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken);
 
-    /// <summary>Tells the Requester of a Due date change and the assignee team's leads once the Due date passes the Requested date.</summary>
-    Task ProduceDueDateChangeAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken);
+    /// <summary>Tells the Requester of a move of the Due date and, when it passed the Requested date, the leads.</summary>
+    Task ProduceDueDateChangeAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken);
+
+    /// <summary>Tells those <see cref="ProduceDueDateChangeAsync" /> told that the move was undone.</summary>
+    Task ProduceDueDateChangeUndoneAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the Requester of <paramref name="task" /> and the assignee team's leads, the caller too, that waiting moved its Due date past the
@@ -108,6 +117,12 @@ internal interface INoticeProducer
 
     /// <summary>Sends <paramref name="reminders" /> of review and decision dates on <paramref name="task" />, each person getting one of a kind.</summary>
     Task ProduceRemindersAsync(TaskItem task, IReadOnlyList<Reminder> reminders, CancellationToken cancellationToken);
+
+    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they are the Project owner of the project with <paramref name="projectId" />.</summary>
+    Task ProduceNamedOwnerAsync(long projectId, long personId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
+    Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken);
 
     /// <summary>Tells whoever uploaded <paramref name="file" />, and nobody else, that malware was found in it.</summary>
     Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken);

@@ -5,15 +5,22 @@ namespace Hasana.Infrastructure.People;
 
 internal sealed class ChangeActor(ICurrentSession session) : IChangeActor
 {
-    private long? _authorId;
+    private long? _actorId;
+    private bool _isGitHub;
 
-    public long? PersonId => _authorId ?? session.PersonId;
+    public long? PersonId => _actorId ?? session.PersonId;
 
-    public bool IsAgent => _authorId is null && session.IsAgent;
+    public bool IsAgent => _actorId is null && session.IsAgent;
 
-    public bool IsGitHub => _authorId is not null;
+    public bool IsGitHub => _isGitHub;
 
-    public long RequirePersonId() => _authorId ?? session.RequirePersonId();
+    public long RequirePersonId() => _actorId ?? session.RequirePersonId();
 
-    public void ActForGitHub(long authorId) => _authorId = authorId;
+    public void ActForGitHub(long authorId)
+    {
+        _actorId = authorId;
+        _isGitHub = true;
+    }
+
+    public void RecordAs(long personId) => _actorId = personId;
 }

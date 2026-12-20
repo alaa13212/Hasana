@@ -39,7 +39,7 @@ public sealed class FilterDate
         };
     }
 
-    private static (DateOnly, DateOnly) WeekFrom(DateOnly first) => (first, first.AddDays(WorkingCalendar.DAYS_IN_WEEK - 1));
+    private static (DateOnly, DateOnly) WeekFrom(DateOnly first) => (first, WorkingCalendar.EndOfWeek(first));
 
     private static (DateOnly, DateOnly) MonthOf(DateOnly day)
     {

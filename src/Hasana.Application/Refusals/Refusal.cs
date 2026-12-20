@@ -846,7 +846,7 @@ public enum Refusal
     /// <summary>The caller may not save the default of this page.</summary>
     SavedDefaultNotAllowed,
 
-    /// <summary>A shared view has no name or a name longer than the limit.</summary>
+    /// <summary>A named view has no name or a name longer than the limit.</summary>
     InvalidViewName,
 
     /// <summary>Another view of the page has the name, whatever its letter case.</summary>
@@ -887,4 +887,52 @@ public enum Refusal
 
     /// <summary>Only a workspace admin or a lead of a team the member is in may override a member's Weekly capacity.</summary>
     WeeklyCapacityChangeNotAllowed,
+
+    /// <summary>The person to name Project owner does not work on the owning team's projects.</summary>
+    ProjectOwnerNotInTeam,
+
+    /// <summary>The person to give a Project role may not read the project.</summary>
+    ProjectRolePersonCannotRead,
+
+    /// <summary>A Project role has no label.</summary>
+    MissingProjectRole,
+
+    /// <summary>A Project role's label is too long.</summary>
+    ProjectRoleTooLong,
+
+    /// <summary>No Status update the caller may read has that id.</summary>
+    UnknownStatusUpdate,
+
+    /// <summary>Only a Delivery project posts Status updates.</summary>
+    StatusUpdateNeedsDeliveryProject,
+
+    /// <summary>A Status update needs one of its values.</summary>
+    MissingStatusUpdateValue,
+
+    UnknownStatusUpdateValue,
+
+    MissingStatusUpdateTitle,
+
+    StatusUpdateTitleTooLong,
+
+    /// <summary>A part of a Status update is too long.</summary>
+    StatusUpdateTextTooLong,
+
+    /// <summary>The Status update changed since the caller last saw it.</summary>
+    StatusUpdateChanged,
+
+    /// <summary>No Date change can still be undone under this token.</summary>
+    DateUndoExpired,
+
+    /// <summary>A date the Date change to undo changed has changed since.</summary>
+    UndoDatesChangedSince,
+
+    /// <summary>Someone else made the Date change under this token.</summary>
+    DateUndoNotYours,
+
+    /// <summary>Only members of the team or a team above and workspace admins may open a team's Workload.</summary>
+    WorkloadNotAllowed,
+
+    /// <summary>A Workload was asked for no weeks, too many weeks or a date out of range.</summary>
+    InvalidWorkloadRange,
 }

@@ -2,7 +2,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<span id="task-due-date" class="@($"text-sm {(Detail.IsLate ? "text-error font-medium" : Detail.DueDate is null || Detail.Pause is not null ? "text-muted" : null)}")">
+<span id="task-due-date" class="@($"text-sm {ColourOf(Detail)}")">
     @(Detail.DueDate is { } due ? due.ToShortDate() : Localizer["NoDueDate"].Value)
 </span>
 
@@ -10,4 +10,8 @@
     /// <summary>The task whose Due date is shown: red when late, muted while paused or unset.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>The colour classes of <paramref name="detail" />'s Due date: red when late, muted while paused or unset.</summary>
+    public static string? ColourOf(TaskDetail detail) =>
+        detail.IsLate ? "text-error font-medium" : detail.DueDate is null || detail.Pause is not null ? "text-muted" : null;
 }
