@@ -128,16 +128,26 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "No milestones yet.", "None of the milestones are visible to you.")]
-    [InlineData("ar", "لا توجد معالم بعد.", "لا يظهر لك أي من المعالم.")]
-    public void The_Overview_says_when_the_project_has_no_Milestones_or_none_the_reader_may_see(string code, string none, string hidden)
+    [InlineData("en", "No milestones yet.")]
+    [InlineData("ar", "لا توجد معالم بعد.")]
+    public void The_Overview_says_when_the_reader_may_see_none_of_the_project_s_Milestones(string code, string none)
     {
         UseLanguage(code);
 
         IRenderedComponent<ProjectMilestonesCard> empty = Card(new ProjectMilestones(MilestoneProgress.None, []));
+
         Assert.Contains(none, empty.Find("#project-milestones-card").TextContent);
         Assert.Empty(empty.FindAll("#milestone-progress, #project-milestones-all"));
-        Assert.Contains(hidden, Card(new ProjectMilestones(new MilestoneProgress(2, 0, null), [])).Find("#project-milestones-card").TextContent);
+    }
+
+    [Fact]
+    public void The_Milestone_progress_track_is_neutral_so_none_reached_does_not_read_as_complete()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<ProjectMilestonesCard> card = Card(new ProjectMilestones(new MilestoneProgress(1, 0, null), []));
+
+        Assert.DoesNotContain("progress-success", card.Find("progress").ClassName);
     }
 
     [Fact]

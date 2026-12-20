@@ -5847,9 +5847,6 @@
   <data name="NoMilestones" xml:space="preserve">
     <value>لا توجد معالم بعد.</value>
   </data>
-  <data name="NoReadableMilestones" xml:space="preserve">
-    <value>لا يظهر لك أي من المعالم.</value>
-  </data>
   <data name="FilterFieldMilestone" xml:space="preserve">
     <value>علم</value>
   </data>

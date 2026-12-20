@@ -5847,9 +5847,6 @@
   <data name="NoMilestones" xml:space="preserve">
     <value>No milestones yet.</value>
   </data>
-  <data name="NoReadableMilestones" xml:space="preserve">
-    <value>None of the milestones are visible to you.</value>
-  </data>
   <data name="FilterFieldMilestone" xml:space="preserve">
     <value>Milestone</value>
   </data>

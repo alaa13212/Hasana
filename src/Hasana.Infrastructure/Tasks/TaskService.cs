@@ -86,6 +86,7 @@ internal sealed class TaskService(
         bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         long callerId = session.RequirePersonId();
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
+        TaskChanger changer = new(callerId, canChange);
         WorkReviewView? review = await reviews.ReadAsync(task, canChange, cancellationToken);
         if (!task.IsClosed && review is not null && review.Deliverables.Any(deliverable => deliverable.PullRequest is not null))
             await pullRequests.RequestRefreshAsync(task.Id, cancellationToken);
@@ -110,17 +111,17 @@ internal sealed class TaskService(
             await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
             await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken),
             task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
-            task.MayChangeRequestedDate(callerId, canChange),
-            task.MayChangeDates(new TaskChanger(callerId, canChange), teamRights),
+            task.MayChangeRequestedDate(changer),
+            task.MayChangeDates(changer, teamRights),
             pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
             pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
             task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
             task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
-            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(callerId, canChange) && (task.Repeat is not null || task.CanHaveRepeat),
+            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(changer) && (task.Repeat is not null || task.CanHaveRepeat),
             task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
-            task.IsMilestone, canChange && (task.IsMilestone || task.Project.Kind == ProjectKind.Delivery));
+            task.IsMilestone, task.MayMarkMilestone(canChange));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -276,7 +277,7 @@ internal sealed class TaskService(
                 throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
 
             bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
-            if (!task.MayChangeRequestedDate(session.RequirePersonId(), canChange))
+            if (!task.MayChangeRequestedDate(new TaskChanger(session.RequirePersonId(), canChange)))
                 throw new RefusedException(Refusal.RequestedDateNotAllowed);
 
             if (form.Date == task.RequestedDate)
@@ -292,7 +293,7 @@ internal sealed class TaskService(
         await changes.ChangeTaskUnderParentsAsReaderAsync(form.TaskId, async task =>
         {
             long callerId = session.RequirePersonId();
-            if (!task.MayChangeRepeat(callerId, await tasks.CanChangeAsync(task, cancellationToken)))
+            if (!task.MayChangeRepeat(new TaskChanger(callerId, await tasks.CanChangeAsync(task, cancellationToken))))
                 throw new RefusedException(Refusal.ProjectChangeNotAllowed);
 
             if (form.Pattern is not { } pattern)
@@ -326,13 +327,15 @@ internal sealed class TaskService(
 
             if (!form.IsMilestone)
             {
-                task.UnmarkMilestone();
                 activity.Record(task, new ActivityChange(ActivityKind.MilestoneUnmarked));
                 projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneUnmarked, task));
+                if (task.UnmarkMilestone(clock.GetUtcNow()))
+                    await notices.ProduceLandedAsync(task, task.AssigneeTeamId!.Value, cancellationToken);
+
                 return;
             }
 
-            if (task.Project.Kind != ProjectKind.Delivery)
+            if (!task.MayMarkMilestone(canChangeTask: true))
                 throw new RefusedException(Refusal.MilestoneNeedsDeliveryProject);
 
             db.DueDatePauses.RemoveRange(await db.OpenDueDatePauses.Where(pause => pause.TaskId == task.Id).ToListAsync(cancellationToken));

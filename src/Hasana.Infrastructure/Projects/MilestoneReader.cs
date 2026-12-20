@@ -1,7 +1,7 @@
 using Hasana.Application.Calendar;
 using Hasana.Application.Projects;
 using Hasana.Application.Visibility;
-using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -12,30 +12,14 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class MilestoneReader(HasanaDbContext db, IVisibility visibility, IWorkingCalendarService calendars, TimeProvider clock) : IMilestoneReader
 {
-    private static readonly WorkStatus[] REACHED = [WorkStatus.Done, WorkStatus.Approved];
+    private static readonly WorkStatus[] REACHED = Enum.GetValues<WorkStatus>().Where(status => status.IsReached()).ToArray();
 
-    public async Task<IReadOnlyDictionary<long, MilestoneProgress>> ReadProgressAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken)
-    {
-        long[] ids = projectIds.Distinct().ToArray();
-        IQueryable<TaskItem> owned = db.Tasks.AsNoTracking().Where(task => task.IsMilestone && ids.Contains(task.ProjectId));
-        var counts = await owned.GroupBy(task => task.ProjectId)
-            .Select(group => new { ProjectId = group.Key, Count = group.Count(), Reached = group.Count(task => REACHED.Contains(task.Status)) })
-            .ToListAsync(cancellationToken);
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<TaskItem> next = await owned.Where(scope.Tasks).Where(task => task.ClosedAt == null)
-            .GroupBy(task => task.ProjectId)
-            .Select(group => group.OrderBy(task => task.DueDate == null).ThenBy(task => task.DueDate).ThenBy(task => task.Id).First())
-            .ToListAsync(cancellationToken);
-        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
-        return ids.ToDictionary(id => id, id => counts.SingleOrDefault(count => count.ProjectId == id) is { } count
-            ? new MilestoneProgress(count.Count, count.Reached, next.SingleOrDefault(task => task.ProjectId == id) is { } first ? MilestoneView.From(first, today) : null)
-            : MilestoneProgress.None);
-    }
+    public Task<MilestoneCount> CountAsync(long projectId, CancellationToken cancellationToken) => CountAsync(Owned(projectId), cancellationToken);
 
     public async Task<ProjectMilestones> ReadAsync(long projectId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<TaskItem> readable = db.Tasks.AsNoTracking().Where(task => task.IsMilestone && task.ProjectId == projectId).Where(scope.Tasks);
+        IQueryable<TaskItem> readable = Owned(projectId).Where(scope.Tasks);
         TaskItem? lastReached = await readable.Where(task => REACHED.Contains(task.Status))
             .OrderByDescending(task => task.DueDate != null).ThenByDescending(task => task.DueDate).ThenByDescending(task => task.ClosedAt)
             .FirstOrDefaultAsync(cancellationToken);
@@ -43,9 +27,15 @@ internal sealed class MilestoneReader(HasanaDbContext db, IVisibility visibility
             .OrderBy(task => task.DueDate == null).ThenBy(task => task.DueDate).ThenBy(task => task.Id)
             .Take(ProjectMilestones.MAX_LISTED - (lastReached is null ? 0 : 1))
             .ToListAsync(cancellationToken);
-        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
+        MilestoneCount counted = await CountAsync(readable, cancellationToken);
+        MilestoneProgress progress = new(counted.Count, counted.ReachedCount, open.Count == 0 ? null : MilestoneView.From(open[0], today));
         IEnumerable<TaskItem> listed = lastReached is null ? open : open.Prepend(lastReached);
-        MilestoneProgress progress = (await ReadProgressAsync([projectId], cancellationToken))[projectId];
-        return new ProjectMilestones(progress, listed.Select(task => MilestoneView.From(task, calendar.Today)).ToList());
+        return new ProjectMilestones(progress, listed.Select(task => MilestoneView.From(task, today)).ToList());
     }
+
+    private IQueryable<TaskItem> Owned(long projectId) => db.Tasks.AsNoTracking().Where(task => task.IsMilestone && task.ProjectId == projectId);
+
+    private static async Task<MilestoneCount> CountAsync(IQueryable<TaskItem> milestones, CancellationToken cancellationToken) =>
+        new(await milestones.CountAsync(cancellationToken), await milestones.CountAsync(task => REACHED.Contains(task.Status), cancellationToken));
 }

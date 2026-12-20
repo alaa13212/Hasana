@@ -188,10 +188,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool IsClosed => Status.IsClosed();
 
     /// <summary>Whether the task is a Milestone completed, by hand or by an approved Work review.</summary>
-    public bool IsReachedMilestone => IsMilestone && Status is WorkStatus.Done or WorkStatus.Approved;
+    public bool IsReachedMilestone => IsMilestone && Status.IsReached();
 
-    /// <summary>Whether the task waits in a team's Intake: open, with a team and no person.</summary>
-    public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed;
+    /// <summary>Whether the task waits in a team's Intake: open, with a team and no person, and no Milestone, which belongs to its team without landing in Intake.</summary>
+    public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed && !IsMilestone;
 
     /// <summary>Whether the task may carry a Start date: it has a committed Due date, is not waiting in Intake and is no Milestone.</summary>
     public bool CanHaveStartDate => IsStartDateRequirementMet(DueDate);
@@ -280,9 +280,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public HandOff? HandOffBeforeAssignee(IReadOnlyList<HandOff> handOffs) =>
         PersonIdBeforeAssignee(handOffs) is { } beforeId ? handOffs.Where(handOff => handOff.PersonId == beforeId).MaxBy(handOff => handOff.Id) : null;
 
-    /// <summary>Whether <paramref name="personId" /> may set, change or clear the Requested date: on an open task, only the Requester once one exists, else anyone who may change the task.</summary>
-    public bool MayChangeRequestedDate(long personId, bool canChangeTask) =>
-        !IsClosed && (RequesterId is { } requesterId ? requesterId == personId : canChangeTask);
+    /// <summary>Whether <paramref name="changer" /> may set, change or clear the Requested date: on an open task, only the Requester once one exists, else anyone who may change the task.</summary>
+    public bool MayChangeRequestedDate(TaskChanger changer) =>
+        !IsClosed && (RequesterId is { } requesterId ? requesterId == changer.PersonId : changer.CanChangeTask);
 
     /// <summary>
     ///     Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may change its dates: a Milestone's plain date anyone who
@@ -296,10 +296,15 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
 
     /// <summary>
-    ///     Whether the person with <paramref name="personId" /> may change or stop the Repeat: anyone who may change the task, and the Requester who
-    ///     first set it.
+    ///     Whether <paramref name="changer" /> may change or stop the Repeat: anyone who may change the task, and the Requester who first set it.
     /// </summary>
-    public bool MayChangeRepeat(long personId, bool canChangeTask) => canChangeTask || (RequesterId == personId && Repeat?.StartedById == personId);
+    public bool MayChangeRepeat(TaskChanger changer) => changer.CanChangeTask || (RequesterId == changer.PersonId && Repeat?.StartedById == changer.PersonId);
+
+    /// <summary>
+    ///     Whether someone who may change the task when <paramref name="canChangeTask" /> may mark it a Milestone or make it an ordinary task again: a Delivery
+    ///     project owns it, or it is one already.
+    /// </summary>
+    public bool MayMarkMilestone(bool canChangeTask) => canChangeTask && (IsMilestone || Project.Kind == ProjectKind.Delivery);
 
     /// <summary>Why the task cannot hold the Start date <paramref name="start" /> beside the Due date <paramref name="due" />.</summary>
     public StartDateFault CheckStartDate(DateOnly start, DateOnly? due)
@@ -317,15 +322,15 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     }
 
     /// <summary>
-    ///     Marks the task a Milestone: it drops its Start date and Original due date, and leaves Intake to belong to the owning team; answers the Start date
-    ///     it dropped.
+    ///     Marks the task a Milestone: it drops its Start date and Original due date, and leaves Intake to belong to the owning project's team; answers the
+    ///     Start date it dropped.
     /// </summary>
     public DateMove MarkMilestone()
     {
         DateMove dropped = new(StartDate, null);
         if (IsInIntake)
         {
-            AssigneeTeamId = null;
+            AssigneeTeamId = Project.TeamId;
             SuggestedAssigneeId = null;
             LeaveIntake();
         }
@@ -337,12 +342,20 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return dropped;
     }
 
-    /// <summary>Makes the Milestone an ordinary task again, its plain date becoming its Due date and its Original due date.</summary>
-    public void UnmarkMilestone()
+    /// <summary>
+    ///     Makes the Milestone an ordinary task again, its plain date becoming its Due date and its Original due date; one with a team and no person enters
+    ///     that team's Intake at <paramref name="now" />. Answers whether it entered Intake.
+    /// </summary>
+    public bool UnmarkMilestone(DateTimeOffset now)
     {
         IsMilestone = false;
         OriginalDueDate = DueDate;
         MilestoneLateToldFor = null;
+        if (!IsInIntake)
+            return false;
+
+        EnterIntake(now);
+        return true;
     }
 
     /// <summary>Puts the task where <paramref name="placement" /> says.</summary>

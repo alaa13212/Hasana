@@ -7,10 +7,10 @@
     {
         <div class="flex flex-col gap-1">
             <p id="milestone-progress" class="text-sm">@Localizer["ProgressMilestones", progress.ReachedCount, progress.Count]</p>
-            <progress class="progress progress-success w-full" value="@progress.ReachedCount" max="@progress.Count" aria-labelledby="milestone-progress"></progress>
+            <progress class="progress w-full" value="@progress.ReachedCount" max="@progress.Count" aria-labelledby="milestone-progress"></progress>
         </div>
     }
-    <ItemList TItem="MilestoneView" Id="overview-milestones" Items="Milestones.Listed" IsPlain="true" EmptyText="@EmptyText" ItemKey="@(milestone => milestone.TaskId)"
+    <ItemList TItem="MilestoneView" Id="overview-milestones" Items="Milestones.Listed" IsPlain="true" EmptyText="@Localizer["NoMilestones"]" ItemKey="@(milestone => milestone.TaskId)"
               ItemId="@(milestone => $"overview-milestone-{milestone.TaskId}")">
         <ItemTemplate Context="milestone">
             <MilestoneBadge IsReached="milestone.IsReached" IsLate="milestone.IsLate" IsIconOnly="true"/>
@@ -52,7 +52,4 @@
     /// <summary>Classes added to the section.</summary>
     [Parameter]
     public string? Class { get; set; }
-
-    /// <summary>"No milestones yet" only while the project owns none; else the words for Milestones the reader cannot see.</summary>
-    private string EmptyText => Milestones.Progress.Count == 0 ? Localizer["NoMilestones"] : Localizer["NoReadableMilestones"];
 }

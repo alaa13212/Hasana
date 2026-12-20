@@ -1,11 +1,12 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Task.IsMilestone)
 {
-    <MilestoneBadge IsReached="Task.Status is WorkStatus.Done or WorkStatus.Approved" IsLate="Task.IsLate" IsIconOnly="true"/>
+    <MilestoneBadge IsReached="Task.Status.IsReached()" IsLate="Task.IsLate" IsIconOnly="true"/>
 }
 @if (Task.StartDate is { } start)
 {

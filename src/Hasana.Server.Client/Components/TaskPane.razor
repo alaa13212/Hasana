@@ -119,7 +119,7 @@
                 <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
                 @if (titled.IsMilestone)
                 {
-                    <MilestoneBadge Id="task-milestone" IsReached="titled.Status is WorkStatus.Done or WorkStatus.Approved" IsLate="titled.IsLate"/>
+                    <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>
                 }
                 @if (titled.Review is { } reviewed)
                 {

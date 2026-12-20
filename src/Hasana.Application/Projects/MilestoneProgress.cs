@@ -1,8 +1,8 @@
 namespace Hasana.Application.Projects;
 
 /// <summary>
-///     How a project stands on its Milestones: how many it owns and how many are reached, counting those the caller may not read, and its next open one by
-///     date that the caller may read; <c>Next</c> is null when there is none.
+///     How a project stands on its Milestones: how many it owns that the caller may read, how many of those are reached, and the next open one of those by date;
+///     <c>Next</c> is null when there is none.
 /// </summary>
 public sealed record MilestoneProgress(int Count, int ReachedCount, MilestoneView? Next)
 {

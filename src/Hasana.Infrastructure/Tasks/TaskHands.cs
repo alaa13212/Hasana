@@ -143,6 +143,12 @@ internal sealed class TaskHands(
 
             long teamId = task.AssigningTeamId;
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
+            if (task.IsMilestone)
+            {
+                task.Place(new AssignmentPlacement(teamId), clock.GetUtcNow());
+                return;
+            }
+
             await notices.ProduceLandedAsync(task, teamId, cancellationToken);
             activity.RecordStartMoved(task, task.SendToIntake(teamId, clock.GetUtcNow()));
         }, cancellationToken);
@@ -268,6 +274,12 @@ internal sealed class TaskHands(
             return;
         }
 
+        if (task.IsMilestone)
+        {
+            await PlaceMilestoneInTeamAsync(task, placement, cancellationToken);
+            return;
+        }
+
         long actorId = session.RequirePersonId();
         if (task.RequesterId is null)
         {
@@ -285,6 +297,15 @@ internal sealed class TaskHands(
         await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
         task.Place(placement, clock.GetUtcNow());
         activity.RecordStartMoved(task, task.EnterIntake(clock.GetUtcNow(), shouldKeepAge: isForward));
+    }
+
+    /// <summary>Gives the Milestone to the team <paramref name="placement" /> names with no person, belonging to that team without landing in its Intake.</summary>
+    private async Task PlaceMilestoneInTeamAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
+    {
+        if (!await RecordHandOffAsync(task, placement, cancellationToken))
+            activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId));
+
+        task.Place(placement with { SuggestedAssigneeId = null }, clock.GetUtcNow());
     }
 
     private async Task<AssignmentPlacement> PlaceInTeamAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)

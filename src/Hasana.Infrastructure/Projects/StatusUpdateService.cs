@@ -212,8 +212,8 @@ internal sealed class StatusUpdateService(
         int completed = await counted.CountAsync(task => task.ClosedAt != null, cancellationToken);
         IQueryable<long> late = db.TasksLateOn(calendar.Today).Select(task => task.Id);
         int lateCount = await counted.CountAsync(task => late.Contains(task.Id), cancellationToken);
-        MilestoneProgress reached = (await milestones.ReadProgressAsync([projectId], cancellationToken))[projectId];
-        return new ProgressSnapshot(total, completed, reached.Count, reached.ReachedCount, lateCount);
+        MilestoneCount owned = await milestones.CountAsync(projectId, cancellationToken);
+        return new ProgressSnapshot(total, completed, owned.Count, owned.ReachedCount, lateCount);
     }
     /// <summary>When the newest Status update of the project with <paramref name="projectId" /> was posted and what it said; null for none.</summary>
     private Task<StatusMark?> ReadLatestMarkAsync(long projectId, CancellationToken cancellationToken) =>

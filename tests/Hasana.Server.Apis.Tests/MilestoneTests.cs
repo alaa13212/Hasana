@@ -1,6 +1,7 @@
 using System.Net;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
+using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
 using Hasana.Application.MyWork;
@@ -15,10 +16,12 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Projects;
 using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -98,15 +101,121 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Marking_a_task_waiting_in_Intake_gives_it_to_the_owning_team()
+    public async Task Marking_a_task_waiting_in_another_team_s_Intake_gives_it_to_the_owning_team()
     {
-        await _cast.Mona.AssignTeamAsync(_task, _cast.ArtId);
-        Assert.NotNull((await DetailAsync(_cast.Mona, _task)).AssigneeTeam);
+        await _cast.Mona.AssignTeamAsync(_task, _cast.StudioId);
+        Assert.Equal(_cast.StudioId, (await DetailAsync(_cast.Mona, _task)).AssigneeTeam!.Id);
 
         await MarkAsync(_cast.Mona, _task);
 
         TaskDetail marked = await DetailAsync(_cast.Mona, _task);
-        Assert.Equal((null, null), (marked.AssigneeTeam, marked.Assignee));
+        Assert.Equal((_cast.ArtId, null), (marked.AssigneeTeam?.Id, marked.Assignee));
+        Assert.DoesNotContain(_task, await FindAsync(InIntake()));
+    }
+
+    [Fact]
+    public async Task A_Milestone_given_to_a_team_with_no_person_belongs_to_it_without_landing_in_its_Intake()
+    {
+        await MarkAsync(_cast.Mona, _task);
+        int landedBefore = await LandedAsync(_cast.Sami);
+
+        await Tasks(_cast.Mona).AssignTaskAsync(new AssignTaskForm { TaskId = _task, TeamId = _cast.ArtId }, Ct);
+
+        TaskDetail given = await DetailAsync(_cast.Mona, _task);
+        Assert.Equal((_cast.ArtId, null, true), (given.AssigneeTeam?.Id, given.Assignee, given.IsMilestone));
+        Assert.DoesNotContain(_task, await FindAsync(InIntake()));
+        Assert.Equal(landedBefore, await LandedAsync(_cast.Sami));
+    }
+
+    [Fact]
+    public async Task An_agent_s_new_Milestone_requested_of_a_team_belongs_to_it_without_landing_in_its_Intake()
+    {
+        await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(BrowserOf(_cast.Mona), AgentAccess.ReadAndChange)).AccessToken);
+        int landedBefore = await LandedAsync(_cast.Sami);
+
+        long created = (await agent.ReadAsync<CreatedItem>("create_task",
+            new { task = new { projectId = _cast.ProjectId, name = "Open the doors", dueDate = "2027-03-25", isMilestone = true, requestToTeamId = _cast.ArtId } })).Id;
+
+        TaskDetail given = await DetailAsync(_cast.Mona, created);
+        Assert.Equal((_cast.ArtId, null, true, new DateOnly(2027, 3, 25)), (given.AssigneeTeam?.Id, given.Assignee, given.IsMilestone, given.DueDate!.Value));
+        Assert.DoesNotContain(created, await FindAsync(InIntake()));
+        Assert.Equal(landedBefore, await LandedAsync(_cast.Sami));
+    }
+
+    [Fact]
+    public async Task Unmarking_a_Milestone_with_a_team_and_no_person_lands_it_in_that_team_s_Intake()
+    {
+        await MarkAsync(_cast.Mona, _task);
+        await Tasks(_cast.Mona).AssignTaskAsync(new AssignTaskForm { TaskId = _task, TeamId = _cast.ArtId }, Ct);
+        int landedBefore = await LandedAsync(_cast.Sami);
+
+        await UnmarkAsync(_cast.Mona, _task);
+
+        Assert.Contains(_task, await FindAsync(InIntake()));
+        Assert.Equal(landedBefore + 1, await LandedAsync(_cast.Sami));
+    }
+
+    [Fact]
+    public async Task Deleting_the_owning_project_passes_a_Milestone_to_a_Delivery_project_that_lists_it_before_a_lower_numbered_Backlog()
+    {
+        long backlog = await _cast.Mona.CreateBacklogAsync("Chores", _cast.ArtId);
+        long delivery = await _cast.Mona.CreateProjectAsync("Launch", _cast.ArtId);
+        await MarkAsync(_cast.Mona, _task);
+        await HomeAsync(backlog);
+        await HomeAsync(delivery);
+
+        await Deletion(_cast.Sami).DeleteProjectAsync(_cast.ProjectId, Ct);
+
+        TaskDetail passed = await DetailAsync(_cast.Mona, _task);
+        Assert.Equal((delivery, true), (passed.ProjectId, passed.IsMilestone));
+    }
+
+    [Fact]
+    public async Task Deleting_the_owning_project_unmarks_a_Milestone_only_a_Backlog_lists_recorded_in_its_history_and_the_Backlog_s_activity()
+    {
+        long backlog = await _cast.Mona.CreateBacklogAsync("Chores", _cast.ArtId);
+        await MarkAsync(_cast.Mona, _task);
+        await Dates(_cast.Mona).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+        await HomeAsync(backlog);
+
+        await Deletion(_cast.Sami).DeleteProjectAsync(_cast.ProjectId, Ct);
+
+        TaskDetail passed = await DetailAsync(_cast.Mona, _task);
+        Assert.Equal((backlog, false, DUE), (passed.ProjectId, passed.IsMilestone, passed.OriginalDueDate!.Value));
+        Assert.Equal(_cast.Sami.Id, (await ActivityAsync(_cast.Mona, _task)).First(entry => entry.Kind == ActivityKind.MilestoneUnmarked).Actor.Id);
+        Assert.Equal(["Ship the beta"],
+            (await Overview(_cast.Mona).GetActivityAsync(backlog, Ct)).Where(entry => entry.Kind == ProjectActivityKind.MilestoneUnmarked).Select(entry => entry.ToLabelOrName));
+    }
+
+    [Fact]
+    public async Task Purging_with_no_session_or_restoring_hands_a_Milestone_to_a_Backlog_only_unmarked_as_whoever_deleted_the_project()
+    {
+        TestWorkspace.Member admin = await _cast.Workspace.AddAdminAsync("Amal Admin");
+        long purged = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Lock the script");
+        long restored = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Cast the voices");
+        long backlog = await _cast.Mona.CreateBacklogAsync("Chores", _cast.ArtId);
+        long other = await _cast.Mona.CreateBacklogAsync("Errands", _cast.ArtId);
+        foreach (long milestone in new[] { _task, purged, restored })
+            await MarkAsync(_cast.Mona, milestone);
+
+        await HomeAsync(backlog, purged);
+        await HomeAsync(other, restored);
+        await HomeAsync(backlog, _task);
+        await Deletion(_cast.Sami).DeleteProjectAsync(backlog, Ct);
+        await Deletion(_cast.Sami).DeleteProjectAsync(other, Ct);
+        await Deletion(_cast.Sami).DeleteProjectAsync(_cast.ProjectId, Ct);
+
+        await Deletion(admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = other }, Ct);
+        Assert.Equal((other, false), await OwnerAsync(restored));
+
+        await using (AsyncServiceScope job = _cast.Workspace.Server.Services.CreateAsyncScope())
+            Assert.True(await job.ServiceProvider.GetRequiredService<IDeletedKinds>().Of(DeletedKind.Project).PurgeAsync(new PurgeTarget(_cast.ProjectId, _cast.Workspace.Server.Clock.GetUtcNow()), Ct));
+
+        Assert.Equal((backlog, false), await OwnerAsync(_task));
+        Assert.Equal((backlog, false), await OwnerAsync(purged));
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        Assert.Equal([_cast.Sami.Id, _cast.Sami.Id],
+            await db.TaskActivities.Where(entry => (entry.TaskId == _task || entry.TaskId == purged) && entry.Kind == ActivityKind.MilestoneUnmarked).Select(entry => entry.ActorId).ToListAsync(Ct));
     }
 
     [Fact]
@@ -369,7 +478,30 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((false, new DateOnly(2027, 3, 25)), (unmarked.IsMilestone, unmarked.OriginalDueDate!.Value));
     }
 
+    private Task HomeAsync(long projectId, long? taskId = null) => _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = taskId ?? _task, ProjectId = projectId }, Ct);
+
+    /// <summary>The project that owns the task with <paramref name="taskId" />, deleted or not, and whether it is a Milestone.</summary>
+    private async Task<(long ProjectId, bool IsMilestone)> OwnerAsync(long taskId)
+    {
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        TaskItem owned = await db.Tasks.IgnoreQueryFilters().SingleAsync(task => task.Id == taskId, Ct);
+        return (owned.ProjectId, owned.IsMilestone);
+    }
+
+    private async Task<int> LandedAsync(TestWorkspace.Member member)
+    {
+        int landed = 0;
+        foreach (InboxQueue queue in Enum.GetValues<InboxQueue>())
+            landed += (await _cast.Workspace.Server.Api<IInboxService>(BrowserOf(member)).GetItemsAsync(queue, Ct)).Count(item => item.Kind == NoticeKind.LandedInIntake);
+
+        return landed;
+    }
+
+    private IDeletionService Deletion(TestWorkspace.Member member) => _cast.Workspace.Server.Api<IDeletionService>(BrowserOf(member));
+
     private static bool IsMilestoneEntry(ProjectActivityView entry) => entry.Kind is ProjectActivityKind.MilestoneMarked or ProjectActivityKind.MilestoneUnmarked;
+
+    private static FilterCondition InIntake() => new() { Field = FilterField.Intake, Operator = FilterOperator.IsNotEmpty };
 
     private static FilterCondition Flag(FilterField field, bool isNo = false) => new() { Field = field, Operator = FilterOperator.Is, IsNo = isNo };
 
