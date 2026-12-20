@@ -34,8 +34,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         await CarryAsync(db.TaskFieldValues.Where(value => treeIds.Contains(value.TaskId)), CopyOf);
         await CarryAsync(db.TaskTags.Where(tag => treeIds.Contains(tag.TaskId)), CopyOf);
         await CarryAsync(db.TaskFollowers.Where(follower => treeIds.Contains(follower.TaskId)), CopyOf);
-        await CarryAsync(db.Attachments.Where(attachment => treeIds.Contains(attachment.TaskId) && attachment.CommentId == null && attachment.ReviewRoundId == null
-                                                            && attachment.DecisionRoundId == null && !attachment.IsDraft), CopyOf);
+        await CopyAttachmentsAsync(treeIds, cancellationToken);
         await RecordCreationsAsync(originals, cancellationToken);
         return _copies[plan.Task.Id];
 
@@ -44,6 +43,15 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
             foreach (T row in await rows.AsNoTracking().ToListAsync(cancellationToken))
                 db.Add(copyOf(row, _copies[row.TaskId]));
         }
+    }
+
+    private async Task CopyAttachmentsAsync(IQueryable<long> treeIds, CancellationToken cancellationToken)
+    {
+        List<Attachment> attachments = await db.Attachments.AsNoTracking()
+            .Where(attachment => attachment.TaskId != null && treeIds.Contains(attachment.TaskId.Value) && attachment.CommentId == null && attachment.ReviewRoundId == null
+                                 && attachment.DecisionRoundId == null && !attachment.IsDraft)
+            .ToListAsync(cancellationToken);
+        db.Attachments.AddRange(attachments.Select(attachment => CopyOf(attachment, _copies[attachment.TaskId!.Value])));
     }
 
     private static TaskFieldValue CopyOf(TaskFieldValue value, TaskItem copy) =>

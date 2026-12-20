@@ -1,0 +1,160 @@
+using Hasana.Application.Calendar;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Search;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.RichText;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Projects;
+
+internal sealed class StatusUpdateService(
+    HasanaDbContext db,
+    IWorkChanges changes,
+    IProjectAccess access,
+    IVisibility visibility,
+    IRichText richText,
+    IMarkdownText markdownText,
+    IProjectActivityLog activity,
+    INoticeProducer notices,
+    IChangeActor actor,
+    IWorkingCalendarService calendars,
+    TimeProvider clock) : IStatusUpdateService
+{
+    public async Task<StatusUpdateList> GetStatusUpdatesAsync(long projectId, CancellationToken cancellationToken)
+    {
+        Project project = await access.RequireReadAsync(projectId, cancellationToken);
+        bool canEdit = await access.CanWorkAsync(project.TeamId, cancellationToken);
+        List<StatusUpdate> newestFirst = await db.StatusUpdates.AsNoTracking().Include(update => update.Author)
+            .Where(update => update.ProjectId == projectId)
+            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+            .ToListAsync(cancellationToken);
+        StatusUpdateView? latest = newestFirst.Count > 0 ? await ViewAsync(newestFirst[0], canEdit, cancellationToken) : null;
+        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Skip(1).Select(StatusUpdateSummary.From).ToList());
+    }
+
+    public async Task<StatusUpdateView> GetStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        StatusUpdate update = await db.StatusUpdates.AsNoTracking().Include(item => item.Author).Include(item => item.Project)
+                                  .SingleOrDefaultAsync(item => item.Id == statusUpdateId && readable.Contains(item.ProjectId), cancellationToken)
+                              ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+        return await ViewAsync(update, await access.CanWorkAsync(update.Project.TeamId, cancellationToken), cancellationToken);
+    }
+
+    public async Task<ProgressSnapshot> GetProgressAsync(long projectId, CancellationToken cancellationToken)
+    {
+        await access.RequireReadAsync(projectId, cancellationToken);
+        return await CountProgressAsync(projectId, cancellationToken);
+    }
+
+    public async Task<long> PostAsync(NewStatusUpdateForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        StoredText currentProgress = Store(form.CurrentProgress);
+        StoredText nextSteps = Store(form.NextSteps);
+        StatusUpdate posted = null!;
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            if (!await db.Projects.AnyAsync(project => project.Id == form.ProjectId && project.Kind == ProjectKind.Delivery, cancellationToken))
+                throw new RefusedException(Refusal.StatusUpdateNeedsDeliveryProject);
+
+            posted = new StatusUpdate
+            {
+                ProjectId = form.ProjectId,
+                Value = form.Value!.Value,
+                Title = form.Title.Trim(),
+                CurrentProgress = currentProgress.Value,
+                NextSteps = nextSteps.Value,
+                AuthorId = actor.RequirePersonId(),
+                IsByAgent = actor.IsAgent,
+                PostedAt = clock.GetUtcNow(),
+                Progress = await CountProgressAsync(form.ProjectId, cancellationToken),
+            };
+            db.StatusUpdates.Add(posted);
+            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToLabelOrName = posted.Title });
+            await notices.ProduceStatusUpdateMentionsAsync(posted, string.Empty, cancellationToken);
+        }, cancellationToken);
+        return posted.Id;
+    }
+
+    public async Task EditAsync(StatusUpdateEditForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        StoredText currentProgress = Store(form.CurrentProgress);
+        StoredText nextSteps = Store(form.NextSteps);
+        await ChangeAsync(form.StatusUpdateId, async update =>
+        {
+            string title = form.Title.Trim();
+            if (update.Value == form.Value && update.Title == title && update.CurrentProgress == currentProgress.Value && update.NextSteps == nextSteps.Value)
+                return;
+
+            if (!StillSays(update, form.Previous))
+                throw new RefusedException(Refusal.StatusUpdateChanged);
+
+            string previous = update.WrittenText;
+            update.Value = form.Value!.Value;
+            update.Title = title;
+            update.CurrentProgress = currentProgress.Value;
+            update.NextSteps = nextSteps.Value;
+            update.IsEdited = true;
+            await notices.ProduceStatusUpdateMentionsAsync(update, previous, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public Task DeleteAsync(long statusUpdateId, CancellationToken cancellationToken) =>
+        ChangeAsync(statusUpdateId, update =>
+        {
+            activity.Record(update.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdateDeleted) { FromLabelOrName = update.Title });
+            db.StatusUpdates.Remove(update);
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    private async Task<StatusUpdateView> ViewAsync(StatusUpdate update, bool canEdit, CancellationToken cancellationToken)
+    {
+        (string currentProgress, string currentProgressHtml) = await richText.ShowAsync(update.CurrentProgress, canEdit, cancellationToken);
+        (string nextSteps, string nextStepsHtml) = await richText.ShowAsync(update.NextSteps, canEdit, cancellationToken);
+        return new StatusUpdateView(StatusUpdateSummary.From(update), update.ProjectId, canEdit, currentProgress, currentProgressHtml, nextSteps, nextStepsHtml, update.Progress);
+    }
+
+    private bool StillSays(StatusUpdate update, StatusUpdateContent seen) =>
+        update.Value == seen.Value && update.Title == seen.Title
+        && update.CurrentProgress == StoredText.Of(seen.CurrentProgress, markdownText).Value
+        && update.NextSteps == StoredText.Of(seen.NextSteps, markdownText).Value;
+
+    private StoredText Store(string typed) => TextLimit.OF_STATUS_UPDATE_TEXT.Store(typed, markdownText);
+
+    private async Task ChangeAsync(long statusUpdateId, Func<StatusUpdate, Task> decide, CancellationToken cancellationToken)
+    {
+        long projectId = (await GetStatusUpdateAsync(statusUpdateId, cancellationToken)).ProjectId;
+        await changes.ChangeProjectAsync(projectId, async () =>
+        {
+            StatusUpdate update = await db.StatusUpdates.SingleOrDefaultAsync(item => item.Id == statusUpdateId, cancellationToken)
+                                  ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+            await decide(update);
+        }, cancellationToken);
+    }
+
+    private async Task<ProgressSnapshot> CountProgressAsync(long projectId, CancellationToken cancellationToken)
+    {
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        IQueryable<TaskItem> counted = db.TopLevelTasksOf(projectId);
+        int total = await counted.CountAsync(cancellationToken);
+        int completed = await counted.CountAsync(task => task.ClosedAt != null, cancellationToken);
+        IQueryable<long> late = db.TasksLateOn(calendar.Today).Select(task => task.Id);
+        int lateCount = await counted.CountAsync(task => late.Contains(task.Id), cancellationToken);
+        return new ProgressSnapshot(total, completed, MilestoneCount: 0, ReachedMilestoneCount: 0, lateCount);
+    }
+}

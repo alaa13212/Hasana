@@ -36,7 +36,7 @@ internal sealed class TaskSearch(HasanaDbContext db)
     {
         IQueryable<long> own = db.Tasks.Matching(task => task.SearchText, term).Select(task => task.Id);
         IQueryable<long> comments = db.Comments.Where(comment => comment.DeletedAt == null).Matching(comment => comment.SearchText, term).Select(comment => comment.TaskId);
-        IQueryable<long> attachments = db.ReadableAttachments(scope).Where(attachment => !attachment.IsDraft).Matching(attachment => attachment.SearchText, term).Select(attachment => attachment.TaskId);
+        IQueryable<long> attachments = db.ReadableAttachments(scope).Where(attachment => !attachment.IsDraft && attachment.TaskId != null).Matching(attachment => attachment.SearchText, term).Select(attachment => attachment.TaskId!.Value);
         IQueryable<long> verdicts = db.ReviewVerdicts.Matching(verdict => verdict.SearchText, term).Select(verdict => verdict.Round.Deliverable.Review.TaskId);
         IQueryable<long> deliverables = db.Deliverables.Matching(deliverable => deliverable.SearchText, term).Select(deliverable => deliverable.Review.TaskId);
         IQueryable<long> questions = db.DecisionRounds.Matching(round => round.SearchText, term).Select(round => round.Request.TaskId);

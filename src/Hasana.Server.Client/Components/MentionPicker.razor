@@ -13,12 +13,12 @@
     @if (_isOpen)
     {
         <div class="flex flex-wrap items-end gap-2">
-            <OptionPicker TValue="MentionKind" Id="mention-kind" Label="@Localizer["MentionKind"]" Items="KINDS" ItemText="Localizer.Name" Value="_kind" ValueChanged="PickKind" Class="select-sm w-auto"/>
-            <OptionPicker TValue="MentionTarget" Id="mention-target" Label="@Localizer["MentionTarget"]" Items="Targets" ItemText="@(target => target.Name)" Value="_target" ValueChanged="PickTarget" Class="select-sm w-auto"/>
-            <ActionButton Id="mention-insert" Class="btn-sm btn-primary" Text="@Localizer["InsertMention"]" IsDisabled="_target is null" OnClick="InsertAsync"/>
+            <OptionPicker TValue="MentionKind" Id="@($"{IdPrefix}-kind")" Label="@Localizer["MentionKind"]" Items="KINDS" ItemText="Localizer.Name" Value="_kind" ValueChanged="PickKind" Class="select-sm w-auto"/>
+            <OptionPicker TValue="MentionTarget" Id="@($"{IdPrefix}-target")" Label="@Localizer["MentionTarget"]" Items="Targets" ItemText="@(target => target.Name)" Value="_target" ValueChanged="PickTarget" Class="select-sm w-auto"/>
+            <ActionButton Id="@($"{IdPrefix}-insert")" Class="btn-sm btn-primary" Text="@Localizer["InsertMention"]" IsDisabled="_target is null" OnClick="InsertAsync"/>
         </div>
     }
-    <ActionButton Id="mention-open" Class="btn-ghost btn-sm self-start" Text="@Localizer["Mention"]" OnClick="ToggleAsync"/>
+    <ActionButton Id="@($"{IdPrefix}-open")" Class="btn-ghost btn-sm self-start" Text="@Localizer["Mention"]" OnClick="ToggleAsync"/>
 </div>
 
 @code {
@@ -29,6 +29,10 @@
     private MentionTarget? _target;
     private bool _isOpen;
     private Refusal? _refusal;
+
+    /// <summary>What the ids of the picker's controls start with, which sets two pickers on one screen apart.</summary>
+    [Parameter]
+    public string IdPrefix { get; set; } = "mention";
 
     /// <summary>The id of the project whose tasks can be mentioned: one the person may read; null to offer no tasks.</summary>
     [Parameter, EditorRequired]

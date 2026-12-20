@@ -11,7 +11,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IAgentAttachments attachments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IWorkChanges changes) : IAgentWriter
 {
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -116,7 +116,37 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
     }
 
     public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) =>
-        overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = update.Description, PreviousDescription = update.PreviousDescription }, cancellationToken);
+        changes.ChangeTogetherAsync(async () =>
+        {
+            if (update.Description is { } description)
+                await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description, PreviousDescription = update.PreviousDescription ?? string.Empty }, cancellationToken);
+
+            if (update.OwnerId is { } ownerId)
+                await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = UnlessNone(ownerId) }, cancellationToken);
+        }, cancellationToken);
+
+    public Task<long> PostStatusUpdateAsync(NewStatusUpdateForm form, CancellationToken cancellationToken) => statusUpdates.PostAsync(form, cancellationToken);
+
+    /// <remarks>One decision, so no one else changes the update between reading the parts the agent left out and saving.</remarks>
+    public async Task EditStatusUpdateAsync(AgentStatusUpdateEdit edit, CancellationToken cancellationToken)
+    {
+        long projectId = (await statusUpdates.GetStatusUpdateAsync(edit.StatusUpdateId, cancellationToken)).ProjectId;
+        await changes.ChangeProjectAsync(projectId, async () =>
+        {
+            StatusUpdateView current = await statusUpdates.GetStatusUpdateAsync(edit.StatusUpdateId, cancellationToken);
+            await statusUpdates.EditAsync(new StatusUpdateEditForm
+            {
+                StatusUpdateId = edit.StatusUpdateId,
+                Value = edit.Value ?? current.Summary.Value,
+                Title = edit.Title ?? current.Summary.Title,
+                CurrentProgress = edit.CurrentProgress ?? current.CurrentProgress,
+                NextSteps = edit.NextSteps ?? current.NextSteps,
+                Previous = StatusUpdateContent.Of(current),
+            }, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) => statusUpdates.DeleteAsync(statusUpdateId, cancellationToken);
 
     public Task<DateChangeResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken) =>
         dates.ChangeDatesAsync(ChangeDatesForm.From(change), cancellationToken);
@@ -188,8 +218,11 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             return null;
 
         long projectId = update.ProjectId ?? (task.Homes.Count == 1 ? task.Homes[0].ProjectId : throw new RefusedException(Refusal.TaskNotInProject));
-        return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = sectionId == 0 ? null : sectionId };
+        return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = UnlessNone(sectionId) };
     }
+
+    /// <summary>The id an agent gave; null for 0, by which it asks for none.</summary>
+    private static long? UnlessNone(long id) => id == 0 ? null : id;
 
     private static SetFieldValueForm ValueOf(TaskDetail task, AgentFieldChange change)
     {

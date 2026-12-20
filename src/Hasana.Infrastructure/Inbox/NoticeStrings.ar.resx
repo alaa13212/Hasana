@@ -150,6 +150,9 @@
   <data name="FileInfected" xml:space="preserve">
     <value>وُجد برنامج ضار في الملف {4} الذي رفعته إلى {1}، فحُظر الملف</value>
   </data>
+  <data name="FileInfectedOnProject" xml:space="preserve">
+    <value>وُجد برنامج ضار في الملف {4} الذي رفعته إلى مشروع {7}، فحُظر الملف</value>
+  </data>
   <data name="CrawlFinished" xml:space="preserve">
     <value>اكتمل جلب البيانات من Asana</value>
   </data>
@@ -174,10 +177,22 @@
   <data name="MappingSentBack" xml:space="preserve">
     <value>أعاد {0} ربط مشروع Asana ‏{7} للمراجعة</value>
   </data>
+  <data name="MentionedInStatusUpdate" xml:space="preserve">
+    <value>ذكرك {0} في تحديث حالة لمشروع {7}</value>
+  </data>
+  <data name="MentionedYourTeamInStatusUpdate" xml:space="preserve">
+    <value>ذكر {0} فريق {2} في تحديث حالة لمشروع {7}</value>
+  </data>
   <data name="MentionedInProject" xml:space="preserve">
     <value>تمت الإشارة إليك في وصف المشروع {7} بواسطة {0}</value>
   </data>
   <data name="MentionedYourTeamInProject" xml:space="preserve">
     <value>تمت الإشارة إلى فريقك {2} في وصف المشروع {7} بواسطة {0}</value>
+  </data>
+  <data name="NamedProjectOwner" xml:space="preserve">
+    <value>عيّنك {0} مالكًا للمشروع {7}</value>
+  </data>
+  <data name="AddedToProject" xml:space="preserve">
+    <value>أضافك {0} إلى المشروع {7}</value>
   </data>
 </root>

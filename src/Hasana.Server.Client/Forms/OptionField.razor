@@ -1,11 +1,22 @@
 @typeparam TValue
 @using System.Linq.Expressions
 
-<OptionPicker TValue="TValue" Id="@Id" Label="@Label" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ChangeAsync"/>
+@if (Control is null)
+{
+    <OptionPicker TValue="TValue" Id="@Id" Label="@Label" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ChangeAsync"/>
+}
+else
+{
+    @Control(new OptionControl<TValue>(Id, Label, Items, ItemText, Value, EventCallback.Factory.Create<TValue>(this, ChangeAsync)))
+}
 <FieldMessages Id="@MessageId" Field="Field"/>
 
 @code {
-    /// <summary>The select's element id, which the refusal id starts with.</summary>
+    /// <summary>What the person picks with; null for a select.</summary>
+    [Parameter]
+    public RenderFragment<OptionControl<TValue>>? Control { get; set; }
+
+    /// <summary>The control's element id, which the refusal id starts with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 

@@ -4,30 +4,30 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="flex flex-col gap-0.5 text-sm">
-    @if (Round.Outcome == DecisionOutcome.OptionPicked)
+    @if (Result.Outcome == DecisionOutcome.OptionPicked)
     {
-        <p class="font-medium"><UserText Text="@Round.Options.First(option => option.IsChosen).Name"/></p>
+        <p class="font-medium"><UserText Text="@Result.Picked"/></p>
     }
-    else if (Round.Outcome == DecisionOutcome.Answered)
+    else if (Result.Outcome == DecisionOutcome.Answered)
     {
-        <UserText Text="@Round.Answer" IsBlock="true"/>
+        <UserText Text="@Result.Picked" IsBlock="true"/>
     }
     else
     {
         <p class="font-medium">
-            <UserText Text="@Localizer.WordOr(Round.Names?.Of(Round.Outcome!.Value), Round.Outcome == DecisionOutcome.Declined ? "ProposalDeclined" : "RevisionAsked")"/>
+            <UserText Text="@Localizer.WordOr(Result.Names?.Of(Result.Outcome), Result.Outcome == DecisionOutcome.Declined ? "ProposalDeclined" : "RevisionAsked")"/>
         </p>
     }
-    @if (IsExplained && Round.Outcome != DecisionOutcome.Answered && Round.Answer.Length > 0)
+    @if (IsExplained && Result.Comment.Length > 0)
     {
-        <UserText Text="@Round.Answer" IsBlock="true"/>
+        <UserText Text="@Result.Comment" IsBlock="true"/>
     }
 </div>
 
 @code {
-    /// <summary>An answered round.</summary>
+    /// <summary>What the decider answered.</summary>
     [Parameter, EditorRequired]
-    public DecisionRoundView Round { get; set; } = null!;
+    public DecisionResult Result { get; set; } = null!;
 
     /// <summary>Whether the decider's comment shows too.</summary>
     [Parameter]

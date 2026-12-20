@@ -70,6 +70,9 @@ internal interface INoticeProducer
     /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
     Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);
 
+    /// <summary>Tells the people <paramref name="update" /> mentions that <paramref name="previous" />, its text before, did not, apart from the caller.</summary>
+    Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken);
+
     /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that it now waits on a blocking task that is still open.</summary>
     Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken);
 
@@ -111,6 +114,12 @@ internal interface INoticeProducer
 
     /// <summary>Sends <paramref name="reminders" /> of review and decision dates on <paramref name="task" />, each person getting one of a kind.</summary>
     Task ProduceRemindersAsync(TaskItem task, IReadOnlyList<Reminder> reminders, CancellationToken cancellationToken);
+
+    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they are the Project owner of the project with <paramref name="projectId" />.</summary>
+    Task ProduceNamedOwnerAsync(long projectId, long personId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
+    Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken);
 
     /// <summary>Tells whoever uploaded <paramref name="file" />, and nobody else, that malware was found in it.</summary>
     Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken);
