@@ -171,6 +171,9 @@
   <data name="ImportFailed" xml:space="preserve">
     <value>تعذّر استيراد بيانات Asana إلى Hasana، وأُزيل كل ما أُضيف</value>
   </data>
+  <data name="ImportLinksFailed" xml:space="preserve">
+    <value>تعذّر على استيراد Asana إلى Hasana كتابة الروابط بين مهامه، وبقيت المهام التي أضافها</value>
+  </data>
   <data name="QuestionAnswered" xml:space="preserve">
     <value>أجاب {0} عن السؤال المطروح على المهمة {1}</value>
   </data>

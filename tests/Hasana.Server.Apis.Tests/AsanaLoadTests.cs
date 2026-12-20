@@ -71,7 +71,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         long project = await ProjectIdAsync("Spring release");
 
         await Load.StartAsync(Trial(project), Ct);
-        AsanaImportView view = await UntilLoadedAsync();
+        AsanaImportView view = await _crawl.UntilLoadedAsync();
 
         Assert.Equal(ImportLoadState.Finished, view.Load!.State);
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
@@ -92,7 +92,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _crawl.CrawlAsync();
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         List<Attachment> attachments = await db.Attachments.ToListAsync(Ct);
@@ -105,7 +105,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _crawl.CrawlAsync();
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         for (int attempt = 0; attempt < 400; attempt++)
         {
@@ -125,7 +125,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _crawl.CrawlAsync();
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal(1, await db.People.CountAsync(person => person.Email == "lina@example.com", Ct));
@@ -139,7 +139,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _crawl.CrawlAsync();
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
         int people;
         await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
             people = await db.People.CountAsync(Ct);
@@ -163,14 +163,14 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _crawl.CrawlAsync();
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await TestWorkspace.AssertRefusedAsync(Refusal.TrialLoaded, async () => await Load.StartAsync(Trial(await ProjectIdAsync("Old site")), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.TrialLoaded, () => Load.StartAsync(Bulk(), Ct));
 
         await Load.RemoveTrialAsync(Ct);
         await Load.StartAsync(Bulk(), Ct);
-        Assert.Equal(ImportLoadState.Finished, (await UntilLoadedAsync()).Load!.State);
+        Assert.Equal(ImportLoadState.Finished, (await _crawl.UntilLoadedAsync()).Load!.State);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
             await db.Tasks.Where(item => item.Id == task).ExecuteUpdateAsync(set => set.SetProperty(item => item.DeletedAt, _workspace.Server.Clock.GetUtcNow()), Ct);
 
         await Load.StartAsync(Bulk(), Ct);
-        Assert.Equal(ImportLoadState.Finished, (await UntilLoadedAsync()).Load!.State);
+        Assert.Equal(ImportLoadState.Finished, (await _crawl.UntilLoadedAsync()).Load!.State);
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         _workspace.Server.Files.IsFailing = true;
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
 
-        AsanaImportView view = await UntilLoadedAsync();
+        AsanaImportView view = await _crawl.UntilLoadedAsync();
 
         Assert.Equal(ImportLoadState.Failed, view.Load!.State);
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
@@ -250,7 +250,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await _crawl.CrawlAsync();
 
         await Load.StartAsync(Bulk(), Ct);
-        Assert.Equal(ImportLoadState.Finished, (await UntilLoadedAsync()).Load!.State);
+        Assert.Equal(ImportLoadState.Finished, (await _crawl.UntilLoadedAsync()).Load!.State);
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Tag tag = await db.Tags.SingleAsync(Ct);
@@ -277,7 +277,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await _crawl.CrawlAsync();
 
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Tag tag = await db.Tags.SingleAsync(Ct);
@@ -299,7 +299,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(new LiveItem(LiveItemKind.ProjectTags, other), signal.SignalAsync);
 
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await signal.WaitAsync();
     }
@@ -320,7 +320,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await _crawl.CrawlAsync();
 
         await Load.StartAsync(Bulk(), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         List<CustomField> fields = await db.CustomFields.Include(field => field.Project).OrderBy(field => field.Project.Name).ThenBy(field => field.Position).ToListAsync(Ct);
@@ -346,7 +346,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await _crawl.CrawlAsync();
 
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         TaskItem parent = await db.Tasks.SingleAsync(task => task.AsanaGid == "2001", Ct);
@@ -365,7 +365,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await _crawl.CrawlAsync();
 
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         long nour = await db.People.Where(person => person.Email == "nour@example.com").Select(person => person.Id).SingleAsync(Ct);
@@ -384,7 +384,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await _crawl.CrawlAsync();
 
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal(2, await db.CommentLikes.CountAsync(Ct));
@@ -423,21 +423,5 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         return await db.Teams.Where(team => team.Name == "Art").Select(team => team.Id).SingleAsync(Ct);
-    }
-
-    private async Task<AsanaImportView> UntilLoadedAsync()
-    {
-        for (int attempt = 0; attempt < 400; attempt++)
-        {
-            AsanaImportView view = await _crawl.Import.GetAsync(Ct);
-            if (view.Load is { State: not ImportLoadState.Running })
-                return view;
-
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.Fail("The load did not end.");
-        return null!;
     }
 }

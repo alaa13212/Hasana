@@ -43,6 +43,9 @@ internal sealed class HasanaSession : IAsyncDisposable
         _onDispose = onDispose;
     }
 
+    /// <summary>Stops the server's background workers, so the test runs the jobs it needs itself; they start afresh for the next test.</summary>
+    public Task StopWorkersAsync() => _server.StopWorkersAsync();
+
     /// <summary>An Application interface called through the HTTP API with no session cookies.</summary>
     public T Api<T>() where T : notnull => Api<T>(new CookieContainer());
 

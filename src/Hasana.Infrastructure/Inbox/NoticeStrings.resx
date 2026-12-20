@@ -171,6 +171,9 @@
   <data name="ImportFailed" xml:space="preserve">
     <value>The import from Asana into Hasana failed. Everything it had added was removed</value>
   </data>
+  <data name="ImportLinksFailed" xml:space="preserve">
+    <value>The import from Asana into Hasana failed to write the links between its tasks. The tasks it added were kept</value>
+  </data>
   <data name="QuestionAnswered" xml:space="preserve">
     <value>{0} answered the question on {1}</value>
   </data>

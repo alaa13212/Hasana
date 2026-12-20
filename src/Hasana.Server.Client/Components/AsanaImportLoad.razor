@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Import
+@using Hasana.Application.Projects
 @using Hasana.Domain.Import
 @using Hasana.Server.Client.Extensions
 @inject IImportLoadService Loads
@@ -36,9 +37,29 @@
                 <progress id="import-progress" class="progress progress-primary w-full" value="@load.DoneProjects" max="@load.ProjectCount"></progress>
                 <p id="import-count" class="text-sm">@Localizer["AsanaImportProgress".PluralKey(load.ProjectCount), load.DoneProjects, load.ProjectCount]</p>
             }
-            @if (load.State is ImportLoadState.Running or ImportLoadState.Finished)
+            @if (load.State == ImportLoadState.Running || load.IsKept)
             {
                 <p id="import-added" class="text-muted text-sm">@Localizer["AsanaImportAdded", Localizer["AsanaImportAddedProjects".PluralKey(load.Added.Projects), load.Added.Projects], Localizer["AsanaImportAddedTasks".PluralKey(load.Added.Tasks), load.Added.Tasks], Localizer["AsanaImportAddedComments".PluralKey(load.Added.Comments), load.Added.Comments], Localizer["AsanaImportAddedAttachments".PluralKey(load.Added.Attachments), load.Added.Attachments]]</p>
+            }
+            @if (load is { State: ImportLoadState.Failed, IsKept: true })
+            {
+                <p id="import-links-failed" class="text-sm">@Localizer["AsanaImportLinksFailed"]</p>
+                @if (load.UnmadeLinks.Shown.Count > 0)
+                {
+                    <ItemList TItem="UnmadeImportLink" Id="import-unmade-links" Label="@Localizer["AsanaImportUnmadeLinks"]" Items="load.UnmadeLinks.Shown" EmptyText="@string.Empty" IsPlain="true">
+                        <ItemTemplate Context="link">
+                            <span class="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+                                <a class="link link-hover inline-flex min-h-11 items-center" href="@ProjectLink.TaskPathOf(link.Task.ProjectId, link.Task.Id)"><UserText Text="@link.Task.Name"/></a>
+                                <span class="text-muted">@Localizer["AsanaImportLinksTo"]</span>
+                                <a class="link link-hover inline-flex min-h-11 items-center" href="@ProjectLink.TaskPathOf(link.Linked.ProjectId, link.Linked.Id)"><UserText Text="@link.Linked.Name"/></a>
+                            </span>
+                        </ItemTemplate>
+                    </ItemList>
+                }
+                @if (load.UnmadeLinks.HasMore)
+                {
+                    <p id="import-unmade-more" class="text-muted text-sm">@Localizer["AsanaImportUnmadeMore", UnmadeImportLinks.MAX_SHOWN]</p>
+                }
             }
         </div>
     }
@@ -110,7 +131,7 @@
 
     private bool IsRunning => View.Load?.State == ImportLoadState.Running;
 
-    private bool HasTrial => View.Load is { Kind: ImportLoadKind.Trial, State: ImportLoadState.Finished };
+    private bool HasTrial => View.Load is { Kind: ImportLoadKind.Trial, IsKept: true };
 
     private IReadOnlyList<AsanaProjectView> Crawled => View.Projects.Where(project => project is { IsCrawled: true, IsIncluded: true, IsUnavailable: false }).ToList();
 

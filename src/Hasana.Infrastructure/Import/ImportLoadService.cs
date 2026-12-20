@@ -25,7 +25,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
             if (rows.Any(row => row.TeamId is null))
                 throw new RefusedException(Refusal.ImportProjectsHaveNoTeam);
 
-            db.ImportLoads.RemoveRange(await db.ImportLoads.Where(load => load.State != ImportLoadState.Finished).ToListAsync(cancellationToken));
+            db.ImportLoads.RemoveRange(await db.ImportLoads.Where(load => !load.IsKept).ToListAsync(cancellationToken));
             ImportLoad load = new() { Kind = form.Kind, State = ImportLoadState.Running, StartedById = admin.Id, StartedAt = clock.GetUtcNow() };
             load.Projects.AddRange(rows.Select((row, index) => new ImportLoadProject { ProjectId = row.ProjectId, Position = index + 1 }));
             db.ImportLoads.Add(load);
@@ -52,7 +52,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
             if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
                 throw new RefusedException(Refusal.ImportRunning);
 
-            long trialId = await db.ImportLoads.AsNoTracking().Where(load => load.Kind == ImportLoadKind.Trial && load.State == ImportLoadState.Finished).Select(load => (long?)load.Id)
+            long trialId = await db.ImportLoads.AsNoTracking().Kept(ImportLoadKind.Trial).Select(load => (long?)load.Id)
                                .SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoTrial);
             await imported.RemoveAsync(new ImportRemoval(trialId), cancellationToken);
             await db.ImportLoads.Where(load => load.Id == trialId).ExecuteDeleteAsync(cancellationToken);
@@ -71,13 +71,13 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         if (import.State != CrawlState.Finished)
             throw new RefusedException(Refusal.CrawlNotFinished);
 
-        if (await db.ImportLoads.AnyAsync(load => load.Kind == ImportLoadKind.Trial && load.State == ImportLoadState.Finished, cancellationToken))
+        if (await db.ImportLoads.Kept(ImportLoadKind.Trial).AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.TrialLoaded);
 
         if (kind == ImportLoadKind.Bulk && await db.Tasks.AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.WorkspaceHasTasks);
 
-        if (kind == ImportLoadKind.Project && !await db.ImportLoads.AnyAsync(load => load.Kind == ImportLoadKind.Bulk && load.State == ImportLoadState.Finished, cancellationToken))
+        if (kind == ImportLoadKind.Project && !await db.ImportLoads.Kept(ImportLoadKind.Bulk).AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.BulkNotImported);
     }
 

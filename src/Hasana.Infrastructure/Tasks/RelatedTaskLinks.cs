@@ -68,6 +68,30 @@ internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes,
         }
     }
 
+    public async Task RelateAllAsync(IReadOnlyCollection<TaskPair> pairs, CancellationToken cancellationToken)
+    {
+        List<TaskPair> asked = pairs.Where(pair => pair.TaskId != pair.OtherId).Select(pair => pair.Unordered()).Distinct().ToList();
+        if (asked.Count == 0)
+            return;
+
+        long[] involved = asked.SelectMany(pair => new[] { pair.TaskId, pair.OtherId }).Distinct().ToArray();
+        HashSet<TaskPair> kin = (await db.TaskAncestors.Where(above => involved.Contains(above.TaskId) && involved.Contains(above.AncestorId))
+            .Select(above => new TaskPair(above.TaskId, above.AncestorId)).ToListAsync(cancellationToken)).Select(pair => pair.Unordered()).ToHashSet();
+        HashSet<TaskPair> related = (await db.RelatedTasks.Where(link => involved.Contains(link.TaskId) && involved.Contains(link.RelatedId))
+            .Select(link => new TaskPair(link.TaskId, link.RelatedId)).ToListAsync(cancellationToken)).Select(pair => pair.Unordered()).ToHashSet();
+        Dictionary<long, int> counts = await db.RelatedTasks.Where(link => involved.Contains(link.TaskId)).GroupBy(link => link.TaskId)
+            .Select(links => new { TaskId = links.Key, Count = links.Count() }).ToDictionaryAsync(links => links.TaskId, links => links.Count, cancellationToken);
+        foreach (TaskPair pair in asked.Where(pair => !kin.Contains(pair) && !related.Contains(pair)))
+        {
+            if (counts.GetValueOrDefault(pair.TaskId) >= RelatedTask.MAX_PER_TASK || counts.GetValueOrDefault(pair.OtherId) >= RelatedTask.MAX_PER_TASK)
+                continue;
+
+            db.RelatedTasks.AddRange(new RelatedTask { TaskId = pair.TaskId, RelatedId = pair.OtherId }, new RelatedTask { TaskId = pair.OtherId, RelatedId = pair.TaskId });
+            counts[pair.TaskId] = counts.GetValueOrDefault(pair.TaskId) + 1;
+            counts[pair.OtherId] = counts.GetValueOrDefault(pair.OtherId) + 1;
+        }
+    }
+
     public async Task RemoveAllAsync(long[] taskIds, CancellationToken cancellationToken)
     {
         IQueryable<RelatedTask> links = db.RelatedTasks.Where(link => taskIds.Contains(link.TaskId) || taskIds.Contains(link.RelatedId));

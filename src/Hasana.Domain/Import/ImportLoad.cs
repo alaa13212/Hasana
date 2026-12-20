@@ -21,15 +21,29 @@ public sealed class ImportLoad
     /// <summary>Counts the slices queued; only the job of the latest one goes on.</summary>
     public int Slice { get; set; }
 
+    /// <summary>Whether what the load added stays in Hasana: once it finished, or failed only in its link step.</summary>
+    public bool IsKept { get; set; }
+
+    /// <summary>How many times its link step failed.</summary>
+    public int LinkFailures { get; set; }
+
     public Person StartedBy { get; set; } = null!;
 
     /// <summary>The projects the load brings in, in the order it brings them.</summary>
     public List<ImportLoadProject> Projects { get; set; } = new();
 
-    /// <summary>Ends the running load in <paramref name="state" />.</summary>
+    /// <summary>Ends the running load in <paramref name="state" />, keeping what it added only when it finished.</summary>
     public void End(ImportLoadState state, DateTimeOffset now)
     {
         State = state;
         EndedAt = now;
+        IsKept = state == ImportLoadState.Finished;
+    }
+
+    /// <summary>Ends the running load failed, keeping what it added, after its link step failed every try.</summary>
+    public void FailKeeping(DateTimeOffset now)
+    {
+        End(ImportLoadState.Failed, now);
+        IsKept = true;
     }
 }

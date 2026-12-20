@@ -4332,6 +4332,18 @@
   <data name="AsanaImportAdded" xml:space="preserve">
     <value>Added: {0}, {1}, {2}, {3}</value>
   </data>
+  <data name="AsanaImportLinksFailed" xml:space="preserve">
+    <value>The tasks were kept, but the links between them could not be written as mentions. These tasks still hold their Asana links:</value>
+  </data>
+  <data name="AsanaImportUnmadeLinks" xml:space="preserve">
+    <value>Links not made</value>
+  </data>
+  <data name="AsanaImportLinksTo" xml:space="preserve">
+    <value>links to</value>
+  </data>
+  <data name="AsanaImportUnmadeMore" xml:space="preserve">
+    <value>More links were not made. This list shows at most {0}, and only between tasks you can open.</value>
+  </data>
   <data name="AsanaImportAddedProjectsZero" xml:space="preserve">
     <value>{0} projects</value>
   </data>

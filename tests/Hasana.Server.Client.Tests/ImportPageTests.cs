@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Import;
+using Hasana.Application.Projects;
 using Hasana.Application.LiveUpdates;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +24,10 @@ public sealed class ImportPageTests : LocalisedContextBase
 
     private static readonly AsanaProjectView CRAWLED = new AsanaProjectView(1, "Spring release", false, true, false, 12, 0) { IsCrawled = true, HasTeam = true };
 
-    private static readonly ImportLoadView LOAD = new(ImportLoadKind.Trial, ImportLoadState.Finished, 2, 1, new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), null, new ImportAdded(1, 5, 2, 1));
+    private static readonly ImportLoadView LOAD = new(ImportLoadKind.Trial, ImportLoadState.Finished, 2, 1, new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), null, new ImportAdded(1, 5, 2, 1))
+    {
+        IsKept = true,
+    };
 
     private static readonly DateTimeOffset CLOSED = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
@@ -239,6 +243,35 @@ public sealed class ImportPageTests : LocalisedContextBase
         Assert.NotNull(page.Find("#remove-trial"));
         Assert.Empty(page.FindAll("#start-trial, #start-bulk, #stop-import"));
         Assert.NotEmpty(page.Find("#import-added").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "The tasks were kept, but the links between them could not be written as mentions.", "links to", "This list shows at most 20")]
+    [InlineData("ar", "بقيت المهام، لكن تعذّرت كتابة الروابط بينها", "تشير إلى", "أكثر من 20")]
+    public void A_trial_whose_link_step_failed_keeps_its_tasks_lists_the_links_it_could_not_make_and_offers_to_be_removed(string code, string failed, string linksTo, string more)
+    {
+        UnmadeImportLinks unmade = new([new UnmadeImportLink(new ImportedTaskView(7, 3, "Build the hero"), new ImportedTaskView(8, 4, "Write copy"))], true);
+        ImportLoadView load = LOAD with { State = ImportLoadState.Failed, EndedAt = LOAD.StartedAt, UnmadeLinks = unmade };
+
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
+
+        Assert.Contains(failed, Plain(page.Find("#import-links-failed").TextContent));
+        Assert.Equal(["Build the hero", linksTo, "Write copy"], page.FindAll("#import-unmade-links li span > *").Select(part => Plain(part.TextContent).Trim()));
+        Assert.Equal([ProjectLink.TaskPathOf(3, 7), ProjectLink.TaskPathOf(4, 8)], page.FindAll("#import-unmade-links a").Select(link => link.GetAttribute("href")));
+        Assert.Contains(more, Plain(page.Find("#import-unmade-more").TextContent));
+        Assert.NotNull(page.Find("#import-added"));
+        Assert.NotNull(page.Find("#remove-trial"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_load_that_failed_and_removed_what_it_added_lists_no_links_and_no_counts(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = LOAD with { State = ImportLoadState.Failed, IsKept = false } });
+
+        Assert.Empty(page.FindAll("#import-links-failed, #import-unmade-links, #import-unmade-more, #import-added, #remove-trial"));
+        Assert.NotNull(page.Find("#start-trial"));
     }
 
     [Theory]
