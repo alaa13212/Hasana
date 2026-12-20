@@ -4,6 +4,7 @@ using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ internal sealed class HasanaSession : IAsyncDisposable
     private readonly HasanaServer _server;
     private readonly Func<ValueTask>? _onDispose;
     private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
+    private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _pageClients = new();
 
     public FakeTimeProvider Clock { get; }
 
@@ -52,6 +54,13 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>An Application interface called through the HTTP API using <paramref name="cookies" /> and this session's clock.</summary>
     public T Api<T>(CookieContainer cookies) where T : notnull =>
         _clients.GetOrAdd(cookies, BuildClientScope).ServiceProvider.GetRequiredService<T>();
+
+    /// <summary>
+    ///     As <see cref="Api{T}(CookieContainer)" />, called from a page shown in the language of the caller's current UI
+    ///     culture, which the Blazor client names on every call.
+    /// </summary>
+    public T PageApi<T>(CookieContainer cookies) where T : notnull =>
+        _pageClients.GetOrAdd(cookies, BuildPageClientScope).ServiceProvider.GetRequiredService<T>();
 
     /// <summary>A browser holding a sealed session cookie for <paramref name="personId" /> at this session's current clock time.</summary>
     public CookieContainer CreateSessionBrowser(long personId) => _server.CreateSessionBrowser(personId, Clock.GetUtcNow());
@@ -100,14 +109,18 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (IServiceScope scope in _clients.Values)
+        foreach (IServiceScope scope in _clients.Values.Concat(_pageClients.Values))
             scope.Dispose();
 
         _clients.Clear();
+        _pageClients.Clear();
         if (_onDispose is not null)
             await _onDispose();
     }
 
     private IServiceScope BuildClientScope(CookieContainer cookies) =>
         TestApiClientFactory.CreateScope(CreateDefaultClient(new CookieContainerHandler(cookies)));
+
+    private IServiceScope BuildPageClientScope(CookieContainer cookies) =>
+        TestApiClientFactory.CreateScope(CreateDefaultClient(new PageLanguageHandler(), new CookieContainerHandler(cookies)));
 }

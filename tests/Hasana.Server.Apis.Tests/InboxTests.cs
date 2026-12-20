@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
@@ -55,6 +56,23 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(($"{Isolated("Mona Al-Saud")} assigned you {Isolated("Sketch the hero")}", NoticeKind.Assigned, _task, "Mona Al-Saud"), (english.Text, english.Kind, english.TaskId, english.Actor.Name));
         Assert.Equal($"أُسندت إليك المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}", arabic.Text);
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
+    }
+
+    [Fact]
+    public async Task Notices_are_worded_in_the_language_the_page_is_shown_in_not_the_saved_one()
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        IInboxService page = _workspace.Server.PageApi<IInboxService>(_huda.Browser);
+
+        await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ENGLISH, Ct);
+        CultureInfo.CurrentUICulture = Language.ARABIC.CreateCulture();
+        InboxItemView arabic = Assert.Single(await page.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+        await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ARABIC, Ct);
+        CultureInfo.CurrentUICulture = Language.ENGLISH.CreateCulture();
+        InboxItemView english = Assert.Single(await page.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+
+        Assert.Equal($"أُسندت إليك المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}", arabic.Text);
+        Assert.Equal($"{Isolated("Mona Al-Saud")} assigned you {Isolated("Sketch the hero")}", english.Text);
     }
 
     [Fact]

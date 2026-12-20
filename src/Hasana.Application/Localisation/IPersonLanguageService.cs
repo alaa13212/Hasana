@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Hasana.Application.Localisation;
 
-/// <summary>The language a person reads Hasana in, which their emails and notices use.</summary>
+/// <summary>The language a person reads Hasana in, which their emails use, and their notices on a page that names no language.</summary>
 [RemoteService]
 public interface IPersonLanguageService
 {

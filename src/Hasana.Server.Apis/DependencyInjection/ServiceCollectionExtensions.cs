@@ -1,11 +1,13 @@
 using Hasana.Application.Agents;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Localisation;
 using Hasana.Application.SignIn;
 using Hasana.RemoteService.Server.DependencyInjection;
 using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.AuthenticatorCodes;
 using Hasana.Server.Apis.LiveUpdates;
+using Hasana.Server.Apis.Localisation;
 using Hasana.Server.Apis.SignIn;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -44,6 +46,7 @@ public static class ServiceCollectionExtensions
         });
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
+        services.AddScoped<IPageLanguage, AcceptLanguagePage>();
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
         AddHubPublisher(services, settings);
         AddAgentServer(services);
