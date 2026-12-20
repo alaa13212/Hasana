@@ -5172,17 +5172,8 @@
   <data name="AllDecisions" xml:space="preserve">
     <value>All decisions</value>
   </data>
-  <data name="DecisionsFilter" xml:space="preserve">
-    <value>Filter</value>
-  </data>
-  <data name="DecisionsFilterCount" xml:space="preserve">
-    <value>Filter ({0})</value>
-  </data>
   <data name="DecisionsSearchText" xml:space="preserve">
     <value>Search what and why</value>
-  </data>
-  <data name="DecisionsDecider" xml:space="preserve">
-    <value>Decider</value>
   </data>
   <data name="DecisionsAnyDecider" xml:space="preserve">
     <value>Any decider</value>

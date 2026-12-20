@@ -1,6 +1,4 @@
-using System.Linq.Expressions;
 using Hasana.Application.Decisions;
-using Hasana.Application.People;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
@@ -23,37 +21,23 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
 
         foreach (SearchTerm term in SearchFolding.Terms(query.Text))
         {
-            Expression<Func<DecisionOption, bool>> hasTerm = SearchExtensions.Matches<DecisionOption>(option => option.SearchText, term);
-            IQueryable<long> pickedRoundIds = db.DecisionOptions.Where(option => option.IsChosen).Where(hasTerm).Select(option => option.RoundId);
+            IQueryable<long> pickedRoundIds = db.DecisionOptions.Where(option => option.IsChosen).Matching(option => option.SearchText, term).Select(option => option.RoundId);
             rounds = rounds.Where(SearchExtensions.Matches<DecisionRound>(round => round.SearchText, term).Or(round => pickedRoundIds.Contains(round.Id)));
         }
 
-        IReadOnlyList<SearchTerm> source = SearchFolding.Terms(query.Source);
-        if (source.Count > 0)
+        if (!string.IsNullOrWhiteSpace(query.Source))
         {
-            IQueryable<long> sourceIds = db.Tasks.MatchingAll(task => task.NameSearchText, source).Select(task => task.Id);
+            IQueryable<long> sourceIds = db.Tasks.ReadableNamed(scope, query.Source).Select(task => task.Id);
             rounds = rounds.Where(round => sourceIds.Contains(round.Request.TaskId));
         }
 
-        var found = await rounds
+        List<DecisionRound> found = await rounds
+            .Include(round => round.Request).ThenInclude(request => request.Task)
+            .Include(round => round.Options.Where(option => option.IsChosen))
+            .Include(round => round.Decider)
             .OrderByDescending(round => round.DecidedAt).ThenByDescending(round => round.Id)
             .Take(count)
-            .Select(round => new
-            {
-                round.RequestId,
-                round.Request.TaskId,
-                TaskName = round.Request.Task.Name,
-                round.Question,
-                Outcome = round.Outcome!.Value,
-                round.Answer,
-                Option = round.Options.Where(option => option.IsChosen).Select(option => option.Name).FirstOrDefault(),
-                Decider = round.Decider!,
-                DecidedAt = round.DecidedAt!.Value,
-            })
             .ToListAsync(cancellationToken);
-        return found.Select(round => new ProjectDecision(round.RequestId, round.TaskId, round.TaskName, round.Question, round.Outcome,
-            round.Outcome == DecisionOutcome.Answered ? round.Answer : round.Option ?? string.Empty,
-            round.Outcome == DecisionOutcome.Answered ? string.Empty : round.Answer,
-            PersonSummary.From(round.Decider), round.DecidedAt)).ToList();
+        return found.Select(ProjectDecision.From).ToList();
     }
 }

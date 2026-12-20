@@ -16,7 +16,7 @@ internal sealed class ProjectDecisionsService(HasanaDbContext db, IProjectAccess
     {
         RefusalRules.Enforce(query);
         await access.RequireReadAsync(query.ProjectId, cancellationToken);
-        int count = Math.Clamp(query.Pages, 1, int.MaxValue / ProjectDecisionsQuery.PAGE_SIZE - 1) * ProjectDecisionsQuery.PAGE_SIZE;
+        int count = Math.Clamp(query.Pages, 1, ProjectDecisionsQuery.MAX_PAGES) * ProjectDecisionsQuery.PAGE_SIZE;
         IReadOnlyList<ProjectDecision> found = await reader.ReadAsync(query, count + 1, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<long?> deciderIds = db.ProjectDecisionRounds(scope, query.ProjectId).Select(round => round.DeciderId);

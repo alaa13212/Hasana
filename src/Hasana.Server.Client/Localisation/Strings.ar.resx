@@ -5167,25 +5167,16 @@
     <value>لا توجد قرارات بعد.</value>
   </data>
   <data name="NoDecisionsMatchFilter" xml:space="preserve">
-    <value>لا توجد قرارات تطابق عوامل التصفية.</value>
+    <value>لا توجد قرارات تطابق عامل التصفية.</value>
   </data>
   <data name="AllDecisions" xml:space="preserve">
     <value>كل القرارات</value>
   </data>
-  <data name="DecisionsFilter" xml:space="preserve">
-    <value>تصفية</value>
-  </data>
-  <data name="DecisionsFilterCount" xml:space="preserve">
-    <value>تصفية ({0})</value>
-  </data>
   <data name="DecisionsSearchText" xml:space="preserve">
-    <value>ابحث في القرار وسببه</value>
-  </data>
-  <data name="DecisionsDecider" xml:space="preserve">
-    <value>صاحب القرار</value>
+    <value>ابحث في القرارات وأسبابها</value>
   </data>
   <data name="DecisionsAnyDecider" xml:space="preserve">
-    <value>أي صاحب قرار</value>
+    <value>كل أصحاب القرار</value>
   </data>
   <data name="DecisionsSource" xml:space="preserve">
     <value>المهمة المصدر</value>

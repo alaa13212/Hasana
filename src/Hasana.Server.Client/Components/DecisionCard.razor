@@ -36,7 +36,7 @@
     }
     @if (!Decision.IsWaiting)
     {
-        <DecisionAnswer Round="Round" IsExplained="true"/>
+        <DecisionAnswer Result="DecisionResult.From(Round)" IsExplained="true"/>
     }
     else if (Decision.CanAnswer)
     {

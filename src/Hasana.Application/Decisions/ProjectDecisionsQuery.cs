@@ -10,6 +10,9 @@ public sealed class ProjectDecisionsQuery
     /// <summary>How many Decisions one page of the list holds.</summary>
     public const int PAGE_SIZE = 50;
 
+    /// <summary>The most pages one read lists.</summary>
+    public const int MAX_PAGES = 200;
+
     public long ProjectId { get; set; }
 
     /// <summary>Words the question, context, decision or decider's comment must have; empty for any.</summary>

@@ -46,7 +46,7 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.Equal(
             [("Add a mascot?", DecisionOutcome.Declined, "", "No budget."), ("What name?", DecisionOutcome.Answered, "Falcon", ""), ("Which style?", DecisionOutcome.OptionPicked, "Flat", "It ships sooner.")],
-            listed.Items.Select(item => (item.Question, item.Outcome, item.Picked, item.Comment)));
+            listed.Items.Select(item => (item.Question, item.Result.Outcome, item.Result.Picked, item.Result.Comment)));
         Assert.All(listed.Items, item => Assert.Equal((_task, "Sketch the hero", "Sara Nasser"), (item.TaskId, item.TaskName, item.Decider.Name)));
         Assert.Equal(["Sara Nasser"], listed.Deciders.Select(person => person.Name));
         Assert.False(listed.HasMore);
@@ -88,12 +88,15 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
     {
         long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
         long hidden = await _mona.QuickAddAsync(secret, "Plan the launch");
-        await DecideAsync(new Decided(hidden, "When?", DecisionOutcome.Answered, "May."));
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Farouk", (_art, TeamRole.Member));
+        await DecideAsync(new Decided(hidden, "When?", DecisionOutcome.Answered, "May.", lina));
         long shared = await _mona.QuickAddAsync(secret, "Name the game");
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = shared, ProjectId = _project }, Ct);
         await DecideAsync(new Decided(shared, "What name?", DecisionOutcome.Answered, "Falcon"));
 
-        Assert.Equal(["What name?"], (await ListAsync(_omar)).Items.Select(item => item.Question));
+        ProjectDecisions listed = await ListAsync(_omar);
+        Assert.Equal(["What name?"], listed.Items.Select(item => item.Question));
+        Assert.Equal(["Sara Nasser"], listed.Deciders.Select(person => person.Name));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Service(_omar).GetAsync(new ProjectDecisionsQuery { ProjectId = secret }, Ct));
         Assert.DoesNotContain(await OverviewAsync(_omar, _project), item => item.Question == "When?");
     }

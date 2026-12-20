@@ -17,23 +17,25 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 {
     private static readonly PersonSummary SARA = new(9, "Sara Nasser", "sara@alnoor.example");
 
-    private static readonly ProjectDecision PICKED = new(1, 31, "Sketch the hero", "Which style?", DecisionOutcome.OptionPicked, "Flat", "Ships sooner", SARA, DefaultServerAnswers.POSTED);
+    private static readonly ProjectDecision PICKED = new(1, 31, "Sketch the hero", "Which style?", new DecisionResult(DecisionOutcome.OptionPicked, "Flat", "Ships sooner", null), SARA, DefaultServerAnswers.POSTED);
 
-    private static readonly ProjectDecision DECLINED = new(2, 32, "Add a mascot", "Do we add one?", DecisionOutcome.Declined, string.Empty, "No budget", SARA, DefaultServerAnswers.POSTED);
+    private static readonly ProjectDecision DECLINED = new(2, 32, "Add a mascot", "Do we add one?", new DecisionResult(DecisionOutcome.Declined, string.Empty, "No budget", null), SARA, DefaultServerAnswers.POSTED);
 
     private readonly StubChangeFeed _feed = new();
+
+    private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
 
     public ProjectDecisionsScreenTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IChangeFeed>(_feed);
-        Services.AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DefaultServerAnswers.POSTED));
+        Services.AddSingleton<TimeProvider>(_clock);
         AnswerDecisions(new ProjectDecisions([PICKED, DECLINED], [SARA], false));
     }
 
     [Theory]
     [InlineData("en", "Decisions", "What|Decider|Date|Source task|", "Picked", "Declined", "Proposal declined", "Filter", "Search what and why", "Any decider", "Source task")]
-    [InlineData("ar", "القرارات", "القرار|صاحب القرار|التاريخ|المهمة المصدر|", "مُختار", "مرفوض", "رُفض المقترح", "تصفية", "ابحث في القرار وسببه", "أي صاحب قرار", "المهمة المصدر")]
+    [InlineData("ar", "القرارات", "القرار|صاحب القرار|التاريخ|المهمة المصدر|", "مُختار", "مرفوض", "رُفض المقترح", "تصفية", "ابحث في القرارات وأسبابها", "كل أصحاب القرار", "المهمة المصدر")]
     public void The_tab_lists_each_Decision_with_its_tag_and_filters_in_the_interface_language(
         string code, string tab, string columns, string picked, string declined, string proposal, string chip, string search, string anyone, string source)
     {
@@ -67,16 +69,18 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         page.Find("#decisions-text").Input("flat");
         page.Find("#decisions-decider").Change("1");
         page.Find("#decisions-source").Input("hero");
+        _clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.DoesNotContain("hidden", page.Find("#decisions-filters").ClassList);
-        Assert.Equal("Filter (3)", page.Find("#decisions-filter-chip").TextContent.Trim());
-        ProjectDecisionsQuery sent = Server.Sent<IProjectDecisionsService, ProjectDecisionsQuery>(service => service.GetAsync(default!, default))[^1];
+        Assert.Equal("Filters: 3", page.Find("#decisions-filter-chip").TextContent.Trim());
+        page.WaitForAssertion(() => Assert.Equal("hero", Sent()[^1].Source));
+        ProjectDecisionsQuery sent = Sent()[^1];
         Assert.Equal((DefaultServerAnswers.LAUNCH, "flat", (long?)SARA.Id, "hero"), (sent.ProjectId, sent.Text, sent.DeciderId, sent.Source));
     }
 
     [Theory]
     [InlineData("en", "No decisions yet.", "No decisions match the filters.")]
-    [InlineData("ar", "لا توجد قرارات بعد.", "لا توجد قرارات تطابق عوامل التصفية.")]
+    [InlineData("ar", "لا توجد قرارات بعد.", "لا توجد قرارات تطابق عامل التصفية.")]
     public void An_empty_tab_says_whether_there_are_none_or_none_match(string code, string none, string unmatched)
     {
         UseLanguage(code);
@@ -85,8 +89,9 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 
         Assert.Equal(none, page.Find("#decisions-empty").TextContent);
         page.Find("#decisions-text").Input("flat");
+        _clock.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.Equal(unmatched, page.Find("#decisions-empty").TextContent);
+        page.WaitForAssertion(() => Assert.Equal(unmatched, page.Find("#decisions-empty").TextContent));
     }
 
     [Fact]
@@ -97,7 +102,46 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 
         page.Find("#decisions-more").Click();
 
-        Assert.Equal(2, Server.Sent<IProjectDecisionsService, ProjectDecisionsQuery>(service => service.GetAsync(default!, default))[^1].Pages);
+        Assert.Equal(2, Sent()[^1].Pages);
+    }
+
+    [Fact]
+    public void Typing_reads_once_it_pauses()
+    {
+        IRenderedComponent<ProjectPage> page = Show();
+        int reads = Sent().Count;
+
+        page.Find("#decisions-text").Input("f");
+        page.Find("#decisions-text").Input("flat");
+        Assert.Equal(reads, Sent().Count);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        page.WaitForAssertion(() => Assert.Equal((reads + 1, "flat"), (Sent().Count, Sent()[^1].Text)));
+    }
+
+    [Fact]
+    public void Opening_a_task_reads_the_Decisions_no_further()
+    {
+        IRenderedComponent<ProjectPage> page = Show();
+        int reads = Sent().Count;
+
+        page.Find("#project-decision-1 .decision-source").Click();
+
+        Assert.Equal(reads, Sent().Count);
+    }
+
+    [Theory]
+    [InlineData("en", "Not this year")]
+    [InlineData("ar", "Not this year")]
+    public void A_declined_proposal_uses_the_Review_types_own_word(string code, string word)
+    {
+        UseLanguage(code);
+        ProjectDecision declined = DECLINED with { Result = DECLINED.Result with { Names = new DecisionNames { Declined = word } } };
+        AnswerDecisions(new ProjectDecisions([declined], [SARA], false));
+        AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [declined] });
+
+        Assert.Contains(word, Show().Find("#project-decision-2").TextContent);
+        Assert.Contains(word, Show(ProjectLink.OVERVIEW_VIEW).Find("#latest-decisions").TextContent);
     }
 
     [Fact]
@@ -118,8 +162,9 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         Server.Refuse<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), Refusal.SearchTooLong);
 
         page.Find("#decisions-text").Input("x");
+        _clock.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.NotEmpty(page.FindAll("#project-decisions [role=alert]"));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#project-decisions [role=alert]")));
     }
 
     [Theory]
@@ -140,6 +185,9 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW);
         Assert.Equal(none, Show(ProjectLink.OVERVIEW_VIEW).Find("#project-decisions-card p").TextContent);
     }
+
+    private IReadOnlyList<ProjectDecisionsQuery> Sent() =>
+        Server.Sent<IProjectDecisionsService, ProjectDecisionsQuery>(service => service.GetAsync(default!, default));
 
     private void AnswerDecisions(ProjectDecisions decisions) =>
         Server.Answer<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), decisions);

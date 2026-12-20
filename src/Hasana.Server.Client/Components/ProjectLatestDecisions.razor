@@ -8,7 +8,7 @@
             <div class="list-col-grow flex min-w-0 flex-col gap-1">
                 <ProjectDecisionWhat Decision="decision"/>
                 <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                    <DecisionTag Outcome="decision.Outcome"/>
+                    <DecisionTag Outcome="decision.Result.Outcome"/>
                     <UserText Text="@decision.Decider.Name"/>
                     <RelativeTime At="decision.DecidedAt"/>
                     <button type="button" class="link text-start" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">

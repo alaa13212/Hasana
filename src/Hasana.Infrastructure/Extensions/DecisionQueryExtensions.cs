@@ -17,7 +17,6 @@ internal static class DecisionQueryExtensions
             .Where(task => listedIds.Contains(task.Id) || task.Ancestors.Any(above => listedIds.Contains(above.AncestorId)))
             .Select(task => task.Id);
         return db.DecisionRounds.Where(round =>
-            (round.Outcome == DecisionOutcome.OptionPicked || round.Outcome == DecisionOutcome.Answered || round.Outcome == DecisionOutcome.Declined)
-            && readableIds.Contains(round.Request.TaskId));
+            round.Outcome != null && DecisionRound.DECIDING_OUTCOMES.Contains(round.Outcome.Value) && readableIds.Contains(round.Request.TaskId));
     }
 }
