@@ -12,6 +12,12 @@ internal interface IImportedWork
     Task AddAsync(long loadId, IReadOnlyList<IWorkRecord> rows, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Runs <paramref name="decide" /> on <paramref name="tasks" />, holding them, and saves what it changed, again after a lost race, then forgets what the context tracked;
+    ///     throws <see cref="Import.ImportEndedException" /> unless their load is running.
+    /// </summary>
+    Task ChangeTasksAsync(ImportedTasks tasks, Func<Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Removes the projects, tasks and tags of <paramref name="removal" /> with all that belongs to them and queues the release of their files in the same transaction, in pages.
     ///     The context forgets everything it tracked, so a caller reads again what it still needs.
     /// </summary>
