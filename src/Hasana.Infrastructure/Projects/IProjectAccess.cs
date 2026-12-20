@@ -18,6 +18,6 @@ internal interface IProjectAccess
     /// <summary>The project with <paramref name="projectId" /> and its team; refuses with <see cref="Refusal.UnknownProject" /> unless the caller may read it.</summary>
     Task<Project> RequireReadAsync(long projectId, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="RequireReadAsync" />, then as <see cref="RequireWorkAsync" /> for the team that owns the project.</summary>
-    Task RequireWorkOnProjectAsync(long projectId, CancellationToken cancellationToken);
+    /// <summary>As <see cref="RequireReadAsync" />, then as <see cref="RequireWorkAsync" /> for the team that owns the project; returns the project.</summary>
+    Task<Project> RequireWorkOnProjectAsync(long projectId, CancellationToken cancellationToken);
 }

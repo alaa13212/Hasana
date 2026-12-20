@@ -96,6 +96,20 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         Assert.Contains(START.ToString("d", CultureInfo.CurrentCulture), sentence.Markup);
     }
 
+    [Fact]
+    public void Picking_a_due_date_in_the_pane_saves_it_at_once_holding_the_notices()
+    {
+        Answer(Detail(canEditStartDate: true) with { CanEditDueDate = true });
+        Server.Answer<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new DateChangeResult());
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+
+        pane.Find("button#task-due-date").Click();
+        pane.Find("#task-due-date-menu button[data-date='2026-12-28']").Click();
+
+        ChangeDatesForm sent = Assert.Single(Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default)));
+        Assert.Equal((new DateOnly(2026, 12, 28), true, null), (sent.Due!.Date, sent.IsNoticeHeld, sent.Start));
+    }
+
     private void Answer(TaskDetail detail)
     {
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), detail);

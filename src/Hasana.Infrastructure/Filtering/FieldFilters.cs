@@ -48,10 +48,10 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
 
         string name = condition.CustomName.ToLowerInvariant();
         IQueryable<long> projects = Projects(run);
+        IQueryable<TaskListing> listings = db.TaskListings();
         IQueryable<TaskFieldValue> values = db.TaskFieldValues.Where(value =>
             !value.CustomField.IsOffList && value.CustomField.Kind == kind && value.CustomField.Name.ToLower() == name && projects.Contains(value.CustomField.ProjectId)
-            && db.TaskHomes.Any(home => home.ProjectId == value.CustomField.ProjectId
-                                        && (home.TaskId == value.TaskId || db.TaskAncestors.Any(above => above.TaskId == value.TaskId && above.AncestorId == home.TaskId))));
+            && listings.Any(listing => listing.TaskId == value.TaskId && listing.ProjectId == value.CustomField.ProjectId));
         if (Valued(values, condition) is not { } passing)
             return null;
 
@@ -121,11 +121,11 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
     {
         (IReadOnlyList<long> tagIds, bool isAny) = wanted;
         IQueryable<long> projects = Projects(run);
+        IQueryable<TaskListing> listings = db.TaskListings();
         IQueryable<long> ids = db.TaskTags
             .Where(tagged => (isAny || tagIds.Contains(tagged.TagId))
                              && db.ProjectTags.Any(listed => listed.TagId == tagged.TagId && projects.Contains(listed.ProjectId)
-                                                             && db.TaskHomes.Any(home => home.ProjectId == listed.ProjectId
-                                                                                         && (home.TaskId == tagged.TaskId || db.TaskAncestors.Any(above => above.TaskId == tagged.TaskId && above.AncestorId == home.TaskId)))))
+                                                             && listings.Any(listing => listing.TaskId == tagged.TaskId && listing.ProjectId == listed.ProjectId)))
             .Select(tagged => tagged.TaskId);
         return task => ids.Contains(task.Id);
     }

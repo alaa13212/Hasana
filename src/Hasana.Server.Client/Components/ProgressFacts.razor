@@ -1,0 +1,21 @@
+@using Hasana.Domain.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="@Id" class="text-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    <span>@Localizer["ProgressTasks", Progress.CompletedTaskCount, Progress.TaskCount]</span>
+    @if (Progress.MilestoneCount > 0)
+    {
+        <span>@Localizer["ProgressMilestones", Progress.ReachedMilestoneCount, Progress.MilestoneCount]</span>
+    }
+    <span>@Localizer["ProgressLateTasks", Progress.LateTaskCount]</span>
+</p>
+
+@code {
+    /// <summary>The line's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The task and milestone progress shown.</summary>
+    [Parameter, EditorRequired]
+    public ProgressSnapshot Progress { get; set; } = null!;
+}

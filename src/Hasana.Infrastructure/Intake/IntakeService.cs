@@ -55,13 +55,9 @@ internal sealed class IntakeService(
     public async Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(IntakeQuery query, CancellationToken cancellationToken)
     {
         long teamId = query.TeamId;
-        List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
-        TeamTree tree = new(teams.Select(team => team.ToNode()));
-        if (!tree.Contains(teamId))
-            throw new RefusedException(Refusal.UnknownTeam);
-
-        List<Team> shown = InTreeOrder(teams, teams.Single(team => team.Id == teamId)).ToList();
-        long[] teamIds = shown.Select(team => team.Id).ToArray();
+        TeamSubtree subtree = await db.ReadTeamSubtreeAsync(teamId, cancellationToken);
+        IReadOnlyList<Team> shown = subtree.Teams;
+        long[] teamIds = subtree.Ids;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<TaskItem> waitingTasks = db.Tasks.AsNoTracking().Where(scope.Tasks)
@@ -154,8 +150,7 @@ internal sealed class IntakeService(
             activity.Record(task, new ActivityChange(ActivityKind.MergedInto, To: original.Name, TargetId: original.Id));
             activity.Record(original, new ActivityChange(ActivityKind.MergedFrom, To: task.Name, TargetId: task.Id));
             await relatedTasks.MergeAsync(task.Id, original.Id, cancellationToken);
-            await RejectAsync(task, cancellationToken);
-            await dependencies.MoveAsync(task.Id, original.Id, cancellationToken);
+            await RejectMovingDependenciesAsync(task, original, cancellationToken);
             await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
         }, cancellationToken);
     }
@@ -179,6 +174,23 @@ internal sealed class IntakeService(
         RequireWaiting(task);
         if (!await triage.MayTriageAsync(task, cancellationToken))
             throw new RefusedException(Refusal.TriageNotAllowed);
+    }
+
+    /// <summary>
+    ///     Rejects a duplicate and gives its dependencies to the original: tasks it blocked are released by the rejection when the original
+    ///     is closed, and wait on the original when it is open.
+    /// </summary>
+    private async Task RejectMovingDependenciesAsync(TaskItem duplicate, TaskItem original, CancellationToken cancellationToken)
+    {
+        if (original.IsClosed)
+        {
+            await RejectAsync(duplicate, cancellationToken);
+            await dependencies.MoveAsync(duplicate.Id, original.Id, cancellationToken);
+            return;
+        }
+
+        await dependencies.MoveAsync(duplicate.Id, original.Id, cancellationToken);
+        await RejectAsync(duplicate, cancellationToken);
     }
 
     /// <summary>Makes the task Rejected, ending the round of a review of it and withdrawing its open Decision requests.</summary>
@@ -267,9 +279,6 @@ internal sealed class IntakeService(
 
         return waiting;
     }
-
-    private static IEnumerable<Team> InTreeOrder(List<Team> teams, Team top) =>
-        teams.Where(team => team.ParentId == top.Id).SelectMany(child => InTreeOrder(teams, child)).Prepend(top);
 
     private static IntakeRow RowOf(TaskItem task, bool isPastTriageTarget) =>
         new(task.Id, task.Name, task.Status,

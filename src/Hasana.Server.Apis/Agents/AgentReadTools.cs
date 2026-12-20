@@ -1,12 +1,13 @@
 using System.ComponentModel;
 using Hasana.Application.Agents;
+using Hasana.Application.Workload;
 using ModelContextProtocol.Server;
 
 namespace Hasana.Server.Apis.Agents;
 
 /// <summary>The tools that only read, each as the agent's person may read.</summary>
 [McpServerToolType]
-internal sealed class AgentReadTools(IAgentReader reader)
+internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workload)
 {
     [McpServerTool(Name = "get_task", Title = "Get a task", ReadOnly = true, UseStructuredContent = true)]
     [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, its due date and start date, its dependencies both ways with their type (blockingTasks are the tasks it waits on, blockedTasks those waiting on it), its Repeat, and its related tasks (open first, with how many of those you may read are completed). A task you may not read is 'Private task' with whether it is still open. " +
@@ -15,9 +16,11 @@ internal sealed class AgentReadTools(IAgentReader reader)
     public Task<AgentTask> GetTaskAsync([Description("The task's id.")] long taskId, CancellationToken cancellationToken) => reader.GetTaskAsync(taskId, cancellationToken);
 
     [McpServerTool(Name = "get_project", Title = "Get a project", ReadOnly = true, UseStructuredContent = true)]
-    [Description("A project with its team, visibility and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
-                 "Send the text back as previousDescription when you change it.")]
-    public Task<AgentProject> GetProjectAsync([Description("The project's id.")] long projectId, CancellationToken cancellationToken) => reader.GetProjectAsync(projectId, cancellationToken);
+    [Description("A project with its team, visibility, Project owner and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
+                 "Send the text back as previousDescription when you change it. It has the latest Status update in full, with its frozen progress, and the earlier ones by title. " +
+                 "A Backlog posts none and has backlogHealth instead: its open tasks, the oldest one's age in days, and how many it completed in the last windowDays days, subtasks not counted.")]
+    public Task<AgentProject> GetProjectAsync([Description("The project's id.")] long projectId, CancellationToken cancellationToken,
+        [Description("The id of an earlier Status update to read in full, as requestedStatusUpdate.")] long? statusUpdateId = null) => reader.GetProjectAsync(projectId, statusUpdateId, cancellationToken);
 
     [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]
     [Description("Finds tasks, projects, teams and people. The query is the words with typed operators such as assignee:me, or the query string of a Hasana search link (q, filter, scope). " +
@@ -32,4 +35,9 @@ internal sealed class AgentReadTools(IAgentReader reader)
     [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the group of each row. " +
                  "An optional query of typed operators narrows them. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
+
+    [McpServerTool(Name = "get_workload", Title = "Get a team's Workload", ReadOnly = true, UseStructuredContent = true)]
+    [Description("A team's Workload in task count, the teams below grouped under it: for each member their Weekly capacity, the count of open dated tasks in each week (inView: in projects of the team or a team below; other; private) and those tasks with their dates. " +
+                 "A task you may not read has its dates and no id or name. For members of the team or a team above, and workspace admins.")]
+    public Task<TeamWorkload> GetWorkloadAsync(TeamWorkloadQuery query, CancellationToken cancellationToken) => workload.GetTeamAsync(query, cancellationToken);
 }

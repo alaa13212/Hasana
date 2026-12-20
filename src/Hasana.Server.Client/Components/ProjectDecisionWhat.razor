@@ -1,0 +1,12 @@
+@using Hasana.Application.Decisions
+
+<div class="flex min-w-0 flex-col gap-0.5 wrap-break-word">
+    <span class="text-muted text-sm"><UserText Text="@Decision.Question"/></span>
+    <DecisionAnswer Result="Decision.Result" IsExplained="true"/>
+</div>
+
+@code {
+    /// <summary>The Decision whose question and answer show.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDecision Decision { get; set; } = null!;
+}

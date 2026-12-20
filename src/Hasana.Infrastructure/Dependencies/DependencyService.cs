@@ -12,12 +12,13 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Dependencies;
 
-internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDependencyLinks links, IActivityLog activity, INoticeProducer notices, IVisibility visibility) : IDependencyService
+internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDependencyLinks links, IActivityLog activity, INoticeProducer notices, IMyTaskPlaces places, IVisibility visibility) : IDependencyService
 {
     public async Task SetDependencyAsync(DependencyForm form, CancellationToken cancellationToken)
     {
@@ -31,7 +32,7 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
                 db.Dependencies.Add(new Dependency { BlockingTaskId = ends.Blocking.Id, BlockedTaskId = ends.Blocked.Id, Type = form.Type });
                 Record(ends, new DependencyChange(DependencyEdit.Added, form.Type));
                 if (form.Type == DependencyType.FinishToStart)
-                    await TellAssigneeAsync(ends, cancellationToken);
+                    await MakeWaitAsync(ends, cancellationToken);
 
                 return;
             }
@@ -43,7 +44,7 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
             existing.Type = form.Type;
             Record(ends, new DependencyChange(DependencyEdit.TypeChanged, form.Type));
             if (isNowFinishToStart)
-                await TellAssigneeAsync(ends, cancellationToken);
+                await MakeWaitAsync(ends, cancellationToken);
         }, cancellationToken);
     }
 
@@ -108,11 +109,18 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
         activity.Record(ends.Blocking, new ActivityChange(kinds.OnBlockingTask, change.Type.ToString(), ends.Blocked.Name, ends.Blocked.Id));
     }
 
-    /// <summary>Tells the assignee of the blocked task, unless they made the change, that it now waits on a task that is still open; nothing for a closed task of either end.</summary>
-    private async Task TellAssigneeAsync(DependencyEnds ends, CancellationToken cancellationToken)
+    /// <summary>
+    ///     Takes the back mark off the blocked task and tells its assignee, unless they made the change, that it now waits on a task that
+    ///     is still open; nothing for a closed task of either end.
+    /// </summary>
+    private async Task MakeWaitAsync(DependencyEnds ends, CancellationToken cancellationToken)
     {
-        if (!ends.Blocking.IsClosed && !ends.Blocked.IsClosed)
-            await notices.ProduceBlockingTaskAddedAsync(ends.Blocked, cancellationToken);
+        if (ends.Blocking.IsClosed || ends.Blocked.IsClosed)
+            return;
+
+        await db.HoldDependenciesAsync(cancellationToken);
+        await places.ForgetBackAsync(ends.Blocked, cancellationToken);
+        await notices.ProduceBlockingTaskAddedAsync(ends.Blocked, cancellationToken);
     }
 
     private readonly record struct DependencyChange(DependencyEdit Edit, DependencyType Type);

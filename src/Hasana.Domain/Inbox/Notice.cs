@@ -46,7 +46,7 @@ public sealed record Notice
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; init; }
 
-    /// <summary>The id of the project whose description mentions the recipients; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of, or whose description mentions the recipients; null for any other kind.</summary>
     public long? ProjectId { get; init; }
 
     /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>

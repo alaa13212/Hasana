@@ -69,6 +69,12 @@ public enum FilterField
     /// <summary>Whether the task repeats.</summary>
     Repeats,
 
+    /// <summary>Whether a finish to start blocking task of the task is still open.</summary>
+    Blocked,
+
+    /// <summary>Whether an open task waits on the task by a finish to start dependency.</summary>
+    Blocking,
+
     /// <summary>The Original due date.</summary>
     OriginalDueDate,
 

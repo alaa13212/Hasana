@@ -49,35 +49,35 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_assignee_and_a_lead_set_change_and_clear_a_start_date_under_the_due_date_right_and_others_are_refused()
     {
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = DUE }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => _huda.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = START }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => _huda.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct));
         Assert.False((await _huda.Tasks.GetTaskAsync(_task, Ct)).CanEditStartDate);
 
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = START }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct);
         TaskDetail set = await _omar.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal((START, true), (set.StartDate, set.CanEditStartDate));
 
-        await _lina.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = DUE }, Ct);
+        await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, DUE), Ct);
         Assert.Equal(DUE, (await _omar.Tasks.GetTaskAsync(_task, Ct)).StartDate);
 
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = null }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, null), Ct);
         Assert.Null((await _omar.Tasks.GetTaskAsync(_task, Ct)).StartDate);
 
         await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
-        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskDatesNotChanged, () => _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = START }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskDatesNotChanged, () => _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct));
     }
 
     [Fact]
     public async Task A_start_date_needs_a_due_date_and_cannot_fall_after_it()
     {
-        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNeedsDueDate, () => _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = START }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNeedsDueDate, () => _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct));
         Assert.False((await _omar.Tasks.GetTaskAsync(_task, Ct)).CanEditStartDate);
 
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = DUE }, Ct);
-        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateAfterDueDate, () => _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = DUE.AddDays(1) }, Ct));
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateAfterDueDate, () => _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, DUE.AddDays(1)), Ct));
 
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = DUE }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, DUE), Ct);
         Assert.Equal(DUE, (await _omar.Tasks.GetTaskAsync(_task, Ct)).StartDate);
     }
 
@@ -87,28 +87,28 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
         long asked = await _mona.QuickAddAsync(_project, "Rig the cape");
         await _mona.AssignTeamAsync(asked, _engineering);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNotInIntake, () => _lina.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = asked, Date = START }, Ct));
-        await _lina.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = asked, DueDate = DUE }, Ct);
-        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNotInIntake, () => _lina.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = asked, Date = START }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNotInIntake, () => _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(asked, START), Ct));
+        await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(asked, DUE), Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNotInIntake, () => _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(asked, START), Ct));
         TaskDetail inIntake = await _lina.Tasks.GetTaskAsync(asked, Ct);
         Assert.Equal((null, false), (inIntake.StartDate, inIntake.CanEditStartDate));
 
         await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = asked, PersonId = _omar.Id, DueDate = DUE }, Ct);
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = asked, Date = START }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(asked, START), Ct);
         Assert.Equal(START, (await _omar.Tasks.GetTaskAsync(asked, Ct)).StartDate);
     }
 
     [Fact]
     public async Task Clearing_the_due_date_clears_the_start_date_and_a_due_date_moved_before_it_moves_it_back_both_in_the_history()
     {
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = DUE }, Ct);
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = START }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct);
 
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = START.AddDays(-2) }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, START.AddDays(-2)), Ct);
         TaskDetail moved = await _omar.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal((START.AddDays(-9), START.AddDays(-2), 0), (moved.StartDate, moved.DueDate, moved.ManualPushCount));
 
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = null }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, null), Ct);
         Assert.Null((await _omar.Tasks.GetTaskAsync(_task, Ct)).StartDate);
 
         IReadOnlyList<ActivityView> starts = (await Activity()).Where(entry => entry.Kind == ActivityKind.StartDateChanged).ToList();
@@ -118,8 +118,8 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Returning_a_task_to_Intake_drops_its_start_date_and_says_so_in_the_history()
     {
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = DUE }, Ct);
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = _task, Date = START }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct);
 
         await _omar.ReturnAsync(_task, "Not mine");
 
@@ -139,8 +139,8 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
         int told = (await Inbox(requester).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct)).Count;
         int leadTold = (await Inbox(_lina).GetItemsAsync(InboxQueue.Activity, Ct)).Count;
 
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = asked, Date = START }, Ct);
-        await _lina.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = asked, Date = START.AddDays(1) }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(asked, START), Ct);
+        await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(asked, START.AddDays(1)), Ct);
 
         Assert.Equal(0, (await _omar.Tasks.GetTaskAsync(asked, Ct)).ManualPushCount);
         Assert.Equal(told, (await Inbox(requester).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct)).Count);
@@ -164,8 +164,8 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _mona.QuickAddAsync(_project, name);
         await _mona.AssignTeamAsync(task, _engineering);
         await _lina.AssignAsync(task, _omar.Id);
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = task, DueDate = span.Due }, Ct);
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = task, Date = span.Start }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, span.Due), Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(task, span.Start), Ct);
         return task;
     }
 

@@ -60,14 +60,14 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long sketch = await _mona.QuickAddAsync(_project, "Sketch the hero");
         await _mona.AssignAsync(sketch, _mona.Id);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = sketch, DueDate = new DateOnly(2026, 12, 28) }, Ct);
+        await _mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = sketch, Due = new DateUpdate(new DateOnly(2026, 12, 28)) }, Ct);
         ChangeSignal onTask = new();
         ChangeSignal onProject = new();
         IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
         await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, sketch), onTask.SignalAsync);
         await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onProject.SignalAsync);
 
-        await _mona.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = sketch, Date = new DateOnly(2026, 12, 21) }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(sketch, new DateOnly(2026, 12, 21)), Ct);
 
         await onTask.WaitAsync();
         await onProject.WaitAsync();

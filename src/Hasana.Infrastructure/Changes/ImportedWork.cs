@@ -42,7 +42,8 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
         IQueryable<Project> projects = db.Projects.IgnoreQueryFilters().Where(project => project.ImportLoadId == loadId && (gid == null || project.AsanaGid == gid));
         IQueryable<long> projectIds = projects.Select(project => project.Id);
         IQueryable<TaskItem> tasks = db.Tasks.IgnoreQueryFilters().Where(task => task.ImportLoadId == loadId && (gid == null || projectIds.Contains(task.ProjectId)));
-        IQueryable<Attachment> files = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey != null && tasks.Any(task => task.Id == attachment.TaskId));
+        IQueryable<Attachment> files = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey != null
+                                                                                                && (tasks.Any(task => task.Id == attachment.TaskId) || projectIds.Contains(attachment.ProjectId!.Value)));
         await db.ChangeHoldingImportAsync(async () =>
         {
             await QueueReleasesAsync(files, cancellationToken);

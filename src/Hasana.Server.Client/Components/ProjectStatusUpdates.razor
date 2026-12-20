@@ -1,0 +1,99 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@inject IStatusUpdateService StatusUpdates
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-status-updates" Heading="@Localizer["StatusUpdates"]" Class="@Class" Actions="_list is { CanPost: true } ? NewLink : null">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_list is null)
+    {
+        <p>@Localizer["Loading"]</p>
+    }
+    else if (_list.Latest is not { } latest)
+    {
+        <p class="text-muted">@Localizer["NoStatusUpdates"]</p>
+    }
+    else
+    {
+        <StatusUpdateArticle @key="latest.Summary.Id" View="latest" OnDelete="DeleteAsync"/>
+        @if (_list.Earlier.Count > 0)
+        {
+            <h3 class="section-title mt-2">@Localizer["EarlierStatusUpdates"]</h3>
+            <ItemList TItem="StatusUpdateSummary" Id="status-update-history" Items="_list.Earlier" IsPlain="true" EmptyText="">
+                <ItemTemplate Context="update">
+                    <div class="list-col-grow flex min-w-0 flex-col gap-2">
+                        <button type="button" id="status-update-open-@update.Id" class="btn btn-ghost h-auto justify-start py-2 text-start font-normal"
+                                aria-expanded="@(_openId == update.Id ? "true" : "false")" @onclick="() => ToggleAsync(update.Id)">
+                            <StatusUpdateHeader Summary="update"/>
+                        </button>
+                        @if (_open is { } open && open.Summary.Id == update.Id)
+                        {
+                            <StatusUpdateArticle View="open" IsInHistory="true" OnDelete="DeleteAsync"/>
+                        }
+                    </div>
+                </ItemTemplate>
+            </ItemList>
+        }
+    }
+</PageSection>
+
+@code {
+    private StatusUpdateList? _list;
+    private StatusUpdateView? _open;
+    private long? _openId;
+    private ProjectOverview? _readFor;
+
+    /// <summary>What the Overview shows of the project; a new one reads the updates again.</summary>
+    [Parameter, EditorRequired]
+    public ProjectOverview Overview { get; set; } = null!;
+
+    /// <summary>The id of the project whose Status updates are shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private RenderFragment NewLink => @<a id="new-status-update" class="btn btn-primary btn-sm" href="@ProjectLink.NewStatusUpdatePathOf(ProjectId)">@Localizer["NewStatusUpdate"]</a>;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (ReferenceEquals(_readFor, Overview))
+            return;
+
+        bool isFirst = _readFor is null;
+        _readFor = Overview;
+        await (isFirst ? LoadAsync() : ReloadAsync());
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _list = await StatusUpdates.GetStatusUpdatesAsync(ProjectId, cancellationToken);
+        await ReadOpenAsync(cancellationToken);
+    }
+
+    /// <summary>Reads the earlier update the person opened, or closes it when it is no longer in the history.</summary>
+    private async Task ReadOpenAsync(CancellationToken cancellationToken)
+    {
+        if (_openId is not { } openId || _list?.Earlier.Any(update => update.Id == openId) != true)
+        {
+            _openId = null;
+            _open = null;
+            return;
+        }
+
+        _open = await StatusUpdates.GetStatusUpdateAsync(openId, cancellationToken);
+    }
+
+    private Task ToggleAsync(long statusUpdateId)
+    {
+        _openId = _openId == statusUpdateId ? null : statusUpdateId;
+        _open = null;
+        return ReloadAsync();
+    }
+
+    private Task DeleteAsync(long statusUpdateId) => ActAsync(() => StatusUpdates.DeleteAsync(statusUpdateId, CancellationToken.None));
+}

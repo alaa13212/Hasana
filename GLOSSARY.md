@@ -29,7 +29,7 @@ The most a member should carry in one week on a Workload, in tasks or in the sum
 _Avoid_: Workload capacity, capacity on its own
 
 **Workload**:
-A view of members by week showing each member's dated, assigned, open tasks against their Weekly capacity, opened on a team or a portfolio; it counts all of a member's dated tasks, those outside the view as other work and those the viewer may not read without detail.
+A view of members by week showing each member's dated, assigned, open tasks against their Weekly capacity, opened on a team or a portfolio; it counts all of a member's dated tasks, those outside the view as other work and those the viewer may not read without detail. A team's Workload counts in view the work listed in projects of the team or a team below, and is opened by members of the team or a team above, guests aside, and by workspace admins.
 
 **Backlog completion window**:
 How many days of completed work a Backlog shows by default; an organisation setting, 14 days by default.
@@ -241,7 +241,7 @@ How often a Delivery project owes a Status update: weekly, every 2 weeks (the de
 A Delivery project whose Status update is past its due day: its last status still shows, with its date and a late mark, wherever the project's status shows, until an update is posted, and the owning team's own lead and Dispatchers (or the nearest ancestor lead if it has none) are told once.
 
 **Backlog health**:
-What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window.
+What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window. It counts every one of the Backlog's tasks whatever the reader may read, so everyone sees the same numbers, and an oldest task the reader may not read shows its age without its name or a link.
 
 **Overview**:
 A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its counts of tasks Waiting in Intake (open ones in a team's Intake), In review (a review status other than Awaiting decision) and Awaiting decision, each only of tasks the reader may read and linking to the project's List with that filter, its latest Decisions and its Project activity; a Delivery project adds its dates, Milestones and Status updates, a Backlog its Backlog health. Whoever may save the project's default view may make Overview the tab the project opens on.
@@ -256,11 +256,11 @@ Rich text on a project's Overview saying what the project is for, changed by who
 _Avoid_: Project brief
 
 **Project role**:
-A person named on a project's Overview with a label of free text, such as "Designer", the Project owner always first; whoever works on the owning team's projects names anyone who may read the project, and the role goes when that person may no longer read it. A role grants nothing.
+A person named on a project's Overview with a label of free text, such as "Designer", at most one per person and the Project owner's always first; whoever works on the owning team's projects names anyone who may read the project, and the role goes, recorded in the Project activity, when that person may no longer read it. A role grants nothing and tells nobody.
 _Avoid_: Project member (that grants reading a Private project), project team
 
 **Key resource**:
-An Attachment on a project, shown on its Overview, added and taken off by whoever works on the owning team's projects.
+An Attachment on a project, shown on its Overview, added and taken off by whoever works on the owning team's projects and read by whoever may read the project. It is under the Attachment rules; search does not look in it.
 _Avoid_: Project file, project link
 
 **Project settings**:
@@ -347,11 +347,15 @@ A day of the organisation's one work week, in the organisation's time zone; holi
 **Original due date**:
 The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers or a decider.
 
+**Date change**:
+One move of a task's Start date, Due date or both. For five minutes whoever made it may undo it, which erases its activity entries and manual push as if it never happened, unless a date it moved has changed since. The app holds its notices until the maker closes the offer to undo or those five minutes end; an agent's move tells at once, and its undo tells again.
+_Avoid_: Reschedule
+
 **Start date**:
 The day a task's work is planned to begin; a task has one only while it has a Due date, and the same people who may change the Due date set it. It falls on or before the Due date, moves back with a Due date moved before it and goes when the Due date goes or the task enters Intake. Lateness is never measured against it, a Due date pause leaves it where it is, and changing it is recorded on the task but is not a push and tells nobody.
 
 **Dependency**:
-A link saying one task, the blocked task, waits on another, the blocking task: finish to start unless it names start to start, finish to finish or start to finish. Any two tasks of the workspace may be linked, never in a circle and at most 30 links to one task, by whoever may change either task and read the other. A blocked task may still start and complete, with a warning. A blocking task the reader may not read shows as "Private task" with whether it still blocks. A task counts as Blocked while a finish to start blocking task of it is still open, the same wait that puts it in Waiting on others. A link goes for good when either task is Deleted, and moves to the surviving task when one is merged into another, dropping any that would then circle, link a task to itself or pass 30.
+A link saying one task, the blocked task, waits on another, the blocking task: finish to start unless it names start to start, finish to finish or start to finish. Any two tasks of the workspace may be linked, never in a circle and at most 30 links to one task, by whoever may change either task and read the other. A blocked task may still start and complete, with a warning. A blocking task the reader may not read shows as "Private task" with whether it still blocks. A task counts as Blocked while it is open and a finish to start blocking task of it is still open, the same wait that puts it in Waiting on others, and as Blocking while an open task waits on it that way; neither pauses a Due date. Each completion of a finish to start blocking task is told to the assignee in the Inbox's Waiting on others. A link goes for good when either task is Deleted, and moves to the surviving task when one is merged into another, dropping any that would then circle, link a task to itself or pass 30.
 _Avoid_: Blocker (that is the blocking task, not the link)
 
 **Shifting**:
@@ -396,7 +400,7 @@ One person's consent for one Agent client to act as them, either Read only or Re
 _Avoid_: Grant, token
 
 **Attachment**:
-A file or a link to an outside service (such as Google Drive) on a task, comment or Review round, downloadable by the people who can read what it is on; an image pasted into text is an attachment too. A file that waits for a Malware scan, or that one blocked, is listed by name and nobody downloads it, whoever added it, admins and Agents included. With S3 or Azure Blob storage a download goes through a signed link, which works for 60 minutes for whoever holds it. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off Deletes it: it comes back when an admin restores it, and is gone for good once purged.
+A file or a link to an outside service (such as Google Drive) on a task, comment, Review round or project (a Key resource), downloadable by the people who can read what it is on; an image pasted into text is an attachment too. A file that waits for a Malware scan, or that one blocked, is listed by name and nobody downloads it, whoever added it, admins and Agents included. With S3 or Azure Blob storage a download goes through a signed link, which works for 60 minutes for whoever holds it. A task's attachments are those on it and on its Comments that are not deleted. Whoever may change the task adds and takes off its attachments, closed or not; a comment's go up with it as it is posted and only its author takes them off, all but the last one of a comment without words; those of a waiting Review round follow whoever may change the open task and does not review it or decide it. A file is at most the Attachment size limit, a link is an http or https address, and taking one off Deletes it: it comes back when an admin restores it, and is gone for good once purged.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Malware scan**:

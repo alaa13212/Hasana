@@ -3,6 +3,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -10,10 +11,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Attachments;
 
-/// <summary>A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews.</summary>
+/// <summary>
+///     A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews, or on a project,
+///     as a Key resource.
+/// </summary>
 [Index(nameof(TaskId))]
+[Index(nameof(ProjectId))]
 [Index(nameof(StorageKey))]
-public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
+public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 255;
 
@@ -24,7 +29,11 @@ public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
 
     public long Id { get; set; }
 
-    public long TaskId { get; set; }
+    /// <summary>The task it belongs to; null for a Key resource.</summary>
+    public long? TaskId { get; set; }
+
+    /// <summary>The project it is a Key resource of; null when it belongs to a task.</summary>
+    public long? ProjectId { get; set; }
 
     /// <summary>The comment it is on; null when it is on the task or a round, or while its comment is not posted.</summary>
     public long? CommentId { get; set; }
@@ -62,7 +71,9 @@ public sealed class Attachment : DeletableBase, ITaskScoped, ISearchable
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
-    public TaskItem Task { get; set; } = null!;
+    public TaskItem? Task { get; set; }
+
+    public Project? Project { get; set; }
 
     public Comment? Comment { get; set; }
 
