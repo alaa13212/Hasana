@@ -48,7 +48,7 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
 
     private Expression<Func<TaskItem, TaskRow>> RowOf(DateOnly today) => task => new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id),
             task.Assignee == null ? null : new PersonSummary(task.Assignee.Id, task.Assignee.Name, task.Assignee.Email), task.Review != null,
-            db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount,
+            db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             db.TasksLateOn(today).Any(late => late.Id == task.Id),
             task.ClosedAt == null && db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
             db.Dependencies.Where(Dependency.IS_HOLDING).Count(dependency => dependency.BlockedTaskId == task.Id));

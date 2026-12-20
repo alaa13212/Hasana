@@ -180,6 +180,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
             ShiftCause cause = new(shifts.IssueTicket(isNoticeHeld: false), downstream) { Links = links };
             result = (await shifts.ShiftAsync(cause, cancellationToken)).ToResult(cause.Ticket);
+            foreach (Dependency link in links)
+                await dependencyEdits.TellWaitingAsync(link, cancellationToken);
         }, cancellationToken);
         return result;
     }

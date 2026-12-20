@@ -87,8 +87,11 @@ public enum FilterField
     /// <summary>The day the task was completed.</summary>
     CompletedOn,
 
-    /// <summary>How many times the Due date was pushed by hand.</summary>
+    /// <summary>How many times a person pushed the Due date.</summary>
     PushCount,
+
+    /// <summary>How many times a shift pushed the Due date.</summary>
+    ShiftPushCount,
 
     /// <summary>The tasks related to the task.</summary>
     RelatedTo,

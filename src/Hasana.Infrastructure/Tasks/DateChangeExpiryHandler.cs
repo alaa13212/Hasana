@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-/// <summary>Sends the notices a Date change still holds when its Undo token expires, and forgets the change.</summary>
+/// <summary>Sends the notices a Date change still holds when its Undo token expires, its conflicts among them, and forgets the change.</summary>
 internal sealed class DateChangeExpiryHandler(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IChangeActor actor) : IJobHandler<DateChangeExpiry>
 {
     public async Task HandleAsync(DateChangeExpiry job, CancellationToken cancellationToken)
@@ -22,8 +22,8 @@ internal sealed class DateChangeExpiryHandler(HasanaDbContext db, IWorkChanges c
                 return;
 
             actor.RecordAs(change.ActorId);
-            if (change.IsNoticeHeld && await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == id, cancellationToken) is { } task)
-                await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
+            if (change.IsNoticeHeld)
+                await notices.ProduceHeldAsync(change, cancellationToken);
 
             db.DateChanges.Remove(change);
         }, cancellationToken);

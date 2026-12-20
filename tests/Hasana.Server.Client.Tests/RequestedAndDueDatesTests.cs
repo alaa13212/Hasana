@@ -30,14 +30,15 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Requested date", "Due date", "Original due date", "Pushes", "Late")]
-    [InlineData("ar", "التاريخ المطلوب", "تاريخ الاستحقاق", "تاريخ الاستحقاق الأصلي", "مرات التأجيل", "متأخرة")]
-    public void Task_pane_shows_dates_and_push_count_in_each_language(
+    [InlineData("en", "Requested date", "Due date", "Original due date", "Pushes", "Shift pushes", "Late")]
+    [InlineData("ar", "التاريخ المطلوب", "تاريخ الاستحقاق", "تاريخ الاستحقاق الأصلي", "مرات التأجيل", "مرات الإزاحة", "متأخرة")]
+    public void Task_pane_shows_dates_and_both_push_counts_in_each_language(
         string code,
         string requestedLabel,
         string dueLabel,
         string originalLabel,
         string pushesLabel,
+        string shiftPushesLabel,
         string lateLabel)
     {
         UseLanguage(code);
@@ -65,6 +66,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
             DueDate: DUE,
             OriginalDueDate: ORIGINAL,
             PushCount: 2,
+            ShiftPushCount: 3,
             CanEditRequestedDate: true,
             CanEditDueDate: true,
             IsLate: true);
@@ -79,20 +81,22 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         Assert.Contains(dueLabel, text);
         Assert.Contains(originalLabel, text);
         Assert.Contains(pushesLabel, text);
+        Assert.Contains(shiftPushesLabel, text);
         Assert.Contains(lateLabel, text);
         Assert.Contains(ORIGINAL.ToString("d", CultureInfo.CurrentCulture), text);
         Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), text);
-        Assert.Contains("2", text);
+        Assert.Contains("2", pane.Find("#task-push-count").TextContent);
+        Assert.Contains("3", pane.Find("#task-shift-push-count").TextContent);
         AssertFitsAPhone(pane);
     }
 
     [Theory]
-    [InlineData("en", "2 pushed")]
-    [InlineData("ar", "تأجيل 2")]
-    public void Project_list_shows_due_original_and_push_count(string code, string pushedText)
+    [InlineData("en", "2 pushed", "3 shifted")]
+    [InlineData("ar", "تأجيل 2", "إزاحة 3")]
+    public void Project_list_shows_due_original_and_both_push_counts(string code, string pushedText, string shiftedText)
     {
         UseLanguage(code);
-        TaskRow row = new(1, "Task", WorkStatus.InProgress, 0, null, false, false, DUE, ORIGINAL, 2, IsLate: true);
+        TaskRow row = new(1, "Task", WorkStatus.InProgress, 0, null, false, false, DUE, ORIGINAL, 2, 3, IsLate: true);
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
             new ProjectDetail(1, "Release", ProjectKind.Delivery, ProjectVisibility.Public, 1, "Team", true,
                 TaskFilter.All, 14, null, [new SectionView(null, null, [row])]));
@@ -103,6 +107,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), text);
         Assert.Contains(ORIGINAL.ToString("d", CultureInfo.CurrentCulture), text);
         Assert.Contains(pushedText, text);
+        Assert.Contains(shiftedText, text);
         AssertFitsAPhone(page);
     }
 

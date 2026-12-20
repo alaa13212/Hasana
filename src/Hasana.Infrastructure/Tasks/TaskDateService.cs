@@ -101,6 +101,8 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
 
                 db.DateChanges.Remove(change);
             }
+
+            db.HeldConflicts.RemoveRange(await db.HeldConflicts.Where(held => held.Token == undoToken).ToListAsync(cancellationToken));
         }, cancellationToken);
     }
 
@@ -114,11 +116,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         await changes.ChangeTasksAsync(taskIds, async () =>
         {
             foreach (DateChange change in await db.DateChanges.Where(item => item.Token == undoToken && item.ActorId == me && item.IsNoticeHeld).ToListAsync(cancellationToken))
-            {
-                change.IsNoticeHeld = false;
-                TaskItem task = await db.Tasks.Include(row => row.Project).SingleAsync(row => row.Id == change.TaskId, cancellationToken);
-                await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
-            }
+                await notices.ProduceHeldAsync(change, cancellationToken);
         }, cancellationToken);
     }
 

@@ -46,6 +46,7 @@ public sealed record TaskDetail(
     DateOnly? DueDate = null,
     DateOnly? OriginalDueDate = null,
     int PushCount = 0,
+    int ShiftPushCount = 0,
     bool CanEditRequestedDate = false,
     bool CanEditDueDate = false,
     bool IsLate = false,

@@ -79,8 +79,11 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The first Due date the team committed to, kept across pushes and hand-offs; null while no Due date was ever set.</summary>
     public DateOnly? OriginalDueDate { get; set; }
 
-    /// <summary>How many times the Due date was pushed later, by hand or by a shift.</summary>
+    /// <summary>How many times a person pushed the Due date later.</summary>
     public int PushCount { get; set; }
+
+    /// <summary>How many times a shift pushed the Due date later.</summary>
+    public int ShiftPushCount { get; set; }
 
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
     public long? AssigneeId { get; set; }
@@ -371,7 +374,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         {
             DueDate = change.Due.From;
             OriginalDueDate = change.OriginalDueDateBefore;
-            if (change.DidCountPush)
+            if (change.DidCountPush && change.IsShift)
+                ShiftPushCount--;
+            else if (change.DidCountPush)
                 PushCount--;
 
             if (change.StoppedRepeat is { } repeat)
@@ -399,7 +404,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>
     ///     Moves the Start date and Due date later by <paramref name="workingDays" />, keeping the task's length, as a push: the Original due date
-    ///     stays and the push count rises; the Requester is told, and the leads when it passes the Requested date.
+    ///     stays and <see cref="ShiftPushCount" /> rises; the Requester is told, and the leads when it passes the Requested date.
     /// </summary>
     public DueDateChange ShiftDates(int workingDays, WorkingCalendar calendar)
     {
@@ -409,7 +414,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         OriginalDueDate ??= from;
         DueDate = to;
         StartDate = start.To ?? StartDate;
-        PushCount++;
+        ShiftPushCount++;
         return new DueDateChange(from, to, DidPassRequested(from, to), RequesterId is not null) { Start = start };
     }
 

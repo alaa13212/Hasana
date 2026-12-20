@@ -177,6 +177,18 @@ public enum NoticeKind
     /// <summary>A finish to start blocking task of a task assigned to the recipient was completed.</summary>
     BlockingTaskCompleted,
 
+    /// <summary>
+    ///     Someone else moved dates and left a task assigned to the recipient in conflict with a task it waits on: a task it waits on, or the task itself, earlier
+    ///     than its blocking task allows.
+    /// </summary>
+    LeftInConflict,
+
+    /// <summary>
+    ///     Someone else made a task assigned to the recipient wait on a blocking task that is still open, by a finish to start dependency that leaves their
+    ///     dates in conflict; sent in place of <see cref="BlockingTaskAdded" />.
+    /// </summary>
+    BlockingTaskAddedInConflict,
+
     /// <summary>An import from the Raw crawl into Hasana failed in its link step and kept what it had added.</summary>
     ImportLinksFailed,
 

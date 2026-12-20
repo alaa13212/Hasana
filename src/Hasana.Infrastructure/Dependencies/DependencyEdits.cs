@@ -7,12 +7,13 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.MyWork;
+using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Dependencies;
 
-internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDependencyLinks links, IActivityLog activity, INoticeProducer notices, IMyTaskPlaces places) : IDependencyEdits
+internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDependencyLinks links, IActivityLog activity, INoticeProducer notices, IDependencyConflicts conflicts, IMyTaskPlaces places) : IDependencyEdits
 {
     public async Task<Dependency?> SetAsync(DependencyForm form, CancellationToken cancellationToken)
     {
@@ -51,6 +52,20 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
         Record(ends, new DependencyChange(DependencyEdit.Removed, existing.Type));
     }
 
+    public async Task TellWaitingAsync(Dependency set, CancellationToken cancellationToken)
+    {
+        if (!set.IsFinishToStart)
+            return;
+
+        TaskItem blocking = await db.Tasks.SingleAsync(task => task.Id == set.BlockingTaskId, cancellationToken);
+        TaskItem blocked = await db.Tasks.SingleAsync(task => task.Id == set.BlockedTaskId, cancellationToken);
+        if (blocking.IsClosed || blocked.IsClosed)
+            return;
+
+        bool isInConflict = await conflicts.OverlapsAsync(set, cancellationToken);
+        await notices.ProduceBlockingTaskAddedAsync(blocked, isInConflict, cancellationToken);
+    }
+
     /// <summary>Reads both tasks, refusing unless the caller reads them and may change one of them, and the dependency the form names, if the two have it.</summary>
     private async Task<(DependencyEnds Ends, Dependency? Existing)> ReadLinkAsync(DependencyLinkForm form, CancellationToken cancellationToken)
     {
@@ -82,10 +97,7 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
         activity.Record(ends.Blocking, new ActivityChange(kinds.OnBlockingTask, change.Type.ToString(), ends.Blocked.Name, ends.Blocked.Id));
     }
 
-    /// <summary>
-    ///     Takes the back mark off the blocked task and tells its assignee, unless they made the change, that it now waits on a task that
-    ///     is still open; nothing for a closed task of either end.
-    /// </summary>
+    /// <summary>Takes the back mark off the blocked task; nothing for a closed task of either end.</summary>
     private async Task MakeWaitAsync(DependencyEnds ends, CancellationToken cancellationToken)
     {
         if (ends.Blocking.IsClosed || ends.Blocked.IsClosed)
@@ -93,7 +105,6 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
 
         await db.HoldDependenciesAsync(cancellationToken);
         await places.ForgetBackAsync(ends.Blocked, cancellationToken);
-        await notices.ProduceBlockingTaskAddedAsync(ends.Blocked, cancellationToken);
     }
 
     private readonly record struct DependencyChange(DependencyEdit Edit, DependencyType Type);

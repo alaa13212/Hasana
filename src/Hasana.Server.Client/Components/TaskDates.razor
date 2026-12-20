@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@using System.Globalization
 @using Hasana.Application.Calendar
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
@@ -35,12 +34,7 @@
             {
                 <span id="task-original-due-date" class="text-muted text-xs" title="@Localizer["OriginalDueDate"]">@Localizer["WasDate", original.ToShortDate()]</span>
             }
-            @if (Detail.PushCount > 0)
-            {
-                <span id="task-push-count" class="badge badge-ghost badge-sm" title="@Localizer["PushCount"]">
-                    @Localizer["PushedCount", Detail.PushCount.ToString(CultureInfo.CurrentCulture)]
-                </span>
-            }
+            <PushCountBadges Id="task" PushCount="Detail.PushCount" ShiftPushCount="Detail.ShiftPushCount"/>
         </div>
         @if (Detail.Pause is { } pause)
         {
