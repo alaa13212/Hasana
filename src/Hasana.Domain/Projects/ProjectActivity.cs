@@ -11,7 +11,7 @@ namespace Hasana.Domain.Projects;
 public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
 {
     /// <summary>The room for a Project role's label, a Key resource's name or a Status update's title.</summary>
-    public const int MAX_LABEL_OR_NAME_LENGTH = Attachment.MAX_NAME_LENGTH > ProjectRole.MAX_LABEL_LENGTH ? Attachment.MAX_NAME_LENGTH : ProjectRole.MAX_LABEL_LENGTH;
+    public const int MAX_LABEL_OR_NAME_LENGTH = Attachment.MAX_NAME_LENGTH;
 
     public long Id { get; set; }
 

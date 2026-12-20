@@ -246,7 +246,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
     }
 
     private static StatusUpdateView Update(long id, StatusUpdateValue value) =>
-        new(new StatusUpdateSummary(id, value, id == LATEST ? "Week two" : "Week one", MONA, DefaultServerAnswers.POSTED.AddDays(-1), id == LATEST, false), DefaultServerAnswers.LAUNCH, true,
+        new(new StatusUpdateSummary(id, value, id == LATEST ? "Week two" : "Week one", MONA, DefaultServerAnswers.POSTED.AddDays(-1), id == LATEST), DefaultServerAnswers.LAUNCH, true,
             "Rig **shots**", "<p>Rig <strong>shots</strong></p>", "Next", "<p>Next</p>", null);
 
     private IRenderedComponent<ProjectPage> ShowOverview()

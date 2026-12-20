@@ -68,6 +68,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
     {
         TeamWorkload workload = await Workloads(_lead).GetTeamAsync(new TeamWorkloadQuery { TeamId = _art, From = _week.AddDays(-4), Weeks = 2 }, Ct);
 
+        Assert.Equal(_art, workload.TeamId);
         Assert.Equal([_week.AddDays(-7), _week], workload.WeekStarts);
         Assert.Equal(_week, workload.CurrentWeek);
     }
@@ -128,7 +129,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
         WorkloadTask seenByMona = Member(await ReadAsync(_mona), _sara).Tasks.Single();
         WorkloadTask seenByAdmin = Member(await ReadAsync(_workspace.Admin), _sara).Tasks.Single();
 
-        Assert.Equal(("Shared", WorkloadTaskKind.Other), (seenByMona.Name, seenByMona.Kind));
+        Assert.Equal((task, "Shared", WorkloadTaskKind.Other), (seenByMona.TaskId, seenByMona.Name, seenByMona.Kind));
         Assert.Equal(WorkloadTaskKind.InView, seenByAdmin.Kind);
     }
 
