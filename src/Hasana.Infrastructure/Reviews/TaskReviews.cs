@@ -4,16 +4,19 @@ using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
+using Hasana.Application.Visibility;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
+internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
 {
     public Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken) =>
         db.WorkReviews
@@ -43,6 +46,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             .Include(decision => decision.Rounds).ThenInclude(round => round.Team)
             .Include(decision => decision.Rounds).ThenInclude(round => round.Options.OrderBy(option => option.Position))
             .Include(decision => decision.Rounds).ThenInclude(round => round.Attachments).ThenInclude(attachment => attachment.AddedBy)
+            .Include(decision => decision.SupersededBy.Where(link => link.Decision.WithdrawnAt == null)).ThenInclude(link => link.Decision)
             .Where(decision => decision.TaskId == task.Id)
             .OrderBy(decision => decision.Id)
             .AsSplitQuery()
@@ -50,11 +54,18 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         long viewerId = session.RequirePersonId();
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, decisions.Any(d => d.CurrentRound.TeamId is not null), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
+        HashSet<long> readableProjectIds = await ReadableSupersedingProjectsAsync(decisions, cancellationToken);
         return decisions.Select(decision =>
         {
             bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
             bool isLate = !task.IsClosed && decision.IsAnswerLate(today);
-            return ViewOf(decision, new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute)) with { IsLate = isLate };
+            SupersededDecision[] superseding = decision.SupersededBy.Where(link => readableProjectIds.Contains(link.Decision.ProjectId)).ToArray();
+            return ViewOf(decision, new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute)) with
+            {
+                IsLate = isLate,
+                IsSuperseded = decision.SupersededBy.Count > 0,
+                SupersededBy = SupersedingDecisionView.From(superseding),
+            };
         }).ToList();
     }
 
@@ -83,6 +94,17 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             return ViewOf(deliverable, viewer with { CanRoute = canRoute }) with { IsLate = isLate };
         }).ToList();
         return new WorkReviewView(review.Outcome, review.IsWithdrawn, deliverables, rights.CanChange, rights.CanCancel);
+    }
+
+    /// <summary>The ids of the projects the caller may read among those of the Recorded decisions that supersede <paramref name="decisions" />.</summary>
+    private async Task<HashSet<long>> ReadableSupersedingProjectsAsync(List<DecisionRequest> decisions, CancellationToken cancellationToken)
+    {
+        long[] projectIds = decisions.SelectMany(decision => decision.SupersededBy).Select(link => link.Decision.ProjectId).Distinct().ToArray();
+        if (projectIds.Length == 0)
+            return [];
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return (await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
     private static DecisionRequestView ViewOf(DecisionRequest decision, ReviewViewer viewer)

@@ -222,4 +222,10 @@
   <data name="MentionedYourTeamInRecordedDecision" xml:space="preserve">
     <value>{0} mentioned {2} in a decision recorded on {7}</value>
   </data>
+  <data name="DecisionSuperseded" xml:space="preserve">
+    <value>{0} recorded a decision that supersedes the Decision on {1}</value>
+  </data>
+  <data name="DecisionStandsAgain" xml:space="preserve">
+    <value>The Decision on {1} stands again: {0} changed the recorded decision that superseded it</value>
+  </data>
 </root>

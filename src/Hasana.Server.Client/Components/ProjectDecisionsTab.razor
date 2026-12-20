@@ -33,7 +33,7 @@
     {
         <p>@Localizer["Loading"]</p>
     }
-    else if (shown.Items.Count == 0 && shown.Withdrawn.Count == 0)
+    else if (shown.Items.Count == 0 && shown.Withdrawn.Count == 0 && shown.Superseded.Count == 0)
     {
         <p id="decisions-empty" class="text-muted">@Localizer[FilterCount > 0 ? "NoDecisionsMatchFilter" : "NoProjectDecisions"]</p>
     }
@@ -110,6 +110,41 @@
                 <ActionButton Id="decisions-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMore"]" OnClick="MoreAsync"/>
             }
         }
+        @if (shown.Superseded.Count > 0)
+        {
+            <FoldedSection Id="decisions-superseded" Heading="@Localizer["RecordedDecisionsSuperseded", shown.SupersededCount]">
+                <ItemList TItem="ProjectDecisionEntry" Id="superseded-decisions" Items="shown.Superseded" Label="@Localizer["RecordedDecisionsSuperseded", shown.SupersededCount]" IsPlain="true"
+                          EmptyText="@string.Empty" ItemKey="@(entry => entry.Key)">
+                    <ItemTemplate Context="entry">
+                        <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                            @if (entry.Asked is { } asked)
+                            {
+                                <div id="@($"superseded-decision-{entry.Key}")" class="text-muted">
+                                    <ProjectDecisionWhat Decision="asked"/>
+                                </div>
+                                <span class="text-muted flex flex-wrap gap-x-2 text-sm">
+                                    <button type="button" class="decision-source link text-start" @onclick="() => OnOpen.InvokeAsync(asked.TaskId)">
+                                        <UserText Text="@asked.TaskName"/>
+                                    </button>
+                                    <RelativeTime At="asked.DecidedAt"/>
+                                </span>
+                                <SupersededByNote Id="@($"superseded-by-{entry.Key}")" Decision="asked.SupersededBy" DetailsId="@DETAILS_ID" OnOpen="Open"/>
+                            }
+                            else if (entry.Recorded is { } recorded)
+                            {
+                                <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="text-muted" OnOpen="Open"/>
+                                <span class="text-muted text-sm">@recorded.DecidedOn.ToShortDate()</span>
+                                <SupersededByNote Id="@($"superseded-by-{entry.Key}")" Decision="recorded.SupersededBy" DetailsId="@DETAILS_ID" OnOpen="Open"/>
+                            }
+                        </div>
+                    </ItemTemplate>
+                </ItemList>
+                @if (shown.HasMoreSuperseded)
+                {
+                    <ActionButton Id="decisions-superseded-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMoreSuperseded"]" OnClick="MoreSupersededAsync"/>
+                }
+            </FoldedSection>
+        }
         @if (shown.Withdrawn.Count > 0)
         {
             <FoldedSection Id="decisions-withdrawn" Heading="@Localizer["RecordedDecisionsWithdrawn", shown.WithdrawnCount]">
@@ -132,7 +167,7 @@
             </FoldedSection>
         }
     }
-    <RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnChanged="LoadAsync"/>
+    <RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnOpenDecision="Open" OnChanged="LoadAsync"/>
 </div>
 
 @code {
@@ -208,6 +243,7 @@
     {
         _query.Pages = 1;
         _query.WithdrawnPages = 1;
+        _query.SupersededPages = 1;
         return LoadAsync();
     }
 
@@ -216,6 +252,12 @@
     private Task MoreAsync()
     {
         _query.Pages++;
+        return LoadAsync();
+    }
+
+    private Task MoreSupersededAsync()
+    {
+        _query.SupersededPages++;
         return LoadAsync();
     }
 

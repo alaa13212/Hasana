@@ -48,6 +48,18 @@ public sealed class RecordedDecisionChange : IWorkRecord
     /// <summary>The ids of the tasks an <see cref="RecordedDecisionChangeKind.Edited" /> entry stopped linking; empty otherwise.</summary>
     public long[] UnlinkedTaskIds { get; set; } = [];
 
+    /// <summary>The ids of the Recorded decisions an <see cref="RecordedDecisionChangeKind.Edited" /> entry came to supersede; empty otherwise.</summary>
+    public long[] SupersededDecisionIds { get; set; } = [];
+
+    /// <summary>The ids of the Recorded decisions an <see cref="RecordedDecisionChangeKind.Edited" /> entry stopped superseding; empty otherwise.</summary>
+    public long[] UnsupersededDecisionIds { get; set; } = [];
+
+    /// <summary>The ids of the Decision requests whose Decisions an <see cref="RecordedDecisionChangeKind.Edited" /> entry came to supersede; empty otherwise.</summary>
+    public long[] SupersededRequestIds { get; set; } = [];
+
+    /// <summary>The ids of the Decision requests whose Decisions an <see cref="RecordedDecisionChangeKind.Edited" /> entry stopped superseding; empty otherwise.</summary>
+    public long[] UnsupersededRequestIds { get; set; } = [];
+
     /// <summary>The name of the attachment an attachment entry adds or takes off; null otherwise.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? AttachmentName { get; set; }
 

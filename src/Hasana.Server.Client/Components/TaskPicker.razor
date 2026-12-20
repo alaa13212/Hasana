@@ -10,7 +10,7 @@
         <div id="@($"{Id}-results")" class="rounded-box border border-base-300 bg-base-100 p-1">
             @if (found.Count == 0)
             {
-                <p id="@($"{Id}-none")" class="text-muted px-2 py-1 text-sm">@Localizer["TaskPickerNoMatch", _text.Trim()]</p>
+                <p id="@($"{Id}-none")" class="text-muted px-2 py-1 text-sm">@Localizer[NoMatchKey, _text.Trim()]</p>
             }
             else
             {
@@ -54,6 +54,10 @@
     /// <summary>Runs with the task the person picked.</summary>
     [Parameter, EditorRequired]
     public EventCallback<SearchSuggestion> OnPick { get; set; }
+
+    /// <summary>The key of the words shown when nothing matches what was typed, which they quote.</summary>
+    [Parameter]
+    public string NoMatchKey { get; set; } = "TaskPickerNoMatch";
 
     /// <summary>The most characters that may be typed.</summary>
     [Parameter]

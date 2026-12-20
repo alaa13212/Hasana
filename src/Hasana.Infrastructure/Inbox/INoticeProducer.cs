@@ -79,6 +79,9 @@ internal interface INoticeProducer
     /// <summary>Tells the people and teams the why of <paramref name="decision" /> mentions that <paramref name="previous" /> did not; Followers of its linked tasks are not told.</summary>
     Task ProduceRecordedDecisionMentionsAsync(RecordedDecision decision, string previous, CancellationToken cancellationToken);
 
+    /// <summary>Tells the decider, the asker and the assignee of each Decision <paramref name="notice" /> names that it was superseded or stands again, apart from the caller.</summary>
+    Task ProduceSupersedingAsync(SupersedingNotice notice, CancellationToken cancellationToken);
+
     /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that it now waits on a blocking task that is still open.</summary>
     Task ProduceBlockingTaskAddedAsync(TaskItem blocked, CancellationToken cancellationToken);
 

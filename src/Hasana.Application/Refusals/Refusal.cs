@@ -970,6 +970,15 @@ public enum Refusal
     /// <summary>The Recorded decision changed since the caller last saw it.</summary>
     RecordedDecisionChanged,
 
+    /// <summary>A decision to supersede is not a Recorded decision or decided Decision of the project that the caller may read, or is the decision itself.</summary>
+    UnknownSupersededDecision,
+
+    /// <summary>A decision to supersede is withdrawn or superseded already.</summary>
+    SupersededDecisionNotStanding,
+
+    /// <summary>A Recorded decision cannot supersede a decision that supersedes it, directly or along a chain.</summary>
+    SupersedingLoop,
+
     /// <summary>A date change or dependency would shift more tasks, or follow more dependencies in a row, than a shift reaches.</summary>
     TooManyDependentsToShift,
 }

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,6 +35,9 @@ public sealed class DecisionRequest : ITaskScoped
     public List<DecisionRound> Rounds { get; set; } = new();
 
     public TaskItem Task { get; set; } = null!;
+
+    /// <summary>The Recorded decisions that supersede its Decision; it is superseded while one of them is not withdrawn.</summary>
+    public List<SupersededDecision> SupersededBy { get; set; } = new();
 
     public DecisionRound CurrentRound => Rounds.MaxBy(round => round.Number) ?? throw new InvalidOperationException("A Decision request has a round once asked.");
 

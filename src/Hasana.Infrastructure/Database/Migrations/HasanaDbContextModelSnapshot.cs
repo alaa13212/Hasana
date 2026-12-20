@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220123444_KeepImportAfterFailedLinks";
+    public override string LastMigrationId => "20261220145210_AddSupersededDecisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2275,10 +2275,30 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint[]")
                     .HasColumnName("linked_task_ids");
 
+                b.PrimitiveCollection<long[]>("SupersededDecisionIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("superseded_decision_ids");
+
+                b.PrimitiveCollection<long[]>("SupersededRequestIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("superseded_request_ids");
+
                 b.PrimitiveCollection<long[]>("UnlinkedTaskIds")
                     .IsRequired()
                     .HasColumnType("bigint[]")
                     .HasColumnName("unlinked_task_ids");
+
+                b.PrimitiveCollection<long[]>("UnsupersededDecisionIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("unsuperseded_decision_ids");
+
+                b.PrimitiveCollection<long[]>("UnsupersededRequestIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("unsuperseded_request_ids");
 
                 b.HasKey("Id")
                     .HasName("pk_recorded_decision_changes");
@@ -2483,6 +2503,45 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_status_update_comments_status_update_id_created_at");
 
                 b.ToTable("status_update_comments");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.SupersededDecision", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("DecisionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decision_id");
+
+                b.Property<long?>("EarlierDecisionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("earlier_decision_id");
+
+                b.Property<long?>("RequestId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("request_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_superseded_decisions");
+
+                b.HasIndex("DecisionId")
+                    .HasDatabaseName("ix_superseded_decisions_decision_id");
+
+                b.HasIndex("EarlierDecisionId")
+                    .HasDatabaseName("ix_superseded_decisions_earlier_decision_id");
+
+                b.HasIndex("RequestId")
+                    .HasDatabaseName("ix_superseded_decisions_request_id");
+
+                b.ToTable("superseded_decisions", t =>
+                    {
+                        t.HasCheckConstraint("ck_superseded_decisions_one_earlier", "(earlier_decision_id IS NULL) <> (request_id IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionOption", b =>
@@ -5378,6 +5437,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("StatusUpdate");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Projects.SupersededDecision", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.RecordedDecision", "Decision")
+                    .WithMany("Supersedes")
+                    .HasForeignKey("DecisionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_superseded_decisions_recorded_decisions_decision_id");
+
+                b.HasOne("Hasana.Domain.Projects.RecordedDecision", "EarlierDecision")
+                    .WithMany("SupersededBy")
+                    .HasForeignKey("EarlierDecisionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_superseded_decisions_recorded_decisions_earlier_decision_id");
+
+                b.HasOne("Hasana.Domain.Reviews.DecisionRequest", "Request")
+                    .WithMany("SupersededBy")
+                    .HasForeignKey("RequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_superseded_decisions_decision_requests_request_id");
+
+                b.Navigation("Decision");
+
+                b.Navigation("EarlierDecision");
+
+                b.Navigation("Request");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionOption", b =>
             {
                 b.HasOne("Hasana.Domain.Reviews.DecisionRound", "Round")
@@ -6153,12 +6240,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Deciders");
 
+                b.Navigation("SupersededBy");
+
+                b.Navigation("Supersedes");
+
                 b.Navigation("Tasks");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionRequest", b =>
             {
                 b.Navigation("Rounds");
+
+                b.Navigation("SupersededBy");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionRound", b =>

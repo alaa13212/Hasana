@@ -6,7 +6,7 @@ public enum RecordedDecisionChangeKind
     /// <summary>The decision was recorded.</summary>
     Recorded,
 
-    /// <summary>What, why, who decided, the date decided or the linked tasks changed.</summary>
+    /// <summary>What, why, who decided, the date decided, the linked tasks or the decisions it supersedes changed.</summary>
     Edited,
 
     Withdrawn,

@@ -101,6 +101,9 @@
         ProjectActivityKind.DecisionRecorded => Localizer["ProjectActivityDecisionRecorded", entry.ToLabelOrName!],
         ProjectActivityKind.DecisionWithdrawn => Localizer["ProjectActivityDecisionWithdrawn", entry.ToLabelOrName!],
         ProjectActivityKind.DecisionReinstated => Localizer["ProjectActivityDecisionReinstated", entry.ToLabelOrName!],
+        ProjectActivityKind.DecisionSuperseded => entry.FromLabelOrName is { } earlier
+            ? Localizer["ProjectActivityDecisionSuperseded", earlier, entry.ToLabelOrName!]
+            : Localizer["ProjectActivityTaskDecisionSuperseded", entry.ToLabelOrName!],
         ProjectActivityKind.ShiftModeChanged => Localizer["ProjectActivityShiftModeChanged", Localizer.Name(entry.FromShiftMode!.Value), Localizer.Name(entry.ToShiftMode!.Value)],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };

@@ -200,4 +200,10 @@ public enum NoticeKind
 
     /// <summary>The why of a Recorded decision mentioned a team the recipient leads or dispatches.</summary>
     MentionedYourTeamInRecordedDecision,
+
+    /// <summary>A Recorded decision came to supersede the Decision on a task the recipient decided, asked it of or is assigned.</summary>
+    DecisionSuperseded,
+
+    /// <summary>The Recorded decision that superseded the Decision on a task the recipient decided, asked it of or is assigned stopped superseding it.</summary>
+    DecisionStandsAgain,
 }

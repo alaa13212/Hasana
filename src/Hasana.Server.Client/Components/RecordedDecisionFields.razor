@@ -5,6 +5,7 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Names
 @inject IProjectOverviewService Overviews
+@inject IProjectDecisionsService DecisionsOfProject
 @inject ISearchService Search
 @inject IStringLocalizer<Strings> Localizer
 
@@ -35,9 +36,30 @@
     <p id="@($"{Id}-deleted-tasks")" class="text-muted text-sm">@Localizer["RecordedDecisionDeletedTasks", DeletedTaskCount]</p>
 }
 <TaskPicker Id="@($"{Id}-link")" Label="@Localizer["RecordedDecisionLink"]" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="Link"/>
+<span id="@($"{Id}-supersedes-label")" class="label">@Localizer["RecordedDecisionSupersedes"]</span>
+@if (Picked.Count > 0)
+{
+    <ItemList TItem="SupersededDecisionView" Id="@($"{Id}-supersedes")" Items="Picked" Label="@Localizer["RecordedDecisionSupersedes"]" IsPlain="true" EmptyText="@string.Empty" ItemKey="@(earlier => KeyOf(earlier))">
+        <ItemTemplate Context="earlier">
+            <span class="list-col-grow wrap-break-word"><SupersededDecisionName Decision="earlier"/></span>
+            <ActionButton Id="@($"{Id}-unsupersede-{KeyOf(earlier)}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                          AriaLabel="@Localizer["RecordedDecisionUnsupersede", earlier.What ?? string.Empty]" OnClick="() => Unsupersede(earlier)"/>
+        </ItemTemplate>
+    </ItemList>
+}
+@if (PrivateSupersededCount > 0)
+{
+    <p id="@($"{Id}-private-superseded")" class="text-muted text-sm">@Localizer["RecordedDecisionPrivateSuperseded", PrivateSupersededCount]</p>
+}
+@if (ProjectId is not null)
+{
+    <TaskPicker Id="@($"{Id}-supersede")" Label="@Localizer["RecordedDecisionSupersede"]" Placeholder="@Localizer["FindDecision"]" NoMatchKey="SupersedePickerNoMatch"
+                Find="FindDecisionsAsync" OnPick="Supersede"/>
+}
 
 @code {
     private readonly Dictionary<long, string> _picked = new();
+    private readonly Dictionary<long, SupersededDecisionView> _found = new();
 
     /// <summary>What the element ids start with.</summary>
     [Parameter, EditorRequired]
@@ -71,6 +93,22 @@
     [Parameter]
     public int DeletedTaskCount { get; set; }
 
+    /// <summary>The decisions the form supersedes already, as the person sees them.</summary>
+    [Parameter]
+    public IReadOnlyList<SupersededDecisionView> Supersedes { get; set; } = [];
+
+    /// <summary>The id of the decision the form changes, which cannot supersede itself; null for a new one.</summary>
+    [Parameter]
+    public long? DecisionId { get; set; }
+
+    private int PrivateSupersededCount => Supersedes.Count(earlier => earlier.IsPrivate);
+
+    private IReadOnlyList<SupersededDecisionView> Picked =>
+    [
+        .. Form.SupersededDecisionIds.Select(id => Named(KeyOfDecision(id)) ?? new SupersededDecisionView(id, null, string.Empty)),
+        .. Form.SupersededRequestIds.Select(id => Named(KeyOfRequest(id)) ?? new SupersededDecisionView(null, id, string.Empty)),
+    ];
+
     private string TaskName(long taskId) => _picked.GetValueOrDefault(taskId) ?? TaskNames.GetValueOrDefault(taskId) ?? Localizer["PrivateTask"];
 
     private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
@@ -89,4 +127,53 @@
     }
 
     private void Unlink(long taskId) => Form.TaskIds.Remove(taskId);
+
+    /// <summary>The key that tells a Recorded decision with <paramref name="id" /> apart from a task Decision among the picker's suggestions.</summary>
+    private static long KeyOfDecision(long id) => id * 2;
+
+    /// <summary>The key that tells the Decision of the request with <paramref name="id" /> apart from a Recorded decision among the picker's suggestions.</summary>
+    private static long KeyOfRequest(long id) => id * 2 + 1;
+
+    private static long KeyOf(SupersededDecisionView earlier) => earlier.RecordedDecisionId is { } id ? KeyOfDecision(id) : KeyOfRequest(earlier.RequestId ?? 0);
+
+    private SupersededDecisionView? Named(long key) => _found.GetValueOrDefault(key) ?? Supersedes.FirstOrDefault(earlier => !earlier.IsPrivate && KeyOf(earlier) == key);
+
+    /// <summary>The standing decisions of the project whose words have <paramref name="text" />, apart from those picked and the decision itself.</summary>
+    private async Task<IReadOnlyList<SearchSuggestion>> FindDecisionsAsync(string text)
+    {
+        ProjectDecisions found = await DecisionsOfProject.GetAsync(new ProjectDecisionsQuery { ProjectId = ProjectId!.Value, Text = text }, CancellationToken.None);
+        List<SearchSuggestion> suggestions = new();
+        foreach (ProjectDecisionEntry entry in found.Items)
+        {
+            SupersededDecisionView earlier = entry.Asked is { } asked
+                ? new SupersededDecisionView(null, asked.RequestId, asked.Question, asked.TaskId, asked.TaskName)
+                : new SupersededDecisionView(entry.Recorded!.Id, null, entry.Recorded.What);
+            if ((DecisionId is not null && earlier.RecordedDecisionId == DecisionId) || Picked.Any(picked => KeyOf(picked) == KeyOf(earlier)))
+                continue;
+
+            _found[KeyOf(earlier)] = earlier;
+            suggestions.Add(new SearchSuggestion(KeyOf(earlier), earlier.What!, earlier.TaskName));
+        }
+
+        return suggestions;
+    }
+
+    private void Supersede(SearchSuggestion suggestion)
+    {
+        if (_found.GetValueOrDefault(suggestion.Id) is not { } earlier)
+            return;
+
+        if (earlier.RecordedDecisionId is { } decisionId)
+            Form.SupersededDecisionIds.Add(decisionId);
+        else
+            Form.SupersededRequestIds.Add(earlier.RequestId!.Value);
+    }
+
+    private void Unsupersede(SupersededDecisionView earlier)
+    {
+        if (earlier.RecordedDecisionId is { } decisionId)
+            Form.SupersededDecisionIds.Remove(decisionId);
+        else
+            Form.SupersededRequestIds.Remove(earlier.RequestId!.Value);
+    }
 }

@@ -18,5 +18,7 @@ public sealed class RecordedDecisionEditForm : RecordedDecisionContentBase
         DeciderIds = decision.Summary.Deciders.Select(person => person.Id).ToList(),
         DecidedOn = decision.Summary.DecidedOn,
         TaskIds = decision.Tasks.Where(task => task.Id is not null).Select(task => task.Id!.Value).ToList(),
+        SupersededDecisionIds = decision.Supersedes.Select(earlier => earlier.RecordedDecisionId).OfType<long>().ToList(),
+        SupersededRequestIds = decision.Supersedes.Select(earlier => earlier.RequestId).OfType<long>().ToList(),
     };
 }

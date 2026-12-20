@@ -1,0 +1,21 @@
+@using Hasana.Application.Decisions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Decision.What is not { } what)
+{
+    <span class="text-muted italic">@Localizer["PrivateTaskDecision"]</span>
+}
+else if (Decision.TaskName is { } taskName)
+{
+    <span><UserText Text="@what"/> <span class="text-muted">(<UserText Text="@taskName"/>)</span></span>
+}
+else
+{
+    <UserText Text="@what"/>
+}
+
+@code {
+    /// <summary>An earlier decision a Recorded decision supersedes: what it decided, or its question with its task, or a private one.</summary>
+    [Parameter, EditorRequired]
+    public SupersededDecisionView Decision { get; set; } = null!;
+}
