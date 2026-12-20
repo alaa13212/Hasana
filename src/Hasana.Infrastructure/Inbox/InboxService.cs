@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, IPageLanguage page, INoticeWriter writer, IJobQueue jobs, TimeProvider clock) : IInboxService
+internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IJobQueue jobs, TimeProvider clock) : IInboxService
 {
     public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
     {
@@ -89,7 +89,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
             .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
             .ToDictionary(task => task.Id, task => task.PageProjectId);
-        Language language = page.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
+        Language language = pageLanguage.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
         return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null), language)).ToList();
     }
 

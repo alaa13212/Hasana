@@ -12,6 +12,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Localisation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -62,17 +63,44 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Notices_are_worded_in_the_language_the_page_is_shown_in_not_the_saved_one()
     {
         await _mona.AssignAsync(_task, _huda.Id);
-        IInboxService page = _workspace.Server.PageApi<IInboxService>(_huda.Browser);
-
-        await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ENGLISH, Ct);
-        CultureInfo.CurrentUICulture = Language.ARABIC.CreateCulture();
-        InboxItemView arabic = Assert.Single(await page.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
-        await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ARABIC, Ct);
-        CultureInfo.CurrentUICulture = Language.ENGLISH.CreateCulture();
-        InboxItemView english = Assert.Single(await page.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+        IInboxService page = _workspace.Server.Api<IInboxService>(_huda.Browser, new PageLanguageHandler());
+        CultureInfo shown = CultureInfo.CurrentUICulture;
+        InboxItemView arabic;
+        InboxItemView english;
+        try
+        {
+            await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ENGLISH, Ct);
+            CultureInfo.CurrentUICulture = Language.ARABIC.CreateCulture();
+            arabic = Assert.Single(await page.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+            await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ARABIC, Ct);
+            CultureInfo.CurrentUICulture = Language.ENGLISH.CreateCulture();
+            english = Assert.Single(await page.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = shown;
+        }
 
         Assert.Equal($"أُسندت إليك المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}", arabic.Text);
         Assert.Equal($"{Isolated("Mona Al-Saud")} assigned you {Isolated("Sketch the hero")}", english.Text);
+    }
+
+    [Theory]
+    [InlineData("fr-FR", "ar")]
+    [InlineData("fr-FR", "en")]
+    [InlineData("not a language", "ar")]
+    [InlineData("fr, ar;q=0", "en")]
+    [InlineData("fr, en;q=0", "ar")]
+    public async Task A_page_in_no_listed_language_gets_notices_in_the_saved_language(string acceptLanguage, string saved)
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.Find(saved)!, Ct);
+
+        InboxItemView item = Assert.Single(await _workspace.Server.Api<IInboxService>(_huda.Browser, new AcceptingHandler(acceptLanguage)).GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+
+        Assert.Equal(saved == "ar"
+            ? $"أُسندت إليك المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}"
+            : $"{Isolated("Mona Al-Saud")} assigned you {Isolated("Sketch the hero")}", item.Text);
     }
 
     [Fact]
@@ -517,4 +545,14 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         queues.Select(queue => (queue.Queue, queue.NewCount)).ToList();
 
     private static string Isolated(string name) => $"{ISOLATE_START}{name}{ISOLATE_END}";
+
+    /// <summary>A page whose calls accept <paramref name="acceptLanguage" />, however it is written.</summary>
+    private sealed class AcceptingHandler(string acceptLanguage) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            request.Headers.TryAddWithoutValidation("Accept-Language", acceptLanguage);
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
 }

@@ -11,13 +11,20 @@ public sealed class PageLanguageHandlerTests
     [InlineData("ar")]
     public async Task Every_call_names_the_page_language_alone(string code)
     {
-        CultureInfo.CurrentUICulture = Language.Find(code)!.CreateCulture();
         Recording server = new();
         using HttpMessageInvoker http = new(new PageLanguageHandler { InnerHandler = server });
         using HttpRequestMessage request = new(HttpMethod.Get, new Uri("http://localhost/api/v1/InboxService/GetItems"));
         request.Headers.AcceptLanguage.ParseAdd("fr-FR, de;q=0.8");
-
-        await http.SendAsync(request, TestContext.Current.CancellationToken);
+        CultureInfo shown = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = Language.Find(code)!.CreateCulture();
+            await http.SendAsync(request, TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = shown;
+        }
 
         Assert.Equal(code, server.AcceptLanguage);
     }
