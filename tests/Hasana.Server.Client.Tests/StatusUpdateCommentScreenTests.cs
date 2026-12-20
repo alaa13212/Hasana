@@ -76,8 +76,8 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<StatusUpdateComments> comments = Show();
         comments.Find($"#status-update-comment-body-{UPDATE}").Input("Nice work ");
-        comments.Find($"#status-update-mention-{UPDATE}-open").Click();
-        comments.Find($"#status-update-mention-{UPDATE}-insert").Click();
+        comments.Find($"#status-update-comment-body-{UPDATE}-mention-open").Click();
+        comments.Find($"#status-update-comment-body-{UPDATE}-mention-insert").Click();
 
         comments.Find($"#status-update-comment-form-{UPDATE}").Submit();
 

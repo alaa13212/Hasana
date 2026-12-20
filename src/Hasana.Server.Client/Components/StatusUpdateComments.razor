@@ -1,7 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Comments
 @using Hasana.Application.Projects
-@using Hasana.Server.Client.Extensions
 @inject IStatusUpdateCommentService CommentService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -17,8 +16,7 @@
     <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
         <FormSection>
             <RichTextField Id="@($"status-update-comment-body-{StatusUpdateId}")" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
-                           Preview="PreviewAsync" @bind-Value="_form.Body"/>
-            <MentionPicker IdPrefix="@($"status-update-mention-{StatusUpdateId}")" ProjectId="ProjectId" OnPicked="Mention"/>
+                           Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
         </FormSection>
     </RefusalForm>
 </section>
@@ -57,6 +55,4 @@
     private Task DeleteAsync(long commentId) => ActAsync(() => CommentService.DeleteCommentAsync(commentId, CancellationToken.None), shouldReload: false);
 
     private Task RestoreAsync(long commentId) => ActAsync(() => CommentService.RestoreCommentAsync(commentId, CancellationToken.None), shouldReload: false);
-
-    private void Mention(string link) => _form.Body = _form.Body.AppendWord(link);
 }
