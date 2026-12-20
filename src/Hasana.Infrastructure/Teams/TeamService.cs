@@ -27,7 +27,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
         TeamTree tree = new(teams.Select(team => team.ToNode()));
         return new TeamList(
             standing.IsWorkspaceAdmin,
-            teams.Select(team => new TeamSummary(team.Id, team.Name, team.ParentId, tree.RightsIn(team.Id, standing), memberships[team.Id].Count(), LeadsAmong(memberships[team.Id]))).ToList(),
+            teams.Select(team => TeamSummary.From(team, new TeamReadout(tree.RightsIn(team.Id, standing), memberships[team.Id].ToList()))).ToList(),
             await db.ReadTeamSourceAsync(cancellationToken));
     }
 
@@ -451,10 +451,6 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             dispatchers.Select(membership => membership.PersonId).Order().ToArray(),
             dispatchers.Select(membership => membership.Person.Name).ToArray());
     }
-
-    private static IReadOnlyList<PersonSummary> LeadsAmong(IEnumerable<TeamMembership> memberships) =>
-        memberships.Where(membership => membership.Role == TeamRole.Lead).Select(membership => PersonSummary.From(membership.Person))
-            .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>Refuses with <see cref="Refusal.MembershipsFollowProvider" /> while the Team source is the provider's groups.</summary>
     private async Task RefuseWhileProviderManagesAsync(CancellationToken cancellationToken)

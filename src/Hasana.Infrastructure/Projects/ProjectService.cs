@@ -135,7 +135,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .Where(member => member.ProjectId == projectId)
             .OrderBy(member => member.Person.Name)
             .ThenBy(member => member.PersonId)
-            .Select(member => new ProjectMemberSummary(member.PersonId, member.Person.Name))
+            .Select(ProjectMemberSummary.FROM_MEMBER)
             .ToListAsync(cancellationToken);
     }
 

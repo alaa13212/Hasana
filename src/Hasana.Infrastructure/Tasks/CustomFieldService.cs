@@ -26,7 +26,7 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
         IEnumerable<CustomField> listed = fields.Where(field => !field.IsOffList).OrderBy(field => field.Position).ThenBy(field => field.Id);
         IEnumerable<CustomField> unlisted = fields.Where(field => field.IsOffList).OrderBy(field => field.Name, StringComparer.OrdinalIgnoreCase).ThenBy(field => field.Id);
         return listed.Concat(unlisted)
-            .Select(field => new CustomFieldSummary(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(), !field.IsOffList))
+            .Select(CustomFieldSummary.From)
             .ToList();
     }
 

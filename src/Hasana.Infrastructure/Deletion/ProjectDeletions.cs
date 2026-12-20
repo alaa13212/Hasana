@@ -24,7 +24,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             .Where(project => project.DeletedAt != null)
             .Select(project => new { project.Id, project.Name, Within = project.Team.Name, project.DeletedBy, DeletedAt = project.DeletedAt!.Value })
             .ToListAsync(cancellationToken);
-        return rows.Select(row => DeletedItem.From(Kind, new DeletedRow(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt))).ToList();
+        return rows.Select(row => DeletedItem.From(Kind, new DeletedReadout(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt))).ToList();
     }
 
     public async Task RestoreAsync(long id, CancellationToken cancellationToken)

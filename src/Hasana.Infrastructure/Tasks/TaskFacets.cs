@@ -52,7 +52,8 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
         return await db.TaskTags.AsNoTracking()
             .Where(taskTag => taskTag.TaskId == taskId && listed.Contains(taskTag.TagId))
             .OrderBy(taskTag => taskTag.Tag.Name.ToLower()).ThenBy(taskTag => taskTag.TagId)
-            .Select(taskTag => new TagSummary(taskTag.TagId, taskTag.Tag.Name, taskTag.Tag.Colour))
+            .Select(taskTag => taskTag.Tag)
+            .Select(TagSummary.FROM_TAG)
             .ToListAsync(cancellationToken);
     }
 

@@ -30,7 +30,7 @@ internal sealed class TaskDeletions(HasanaDbContext db, IWorkChanges changes, IA
             })
             .ToListAsync(cancellationToken);
         DeletedContainerLookup lookup = await containers.LoadAsync(rows.Select(row => row.Id).ToArray(), cancellationToken);
-        return rows.Select(row => DeletedItem.From(Kind, new DeletedRow(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfTask(new TaskPlace(row.Id, row.ProjectId), false) })).ToList();
+        return rows.Select(row => DeletedItem.From(Kind, new DeletedReadout(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfTask(new TaskPlace(row.Id, row.ProjectId), false) })).ToList();
     }
 
     public async Task RestoreAsync(long id, CancellationToken cancellationToken)

@@ -40,7 +40,7 @@ internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes,
             .ToListAsync(cancellationToken);
         DeletedContainerLookup lookup = await containers.LoadAsync(rows.Select(row => row.TaskId).Distinct().ToArray(), cancellationToken);
         IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => WordsOf(row.Body, row.FileIds)).ToList(), EXCERPT_LENGTH, cancellationToken);
-        return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedRow(row.Id, excerpts[index], row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfTask(new TaskPlace(row.TaskId, row.ProjectId), true) })).ToList();
+        return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedReadout(row.Id, excerpts[index], row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfTask(new TaskPlace(row.TaskId, row.ProjectId), true) })).ToList();
     }
 
     /// <summary>The body of a comment, or nothing when it only shows or links <paramref name="ownFileIds" />, its own files.</summary>
