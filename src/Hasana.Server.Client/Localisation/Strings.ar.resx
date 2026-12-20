@@ -5226,6 +5226,9 @@
   <data name="DecisionTagPicked" xml:space="preserve">
     <value>مُختار</value>
   </data>
+  <data name="DecisionTagDecided" xml:space="preserve">
+    <value>محسوم</value>
+  </data>
   <data name="DecisionTagDeclined" xml:space="preserve">
     <value>مرفوض</value>
   </data>

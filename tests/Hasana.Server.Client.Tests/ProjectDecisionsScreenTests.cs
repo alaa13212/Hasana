@@ -21,6 +21,8 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 
     private static readonly ProjectDecision DECLINED = new(2, 32, "Add a mascot", "Do we add one?", new DecisionResult(DecisionOutcome.Declined, string.Empty, "No budget", null), SARA, DefaultServerAnswers.POSTED);
 
+    private static readonly ProjectDecision ANSWERED = new(3, 33, "Name the launch", "What do we call it?", new DecisionResult(DecisionOutcome.Answered, "Dawn", string.Empty, null), SARA, DefaultServerAnswers.POSTED);
+
     private readonly StubChangeFeed _feed = new();
 
     private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
@@ -34,19 +36,20 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Decisions", "What|Decider|Date|Source task|", "Picked", "Declined", "Proposal declined", "Filter", "Search what and why", "Any decider", "Source task")]
-    [InlineData("ar", "القرارات", "القرار|صاحب القرار|التاريخ|المهمة المصدر|", "مُختار", "مرفوض", "رُفض المقترح", "تصفية", "ابحث في القرارات وأسبابها", "كل أصحاب القرار", "المهمة المصدر")]
+    [InlineData("en", "Decisions", "What|Decider|Date|Source task|", "Picked", "Decided", "Declined", "Proposal declined", "Filter", "Search what and why", "Any decider", "Source task")]
+    [InlineData("ar", "القرارات", "القرار|صاحب القرار|التاريخ|المهمة المصدر|", "مُختار", "محسوم", "مرفوض", "رُفض المقترح", "تصفية", "ابحث في القرارات وأسبابها", "كل أصحاب القرار", "المهمة المصدر")]
     public void The_tab_lists_each_Decision_with_its_tag_and_filters_in_the_interface_language(
-        string code, string tab, string columns, string picked, string declined, string proposal, string chip, string search, string anyone, string source)
+        string code, string tab, string columns, string picked, string decided, string declined, string proposal, string chip, string search, string anyone, string source)
     {
         UseLanguage(code);
+        AnswerDecisions(new ProjectDecisions([PICKED, ANSWERED, DECLINED], [SARA], false));
 
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(tab, page.Find("#view-decisions").TextContent);
         Assert.Equal("true", page.Find("#view-decisions").GetAttribute("aria-selected"));
         Assert.Equal(columns.Split('|'), page.FindAll(".decision-table th").Select(column => column.TextContent));
-        Assert.Equal([picked, declined], page.FindAll(".decision-table .decision-tag").Select(tag => tag.TextContent.Trim()));
+        Assert.Equal([picked, decided, declined], page.FindAll(".decision-table .decision-tag").Select(tag => tag.TextContent.Trim()));
         Assert.Contains("Flat", page.Find("#project-decision-1").TextContent);
         Assert.Contains("Ships sooner", page.Find("#project-decision-1").TextContent);
         Assert.Contains(proposal, page.Find("#project-decision-2").TextContent);
