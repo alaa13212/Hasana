@@ -427,7 +427,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR NO KEY UPDATE", Ct);
 
         Task comment = StatusUpdateComments(_omar).AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = update, Body = "Late." }, Ct);
-        await WaitForBlockedAsync(1);
+        await _workspace.WaitForBlockedAsync(1);
         await db.StatusUpdates.Where(item => item.Id == update).ExecuteDeleteAsync(Ct);
         await stall.CommitAsync(Ct);
 
