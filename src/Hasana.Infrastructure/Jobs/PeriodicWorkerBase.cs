@@ -59,7 +59,7 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
             foreach (long id in page)
                 await each(id);
 
-            return page.Count == PAGE_SIZE ? page[^1] : (long?)null;
+            return page.Count == PAGE_SIZE ? page[^1] : null;
         });
 
     protected abstract Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken);

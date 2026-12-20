@@ -130,7 +130,7 @@
         if (!_seats.TryGetValue(drop.From, out WorkloadSeat? from) || !_seats.TryGetValue(drop.To, out WorkloadSeat? to))
             return Task.CompletedTask;
 
-        if (Workload.MemberAt(from)?.Tasks.FirstOrDefault(task => task.TaskId == drop.ItemId) is not { } task)
+        if (Workload.MemberAt(from)?.Tasks.FirstOrDefault(bar => bar.TaskId == drop.ItemId) is not { } task)
             return Task.CompletedTask;
 
         int day = drop.Day ?? (drop.Week is { } week ? week * WorkingCalendar.DAYS_IN_WEEK + drop.HeldDay % WorkingCalendar.DAYS_IN_WEEK : drop.HeldDay);

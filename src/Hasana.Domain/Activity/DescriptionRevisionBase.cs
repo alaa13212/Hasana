@@ -7,6 +7,7 @@ namespace Hasana.Domain.Activity;
 public abstract class DescriptionRevisionBase<TActivity> : IWorkRecord, IDescriptionRevision
     where TActivity : class
 {
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long Id { get; set; }
 
     public long ActivityId { get; set; }

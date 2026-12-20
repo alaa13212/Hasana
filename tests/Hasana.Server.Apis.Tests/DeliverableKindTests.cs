@@ -267,7 +267,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : IAsyncLif
         await _cast.Mona.HandOffAsync(_cast.TaskId, _cast.EngineeringId);
         await _cast.Rami.AssignAsync(_cast.TaskId, _cast.Omar.Id);
 
-        OfferedReviewType offered = Assert.Single((await _cast.Omar.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types!);
+        OfferedReviewType offered = Assert.Single((await _cast.Omar.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types);
 
         Assert.Equal(figma, offered.DeliverableKindId);
         await _cast.Omar.Reviews.RequestApprovalAsync(new RequestApprovalForm

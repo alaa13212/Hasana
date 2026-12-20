@@ -7,9 +7,10 @@ namespace Hasana.Application.Agents;
 ///     description <c>get_project</c> gave, <c>OwnerId</c>, the Project owner, 0 for none, and a Delivery project's <c>Start</c> date and
 ///     <c>TargetFinish</c>, each with its date left out to clear it.
 /// </summary>
-public sealed record AgentProjectUpdate(long ProjectId, string? Description = null, string? PreviousDescription = null, long? OwnerId = null)
-{
-    public DateUpdate? Start { get; init; }
-
-    public DateUpdate? TargetFinish { get; init; }
-}
+public sealed record AgentProjectUpdate(
+    long ProjectId,
+    string? Description = null,
+    string? PreviousDescription = null,
+    long? OwnerId = null,
+    DateUpdate? Start = null,
+    DateUpdate? TargetFinish = null);

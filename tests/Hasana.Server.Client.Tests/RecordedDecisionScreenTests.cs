@@ -396,7 +396,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
             Summary = SHIP with { SupersededBy = new SupersedingDecisionView(8, "Ship in July") },
             Supersedes = [april, style, SupersededDecisionView.Private],
             History = new RecordedDecisionHistory(
-                [new RecordedDecisionChangeView(2, RecordedDecisionChangeKind.Edited, SARA, DefaultServerAnswers.POSTED, "Ship in May", false, Superseded: [style], Unsuperseded: [april])], false),
+                [new RecordedDecisionChangeView(2, RecordedDecisionChangeKind.Edited, SARA, DefaultServerAnswers.POSTED, "Ship in May", Superseded: [style], Unsuperseded: [april])], false),
         });
         IRenderedComponent<ProjectPage> page = Show();
 

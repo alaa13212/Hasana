@@ -189,7 +189,7 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
     [Fact]
     public async Task Reinstating_a_decision_while_another_supersedes_its_earlier_one_leaves_that_superseded_by_one()
     {
-        for (int race = 0; race < RACES; race++)
+        foreach (int race in Enumerable.Range(0, RACES))
         {
             long earlier = await RecordAsync(_mona, Form($"Ship in May {race}"));
             long first = await RecordAsync(_sami, Form($"Ship in June {race}", form => form.SupersededDecisionIds = [earlier]));
@@ -223,7 +223,7 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
     [Fact]
     public async Task Two_people_superseding_the_same_decisions_at_once_leaves_them_superseded_by_one()
     {
-        for (int race = 0; race < RACES; race++)
+        foreach (int race in Enumerable.Range(0, RACES))
         {
             long requestId = await DecideAsync(_task, $"Which style {race}?");
             long earlier = await RecordAsync(_mona, Form($"Ship in May {race}"));
@@ -243,7 +243,7 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
     [Fact]
     public async Task Superseding_a_decision_while_another_withdraws_it_leaves_it_withdrawn_and_superseded_only_if_it_stood()
     {
-        for (int race = 0; race < RACES; race++)
+        foreach (int race in Enumerable.Range(0, RACES))
         {
             long earlier = await RecordAsync(_mona, Form($"Ship in May {race}"));
 

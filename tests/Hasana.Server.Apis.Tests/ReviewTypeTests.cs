@@ -498,7 +498,7 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         call.DueWorkingDays = 5;
         await DefineAsync(call);
         await HandToOmarAsync();
-        IReadOnlyList<OfferedReviewType> offered = (await _cast.Omar.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types!;
+        IReadOnlyList<OfferedReviewType> offered = (await _cast.Omar.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types;
         OfferedReviewType art = offered.Single(type => type.Name == "Art check");
         OfferedReviewType budget = offered.Single(type => type.Name == "Budget call");
 
@@ -561,10 +561,10 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private async Task<OfferedReviewType> OfferedAsync(TestWorkspace.Member asker) =>
-        Assert.Single((await asker.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types!);
+        Assert.Single((await asker.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types);
 
     private async Task<string[]> OfferedNamesAsync(TestWorkspace.Member asker) =>
-        (await asker.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types!.Select(type => type.Name).ToArray();
+        (await asker.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types.Select(type => type.Name).ToArray();
 
     private async Task AskAsync(TestWorkspace.Member asker, long reviewerId) =>
         await asker.Reviews.RequestApprovalAsync(new RequestApprovalForm

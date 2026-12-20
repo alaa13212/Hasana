@@ -79,7 +79,7 @@
                                     @foreach (WorkloadMember member in group.Members)
                                     {
                                         WorkloadSeat seat = new(group.TeamId, member.Person.Id);
-                                        if (seat == Pick.Seat || choices.Seats.FirstOrDefault(choice => choice.Seat == seat) is not { } choice)
+                                        if (seat == Pick.Seat || choices.Seats.FirstOrDefault(offered => offered.Seat == seat) is not { } choice)
                                             continue;
 
                                         WorkloadWeek? week = member.Weeks.FirstOrDefault(item => item.Start == Pick.Week);
