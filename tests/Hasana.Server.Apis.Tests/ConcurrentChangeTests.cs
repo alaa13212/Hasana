@@ -1,6 +1,7 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.Deletion;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -418,6 +419,47 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => comments.AddCommentAsync(new NewCommentForm { TaskId = hidden }, Ct));
     }
 
+    [Fact]
+    public async Task A_comment_posted_as_its_Status_update_is_deleted_is_refused()
+    {
+        long update = await PostStatusUpdateAsync();
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_project} FOR NO KEY UPDATE", Ct);
+
+        Task comment = StatusUpdateComments(_omar).AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = update, Body = "Late." }, Ct);
+        await WaitForBlockedAsync(1);
+        await db.StatusUpdates.Where(item => item.Id == update).ExecuteDeleteAsync(Ct);
+        await stall.CommitAsync(Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusUpdate, () => comment);
+        Assert.False(await db.StatusUpdateComments.AnyAsync(item => item.StatusUpdateId == update, Ct));
+    }
+
+    [Fact]
+    public async Task A_comment_restored_as_it_is_purged_is_either_back_or_gone()
+    {
+        long update = await PostStatusUpdateAsync();
+        IDeletionService deletion = _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser);
+        for (int race = 0; race < RACES; race++)
+        {
+            long comment = await StatusUpdateComments(_omar).AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = update, Body = $"Race {race}" }, Ct);
+            await StatusUpdateComments(_omar).DeleteCommentAsync(comment, Ct);
+
+            Refusal?[] outcomes = await Task.WhenAll(
+                OutcomeAsync(StatusUpdateComments(_omar).RestoreCommentAsync(comment, Ct)),
+                OutcomeAsync(deletion.PurgeAsync(new DeletedItemForm { Kind = DeletedKind.StatusUpdateComment, Id = comment }, Ct)));
+
+            IReadOnlyList<CommentView> left = (await StatusUpdateComments(_omar).GetCommentsAsync([update], Ct))[update];
+            Assert.True(outcomes switch
+            {
+                [Refusal.UnknownComment, null] => left.All(item => item.Id != comment),
+                [null, Refusal.UnknownDeletedItem] => left.Any(item => item.Id == comment && !item.IsDeleted),
+                _ => false,
+            }, $"Race {race}: {string.Join(", ", outcomes)}");
+        }
+    }
+
     private static async Task<Refusal?> OutcomeAsync(Task call)
     {
         try
@@ -449,6 +491,11 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(Ct) < count)
             await Task.Delay(BLOCKED_POLL, TimeProvider.System, Ct);
     }
+
+    private Task<long> PostStatusUpdateAsync() =>
+        _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.OnTrack, Title = "Week one" }, Ct);
+
+    private IStatusUpdateCommentService StatusUpdateComments(TestWorkspace.Member member) => _workspace.Server.Api<IStatusUpdateCommentService>(member.Browser);
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync(long taskId) =>
         _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(taskId, Ct);

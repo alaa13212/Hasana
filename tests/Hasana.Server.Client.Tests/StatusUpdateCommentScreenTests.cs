@@ -4,9 +4,12 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -14,9 +17,17 @@ namespace Hasana.Server.Client.Tests;
 public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
 {
     private const long UPDATE = 31;
+    private const long EARLIER = 30;
 
     private static readonly PersonSummary HUDA = new(10, "Huda Al-Harbi", "huda@alnoor.example");
     private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
+
+    private static readonly IReadOnlyList<CommentView> COMMENTS =
+    [
+        new CommentView(1, HUDA, "<p>Looks <strong>good</strong></p>", DefaultServerAnswers.POSTED, false, false),
+        new CommentView(2, MONA, "<p>Mine</p>", DefaultServerAnswers.POSTED.AddHours(1), false, true),
+        new CommentView(3, MONA, "<p>Gone</p>", DefaultServerAnswers.POSTED.AddHours(2), true, true),
+    ];
 
     private readonly StubChangeFeed _feed = new();
 
@@ -25,12 +36,6 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DefaultServerAnswers.POSTED));
-        Server.Answer<IStatusUpdateCommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
-        [
-            new CommentView(1, HUDA, "<p>Looks <strong>good</strong></p>", DefaultServerAnswers.POSTED, false, false),
-            new CommentView(2, MONA, "<p>Mine</p>", DefaultServerAnswers.POSTED.AddHours(1), false, true),
-            new CommentView(3, MONA, "<p>Gone</p>", DefaultServerAnswers.POSTED.AddHours(2), true, true),
-        ]);
     }
 
     [Theory]
@@ -61,9 +66,8 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
     public void An_update_with_no_comments_says_so(string code, string none)
     {
         UseLanguage(code);
-        Server.Answer<IStatusUpdateCommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), []);
 
-        Assert.Contains(none, Show().Find($"#status-update-comments-{UPDATE}").TextContent);
+        Assert.Contains(none, Show([]).Find($"#status-update-comments-{UPDATE}").TextContent);
     }
 
     [Fact]
@@ -111,17 +115,74 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task A_comment_someone_else_adds_shows_while_the_update_is_open()
+    public void Deleting_restoring_and_posting_tell_the_list_of_updates_to_read_the_comments_again()
     {
-        IRenderedComponent<StatusUpdateComments> comments = Show();
-        Server.Answer<IStatusUpdateCommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
-            [new CommentView(4, HUDA, "<p>Added elsewhere</p>", DefaultServerAnswers.POSTED, false, false)]);
+        UseLanguage("en");
+        int changes = 0;
+        IRenderedComponent<StatusUpdateComments> comments = Show(COMMENTS, () => changes++);
 
-        await comments.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        comments.Find("#delete-status-update-comment-2").Click();
+        comments.WaitForAssertion(() => Assert.Equal(1, changes));
+        comments.Find($"#status-update-comment-body-{UPDATE}").Input("Hello");
+        comments.Find($"#status-update-comment-form-{UPDATE}").Submit();
 
-        comments.WaitForAssertion(() => Assert.Contains("Added elsewhere", comments.Markup));
+        comments.WaitForAssertion(() => Assert.Equal(2, changes));
     }
 
-    private IRenderedComponent<StatusUpdateComments> Show() =>
-        Render<StatusUpdateComments>(parameters => parameters.Add(component => component.StatusUpdateId, UPDATE).Add(component => component.ProjectId, DefaultServerAnswers.LAUNCH));
+    [Fact]
+    public void The_preview_renders_on_the_Status_update_comments_service()
+    {
+        UseLanguage("en");
+        IRenderedComponent<StatusUpdateComments> comments = Show();
+        comments.Find($"#status-update-comment-body-{UPDATE}").Input("**Hi**");
+
+        comments.Find($"#status-update-comment-body-{UPDATE}-preview").Click();
+
+        comments.WaitForAssertion(() => Assert.Contains("Preview", comments.Find($"#status-update-comment-body-{UPDATE}-rendered").InnerHtml));
+        Assert.Equal(["**Hi**"], Server.Sent<IStatusUpdateCommentService, string>(service => service.PreviewCommentAsync(default!, default)));
+    }
+
+    [Fact]
+    public async Task The_Overview_reads_the_comments_of_the_updates_it_shows_in_one_call_and_again_on_a_project_change()
+    {
+        UseLanguage("en");
+        AnswerUpdates();
+        IRenderedComponent<ProjectPage> page = ShowOverview();
+        page.WaitForAssertion(() => Assert.Contains("Looks", page.Find($"#status-update-comments-{UPDATE}").TextContent));
+
+        page.Find($"#status-update-open-{EARLIER}").Click();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll($"#status-update-comments-{EARLIER}")));
+        Server.Answer<IStatusUpdateCommentService, IReadOnlyDictionary<long, IReadOnlyList<CommentView>>>(service => service.GetCommentsAsync(default!, default),
+            new Dictionary<long, IReadOnlyList<CommentView>> { [UPDATE] = [new CommentView(4, HUDA, "<p>Added elsewhere</p>", DefaultServerAnswers.POSTED, false, false)], [EARLIER] = [] });
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), () => DefaultServerAnswers.LAUNCH_OVERVIEW with { });
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        page.WaitForAssertion(() => Assert.Contains("Added elsewhere", page.Find($"#status-update-comments-{UPDATE}").TextContent));
+        IReadOnlyList<long[]> reads = Server.Sent<IStatusUpdateCommentService, long[]>(service => service.GetCommentsAsync(default!, default));
+        Assert.Equal([UPDATE], reads[0]);
+        Assert.All(reads.Skip(1), read => Assert.Equal([UPDATE, EARLIER], read));
+    }
+
+    private void AnswerUpdates()
+    {
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default),
+            new StatusUpdateList(true, Update(UPDATE, "Week two"), [Update(EARLIER, "Week one").Summary]));
+        Server.Answer<IStatusUpdateService, StatusUpdateView>(service => service.GetStatusUpdateAsync(0, default), Update(EARLIER, "Week one"));
+        Server.Answer<IStatusUpdateCommentService, IReadOnlyDictionary<long, IReadOnlyList<CommentView>>>(service => service.GetCommentsAsync(default!, default),
+            new Dictionary<long, IReadOnlyList<CommentView>> { [UPDATE] = COMMENTS, [EARLIER] = [] });
+    }
+
+    private static StatusUpdateView Update(long id, string title) =>
+        new(new StatusUpdateSummary(id, StatusUpdateValue.OnTrack, title, MONA, DefaultServerAnswers.POSTED.AddDays(-1), false), DefaultServerAnswers.LAUNCH, true,
+            "Rig", "<p>Rig</p>", "Next", "<p>Next</p>", null);
+
+    private IRenderedComponent<ProjectPage> ShowOverview()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH));
+        return Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+    }
+
+    private IRenderedComponent<StatusUpdateComments> Show(IReadOnlyList<CommentView>? shown = null, Action? onChanged = null) =>
+        Render<StatusUpdateComments>(parameters => parameters.Add(component => component.StatusUpdateId, UPDATE).Add(component => component.ProjectId, DefaultServerAnswers.LAUNCH)
+            .Add(component => component.Comments, shown ?? COMMENTS).Add(component => component.OnChanged, onChanged ?? (() => { })));
 }

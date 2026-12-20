@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
@@ -659,7 +660,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_agent_comments_on_a_Status_update_in_words_only()
+    public async Task An_agent_comments_on_a_Status_update_in_words_only_naming_exactly_one_place()
     {
         long update = await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.OnTrack, Title = "Week one" }, Ct);
         await using McpClient agent = await OpenAsync(_huda);
@@ -668,10 +669,15 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult withLink = await agent.CallToolAsync("add_comment", Args(new { comment = new { statusUpdateId = update, body = "See", links = new[] { new { url = "https://example.com" } } } }), cancellationToken: Ct);
         CallToolResult both = await agent.CallToolAsync("add_comment", Args(new { comment = new { statusUpdateId = update, taskId = _task, body = "Both" } }), cancellationToken: Ct);
         CallToolResult neither = await agent.CallToolAsync("add_comment", Args(new { comment = new { body = "Nowhere" } }), cancellationToken: Ct);
+        CallToolResult withFile = await agent.CallToolAsync("add_comment",
+            Args(new { comment = new { statusUpdateId = update, body = "See", files = new[] { new { name = "a.txt", content = Convert.ToBase64String("a"u8.ToArray()) } } } }), cancellationToken: Ct);
+        JsonElement place = (await agent.ListToolsAsync(cancellationToken: Ct)).Single(tool => tool.Name == "add_comment").JsonSchema.GetProperty("properties").GetProperty("comment");
 
-        CommentView added = Assert.Single(await _workspace.Server.Api<IStatusUpdateCommentService>(_mona.Browser).GetCommentsAsync(update, Ct));
+        CommentView added = Assert.Single((await _workspace.Server.Api<IStatusUpdateCommentService>(_mona.Browser).GetCommentsAsync([update], Ct))[update]);
         Assert.Equal((commentId, "Huda Nasser[bot]"), (added.Id, added.Author.Name));
-        Assert.Equal(["Refused: InvalidCommentPlace.", "Refused: InvalidCommentPlace.", "Refused: InvalidCommentPlace."], new[] { withLink, both, neither }.Select(TextOf));
+        Assert.Equal(Enumerable.Repeat("Refused: InvalidCommentPlace.", 4), new[] { withLink, withFile, both, neither }.Select(TextOf));
+        Assert.False(place.TryGetProperty("required", out JsonElement required) && required.EnumerateArray().Any(name => name.GetString() is "taskId" or "statusUpdateId"));
+        Assert.All(new[] { "taskId", "statusUpdateId" }, name => Assert.Contains("Exactly one of taskId and statusUpdateId is required.", place.GetProperty("properties").GetProperty(name).GetProperty("description").GetString()));
         Assert.Contains(await _workspace.Server.Api<IInboxService>(_mona.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.CommentedOnStatusUpdate);
     }
 

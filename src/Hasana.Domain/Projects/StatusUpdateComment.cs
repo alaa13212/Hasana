@@ -8,7 +8,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A comment on a Status update, written as Rich text with Mentions, which its author can delete and restore and a workspace admin can restore.</summary>
 [Index(nameof(StatusUpdateId), nameof(CreatedAt))]
-public sealed class StatusUpdateComment : DeletableBase, IWorkRecord
+public sealed class StatusUpdateComment : DeletableBase, IWrittenComment, IWorkRecord
 {
     public long Id { get; set; }
 

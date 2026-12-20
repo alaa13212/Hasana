@@ -1,5 +1,4 @@
 using Hasana.Application.Comments;
-using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -27,20 +26,21 @@ internal sealed class StatusUpdateCommentService(
     IChangeActor actor,
     TimeProvider clock) : IStatusUpdateCommentService
 {
-    public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long statusUpdateId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<long, IReadOnlyList<CommentView>>> GetCommentsAsync(long[] statusUpdateIds, CancellationToken cancellationToken)
     {
-        await RequireReadableAsync(statusUpdateId, Refusal.UnknownStatusUpdate, cancellationToken);
+        long[] ids = statusUpdateIds.Distinct().ToArray();
+        IQueryable<StatusUpdate> readable = await ReadableAsync(cancellationToken);
+        if (await readable.CountAsync(update => ids.Contains(update.Id), cancellationToken) != ids.Length)
+            throw new RefusedException(Refusal.UnknownStatusUpdate);
+
         long me = actor.RequirePersonId();
         List<StatusUpdateComment> comments = await db.StatusUpdateComments.AsNoTracking().Include(comment => comment.Author)
-            .Where(comment => comment.StatusUpdateId == statusUpdateId && (comment.DeletedAt == null || comment.AuthorId == me))
+            .Where(comment => ids.Contains(comment.StatusUpdateId) && (comment.DeletedAt == null || comment.AuthorId == me))
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
-        List<CommentView> views = new();
+        Dictionary<long, IReadOnlyList<CommentView>> views = ids.ToDictionary(id => id, _ => (IReadOnlyList<CommentView>)new List<CommentView>());
         foreach (StatusUpdateComment comment in comments)
-        {
-            string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(new CommentView(comment.Id, PersonSummary.Of(comment.Author, comment.IsByAgent), html, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == me));
-        }
+            ((List<CommentView>)views[comment.StatusUpdateId]).Add(CommentView.From(comment, new CommentReading(await richText.RenderAsync(comment.Body, cancellationToken), me)));
 
         return views;
     }
@@ -48,12 +48,13 @@ internal sealed class StatusUpdateCommentService(
     public async Task<long> AddCommentAsync(NewStatusUpdateCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdownText);
-        long projectId = await RequireReadableAsync(form.StatusUpdateId, Refusal.UnknownStatusUpdate, cancellationToken);
+        StoredText body = Store(form.Body);
+        long projectId = await db.StatusUpdates.Where(update => update.Id == form.StatusUpdateId).Select(update => (long?)update.ProjectId).SingleOrDefaultAsync(cancellationToken)
+                         ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
         StatusUpdateComment added = null!;
-        await changes.ChangeProjectAsReaderAsync(projectId, async _ =>
+        await changes.ChangeOnProjectAsync(projectId, async () =>
         {
-            StatusUpdate update = await db.StatusUpdates.SingleOrDefaultAsync(item => item.Id == form.StatusUpdateId, cancellationToken)
+            StatusUpdate update = await (await ReadableAsync(cancellationToken)).SingleOrDefaultAsync(item => item.Id == form.StatusUpdateId, cancellationToken)
                                   ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
             added = new StatusUpdateComment { StatusUpdate = update, AuthorId = actor.RequirePersonId(), IsByAgent = actor.IsAgent, CreatedAt = clock.GetUtcNow() };
             added.Write(body);
@@ -61,6 +62,12 @@ internal sealed class StatusUpdateCommentService(
             await notices.ProduceStatusUpdateCommentAsync(added, cancellationToken);
         }, cancellationToken);
         return added.Id;
+    }
+
+    public async Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(new NewStatusUpdateCommentForm { Body = markdown });
+        return await richText.RenderAsync(Store(markdown).Value, cancellationToken);
     }
 
     public Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken) =>
@@ -77,15 +84,15 @@ internal sealed class StatusUpdateCommentService(
                 comment.Restore();
         }, cancellationToken);
 
-    /// <summary>The id of the project of the Status update with <paramref name="statusUpdateId" />; refuses with <paramref name="unknown" /> unless the caller may read it.</summary>
-    private async Task<long> RequireReadableAsync(long statusUpdateId, Refusal unknown, CancellationToken cancellationToken)
+    /// <summary>The Status updates of the projects the caller may read.</summary>
+    private async Task<IQueryable<StatusUpdate>> ReadableAsync(CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        return await db.StatusUpdates.Where(update => update.Id == statusUpdateId && readable.Contains(update.ProjectId)).Select(update => (long?)update.ProjectId)
-                   .SingleOrDefaultAsync(cancellationToken)
-               ?? throw new RefusedException(unknown);
+        IQueryable<long> projects = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        return db.StatusUpdates.Where(update => projects.Contains(update.ProjectId));
     }
+
+    private StoredText Store(string typed) => TextLimit.OF_POSTED_COMMENT.Store(typed, markdownText);
 
     /// <summary>
     ///     Changes a comment the caller wrote; refuses with <see cref="Refusal.UnknownComment" /> for a comment they may not see and
@@ -93,12 +100,13 @@ internal sealed class StatusUpdateCommentService(
     /// </summary>
     private async Task ChangeOwnAsync(long commentId, Action<StatusUpdateComment> change, CancellationToken cancellationToken)
     {
-        long statusUpdateId = await db.StatusUpdateComments.Where(comment => comment.Id == commentId).Select(comment => (long?)comment.StatusUpdateId).SingleOrDefaultAsync(cancellationToken)
-                              ?? throw new RefusedException(Refusal.UnknownComment);
-        long projectId = await RequireReadableAsync(statusUpdateId, Refusal.UnknownComment, cancellationToken);
-        await changes.ChangeProjectAsReaderAsync(projectId, async _ =>
+        long projectId = await db.StatusUpdateComments.Where(comment => comment.Id == commentId).Select(comment => (long?)comment.StatusUpdate.ProjectId).SingleOrDefaultAsync(cancellationToken)
+                         ?? throw new RefusedException(Refusal.UnknownComment);
+        await changes.ChangeOnProjectAsync(projectId, async () =>
         {
-            StatusUpdateComment comment = await db.StatusUpdateComments.Include(item => item.StatusUpdate).SingleOrDefaultAsync(item => item.Id == commentId, cancellationToken)
+            IQueryable<StatusUpdate> readable = await ReadableAsync(cancellationToken);
+            StatusUpdateComment comment = await db.StatusUpdateComments.Include(item => item.StatusUpdate)
+                                              .SingleOrDefaultAsync(item => item.Id == commentId && readable.Select(update => update.Id).Contains(item.StatusUpdateId), cancellationToken)
                                           ?? throw new RefusedException(Refusal.UnknownComment);
             if (comment.AuthorId != actor.RequirePersonId())
                 throw new RefusedException(comment.IsDeleted ? Refusal.UnknownComment : Refusal.CommentChangeNotAllowed);

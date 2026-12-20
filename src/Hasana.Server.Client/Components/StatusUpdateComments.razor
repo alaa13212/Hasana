@@ -1,28 +1,19 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Comments
-@using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Server.Client.Extensions
-@inject IStatusUpdateCommentService Comments
-@inject ICommentService TaskComments
+@inject IStatusUpdateCommentService CommentService
 @inject IStringLocalizer<Strings> Localizer
 
 <section id="status-update-comments-@StatusUpdateId" class="flex flex-col gap-2" aria-labelledby="status-update-comments-heading-@StatusUpdateId">
     <h4 id="status-update-comments-heading-@StatusUpdateId" class="text-sm font-semibold">@Localizer["StatusUpdateCommentsHeading"]</h4>
     <RefusalAlert Refusal="Refusal"/>
-    @if (_comments is null)
-    {
-        <p>@Localizer["Loading"]</p>
-    }
-    else
-    {
-        <ItemList TItem="CommentView" Id="@($"status-update-comment-list-{StatusUpdateId}")" Items="_comments" IsPlain="true" EmptyText="@Localizer["NoComments"]"
-                  ItemClass="@(_ => "feed-comment")" ItemKey="@(comment => comment.Id)">
-            <ItemTemplate Context="comment">
-                <CommentEntry Comment="comment" IdPrefix="status-update-comment" OnDelete="DeleteAsync" OnRestore="RestoreAsync"/>
-            </ItemTemplate>
-        </ItemList>
-    }
+    <ItemList TItem="CommentView" Id="@($"status-update-comment-list-{StatusUpdateId}")" Items="Comments" IsPlain="true" EmptyText="@Localizer["NoComments"]"
+              ItemClass="@(_ => "feed-comment")" ItemKey="@(comment => comment.Id)">
+        <ItemTemplate Context="comment">
+            <CommentEntry Comment="comment" IdPrefix="status-update-comment" OnDelete="DeleteAsync" OnRestore="RestoreAsync"/>
+        </ItemTemplate>
+    </ItemList>
     <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
         <FormSection>
             <RichTextField Id="@($"status-update-comment-body-{StatusUpdateId}")" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
@@ -34,8 +25,6 @@
 
 @code {
     private readonly NewStatusUpdateCommentForm _form = new();
-    private IReadOnlyList<CommentView>? _comments;
-    private long _loaded;
 
     /// <summary>The id of the Status update whose comments show.</summary>
     [Parameter, EditorRequired]
@@ -45,34 +34,29 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Project, ProjectId)];
+    /// <summary>The update's comments, oldest first, as the list of updates read them; a change runs <see cref="ActingComponentBase.OnChanged" /> to read them again.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CommentView> Comments { get; set; } = [];
 
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
         _form.StatusUpdateId = StatusUpdateId;
-        if (_loaded == StatusUpdateId)
-            return;
-
-        _loaded = StatusUpdateId;
-        await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _comments = await Comments.GetCommentsAsync(StatusUpdateId, cancellationToken);
+    private Task AddAsync(NewStatusUpdateCommentForm form) => CommentService.AddCommentAsync(form, CancellationToken.None);
 
-    private Task AddAsync(NewStatusUpdateCommentForm form) => Comments.AddCommentAsync(form, CancellationToken.None);
-
-    private Task<string> PreviewAsync(string markdown) => TaskComments.PreviewCommentAsync(markdown, CancellationToken.None);
+    private Task<string> PreviewAsync(string markdown) => CommentService.PreviewCommentAsync(markdown, CancellationToken.None);
 
     private Task AddedAsync()
     {
         _form.Body = string.Empty;
-        return ReloadAsync();
+        return OnChanged.InvokeAsync();
     }
 
-    private Task DeleteAsync(long commentId) => ActAsync(() => Comments.DeleteCommentAsync(commentId, CancellationToken.None));
+    private Task DeleteAsync(long commentId) => ActAsync(() => CommentService.DeleteCommentAsync(commentId, CancellationToken.None), shouldReload: false);
 
-    private Task RestoreAsync(long commentId) => ActAsync(() => Comments.RestoreCommentAsync(commentId, CancellationToken.None));
+    private Task RestoreAsync(long commentId) => ActAsync(() => CommentService.RestoreCommentAsync(commentId, CancellationToken.None), shouldReload: false);
 
     private void Mention(string link) => _form.Body = _form.Body.AppendWord(link);
 }

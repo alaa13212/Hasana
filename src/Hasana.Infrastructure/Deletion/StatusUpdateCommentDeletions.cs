@@ -1,6 +1,6 @@
 using Hasana.Application.Deletion;
+using System.Linq.Expressions;
 using Hasana.Application.LiveUpdates;
-using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -10,9 +10,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted comments on Status updates.</summary>
-internal sealed class StatusUpdateCommentDeletions(HasanaDbContext db, IWorkChanges changes, IDeletedContainers containers, IRichText richText) : IDeletedKindHandler
+internal sealed class StatusUpdateCommentDeletions(HasanaDbContext db, IWorkChanges changes, IDeletedContainers containers, IRichText richText) : CommentDeletionsBase<StatusUpdateComment>, IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.StatusUpdateComment;
+
+    protected override IQueryable<StatusUpdateComment> Rows => db.StatusUpdateComments;
+
+    protected override Expression<Func<StatusUpdateComment, long>> PlaceOf => comment => comment.StatusUpdate.ProjectId;
 
     public async Task<IReadOnlyList<DeletedItem>> ReadAsync(CancellationToken cancellationToken)
     {
@@ -25,41 +29,14 @@ internal sealed class StatusUpdateCommentDeletions(HasanaDbContext db, IWorkChan
         return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedRow(row.Id, excerpts[index], row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfProject(row.ProjectId) })).ToList();
     }
 
-    public async Task RestoreAsync(long id, CancellationToken cancellationToken)
-    {
-        long projectId = await ProjectIdOfAsync(id, cancellationToken) ?? throw new RefusedException(Refusal.UnknownDeletedItem);
-        await changes.ChangeProjectsAsync([projectId], async () =>
-        {
-            StatusUpdateComment comment = await db.StatusUpdateComments.Include(item => item.StatusUpdate).SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
-                                          ?? throw new RefusedException(Refusal.UnknownDeletedItem);
-            if (!await db.Projects.AnyAsync(project => project.Id == projectId, cancellationToken))
-                throw new RefusedException(Refusal.DeletedWithin);
+    protected override Task HoldAsync(long placeId, Func<Task> decide, CancellationToken cancellationToken) => changes.ChangeOnProjectAsync(placeId, decide, cancellationToken);
 
-            comment.Restore();
-        }, cancellationToken);
-    }
+    protected override Task<bool> PlaceStandsAsync(long placeId, CancellationToken cancellationToken) => db.Projects.AnyAsync(project => project.Id == placeId, cancellationToken);
 
-    public async Task<bool> PurgeAsync(PurgeTarget target, CancellationToken cancellationToken)
-    {
-        long id = target.Id;
-        if (await ProjectIdOfAsync(id, cancellationToken) is not { } projectId)
-            return false;
+    protected override LiveItem LiveItemOf(long placeId) => new(LiveItemKind.Project, placeId);
 
-        bool isPurged = false;
-        await changes.ChangeProjectsAsync([projectId], async () =>
-        {
-            IQueryable<StatusUpdateComment> rows = db.StatusUpdateComments.Where(comment => comment.Id == id && comment.DeletedAt != null && (target.OlderThan == null || comment.DeletedAt <= target.OlderThan));
-            isPurged = await rows.AnyAsync(cancellationToken);
-            if (isPurged)
-                await changes.DeleteInBulkAsync(rows, [new LiveItem(LiveItemKind.Project, projectId)], cancellationToken);
-        }, cancellationToken);
-        return isPurged;
-    }
+    protected override Task<StatusUpdateComment?> FindDeletedAsync(long id, CancellationToken cancellationToken) =>
+        Rows.Include(comment => comment.StatusUpdate).SingleOrDefaultAsync(comment => comment.Id == id && comment.DeletedAt != null, cancellationToken);
 
-    public async Task<IReadOnlyList<long>> ExpiredAsync(DateTimeOffset cutOff, CancellationToken cancellationToken) =>
-        await db.StatusUpdateComments.Where(comment => comment.DeletedAt <= cutOff).Select(comment => comment.Id).ToListAsync(cancellationToken);
-
-    /// <summary>The id of the project whose Status update the deleted comment with <paramref name="id" /> is on; null for none.</summary>
-    private Task<long?> ProjectIdOfAsync(long id, CancellationToken cancellationToken) =>
-        db.StatusUpdateComments.Where(comment => comment.Id == id && comment.DeletedAt != null).Select(comment => (long?)comment.StatusUpdate.ProjectId).SingleOrDefaultAsync(cancellationToken);
+    protected override Task DeleteAsync(PurgedComment<StatusUpdateComment> purged, CancellationToken cancellationToken) => changes.DeleteInBulkAsync(purged.Rows, [purged.Watcher], cancellationToken);
 }
