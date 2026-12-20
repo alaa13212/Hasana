@@ -5889,4 +5889,28 @@
   <data name="PortfolioOwnedBy" xml:space="preserve">
     <value>يملكها {0}</value>
   </data>
+  <data name="BackToPortfolio" xml:space="preserve">
+    <value>العودة إلى {0}</value>
+  </data>
+  <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
+    <value>كل المشاريع في هذه المحفظة مكتملة.</value>
+  </data>
+  <data name="HiddenPortfolioItemsZero" xml:space="preserve">
+    <value>لا تدرج هذه المحفظة شيئًا يمكنك رؤيته.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOne" xml:space="preserve">
+    <value>تدرج هذه المحفظة عنصرًا واحدًا لا يمكنك رؤيته.</value>
+  </data>
+  <data name="HiddenPortfolioItemsTwo" xml:space="preserve">
+    <value>تدرج هذه المحفظة عنصرين لا يمكنك رؤيتهما.</value>
+  </data>
+  <data name="HiddenPortfolioItemsFew" xml:space="preserve">
+    <value>تدرج هذه المحفظة {0} عناصر لا يمكنك رؤيتها.</value>
+  </data>
+  <data name="HiddenPortfolioItemsMany" xml:space="preserve">
+    <value>تدرج هذه المحفظة {0} عنصرًا لا يمكنك رؤيتها.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOther" xml:space="preserve">
+    <value>تدرج هذه المحفظة {0} عنصر لا يمكنك رؤيتها.</value>
+  </data>
 </root>

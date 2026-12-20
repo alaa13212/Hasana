@@ -7,10 +7,10 @@ namespace Hasana.Infrastructure.Portfolios;
 internal interface IPortfolioTree
 {
     /// <summary>
-    ///     Whether listing the portfolio with <paramref name="nestedPortfolioId" /> in the one with <paramref name="portfolioId" /> would make a portfolio list
-    ///     itself, directly or at any depth; keeps the changes that nest portfolios apart until the open transaction ends.
+    ///     Whether listing the portfolio with <paramref name="nestedPortfolioId" /> in the one with <paramref name="portfolioId" /> would make a cycle: a portfolio
+    ///     listing itself, directly or at any depth.
     /// </summary>
-    Task<bool> WouldCircleAsync(long portfolioId, long nestedPortfolioId, CancellationToken cancellationToken);
+    Task<bool> WouldCycleAsync(long portfolioId, long nestedPortfolioId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The projects the caller may read that the portfolio with <paramref name="portfolioId" /> lists, or that a portfolio the caller may read nested below it
@@ -18,6 +18,9 @@ internal interface IPortfolioTree
     /// </summary>
     Task<IQueryable<Project>> ReadReadableProjectsUnderAsync(long portfolioId, CancellationToken cancellationToken);
 
-    /// <summary>The rollup of the projects <see cref="ReadReadableProjectsUnderAsync" /> gives for the portfolio with <paramref name="portfolioId" />.</summary>
-    Task<PortfolioRollup> RollUpAsync(long portfolioId, CancellationToken cancellationToken);
+    /// <summary>
+    ///     The rows of the portfolios the caller may read that the portfolio with <paramref name="portfolioId" /> lists, in the order it lists them, each with the
+    ///     rollup of the projects <see cref="ReadReadableProjectsUnderAsync" /> gives for it.
+    /// </summary>
+    Task<IReadOnlyList<NestedPortfolioRow>> ReadNestedRowsAsync(long portfolioId, CancellationToken cancellationToken);
 }

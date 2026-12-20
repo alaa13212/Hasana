@@ -350,6 +350,17 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_portfolio_summary_names_its_owner_to_a_reader_and_is_refused_to_anyone_else()
+    {
+        long board = await CreatePrivateAsync("Board only");
+
+        PortfolioSummary summary = await Portfolios(_mona).GetPortfolioSummaryAsync(board, Ct);
+
+        Assert.Equal(("Board only", ItemVisibility.Private, _art), (summary.Name, summary.Visibility, summary.TeamId));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPortfolio, () => Portfolios(_huda).GetPortfolioSummaryAsync(board, Ct));
+    }
+
+    [Fact]
     public async Task Two_editors_nesting_two_portfolios_in_each_other_at_once_leave_one_nesting()
     {
         long programme = await CreateAsync("Programme");

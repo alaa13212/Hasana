@@ -1,12 +1,11 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
-@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Detail.Portfolios.Count == 0 && Shown.Count == 0)
 {
-    <p id="@($"{IdPrefix}-empty")" class="text-muted">@Localizer["NoPortfolioItems"]</p>
+    <p id="@($"{IdPrefix}-empty")" class="text-muted">@EmptyText</p>
 }
 else
 {
@@ -16,32 +15,25 @@ else
             <ItemList TItem="NestedPortfolioRow" Id="@($"{IdPrefix}-portfolios")" Label="@Localizer["NestedPortfolios"]" Items="Detail.Portfolios" EmptyText=""
                       ItemClass="@(_ => "row-linked")" ItemId="@(row => $"{IdPrefix}-portfolio-{row.PortfolioId}")" ItemKey="@(row => row.PortfolioId)">
                 <ItemTemplate Context="row">
-                    <button id="@($"{IdPrefix}-open-{row.PortfolioId}")" type="button" class="expand-button portfolio-open" aria-expanded="@(_opened.Contains(row.PortfolioId) ? "true" : "false")"
-                            aria-label="@Localizer["ShowNestedPortfolio", row.Name]" @onclick="() => Toggle(row.PortfolioId)">
-                        <Icon Name="IconName.ChevronRight" Class="size-4"/>
-                    </button>
-                    <NameTile ItemId="row.PortfolioId" Name="@row.Name" IsSmall="true"/>
-                    <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                        <div class="flex flex-wrap items-center gap-x-2">
-                            <a class="row-link font-medium" href="@PortfolioLink.PathOf(row.PortfolioId)"><UserText Text="@row.Name"/></a>
-                            <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", row.TeamName)</span>
-                            <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
-                        </div>
-                        <PortfolioRollupLine Rollup="row.Rollup"/>
-                    </div>
-                    @if (CanEdit)
-                    {
-                        <ActionButton Id="@($"remove-portfolio-portfolio-{row.PortfolioId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]"
-                                      AriaLabel="@Localizer["RemoveFromPortfolio", row.Name]" OnClick="() => OnRemovePortfolio.InvokeAsync(row.PortfolioId)">
-                            <Icon Name="IconName.Close" Class="size-4"/>
-                        </ActionButton>
-                    }
-                    @if (_opened.Contains(row.PortfolioId))
-                    {
-                        <div class="list-col-wrap nested-portfolio">
-                            <NestedPortfolioRows PortfolioId="row.PortfolioId" IsCompletedShown="IsCompletedShown"/>
-                        </div>
-                    }
+                    <PortfolioItemRow ItemId="row.PortfolioId" Name="@row.Name" Href="@PortfolioLink.NestedPathOf(row.PortfolioId, Detail.Id)" TeamName="@row.TeamName"
+                                      Visibility="row.Visibility" RemoveId="@($"remove-portfolio-portfolio-{row.PortfolioId}")" CanEdit="CanEdit"
+                                      OnRemove="() => OnRemovePortfolio.InvokeAsync(row.PortfolioId)">
+                        <Lead>
+                            <ExpandButton Id="@($"{IdPrefix}-open-{row.PortfolioId}")" Class="portfolio-open" IsExpanded="_opened.Contains(row.PortfolioId)"
+                                          AriaLabel="@Localizer["ShowNestedPortfolio", row.Name]" OnClick="() => Toggle(row.PortfolioId)"/>
+                        </Lead>
+                        <Line>
+                            <PortfolioRollupLine Rollup="row.Rollup"/>
+                        </Line>
+                        <Below>
+                            @if (_opened.Contains(row.PortfolioId))
+                            {
+                                <div class="list-col-wrap nested-portfolio">
+                                    <NestedPortfolioRows PortfolioId="row.PortfolioId" IsCompletedShown="IsCompletedShown"/>
+                                </div>
+                            }
+                        </Below>
+                    </PortfolioItemRow>
                 </ItemTemplate>
             </ItemList>
         }
@@ -50,22 +42,13 @@ else
             <ItemList TItem="PortfolioProjectRow" Id="@($"{IdPrefix}-projects")" Items="Shown" EmptyText="" ItemClass="@(_ => "row-linked")"
                       ItemId="@(row => $"{IdPrefix}-project-{row.ProjectId}")">
                 <ItemTemplate Context="row">
-                    <NameTile ItemId="row.ProjectId" Name="@row.Name" IsSmall="true"/>
-                    <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                        <div class="flex flex-wrap items-center gap-x-2">
-                            <a class="row-link font-medium" href="@ProjectLink.OverviewPathOf(row.ProjectId)"><UserText Text="@row.Name"/></a>
-                            <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", row.TeamName)</span>
-                            <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
-                        </div>
-                        <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
-                    </div>
-                    @if (CanEdit)
-                    {
-                        <ActionButton Id="@($"remove-portfolio-project-{row.ProjectId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]"
-                                      AriaLabel="@Localizer["RemoveFromPortfolio", row.Name]" OnClick="() => OnRemoveProject.InvokeAsync(row.ProjectId)">
-                            <Icon Name="IconName.Close" Class="size-4"/>
-                        </ActionButton>
-                    }
+                    <PortfolioItemRow ItemId="row.ProjectId" Name="@row.Name" Href="@ProjectLink.OverviewPathOf(row.ProjectId)" TeamName="@row.TeamName"
+                                      Visibility="row.Visibility" RemoveId="@($"remove-portfolio-project-{row.ProjectId}")" CanEdit="CanEdit"
+                                      OnRemove="() => OnRemoveProject.InvokeAsync(row.ProjectId)">
+                        <Line>
+                            <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
+                        </Line>
+                    </PortfolioItemRow>
                 </ItemTemplate>
             </ItemList>
         }
@@ -100,10 +83,13 @@ else
     public EventCallback<long> OnRemovePortfolio { get; set; }
 
     /// <summary>The project rows shown: every readable project, less completed Delivery projects unless they are shown.</summary>
-    private IReadOnlyList<PortfolioProjectRow> Shown => Detail.Projects.Where(row => IsCompletedShown || !IsCompletedDelivery(row)).ToList();
+    private IReadOnlyList<PortfolioProjectRow> Shown => Detail.Projects.Where(row => IsCompletedShown || !row.IsCompletedDelivery).ToList();
 
-    /// <summary>Whether <paramref name="row" /> is a completed Delivery project, which waits behind Show completed.</summary>
-    public static bool IsCompletedDelivery(PortfolioProjectRow row) => row.Headline is { Kind: ProjectKind.Delivery, IsCompleted: true };
+    /// <summary>What shows when no row does: that every project is completed, that every item is hidden from the reader, or that there is none.</summary>
+    private string EmptyText =>
+        Detail.Projects.Count > 0 ? Localizer["OnlyCompletedPortfolioProjects"]
+        : Detail.HiddenItemCount > 0 ? Localizer["HiddenPortfolioItems".PluralKey(Detail.HiddenItemCount), Detail.HiddenItemCount]
+        : Localizer["NoPortfolioItems"];
 
     private void Toggle(long portfolioId)
     {

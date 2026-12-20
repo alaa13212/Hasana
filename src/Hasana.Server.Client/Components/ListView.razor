@@ -98,10 +98,7 @@
                         }
                         @if (task.SubtaskCount > 0)
                         {
-                            <button id="@($"task-expand-{task.Id}")" type="button" class="expand-button" aria-expanded="@(_expanded.Contains(task.Id) ? "true" : "false")"
-                                    aria-label="@Localizer["SubtasksOf", task.Name]" @onclick="() => Toggle(task)">
-                                <Icon Name="IconName.ChevronRight" Class="size-4"/>
-                            </button>
+                            <ExpandButton Id="@($"task-expand-{task.Id}")" IsExpanded="_expanded.Contains(task.Id)" AriaLabel="@Localizer["SubtasksOf", task.Name]" OnClick="() => Toggle(task)"/>
                         }
                     </span>
                     <CompletionCheck Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))"/>

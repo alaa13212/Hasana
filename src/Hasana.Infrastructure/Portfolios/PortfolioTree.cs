@@ -1,81 +1,121 @@
+using System.Linq.Expressions;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Portfolios;
 
 internal sealed class PortfolioTree(HasanaDbContext db, IVisibility visibility) : IPortfolioTree
 {
-    public async Task<bool> WouldCircleAsync(long portfolioId, long nestedPortfolioId, CancellationToken cancellationToken)
-    {
-        if (portfolioId == nestedPortfolioId)
-            return true;
-
-        await db.HoldPortfolioNestingAsync(cancellationToken);
-        return await db.Database.SqlQuery<bool>($"""
-            WITH RECURSIVE below(id) AS (
-                SELECT nested_portfolio_id FROM portfolio_items WHERE portfolio_id = {nestedPortfolioId} AND nested_portfolio_id IS NOT NULL
-                UNION
-                SELECT item.nested_portfolio_id FROM portfolio_items item JOIN below ON item.portfolio_id = below.id WHERE item.nested_portfolio_id IS NOT NULL)
-            SELECT EXISTS (SELECT 1 FROM below WHERE id = {portfolioId}) AS "Value"
-            """).SingleAsync(cancellationToken);
-    }
+    public async Task<bool> WouldCycleAsync(long portfolioId, long nestedPortfolioId, CancellationToken cancellationToken) =>
+        portfolioId == nestedPortfolioId || await PathsBelow(nestedPortfolioId).AnyAsync(path => path.PortfolioId == portfolioId, cancellationToken);
 
     public async Task<IQueryable<Project>> ReadReadableProjectsUnderAsync(long portfolioId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long[] portfolioIds = (await ReadReadableNestingAsync(portfolioId, scope, cancellationToken)).SelfAndBelow(portfolioId).ToArray();
-        return db.Projects.Where(scope.Projects).Where(project => db.PortfolioItems.Any(item => item.ProjectId == project.Id && portfolioIds.Contains(item.PortfolioId)));
+        IQueryable<long> reached = PathsBelow(portfolioId).Where(IsReadable(scope)).Select(path => path.PortfolioId);
+        IQueryable<PortfolioItem> listings = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId || reached.Contains(item.PortfolioId));
+        return db.Projects.Where(scope.Projects).Where(project => listings.Any(item => item.ProjectId == project.Id));
     }
 
-    public async Task<PortfolioRollup> RollUpAsync(long portfolioId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<NestedPortfolioRow>> ReadNestedRowsAsync(long portfolioId, CancellationToken cancellationToken)
     {
-        IQueryable<Project> under = await ReadReadableProjectsUnderAsync(portfolioId, cancellationToken);
-        List<RolledUpProject> projects = await under.AsNoTracking().Select(project => new RolledUpProject(
-            db.StatusUpdates.Where(update => update.ProjectId == project.Id).OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
-                .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefault(), project.TargetFinish)).ToListAsync(cancellationToken);
-        return PortfolioRollup.Of(projects);
-    }
-
-    /// <summary>The nesting below the portfolio with <paramref name="portfolioId" /> through the portfolios <paramref name="scope" /> may read.</summary>
-    private async Task<ReadableNesting> ReadReadableNestingAsync(long portfolioId, ReadScope scope, CancellationToken cancellationToken)
-    {
-        List<NestingLink> links = await db.Database.SqlQuery<NestingLink>($"""
-            WITH RECURSIVE below(portfolio_id, nested_portfolio_id) AS (
-                SELECT portfolio_id, nested_portfolio_id FROM portfolio_items WHERE portfolio_id = {portfolioId} AND nested_portfolio_id IS NOT NULL
-                UNION
-                SELECT item.portfolio_id, item.nested_portfolio_id FROM portfolio_items item JOIN below ON item.portfolio_id = below.nested_portfolio_id
-                WHERE item.nested_portfolio_id IS NOT NULL)
-            SELECT portfolio_id, nested_portfolio_id FROM below
-            """).ToListAsync(cancellationToken);
-        long[] nestedIds = links.Select(link => link.NestedPortfolioId).Distinct().ToArray();
-        HashSet<long> readable = (await db.Portfolios.Where(scope.Portfolios).Where(portfolio => nestedIds.Contains(portfolio.Id)).Select(portfolio => portfolio.Id)
-            .ToListAsync(cancellationToken)).ToHashSet();
-        return new ReadableNesting(links.Where(link => readable.Contains(link.NestedPortfolioId)).ToLookup(link => link.PortfolioId, link => link.NestedPortfolioId));
-    }
-
-    /// <summary>One portfolio listed in another.</summary>
-    private sealed record NestingLink(long PortfolioId, long NestedPortfolioId);
-
-    /// <summary>The portfolios each portfolio lists that a reader may read.</summary>
-    private sealed class ReadableNesting(ILookup<long, long> children)
-    {
-        /// <summary>The portfolio with <paramref name="portfolioId" /> and the readable portfolios below it at any depth.</summary>
-        public HashSet<long> SelfAndBelow(long portfolioId)
-        {
-            HashSet<long> reached = [portfolioId];
-            Queue<long> waiting = new([portfolioId]);
-            while (waiting.TryDequeue(out long next))
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<PortfolioItem> items = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId);
+        IQueryable<NestingPath> readablePaths = PathsBelow(portfolioId).Where(IsReadable(scope));
+        IQueryable<PortfolioItem> listings = db.PortfolioItems;
+        IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
+        IQueryable<StatusUpdate> updates = db.StatusUpdates;
+        IQueryable<TopRollup> rollups = readablePaths
+            .Join(listings, path => path.PortfolioId, item => item.PortfolioId, (path, item) => new ListedUnder { TopId = path.TopId, ProjectId = item.ProjectId!.Value })
+            .Join(readableProjects, listed => listed.ProjectId, project => project.Id, (listed, project) => new ListedUnder
             {
-                foreach (long child in children[next].Where(reached.Add))
-                    waiting.Enqueue(child);
-            }
+                TopId = listed.TopId,
+                ProjectId = project.Id,
+                Status = updates.Where(update => update.ProjectId == project.Id).OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+                    .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefault(),
+                TargetFinish = project.TargetFinish,
+            })
+            .Distinct()
+            .GroupBy(listed => listed.TopId)
+            .Select(under => new TopRollup
+            {
+                TopId = under.Key,
+                OnTrackCount = under.Count(listed => listed.Status == StatusUpdateValue.OnTrack),
+                AtRiskCount = under.Count(listed => listed.Status == StatusUpdateValue.AtRisk),
+                OffTrackCount = under.Count(listed => listed.Status == StatusUpdateValue.OffTrack),
+                LatestFinish = under.Max(listed => listed.TargetFinish),
+            });
+        return await db.Portfolios.AsNoTracking().Where(scope.Portfolios).Where(nested => items.Any(item => item.NestedPortfolioId == nested.Id))
+            .GroupJoin(rollups, nested => nested.Id, rollup => rollup.TopId, (nested, found) => new { nested, found })
+            .SelectMany(joined => joined.found.DefaultIfEmpty(), (joined, rollup) => new NestedRollup { Portfolio = joined.nested, Rollup = rollup })
+            .OrderBy(row => items.Where(item => item.NestedPortfolioId == row.Portfolio.Id).Select(item => item.Id).First())
+            .Select(row => new NestedPortfolioRow(row.Portfolio.Id, row.Portfolio.Name, row.Portfolio.Visibility, row.Portfolio.Team.Name, row.Rollup == null
+                ? new PortfolioRollup(0, 0, 0, null)
+                : new PortfolioRollup(row.Rollup.OnTrackCount, row.Rollup.AtRiskCount, row.Rollup.OffTrackCount, row.Rollup.LatestFinish)))
+            .ToListAsync(cancellationToken);
+    }
 
-            return reached;
-        }
+    /// <summary>Whether <paramref name="scope" /> may read every portfolio on a path, so the portfolio it ends at is reached through portfolios the reader may read.</summary>
+    private Expression<Func<NestingPath, bool>> IsReadable(ReadScope scope)
+    {
+        IQueryable<Portfolio> readable = db.Portfolios.Where(scope.Portfolios);
+        return path => path.Through.All(id => readable.Any(portfolio => portfolio.Id == id));
+    }
+
+    /// <summary>
+    ///     A path down from each portfolio the one with <paramref name="portfolioId" /> lists to that portfolio and to every portfolio below it at any depth, one
+    ///     row for each way down.
+    /// </summary>
+    private IQueryable<NestingPath> PathsBelow(long portfolioId) =>
+        db.Database.SqlQuery<NestingPath>($"""
+            WITH RECURSIVE below(top_id, portfolio_id, through) AS (
+                SELECT nested_portfolio_id, nested_portfolio_id, ARRAY[nested_portfolio_id] FROM portfolio_items
+                WHERE portfolio_id = {portfolioId} AND nested_portfolio_id IS NOT NULL
+                UNION
+                SELECT below.top_id, item.nested_portfolio_id, below.through || item.nested_portfolio_id FROM portfolio_items item JOIN below ON item.portfolio_id = below.portfolio_id
+                WHERE item.nested_portfolio_id IS NOT NULL AND item.nested_portfolio_id <> ALL(below.through))
+            SELECT top_id, portfolio_id, through FROM below
+            """);
+
+    /// <summary>A project listed in a portfolio reached below a portfolio another lists, with what its rollup counts.</summary>
+    private sealed class ListedUnder
+    {
+        public long TopId { get; init; }
+
+        public long ProjectId { get; init; }
+
+        public StatusUpdateValue? Status { get; init; }
+
+        public DateOnly? TargetFinish { get; init; }
+    }
+
+    /// <summary>A nested portfolio with its rollup, missing when no project the reader may read is under it.</summary>
+    private sealed class NestedRollup
+    {
+        public required Portfolio Portfolio { get; init; }
+
+        public TopRollup? Rollup { get; init; }
+    }
+
+    /// <summary>A way down from <paramref name="TopId" />, a portfolio another lists, to <paramref name="PortfolioId" />, through the portfolios <paramref name="Through" />, both ends included.</summary>
+    private sealed record NestingPath(long TopId, long PortfolioId, long[] Through);
+
+    /// <summary>The counts of a rollup of the portfolio with <c>TopId</c>, which another lists.</summary>
+    private sealed class TopRollup
+    {
+        public long TopId { get; init; }
+
+        public int OnTrackCount { get; init; }
+
+        public int AtRiskCount { get; init; }
+
+        public int OffTrackCount { get; init; }
+
+        public DateOnly? LatestFinish { get; init; }
     }
 }

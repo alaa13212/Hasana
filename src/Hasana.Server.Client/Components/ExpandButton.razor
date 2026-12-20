@@ -1,0 +1,25 @@
+<button id="@Id" type="button" class="expand-button @Class" aria-expanded="@(IsExpanded ? "true" : "false")" aria-label="@AriaLabel" @onclick="OnClick">
+    <Icon Name="IconName.ChevronRight" Class="size-4"/>
+</button>
+
+@code {
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Whether what the button folds is open, which turns its chevron down.</summary>
+    [Parameter]
+    public bool IsExpanded { get; set; }
+
+    /// <summary>The words a screen reader says for the button.</summary>
+    [Parameter, EditorRequired]
+    public string AriaLabel { get; set; } = string.Empty;
+
+    /// <summary>Classes beside <c>expand-button</c>.</summary>
+    [Parameter]
+    public string Class { get; set; } = string.Empty;
+
+    /// <summary>Runs when the person opens or folds what the button folds.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClick { get; set; }
+}

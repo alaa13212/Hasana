@@ -57,24 +57,22 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         IQueryable<PortfolioItem> items = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId);
         IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
         IQueryable<Portfolio> readablePortfolios = db.Portfolios.Where(scope.Portfolios);
-        List<Portfolio> nested = await readablePortfolios.AsNoTracking().Include(nestedPortfolio => nestedPortfolio.Team)
-            .Where(nestedPortfolio => items.Any(item => item.NestedPortfolioId == nestedPortfolio.Id))
-            .OrderBy(nestedPortfolio => items.Where(item => item.NestedPortfolioId == nestedPortfolio.Id).Select(item => item.Id).First()).ToListAsync(cancellationToken);
         IQueryable<Project> listed = readableProjects.Where(project => items.Any(item => item.ProjectId == project.Id))
             .OrderBy(project => items.Where(item => item.ProjectId == project.Id).Select(item => item.Id).First());
         IReadOnlyList<HeadlinedProject> rows = await headlines.ReadAsync(listed, cancellationToken);
         int hiddenCount = await items.CountAsync(item => item.ProjectId != null
             ? !readableProjects.Any(project => project.Id == item.ProjectId)
             : !readablePortfolios.Any(nestedPortfolio => nestedPortfolio.Id == item.NestedPortfolioId), cancellationToken);
-        List<NestedPortfolioRow> nestedRows = new(nested.Count);
-        foreach (Portfolio nestedPortfolio in nested)
-            nestedRows.Add(NestedPortfolioRow.From(nestedPortfolio, await tree.RollUpAsync(nestedPortfolio.Id, cancellationToken)));
+        IReadOnlyList<NestedPortfolioRow> nestedRows = await tree.ReadNestedRowsAsync(portfolioId, cancellationToken);
 
         return PortfolioDetail.From(portfolio, new PortfolioReadout(await access.CanChangeAsync(portfolio.TeamId, cancellationToken),
             await access.CanDeleteAsync(portfolio.TeamId, cancellationToken), members.Select(PersonSummary.From).ToList(),
             nestedRows,
             rows.Select(row => PortfolioProjectRow.From(row.Project, row.Headline)).ToList(), hiddenCount));
     }
+
+    public async Task<PortfolioSummary> GetPortfolioSummaryAsync(long portfolioId, CancellationToken cancellationToken) =>
+        PortfolioSummary.From(await access.RequireReadAsync(portfolioId, cancellationToken));
 
     public Task ChangeItemsAsync(PortfolioItemsForm form, CancellationToken cancellationToken) =>
         ChangeAsync(form.PortfolioId, async portfolio =>
@@ -95,9 +93,13 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
             db.PortfolioItems.RemoveRange(listed.Where(item => item.ProjectId is { } projectId ? projects.Removed.Contains(projectId) : portfolios.Removed.Contains(item.NestedPortfolioId!.Value)));
             db.PortfolioItems.AddRange(projects.Added.Where(projectId => listed.All(item => item.ProjectId != projectId))
                 .Select(projectId => new PortfolioItem { PortfolioId = portfolio.Id, ProjectId = projectId }));
-            foreach (long nestedId in portfolios.Added.Where(nestedId => listed.All(item => item.NestedPortfolioId != nestedId)))
+            List<long> nestedIds = portfolios.Added.Where(nestedId => listed.All(item => item.NestedPortfolioId != nestedId)).ToList();
+            if (nestedIds.Count > 0)
+                await db.HoldPortfolioNestingAsync(cancellationToken);
+
+            foreach (long nestedId in nestedIds)
             {
-                if (await tree.WouldCircleAsync(portfolio.Id, nestedId, cancellationToken))
+                if (await tree.WouldCycleAsync(portfolio.Id, nestedId, cancellationToken))
                     throw new RefusedException(Refusal.PortfolioCycle);
 
                 db.PortfolioItems.Add(new PortfolioItem { PortfolioId = portfolio.Id, NestedPortfolioId = nestedId });

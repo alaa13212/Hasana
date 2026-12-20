@@ -5889,4 +5889,28 @@
   <data name="PortfolioOwnedBy" xml:space="preserve">
     <value>Owned by {0}</value>
   </data>
+  <data name="BackToPortfolio" xml:space="preserve">
+    <value>Back to {0}</value>
+  </data>
+  <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
+    <value>Every project in this portfolio is completed.</value>
+  </data>
+  <data name="HiddenPortfolioItemsZero" xml:space="preserve">
+    <value>This portfolio lists nothing you can see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOne" xml:space="preserve">
+    <value>This portfolio lists 1 item you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsTwo" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsFew" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsMany" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOther" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
 </root>
