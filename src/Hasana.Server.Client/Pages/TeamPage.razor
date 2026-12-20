@@ -233,9 +233,7 @@ else
     }
 
     private string PersonText(long? personId) =>
-        _people.FirstOrDefault(candidate => candidate.Id == personId) is { } person
-            ? Localizer["PersonAndEmail", person.Name, person.Email]
-            : Localizer["ChoosePerson"];
+        Localizer.PersonChoice(new PersonAmong(_people, personId), "ChoosePerson");
 
     private string ParentText(long? teamId) =>
         _list!.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["TopOfTree"];

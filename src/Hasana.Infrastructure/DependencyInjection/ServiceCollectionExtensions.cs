@@ -108,7 +108,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(ChangePublishingInterceptor.Create(provider), DepartureInterceptor.Create(provider)));
+            .AddInterceptors(DepartureInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -165,7 +165,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IBacklogHealthReader, BacklogHealthReader>();
+        services.AddScoped<IProjectDecisionsReader, ProjectDecisionsReader>();
+        services.AddScoped<IProjectDecisionsService, ProjectDecisionsService>();
         services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
+        services.AddScoped<IProjectRoleService, ProjectRoleService>();
+        services.AddScoped<IStatusUpdateService, StatusUpdateService>();
+        services.AddScoped<IProjectReaders, ProjectReaders>();
+        services.AddScoped<IUnreadableRoles, UnreadableRoles>();
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
@@ -234,6 +241,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPurges, Purges>();
         services.AddScoped<IDeletionService, DeletionService>();
         services.AddScoped<IGroupMemberships, GroupMemberships>();
+        services.AddScoped<IDepartedOwners, DepartedOwners>();
         services.AddScoped<ITeamSourceService, TeamSourceService>();
         AddGitHub(services);
         AddAsanaImport(services);

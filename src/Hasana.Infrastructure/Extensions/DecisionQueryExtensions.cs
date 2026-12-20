@@ -1,0 +1,20 @@
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+
+namespace Hasana.Infrastructure.Extensions;
+
+/// <summary>Finds the rounds that decided a Decision request.</summary>
+internal static class DecisionQueryExtensions
+{
+    /// <summary>
+    ///     The deciding rounds on the tasks the <paramref name="scope" /> may read that the project lists, and on their subtasks at any depth.
+    /// </summary>
+    public static IQueryable<DecisionRound> ProjectDecisionRounds(this HasanaDbContext db, ReadScope scope, long projectId)
+    {
+        IQueryable<long> listedIds = db.TaskListings().Where(listing => listing.ProjectId == projectId).Select(listing => listing.TaskId);
+        IQueryable<long> readableIds = db.Tasks.Where(scope.Tasks).Where(task => listedIds.Contains(task.Id)).Select(task => task.Id);
+        return db.DecisionRounds.Where(round =>
+            round.Outcome != null && DecisionRound.DECIDING_OUTCOMES.Contains(round.Outcome.Value) && readableIds.Contains(round.Request.TaskId));
+    }
+}

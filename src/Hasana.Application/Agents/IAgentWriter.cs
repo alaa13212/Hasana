@@ -1,3 +1,5 @@
+using Hasana.Application.Projects;
+
 namespace Hasana.Application.Agents;
 
 /// <summary>What an agent does that takes several steps of the Application services; each step is the person's, on the server only.</summary>
@@ -17,6 +19,15 @@ public interface IAgentWriter
 
     /// <summary>Changes a project's Overview text as <see cref="Projects.IProjectOverviewService.DescribeProjectAsync" /> does.</summary>
     Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>Posts a Status update as <see cref="Projects.IStatusUpdateService.PostAsync" /> does.</summary>
+    Task<long> PostStatusUpdateAsync(NewStatusUpdateForm form, CancellationToken cancellationToken);
+
+    /// <summary>Changes what the edit names of a Status update, as <see cref="Projects.IStatusUpdateService.EditAsync" /> does.</summary>
+    Task EditStatusUpdateAsync(AgentStatusUpdateEdit edit, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a Status update as <see cref="Projects.IStatusUpdateService.DeleteAsync" /> does.</summary>
+    Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken);
 
     /// <summary>Moves a task's dates as <see cref="Tasks.ITaskDateService.ChangeDatesAsync" /> does, telling those concerned at once.</summary>
     Task<Tasks.DateChangeResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken);

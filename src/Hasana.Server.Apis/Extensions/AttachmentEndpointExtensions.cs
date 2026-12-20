@@ -78,15 +78,17 @@ public static class AttachmentEndpointExtensions
         return Results.Stream(((AttachmentStream)file.Source).Content, file.Media.ContentType, enableRangeProcessing: true);
     }
 
-    /// <summary>The place the query names; null when it names no task.</summary>
+    /// <summary>The place the query names; null when it names no task and no project.</summary>
     private static AttachmentPlace? PlaceOf(IQueryCollection query)
     {
-        if (!long.TryParse(query[AttachmentRoutes.TASK_PARAMETER], out long taskId))
+        long? projectId = long.TryParse(query[AttachmentRoutes.PROJECT_PARAMETER], out long project) ? project : null;
+        if (!long.TryParse(query[AttachmentRoutes.TASK_PARAMETER], out long taskId) && projectId is null)
             return null;
 
         return new AttachmentPlace
         {
             TaskId = taskId,
+            ProjectId = projectId,
             IsForComment = bool.TryParse(query[AttachmentRoutes.COMMENT_PARAMETER], out bool isForComment) && isForComment,
             DeliverableId = long.TryParse(query[AttachmentRoutes.DELIVERABLE_PARAMETER], out long deliverableId) ? deliverableId : null,
             DecisionRequestId = long.TryParse(query[AttachmentRoutes.DECISION_PARAMETER], out long decisionId) ? decisionId : null,

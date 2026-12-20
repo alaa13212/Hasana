@@ -31,6 +31,10 @@ public sealed class TeamTree
     /// <summary>Whether <paramref name="teamId" /> is <paramref name="otherId" /> or anywhere below it.</summary>
     public bool IsSameOrBelow(long teamId, long otherId) => teamId == otherId || AncestorsOf(teamId).Contains(otherId);
 
+    /// <summary>What a person holding <paramref name="memberships" />, and no workspace admin, may do to <paramref name="teamId" />.</summary>
+    public TeamRights RightsIn(long teamId, IEnumerable<TeamMembership> memberships) =>
+        RightsIn(teamId, new WorkspaceStanding(false, memberships.ToDictionary(membership => membership.TeamId, membership => membership.Role)));
+
     /// <summary>
     ///     What the person with <paramref name="standing" /> may do to <paramref name="teamId" />: leads and Dispatchers of
     ///     the team or a team above act as its lead and Dispatcher, leads and workspace admins manage its members and

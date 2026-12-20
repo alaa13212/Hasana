@@ -15,11 +15,23 @@ public static class ProjectLink
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Overview tab.</summary>
     public const string OVERVIEW_VIEW = "overview";
 
+    /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>
+    public const string DECISIONS_VIEW = "decisions";
+
     /// <summary>The query name that opens a task's pane on a project's page.</summary>
     public const string TASK_QUERY = "task";
 
     /// <summary>The last segment of the path of a project's settings page.</summary>
     public const string SETTINGS_SEGMENT = "settings";
+
+    /// <summary>The segment of the path of a project's Status updates, which the composer's pages extend.</summary>
+    public const string STATUS_UPDATES_SEGMENT = "status-updates";
+
+    /// <summary>The last segment of the path that composes a new Status update.</summary>
+    public const string NEW_SEGMENT = "new";
+
+    /// <summary>The last segment of the path that edits a Status update.</summary>
+    public const string EDIT_SEGMENT = "edit";
 
     /// <summary>The path of a project's page.</summary>
     public static string PathOf(long projectId) => $"{ROOT}/{projectId}";
@@ -32,6 +44,18 @@ public static class ProjectLink
 
     /// <summary>The path of a project's page showing its Overview tab.</summary>
     public static string OverviewPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={OVERVIEW_VIEW}";
+
+    /// <summary>The path of a project's Overview tab with the pane of the task <paramref name="taskId" /> open.</summary>
+    public static string OverviewTaskPathOf(long projectId, long taskId) => $"{OverviewPathOf(projectId)}&{TASK_QUERY}={taskId}";
+
+    /// <summary>The path of a project's page showing its Decisions tab.</summary>
+    public static string DecisionsPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={DECISIONS_VIEW}";
+
+    /// <summary>The path of the page that composes a new Status update of a project.</summary>
+    public static string NewStatusUpdatePathOf(long projectId) => $"{PathOf(projectId)}/{STATUS_UPDATES_SEGMENT}/{NEW_SEGMENT}";
+
+    /// <summary>The path of the page that edits a Status update of a project.</summary>
+    public static string StatusUpdateEditPathOf(long projectId, long statusUpdateId) => $"{PathOf(projectId)}/{STATUS_UPDATES_SEGMENT}/{statusUpdateId}/{EDIT_SEGMENT}";
 
     /// <summary>The path of a project's page showing its Board view.</summary>
     public static string BoardPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={BOARD_VIEW}";

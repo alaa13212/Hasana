@@ -292,6 +292,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case ProjectActivity entry:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, entry.ProjectId));
                 break;
+            case StatusUpdate update:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, update.ProjectId));
+                break;
             case ProjectRequiredReviewer reviewer:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, reviewer.ProjectId));
                 break;
@@ -336,10 +339,22 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case Attachment { IsDraft: true } upload:
                 reach.Items.Add(new LiveItem(LiveItemKind.Drafts, upload.AddedById));
                 break;
+            case Attachment { ProjectId: { } keyResourceOf }:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, keyResourceOf));
+                break;
+            case Attachment file:
+                reach.Items.Add(new LiveItem(LiveItemKind.Task, file.TaskId!.Value));
+                break;
+            case ProjectRole role:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, role.ProjectId));
+                break;
             case ITaskScoped scoped:
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, scoped.TaskId));
                 if (scoped is TaskFollower or DecisionRequest)
                     reach.DescendantRoots.Add(scoped.TaskId);
+
+                if (scoped is DecisionRequest)
+                    reach.TaskIds.Add(scoped.TaskId);
 
                 break;
             case MyTaskPlace place:

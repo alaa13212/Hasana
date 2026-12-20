@@ -1,0 +1,33 @@
+@using Hasana.Application.Attachments
+@using Hasana.Application.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-key-resources-card" Heading="@Localizer["KeyResources"]" Class="@Class">
+    @if (Overview.KeyResources.Count == 0)
+    {
+        <p class="text-muted">@Localizer["NoKeyResources"]</p>
+    }
+    <AttachmentList Id="key-resources" Items="Overview.KeyResources" OnChanged="OnChanged"/>
+    @if (Overview.CanEdit)
+    {
+        <AttachmentAdder Id="key-resource-attach" Place="@(new AttachmentPlace { ProjectId = ProjectId })" OnChanged="OnChanged"/>
+    }
+</PageSection>
+
+@code {
+    /// <summary>What the Overview shows of the project.</summary>
+    [Parameter, EditorRequired]
+    public ProjectOverview Overview { get; set; } = null!;
+
+    /// <summary>The id of the project whose Key resources are shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Runs after a change.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}
