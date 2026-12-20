@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq.Expressions;
+using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
@@ -22,7 +23,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, ISearchSuggester suggester, ISearchNamer namer) : ISearchService
+internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, ISearchSuggester suggester, ISearchNamer namer, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
 {
     public async Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken)
     {
@@ -106,8 +107,10 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
     private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, CancellationToken cancellationToken)
     {
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(request.Scope, cancellationToken);
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         IQueryable<Project> readable = db.Projects.Include(project => project.Team).Where(request.Scope.Projects);
-        return await FindAsync(new SearchSource<Project, ProjectSummary>(SearchKind.Project, readable, project => ProjectSummary.From(project, pinned.Contains(project.Id))), request, cancellationToken);
+        return await FindAsync(new SearchSource<Project, ProjectSummary>(SearchKind.Project, readable, project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today))), request,
+            cancellationToken);
     }
 
     private static async Task<SearchGroup<TResult>> FindAsync<TRow, TResult>(SearchSource<TRow, TResult> source, SearchRequest request, CancellationToken cancellationToken)

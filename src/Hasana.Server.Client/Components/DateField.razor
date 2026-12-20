@@ -1,0 +1,57 @@
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
+
+@if (Calendar is { } calendar)
+{
+    <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="IsIconShown" Placeholder="@Placeholder"
+                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged"/>
+}
+else
+{
+    <span id="@Id" class="@($"text-sm {Colour}")">@(Value?.ToShortDate() ?? Placeholder)</span>
+}
+
+@code {
+    /// <summary>The element id of the picker or of the read-only date.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the date is, read by screen readers.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The calendar to pick from; null shows the date read-only.</summary>
+    [Parameter]
+    public WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>The date; null for none.</summary>
+    [Parameter]
+    public DateOnly? Value { get; set; }
+
+    /// <summary>Called with the picked date, null when it is cleared.</summary>
+    [Parameter]
+    public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    /// <summary>What shows while there is no date.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    /// <summary>Whether a late date is shown: red.</summary>
+    [Parameter]
+    public bool IsLate { get; set; }
+
+    /// <summary>Whether the date is shown muted though it is set, as a paused Due date is.</summary>
+    [Parameter]
+    public bool IsMuted { get; set; }
+
+    /// <summary>More classes for the picker's trigger; null for none.</summary>
+    [Parameter]
+    public string? TriggerClass { get; set; }
+
+    /// <summary>Whether the picker's trigger shows a calendar icon.</summary>
+    [Parameter]
+    public bool IsIconShown { get; set; }
+
+    /// <summary>Red when late, muted while unset or muted.</summary>
+    private string? Colour => IsLate ? "text-error font-medium" : Value is null || IsMuted ? "text-muted" : null;
+}

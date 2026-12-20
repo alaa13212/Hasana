@@ -212,4 +212,7 @@ public enum NoticeKind
 
     /// <summary>The why of a Recorded decision mentioned a team the recipient leads or dispatches.</summary>
     MentionedYourTeamInRecordedDecision,
+
+    /// <summary>A Delivery project the recipient owns, or whose owning team they lead, passed its Target finish while open.</summary>
+    PastTargetFinish,
 }

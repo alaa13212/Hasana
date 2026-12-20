@@ -252,6 +252,30 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_reads_and_moves_a_Delivery_project_s_dates_and_a_start_after_the_Target_finish_fails_with_its_reason()
+    {
+        DateOnly today = DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime);
+        await using McpClient agent = await OpenAsync(_mona);
+        AgentProject first = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, start = new { date = today.AddDays(-20) }, targetFinish = new { date = today.AddDays(-10) } } });
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, targetFinish = new { date = today.AddDays(30) } } });
+        AgentProject moved = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, targetFinish = new { date = today.AddDays(-2) } } });
+        AgentProject late = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+        CallToolResult refused = await agent.CallToolAsync("update_project", Args(new { update = new { projectId = _project, start = new { date = today } } }), cancellationToken: Ct);
+        long backlog = await _mona.CreateBacklogAsync("Chores", _art);
+
+        Assert.Equal(ProjectDates.None, first.Dates);
+        Assert.Equal(new ProjectDates(today.AddDays(-20), today.AddDays(30), today.AddDays(-10), IsLate: false), moved.Dates);
+        Assert.True(moved.Dates!.IsMoved);
+        Assert.True(late.Dates!.IsLate);
+        Assert.True(refused.IsError);
+        Assert.Equal("Refused: ProjectStartAfterTargetFinish.", TextOf(refused));
+        Assert.Null((await agent.ReadAsync<AgentProject>("get_project", new { projectId = backlog })).Dates);
+    }
+
+    [Fact]
     public async Task Completing_a_task_a_review_closed_fails_with_the_status_rule_and_changes_nothing()
     {
         await _workspace.ApproveAsync(_task, (_mona, _huda));

@@ -23,6 +23,10 @@ internal readonly record struct ProjectActivityChange(ProjectActivityKind Kind, 
 
     public ShiftMode? ToShiftMode { get; init; }
 
+    public DateOnly? FromDate { get; init; }
+
+    public DateOnly? ToDate { get; init; }
+
     /// <summary>Who the change is recorded as, when the request has no actor of its own.</summary>
     public long? FallbackActorId { get; init; }
 }

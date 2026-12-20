@@ -340,7 +340,8 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
             await WaitUntilAsync(async () =>
             {
                 await using HasanaDbContext db = _workspace.OpenDatabase();
-                return !await db.Tasks.IgnoreQueryFilters().AnyAsync(item => item.Id == fine, Ct) && !await db.Projects.IgnoreQueryFilters().AnyAsync(item => item.Id == project, Ct);
+                return !await db.Tasks.IgnoreQueryFilters().AnyAsync(item => item.Id == fine, Ct) && !await db.Projects.IgnoreQueryFilters().AnyAsync(item => item.Id == project, Ct)
+                       && logger.Messages.Any(message => message.Contains(poison.ToString()));
             }, () => clock.Advance(TimeSpan.FromHours(24)));
         }
         finally

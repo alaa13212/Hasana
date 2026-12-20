@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hasana.Application.Agents;
+using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
@@ -9,6 +10,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +19,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health, IWorkingCalendarService calendars, TimeProvider clock) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -53,7 +55,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     public async Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken)
     {
         ProjectSettings settings = await projects.GetProjectSettingsAsync(projectId, cancellationToken);
-        var stored = await db.Projects.AsNoTracking().Where(project => project.Id == projectId).Select(project => new { project.Description, project.Kind, IsCompleted = project.CompletedAt != null, project.IsArchived, project.StatusCadence }).SingleAsync(cancellationToken);
+        Project stored = await db.Projects.AsNoTracking().SingleAsync(project => project.Id == projectId, cancellationToken);
         AgentNamed? owner = await db.Projects.Where(project => project.Id == projectId && project.OwnerId != null)
             .Select(project => new AgentNamed(project.Owner!.Id, project.Owner.Name)).SingleOrDefaultAsync(cancellationToken);
         StatusUpdateList updates = await statusUpdates.GetStatusUpdatesAsync(projectId, cancellationToken);
@@ -63,6 +65,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             IsArchived = stored.IsArchived,
             ShiftMode = settings.ShiftMode,
             BacklogHealth = stored.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
+            Dates = stored.Kind == ProjectKind.Delivery ? ProjectDates.From(stored, (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today) : null,
             StatusCadence = stored.Kind == ProjectKind.Delivery ? stored.StatusCadence : null,
             IsStatusLate = updates.IsStatusLate,
             LatestStatusUpdate = updates.Latest is null ? null : await ShowAsync(updates.Latest, cancellationToken),

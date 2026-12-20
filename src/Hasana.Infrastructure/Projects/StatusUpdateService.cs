@@ -95,7 +95,7 @@ internal sealed class StatusUpdateService(
             if (posted.Value == StatusUpdateValue.Complete)
                 completion.Complete(project);
             else
-                completion.Reopen(project);
+                await completion.ReopenAsync(project, cancellationToken);
 
             await notices.ProduceStatusUpdateMentionsAsync(posted, string.Empty, cancellationToken);
         }, cancellationToken);
@@ -175,7 +175,7 @@ internal sealed class StatusUpdateService(
         StatusUpdate? latest = await db.StatusUpdates.Where(item => item.ProjectId == projectId && item.Id != deletedId)
             .OrderByDescending(item => item.PostedAt).ThenByDescending(item => item.Id).FirstOrDefaultAsync(cancellationToken);
         if (latest?.Value != StatusUpdateValue.Complete)
-            completion.Reopen(project);
+            await completion.ReopenAsync(project, cancellationToken);
     }
 
     private async Task<StatusUpdateView> ViewAsync(StatusUpdate update, bool canEdit, CancellationToken cancellationToken)

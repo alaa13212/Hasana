@@ -195,6 +195,20 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusLate, await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken)),
             cancellationToken);
 
+    public async Task ProducePastTargetFinishAsync(Project project, long? changedById, CancellationToken cancellationToken)
+    {
+        long[] leads = await TeamLeadsForAsync(project.TeamId, cancellationToken);
+        long[] recipients = project.OwnerId is { } ownerId ? leads.Prepend(ownerId).Distinct().ToArray() : leads;
+        if (changedById is not { } actorId)
+        {
+            await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.PastTargetFinish, recipients), cancellationToken);
+            return;
+        }
+
+        Notice notice = new() { Kind = NoticeKind.PastTargetFinish, ActorId = actorId, ProjectId = project.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
+    }
+
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };

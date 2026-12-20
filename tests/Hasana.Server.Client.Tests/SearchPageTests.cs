@@ -284,6 +284,21 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Equal(string.Empty, box.Find("#search-box").GetAttribute("value") ?? string.Empty);
     }
 
+    [Theory]
+    [InlineData("en", "Late")]
+    [InlineData("ar", "متأخر")]
+    public void A_late_project_is_marked_late_among_the_results(string code, string late)
+    {
+        UseLanguage(code);
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default),
+            FOUND with { Projects = new SearchGroup<ProjectSummary>([FOUND.Projects.Items[0] with { IsLate = true }], 1) });
+
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("spring")));
+
+        Assert.Equal(late, page.Find("#search-project-1 .project-late").TextContent);
+        AssertFitsAPhone(page);
+    }
+
     private IRenderedComponent<SearchPage> Show(string path)
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(path);

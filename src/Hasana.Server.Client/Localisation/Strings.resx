@@ -5640,4 +5640,40 @@
   <data name="DependentsInConflict" xml:space="preserve">
     <value>Dependent tasks now in conflict</value>
   </data>
+  <data name="TargetFinish" xml:space="preserve">
+    <value>Target finish</value>
+  </data>
+  <data name="NoTargetFinish" xml:space="preserve">
+    <value>No Target finish</value>
+  </data>
+  <data name="FirstTargetFinish" xml:space="preserve">
+    <value>First Target finish</value>
+  </data>
+  <data name="ProjectActivityStartDateSet" xml:space="preserve">
+    <value>set the start date to {0}</value>
+  </data>
+  <data name="ProjectActivityStartDateMoved" xml:space="preserve">
+    <value>moved the start date from {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityStartDateCleared" xml:space="preserve">
+    <value>cleared the start date, which was {0}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishSet" xml:space="preserve">
+    <value>set the Target finish to {0}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishMoved" xml:space="preserve">
+    <value>moved the Target finish from {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityTargetFinishCleared" xml:space="preserve">
+    <value>cleared the Target finish, which was {0}</value>
+  </data>
+  <data name="RefusalProjectStartAfterTargetFinish" xml:space="preserve">
+    <value>The start date cannot be after the Target finish.</value>
+  </data>
+  <data name="RefusalProjectDatesNeedDeliveryProject" xml:space="preserve">
+    <value>Only Delivery projects have a start date and Target finish.</value>
+  </data>
+  <data name="ProjectLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
 </root>

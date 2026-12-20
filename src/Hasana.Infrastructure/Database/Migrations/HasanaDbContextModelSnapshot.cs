@@ -1842,6 +1842,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100000)")
                     .HasColumnName("description");
 
+                b.Property<DateOnly?>("FirstTargetFinish")
+                    .HasColumnType("date")
+                    .HasColumnName("first_target_finish");
+
                 b.Property<long?>("ImportLoadId")
                     .HasColumnType("bigint")
                     .HasColumnName("import_load_id");
@@ -1866,6 +1870,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("owner_id");
 
+                b.Property<DateOnly?>("PastTargetFinishToldFor")
+                    .HasColumnType("date")
+                    .HasColumnName("past_target_finish_told_for");
+
                 b.Property<string>("SearchText")
                     .IsRequired()
                     .HasColumnType("text")
@@ -1887,6 +1895,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("should_require_merge");
 
+                b.Property<DateOnly?>("StartDate")
+                    .HasColumnType("date")
+                    .HasColumnName("start_date");
+
                 b.Property<int>("StatusCadence")
                     .HasColumnType("integer")
                     .HasColumnName("status_cadence");
@@ -1906,6 +1918,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("StatusRemindedFor")
                     .HasColumnType("date")
                     .HasColumnName("status_reminded_for");
+
+                b.Property<DateOnly?>("TargetFinish")
+                    .HasColumnType("date")
+                    .HasColumnName("target_finish");
 
                 b.Property<long>("TeamId")
                     .HasColumnType("bigint")
@@ -1959,6 +1975,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("from_cadence");
 
+                b.Property<DateOnly?>("FromDate")
+                    .HasColumnType("date")
+                    .HasColumnName("from_date");
+
                 b.Property<string>("FromLabelOrName")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -1997,6 +2017,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("ToCadence")
                     .HasColumnType("integer")
                     .HasColumnName("to_cadence");
+
+                b.Property<DateOnly?>("ToDate")
+                    .HasColumnType("date")
+                    .HasColumnName("to_date");
 
                 b.Property<string>("ToLabelOrName")
                     .HasMaxLength(255)

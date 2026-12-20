@@ -59,4 +59,10 @@ public enum ProjectActivityKind
 
     /// <summary>The Shift mode changed, from and to the Shift mode.</summary>
     ShiftModeChanged,
+
+    /// <summary>The Delivery project's start date was set, moved or cleared, from and to a date.</summary>
+    StartDateMoved,
+
+    /// <summary>The Delivery project's Target finish was set, moved or cleared, from and to a date.</summary>
+    TargetFinishMoved,
 }

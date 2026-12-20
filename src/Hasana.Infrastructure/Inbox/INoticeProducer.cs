@@ -133,6 +133,12 @@ internal interface INoticeProducer
     /// <summary>Tells the owning team's own lead and Dispatchers and, while it has no lead, the leads of the nearest team above with one, that the project is Status late.</summary>
     Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells the Project owner and the owning team's own lead, or the nearest ancestor lead while it has none, that the project passed its Target finish, all
+    ///     but the person with <paramref name="changedById" /> whose change made it passed; null when time did.
+    /// </summary>
+    Task ProducePastTargetFinishAsync(Project project, long? changedById, CancellationToken cancellationToken);
+
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Work review awaits routing.</summary>
     Task ProduceTeamReviewRequestedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 

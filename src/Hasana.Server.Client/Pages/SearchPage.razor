@@ -94,6 +94,10 @@
                             <a class="row-link font-medium" href="@ProjectLink.PathOf(project.Id)"><UserText Text="@project.Name"/></a>
                             <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", project.TeamName)</span>
                         </div>
+                        @if (project.IsLate)
+                        {
+                            <LateBadge Class="project-late" Text="@Localizer["ProjectLate"]"/>
+                        }
                     </ItemTemplate>
                 </SearchSection>
 
