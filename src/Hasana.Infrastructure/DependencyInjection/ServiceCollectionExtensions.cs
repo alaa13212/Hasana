@@ -173,6 +173,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRecordedDecisionLog, RecordedDecisionLog>();
         services.AddScoped<IRecordedDecisionTasks, RecordedDecisionTasks>();
         services.AddScoped<ISupersededDecisions, SupersededDecisions>();
+        services.AddScoped<ISupersedingNotices, SupersedingNotices>();
+        services.AddScoped<ISupersededDecisionNames, SupersededDecisionNames>();
         services.AddScoped<IProjectOverviewService, ProjectOverviewService>();
         services.AddScoped<IProjectRoleService, ProjectRoleService>();
         services.AddScoped<IStatusUpdateService, StatusUpdateService>();

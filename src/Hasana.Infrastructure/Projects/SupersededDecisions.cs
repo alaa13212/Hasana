@@ -1,18 +1,16 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.Refusals;
 using Hasana.Application.Visibility;
-using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class SupersededDecisions(HasanaDbContext db, IVisibility visibility, IProjectActivityLog activity, INoticeProducer notices) : ISupersededDecisions
+internal sealed class SupersededDecisions(HasanaDbContext db, IVisibility visibility, IProjectActivityLog activity, ISupersedingNotices notices) : ISupersededDecisions
 {
     public async Task<SupersedingPlan> PlanAsync(RecordedDecision decision, RecordedDecisionContentBase form, CancellationToken cancellationToken)
     {
@@ -47,35 +45,12 @@ internal sealed class SupersededDecisions(HasanaDbContext db, IVisibility visibi
         foreach (SupersededDecision link in plan.Added)
             activity.Record(decision.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionSuperseded) { FromLabelOrName = link.EarlierDecision?.What, ToLabelOrName = decision.What });
 
-        await TellAsync(plan.Added, isStandingAgain: false, cancellationToken);
-        await TellAsync(await WithoutOtherSupersedingAsync(decision, plan.Removed, cancellationToken), isStandingAgain: true, cancellationToken);
+        await notices.TellAsync(plan.Added, isStandingAgain: false, cancellationToken);
+        await notices.TellAsync(await WithoutOtherSupersedingAsync(decision, plan.Removed, cancellationToken), isStandingAgain: true, cancellationToken);
     }
 
     public Task<IReadOnlyList<SupersededDecision>> SoleAsync(RecordedDecision decision, CancellationToken cancellationToken) =>
         WithoutOtherSupersedingAsync(decision, decision.Supersedes, cancellationToken);
-
-    public async Task TellAsync(IReadOnlyList<SupersededDecision> links, bool isStandingAgain, CancellationToken cancellationToken)
-    {
-        List<DecisionRequest> requests = links.Select(link => link.Request).OfType<DecisionRequest>().ToList();
-        if (requests.Count > 0)
-            await notices.ProduceSupersedingAsync(new SupersedingNotice(isStandingAgain ? NoticeKind.DecisionStandsAgain : NoticeKind.DecisionSuperseded, requests), cancellationToken);
-    }
-
-    public async Task<SupersededNames> ReadNamesAsync(IReadOnlyCollection<long> decisionIds, IReadOnlyCollection<long> requestIds, CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        Dictionary<long, SupersededDecisionView> decisions = decisionIds.Count == 0
-            ? new Dictionary<long, SupersededDecisionView>()
-            : await db.RecordedDecisions.Where(decision => decisionIds.Contains(decision.Id))
-                .ToDictionaryAsync(decision => decision.Id, decision => new SupersededDecisionView(decision.Id, null, decision.What), cancellationToken);
-        IQueryable<long> readableTaskIds = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
-        Dictionary<long, SupersededDecisionView> requests = requestIds.Count == 0
-            ? new Dictionary<long, SupersededDecisionView>()
-            : await db.DecisionRequests.Where(request => requestIds.Contains(request.Id) && readableTaskIds.Contains(request.TaskId))
-                .Select(request => new SupersededDecisionView(null, request.Id, request.Rounds.OrderByDescending(round => round.Number).Select(round => round.Question).First(), request.TaskId, request.Task.Name))
-                .ToDictionaryAsync(view => view.RequestId!.Value, cancellationToken);
-        return new SupersededNames(id => decisions.GetValueOrDefault(id) ?? SupersededDecisionView.Private, id => requests.GetValueOrDefault(id) ?? SupersededDecisionView.Private);
-    }
 
     /// <summary>The <paramref name="links" /> of <paramref name="decision" /> to decisions that no other Recorded decision, not withdrawn, supersedes.</summary>
     private async Task<IReadOnlyList<SupersededDecision>> WithoutOtherSupersedingAsync(RecordedDecision decision, IReadOnlyList<SupersededDecision> links, CancellationToken cancellationToken)
@@ -102,7 +77,7 @@ internal sealed class SupersededDecisions(HasanaDbContext db, IVisibility visibi
         if (found.Count != ids.Count)
             throw new RefusedException(Refusal.UnknownSupersededDecision);
 
-        if (await db.RecordedDecisions.AnyAsync(earlier => ids.Contains(earlier.Id) && (earlier.WithdrawnAt != null || earlier.SupersededBy.Any(link => link.Decision.WithdrawnAt == null)), cancellationToken))
+        if (found.Any(earlier => earlier.IsWithdrawn) || await db.RecordedDecisions.Where(earlier => ids.Contains(earlier.Id)).Superseded().AnyAsync(cancellationToken))
             throw new RefusedException(Refusal.SupersededDecisionNotStanding);
 
         if (decision.Id != 0 && (await SupersedingChainAsync(decision.Id, cancellationToken)).Overlaps(ids))
@@ -144,7 +119,7 @@ internal sealed class SupersededDecisions(HasanaDbContext db, IVisibility visibi
         if (found.Count != ids.Count)
             throw new RefusedException(Refusal.UnknownSupersededDecision);
 
-        return await db.DecisionRequests.AnyAsync(request => ids.Contains(request.Id) && request.SupersededBy.Any(link => link.Decision.WithdrawnAt == null), cancellationToken)
+        return await db.DecisionRequests.Where(request => ids.Contains(request.Id)).Superseded().AnyAsync(cancellationToken)
             ? throw new RefusedException(Refusal.SupersededDecisionNotStanding)
             : found;
     }

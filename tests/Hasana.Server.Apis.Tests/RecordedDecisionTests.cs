@@ -203,7 +203,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
 
         ProjectDecisions tab = await TabAsync(_omar);
         Assert.Empty(tab.Items);
-        RecordedDecisionSummary withdrawn = Assert.Single(tab.Withdrawn);
+        RecordedDecisionSummary withdrawn = Assert.Single(tab.Withdrawn.Items);
         Assert.Equal(("Lina Farouk", withdrawnAt), (withdrawn.WithdrawnBy!.Name, withdrawn.WithdrawnAt!.Value));
 
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(5));
@@ -211,7 +211,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
 
         tab = await TabAsync(_omar);
         Assert.Equal(recorded, Assert.Single(tab.Items).Recorded!.Id);
-        Assert.Empty(tab.Withdrawn);
+        Assert.Empty(tab.Withdrawn.Items);
         Assert.Equal([RecordedDecisionChangeKind.Reinstated, RecordedDecisionChangeKind.Withdrawn, RecordedDecisionChangeKind.Recorded],
             (await Decisions(_mona).GetAsync(recorded, Ct)).History.Items.Select(change => change.Kind));
         IReadOnlyList<ProjectActivityView> activity = await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetActivityAsync(_project, Ct);
@@ -504,10 +504,10 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.Equal((_task, 3), (shown.FirstTask!.Id!.Value, shown.TaskCount));
         RecordedDecisionSummary privateOnly = tab.Items.Single(entry => entry.Recorded?.Id == hidden).Recorded!;
         Assert.Equal((true, 1), (privateOnly.FirstTask!.IsPrivate, privateOnly.TaskCount));
-        Assert.Equal((ProjectDecisionsQuery.PAGE_SIZE, ProjectDecisionsQuery.PAGE_SIZE + 1, true), (tab.Withdrawn.Count, tab.WithdrawnCount, tab.HasMoreWithdrawn));
+        Assert.Equal((ProjectDecisionsQuery.PAGE_SIZE, ProjectDecisionsQuery.PAGE_SIZE + 1, true), (tab.Withdrawn.Items.Count, tab.Withdrawn.Count, tab.Withdrawn.HasMore));
         ProjectDecisions more = await TabAsync(_omar, new ProjectDecisionsQuery { WithdrawnPages = 2 });
-        Assert.Equal((ProjectDecisionsQuery.PAGE_SIZE + 1, false), (more.Withdrawn.Count, more.HasMoreWithdrawn));
-        Assert.Equal(1, (await TabAsync(_omar, new ProjectDecisionsQuery { Text = "dropped 50" })).WithdrawnCount);
+        Assert.Equal((ProjectDecisionsQuery.PAGE_SIZE + 1, false), (more.Withdrawn.Items.Count, more.Withdrawn.HasMore));
+        Assert.Equal(1, (await TabAsync(_omar, new ProjectDecisionsQuery { Text = "dropped 50" })).Withdrawn.Count);
     }
 
     [Fact]

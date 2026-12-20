@@ -12,6 +12,8 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>A Recorded decision superseding earlier Recorded decisions and task Decisions of its project.</summary>
 public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const int RACES = 5;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -51,8 +53,8 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
 
         ProjectDecisions tab = await TabAsync(_omar);
         Assert.Equal([newer], tab.Items.Select(entry => entry.Recorded!.Id));
-        RecordedDecisionSummary superseded = Assert.Single(tab.Superseded).Recorded!;
-        Assert.Equal((earlier, new SupersedingDecisionView(newer, "Ship in June"), 1), (superseded.Id, superseded.SupersededBy, tab.SupersededCount));
+        RecordedDecisionSummary superseded = Assert.Single(tab.Superseded.Items).Recorded!;
+        Assert.Equal((earlier, new SupersedingDecisionView(newer, "Ship in June"), 1), (superseded.Id, superseded.SupersededBy, tab.Superseded.Count));
         Assert.Equal(new SupersedingDecisionView(newer, "Ship in June"), (await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy);
         Assert.Equal([new SupersededDecisionView(earlier, null, "Ship in May")], (await Decisions(_omar).GetAsync(newer, Ct)).Supersedes);
         Assert.Contains(await ActivityAsync(), entry => entry is { Kind: ProjectActivityKind.DecisionSuperseded, FromLabelOrName: "Ship in May", ToLabelOrName: "Ship in June" });
@@ -68,7 +70,7 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
 
         DecisionRequestView decided = Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!);
         Assert.Equal((true, new SupersedingDecisionView(newer, "Paint it")), (decided.IsSuperseded, decided.SupersededBy));
-        ProjectDecision superseded = Assert.Single((await TabAsync(_omar)).Superseded).Asked!;
+        ProjectDecision superseded = Assert.Single((await TabAsync(_omar)).Superseded.Items).Asked!;
         Assert.Equal((requestId, newer), (superseded.RequestId, superseded.SupersededBy!.Id));
         foreach (TestWorkspace.Member told in new[] { _mona, _lina, _hana })
             Assert.Equal(1, await _workspace.ToldAsync(told, NoticeKind.DecisionSuperseded));
@@ -91,7 +93,7 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
         await Decisions(_sami).WithdrawAsync(newer, Ct);
 
         ProjectDecisions tab = await TabAsync(_omar);
-        Assert.Empty(tab.Superseded);
+        Assert.Empty(tab.Superseded.Items);
         Assert.Equal(["asked", "recorded-" + earlier], tab.Items.Select(entry => entry.Asked is null ? entry.Key : "asked").Order());
         Assert.False(Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!).IsSuperseded);
         Assert.Null((await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy);
@@ -100,7 +102,7 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
 
         await Decisions(_sami).ReinstateAsync(newer, Ct);
 
-        Assert.Equal(2, (await TabAsync(_omar)).SupersededCount);
+        Assert.Equal(2, (await TabAsync(_omar)).Superseded.Count);
         Assert.True(Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!).IsSuperseded);
         Assert.Equal(2, await _workspace.ToldAsync(_lina, NoticeKind.DecisionSuperseded));
     }
@@ -187,6 +189,47 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
         await task.WaitAsync();
     }
 
+    [Fact]
+    public async Task Two_people_superseding_the_same_decisions_at_once_leaves_them_superseded_by_one()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            long requestId = await DecideAsync(_task, $"Which style {race}?");
+            long earlier = await RecordAsync(_mona, Form($"Ship in May {race}"));
+
+            Refusal?[] outcomes = await Task.WhenAll(
+                TestWorkspace.OutcomeAsync(() => RecordAsync(_mona, Form($"Ship in June {race}", form => (form.SupersededDecisionIds, form.SupersededRequestIds) = ([earlier], [requestId])))),
+                TestWorkspace.OutcomeAsync(() => RecordAsync(_sami, Form($"Ship in July {race}", form => (form.SupersededDecisionIds, form.SupersededRequestIds) = ([earlier], [requestId])))));
+
+            Assert.Equal([null, Refusal.SupersededDecisionNotStanding], outcomes.Order());
+            ProjectDecisions tab = await TabAsync(_omar, $"{race}");
+            Assert.Equal(2, tab.Superseded.Count);
+            Assert.Single(tab.Items);
+            Assert.Equal(race + 1, await _workspace.ToldAsync(_hana, NoticeKind.DecisionSuperseded));
+        }
+    }
+
+    [Fact]
+    public async Task Superseding_a_decision_while_another_withdraws_it_leaves_it_withdrawn_and_superseded_only_if_it_stood()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            long earlier = await RecordAsync(_mona, Form($"Ship in May {race}"));
+
+            Refusal?[] outcomes = await Task.WhenAll(
+                TestWorkspace.OutcomeAsync(() => RecordAsync(_sami, Form($"Ship in June {race}", form => form.SupersededDecisionIds = [earlier]))),
+                TestWorkspace.OutcomeAsync(() => Decisions(_mona).WithdrawAsync(earlier, Ct)));
+
+            Assert.Null(outcomes[1]);
+            RecordedDecisionView read = await Decisions(_omar).GetAsync(earlier, Ct);
+            Assert.NotNull(read.Summary.WithdrawnAt);
+            if (outcomes[0] is null)
+                Assert.Equal($"Ship in June {race}", read.Summary.SupersededBy?.What);
+            else
+                Assert.Equal((Refusal.SupersededDecisionNotStanding, null), (outcomes[0], read.Summary.SupersededBy));
+        }
+    }
+
     private IRecordedDecisionService Decisions(TestWorkspace.Member member) => _workspace.Server.Api<IRecordedDecisionService>(member.Browser);
 
     private Task<long> RecordAsync(TestWorkspace.Member by, RecordDecisionForm form) => Decisions(by).RecordAsync(form, Ct);
@@ -198,8 +241,8 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
         return form;
     }
 
-    private Task<ProjectDecisions> TabAsync(TestWorkspace.Member member) =>
-        _workspace.Server.Api<IProjectDecisionsService>(member.Browser).GetAsync(new ProjectDecisionsQuery { ProjectId = _project }, Ct);
+    private Task<ProjectDecisions> TabAsync(TestWorkspace.Member member, string text = "") =>
+        _workspace.Server.Api<IProjectDecisionsService>(member.Browser).GetAsync(new ProjectDecisionsQuery { ProjectId = _project, Text = text }, Ct);
 
     private Task<IReadOnlyList<ProjectActivityView>> ActivityAsync() => _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetActivityAsync(_project, Ct);
 

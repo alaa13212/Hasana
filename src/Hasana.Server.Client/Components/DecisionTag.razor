@@ -1,13 +1,11 @@
 @using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="@($"decision-tag badge badge-sm whitespace-nowrap {TagClass}")">
-    @Localizer[IsSuperseded ? "DecisionTagSuperseded" : IsRecorded ? "DecisionTagRecorded" : Outcome switch
-    {
-        DecisionOutcome.Declined => "DecisionTagDeclined",
-        DecisionOutcome.Answered => "DecisionTagDecided",
-        _ => "DecisionTagPicked"
-    }]
+@{
+    (string key, string tagClass) = Look;
+}
+<span class="@($"decision-tag badge badge-sm whitespace-nowrap {tagClass}")">
+    @Localizer[key]
 </span>
 
 @code {
@@ -23,5 +21,13 @@
     [Parameter]
     public bool IsSuperseded { get; set; }
 
-    private string TagClass => IsSuperseded ? "badge-ghost" : IsRecorded ? "badge-info badge-soft" : Outcome == DecisionOutcome.Declined ? "badge-error badge-soft" : "badge-success badge-soft";
+    /// <summary>The key of the tag's words and the classes that colour it.</summary>
+    private (string Key, string Class) Look => (IsSuperseded, IsRecorded, Outcome) switch
+    {
+        (true, _, _) => ("DecisionTagSuperseded", "badge-ghost"),
+        (_, true, _) => ("DecisionTagRecorded", "badge-info badge-soft"),
+        (_, _, DecisionOutcome.Declined) => ("DecisionTagDeclined", "badge-error badge-soft"),
+        (_, _, DecisionOutcome.Answered) => ("DecisionTagDecided", "badge-success badge-soft"),
+        _ => ("DecisionTagPicked", "badge-success badge-soft"),
+    };
 }

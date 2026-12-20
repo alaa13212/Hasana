@@ -10,7 +10,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A decision made outside Hasana that someone recorded on a project, with the tasks it is about.</summary>
 [Index(nameof(ProjectId), nameof(ListedAt))]
-public sealed class RecordedDecision : IWorkRecord, ISearchable
+public sealed class RecordedDecision : IWorkRecord, ISearchable, ISupersedable
 {
     public long Id { get; set; }
 

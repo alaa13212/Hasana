@@ -9,7 +9,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>A review asking which way to go on a task, answered in numbered rounds; a task may have several.</summary>
 [Index(nameof(TaskId))]
-public sealed class DecisionRequest : ITaskScoped
+public sealed class DecisionRequest : ITaskScoped, ISupersedable
 {
     public long Id { get; set; }
 

@@ -56,7 +56,7 @@ public sealed class AgentDecisionToolTests(PostgresContainer postgres) : IAsyncL
         ProjectDecisions listed = await agent.ReadAsync<ProjectDecisions>("list_decisions", new { query = new { projectId = _project } });
 
         Assert.Equal(newer.Id, Assert.Single(listed.Items).Recorded!.Id);
-        RecordedDecisionSummary superseded = Assert.Single(listed.Superseded).Recorded!;
+        RecordedDecisionSummary superseded = Assert.Single(listed.Superseded.Items).Recorded!;
         Assert.Equal((earlier.Id, new SupersedingDecisionView(newer.Id, "Ship in June")), (superseded.Id, superseded.SupersededBy));
     }
 

@@ -25,6 +25,10 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
 {
     private static readonly PersonSummary SARA = new(9, "Sara Nasser", "sara@alnoor.example");
 
+    private static readonly FoldedPage<ProjectDecisionEntry> NONE_SUPERSEDED = new([], 0, false);
+
+    private static readonly FoldedPage<RecordedDecisionSummary> NONE_WITHDRAWN = new([], 0, false);
+
     private static readonly RecordedDecisionTaskView HERO = new(31, "Sketch the hero");
 
     private static readonly RecordedDecisionSummary SHIP = new(5, DefaultServerAnswers.LAUNCH, "Ship in May", new DateOnly(2026, 12, 7), [SARA], FirstTask: HERO, TaskCount: 3);
@@ -50,7 +54,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DefaultServerAnswers.POSTED));
-        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP)], [MASCOT], [SARA], false, 3, true, true, [], 0, false));
+        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP)], [SARA], false, true, NONE_SUPERSEDED, new FoldedPage<RecordedDecisionSummary>([MASCOT], 3, true)));
         Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default), SHIP_VIEW);
         Server.Answer<IRecordedDecisionService, RecordedDecisionHistory>(service => service.GetHistoryAsync(default!, default),
             new RecordedDecisionHistory([new RecordedDecisionChangeView(1, RecordedDecisionChangeKind.Recorded, SARA, DefaultServerAnswers.POSTED)], false));
@@ -88,7 +92,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     public void A_Recorded_decision_linking_only_tasks_the_reader_may_not_read_names_its_source_a_private_task(string code, string privateTask)
     {
         UseLanguage(code);
-        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP with { FirstTask = RecordedDecisionTaskView.Private, TaskCount = 1 })], [], [SARA], false, 0, false, true, [], 0, false));
+        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP with { FirstTask = RecordedDecisionTaskView.Private, TaskCount = 1 })], [SARA], false, true, NONE_SUPERSEDED, NONE_WITHDRAWN));
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -102,7 +106,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     public void A_Recorded_decision_linking_a_deleted_task_names_its_source_a_deleted_task(string code, string deletedTask)
     {
         UseLanguage(code);
-        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP with { FirstTask = RecordedDecisionTaskView.Deleted, TaskCount = 1 })], [], [SARA], false, 0, false, true, [], 0, false));
+        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP with { FirstTask = RecordedDecisionTaskView.Deleted, TaskCount = 1 })], [SARA], false, true, NONE_SUPERSEDED, NONE_WITHDRAWN));
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -162,7 +166,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     public void A_reader_who_may_not_change_the_project_sees_no_Record_button(string code, string source)
     {
         UseLanguage(code);
-        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP)], [], [SARA], false, 0, false, false, [], 0, false));
+        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP)], [SARA], false, false, NONE_SUPERSEDED, NONE_WITHDRAWN));
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -361,8 +365,8 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     public void The_tab_folds_superseded_decisions_each_naming_what_supersedes_it_which_opens_it(string code, string heading, string supersededBy)
     {
         UseLanguage(code);
-        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP)], [], [SARA], false, 0, false, true,
-            [ProjectDecisionEntry.From(STYLE), ProjectDecisionEntry.From(APRIL)], 2, true));
+        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP)], [SARA], false, true,
+            new FoldedPage<ProjectDecisionEntry>([ProjectDecisionEntry.From(STYLE), ProjectDecisionEntry.From(APRIL)], 2, true), NONE_WITHDRAWN));
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -424,16 +428,16 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     public void Recording_sends_the_decisions_picked_to_supersede(string code, string label)
     {
         UseLanguage(code);
-        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP), ProjectDecisionEntry.From(STYLE with { SupersededBy = null })], [], [SARA], false, 0, false, true, [], 0, false));
+        AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP), ProjectDecisionEntry.From(STYLE with { SupersededBy = null })], [SARA], false, true, NONE_SUPERSEDED, NONE_WITHDRAWN));
         IRenderedComponent<ProjectPage> page = Show();
         page.Find("#record-decision-open").Click();
         page.WaitForElement("#record-decision-fields-date");
 
         Assert.Equal(label, page.Find("#record-decision-fields-supersede-text").GetAttribute("aria-label"));
         page.Find("#record-decision-fields-supersede-text").Input("ship");
-        page.WaitForElement("#record-decision-fields-supersede-pick-10").Click();
+        page.WaitForElement("#record-decision-fields-supersede-pick-decision-5").Click();
         page.Find("#record-decision-fields-supersede-text").Input("style");
-        page.WaitForElement("#record-decision-fields-supersede-pick-7").Click();
+        page.WaitForElement("#record-decision-fields-supersede-pick-request-3").Click();
         Assert.Equal(2, page.FindAll("#record-decision-fields-supersedes li").Count);
         page.Find("#record-decision-fields-what").Change("Ship in June");
         page.Find("#record-decision-form").Submit();
