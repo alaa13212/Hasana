@@ -1,8 +1,10 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Dates
 @using Hasana.Server.Client.Extensions
 @inject IDependencyService Dependencies
+@inject IDateUndoOffers UndoOffers
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-dependencies">
@@ -61,7 +63,11 @@
 
     protected override void OnParametersSet() => _form.TaskId = Detail.Id;
 
-    private Task SetAsync(DependencyForm form) => Dependencies.SetDependencyAsync(form, CancellationToken.None);
+    private async Task SetAsync(DependencyForm form)
+    {
+        form.IsNoticeHeld = true;
+        OfferUndo(await Dependencies.SetDependencyAsync(form, CancellationToken.None));
+    }
 
     private void Picked(long? taskId) => _form.OtherTaskId = taskId;
 
@@ -72,10 +78,17 @@
     }
 
     private Task ChangeTypeAsync(DependencyDirection direction, DependencyView view, DependencyType type) =>
-        ActAsync(() => Dependencies.SetDependencyAsync(new DependencyForm { TaskId = Detail.Id, OtherTaskId = view.TaskId, Direction = direction, Type = type }, CancellationToken.None));
+        ActAsync(() => SetAsync(new DependencyForm { TaskId = Detail.Id, OtherTaskId = view.TaskId, Direction = direction, Type = type }));
 
     private Task RemoveAsync(DependencyDirection direction, DependencyView view) =>
         ActAsync(() => Dependencies.RemoveDependencyAsync(new DependencyLinkForm { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction }, CancellationToken.None));
+
+    /// <summary>Shows the shifts a dependency made, with an offer to undo them, and the tasks it left in conflict; nothing when it reached none.</summary>
+    private void OfferUndo(DateChangeResult change)
+    {
+        if (change.Shifted.Count + change.Kept.Count > 0)
+            UndoOffers.Offer(new DateUndoOffer(Detail.Name, change));
+    }
 
     /// <summary>One side of the task's dependencies: the ids its rows start with and the dependencies.</summary>
     private sealed record DependencyGroup(DependencyDirection Direction, string IdPrefix, IReadOnlyList<DependencyView> Views);

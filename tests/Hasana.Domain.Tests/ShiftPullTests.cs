@@ -1,0 +1,56 @@
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Domain.Tests;
+
+public sealed class ShiftPullTests
+{
+    private static readonly DateOnly MONDAY = new(2026, 12, 14);
+    private static readonly DateOnly TUESDAY = new(2026, 12, 15);
+    private static readonly DateOnly WEDNESDAY = new(2026, 12, 16);
+    private static readonly DateOnly THURSDAY = new(2026, 12, 17);
+    private static readonly DateOnly NEXT_SUNDAY = new(2026, 12, 20);
+
+    private static readonly WorkingCalendar CALENDAR =
+        new(new CalendarSettings([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "Asia/Riyadh"), new FakeTimeProvider());
+
+    [Fact]
+    public void Start_to_start_follows_the_blocking_tasks_Start_date_and_ignores_its_Due_date()
+    {
+        ShiftPull started = new(DependencyType.StartToStart, new TaskSpan(MONDAY, WEDNESDAY), new TaskSpan(WEDNESDAY, THURSDAY), new TaskSpan(TUESDAY, WEDNESDAY));
+        ShiftPull onlyDue = new(DependencyType.StartToStart, new TaskSpan(MONDAY, WEDNESDAY), new TaskSpan(MONDAY, THURSDAY), new TaskSpan(TUESDAY, WEDNESDAY));
+
+        Assert.Equal((1, 2, 1), (started.WorkingDays(ShiftMode.ConsumeBuffer, CALENDAR), started.WorkingDays(ShiftMode.MaintainBuffer, CALENDAR), started.OverlapDays(CALENDAR)));
+        Assert.Equal(0, onlyDue.WorkingDays(ShiftMode.MaintainBuffer, CALENDAR));
+    }
+
+    [Fact]
+    public void Finish_to_finish_keeps_the_blocked_Due_date_no_earlier_than_the_blocking_one_across_the_weekend()
+    {
+        ShiftPull finished = new(DependencyType.FinishToFinish, new TaskSpan(MONDAY, WEDNESDAY), new TaskSpan(MONDAY, NEXT_SUNDAY), new TaskSpan(TUESDAY, THURSDAY));
+        ShiftPull onlyStart = new(DependencyType.FinishToFinish, new TaskSpan(MONDAY, WEDNESDAY), new TaskSpan(TUESDAY, WEDNESDAY), new TaskSpan(TUESDAY, TUESDAY));
+
+        Assert.Equal((1, 2), (finished.WorkingDays(ShiftMode.ConsumeBuffer, CALENDAR), finished.WorkingDays(ShiftMode.MaintainBuffer, CALENDAR)));
+        Assert.Equal(0, onlyStart.WorkingDays(ShiftMode.ConsumeBuffer, CALENDAR));
+    }
+
+    [Fact]
+    public void Start_to_finish_keeps_the_blocked_Due_date_no_earlier_than_the_blocking_Start_date()
+    {
+        ShiftPull later = new(DependencyType.StartToFinish, new TaskSpan(MONDAY, THURSDAY), new TaskSpan(THURSDAY, NEXT_SUNDAY), new TaskSpan(MONDAY, WEDNESDAY));
+        ShiftPull clear = new(DependencyType.StartToFinish, new TaskSpan(MONDAY, THURSDAY), new TaskSpan(TUESDAY, NEXT_SUNDAY), new TaskSpan(MONDAY, WEDNESDAY));
+
+        Assert.Equal((1, 3), (later.WorkingDays(ShiftMode.ConsumeBuffer, CALENDAR), later.WorkingDays(ShiftMode.MaintainBuffer, CALENDAR)));
+        Assert.Equal((0, 1, 0), (clear.WorkingDays(ShiftMode.ConsumeBuffer, CALENDAR), clear.WorkingDays(ShiftMode.MaintainBuffer, CALENDAR), clear.OverlapDays(CALENDAR)));
+    }
+
+    [Fact]
+    public void A_newly_linked_blocking_task_moves_its_blocked_task_only_out_of_the_overlap_whatever_the_mode()
+    {
+        ShiftPull linked = new(DependencyType.FinishToStart, null, new TaskSpan(MONDAY, WEDNESDAY), new TaskSpan(TUESDAY, WEDNESDAY));
+
+        Assert.Equal((2, 2), (linked.WorkingDays(ShiftMode.ConsumeBuffer, CALENDAR), linked.WorkingDays(ShiftMode.MaintainBuffer, CALENDAR)));
+    }
+}

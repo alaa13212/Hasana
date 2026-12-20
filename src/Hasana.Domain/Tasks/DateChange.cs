@@ -2,14 +2,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A move of a task's dates that its maker may still undo, with what it moved and the notices it still holds.</summary>
-[Index(nameof(Token), IsUnique = true)]
+/// <summary>
+///     A move of one task's dates that its maker may still undo, with what it moved and the notices it still holds: the move by hand, or a shift it made,
+///     each under the same token.
+/// </summary>
+[Index(nameof(Token), nameof(TaskId), IsUnique = true)]
 [Index(nameof(TaskId))]
 public sealed class DateChange : ITaskScoped, IDueDateConcern
 {
     public long Id { get; set; }
 
-    /// <summary>What the maker names the change by to undo it.</summary>
+    /// <summary>What the maker names the change by to undo it, shared by the move and the shifts it made.</summary>
     public Guid Token { get; set; }
 
     public long TaskId { get; set; }
@@ -26,7 +29,10 @@ public sealed class DateChange : ITaskScoped, IDueDateConcern
 
     public DateOnly? OriginalDueDateBefore { get; set; }
 
-    /// <summary>Whether the change counted as a manual push.</summary>
+    /// <summary>Whether the change moved the task's dates as a shift, for a move of another task.</summary>
+    public bool IsShift { get; set; }
+
+    /// <summary>Whether the change counted as a push.</summary>
     public bool DidCountPush { get; set; }
 
     /// <summary>The Repeat the change stopped by clearing the Due date; null when it stopped none.</summary>

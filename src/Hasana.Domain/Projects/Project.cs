@@ -77,6 +77,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The due day of the last Status late notice sent; null for none.</summary>
     public DateOnly? StatusLateToldFor { get; set; }
 
+    /// <summary>How the project's tasks move when a task they wait on moves later.</summary>
+    public ShiftMode ShiftMode { get; set; }
+
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
@@ -134,6 +137,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
         CompletedAt = null;
         CompletedById = null;
     }
+
+    /// <summary>The Shift mode a new project of <paramref name="kind" /> starts with: Consume buffer for a Delivery project, None for a Backlog.</summary>
+    public static ShiftMode DefaultShiftModeOf(ProjectKind kind) => kind == ProjectKind.Delivery ? ShiftMode.ConsumeBuffer : ShiftMode.None;
 
     /// <summary>Whether a person with <paramref name="rights" /> in the owning team may be the Project owner.</summary>
     public static bool CanBeOwner(TeamRights rights) => rights.Has(TeamRight.WorkOnProjects);

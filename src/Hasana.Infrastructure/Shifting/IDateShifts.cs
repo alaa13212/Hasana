@@ -1,0 +1,21 @@
+using Hasana.Application.Refusals;
+
+namespace Hasana.Infrastructure.Shifting;
+
+/// <summary>Moves the dependents of tasks whose dates move, as each one's owning project's Shift mode says.</summary>
+internal interface IDateShifts
+{
+    /// <summary>A new ticket for a Date change the caller makes now.</summary>
+    DateChangeTicket IssueTicket(bool isNoticeHeld);
+
+    /// <summary>
+    ///     Runs <paramref name="decide" /> in one change holding the roots, and every task downstream of them when the roots may move later;
+    ///     <paramref name="decide" /> gets the downstream it holds, or null. Refuses with
+    ///     <see cref="Refusal.TooManyDependentsToShift" /> past <see cref="HeldDownstream.MAX_TASKS" /> tasks or <see cref="HeldDownstream.MAX_DEPTH" /> steps.
+    /// </summary>
+    Task ChangeWithDependentsAsync(ShiftRoots roots, Func<HeldDownstream?, Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>The dependents <paramref name="cause" /> moved, as pushes of the caller undone under its token, and those it left in conflict with why.</summary>
+    Task<ShiftList> ShiftAsync(ShiftCause cause, CancellationToken cancellationToken);
+
+}

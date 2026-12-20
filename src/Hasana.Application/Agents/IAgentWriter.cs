@@ -38,8 +38,11 @@ public interface IAgentWriter
     /// <summary>Undoes a move as <see cref="Tasks.ITaskDateService.UndoDateChangeAsync" /> does.</summary>
     Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken);
 
-    /// <summary>Takes away and then adds the dependencies of one task the change names, each as <see cref="Tasks.IDependencyService" /> does, all or none.</summary>
-    Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken);
+    /// <summary>
+    ///     Takes away and then adds the dependencies of one task the change names, each as <see cref="Tasks.IDependencyService" /> does, all or none, and
+    ///     answers the shifts the added ones made with one token that undoes them, telling those concerned at once.
+    /// </summary>
+    Task<Tasks.DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken);
 
     /// <summary>Marks a task Done, or To do when <paramref name="isCompleted" /> is false, as <see cref="Tasks.ITaskService.SetStatusAsync" /> does.</summary>
     Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken);

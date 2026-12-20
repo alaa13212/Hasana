@@ -23,6 +23,12 @@ public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At,
     /// <summary>The role's label after, the name of the Key resource added or restored, or the title of the Status update posted.</summary>
     public string? ToLabelOrName { get; init; }
 
+    /// <summary>The Shift mode before a Shift mode change.</summary>
+    public ShiftMode? FromShiftMode { get; init; }
+
+    /// <summary>The Shift mode after a Shift mode change.</summary>
+    public ShiftMode? ToShiftMode { get; init; }
+
     /// <summary>The view of an entry, whose people are loaded.</summary>
     public static ProjectActivityView From(ProjectActivity entry, long? revisionId) =>
         new(PersonSummary.Of(entry.Actor, entry.IsByAgent), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, revisionId,
@@ -33,5 +39,7 @@ public sealed record ProjectActivityView(PersonSummary Actor, DateTimeOffset At,
             ToCadence = entry.ToCadence,
             FromLabelOrName = entry.FromLabelOrName,
             ToLabelOrName = entry.ToLabelOrName,
+            FromShiftMode = entry.FromShiftMode,
+            ToShiftMode = entry.ToShiftMode,
         };
 }

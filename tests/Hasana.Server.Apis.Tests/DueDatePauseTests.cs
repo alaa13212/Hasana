@@ -62,7 +62,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
 
         TaskDetail resumed = await DetailAsync();
         Assert.Null(resumed.Pause);
-        Assert.Equal((Day(15), Day(15), 0), (resumed.DueDate, resumed.OriginalDueDate, resumed.ManualPushCount));
+        Assert.Equal((Day(15), Day(15), 0), (resumed.DueDate, resumed.OriginalDueDate, resumed.PushCount));
         ActivityView moved = Assert.Single(await FeedAsync(), entry => entry.Kind == ActivityKind.DueDateExtended);
         Assert.Equal(("2026-12-10", "2026-12-15"), (moved.From, moved.To));
         Assert.Equal([(HasanaServer.START, At(13))], await PausesAsync());

@@ -155,6 +155,9 @@ public enum Refusal
     /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
     UnknownStatusCadence,
 
+    /// <summary>The Shift mode is not None, Maintain buffer or Consume buffer.</summary>
+    UnknownShiftMode,
+
     /// <summary>No project has this id.</summary>
     UnknownProject,
 
@@ -966,4 +969,7 @@ public enum Refusal
 
     /// <summary>The Recorded decision changed since the caller last saw it.</summary>
     RecordedDecisionChanged,
+
+    /// <summary>A date change or dependency would shift more tasks, or follow more dependencies in a row, than a shift reaches.</summary>
+    TooManyDependentsToShift,
 }

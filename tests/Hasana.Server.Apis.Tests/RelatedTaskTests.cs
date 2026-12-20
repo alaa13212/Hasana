@@ -63,7 +63,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal([_hero, cape], (await Related(_mona, _release)).Items.Select(item => item.Id!.Value).Order());
         Assert.Equal([_release], (await Related(_mona, _hero)).Items.Select(item => item.Id!.Value));
         TaskDetail hero = await _mona.Tasks.GetTaskAsync(_hero, Ct);
-        Assert.Equal((WorkStatus.ToDo, DUE, 0), (hero.Status, hero.DueDate, hero.ManualPushCount));
+        Assert.Equal((WorkStatus.ToDo, DUE, 0), (hero.Status, hero.DueDate, hero.PushCount));
         Assert.Equal([ActivityKind.RelatedTaskAdded], (await ActivityAsync(_hero)).Where(entry => entry.Kind == ActivityKind.RelatedTaskAdded).Select(entry => entry.Kind));
         Assert.Contains(await ActivityAsync(_hero), entry => entry is { Kind: ActivityKind.RelatedTaskAdded, To: "Ship the spring release" });
         Assert.Contains(await ActivityAsync(_release), entry => entry is { Kind: ActivityKind.RelatedTaskAdded, To: "Sketch the hero" });

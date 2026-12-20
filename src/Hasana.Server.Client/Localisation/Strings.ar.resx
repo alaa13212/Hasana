@@ -2496,8 +2496,8 @@
   <data name="OriginalDueDate" xml:space="preserve">
     <value>تاريخ الاستحقاق الأصلي</value>
   </data>
-  <data name="ManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="PushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="PushedCount" xml:space="preserve">
     <value>تأجيل {0}</value>
@@ -2535,8 +2535,8 @@
   <data name="TaskSortOriginalDueDate" xml:space="preserve">
     <value>تاريخ الاستحقاق الأصلي</value>
   </data>
-  <data name="TaskSortManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="TaskSortPushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="SortDescending" xml:space="preserve">
     <value>عكس الترتيب</value>
@@ -3909,8 +3909,8 @@
   <data name="FilterFieldCompletedOn" xml:space="preserve">
     <value>تاريخ الإكمال</value>
   </data>
-  <data name="FilterFieldManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="FilterFieldPushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="FilterFieldCustomField" xml:space="preserve">
     <value>حقل مخصص</value>
@@ -5573,5 +5573,62 @@
   </data>
   <data name="ActivityRecordedDecisionLinked" xml:space="preserve">
     <value>ربطها بالقرار المسجَّل «{0}»</value>
+  </data>
+  <data name="RefusalUnknownShiftMode" xml:space="preserve">
+    <value>طريقة إزاحة المهام هذه غير موجودة.</value>
+  </data>
+  <data name="ShiftMode" xml:space="preserve">
+    <value>إزاحة المهام التابعة</value>
+  </data>
+  <data name="ShiftModeIntro" xml:space="preserve">
+    <value>عندما تتأخر مهمة، كيف تتحرك المهام التي تنتظرها، بحساب أيام العمل.</value>
+  </data>
+  <data name="ShiftModeNone" xml:space="preserve">
+    <value>بلا إزاحة: تبقى تواريخها</value>
+  </data>
+  <data name="ShiftModeMaintainBuffer" xml:space="preserve">
+    <value>الحفاظ على الهامش: تبقى كل فجوة كما هي</value>
+  </data>
+  <data name="ShiftModeConsumeBuffer" xml:space="preserve">
+    <value>استهلاك الهامش: تتحرك المهام المتداخلة فقط</value>
+  </data>
+  <data name="ProjectActivityShiftModeChanged" xml:space="preserve">
+    <value>غيّر طريقة إزاحة المهام التابعة من {0} إلى {1}</value>
+  </data>
+  <data name="ActivityDueDateShifted" xml:space="preserve">
+    <value>أزاح تاريخ الاستحقاق من {0} إلى {1} لأن «{2}» تأخرت</value>
+  </data>
+  <data name="ShiftKeptReasonClosed" xml:space="preserve">
+    <value>مغلقة، فتبقى تواريخها</value>
+  </data>
+  <data name="ShiftKeptReasonPaused" xml:space="preserve">
+    <value>تاريخ استحقاقها متوقف مؤقتًا</value>
+  </data>
+  <data name="ShiftKeptReasonNoRight" xml:space="preserve">
+    <value>لا يمكنك تغيير تاريخ استحقاقها</value>
+  </data>
+  <data name="ShiftKeptReasonShiftModeNone" xml:space="preserve">
+    <value>مشروعها لا يزيح المهام</value>
+  </data>
+  <data name="ShiftedTasks" xml:space="preserve">
+    <value>نُقلت</value>
+  </data>
+  <data name="KeptTasks" xml:space="preserve">
+    <value>بقيت، وهي الآن متعارضة</value>
+  </data>
+  <data name="ShiftedDueOn" xml:space="preserve">
+    <value>تستحق في {0}</value>
+  </data>
+  <data name="DependentsShifted" xml:space="preserve">
+    <value>نُقلت المهام التابعة</value>
+  </data>
+  <data name="ActivityDueDateShiftedByLink" xml:space="preserve">
+    <value>أزاح تاريخ الاستحقاق من {0} إلى {1} لأنها صارت تنتظر «{2}»</value>
+  </data>
+  <data name="RefusalTooManyDependentsToShift" xml:space="preserve">
+    <value>تنتظر هذه المهمة مهامَّ كثيرة جدًا، مباشرةً أو عبر غيرها، فلا يمكن نقلها كلها. احذف بعض الاعتماديات أولًا.</value>
+  </data>
+  <data name="DependentsInConflict" xml:space="preserve">
+    <value>مهام تابعة صارت متعارضة</value>
   </data>
 </root>

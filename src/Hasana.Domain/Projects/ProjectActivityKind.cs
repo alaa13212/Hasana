@@ -56,4 +56,7 @@ public enum ProjectActivityKind
 
     /// <summary>A withdrawn Recorded decision was reinstated.</summary>
     DecisionReinstated,
+
+    /// <summary>The Shift mode changed, from and to the Shift mode.</summary>
+    ShiftModeChanged,
 }

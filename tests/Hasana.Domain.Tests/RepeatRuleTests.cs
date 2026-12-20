@@ -173,14 +173,14 @@ public sealed class RepeatRuleTests
             AssigneeTeamId = 3,
             RequesterId = 5,
             SuggestedAssigneeId = 8,
-            ManualPushCount = 2,
+            PushCount = 2,
             OriginalDueDate = WEDNESDAY.AddDays(-4),
         };
 
         TaskItem copy = task.CopyShiftedBy(7, now);
 
         Assert.Equal((WorkStatus.ToDo, WEDNESDAY.AddDays(7), WEDNESDAY.AddDays(5), WEDNESDAY.AddDays(6)), (copy.Status, copy.DueDate, copy.StartDate, copy.RequestedDate));
-        Assert.Equal((WEDNESDAY.AddDays(7), 0, (long?)7, (long?)5, (long?)null), (copy.OriginalDueDate!.Value, copy.ManualPushCount, copy.AssigneeId, copy.RequesterId, copy.SuggestedAssigneeId));
+        Assert.Equal((WEDNESDAY.AddDays(7), 0, (long?)7, (long?)5, (long?)null), (copy.OriginalDueDate!.Value, copy.PushCount, copy.AssigneeId, copy.RequesterId, copy.SuggestedAssigneeId));
         Assert.Equal((now, now), (copy.CreatedAt, copy.AssignedAt));
     }
 

@@ -1,10 +1,14 @@
 @typeparam TValue
 
 <PageSection Id="@($"{Id}-section")" Heading="@Heading">
+    @if (Intro is not null)
+    {
+        <p class="text-muted text-sm">@Intro</p>
+    }
     @if (CanEdit)
     {
         <OptionPicker TValue="TValue" Id="@Id" Label="@Heading" IsLabelHidden="true" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ValueChanged"
-                      Class="w-full sm:w-80"/>
+                      Class="@PickerClass"/>
     }
     else
     {
@@ -22,6 +26,14 @@
     /// <summary>The section's heading, which also labels the picker.</summary>
     [Parameter, EditorRequired]
     public string Heading { get; set; } = string.Empty;
+
+    /// <summary>What the setting does, shown above it; null for nothing.</summary>
+    [Parameter]
+    public string? Intro { get; set; }
+
+    /// <summary>The picker's width classes.</summary>
+    [Parameter]
+    public string PickerClass { get; set; } = "w-full sm:w-80";
 
     /// <summary>The values to choose from.</summary>
     [Parameter, EditorRequired]

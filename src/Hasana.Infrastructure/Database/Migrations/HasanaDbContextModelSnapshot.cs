@@ -1871,6 +1871,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("search_text");
 
+                b.Property<int>("ShiftMode")
+                    .HasColumnType("integer")
+                    .HasColumnName("shift_mode");
+
                 b.Property<bool>("ShouldCompleteOnApproval")
                     .HasColumnType("boolean")
                     .HasColumnName("should_complete_on_approval");
@@ -1964,6 +1968,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("from_owner_id");
 
+                b.Property<int?>("FromShiftMode")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_shift_mode");
+
                 b.Property<int?>("FromVisibility")
                     .HasColumnType("integer")
                     .HasColumnName("from_visibility");
@@ -1998,6 +2006,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ToOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("to_owner_id");
+
+                b.Property<int?>("ToShiftMode")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_shift_mode");
 
                 b.Property<int?>("ToVisibility")
                     .HasColumnType("integer")
@@ -3433,6 +3445,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_notice_held");
 
+                b.Property<bool>("IsShift")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_shift");
+
                 b.Property<DateOnly?>("OriginalDueDateBefore")
                     .HasColumnType("date")
                     .HasColumnName("original_due_date_before");
@@ -3521,9 +3537,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_date_changes_task_id");
 
-                b.HasIndex("Token")
+                b.HasIndex("Token", "TaskId")
                     .IsUnique()
-                    .HasDatabaseName("ix_date_changes_token");
+                    .HasDatabaseName("ix_date_changes_token_task_id");
 
                 b.ToTable("date_changes");
             });
@@ -3993,10 +4009,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_with_reviewers");
 
-                b.Property<int>("ManualPushCount")
-                    .HasColumnType("integer")
-                    .HasColumnName("manual_push_count");
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -4028,6 +4040,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
+
+                b.Property<int>("PushCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("push_count");
 
                 b.Property<long?>("QuestionAskedById")
                     .HasColumnType("bigint")

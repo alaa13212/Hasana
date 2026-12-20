@@ -354,6 +354,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.SetVisibilityAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetArchivedAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetCompletedAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetShiftModeAsync(default!, default));
         server.Answer<IProjectService>(service => service.PinProjectAsync(0, default));
         server.Answer<IProjectService>(service => service.UnpinProjectAsync(0, default));
     }
@@ -408,7 +409,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskHomeService>(service => service.AddHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.RemoveHomeAsync(default!, default));
         server.Answer<ITaskHomeService>(service => service.MoveTaskAsync(default!, default));
-        server.Answer<IDependencyService>(service => service.SetDependencyAsync(default!, default));
+        server.Answer<IDependencyService, DateChangeResult>(service => service.SetDependencyAsync(default!, default), new DateChangeResult());
         server.Answer<IDependencyService>(service => service.RemoveDependencyAsync(default!, default));
 
         server.Answer<ISubtaskSectionService, long>(service => service.AddSectionAsync(default!, default), 501L);

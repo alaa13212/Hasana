@@ -19,6 +19,10 @@ internal readonly record struct ProjectActivityChange(ProjectActivityKind Kind, 
 
     public string? ToLabelOrName { get; init; }
 
+    public ShiftMode? FromShiftMode { get; init; }
+
+    public ShiftMode? ToShiftMode { get; init; }
+
     /// <summary>Who the change is recorded as, when the request has no actor of its own.</summary>
     public long? FallbackActorId { get; init; }
 }

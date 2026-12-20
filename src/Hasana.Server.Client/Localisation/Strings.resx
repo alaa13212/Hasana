@@ -2496,8 +2496,8 @@
   <data name="OriginalDueDate" xml:space="preserve">
     <value>Original due date</value>
   </data>
-  <data name="ManualPushCount" xml:space="preserve">
-    <value>Manual pushes</value>
+  <data name="PushCount" xml:space="preserve">
+    <value>Pushes</value>
   </data>
   <data name="PushedCount" xml:space="preserve">
     <value>{0} pushed</value>
@@ -2535,8 +2535,8 @@
   <data name="TaskSortOriginalDueDate" xml:space="preserve">
     <value>Original due date</value>
   </data>
-  <data name="TaskSortManualPushCount" xml:space="preserve">
-    <value>Manual pushes</value>
+  <data name="TaskSortPushCount" xml:space="preserve">
+    <value>Pushes</value>
   </data>
   <data name="SortDescending" xml:space="preserve">
     <value>Reverse order</value>
@@ -3909,8 +3909,8 @@
   <data name="FilterFieldCompletedOn" xml:space="preserve">
     <value>Completed on</value>
   </data>
-  <data name="FilterFieldManualPushCount" xml:space="preserve">
-    <value>Manual pushes</value>
+  <data name="FilterFieldPushCount" xml:space="preserve">
+    <value>Pushes</value>
   </data>
   <data name="FilterFieldCustomField" xml:space="preserve">
     <value>Custom field</value>
@@ -5573,5 +5573,62 @@
   </data>
   <data name="ActivityRecordedDecisionLinked" xml:space="preserve">
     <value>linked it to the recorded decision “{0}”</value>
+  </data>
+  <data name="RefusalUnknownShiftMode" xml:space="preserve">
+    <value>That way of shifting tasks does not exist.</value>
+  </data>
+  <data name="ShiftMode" xml:space="preserve">
+    <value>Shifting dependents</value>
+  </data>
+  <data name="ShiftModeIntro" xml:space="preserve">
+    <value>When a task moves later, how the tasks waiting on it move, counted in working days.</value>
+  </data>
+  <data name="ShiftModeNone" xml:space="preserve">
+    <value>None: they keep their dates</value>
+  </data>
+  <data name="ShiftModeMaintainBuffer" xml:space="preserve">
+    <value>Maintain buffer: they keep every gap</value>
+  </data>
+  <data name="ShiftModeConsumeBuffer" xml:space="preserve">
+    <value>Consume buffer: only overlapping tasks move</value>
+  </data>
+  <data name="ProjectActivityShiftModeChanged" xml:space="preserve">
+    <value>changed how dependents shift from {0} to {1}</value>
+  </data>
+  <data name="ActivityDueDateShifted" xml:space="preserve">
+    <value>shifted the Due date from {0} to {1} because “{2}” moved</value>
+  </data>
+  <data name="ShiftKeptReasonClosed" xml:space="preserve">
+    <value>Closed, so it keeps its dates</value>
+  </data>
+  <data name="ShiftKeptReasonPaused" xml:space="preserve">
+    <value>Its Due date is paused</value>
+  </data>
+  <data name="ShiftKeptReasonNoRight" xml:space="preserve">
+    <value>You may not change its Due date</value>
+  </data>
+  <data name="ShiftKeptReasonShiftModeNone" xml:space="preserve">
+    <value>Its project does not shift tasks</value>
+  </data>
+  <data name="ShiftedTasks" xml:space="preserve">
+    <value>Moved</value>
+  </data>
+  <data name="KeptTasks" xml:space="preserve">
+    <value>Kept, now in conflict</value>
+  </data>
+  <data name="ShiftedDueOn" xml:space="preserve">
+    <value>Due {0}</value>
+  </data>
+  <data name="DependentsShifted" xml:space="preserve">
+    <value>Dependent tasks moved</value>
+  </data>
+  <data name="ActivityDueDateShiftedByLink" xml:space="preserve">
+    <value>shifted the Due date from {0} to {1} because it now waits on “{2}”</value>
+  </data>
+  <data name="RefusalTooManyDependentsToShift" xml:space="preserve">
+    <value>Too many tasks wait on this one, directly or through others, to move them all. Remove some dependencies first.</value>
+  </data>
+  <data name="DependentsInConflict" xml:space="preserve">
+    <value>Dependent tasks now in conflict</value>
   </data>
 </root>

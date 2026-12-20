@@ -65,6 +65,7 @@ using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Settings;
+using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Localisation;
 using Hasana.Infrastructure.PasswordResets;
 using Hasana.Infrastructure.Projects;
@@ -204,6 +205,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskHomeService, TaskHomeService>();
         services.AddScoped<IDependencyService, DependencyService>();
         services.AddScoped<IDependencyLinks, DependencyLinks>();
+        services.AddScoped<IDependencyEdits, DependencyEdits>();
+        services.AddScoped<IDateShifts, DateShifts>();
+        services.AddScoped<IDateChangeRecorder, DateChangeRecorder>();
         services.AddScoped<ITaskOwnership, TaskOwnership>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
         services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();

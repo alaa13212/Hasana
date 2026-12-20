@@ -12,12 +12,12 @@ public static class UserTextExtensions
 
     /// <summary>
     ///     The words of <paramref name="key" /> with each text among <paramref name="arguments" /> shown as <see cref="UserText" /> where the words place it, and
-    ///     each <see cref="LeftToRightText" /> shown isolated left to right, and any other argument, such as a date or a number, formatted for the culture, from
+    ///     each <see cref="LeftToRightText" /> shown isolated left to right, each <see cref="LinkedText" /> shown as a link, and any other argument, such as a date or a number, formatted for the culture, from
     ///     <c>{0}</c> on.
     /// </summary>
     public static RenderFragment WithUserText(this IStringLocalizer<Strings> localizer, string key, params object[] arguments) => builder =>
     {
-        string words = localizer[key, arguments.Select((argument, index) => argument is string or LeftToRightText ? $"{{{index}}}" : argument).ToArray()];
+        string words = localizer[key, arguments.Select((argument, index) => argument is string or LeftToRightText or LinkedText ? $"{{{index}}}" : argument).ToArray()];
         string[] parts = PLACEHOLDER.Split(words);
         for (int index = 0; index < parts.Length; index++)
         {
@@ -33,6 +33,18 @@ public static class UserTextExtensions
                 builder.OpenElement(1, "bdi");
                 builder.AddAttribute(2, "dir", "ltr");
                 builder.AddContent(3, isolated.Text);
+                builder.CloseElement();
+                continue;
+            }
+
+            if (argument is LinkedText linked)
+            {
+                builder.OpenElement(6, "a");
+                builder.AddAttribute(7, "class", "link");
+                builder.AddAttribute(8, "href", linked.Href);
+                builder.OpenComponent<UserText>(9);
+                builder.AddComponentParameter(10, nameof(UserText.Text), linked.Text);
+                builder.CloseComponent();
                 builder.CloseElement();
                 continue;
             }

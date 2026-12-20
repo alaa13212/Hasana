@@ -2,7 +2,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>A task's dates before and after a Date change, and the token that undoes it.</summary>
+/// <summary>A task's dates before and after a Date change, the dependents it shifted and kept, and the token that undoes it all.</summary>
 public sealed record DateChangeResult
 {
     /// <summary>What undoes the change until <see cref="UndoExpiresAt" />; null when nothing changed.</summary>
@@ -17,4 +17,10 @@ public sealed record DateChangeResult
 
     /// <summary>Whether clearing the Due date stopped the task's Repeat.</summary>
     public bool DidStopRepeat { get; init; }
+
+    /// <summary>The dependent tasks the change shifted, in the order they moved.</summary>
+    public IReadOnlyList<ShiftedTask> Shifted { get; init; } = [];
+
+    /// <summary>The dependent tasks left in conflict, with why.</summary>
+    public IReadOnlyList<KeptTask> Kept { get; init; } = [];
 }

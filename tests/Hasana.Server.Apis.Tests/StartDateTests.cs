@@ -106,7 +106,7 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
 
         await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, START.AddDays(-2)), Ct);
         TaskDetail moved = await _omar.Tasks.GetTaskAsync(_task, Ct);
-        Assert.Equal((START.AddDays(-9), START.AddDays(-2), 0), (moved.StartDate, moved.DueDate, moved.ManualPushCount));
+        Assert.Equal((START.AddDays(-9), START.AddDays(-2), 0), (moved.StartDate, moved.DueDate, moved.PushCount));
 
         await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, null), Ct);
         Assert.Null((await _omar.Tasks.GetTaskAsync(_task, Ct)).StartDate);
@@ -142,7 +142,7 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
         await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(asked, START), Ct);
         await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(asked, START.AddDays(1)), Ct);
 
-        Assert.Equal(0, (await _omar.Tasks.GetTaskAsync(asked, Ct)).ManualPushCount);
+        Assert.Equal(0, (await _omar.Tasks.GetTaskAsync(asked, Ct)).PushCount);
         Assert.Equal(told, (await Inbox(requester).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct)).Count);
         Assert.Equal(leadTold, (await Inbox(_lina).GetItemsAsync(InboxQueue.Activity, Ct)).Count);
     }
