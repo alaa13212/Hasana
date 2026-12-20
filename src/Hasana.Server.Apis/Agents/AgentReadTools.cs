@@ -23,7 +23,7 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
         [Description("The id of an earlier Status update to read in full, as requestedStatusUpdate.")] long? statusUpdateId = null) => reader.GetProjectAsync(projectId, statusUpdateId, cancellationToken);
 
     [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Finds tasks, projects, teams and people. The query is the words with typed operators such as assignee:me, or the query string of a Hasana search link (q, filter, scope). " +
+    [Description("Finds tasks, projects, teams, people and Recorded decisions, each decision with its project and state (Withdrawn ones after the Standing ones that match as well). The query is the words with typed operators such as assignee:me, or the query string of a Hasana search link (q, filter, scope). " +
                  "Without a kind it shows the first few of each, with how many there are in all; with one it lists every match of that kind, 50 at a time, with a cursor for the next page.")]
     public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
 

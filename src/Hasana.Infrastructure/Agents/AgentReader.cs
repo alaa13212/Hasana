@@ -92,7 +92,8 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             PageOf(Show(found.Tasks, AgentTaskRow.From), pagedFrom),
             PageOf(Show(found.Projects, project => new AgentNamed(project.Id, project.Name)), pagedFrom),
             PageOf(Show(found.Teams, team => new AgentNamed(team.Id, team.Name)), pagedFrom),
-            PageOf(Show(found.People, person => new AgentNamed(person.Id, person.Name)), pagedFrom));
+            PageOf(Show(found.People, person => new AgentNamed(person.Id, person.Name)), pagedFrom),
+            PageOf(Show(found.RecordedDecisions, AgentRecordedDecision.From), pagedFrom));
     }
 
     public async Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest request, CancellationToken cancellationToken)

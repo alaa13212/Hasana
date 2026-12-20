@@ -119,8 +119,18 @@
                         </div>
                     </ItemTemplate>
                 </SearchSection>
+
+                <SearchSection TItem="RecordedDecisionResult" Kind="SearchKind.RecordedDecision" Group="_results.RecordedDecisions" SeeAllHref="@SeeAllOf(SearchKind.RecordedDecision)"
+                               ItemId="@(result => $"search-recorded-decision-{result.Decision.Id}")">
+                    <ItemTemplate Context="result">
+                        <RecordedDecisionRow Id="@($"search-recorded-decision-open-{result.Decision.Id}")" Decision="result.Decision" ProjectName="@result.ProjectName" DetailsId="@DECISION_DETAILS_ID"
+                                             OnOpen="decisionId => _openDecisionId = decisionId"/>
+                    </ItemTemplate>
+                </SearchSection>
             }
         }
+
+        <RecordedDecisionDetails Id="@DECISION_DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="ShowTask" OnChanged="ReloadAsync"/>
     </ChildContent>
     <Pane>
         @if (_openTaskId is { } taskId)
@@ -136,11 +146,14 @@
 
     private const string TASK_QUERY = "task";
 
+    private const string DECISION_DETAILS_ID = "search-recorded-decision-details";
+
     private SearchResults? _results;
     private bool _isLoading;
     private long _searchCount;
     private string? _loadedAddress;
     private long? _openTaskId;
+    private long? _openDecisionId;
     private SavedSearchSummary? _saved;
     private long? _loadedSavedId;
 
@@ -264,6 +277,8 @@
     private static string TaskRowClass(TaskResult task) => task.Status.IsClosed() ? "row-linked task-done" : "row-linked";
 
     private void Close() => Navigation.NavigateTo(AddressOf(Query));
+
+    private void ShowTask(long taskId) => Navigation.NavigateTo(TaskAddress(taskId));
 
     protected override void WriteFilter(string? filter) =>
         Navigation.NavigateTo(AddressOf(Query with { Where = FilterAddress.Read(filter), Kind = null }), replace: true);

@@ -43,11 +43,8 @@ internal sealed class RecordedDecisionService(
     public async Task<RecordedDecisionView> GetAsync(long recordedDecisionId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        RecordedDecision decision = await Readable(scope).AsNoTracking()
-                                        .IncludeSuperseding()
+        RecordedDecision decision = await db.ReadableRecordedDecisions(scope).AsNoTracking().ForSummary()
                                         .Include(item => item.Project)
-                                        .Include(item => item.Deciders).ThenInclude(decider => decider.Person)
-                                        .Include(item => item.WithdrawnBy)
                                         .Include(item => item.Tasks)
                                         .Include(item => item.Supersedes)
                                         .AsSplitQuery()
@@ -70,7 +67,7 @@ internal sealed class RecordedDecisionService(
     public async Task<RecordedDecisionHistory> GetHistoryAsync(RecordedDecisionHistoryQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        if (!await Readable(scope).AnyAsync(decision => decision.Id == query.RecordedDecisionId, cancellationToken))
+        if (!await db.ReadableRecordedDecisions(scope).AnyAsync(decision => decision.Id == query.RecordedDecisionId, cancellationToken))
             throw new RefusedException(Refusal.UnknownRecordedDecision);
 
         return await ReadHistoryAsync(scope, query, cancellationToken);
@@ -79,7 +76,7 @@ internal sealed class RecordedDecisionService(
     public async Task<string> GetWhyBeforeAsync(long changeId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> readable = Readable(scope).Select(decision => decision.Id);
+        IQueryable<long> readable = db.ReadableRecordedDecisions(scope).Select(decision => decision.Id);
         string whyBefore = await db.RecordedDecisionChanges.Where(change => change.Id == changeId && change.FromWhy != null && readable.Contains(change.DecisionId))
                                 .Select(change => change.FromWhy).SingleOrDefaultAsync(cancellationToken)
                             ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
@@ -91,10 +88,7 @@ internal sealed class RecordedDecisionService(
         await tasks.RequireReadAsync(taskId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         long[] taskIds = [taskId, .. await linkedTasks.MergedIntoAsync(taskId, cancellationToken)];
-        List<RecordedDecision> linked = await Readable(scope).AsNoTracking()
-            .IncludeSuperseding()
-            .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
-            .Include(decision => decision.WithdrawnBy)
+        List<RecordedDecision> linked = await db.ReadableRecordedDecisions(scope).AsNoTracking().ForSummary()
             .Where(decision => decision.Tasks.Any(link => taskIds.Contains(link.TaskId)))
             .OrderBy(decision => decision.WithdrawnAt != null).ThenByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
             .ToListAsync(cancellationToken);
@@ -211,18 +205,11 @@ internal sealed class RecordedDecisionService(
     private void RecordLinked(RecordedDecision decision, IEnumerable<long> taskIds) =>
         taskActivity.RecordAll(taskIds, new ActivityChange(ActivityKind.RecordedDecisionLinked, To: decision.What, TargetId: decision.ProjectId));
 
-    /// <summary>The Recorded decisions on projects the <paramref name="scope" /> may read.</summary>
-    private IQueryable<RecordedDecision> Readable(ReadScope scope)
-    {
-        IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        return db.RecordedDecisions.Where(decision => readable.Contains(decision.ProjectId));
-    }
-
     /// <summary>Runs <paramref name="decide" /> on the decision with <paramref name="recordedDecisionId" />, read with its deciders and links, once the caller may change its project.</summary>
     private async Task ChangeAsync(long recordedDecisionId, Func<RecordedDecision, Task> decide, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long projectId = await Readable(scope).Where(decision => decision.Id == recordedDecisionId).Select(decision => (long?)decision.ProjectId).SingleOrDefaultAsync(cancellationToken)
+        long projectId = await db.ReadableRecordedDecisions(scope).Where(decision => decision.Id == recordedDecisionId).Select(decision => (long?)decision.ProjectId).SingleOrDefaultAsync(cancellationToken)
                          ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
         await changes.ChangeProjectAsync(projectId, async () =>
         {

@@ -1308,6 +1308,12 @@
         text-decoration: underline;
     }
 
+    /* A struck link, such as a withdrawn Recorded decision, keeps its line through, hovered or not. */
+    .link.line-through,
+    .link.line-through:hover {
+        text-decoration-line: line-through;
+    }
+
     .decision-table .link {
         text-decoration: none;
     }

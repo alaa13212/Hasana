@@ -24,6 +24,9 @@ public sealed record RecordedDecisionSummary(
     /// <summary>Whether a newer Recorded decision supersedes it.</summary>
     public bool IsSuperseded => SupersededBy is not null;
 
+    /// <summary>Whether it stands or was withdrawn.</summary>
+    public RecordedDecisionState State => IsWithdrawn ? RecordedDecisionState.Withdrawn : RecordedDecisionState.Standing;
+
     /// <summary>The summary of <paramref name="decision" />, read with its deciders, who withdrew it and the decisions that supersede it.</summary>
     public static RecordedDecisionSummary From(RecordedDecision decision) =>
         new(decision.Id, decision.ProjectId, decision.What, decision.DecidedOn, PersonSummary.ByName(decision.Deciders.Select(decider => decider.Person)),

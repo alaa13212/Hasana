@@ -2213,6 +2213,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("what");
 
+                b.Property<string>("WhatSearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("what_search_text");
+
                 b.Property<string>("Why")
                     .IsRequired()
                     .HasMaxLength(100000)
