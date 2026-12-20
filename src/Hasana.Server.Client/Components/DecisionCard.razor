@@ -3,7 +3,7 @@
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
-@using Hasana.Application.Teams
+@using Hasana.Application.Reviews
 @using Hasana.Server.Client.Extensions
 @inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
@@ -59,14 +59,14 @@
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil"
                         Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill"/>
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams ?? []" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Decision.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
                         Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Deciders" Teams="Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams ?? []" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)
@@ -90,13 +90,9 @@
     [Parameter, EditorRequired]
     public DecisionRequestView Decision { get; set; } = null!;
 
-    /// <summary>The people who can be asked to decide.</summary>
+    /// <summary>The people who can be asked to decide, and the teams that can be asked to route the decision.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<PersonSummary> Deciders { get; set; } = [];
-
-    /// <summary>The teams that can be asked to route the decision.</summary>
-    [Parameter]
-    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+    public ReviewRequestOptions Options { get; set; } = null!;
 
     private DecisionRoundView Round => Decision.Rounds[^1];
 
@@ -114,7 +110,7 @@
     /// <summary>Puts the request as it stands in the form, leaving what is being changed there.</summary>
     private void Fill()
     {
-        bool isDeciderOffered = Round.Decider is { } decider && Deciders.Any(person => person.Id == decider.Id);
+        bool isDeciderOffered = Round.Decider is { } decider && Options.Candidates.Any(person => person.Id == decider.Id);
         DecisionRequestForm standing = new()
         {
             TaskId = TaskId,

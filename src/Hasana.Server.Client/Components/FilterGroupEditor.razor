@@ -1,5 +1,4 @@
 @using Hasana.Application.Filtering
-@using Hasana.Domain.Calendar
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@Id" class="filter-group flex flex-col gap-2">
@@ -8,14 +7,14 @@
     @for (int index = 0; index < Group.Conditions.Count; index++)
     {
         FilterCondition condition = Group.Conditions[index];
-        <FilterConditionRow @key="condition" Id="@($"{Id}-{index}")" Condition="condition" Choices="Choices" Calendar="Calendar" IsInProject="IsInProject" OnChanged="OnChanged"
+        <FilterConditionRow @key="condition" Id="@($"{Id}-{index}")" Condition="condition" Context="Context" OnChanged="OnChanged"
                             OnRemove="() => RemoveAsync(condition)"/>
     }
     @for (int index = 0; index < Group.Groups.Count; index++)
     {
         FilterGroup inner = Group.Groups[index];
         <div @key="inner" class="filter-inner rounded-box border border-base-300 p-2">
-            <FilterGroupEditor Id="@($"{Id}-g{index}")" Group="inner" Choices="Choices" Calendar="Calendar" IsInProject="IsInProject" Depth="Depth + 1" OnChanged="OnChanged"/>
+            <FilterGroupEditor Id="@($"{Id}-g{index}")" Group="inner" Context="Context" Depth="Depth + 1" OnChanged="OnChanged"/>
             <ActionButton Id="@($"{Id}-g{index}-remove")" Class="btn-ghost btn-sm" Text="@Localizer["FilterRemoveGroup"]" OnClick="() => RemoveGroupAsync(inner)"/>
         </div>
     }
@@ -39,14 +38,7 @@
     public FilterGroup Group { get; set; } = null!;
 
     [Parameter, EditorRequired]
-    public FilterChoices Choices { get; set; } = null!;
-
-    [Parameter, EditorRequired]
-    public WorkingCalendar Calendar { get; set; } = null!;
-
-    /// <summary>Whether the page shows one project.</summary>
-    [Parameter]
-    public bool IsInProject { get; set; }
+    public FilterEditorContext Context { get; set; } = null!;
 
     /// <summary>How deep the group is nested, the outermost being 1.</summary>
     [Parameter]

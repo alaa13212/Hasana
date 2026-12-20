@@ -1,0 +1,8 @@
+{
+  "name": "hasana-duplicates",
+  "private": true,
+  "description": "jscpd for scripts/check-duplicates.sh only: nothing in the app's build uses Node.",
+  "devDependencies": {
+    "jscpd": "5.4.3"
+  }
+}

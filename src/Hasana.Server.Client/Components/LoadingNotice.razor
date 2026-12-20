@@ -1,0 +1,17 @@
+@using Hasana.Application.Refusals
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Refusal is { } refusal)
+{
+    <RefusalAlert Refusal="refusal"/>
+}
+else
+{
+    <p>@Localizer["Loading"]</p>
+}
+
+@code {
+    /// <summary>What reading the data was refused for; null while it is still being read.</summary>
+    [Parameter]
+    public Refusal? Refusal { get; set; }
+}

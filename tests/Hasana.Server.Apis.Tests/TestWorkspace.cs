@@ -181,6 +181,25 @@ internal sealed class TestWorkspace : IAsyncDisposable
         }
     }
 
+    /// <summary>Adds an Art team with Mona Al-Saud in it as a member.</summary>
+    public async Task<(long ArtId, Member Mona)> AddArtWithMonaAsync()
+    {
+        long art = await CreateTeamAsync("Art");
+        return (art, await AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member)));
+    }
+
+    /// <summary>Lets the job worker run until only <paramref name="files" /> files are kept.</summary>
+    public async Task ReleasedAsync(int files)
+    {
+        for (int attempt = 0; attempt < 400 && Server.Files.Keys.Count > files; attempt++)
+        {
+            Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+
+        Assert.Equal(files, Server.Files.Keys.Count);
+    }
+
     /// <summary>Gives a task a status straight in the database, as a review, a decision or a closing action would.</summary>
     public async Task SetStatusDirectlyAsync(long taskId, WorkStatus status)
     {
@@ -285,6 +304,21 @@ internal sealed class TestWorkspace : IAsyncDisposable
             Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = personId }, Ct);
 
         public Task<long> QuickAddAsync(QuickAddForm form) => Tasks.QuickAddAsync(form, Ct);
+
+        /// <summary>Adds a task named <paramref name="name" /> to the project and assigns it to themselves.</summary>
+        public async Task<long> QuickAddOwnAsync(long projectId, string name)
+        {
+            long task = await QuickAddAsync(projectId, name);
+            await AssignAsync(task, Id);
+            return task;
+        }
+
+        /// <summary>Requests approval of the task with one deliverable that <paramref name="reviewers" /> review.</summary>
+        public Task RequestApprovalAsync(long taskId, params Member[] reviewers) =>
+            Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = taskId, Deliverables = [new DeliverableForm { ReviewerIds = reviewers.Select(reviewer => reviewer.Id).ToList() }] }, Ct);
+
+        /// <summary>The id of the first deliverable of the task's review.</summary>
+        public async Task<long> FirstDeliverableIdAsync(long taskId) => (await Tasks.GetTaskAsync(taskId, Ct)).Review!.Deliverables[0].Id;
 
         public Task AssignTeamAsync(long taskId, long teamId) =>
             Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, TeamId = teamId }, Ct);

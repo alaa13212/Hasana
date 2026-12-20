@@ -596,18 +596,12 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public async Task Losing_sight_of_a_task_while_writing_in_it_shows_not_found_and_clears_everything_including_unsaved_text(string code, string notFound)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = Show(21);
-        pane.Find("#task-name").Change("Unsaved title");
-        pane.Find("#task-description").Input("Unsaved description");
+        IRenderedComponent<TaskPane> pane = ShowWithUnsavedText();
         Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
 
         await ChangeElsewhereAsync(pane, 21);
 
-        Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
-        Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
-        Assert.DoesNotContain("Unsaved title", pane.Markup);
-        Assert.DoesNotContain("Unsaved description", pane.Markup);
-        AssertFitsAPhone(pane);
+        AssertNotFoundAndCleared(pane, notFound);
     }
 
     [Theory]
@@ -618,9 +612,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public async Task Losing_sight_mid_fetch_when_assignable_or_destinations_refuse_shows_not_found_and_clears_state(bool shouldRefuseAssignable, string code, string notFound)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = Show(21);
-        pane.Find("#task-name").Change("Unsaved title");
-        pane.Find("#task-description").Input("Unsaved description");
+        IRenderedComponent<TaskPane> pane = ShowWithUnsavedText();
         if (shouldRefuseAssignable)
             Server.Refuse<ITaskService>(service => service.GetAssignableAsync(0, default), Refusal.UnknownTask);
         else
@@ -628,11 +620,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         await ChangeElsewhereAsync(pane, 21);
 
-        Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
-        Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
-        Assert.DoesNotContain("Unsaved title", pane.Markup);
-        Assert.DoesNotContain("Unsaved description", pane.Markup);
-        AssertFitsAPhone(pane);
+        AssertNotFoundAndCleared(pane, notFound);
     }
 
     [Theory]
@@ -683,6 +671,25 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
     private Task ChangeElsewhereAsync(IRenderedComponent<TaskPane> pane, long taskId) =>
         pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, taskId)));
+
+    /// <summary>Opens task 21 and writes a name and a description that are not saved yet.</summary>
+    private IRenderedComponent<TaskPane> ShowWithUnsavedText()
+    {
+        IRenderedComponent<TaskPane> pane = Show(21);
+        pane.Find("#task-name").Change("Unsaved title");
+        pane.Find("#task-description").Input("Unsaved description");
+        return pane;
+    }
+
+    /// <summary>Checks that the pane says the task is gone and shows nothing of it, the unsaved text included.</summary>
+    private static void AssertNotFoundAndCleared(IRenderedComponent<TaskPane> pane, string notFound)
+    {
+        Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
+        Assert.DoesNotContain("Unsaved title", pane.Markup);
+        Assert.DoesNotContain("Unsaved description", pane.Markup);
+        AssertFitsAPhone(pane);
+    }
 
     private IRenderedComponent<TaskPane> Show(long taskId) =>
         WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId)));

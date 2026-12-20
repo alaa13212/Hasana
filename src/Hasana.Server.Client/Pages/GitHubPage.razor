@@ -10,14 +10,7 @@
 
 @if (_settings is null)
 {
-    @if (Refusal is { } refusal)
-    {
-        <RefusalAlert Refusal="refusal"/>
-    }
-    else
-    {
-        <p>@Localizer["Loading"]</p>
-    }
+    <LoadingNotice Refusal="Refusal"/>
 }
 else
 {

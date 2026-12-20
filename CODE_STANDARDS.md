@@ -195,6 +195,8 @@ Generated migrations are `internal`; change the `public` that `dotnet ef migrati
 
 Review treats these smells (Fowler, _Refactoring_, ch. 3) as judgement calls. A rule above overrides any of them.
 
+`scripts/check-duplicates.sh` (jscpd, in `scripts/check.sh` and CI) fails on any block of C# or Razor of 10 lines or more that appears twice. Fix it by extracting the shared shape; there is no list of known duplicates.
+
 | Smell | What it is | Fix |
 |---|---|---|
 | Mysterious Name | A name that does not reveal what the symbol does or holds | Rename it; if no honest name comes, rethink the design |

@@ -31,6 +31,9 @@ jobs:
         run: sh scripts/next-version.test.sh
       - name: Affected projects
         run: sh scripts/affected-projects.test.sh
+      # jscpd runs on the runner's own Node: Node runs only this check, never the app's build.
+      - name: No duplicated blocks
+        run: sh scripts/check-duplicates.sh && sh scripts/check-duplicates.test.sh
 
   build:
     runs-on: ubuntu-latest

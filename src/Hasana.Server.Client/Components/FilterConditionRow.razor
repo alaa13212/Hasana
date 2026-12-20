@@ -1,5 +1,4 @@
 @using Hasana.Application.Filtering
-@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -8,7 +7,7 @@
                   Value="Current" ValueChanged="PickFieldAsync" Class="select-sm w-auto"/>
     <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="FilterFields.OperatorsOf(Condition)"
                   ItemText="Localizer.Name" Value="Condition.Operator" ValueChanged="PickOperatorAsync" Class="select-sm w-auto"/>
-    <FilterValueEditor Id="@Id" Condition="Condition" Choices="Choices" Calendar="Calendar" OnChanged="ChangedAsync"/>
+    <FilterValueEditor Id="@Id" Condition="Condition" Choices="Context.Choices" Calendar="Context.Calendar" OnChanged="ChangedAsync"/>
     @if (Condition.IsUnavailable)
     {
         <span id="@($"{Id}-unavailable")" class="badge badge-warning badge-sm">@Localizer["FilterUnavailable"]</span>
@@ -29,14 +28,7 @@
     public FilterCondition Condition { get; set; } = null!;
 
     [Parameter, EditorRequired]
-    public FilterChoices Choices { get; set; } = null!;
-
-    [Parameter, EditorRequired]
-    public WorkingCalendar Calendar { get; set; } = null!;
-
-    /// <summary>Whether the page shows one project.</summary>
-    [Parameter]
-    public bool IsInProject { get; set; }
+    public FilterEditorContext Context { get; set; } = null!;
 
     /// <summary>Runs once the condition was changed.</summary>
     [Parameter]
@@ -55,9 +47,9 @@
     {
         get
         {
-            List<FilterFieldOption> fields = BUILT_IN.Where(built => built != (IsInProject ? FilterField.Project : FilterField.Section))
+            List<FilterFieldOption> fields = BUILT_IN.Where(built => built != (Context.IsInProject ? FilterField.Project : FilterField.Section))
                 .Select(built => new FilterFieldOption(built))
-                .Concat(Choices.Fields.Select(custom => new FilterFieldOption(FilterField.CustomField, custom.Name, custom.Kind)))
+                .Concat(Context.Choices.Fields.Select(custom => new FilterFieldOption(FilterField.CustomField, custom.Name, custom.Kind)))
                 .ToList();
             if (Condition.Field == FilterField.CustomField && !fields.Any(option => option.CustomKind == Condition.CustomKind && string.Equals(option.CustomName, Condition.CustomName, StringComparison.OrdinalIgnoreCase)))
                 fields.Add(new FilterFieldOption(FilterField.CustomField, Condition.CustomName, Condition.CustomKind));
@@ -71,7 +63,7 @@
         if (option.Field != FilterField.CustomField)
             return Localizer.Name(option.Field);
 
-        bool isShared = Choices.Fields.Count(field => string.Equals(field.Name, option.CustomName, StringComparison.OrdinalIgnoreCase)) > 1;
+        bool isShared = Context.Choices.Fields.Count(field => string.Equals(field.Name, option.CustomName, StringComparison.OrdinalIgnoreCase)) > 1;
         return isShared && option.CustomKind is { } kind ? Localizer["FilterFieldOfKind", option.CustomName ?? string.Empty, Localizer.Name(kind)] : option.CustomName ?? string.Empty;
     }
 

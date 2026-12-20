@@ -1,0 +1,14 @@
+{
+  "minLines": 10,
+  "minTokens": 50,
+  "format": ["csharp", "razor"],
+  "ignore": ["**/Migrations/**", "**/bin/**", "**/obj/**", "**/node_modules/**"],
+  "ignorePattern": [
+    "(?m)^[ \\t]*(global[ \\t]+)?using[ \\t]+[\\w.= \\t]+;[ \\t]*$",
+    "(?m)^[ \\t]*namespace[ \\t]+[\\w.]+;",
+    "(?m)^@using[ \\t]+[\\w.]+"
+  ],
+  "reporters": ["console"],
+  "exitCode": 1,
+  "noTips": true
+}

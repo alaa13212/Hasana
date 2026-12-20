@@ -17,6 +17,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private long _loadVersion;
     private bool _isLoadRefusal;
     private bool _isDisposed;
+    private object? _readFor;
 
     /// <summary>Runs after a change was made, so the page reads what changed again.</summary>
     [Parameter]
@@ -67,6 +68,17 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         _isLoadRefusal = false;
         IsMissing = false;
         return RunLoadAsync();
+    }
+
+    /// <summary>Loads the first time and reads again each time <paramref name="source" /> is a new object, such as a fresh read the page passed down.</summary>
+    protected Task ReadForAsync(object source)
+    {
+        if (ReferenceEquals(_readFor, source))
+            return Task.CompletedTask;
+
+        bool isFirst = _readFor is null;
+        _readFor = source;
+        return isFirst ? LoadAsync() : ReloadAsync();
     }
 
     /// <summary>Reads the component's data again, coalescing reloads that arrive while a change or another load is running.</summary>

@@ -253,7 +253,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Empty((await DetailAsync()).Attachments!);
         await PurgeAsync(id);
-        await ReleasedAsync(0);
+        await _workspace.ReleasedAsync(0);
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains((ActivityKind.AttachmentRemoved, "hero.png", null), await HistoryAsync());
         Assert.Single(_workspace.Server.Files.Keys);
         await PurgeAsync(id);
-        await ReleasedAsync(0);
+        await _workspace.ReleasedAsync(0);
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
 
-        await ReleasedAsync(2);
+        await _workspace.ReleasedAsync(2);
         Assert.Equal(2, (await DetailAsync()).Attachments!.Count);
         Assert.Equal(HttpStatusCode.OK, await Files(_mona).DownloadStatusAsync(posted));
     }
@@ -462,16 +462,4 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>Purges the attachment from the deleted list as a workspace admin.</summary>
     private Task PurgeAsync(long attachmentId) =>
         _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = attachmentId }, Ct);
-
-    /// <summary>Lets the job worker run until only <paramref name="files" /> files are kept.</summary>
-    private async Task ReleasedAsync(int files)
-    {
-        for (int attempt = 0; attempt < 400 && _workspace.Server.Files.Keys.Count > files; attempt++)
-        {
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.Equal(files, _workspace.Server.Files.Keys.Count);
-    }
 }

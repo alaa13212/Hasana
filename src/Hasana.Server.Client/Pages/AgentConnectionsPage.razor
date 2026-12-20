@@ -1,7 +1,6 @@
 @attribute [Route(AgentConnectionsPage.ROUTE)]
-@inherits ActingComponentBase
+@inherits AdminPageBase
 @using Hasana.Application.Agents
-@using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
 @inject IAgentConnectionService Connections
 @inject IStringLocalizer<Strings> Localizer
@@ -55,17 +54,8 @@
 
     private AllAgentConnections? _agents;
 
-    /// <summary>The person signed in, as the shell passes them down.</summary>
-    [CascadingParameter]
-    private SignedInPerson Person { get; set; } = null!;
-
-    protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
-    {
-        if (Person.IsWorkspaceAdmin)
-            _agents = await Connections.GetAllAsync(cancellationToken);
-    }
+    protected override async Task ReadForAdminAsync(CancellationToken cancellationToken) =>
+        _agents = await Connections.GetAllAsync(cancellationToken);
 
     private Task BlockAsync(long clientId) => ActAsync(() => Connections.BlockClientAsync(clientId, CancellationToken.None));
 }

@@ -4,12 +4,10 @@ using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
-using Hasana.Application.Sections;
 using Hasana.Application.Settings;
 using Hasana.Application.Teams;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -352,26 +350,8 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     private static ProjectActivityView ActivityOf(ProjectActivityKind kind) =>
         new(SARA, DefaultServerAnswers.POSTED, kind, null, null) { ToLabelOrName = "Ship in May" };
 
-    private static TaskDetail Task(IReadOnlyList<TaskHomeView> homes) => new(
-        Id: 1,
-        ProjectId: DefaultServerAnswers.LAUNCH,
-        ProjectName: "Launch",
-        ParentId: null,
-        Name: "Ship feature",
-        Description: string.Empty,
-        DescriptionHtml: string.Empty,
-        Status: WorkStatus.InProgress,
-        CanEdit: true,
-        SubtaskSections: [new SectionView(null, null, [])],
-        Assignee: null,
-        CanAssign: false,
-        Homes: homes,
-        Fields: [],
-        Tags: [],
-        Followers: [],
-        IsFollowing: false,
-        CanAddToProject: false,
-        Dependencies: TaskDependencies.None);
+    private static TaskDetail Task(IReadOnlyList<TaskHomeView> homes) =>
+        DefaultServerAnswers.BARE_TASK_DETAIL with { ProjectId = DefaultServerAnswers.LAUNCH, ProjectName = "Launch", Homes = homes };
 
     private void AnswerTask(TaskDetail detail)
     {

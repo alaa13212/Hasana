@@ -21,6 +21,10 @@ pre-commit:
       priority: 4
       glob: "scripts/affected-projects*.sh"
       run: sh scripts/affected-projects.test.sh
+    check-duplicates-test:
+      priority: 5
+      glob: "scripts/check-duplicates*.sh"
+      run: sh scripts/check-duplicates.test.sh
     no-ponytail-comments:
       priority: 7
       run: sh scripts/no-ponytail.sh

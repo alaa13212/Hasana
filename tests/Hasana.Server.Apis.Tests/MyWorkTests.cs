@@ -49,13 +49,13 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task My_Tasks_lists_my_open_tasks_as_my_move_and_those_completed_in_the_last_7_days()
     {
-        long sketch = await TaskOfAsync(_mona, "Sketch");
-        long old = await TaskOfAsync(_mona, "Old");
+        long sketch = await _mona.QuickAddOwnAsync(_project, "Sketch");
+        long old = await _mona.QuickAddOwnAsync(_project, "Old");
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = old, Status = WorkStatus.Done }, Ct);
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(8));
-        long fresh = await TaskOfAsync(_mona, "Fresh");
+        long fresh = await _mona.QuickAddOwnAsync(_project, "Fresh");
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = fresh, Status = WorkStatus.Done }, Ct);
-        await TaskOfAsync(_sara, "Not mine");
+        await _sara.QuickAddOwnAsync(_project, "Not mine");
 
         MyTasks mine = await MineAsync(_mona);
 
@@ -67,15 +67,15 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_task_under_review_waits_on_others_is_the_reviewers_move_and_returns_to_the_top_marked_when_a_verdict_arrives()
     {
-        long reviewed = await TaskOfAsync(_mona, "Reviewed");
+        long reviewed = await _mona.QuickAddOwnAsync(_project, "Reviewed");
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        long newer = await TaskOfAsync(_mona, "Newer");
-        await RequestAsync(reviewed, _sara);
+        long newer = await _mona.QuickAddOwnAsync(_project, "Newer");
+        await _huda.RequestApprovalAsync(reviewed, _sara);
 
         MyTasks waiting = await MineAsync(_mona);
         MyTaskRow owed = Assert.Single((await MineAsync(_sara)).YourMove);
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = reviewed, DeliverableId = await DeliverableOfAsync(reviewed), Round = 1, Verdict = Verdict.RequestChanges, Comment = "Darker" }, Ct);
+        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = reviewed, DeliverableId = await _mona.FirstDeliverableIdAsync(reviewed), Round = 1, Verdict = Verdict.RequestChanges, Comment = "Darker" }, Ct);
         MyTasks back = await MineAsync(_mona);
 
         Assert.Equal([reviewed], Ids(waiting.WaitingOnOthers));
@@ -89,9 +89,9 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_cancelled_review_brings_no_back_mark_and_one_of_two_approvals_keeps_the_task_waiting()
     {
-        long task = await TaskOfAsync(_mona, "Sketch");
-        await RequestAsync(task, _sara, _lead);
-        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await DeliverableOfAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
+        await _huda.RequestApprovalAsync(task, _sara, _lead);
+        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await _mona.FirstDeliverableIdAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);
 
         Assert.Equal([task], Ids((await MineAsync(_mona)).WaitingOnOthers));
 
@@ -103,7 +103,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_Decision_request_waits_on_others_until_decided()
     {
-        long task = await TaskOfAsync(_mona, "Sketch");
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
         await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = task, Question = "Which?", DeciderId = _sara.Id }, Ct);
 
         MyTasks waiting = await MineAsync(_mona);
@@ -156,9 +156,9 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Verdicts_on_my_waiting_task_and_triage_of_my_request_land_in_Waiting_on_others_and_mentions_stay_in_Activity()
     {
-        long task = await TaskOfAsync(_mona, "Sketch");
-        await RequestAsync(task, _sara);
-        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await DeliverableOfAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
+        await _huda.RequestApprovalAsync(task, _sara);
+        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await _mona.FirstDeliverableIdAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);
         long asked = await _huda.QuickAddAsync(_project, "Poster");
         await _huda.AssignTeamAsync(asked, _art);
         await _workspace.Server.Api<IIntakeService>(_lead.Browser).DeclineAsync(new DeclineForm { TaskId = asked, Reason = "No budget" }, Ct);
@@ -174,9 +174,9 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Your_move_keeps_the_order_I_drag_it_into_and_newly_assigned_tasks_arrive_on_top()
     {
-        long first = await TaskOfAsync(_mona, "First");
+        long first = await _mona.QuickAddOwnAsync(_project, "First");
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        long second = await TaskOfAsync(_mona, "Second");
+        long second = await _mona.QuickAddOwnAsync(_project, "Second");
         Assert.Equal([second, first], Ids((await MineAsync(_mona)).YourMove));
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
 
@@ -184,7 +184,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal([first, second], Ids((await MineAsync(_mona)).YourMove));
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        long third = await TaskOfAsync(_mona, "Third");
+        long third = await _mona.QuickAddOwnAsync(_project, "Third");
         Assert.Equal([third, first, second], Ids((await MineAsync(_mona)).YourMove));
 
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -197,9 +197,9 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task My_own_sections_hold_the_tasks_I_drag_into_them_in_order_and_removing_one_returns_its_tasks_to_Your_move()
     {
-        long first = await TaskOfAsync(_mona, "First");
-        long second = await TaskOfAsync(_mona, "Second");
-        long third = await TaskOfAsync(_mona, "Third");
+        long first = await _mona.QuickAddOwnAsync(_project, "First");
+        long second = await _mona.QuickAddOwnAsync(_project, "Second");
+        long third = await _mona.QuickAddOwnAsync(_project, "Third");
         long later = await Work(_mona).AddSectionAsync(new NewMyTaskSectionForm { Name = "Later" }, Ct);
         long someday = await Work(_mona).AddSectionAsync(new NewMyTaskSectionForm { Name = "Someday" }, Ct);
 
@@ -223,7 +223,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Nobody_moves_into_renames_or_removes_another_persons_section_and_a_section_needs_a_name()
     {
-        long task = await TaskOfAsync(_sara, "Sketch");
+        long task = await _sara.QuickAddOwnAsync(_project, "Sketch");
         long monas = await Work(_mona).AddSectionAsync(new NewMyTaskSectionForm { Name = "Later" }, Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => Work(_sara).MoveAsync(new MoveMyTaskForm { TaskId = task, SectionId = monas }, Ct));
@@ -236,14 +236,14 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Live_updates_tell_a_person_and_nobody_else_that_their_Inbox_changed()
     {
-        long task = await TaskOfAsync(_mona, "Sketch");
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
         ChangeSignal signal = new();
         IChangeFeed feed = _workspace.Server.ChangeFeed(_sara.Browser);
         await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Inbox, _sara.Id), signal.SignalAsync);
         ChangeSignal other = new();
         await using IAsyncDisposable refused = await feed.WatchAsync(new LiveItem(LiveItemKind.Inbox, _huda.Id), other.SignalAsync);
 
-        await RequestAsync(task, _sara);
+        await _huda.RequestApprovalAsync(task, _sara);
 
         await signal.WaitAsync();
         await other.AssertNoneAsync();
@@ -252,13 +252,13 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_Today_view_lists_my_late_and_due_tasks_the_answers_due_and_the_late_Intake_of_teams_I_lead_directly()
     {
-        long late = await TaskOfAsync(_lead, "Late");
-        long due = await TaskOfAsync(_lead, "Due");
-        long later = await TaskOfAsync(_lead, "Later");
-        long paused = await TaskOfAsync(_lead, "Paused");
-        await RequestAsync(paused, _mona);
-        long reviewed = await TaskOfAsync(_mona, "Reviewed");
-        await RequestAsync(reviewed, _lead);
+        long late = await _lead.QuickAddOwnAsync(_project, "Late");
+        long due = await _lead.QuickAddOwnAsync(_project, "Due");
+        long later = await _lead.QuickAddOwnAsync(_project, "Later");
+        long paused = await _lead.QuickAddOwnAsync(_project, "Paused");
+        await _huda.RequestApprovalAsync(paused, _mona);
+        long reviewed = await _mona.QuickAddOwnAsync(_project, "Reviewed");
+        await _huda.RequestApprovalAsync(reviewed, _lead);
         long waiting = await _sara.QuickAddAsync(_project, "Waiting");
         await _sara.AssignTeamAsync(waiting, _art);
         long below = await _workspace.CreateTeamAsync("Comics", _art);
@@ -282,9 +282,9 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Moves_made_at_the_same_time_all_land()
     {
-        long first = await TaskOfAsync(_mona, "First");
-        long second = await TaskOfAsync(_mona, "Second");
-        long third = await TaskOfAsync(_mona, "Third");
+        long first = await _mona.QuickAddOwnAsync(_project, "First");
+        long second = await _mona.QuickAddOwnAsync(_project, "Second");
+        long third = await _mona.QuickAddOwnAsync(_project, "Third");
 
         await Task.WhenAll(MoveAsync(_mona, (first, null)), MoveAsync(_mona, (second, null)), MoveAsync(_mona, (third, null)));
 
@@ -294,7 +294,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_task_keeps_waiting_while_any_deliverable_sits_with_reviewers_and_comes_back_only_once_nothing_does()
     {
-        long task = await TaskOfAsync(_mona, "Sketch");
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
         await _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm
         {
             TaskId = task,
@@ -325,8 +325,8 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         long copy = await _workspace.CreateTeamAsync("Copy");
         TestWorkspace.Member writer = await _workspace.AddPersonToAsync("Omar Haddad", (copy, TeamRole.Member));
         TestWorkspace.Member copyLead = await _workspace.AddPersonToAsync("Lina Faris", (copy, TeamRole.Lead));
-        long reviewed = await TaskOfAsync(_mona, "Reviewed");
-        long decided = await TaskOfAsync(_mona, "Decided");
+        long reviewed = await _mona.QuickAddOwnAsync(_project, "Reviewed");
+        long decided = await _mona.QuickAddOwnAsync(_project, "Decided");
         await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = reviewed, Deliverables = [new DeliverableForm { TeamId = copy }] }, Ct);
         await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = decided, Question = "Which?", TeamId = copy }, Ct);
 
@@ -336,7 +336,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(14));
         Assert.Equal(2, (await Work(copyLead).GetTodayAsync(Ct)).Answers.Count);
 
-        await copyLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = reviewed, DeliverableId = await DeliverableOfAsync(reviewed), TargetId = writer.Id }, Ct);
+        await copyLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = reviewed, DeliverableId = await _mona.FirstDeliverableIdAsync(reviewed), TargetId = writer.Id }, Ct);
 
         Assert.Equal([reviewed], Ids((await MineAsync(writer)).YourMove));
         Assert.Equal([decided], Ids((await MineAsync(copyLead)).YourMove));
@@ -345,7 +345,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Today_lists_two_deliverables_owed_on_one_task_once()
     {
-        long task = await TaskOfAsync(_mona, "Sketch");
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
         await _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm
         {
             TaskId = task,
@@ -375,8 +375,8 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long task = await _huda.QuickAddAsync(_project, "Poster");
         await _huda.AssignTeamAsync(task, _art);
-        await RequestAsync(task, _sara);
-        await GiveAsync(_sara, (task, await DeliverableOfAsync(task), Verdict.Approve));
+        await _huda.RequestApprovalAsync(task, _sara);
+        await GiveAsync(_sara, (task, await _mona.FirstDeliverableIdAsync(task), Verdict.Approve));
 
         Assert.Contains(await ItemsAsync(_huda, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.ReviewApproved);
     }
@@ -385,7 +385,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Live_updates_tell_a_person_of_their_My_Tasks_when_they_take_a_task_reorder_or_come_to_owe_an_answer()
     {
         long task = await _mona.QuickAddAsync(_project, "Sketch");
-        long other = await TaskOfAsync(_mona, "Other");
+        long other = await _mona.QuickAddOwnAsync(_project, "Other");
         ChangeSignal mona = new();
         ChangeSignal sara = new();
         await using IAsyncDisposable monaWatch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _mona.Id), mona.SignalAsync);
@@ -398,19 +398,19 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         await MoveAsync(_mona, (other, null));
         await mona.WaitAsync();
 
-        await RequestAsync(task, _sara);
+        await _huda.RequestApprovalAsync(task, _sara);
         await sara.WaitAsync();
     }
 
     [Fact]
     public async Task A_review_asked_while_the_assignee_reorders_leaves_no_back_mark()
     {
-        long task = await TaskOfAsync(_mona, "Sketch");
-        long other = await TaskOfAsync(_mona, "Other");
-        await RequestAsync(task, _sara);
-        await GiveAsync(_sara, (task, await DeliverableOfAsync(task), Verdict.RequestChanges));
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
+        long other = await _mona.QuickAddOwnAsync(_project, "Other");
+        await _huda.RequestApprovalAsync(task, _sara);
+        await GiveAsync(_sara, (task, await _mona.FirstDeliverableIdAsync(task), Verdict.RequestChanges));
         Assert.True((await MineAsync(_mona)).YourMove.Single(row => row.Task.Id == task).IsBack);
-        long deliverable = await DeliverableOfAsync(task);
+        long deliverable = await _mona.FirstDeliverableIdAsync(task);
 
         await Task.WhenAll(MoveAsync(_mona, (other, null)), _huda.Reviews.ResubmitAsync(new ResubmitForm { TaskId = task, DeliverableId = deliverable }, Ct));
 
@@ -422,7 +422,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long copy = await _workspace.CreateTeamAsync("Copy");
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Faris", (copy, TeamRole.Member));
-        long task = await TaskOfAsync(_mona, "Decided");
+        long task = await _mona.QuickAddOwnAsync(_project, "Decided");
         await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = task, Question = "Which?", DeciderId = _sara.Id }, Ct);
         long request = (await _mona.Tasks.GetTaskAsync(task, Ct)).DecisionRequests!.Single().Id;
         ChangeSignal sara = new();
@@ -451,18 +451,6 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task MoveAsync(TestWorkspace.Member member, (long TaskId, long? Before) move) =>
         Work(member).MoveAsync(new MoveMyTaskForm { TaskId = move.TaskId, BeforeTaskId = move.Before }, Ct);
-
-    private async Task<long> TaskOfAsync(TestWorkspace.Member assignee, string name)
-    {
-        long task = await assignee.QuickAddAsync(_project, name);
-        await assignee.AssignAsync(task, assignee.Id);
-        return task;
-    }
-
-    private Task RequestAsync(long taskId, params TestWorkspace.Member[] reviewers) =>
-        _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = taskId, Deliverables = [new DeliverableForm { ReviewerIds = reviewers.Select(reviewer => reviewer.Id).ToList() }] }, Ct);
-
-    private async Task<long> DeliverableOfAsync(long taskId) => (await _mona.Tasks.GetTaskAsync(taskId, Ct)).Review!.Deliverables[0].Id;
 
     private Task GiveAsync(TestWorkspace.Member reviewer, (long TaskId, long DeliverableId, Verdict Verdict) verdict) =>
         reviewer.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = verdict.TaskId, DeliverableId = verdict.DeliverableId, Round = 1, Verdict = verdict.Verdict, Comment = "Note" }, Ct);

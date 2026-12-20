@@ -1,7 +1,7 @@
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -11,18 +11,13 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Projects;
 
 /// <summary>Reminds whoever owes a Delivery project's Status update at eight in the morning of each due day, and tells the owning team's leaders once when it goes late.</summary>
-internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<StatusCadenceWorker> logger) : PeriodicWorkerBase(scopes, clock, logger)
+internal sealed class StatusCadenceWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<StatusCadenceWorker> logger) : CalendarWorkerBase(scopes, clock, logger)
 {
     private static readonly TimeOnly REMINDER_TIME = new(8, 0);
 
-    private readonly TimeProvider _clock = clock;
-
-    protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
+    protected override async Task CheckAsync(IServiceProvider services, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         HasanaDbContext db = services.GetRequiredService<HasanaDbContext>();
-        if (await db.FindCalendarAsync(_clock, cancellationToken) is not { } calendar)
-            return;
-
         DateOnly today = calendar.Today;
         DateOnly? remindFor = calendar.TimeOfDay >= REMINDER_TIME ? today : null;
         IStatusOwings owings = services.GetRequiredService<IStatusOwings>();

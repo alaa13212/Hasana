@@ -80,12 +80,6 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>How the project's tasks move when a task they wait on moves later.</summary>
     public ShiftMode ShiftMode { get; set; }
 
-    /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
-    [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
-
-    /// <summary>The folded text of the row that search looks in.</summary>
-    public string SearchText { get; set; } = string.Empty;
-
     /// <inheritdoc />
     public long? ImportLoadId { get; set; }
 
@@ -94,6 +88,12 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     /// <inheritdoc />
     public ImportLoad? ImportLoad { get; set; }
+
+    /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
+    [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
+
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
 
     public Team Team { get; set; } = null!;
 

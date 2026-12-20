@@ -237,14 +237,8 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         ISignInService signIn = install.Server.Api<ISignInService>(new CookieContainer());
         await install.FailSignInsAsync(secret, 5);
 
-        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(install.OmarSignIn(install.CodeFor(secret)), Ct));
         await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(install.OmarSignIn(install.WrongCode(secret)), Ct));
-        install.Server.Clock.Advance(TimeSpan.FromMinutes(14));
-        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(install.OmarSignIn(install.CodeFor(secret)), Ct));
-        install.Server.Clock.Advance(TimeSpan.FromMinutes(2));
-        await signIn.SignInAsync(install.OmarSignIn(install.CodeFor(secret)), Ct);
-
-        Assert.Equal("Omar Haddad", (await signIn.GetStateAsync(Ct)).Person?.Name);
+        await install.AssertLockedForFifteenMinutesAsync(signIn, secret);
     }
 
     [Fact]
@@ -259,13 +253,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
             .SetProperty(omar => omar.AuthenticatorLockedUntil, (DateTimeOffset?)null), Ct);
         ISignInService signIn = install.Server.Api<ISignInService>(new CookieContainer());
 
-        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(install.OmarSignIn(install.CodeFor(secret)), Ct));
-        install.Server.Clock.Advance(TimeSpan.FromMinutes(14));
-        await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(install.OmarSignIn(install.CodeFor(secret)), Ct));
-        install.Server.Clock.Advance(TimeSpan.FromMinutes(2));
-        await signIn.SignInAsync(install.OmarSignIn(install.CodeFor(secret)), Ct);
-
-        Assert.Equal("Omar Haddad", (await signIn.GetStateAsync(Ct)).Person?.Name);
+        await install.AssertLockedForFifteenMinutesAsync(signIn, secret);
     }
 
     [Fact]
@@ -373,6 +361,18 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
             ISignInService signIn = Server.Api<ISignInService>(new CookieContainer());
             for (int attempt = 0; attempt < count; attempt++)
                 await AssertRefusedAsync(Refusal.WrongAuthenticatorCode, () => signIn.SignInAsync(OmarSignIn(WrongCode(secret)), Ct));
+        }
+
+        /// <summary>Omar's right code is refused as too many attempts now and fourteen minutes on, and lets him in two minutes after that.</summary>
+        public async Task AssertLockedForFifteenMinutesAsync(ISignInService signIn, string secret)
+        {
+            await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(OmarSignIn(CodeFor(secret)), Ct));
+            Server.Clock.Advance(TimeSpan.FromMinutes(14));
+            await AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => signIn.SignInAsync(OmarSignIn(CodeFor(secret)), Ct));
+            Server.Clock.Advance(TimeSpan.FromMinutes(2));
+            await signIn.SignInAsync(OmarSignIn(CodeFor(secret)), Ct);
+
+            Assert.Equal("Omar Haddad", (await signIn.GetStateAsync(Ct)).Person?.Name);
         }
 
         public async Task AdminRequiresCodesAsync()

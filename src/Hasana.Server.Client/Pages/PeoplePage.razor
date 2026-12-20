@@ -1,8 +1,7 @@
 @attribute [Route(PeoplePage.ROUTE)]
-@inherits ActingComponentBase
+@inherits AdminPageBase
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
-@using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
 @inject IPersonService PersonService
 @inject IWeeklyCapacityService CapacityService
@@ -53,17 +52,8 @@
     private IReadOnlyList<ListedPerson>? _people;
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
 
-    /// <summary>The person signed in, as the shell passes them down.</summary>
-    [CascadingParameter]
-    private SignedInPerson Person { get; set; } = null!;
-
-    protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    protected override async Task ReadForAdminAsync(CancellationToken cancellationToken)
     {
-        if (!Person.IsWorkspaceAdmin)
-            return;
-
         _people = await PersonService.ListAsync(cancellationToken);
         _capacities = (await CapacityService.GetForWorkspaceAsync(cancellationToken)).ToDictionary(capacities => capacities.PersonId);
     }

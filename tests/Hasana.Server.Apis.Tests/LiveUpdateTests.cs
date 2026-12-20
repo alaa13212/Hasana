@@ -36,8 +36,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAsync(postgres);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        (_art, _mona) = await _workspace.AddArtWithMonaAsync();
         _omar = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));
         _project = await _mona.CreateProjectAsync("Spring release", _art);
     }

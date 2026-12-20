@@ -9,6 +9,8 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
 {
     private static readonly TimeSpan CHECK_INTERVAL = TimeSpan.FromMinutes(15);
 
+    protected TimeProvider Clock { get; } = clock;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -26,7 +28,7 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
                 logger.LogError(exception, "{Worker} failed during its check.", GetType().Name);
             }
 
-            await Task.Delay(CHECK_INTERVAL, clock, stoppingToken);
+            await Task.Delay(CHECK_INTERVAL, Clock, stoppingToken);
         }
     }
 

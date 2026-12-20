@@ -3,7 +3,6 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,16 +21,9 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
     private AsanaCrawlDriver _crawl = null!;
     private TestWorkspace.Member _lead = null!;
 
-    private IImportLoadService Load => _workspace.Server.Api<IImportLoadService>(_workspace.Admin.Browser);
-
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
-        _crawl = new AsanaCrawlDriver(_workspace);
-        long team = await _workspace.CreateTeamAsync("Art");
-        _lead = await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
-        _crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "Art"));
-        _crawl.Staff([("600", "Lina Haddad", "lina@example.com"), ("601", "Nour Aziz", "nour@example.com")]);
+        (_workspace, _crawl, _lead) = await AsanaCrawlDriver.StartWithArtTeamAsync(postgres);
         _crawl.Asana.Changed["projects/1002/tasks"] = SHARED_TASKS;
     }
 
@@ -42,14 +34,14 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
     {
         await _crawl.CrawlAsync();
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.BulkNotImported, async () => await Load.StartAsync(Later(await ProjectIdAsync("Old site")), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.BulkNotImported, async () => await _crawl.Load.StartAsync(Later(await ProjectIdAsync("Old site")), Ct));
     }
 
     [Fact]
     public async Task A_project_skipped_at_the_crawl_is_imported_later_as_another_home_for_the_tasks_already_in_Hasana()
     {
         await CrawlSkippingAsync("Old site");
-        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
         await _crawl.UntilLoadedAsync();
         await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
             Assert.Equal(["Spring release"], await db.Projects.Where(project => project.ImportLoadId != null).Select(project => project.Name).ToListAsync(Ct));
@@ -58,7 +50,7 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
         await _crawl.CrawlAgainAsync();
         long old = await ProjectIdAsync("Old site");
         Assert.False((await _crawl.Import.GetAsync(Ct)).Projects.Single(project => project.Id == old).IsImported);
-        await Load.StartAsync(Later(old), Ct);
+        await _crawl.Load.StartAsync(Later(old), Ct);
         AsanaImportView view = await _crawl.UntilLoadedAsync();
 
         Assert.Equal(ImportLoadKind.Project, view.Load!.Kind);
@@ -69,34 +61,34 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
         TaskItem shared = await check.Tasks.SingleAsync(task => task.AsanaGid == "2001", Ct);
         Assert.Equal(2, await check.TaskHomes.CountAsync(home => home.TaskId == shared.Id, Ct));
         Assert.Equal(1, await check.Tasks.CountAsync(task => task.AsanaGid == "2004", Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectImported, () => Load.StartAsync(Later(old), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectImported, () => _crawl.Load.StartAsync(Later(old), Ct));
     }
 
     [Fact]
     public async Task A_later_import_loads_one_project_that_was_crawled()
     {
         await CrawlSkippingAsync("Old site");
-        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
         await _crawl.UntilLoadedAsync();
         await IncludeAsync("Old site");
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.NoImportProjects, () => Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Project }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.NoImportProjects, async () => await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Project, ProjectIds = [await ProjectIdAsync("Old site"), await ProjectIdAsync("Spring release")] }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAsanaProject, async () => await Load.StartAsync(Later(await ProjectIdAsync("Old site")), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoImportProjects, () => _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Project }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoImportProjects, async () => await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Project, ProjectIds = [await ProjectIdAsync("Old site"), await ProjectIdAsync("Spring release")] }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAsanaProject, async () => await _crawl.Load.StartAsync(Later(await ProjectIdAsync("Old site")), Ct));
     }
 
     [Fact]
     public async Task A_later_import_that_fails_removes_what_it_added_and_leaves_the_rest()
     {
         await CrawlSkippingAsync("Spring release");
-        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
         await _crawl.UntilLoadedAsync();
         await IncludeAsync("Spring release");
         await _crawl.CrawlAgainAsync();
         long spring = await ProjectIdAsync("Spring release");
         _workspace.Server.Files.IsFailing = true;
 
-        await Load.StartAsync(Later(spring), Ct);
+        await _crawl.Load.StartAsync(Later(spring), Ct);
         AsanaImportView failed = await _crawl.UntilLoadedAsync();
 
         Assert.Equal(ImportLoadState.Failed, failed.Load!.State);
@@ -108,7 +100,7 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
         }
 
         _workspace.Server.Files.IsFailing = false;
-        await Load.StartAsync(Later(spring), Ct);
+        await _crawl.Load.StartAsync(Later(spring), Ct);
         Assert.Equal(ImportLoadState.Finished, (await _crawl.UntilLoadedAsync()).Load!.State);
     }
 
@@ -116,14 +108,14 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
     public async Task A_later_import_that_succeeded_stays_and_a_trial_does_not_remove_it()
     {
         await CrawlSkippingAsync("Old site");
-        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
         await _crawl.UntilLoadedAsync();
         await IncludeAsync("Old site");
         await _crawl.CrawlAgainAsync();
-        await Load.StartAsync(Later(await ProjectIdAsync("Old site")), Ct);
+        await _crawl.Load.StartAsync(Later(await ProjectIdAsync("Old site")), Ct);
         await _crawl.UntilLoadedAsync();
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.NoTrial, () => Load.RemoveTrialAsync(Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoTrial, () => _crawl.Load.RemoveTrialAsync(Ct));
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal(2, await db.Projects.CountAsync(project => project.ImportLoadId != null, Ct));
@@ -155,9 +147,9 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
             () => _crawl.Import.ChooseWorkspaceAsync(new AsanaWorkspaceChoice { Gid = "100" }, Ct),
             () => _crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = project, IsIncluded = false }, Ct),
             () => _crawl.Import.StartCrawlAsync(Ct),
-            () => Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct),
-            () => Load.StartAsync(Later(project), Ct),
-            () => Load.RemoveTrialAsync(Ct),
+            () => _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct),
+            () => _crawl.Load.StartAsync(Later(project), Ct),
+            () => _crawl.Load.RemoveTrialAsync(Ct),
             () => _workspace.Server.Api<IAsanaMappingService>(_workspace.Admin.Browser).ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project, TeamId = art }, Ct),
         ];
         foreach (Func<Task> call in calls)
@@ -184,15 +176,15 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
     public async Task The_import_closes_also_before_any_bulk_import_and_only_while_nothing_runs_and_no_trial_remains()
     {
         await _crawl.CrawlAsync();
-        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Trial, ProjectIds = [await ProjectIdAsync("Spring release")] }, Ct);
+        await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Trial, ProjectIds = [await ProjectIdAsync("Spring release")] }, Ct);
         await _crawl.UntilLoadedAsync();
         await TestWorkspace.AssertRefusedAsync(Refusal.TrialLoaded, () => _crawl.Import.CloseImportAsync(Ct));
-        await Load.RemoveTrialAsync(Ct);
+        await _crawl.Load.RemoveTrialAsync(Ct);
 
         _workspace.Server.Files.IsSilent = true;
-        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.ImportRunning, () => _crawl.Import.CloseImportAsync(Ct));
-        await Load.StopAsync(Ct);
+        await _crawl.Load.StopAsync(Ct);
 
         Assert.True((await _crawl.Import.CloseImportAsync(Ct)).IsClosed);
     }
@@ -202,15 +194,15 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
     {
         await _crawl.CrawlAsync();
         Assert.Null((await _crawl.Import.GetAsync(Ct)).CloseRefusal);
-        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Trial, ProjectIds = [await ProjectIdAsync("Spring release")] }, Ct);
+        await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Trial, ProjectIds = [await ProjectIdAsync("Spring release")] }, Ct);
         await _crawl.UntilLoadedAsync();
         Assert.Equal(Refusal.TrialLoaded, (await _crawl.Import.GetAsync(Ct)).CloseRefusal);
-        await Load.RemoveTrialAsync(Ct);
+        await _crawl.Load.RemoveTrialAsync(Ct);
 
         _workspace.Server.Files.IsSilent = true;
-        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        await _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
         Assert.Equal(Refusal.ImportRunning, (await _crawl.Import.GetAsync(Ct)).CloseRefusal);
-        await Load.StopAsync(Ct);
+        await _crawl.Load.StopAsync(Ct);
 
         Assert.True((await _crawl.Import.CloseImportAsync(Ct)).IsClosed);
         Assert.Null((await _crawl.Import.GetAsync(Ct)).CloseRefusal);
@@ -222,7 +214,7 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
         await _crawl.CrawlAsync();
         _workspace.Server.Files.IsSilent = true;
 
-        Task<Refusal?> start = RefusalOfAsync(() => Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct));
+        Task<Refusal?> start = RefusalOfAsync(() => _crawl.Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct));
         Task<Refusal?> close = RefusalOfAsync(() => _crawl.Import.CloseImportAsync(Ct));
         Refusal?[] refused = await Task.WhenAll(start, close);
 

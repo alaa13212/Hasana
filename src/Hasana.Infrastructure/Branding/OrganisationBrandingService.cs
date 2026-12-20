@@ -49,15 +49,8 @@ internal sealed class OrganisationBrandingService(HasanaDbContext db, ICurrentPe
         if (logoId is null && darkLogoId is not null)
             throw new RefusedException(Refusal.DarkLogoWithoutLogo);
 
-        DateTimeOffset now = clock.GetUtcNow();
         BrandingValues values = new() { Name = form.Name, Colour = colour, DarkColour = darkColour, LogoId = logoId, DarkLogoId = darkLogoId };
-        foreach (OrganisationSettingChange change in organisation.ApplyBranding(values))
-        {
-            change.ChangedById = admin.Id;
-            change.ChangedByName = admin.Name;
-            change.ChangedAt = now;
-            db.OrganisationSettingChanges.Add(change);
-        }
+        db.OrganisationSettingChanges.AddRange(organisation.ApplyBranding(values).MadeBy(admin, clock.GetUtcNow()));
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

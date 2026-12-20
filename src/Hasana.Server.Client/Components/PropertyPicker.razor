@@ -1,4 +1,5 @@
 @typeparam TValue
+@inherits PickerBase<TValue>
 
 <div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="CloseOnEscape">
     <button id="@Id" type="button" class="btn btn-ghost btn-sm property-button" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
@@ -43,24 +44,9 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The words that name what is picked, for screen readers.</summary>
-    [Parameter, EditorRequired]
-    public string Label { get; set; } = string.Empty;
-
-    /// <summary>The options, in the order they are listed.</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyList<TValue> Items { get; set; } = [];
-
     /// <summary>The option picked now.</summary>
     [Parameter]
     public TValue? Value { get; set; }
-
-    [Parameter]
-    public EventCallback<TValue> ValueChanged { get; set; }
-
-    /// <summary>The words shown for an option.</summary>
-    [Parameter, EditorRequired]
-    public Func<TValue, string> ItemText { get; set; } = item => item?.ToString() ?? string.Empty;
 
     /// <summary>What leads an option's words, such as a person's avatar; none when null.</summary>
     [Parameter]

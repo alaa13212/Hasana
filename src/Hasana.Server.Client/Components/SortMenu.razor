@@ -1,5 +1,6 @@
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
+@inherits SortChoices
 @inject IStringLocalizer<Strings> Localizer
 
 <DropdownMenu @bind-IsOpen="_isOpen" ButtonId="sort-menu" ContentId="sort-panel" ButtonIcon="IconName.Sort" ButtonText="@ButtonText" IsTextShown="true"
@@ -9,26 +10,6 @@
 
 @code {
     private bool _isOpen;
-
-    /// <summary>The order the tasks are in now.</summary>
-    [Parameter]
-    public TaskSort Sort { get; set; }
-
-    /// <summary>Whether the order is reversed.</summary>
-    [Parameter]
-    public bool IsDescending { get; set; }
-
-    /// <summary>What the first order is called; null for the section order.</summary>
-    [Parameter]
-    public string? PositionText { get; set; }
-
-    /// <summary>Runs with the order the person picks.</summary>
-    [Parameter]
-    public EventCallback<TaskSort> OnSort { get; set; }
-
-    /// <summary>Runs with whether the order is now reversed.</summary>
-    [Parameter]
-    public EventCallback<bool> OnDescending { get; set; }
 
     /// <summary>"Sort", or the order picked when it is not the first one.</summary>
     private string ButtonText => Sort == TaskSort.Position ? Localizer["Sort"] : Localizer["SortedBy", Localizer.Name(Sort)];

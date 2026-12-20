@@ -93,13 +93,8 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     public async Task What_an_agent_does_shows_as_its_persons_bot_wherever_their_name_is_shown()
     {
         await using TestWorkspace workspace = await StartWithAgentToolsAsync(postgres);
-        (long team, long task, Member owner) = await CreateTaskAsync(workspace);
-        Member sara = await AddDesignerAsync(workspace, team);
-        Connected agent = await workspace.Server.Agents.ConnectAsync(owner.Browser);
-        await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(agent.AccessToken);
+        (long task, Member owner, Member sara) = await HandOverByAgentAsync(workspace);
 
-        await client.CallToolAsync("test_assign", new Dictionary<string, object?> { ["taskId"] = task, ["personId"] = sara.Id }, cancellationToken: Ct);
-        await client.CallToolAsync("test_comment", Comment(task, "Over to you."), cancellationToken: Ct);
         await Comments(workspace, owner).AddCommentAsync(new NewCommentForm { TaskId = task, Body = "That was me." }, Ct);
 
         IReadOnlyList<CommentView> comments = await Comments(workspace, sara).GetCommentsAsync(task, Ct);
@@ -121,12 +116,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     public async Task The_activity_of_a_persons_agents_lists_only_what_agents_did_for_them()
     {
         await using TestWorkspace workspace = await StartWithAgentToolsAsync(postgres);
-        (long team, long task, Member owner) = await CreateTaskAsync(workspace);
-        Member sara = await AddDesignerAsync(workspace, team);
-        Connected agent = await workspace.Server.Agents.ConnectAsync(owner.Browser);
-        await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(agent.AccessToken);
-        await client.CallToolAsync("test_assign", new Dictionary<string, object?> { ["taskId"] = task, ["personId"] = sara.Id }, cancellationToken: Ct);
-        await client.CallToolAsync("test_comment", Comment(task, "Over to you."), cancellationToken: Ct);
+        (long task, Member owner, Member sara) = await HandOverByAgentAsync(workspace);
 
         IReadOnlyList<AgentActionView> own = await Activity(workspace, owner).GetByAgentsAsync(new AgentActivityQuery(), Ct);
         IReadOnlyList<AgentActionView> later = await Activity(workspace, owner)
@@ -495,6 +485,18 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         Member sara = await workspace.AddPersonAsync("Sara Qahtani");
         await workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = team, PersonId = sara.Id, Role = TeamRole.Member }, Ct);
         return sara;
+    }
+
+    /// <summary>The owner's agent assigns a new task to Sara and comments on it.</summary>
+    private static async Task<(long TaskId, Member Owner, Member Sara)> HandOverByAgentAsync(TestWorkspace workspace)
+    {
+        (long team, long task, Member owner) = await CreateTaskAsync(workspace);
+        Member sara = await AddDesignerAsync(workspace, team);
+        Connected agent = await workspace.Server.Agents.ConnectAsync(owner.Browser);
+        await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(agent.AccessToken);
+        await client.CallToolAsync("test_assign", new Dictionary<string, object?> { ["taskId"] = task, ["personId"] = sara.Id }, cancellationToken: Ct);
+        await client.CallToolAsync("test_comment", Comment(task, "Over to you."), cancellationToken: Ct);
+        return (task, owner, sara);
     }
 
     private static ICommentService Comments(TestWorkspace workspace, Member member) => workspace.Server.Api<ICommentService>(member.Browser);

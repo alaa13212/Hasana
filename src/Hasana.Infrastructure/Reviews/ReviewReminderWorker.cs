@@ -1,8 +1,8 @@
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -12,19 +12,14 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Reviews;
 
 /// <summary>Reminds whoever is waited on the working day before a review or decision date and once after it, and the Author once after it.</summary>
-internal sealed class ReviewReminderWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<ReviewReminderWorker> logger) : PeriodicWorkerBase(scopes, clock, logger)
+internal sealed class ReviewReminderWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<ReviewReminderWorker> logger) : CalendarWorkerBase(scopes, clock, logger)
 {
     /// <summary>How many days ahead a date can be and still have the last working day before it reached.</summary>
     private const int HORIZON_DAYS = 7;
 
-    private readonly TimeProvider _clock = clock;
-
-    protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
+    protected override async Task CheckAsync(IServiceProvider services, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         HasanaDbContext db = services.GetRequiredService<HasanaDbContext>();
-        if (await db.FindCalendarAsync(_clock, cancellationToken) is not { } calendar)
-            return;
-
         DateOnly today = calendar.Today;
         DateOnly horizon = today.AddDays(HORIZON_DAYS);
         List<long> taskIds = await db.Tasks.AsNoTracking()

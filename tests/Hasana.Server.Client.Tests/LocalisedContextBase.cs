@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Bunit;
 using Hasana.Application.DependencyInjection;
+using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
 using Hasana.RemoteService;
 using Hasana.Server.Client.DependencyInjection;
@@ -66,6 +67,12 @@ public abstract partial class LocalisedContextBase : BunitContext
     ///     expected times match on every platform.
     /// </summary>
     protected static string? PlainSpaces(string? text) => text?.Replace('\u202F', ' ');
+
+    /// <summary>Renders the page as the shell does for Huda, signed in with the id <paramref name="personId" /> and no workspace admin.</summary>
+    protected IRenderedComponent<TPage> RenderSignedIn<TPage>(long personId) where TPage : IComponent =>
+        Render<CascadingValue<SignedInPerson>>(parameters => parameters
+            .Add(value => value.Value, new SignedInPerson(personId, "Huda", false))
+            .AddChildContent<TPage>()).FindComponent<TPage>();
 
     /// <summary>
     ///     Checks through the markup that <paramref name="screen" /> fits a phone: no inline styles beyond custom

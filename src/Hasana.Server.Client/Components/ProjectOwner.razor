@@ -30,8 +30,6 @@
 
 @code {
     private IReadOnlyList<PersonSummary> _candidates = [];
-    private ProjectOverview? _readFor;
-
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
@@ -50,12 +48,7 @@
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (ReferenceEquals(_readFor, Overview))
-            return;
-
-        bool isFirst = _readFor is null;
-        _readFor = Overview;
-        await (isFirst ? LoadAsync() : ReloadAsync());
+        await ReadForAsync(Overview);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>

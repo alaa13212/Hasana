@@ -177,12 +177,12 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
         await SaveAsync(_mona, form);
 
         Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(dropped));
-        await ReleasedAsync(1);
+        await _workspace.ReleasedAsync(1);
 
         await Drafts(_mona).DiscardDraftAsync(new DraftQuery { TaskId = _task, Kind = DraftKind.Comment }, Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(kept));
-        await ReleasedAsync(0);
+        await _workspace.ReleasedAsync(0);
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
 
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(7));
 
-        await ReleasedAsync(1);
+        await _workspace.ReleasedAsync(1);
         Assert.Equal(held, Assert.Single((await ReadAsync(_mona, DraftKind.Comment))!.Files).Id);
     }
 
@@ -439,16 +439,4 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync() => _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
-
-    /// <summary>Lets the job worker run until only <paramref name="files" /> files are kept.</summary>
-    private async Task ReleasedAsync(int files)
-    {
-        for (int attempt = 0; attempt < 400 && _workspace.Server.Files.Keys.Count > files; attempt++)
-        {
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.Equal(files, _workspace.Server.Files.Keys.Count);
-    }
 }
