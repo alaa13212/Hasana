@@ -40,7 +40,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(tab, page.Find("#view-overview").TextContent);
         Assert.Equal("true", page.Find("#view-overview").GetAttribute("aria-selected"));
-        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, code == "en" ? "Decisions" : "القرارات", activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(empty, page.Find("#project-activity-section p").TextContent);
         Assert.Equal([intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
         Assert.Equal(["2", "3", "1"], page.FindAll("#overview-counts-card a span:last-child").Select(count => count.TextContent));
@@ -52,7 +52,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     {
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(["view-overview", "view-list", "view-board"], page.FindAll("#view-tabs a").Select(tab => tab.Id));
+        Assert.Equal(["view-overview", "view-list", "view-board", "view-decisions"], page.FindAll("#view-tabs a").Select(tab => tab.Id));
         Assert.Equal("false", page.Find("#view-list").GetAttribute("aria-selected"));
         Assert.Empty(page.FindAll("#task-list, #filter-menu"));
     }
@@ -313,9 +313,67 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["Mona Al-Saud"], page.FindAll("#overview-members .list-col-grow").Select(member => member.TextContent));
-        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-members-card", "overview-counts-card", "project-activity-section"],
+        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-decisions-card", "project-members-card", "overview-counts-card", "project-activity-section"],
             page.FindAll("#project-overview section").OrderBy(section => PhoneOrderOf(section)).Select(section => section.Id));
         Assert.All(page.FindAll("#project-overview section"), section => Assert.Contains("lg:order-none", section.ClassList));
+    }
+
+    [Theory]
+    [InlineData("en", "Backlog health", "Open tasks", "Oldest open task", "Completed", "23 days", "12 in the last 14 days")]
+    [InlineData("ar", "صحة قائمة الأعمال المؤجلة", "المهام المفتوحة", "أقدم مهمة مفتوحة", "المكتملة", "23 يومًا", "12 خلال آخر 14 يومًا")]
+    public void A_Backlog_shows_its_health_instead_of_Status_updates_with_the_oldest_task_linked(
+        string code, string heading, string open, string oldest, string completed, string age, string count)
+    {
+        UseLanguage(code);
+        ShowBacklog(new BacklogHealth(7, new OldestOpenTask(23, 31, "Fix the roof"), 12, 14));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Empty(page.FindAll("#project-status-updates"));
+        Assert.Equal(heading, page.Find("#project-backlog-health h2").TextContent.Trim());
+        Assert.Equal([open, oldest, completed], page.FindAll("#project-backlog-health .text-muted").Select(label => label.TextContent));
+        Assert.Equal("7", page.Find("#backlog-health-open").TextContent);
+        Assert.Equal([age, "Fix the roof"], page.FindAll("#backlog-health-oldest > span").Select(part => part.TextContent.Trim()));
+        Assert.Equal(ProjectLink.OverviewTaskPathOf(DefaultServerAnswers.LAUNCH, 31), page.Find("a#backlog-health-oldest").GetAttribute("href"));
+        Assert.Equal(count, page.Find("#backlog-health-completed").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "23 days", "No open tasks")]
+    [InlineData("ar", "23 يومًا", "لا توجد مهام مفتوحة")]
+    public void An_oldest_task_the_reader_may_not_read_shows_its_age_alone_and_no_open_task_says_so(string code, string age, string none)
+    {
+        UseLanguage(code);
+        ShowBacklog(new BacklogHealth(1, new OldestOpenTask(23, null, null), 0, 14));
+
+        IRenderedComponent<ProjectPage> hidden = Show();
+
+        Assert.Equal(age, hidden.Find("#backlog-health-oldest").TextContent);
+        Assert.Empty(hidden.FindAll("#project-backlog-health a"));
+
+        ShowBacklog(new BacklogHealth(0, null, 0, 14));
+
+        Assert.Equal(none, Show().Find("#backlog-health-oldest").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", 0, "0 days", "3 in the last 30 days")]
+    [InlineData("en", 1, "1 day", "3 in the last 1 day")]
+    [InlineData("ar", 0, "اليوم", "3 خلال آخر 30 يومًا")]
+    [InlineData("ar", 1, "يوم واحد", "3 خلال آخر يوم")]
+    [InlineData("ar", 2, "يومان", "3 خلال آخر يومين")]
+    [InlineData("ar", 3, "3 أيام", "3 خلال آخر 3 أيام")]
+    [InlineData("ar", 100, "100 يوم", "3 خلال آخر 100 يوم")]
+    public void The_oldest_age_and_the_completion_window_read_correctly_for_any_number_of_days(string code, int days, string age, string count)
+    {
+        UseLanguage(code);
+        ShowBacklog(new BacklogHealth(1, new OldestOpenTask(days, null, null), 3, days == 0 ? 30 : days));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(age, page.Find("#backlog-health-oldest").TextContent);
+        Assert.Equal(count, page.Find("#backlog-health-completed").TextContent);
     }
 
     [Fact]
@@ -333,6 +391,12 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
     private static ProjectActivityView OwnerEntry(PersonSummary? from, PersonSummary? to) =>
         new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.OwnerChanged, null, null, FromOwner: from, ToOwner: to);
+
+    private void ShowBacklog(BacklogHealth health)
+    {
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Kind = ProjectKind.Backlog });
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { BacklogHealth = health });
+    }
 
     private IRenderedComponent<ProjectPage> Show()
     {

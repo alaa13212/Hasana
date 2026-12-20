@@ -11,6 +11,9 @@ namespace Hasana.Application.Agents;
 /// </summary>
 public sealed record AgentProject(long Id, string Name, string TeamName, ProjectVisibility Visibility, string Description, bool CanEdit, AgentNamed? Owner)
 {
+    /// <summary>The Backlog health of a Backlog; null for a Delivery project.</summary>
+    public BacklogHealth? BacklogHealth { get; init; }
+
     /// <summary>The latest Status update; null for none.</summary>
     public AgentStatusUpdate? LatestStatusUpdate { get; init; }
 

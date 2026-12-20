@@ -197,6 +197,13 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>The Due date pauses still running.</summary>
     public IQueryable<DueDatePause> OpenDueDatePauses => DueDatePauses.Where(pause => pause.ResumedAt == null);
 
+    /// <summary>The tasks the project with <paramref name="projectId" /> owns or lists itself.</summary>
+    public IQueryable<TaskItem> TasksListedBy(long projectId) =>
+        Tasks.Where(task => TaskHomes.Any(home => home.ProjectId == projectId && home.TaskId == task.Id));
+
+    /// <summary>A project's top-level tasks: those <see cref="TasksListedBy" /> gives that are no other task's subtask.</summary>
+    public IQueryable<TaskItem> TopLevelTasksOf(long projectId) => TasksListedBy(projectId).Where(task => task.ParentId == null);
+
     /// <summary>The open tasks whose Due date is before <paramref name="today" /> and not paused.</summary>
     public IQueryable<TaskItem> TasksLateOn(DateOnly today) =>
         Tasks.Where(task => task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id));

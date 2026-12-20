@@ -5142,4 +5142,97 @@
   <data name="ProgressLateTasks" xml:space="preserve">
     <value>المهام المفتوحة المتأخرة: {0}</value>
   </data>
+  <data name="BacklogHealth" xml:space="preserve">
+    <value>صحة قائمة الأعمال المؤجلة</value>
+  </data>
+  <data name="BacklogHealthOpenTasks" xml:space="preserve">
+    <value>المهام المفتوحة</value>
+  </data>
+  <data name="BacklogHealthOldestOpen" xml:space="preserve">
+    <value>أقدم مهمة مفتوحة</value>
+  </data>
+  <data name="BacklogHealthNoOpenTasks" xml:space="preserve">
+    <value>لا توجد مهام مفتوحة</value>
+  </data>
+  <data name="BacklogHealthCompleted" xml:space="preserve">
+    <value>المكتملة</value>
+  </data>
+  <data name="BacklogHealthCompletedCountZero" xml:space="preserve">
+    <value>{0} خلال آخر {1} يوم</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOne" xml:space="preserve">
+    <value>{0} خلال آخر يوم</value>
+  </data>
+  <data name="BacklogHealthCompletedCountTwo" xml:space="preserve">
+    <value>{0} خلال آخر يومين</value>
+  </data>
+  <data name="BacklogHealthCompletedCountFew" xml:space="preserve">
+    <value>{0} خلال آخر {1} أيام</value>
+  </data>
+  <data name="BacklogHealthCompletedCountMany" xml:space="preserve">
+    <value>{0} خلال آخر {1} يومًا</value>
+  </data>
+  <data name="BacklogHealthCompletedCountOther" xml:space="preserve">
+    <value>{0} خلال آخر {1} يوم</value>
+  </data>
+  <data name="BacklogHealthAgeZero" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="BacklogHealthAgeOne" xml:space="preserve">
+    <value>يوم واحد</value>
+  </data>
+  <data name="BacklogHealthAgeTwo" xml:space="preserve">
+    <value>يومان</value>
+  </data>
+  <data name="BacklogHealthAgeFew" xml:space="preserve">
+    <value>{0} أيام</value>
+  </data>
+  <data name="BacklogHealthAgeMany" xml:space="preserve">
+    <value>{0} يومًا</value>
+  </data>
+  <data name="BacklogHealthAgeOther" xml:space="preserve">
+    <value>{0} يوم</value>
+  </data>
+  <data name="ViewDecisions" xml:space="preserve">
+    <value>القرارات</value>
+  </data>
+  <data name="ProjectDecisionsHeading" xml:space="preserve">
+    <value>القرارات</value>
+  </data>
+  <data name="NoProjectDecisions" xml:space="preserve">
+    <value>لا توجد قرارات بعد.</value>
+  </data>
+  <data name="NoDecisionsMatchFilter" xml:space="preserve">
+    <value>لا توجد قرارات تطابق عامل التصفية.</value>
+  </data>
+  <data name="AllDecisions" xml:space="preserve">
+    <value>كل القرارات</value>
+  </data>
+  <data name="DecisionsSearchText" xml:space="preserve">
+    <value>ابحث في القرارات وأسبابها</value>
+  </data>
+  <data name="DecisionsAnyDecider" xml:space="preserve">
+    <value>كل أصحاب القرار</value>
+  </data>
+  <data name="DecisionsSource" xml:space="preserve">
+    <value>المهمة المصدر</value>
+  </data>
+  <data name="DecisionsWhat" xml:space="preserve">
+    <value>القرار</value>
+  </data>
+  <data name="DecisionsDate" xml:space="preserve">
+    <value>التاريخ</value>
+  </data>
+  <data name="DecisionTagPicked" xml:space="preserve">
+    <value>مُختار</value>
+  </data>
+  <data name="DecisionTagDecided" xml:space="preserve">
+    <value>محسوم</value>
+  </data>
+  <data name="DecisionTagDeclined" xml:space="preserve">
+    <value>مرفوض</value>
+  </data>
+  <data name="DecisionsShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
+  </data>
 </root>

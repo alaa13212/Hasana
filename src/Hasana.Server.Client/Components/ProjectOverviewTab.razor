@@ -11,8 +11,13 @@
         {
             <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         }
+        else if (Overview.BacklogHealth is { } health)
+        {
+            <ProjectBacklogHealth ProjectId="ProjectId" Health="health" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
+        }
         <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
-        <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="rounded-box border border-base-300 bg-base-100 p-4 order-7 lg:order-none"/>
+        <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="rounded-box border border-base-300 bg-base-100 p-4 order-5 lg:order-none"/>
+        <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="rounded-box border border-base-300 bg-base-100 p-4 order-8 lg:order-none"/>
     </div>
     <div class="contents lg:flex lg:flex-col lg:gap-4">
         <ProjectOwner ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-2 lg:order-none"/>
@@ -20,7 +25,7 @@
         <ProjectKeyResources ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-4 lg:order-none"/>
         @if (Overview.Members is { } members)
         {
-            <PageSection Id="project-members-card" Heading="@Localizer["ProjectMembers"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-5 lg:order-none">
+            <PageSection Id="project-members-card" Heading="@Localizer["ProjectMembers"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-6 lg:order-none">
                 <ItemList TItem="ProjectMemberSummary" Id="overview-members" Items="members" IsPlain="true" EmptyText="@Localizer["NoProjectMembers"]">
                     <ItemTemplate Context="member">
                         <PersonAvatar PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
@@ -29,7 +34,7 @@
                 </ItemList>
             </PageSection>
         }
-        <PageSection Id="overview-counts-card" Heading="@Localizer["OverviewTaskCounts"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-6 lg:order-none">
+        <PageSection Id="overview-counts-card" Heading="@Localizer["OverviewTaskCounts"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-7 lg:order-none">
             <ul class="flex flex-col gap-1">
                 <li><OverviewCount Id="overview-count-intake" Text="@Localizer["OverviewWaitingInIntake"]" Count="Overview.Counts.WaitingInIntake" Href="@LinkOf(OverviewCounts.IntakeFilter())"/></li>
                 <li><OverviewCount Id="overview-count-review" Text="@Localizer.Name(WorkStatus.InReview)" Count="Overview.Counts.InReview" Href="@LinkOf(OverviewCounts.ReviewFilter())"/></li>
@@ -44,7 +49,7 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The project's kind; only a Delivery project shows Status updates.</summary>
+    /// <summary>The project's kind; a Delivery project shows Status updates and a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]
     public ProjectKind Kind { get; set; }
 
@@ -52,7 +57,11 @@
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
 
-    /// <summary>Runs after a change.</summary>
+    /// <summary>Runs with the id of a task to open.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs after a change, so the page reads the Overview again.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
