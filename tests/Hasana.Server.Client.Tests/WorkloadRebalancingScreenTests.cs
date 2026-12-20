@@ -145,6 +145,25 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Week of 6 Dec 2026")]
+    [InlineData("ar", "أسبوع 6\u200F\u200F/12\u200F\u200F/2026")]
+    public void Tapping_a_bar_opens_the_pane_of_the_week_it_starts_in_as_a_bottom_sheet_and_tapping_it_again_keeps_it_open(string code, string week)
+    {
+        UseLanguage(code);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        page.Find("#workload-tasks-1-4 .workload-task").Click();
+        page.WaitForElement("#week-earlier-11");
+        page.Find("#workload-tasks-1-4 .workload-task").Click();
+
+        Assert.Equal(week, page.Find("#workload-week-pane header p").TextContent.Trim());
+        Assert.Contains("is-sheet", page.Find("#workload-week-pane").ClassList);
+        Assert.Contains("is-picked", page.Find("#workload-cell-1-4-2026-12-06").ClassList);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void The_pane_moves_a_task_a_week_and_reassigns_it_to_someone_the_person_assigns_directly()
     {

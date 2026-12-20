@@ -8,7 +8,7 @@
 @inject IWorkloadMoveService Moves
 @inject IStringLocalizer<Strings> Localizer
 
-<SidePane Id="workload-week-pane" Label="@Localizer["WorkloadWeekPane"]" CloseId="close-workload-week" CloseText="@Localizer["Close"]" OnClose="OnClose">
+<SidePane Id="workload-week-pane" IsSheet="true" Label="@Localizer["WorkloadWeekPane"]" CloseId="close-workload-week" CloseText="@Localizer["Close"]" OnClose="OnClose">
     <Bar>
         <div class="min-w-0">
             <h2 class="font-semibold wrap-anywhere"><UserText Text="@(Member?.Person.Name ?? string.Empty)"/></h2>

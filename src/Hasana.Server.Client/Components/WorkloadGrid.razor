@@ -66,7 +66,8 @@
                 @if (isOpen)
                 {
                     <div @key="@($"gap-{row}")" class="workload-name workload-lane-gap"></div>
-                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks" Slot="@row"/>
+                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks" Slot="@row"
+                                  OnWeekPicked="week => OpenAsync(new WorkloadWeekPick(seat, week))"/>
                 }
             }
         }
@@ -114,6 +115,9 @@
 
         await Storage.SetAsync(OPEN_ROWS_KEY, string.Join(ROW_SEPARATOR, _open));
     }
+
+    /// <summary>Opens the pane of <paramref name="pick" />, leaving it open when it already is.</summary>
+    private Task OpenAsync(WorkloadWeekPick pick) => pick == Picked ? Task.CompletedTask : OnWeekPicked.InvokeAsync(pick);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

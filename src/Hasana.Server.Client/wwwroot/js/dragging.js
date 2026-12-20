@@ -15,6 +15,7 @@ const SLOT_ITEM = "[data-slot-item]";
 const SLOT = "[data-drop-slot]";
 const DAY = "[data-drop-day]";
 const SLOT_DROPPED_CALLBACK = "OnSlotDropped";
+const PHONE = "(width < 40rem)";
 
 /** Lets the items under root be dragged between its drop lists, by their handles when they have any, and its sections within their list by their handles, until the returned handle's remove is called. */
 export function enableDragging(root, receiver) {
@@ -59,9 +60,11 @@ function report(event, receiver) {
     receiver.invokeMethodAsync(DROPPED_CALLBACK, { itemId: Number(item.dataset.dragId), sectionId, position: newDraggableIndex + 1, isSection: to.matches(SECTION_LIST) });
 }
 
-/** Lets the items of the slot lists under root, which come and go with it, be dragged onto its slots: a day of a list, or a whole slot, until the returned handle's remove is called. */
+/** Lets the items of the slot lists under root, which come and go with it, be dragged onto its slots: a day of a list, or a whole slot, while the screen is wider than a phone, until the returned handle's remove is called. */
 export function enableSlotDragging(root, receiver) {
     const sortables = new Map();
+    const phone = matchMedia(PHONE);
+    const fitPhone = () => sortables.forEach(sortable => sortable.option("disabled", phone.matches));
     let point = null;
     let heldDay = 0;
     const follow = event => point = pointOf(event);
@@ -80,6 +83,7 @@ export function enableSlotDragging(root, receiver) {
                     group: { name: root.id, pull: true, put: false },
                     draggable: SLOT_ITEM,
                     sort: false,
+                    disabled: phone.matches,
                     forceFallback: true,
                     delay: TOUCH_HOLD_MS,
                     delayOnTouchOnly: true,
@@ -103,10 +107,12 @@ export function enableSlotDragging(root, receiver) {
 
     const observer = new MutationObserver(sync);
     observer.observe(root, { childList: true, subtree: true });
+    phone.addEventListener("change", fitPhone);
     sync();
 
     function remove() {
         observer.disconnect();
+        phone.removeEventListener("change", fitPhone);
         sortables.forEach(sortable => sortable.destroy());
         sortables.clear();
     }

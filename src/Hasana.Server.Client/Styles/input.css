@@ -2231,9 +2231,11 @@
         background: color-mix(in oklab, var(--color-primary) 10%, transparent);
     }
 
-    /* A bar that moves from the Workload is picked up, and the one being dragged stays faint where it was. */
-    .workload-task[data-slot-item] {
-        cursor: grab;
+    /* A bar that moves from the Workload is picked up wider than a phone, and the one being dragged stays faint where it was. */
+    @media (width >= 40rem) {
+        .workload-task[data-slot-item] {
+            cursor: grab;
+        }
     }
 
     .workload-task.sortable-ghost {

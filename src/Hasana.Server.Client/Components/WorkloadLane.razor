@@ -23,7 +23,7 @@
     {
         <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {bar.Task.Kind.ToCssClass()}")" title="@FullName(bar.Task)"
                 style="@($"--from: {bar.From.ToString(CultureInfo.InvariantCulture)}; --to: {bar.To.ToString(CultureInfo.InvariantCulture)}; --row: {bar.Row.ToString(CultureInfo.InvariantCulture)}")"
-                dir="@Language.Current.HtmlDirection" data-slot-item="@IsMovable(bar.Task)" data-drag-id="@bar.Task.TaskId" @onclick="() => Show(bar)">
+                dir="@Language.Current.HtmlDirection" data-slot-item="@IsMovable(bar.Task)" data-drag-id="@bar.Task.TaskId" @onclick="() => ShowAsync(bar)">
             <span class="workload-task-name"><UserText Text="@NameOf(bar.Task)" IsBlock="true"/></span>
             @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
             {
@@ -59,6 +59,10 @@
     /// <summary>The name of the member's row the lane opens under, which a bar dragged from it or dropped on it names.</summary>
     [Parameter, EditorRequired]
     public string Slot { get; set; } = string.Empty;
+
+    /// <summary>Runs when a bar is tapped, with the first day of the week shown that the bar starts in, to open that week.</summary>
+    [Parameter]
+    public EventCallback<DateOnly> OnWeekPicked { get; set; }
 
     private int Rows => _bars.Count == 0 ? 1 : _bars.Max(bar => bar.Row);
 
@@ -108,14 +112,17 @@
     /// <summary>Whether the task moves from the Workload: work in its view does, other and private work only from its own task.</summary>
     private static bool IsMovable(WorkloadTask task) => task.Kind == WorkloadTaskKind.InView;
 
-
     /// <summary>The task's name, or that it is private when the reader may not read it.</summary>
     private string NameOf(WorkloadTask task) => task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : task.Name!;
 
     private string FullName(WorkloadTask task) => task.ProjectName is { } project ? NameOf(task) + SEPARATOR + project : NameOf(task);
 
-    /// <summary>Shows the whole name of <paramref name="bar" />, or cuts it again when it already shows.</summary>
-    private void Show(TaskBar bar) => _shown = bar == _shown ? null : bar;
+    /// <summary>Shows the whole name of <paramref name="bar" />, or cuts it again when it already shows, and opens the week it starts in.</summary>
+    private Task ShowAsync(TaskBar bar)
+    {
+        _shown = bar == _shown ? null : bar;
+        return OnWeekPicked.InvokeAsync(WeekStarts[(bar.From - 1) / WorkingCalendar.DAYS_IN_WEEK]);
+    }
 
     /// <summary>A task on the grid lines of the day columns it starts and ends at, in its row, all counted from 1.</summary>
     private sealed record TaskBar(WorkloadTask Task, int From, int To, int Row);
