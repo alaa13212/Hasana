@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
 using Hasana.Application.Refusals;
@@ -61,7 +62,7 @@ internal sealed class RecordedDecisionService(
         long[] requestIds = decision.Supersedes.Select(link => link.RequestId).OfType<long>().ToArray();
         SupersededNames earlier = await supersededNames.ReadAsync(earlierIds, requestIds, cancellationToken);
         List<SupersededDecisionView> supersedes = [.. earlierIds.Select(earlier.OfDecision), .. requestIds.Select(earlier.OfRequest)];
-        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), attachments.ToViews(_ => canEdit), pastChanges, supersedes));
+        return RecordedDecisionView.From(decision, new RecordedDecisionReadout(canEdit, why, whyHtml, linked.Distinct(linkedIds), AttachmentView.ListOf(attachments, _ => canEdit), pastChanges, supersedes));
     }
 
     public async Task<RecordedDecisionHistory> GetHistoryAsync(RecordedDecisionHistoryQuery query, CancellationToken cancellationToken)

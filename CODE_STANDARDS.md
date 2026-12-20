@@ -5,7 +5,7 @@
 The build and the git hooks (the same checks CI runs) enforce whatever a tool can check, and fail on any breach:
 
 - [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) and [`.editorconfig`](.editorconfig) set naming, formatting, `var`, redundant braces and `#region`; inspectcode and the build check them.
-- [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, entities and entity configurations in the wrong layer, services registered without an interface from an allowed layer, services that take concrete classes, and saves and bulk changes of tasks and projects outside the changes module.
+- [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, entities and entity configurations in the wrong layer, services registered without an interface from an allowed layer, services that take concrete classes, saves and bulk changes of tasks and projects outside the changes module, and view records built outside their own file.
 - [`BannedSymbols.txt`](BannedSymbols.txt) bans reading the system clock.
 - [`scripts/no-ponytail.sh`](scripts/no-ponytail.sh) rejects `ponytail:` comments in files the analyzers don't read.
 
@@ -221,7 +221,7 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 - **Words to avoid.** Types, members and form fields named with a word `GLOSSARY.md` lists under _Avoid_.
 - **Data nobody can see.** Anything stored, such as an earlier round, an option or a file, can be seen again on a screen.
 - **Interrupted work.** A killed process leaves partial files and half-done jobs, and removing the last of something leaves an empty state. Handle both.
-- **Built inline.** A view record comes from its `From` factory, not from a service's own mapping.
+- **Built inline.** A view record comes whole from a factory in its own file, such as `From`, `ListOf` or `None`, not from a service's own mapping or a `with` that fills in what the factory left out. A factory that needs more than its source takes a readout, such as `RecordedDecisionReadout`. HSN0023 rejects a `*View` record built with `new` or copied with `with` outside its own file, in production code and Razor components; tests may build one themselves.
 - **False empty states.** "Nothing yet" shows only when there is nothing, not when items are hidden, filtered or cut off.
 - **Comments that explain why.** Look for "so that", "because" and "as".
 - **Notices.** Nobody is told twice of one action, or told of a task they can no longer read.

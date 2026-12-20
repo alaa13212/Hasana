@@ -12,4 +12,11 @@ public sealed record CommentView(long Id, PersonSummary Author, string BodyHtml,
     /// <summary>The view of <paramref name="comment" /> as <paramref name="reading" /> shows it, without attachments.</summary>
     public static CommentView From(IWrittenComment comment, CommentReading reading) =>
         new(comment.Id, PersonSummary.Of(comment.Author, comment.IsByAgent), reading.BodyHtml, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == reading.CallerId);
+
+    /// <summary>
+    ///     The view of <paramref name="comment" /> on a task as <paramref name="reading" /> shows it, with its attachments, which its author may remove,
+    ///     unless it is deleted; each attachment needs whoever added it loaded.
+    /// </summary>
+    public static CommentView OnTask(Comment comment, CommentReading reading) =>
+        From(comment, reading) with { Attachments = comment.IsDeleted ? [] : AttachmentView.ListOf(comment.Attachments, _ => comment.AuthorId == reading.CallerId) };
 }

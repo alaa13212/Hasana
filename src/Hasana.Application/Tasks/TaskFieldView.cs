@@ -14,4 +14,10 @@ public sealed record TaskFieldView(
     decimal? Number,
     long? OptionId,
     string? ProjectName = null,
-    long ProjectId = 0);
+    long ProjectId = 0)
+{
+    /// <summary>The view of <paramref name="field" />, which needs its options loaded in order, with what <paramref name="readout" /> read beside it.</summary>
+    public static TaskFieldView From(CustomField field, TaskFieldReadout readout) =>
+        new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
+            readout.Value?.Text, readout.Value?.Number, readout.Value?.OptionId, readout.ProjectName, readout.ProjectId);
+}

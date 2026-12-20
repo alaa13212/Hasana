@@ -1,5 +1,4 @@
 using Hasana.Domain.Drafts;
-using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Drafts;
 
@@ -15,13 +14,16 @@ public sealed record DraftView(
     IReadOnlyList<DraftFileView> Files,
     IReadOnlyList<DraftLinkView> Links)
 {
-    /// <summary>The draft as it compares with its task now.</summary>
-    public static DraftView From(Draft draft, TaskItem task) => new(
+    /// <summary>The draft as it compares with its task now, as <paramref name="readout" /> read it.</summary>
+    public static DraftView From(Draft draft, DraftReadout readout) => new(
         draft.Kind,
-        draft.Text,
+        readout.Text,
         draft.Version,
-        draft.Kind == DraftKind.Description && draft.BasedOn != task.Description,
-        task.IsClosed && !draft.IsTaskClosedAtStart,
+        draft.Kind == DraftKind.Description && draft.BasedOn != readout.Task.Description,
+        readout.Task.IsClosed && !draft.IsTaskClosedAtStart,
         draft.Attachments.OrderBy(file => file.Id).Select(DraftFileView.From).ToList(),
         draft.Links.Select(DraftLinkView.From).ToList());
+
+    /// <summary>This draft holding <paramref name="text" /> in place of its own.</summary>
+    public DraftView Holding(string text) => this with { Text = text };
 }

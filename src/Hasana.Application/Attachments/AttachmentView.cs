@@ -19,4 +19,19 @@ public sealed record AttachmentView(
 {
     /// <summary>Where the file is read from, or where the link leads.</summary>
     public string Address => Url ?? AttachmentRoutes.ContentPathOf(Id);
+
+    /// <summary>
+    ///     The attachments as a screen lists them, the first added first, each removable when <paramref name="canRemove" /> says so; each
+    ///     needs whoever added it loaded.
+    /// </summary>
+    public static IReadOnlyList<AttachmentView> ListOf(IEnumerable<Attachment> attachments, Func<Attachment, bool> canRemove) => attachments
+        .OrderBy(attachment => attachment.Id)
+        .Select(attachment => From(attachment, canRemove(attachment)))
+        .ToList();
+
+    /// <summary>The view of <paramref name="attachment" />, which needs whoever added it loaded.</summary>
+    public static AttachmentView From(Attachment attachment, bool canRemove) =>
+        new(attachment.Id, attachment.Name, attachment.Url, attachment.Size,
+            attachment.Url is null && AttachmentMedia.Of(attachment.Name).Display == AttachmentDisplay.Image,
+            PersonSummary.From(attachment.AddedBy), attachment.AddedAt, canRemove, attachment.CommentId, attachment.Scan);
 }

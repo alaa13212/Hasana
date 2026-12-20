@@ -262,7 +262,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     {
         AsanaImport? import = await db.AsanaImports.AsNoTracking().Include(row => row.TokenSavedBy).SingleOrDefaultAsync(cancellationToken);
         if (import is null)
-            return new AsanaImportView(null, null, [], CrawlView.NOT_STARTED);
+            return AsanaImportView.NotStarted;
 
         ImportLoadView? current = await ReadLoadAsync(cancellationToken);
         int round = import.Round;
@@ -282,20 +282,19 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         int waiting = counts.Where(count => !left.Contains(count.Key)).Sum(count => count.Value.Waiting);
 
         HashSet<long> imported = (await db.ImportedProjectIds().ToListAsync(cancellationToken)).ToHashSet();
-        List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, counts.GetValueOrDefault(project.Id)) with { IsImported = imported.Contains(project.Id) }).ToList();
+        List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, new AsanaProjectReadout(counts.GetValueOrDefault(project.Id), imported.Contains(project.Id)))).ToList();
         CrawlTally tally = new(fetched, waiting, counts.Values.Any(count => count.Stored > 0), clock.GetUtcNow())
         {
             Refused = await items.Refused(round).CountAsync(cancellationToken),
             HasSharedData = await db.RawItems.Where(AsanaKinds.IS_ZIPPED).AnyAsync(item => item.ProjectId == null && item.IsStored, cancellationToken),
         };
-        return new AsanaImportView(import.IsClosed ? null : SavedAsanaToken.From(import), AsanaWorkspace.From(import), views, CrawlView.From(import, tally))
-        {
-            ClosedAt = import.ClosedAt,
-            CloseRefusal = import.IsClosed ? null : await CloseRefusalAsync(import, cancellationToken),
-            HasBulkImport = await db.ImportLoads.Kept(ImportLoadKind.Bulk).AnyAsync(cancellationToken),
-            Load = current,
-            HasTasks = await db.Tasks.AnyAsync(cancellationToken),
-        };
+        return AsanaImportView.From(import, new AsanaImportReadout(
+            CrawlView.From(import, tally),
+            views,
+            current,
+            await db.ImportLoads.Kept(ImportLoadKind.Bulk).AnyAsync(cancellationToken),
+            import.IsClosed ? null : await CloseRefusalAsync(import, cancellationToken),
+            await db.Tasks.AnyAsync(cancellationToken)));
     }
 
     private async Task<ImportLoadView?> ReadLoadAsync(CancellationToken cancellationToken)
@@ -311,7 +310,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         UnmadeImportLinks unmade = load is { State: ImportLoadState.Failed, IsKept: true }
             ? await links.UnmadeAsync(load.Id, await visibility.GetScopeAsync(cancellationToken), cancellationToken)
             : UnmadeImportLinks.NONE;
-        return ImportLoadView.From(load, added) with { UnmadeLinks = unmade };
+        return ImportLoadView.From(load, new ImportLoadReadout(added, unmade));
     }
 
     /// <summary>The saved token in the clear; one that cannot be read, such as after the secret key changed, is as good as refused.</summary>

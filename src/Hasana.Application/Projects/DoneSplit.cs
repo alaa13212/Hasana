@@ -12,7 +12,7 @@ public sealed record DoneSplit(IReadOnlyList<SectionView> Sections, IReadOnlyLis
     /// <summary>The split of <paramref name="sections" /> when <paramref name="isGrouped" />; otherwise the sections as they are and no Done group.</summary>
     public static DoneSplit Of(IReadOnlyList<SectionView> sections, bool isGrouped) => isGrouped
         ? new DoneSplit(
-            sections.Select(section => section with { Tasks = section.Tasks.Where(task => !task.Status.IsClosed()).ToList() }).ToList(),
+            sections.Select(section => section.OpenOnly()).ToList(),
             sections.SelectMany(section => section.Tasks).Where(task => task.Status.IsClosed()).ToList())
         : new DoneSplit(sections, []);
 }

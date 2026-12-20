@@ -191,7 +191,7 @@ internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, Time
         if (found.Draft is { } draft)
         {
             if (!IsChanged)
-                Show(draft.Version == Version ? draft with { Text = editor.Snapshot().Text } : draft);
+                Show(draft.Version == Version ? draft.Holding(editor.Snapshot().Text) : draft);
         }
         else if (Version > 0)
         {

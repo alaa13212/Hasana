@@ -1,3 +1,5 @@
+using Hasana.Domain.Agents;
+
 namespace Hasana.Application.Agents;
 
 /// <summary>
@@ -10,4 +12,10 @@ public sealed record ConsentView(
     bool IsReturnToThisComputer,
     string OrganisationName,
     string PersonName,
-    string? FaultyRequestAddress = null);
+    string? FaultyRequestAddress = null)
+{
+    /// <summary>What the consent page shows of <paramref name="client" /> with what <paramref name="readout" /> read beside its request.</summary>
+    public static ConsentView From(AgentClient client, ConsentReadout readout) =>
+        new(client.Name, client.Host, readout.ReturnAddress, RedirectAddress.IsLoopback(readout.ReturnAddress), readout.OrganisationName, readout.PersonName,
+            readout.FaultyRequestAddress);
+}

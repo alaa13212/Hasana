@@ -1,4 +1,3 @@
-using Hasana.Application.People;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
@@ -21,18 +20,12 @@ internal sealed class RelatedTaskViews(HasanaDbContext db, IVisibility visibilit
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<TaskItem> readable = await db.Tasks.AsNoTracking().Include(task => task.Assignee).Include(task => task.Project).Where(scope.Tasks).Where(task => linkedIds.Contains(task.Id)).ToListAsync(cancellationToken);
         IReadOnlySet<long> removable = canChange ? new HashSet<long>() : await access.FindChangeableAsync(readable, cancellationToken);
-        Dictionary<long, LinkRight> rights = linked.ToDictionary(link => link.RelatedId, link => new LinkRight(link.Id, canChange || removable.Contains(link.RelatedId)));
+        Dictionary<long, RelatedTaskLink> links = linked.ToDictionary(link => link.RelatedId, link => new RelatedTaskLink(link.Id, canChange || removable.Contains(link.RelatedId)));
         IEnumerable<RelatedTaskView> open = readable.Where(task => !task.IsClosed).OrderBy(task => task.DueDate is null).ThenBy(task => task.DueDate).ThenBy(task => task.Id)
-            .Select(task => ViewOf(task, rights[task.Id]));
+            .Select(task => RelatedTaskView.From(task, links[task.Id]));
         IEnumerable<RelatedTaskView> completed = readable.Where(task => task.IsClosed).OrderByDescending(task => task.ClosedAt).ThenBy(task => task.Id)
-            .Select(task => ViewOf(task, rights[task.Id]));
-        IEnumerable<RelatedTaskView> hidden = linked.Where(link => readable.All(task => task.Id != link.RelatedId)).Select(link => new RelatedTaskView(link.Id, null, null, CanRemove: canChange));
-        return new RelatedTasksView([.. open, .. completed, .. hidden], readable.Count(task => task.IsClosed), readable.Count);
+            .Select(task => RelatedTaskView.From(task, links[task.Id]));
+        IEnumerable<RelatedTaskView> hidden = linked.Where(link => readable.All(task => task.Id != link.RelatedId)).Select(link => RelatedTaskView.Hidden(new RelatedTaskLink(link.Id, canChange)));
+        return RelatedTasksView.From([.. open, .. completed, .. hidden], readable);
     }
-
-    private static RelatedTaskView ViewOf(TaskItem task, LinkRight right) =>
-        new(right.LinkId, task.Id, task.Name, task.Status, task.PendingTypeName, task.DueDate, task.Assignee is null ? null : PersonSummary.From(task.Assignee), right.CanRemove);
-
-    /// <summary>A link by its id, and whether the caller may take it off.</summary>
-    private readonly record struct LinkRight(long LinkId, bool CanRemove);
 }

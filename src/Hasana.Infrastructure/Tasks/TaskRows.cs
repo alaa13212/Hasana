@@ -20,8 +20,8 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
         ILookup<long?, TaskRow> bySection = rows.ToLookup(row => row.SectionId, row => row.Row);
         return
         [
-            new SectionView(null, null, bySection[null].ToList()),
-            .. sections.Select(section => new SectionView(section.Id, section.Name, bySection[section.Id].ToList())),
+            SectionView.From(null, bySection[null].ToList()),
+            .. sections.Select(section => SectionView.From(new SectionHeading(section.Id, section.Name), bySection[section.Id].ToList())),
         ];
     }
 
