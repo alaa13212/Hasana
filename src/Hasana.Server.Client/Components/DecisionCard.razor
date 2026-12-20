@@ -36,7 +36,7 @@
     }
     @if (!Decision.IsWaiting)
     {
-        <DecisionAnswer Round="Round" IsExplained="true"/>
+        <DecisionAnswer Result="DecisionResult.From(Round)" IsExplained="true"/>
     }
     else if (Decision.CanAnswer)
     {
@@ -142,7 +142,7 @@
     }
 
     private string RouteCandidateText(long? personId) =>
-        _routeCandidates.FirstOrDefault(candidate => candidate.Id == personId) is { } person ? Localizer["PersonAndEmail", person.Name, person.Email] : Localizer["PickTeammate"];
+        Localizer.PersonChoice(new PersonAmong(_routeCandidates, personId), "PickTeammate");
 
     private Task RouteAsync(RouteDecisionForm form)
     {

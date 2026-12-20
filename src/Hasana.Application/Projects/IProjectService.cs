@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.RemoteService;
@@ -11,7 +12,7 @@ public interface IProjectService
     Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Creates a project owned by a team and answers its id. Whoever works on the team's projects may; anyone else is
+    ///     Creates a project owned by a team, with the caller as its Project owner, and answers its id. Whoever works on the team's projects may; anyone else is
     ///     refused with <see cref="Refusal.ProjectChangeNotAllowed" />, and a person it is shared with who is not active with
     ///     <see cref="Refusal.UnknownPerson" />.
     /// </summary>
@@ -38,11 +39,20 @@ public interface IProjectService
     /// <summary>The people added to a project, ordered by name; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken);
 
-    /// <summary>Adds a person to a project, who may then read it; adding someone already added changes nothing. Under the same rule as <see cref="CreateProjectAsync" />.</summary>
+    /// <summary>Adds a person to a project, who may then read it and is told; adding someone already added changes nothing. Under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task AddMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken);
 
     /// <summary>Removes a person from a project, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task RemoveMemberAsync(ProjectMemberForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Names the Project owner, who is told, or nobody, under the same rule as <see cref="CreateProjectAsync" />; refuses with
+    ///     <see cref="Refusal.ProjectOwnerNotInTeam" /> for a person who does not work on the owning team's projects.
+    /// </summary>
+    Task SetOwnerAsync(ProjectOwnerForm form, CancellationToken cancellationToken);
+
+    /// <summary>The people who may be named Project owner, ordered by name, under the same rule as <see cref="CreateProjectAsync" />.</summary>
+    Task<IReadOnlyList<PersonSummary>> GetOwnerCandidatesAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>Makes a project public or private, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken);

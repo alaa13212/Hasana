@@ -37,6 +37,13 @@ else
                                         <Icon Name="IconName.Inbox" Class="size-4"/>
                                         @Localizer["Intake"]
                                     </a>
+                                    @if (team.Rights.Has(TeamRight.SeeWorkload))
+                                    {
+                                        <a id="team-workload" class="btn btn-ghost btn-sm" href="@WorkloadPage.PathOf(team.Id)">
+                                            <Icon Name="IconName.Calendar" Class="size-4"/>
+                                            @Localizer["Workload"]
+                                        </a>
+                                    }
                                     <ActionButton Id="team-policies-button" Class="btn-ghost btn-sm" Text="@Localizer["TeamPolicies"]"
                                                   OnClick="OpenPolicies"/>
                                     @if (team.Rights.Has(TeamRight.Move))
@@ -226,9 +233,7 @@ else
     }
 
     private string PersonText(long? personId) =>
-        _people.FirstOrDefault(candidate => candidate.Id == personId) is { } person
-            ? Localizer["PersonAndEmail", person.Name, person.Email]
-            : Localizer["ChoosePerson"];
+        Localizer.PersonChoice(new PersonAmong(_people, personId), "ChoosePerson");
 
     private string ParentText(long? teamId) =>
         _list!.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["TopOfTree"];

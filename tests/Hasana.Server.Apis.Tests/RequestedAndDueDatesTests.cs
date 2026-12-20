@@ -136,21 +136,21 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         await platformLead.AssignAsync(task, _omar.Id);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () =>
-            _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = task, DueDate = LATER }, Ct));
+            _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, LATER), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDueDateReasonPreset, () =>
-            _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = task, DueDate = LATER, ReasonPreset = "Made up" }, Ct));
+            _omar.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = task, Due = new DateUpdate(LATER), ReasonPreset = "Made up" }, Ct));
 
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm
+        await _omar.Dates.ChangeDatesAsync(new ChangeDatesForm
         {
             TaskId = task,
-            DueDate = LATER,
+            Due = new DateUpdate(LATER),
             ReasonPreset = "Waiting on client",
             ReasonText = "Need final copy",
         }, Ct);
 
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = task, DueDate = MUCH_LATER }, Ct);
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = task, DueDate = EARLIER }, Ct);
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = task, DueDate = null }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, MUCH_LATER), Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, EARLIER), Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, null), Ct);
 
         TaskDetail detail = await _omar.Tasks.GetTaskAsync(task, Ct);
         Assert.Null(detail.DueDate);
@@ -207,10 +207,10 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         await _mona.AssignAsync(second, _mona.Id);
         await _mona.AssignAsync(third, _mona.Id);
 
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = first, DueDate = LATER }, Ct);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = second, DueDate = EARLIER }, Ct);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = second, DueDate = REQUESTED }, Ct);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = second, DueDate = MUCH_LATER }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(first, LATER), Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(second, EARLIER), Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(second, REQUESTED), Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(second, MUCH_LATER), Ct);
 
         ProjectDetail sortedByOriginal = await _mona.Projects.GetProjectAsync(new ProjectQuery
         {

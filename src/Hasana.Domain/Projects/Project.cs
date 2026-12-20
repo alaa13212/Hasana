@@ -3,6 +3,7 @@ using Hasana.Domain.Import;
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Names;
+using Hasana.Domain.People;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -12,9 +13,13 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>A project owned by one team, holding sections and tasks.</summary>
 [Index(nameof(TeamId))]
+[Index(nameof(OwnerId))]
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
 public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, IImported
 {
+    private static readonly Func<ReaderFacts, bool> IS_READABLE = new ReaderConditions<ReaderFacts>(facts => facts.IsWorkspaceAdmin, facts => facts.IsPublic,
+        facts => facts.CanWorkOnTeam, facts => facts.IsMember).MayRead.Compile();
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -28,6 +33,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public long TeamId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The id of the Project owner; null for none.</summary>
+    public long? OwnerId { get; set; }
 
     /// <summary>Whether an approved Work review completes its task; else the task goes back to In progress.</summary>
     public bool ShouldCompleteOnApproval { get; set; } = true;
@@ -55,6 +63,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     public Team Team { get; set; } = null!;
 
+    /// <summary>The person answerable for the project's Status updates.</summary>
+    public Person? Owner { get; set; }
+
     /// <summary>The people added to the project.</summary>
     public List<ProjectMember> Members { get; set; } = new();
 
@@ -67,6 +78,18 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Replaces the Project description.</summary>
     public void Describe(StoredText description) => Description = description.Value;
 
+    /// <summary>Whether a person with <paramref name="rights" /> in the owning team may be the Project owner.</summary>
+    public static bool CanBeOwner(TeamRights rights) => rights.Has(TeamRight.WorkOnProjects);
+
+    /// <summary>
+    ///     Whether a person with <paramref name="rights" /> in the owning team may read the project, being a workspace admin or a Project
+    ///     member or not as <paramref name="standing" /> says.
+    /// </summary>
+    public bool IsReadableBy(TeamRights rights, ReaderStanding standing) =>
+        IS_READABLE(new ReaderFacts(standing.IsWorkspaceAdmin, Visibility == ProjectVisibility.Public, rights.Has(TeamRight.WorkOnProjects), standing.IsMember));
+
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
+
+    private sealed record ReaderFacts(bool IsWorkspaceAdmin, bool IsPublic, bool CanWorkOnTeam, bool IsMember);
 }

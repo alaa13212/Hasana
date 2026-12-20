@@ -71,12 +71,6 @@ public interface ITaskService
     /// <summary>Sets or clears an open task's Requested date: by anyone who may change the task while there is no Requester, else only by the Requester.</summary>
     Task SetRequestedDateAsync(TaskDateForm form, CancellationToken cancellationToken);
 
-    /// <summary>Changes or clears an open task's Due date with an optional preset reason and text, for the assignee or a lead or Dispatcher.</summary>
-    Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken);
-
-    /// <summary>Sets, changes or clears an open task's Start date under the Due date's right; it needs a Due date it falls on or before, and no task waiting in Intake has one.</summary>
-    Task ChangeStartDateAsync(TaskDateForm form, CancellationToken cancellationToken);
-
     /// <summary>
     ///     Sets, changes or, with no kind, stops an open task's Repeat for whoever may change the task,
     ///     and changes or stops it for the Requester who first set it; refuses with <see cref="Refusal.ProjectChangeNotAllowed" />,

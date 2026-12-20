@@ -19,6 +19,14 @@ internal sealed class ChangeSignal
     /// <summary>Waits for one live update to arrive.</summary>
     public async Task WaitAsync() => Assert.True(await _received.WaitAsync(TIMEOUT, TestContext.Current.CancellationToken), "No live update arrived.");
 
+    /// <summary>Forgets every live update until none arrives within a short quiet time.</summary>
+    public async Task DrainAsync()
+    {
+        while (await _received.WaitAsync(QUIET, TestContext.Current.CancellationToken))
+        {
+        }
+    }
+
     /// <summary>Fails when a live update arrives within a short quiet time.</summary>
     public async Task AssertNoneAsync() => Assert.False(await _received.WaitAsync(QUIET, TestContext.Current.CancellationToken), "A live update arrived.");
 }

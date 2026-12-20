@@ -47,7 +47,7 @@ public sealed class DecisionRequest : ITaskScoped
     public bool IsSentBack => CurrentRound is { EndedAt: null, Outcome: DecisionOutcome.RevisionAsked };
 
     /// <summary>Whether a decision is recorded.</summary>
-    public bool IsDecided => CurrentRound.Outcome is DecisionOutcome.OptionPicked or DecisionOutcome.Answered or DecisionOutcome.Declined;
+    public bool IsDecided => CurrentRound.Outcome is { } outcome && DecisionRound.DECIDING_OUTCOMES.Contains(outcome);
 
     /// <summary>Starts the next round, asking <paramref name="terms" />.</summary>
     public void Ask(DecisionTerms terms, DecisionStart start)

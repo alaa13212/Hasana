@@ -53,7 +53,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     {
         long cape = await _mona.QuickAddAsync(_project, "Rig the cape");
         await _mona.AssignAsync(_hero, _mona.Id);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _hero, DueDate = DUE }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_hero, DUE), Ct);
 
         await RelateAsync(_mona, (_release, _hero));
         await RelateAsync(_mona, (_release, _hero));
@@ -347,7 +347,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     {
         long task = await _mona.QuickAddAsync(_project, name);
         await _mona.AssignAsync(task, _mona.Id);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = task, DueDate = due }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, due), Ct);
         return task;
     }
 

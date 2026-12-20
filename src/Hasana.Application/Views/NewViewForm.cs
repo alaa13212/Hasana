@@ -4,7 +4,7 @@ using Hasana.Domain.Views;
 
 namespace Hasana.Application.Views;
 
-/// <summary>What making a shared view asks: the page, the name and what the page holds now.</summary>
+/// <summary>What making a named view asks: the page, the name and what the page holds now.</summary>
 public sealed class NewViewForm
 {
     public SavedViewTarget Target { get; set; } = new();

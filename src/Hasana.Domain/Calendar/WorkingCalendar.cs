@@ -26,6 +26,9 @@ public sealed class WorkingCalendar
         _timeZone = TimeZoneInfo.FindSystemTimeZoneById(settings.TimeZone);
     }
 
+    /// <summary>The last day of the week that starts on <paramref name="first" />.</summary>
+    public static DateOnly EndOfWeek(DateOnly first) => first.AddDays(DAYS_IN_WEEK - 1);
+
     /// <summary>Whether <paramref name="day" /> is a day of the work week; holidays and personal leave still count.</summary>
     public bool IsWorkingDay(DateOnly day) => _workWeek.Contains(day.DayOfWeek);
 
@@ -114,7 +117,7 @@ public sealed class WorkingCalendar
     public DateOnly LastWorkingDayOfWeek()
     {
         DateOnly today = Today;
-        DateOnly day = StartOfWeek(today).AddDays(DAYS_IN_WEEK - 1);
+        DateOnly day = EndOfWeek(StartOfWeek(today));
         for (int step = 0; step < DAYS_IN_WEEK; step++)
         {
             if (IsWorkingDay(day))

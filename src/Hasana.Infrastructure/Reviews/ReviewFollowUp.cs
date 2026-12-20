@@ -7,6 +7,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.People;
@@ -17,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, TimeProvider clock) : IReviewFollowUp
 {
     public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
     {
@@ -47,8 +48,14 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         if (isReopened && (transition.Reviews.Work?.Deliverables.Any(deliverable => deliverable.PullRequest is not null) ?? false))
             await jobs.EnqueueAsync(new PullRequestRefresh(task.Id), cancellationToken);
 
+        if (isReopened)
+            await dependencies.HoldAgainAsync(task, cancellationToken);
+
         if (!transition.PreviousStatus.IsClosed() && task.IsClosed)
+        {
             await repeats.MakeNextAsync(task, cancellationToken);
+            await dependencies.ReleaseAsync(task, cancellationToken);
+        }
     }
 
     public async Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken)

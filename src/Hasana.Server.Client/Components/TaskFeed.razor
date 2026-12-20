@@ -38,7 +38,7 @@
             <div @key="decision.Id" id="decision-pinned-@decision.Id" class="review-pinned">
                 <p class="text-muted text-xs font-semibold">@Localizer["Decision"]</p>
                 <p class="font-semibold"><UserText Text="@decided.Question"/></p>
-                <DecisionAnswer Round="decided" IsExplained="true"/>
+                <DecisionAnswer Result="DecisionResult.From(decided)" IsExplained="true"/>
                 <p class="text-muted flex flex-wrap gap-x-2 text-sm"><UserText Text="@decided.Decider!.Name"/> <RelativeTime At="decided.DecidedAt!.Value"/></p>
             </div>
         }
@@ -133,7 +133,7 @@
                         <UserText Text="@asked.Round.Question" IsBlock="true"/>
                         @if (asked.IsAnswer)
                         {
-                            <DecisionAnswer Round="asked.Round" IsExplained="true"/>
+                            <DecisionAnswer Result="DecisionResult.From(asked.Round)" IsExplained="true"/>
                         }
                         else
                         {

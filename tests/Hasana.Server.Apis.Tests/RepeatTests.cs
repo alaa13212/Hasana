@@ -100,8 +100,8 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         long child = await SubtaskAsync(_task, "Outline");
         long grandchild = await SubtaskAsync(child, "Shade");
         await DueAsync(_task, DUE);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = child, DueDate = DUE }, Ct);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = grandchild, DueDate = DUE }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(child, DUE), Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(grandchild, DUE), Ct);
 
         await RepeatAsync(_mona, (child, RepeatKind.WorkingDays));
 
@@ -152,7 +152,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         await DueAsync(_task, DUE);
         await RepeatAsync(_omar, (_task, RepeatKind.WorkingDays));
 
-        await _omar.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = null }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, null), Ct);
 
         Assert.Null((await _omar.Tasks.GetTaskAsync(_task, Ct)).Repeat);
         IReadOnlyList<ActivityView> history = await ActivityAsync(_task);
@@ -236,12 +236,12 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         long grandchild = await SubtaskAsync(child, "Shade");
         await DueAsync(main, DUE);
         await _mona.AssignAsync(child, sara.Id);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = child, DueDate = DUE.AddDays(-2) }, Ct);
-        await _mona.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = child, Date = DUE.AddDays(-4) }, Ct);
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = grandchild, DueDate = DUE.AddDays(-1) }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(child, DUE.AddDays(-2)), Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(child, DUE.AddDays(-4)), Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(grandchild, DUE.AddDays(-1)), Ct);
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = grandchild, Status = WorkStatus.Done }, Ct);
         await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = main, Date = DUE.AddDays(-3) }, Ct);
-        await _omar.Tasks.ChangeStartDateAsync(new TaskDateForm { TaskId = main, Date = DUE.AddDays(-5) }, Ct);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(main, DUE.AddDays(-5)), Ct);
         await _omar.DescribeAsync(main, "Draw it **big**");
         long ideas = await _mona.CreateBacklogAsync("Ideas", _art);
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = main, ProjectId = ideas }, Ct);
@@ -336,7 +336,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_Requester_who_set_a_Repeat_changes_and_stops_it_without_the_right_to_change_the_task_otherwise()
     {
         long asked = await _huda.QuickAddAsync(_project, "Weekly render");
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = asked, DueDate = DUE }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(asked, DUE), Ct);
         await RepeatAsync(_huda, (asked, RepeatKind.WorkingDays));
         await _huda.AssignTeamAsync(asked, _engineering);
         long theirs = await _huda.QuickAddAsync(_project, "Their sketch");
@@ -448,7 +448,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
     private async Task<long> AddedThenRepeatedAsync(long parent)
     {
         long subtask = await SubtaskAsync(parent, "Outline");
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = subtask, DueDate = DUE }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(subtask, DUE), Ct);
         await RefusedAsync(RepeatAsync(_mona, (subtask, RepeatKind.WorkingDays)));
         return subtask;
     }
@@ -457,7 +457,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task RepeatAsync(TestWorkspace.Member who, RepeatForm form) => who.Tasks.ChangeRepeatAsync(form, Ct);
 
-    private Task DueAsync(long task, DateOnly due) => _lina.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = task, DueDate = due }, Ct);
+    private Task DueAsync(long task, DateOnly due) => _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, due), Ct);
 
     private async Task<long> AssignedAsync(string name, long? sectionId = null)
     {

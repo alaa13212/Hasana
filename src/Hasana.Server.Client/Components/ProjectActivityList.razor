@@ -86,6 +86,27 @@
         ProjectActivityKind.DescriptionChanged => Localizer["ActivityDescriptionChanged"],
         ProjectActivityKind.VisibilityChanged => Localizer["ProjectActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)],
         ProjectActivityKind.ReviewRulesChanged => Localizer["ProjectActivityReviewRulesChanged"],
+        ProjectActivityKind.OwnerChanged => OwnerSentence(entry),
+        ProjectActivityKind.RoleChanged => RoleSentence(entry),
+        ProjectActivityKind.KeyResourceAdded => Localizer["ProjectActivityKeyResourceAdded", entry.ToLabelOrName!],
+        ProjectActivityKind.KeyResourceRemoved => Localizer["ProjectActivityKeyResourceRemoved", entry.FromLabelOrName!],
+        ProjectActivityKind.KeyResourceRestored => Localizer["ProjectActivityKeyResourceRestored", entry.ToLabelOrName!],
+        ProjectActivityKind.StatusUpdatePosted => Localizer["ProjectActivityStatusUpdatePosted", entry.ToLabelOrName!],
+        ProjectActivityKind.StatusUpdateDeleted => Localizer["ProjectActivityStatusUpdateDeleted", entry.FromLabelOrName!],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
+    };
+
+    private string RoleSentence(ProjectActivityView entry) => entry switch
+    {
+        { FromLabelOrName: { } from, ToLabelOrName: { } to } => Localizer["ProjectActivityRoleChanged", entry.RolePerson!.Name, from, to],
+        { ToLabelOrName: { } to } => Localizer["ProjectActivityRoleGiven", entry.RolePerson!.Name, to],
+        _ => Localizer["ProjectActivityRoleRemoved", entry.RolePerson!.Name, entry.FromLabelOrName!],
+    };
+
+    private string OwnerSentence(ProjectActivityView entry) => entry switch
+    {
+        { FromOwner: { } from, ToOwner: { } to } => Localizer["ProjectActivityOwnerChanged", from.Name, to.Name],
+        { ToOwner: { } to } => Localizer["ProjectActivityOwnerNamed", to.Name],
+        _ => Localizer["ProjectActivityOwnerCleared", entry.FromOwner!.Name],
     };
 }

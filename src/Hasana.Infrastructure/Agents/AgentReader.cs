@@ -9,12 +9,15 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
+using Hasana.Domain.Projects;
+
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -47,11 +50,20 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             AgentRepeat.From(detail.Repeat));
     }
 
-    public async Task<AgentProject> GetProjectAsync(long projectId, CancellationToken cancellationToken)
+    public async Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken)
     {
         ProjectSettings settings = await projects.GetProjectSettingsAsync(projectId, cancellationToken);
-        string stored = await db.Projects.AsNoTracking().Where(project => project.Id == projectId).Select(project => project.Description).SingleAsync(cancellationToken);
-        return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored, settings.CanEdit, cancellationToken), settings.CanEdit);
+        var stored = await db.Projects.AsNoTracking().Where(project => project.Id == projectId).Select(project => new { project.Description, project.Kind }).SingleAsync(cancellationToken);
+        AgentNamed? owner = await db.Projects.Where(project => project.Id == projectId && project.OwnerId != null)
+            .Select(project => new AgentNamed(project.Owner!.Id, project.Owner.Name)).SingleOrDefaultAsync(cancellationToken);
+        StatusUpdateList updates = await statusUpdates.GetStatusUpdatesAsync(projectId, cancellationToken);
+        return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored.Description, settings.CanEdit, cancellationToken), settings.CanEdit, owner)
+        {
+            BacklogHealth = stored.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
+            LatestStatusUpdate = updates.Latest is null ? null : await ShowAsync(updates.Latest, cancellationToken),
+            EarlierStatusUpdates = updates.Earlier,
+            RequestedStatusUpdate = statusUpdateId is { } requested ? await ReadStatusUpdateAsync(projectId, requested, cancellationToken) : null,
+        };
     }
 
     public async Task<AgentSearchResults> SearchAsync(AgentSearchRequest request, CancellationToken cancellationToken)
@@ -106,6 +118,19 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         ];
         bool hasMore = rows.Count > AgentPage<AgentTaskRow>.SIZE;
         return new AgentPage<AgentTaskRow>(rows.Take(AgentPage<AgentTaskRow>.SIZE).ToList(), hasMore ? (offset + AgentPage<AgentTaskRow>.SIZE).ToString(CultureInfo.InvariantCulture) : null);
+    }
+
+    private async Task<AgentStatusUpdate> ReadStatusUpdateAsync(long projectId, long statusUpdateId, CancellationToken cancellationToken)
+    {
+        StatusUpdateView view = await statusUpdates.GetStatusUpdateAsync(statusUpdateId, cancellationToken);
+        return view.ProjectId == projectId ? await ShowAsync(view, cancellationToken) : throw new RefusedException(Refusal.UnknownStatusUpdate);
+    }
+
+    private async Task<AgentStatusUpdate> ShowAsync(StatusUpdateView view, CancellationToken cancellationToken)
+    {
+        StatusUpdate stored = await db.StatusUpdates.AsNoTracking().SingleAsync(update => update.Id == view.Summary.Id, cancellationToken);
+        return new AgentStatusUpdate(view.Summary, await richText.NameForAgentAsync(stored.CurrentProgress, view.CanEdit, cancellationToken),
+            await richText.NameForAgentAsync(stored.NextSteps, view.CanEdit, cancellationToken), view.Progress);
     }
 
     private static IEnumerable<AgentTaskRow> PartOf(IEnumerable<MyTaskRow> rows, AgentMyTasksPart part) => rows.Select(row => AgentTaskRow.From(row.Task, null) with { Part = part });

@@ -1,0 +1,23 @@
+using Hasana.Infrastructure.Attachments;
+using Hasana.Infrastructure.Changes;
+
+namespace Hasana.Infrastructure.Extensions;
+
+/// <summary>Changes to attachments, made while what holds them is held.</summary>
+internal static class AttachmentHolderExtensions
+{
+    /// <summary>Makes a change to the attachments of <paramref name="holders" />, all projects or all tasks.</summary>
+    public static Task ChangeHoldersAsync(this IWorkChanges changes, IReadOnlyCollection<AttachmentHolder> holders, Func<Task> decide, CancellationToken cancellationToken)
+    {
+        long[] projectIds = holders.Select(holder => holder.ProjectId).OfType<long>().Distinct().ToArray();
+        return projectIds.Length > 0
+            ? changes.ChangeProjectsAsync(projectIds, decide, cancellationToken)
+            : changes.ChangeTasksAsync(holders.Select(holder => holder.TaskId!.Value).Distinct().ToArray(), decide, cancellationToken);
+    }
+
+    /// <summary>As <see cref="ChangeHoldersAsync" /> for one holder, refusing a caller who may not work on the project that holds the attachment.</summary>
+    public static Task ChangeAsCallerAsync(this IWorkChanges changes, AttachmentHolder holder, Func<Task> decide, CancellationToken cancellationToken) =>
+        holder.ProjectId is { } projectId
+            ? changes.ChangeProjectAsync(projectId, decide, cancellationToken)
+            : changes.ChangeTasksAsync([holder.TaskId!.Value], decide, cancellationToken);
+}

@@ -15,6 +15,12 @@ internal partial class RepeatStartedBy : Migration
             table: "tasks",
             type: "bigint",
             nullable: true);
+
+        migrationBuilder.AddColumn<long>(
+            name: "stopped_repeat_started_by_id",
+            table: "date_changes",
+            type: "bigint",
+            nullable: true);
     }
 
     /// <inheritdoc />
@@ -23,5 +29,9 @@ internal partial class RepeatStartedBy : Migration
         migrationBuilder.DropColumn(
             name: "repeat_started_by_id",
             table: "tasks");
+
+        migrationBuilder.DropColumn(
+            name: "stopped_repeat_started_by_id",
+            table: "date_changes");
     }
 }
