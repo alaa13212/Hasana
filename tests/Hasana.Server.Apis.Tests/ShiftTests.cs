@@ -637,6 +637,39 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_held_conflict_notice_goes_out_only_while_its_task_is_still_in_conflict()
+    {
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), WEDNESDAY);
+        await BlocksAsync((_sketch, idea), _mona);
+
+        DateChangeResult closed = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY, IsHeld: true));
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(idea, NEXT_MONDAY), Ct);
+        await _omar.Dates.CloseDateChangeAsync(closed.UndoToken!.Value, Ct);
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        await MoveDueAsync(new DueMove(_omar, _sketch, NEXT_MONDAY, IsHeld: true));
+        await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = idea, Status = WorkStatus.Done }, Ct);
+        await _workspace.ExpireDateChangesAsync();
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task A_held_move_with_shifts_tells_of_its_conflicts_once_for_the_whole_move()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), WEDNESDAY);
+        await BlocksAsync((_sketch, ink));
+        await BlocksAsync((_sketch, idea), _mona);
+
+        DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY, IsHeld: true));
+        Assert.Equal((ink, idea), (Assert.Single(moved.Shifted).TaskId, Assert.Single(moved.Kept).TaskId!.Value));
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+
+        await _workspace.ExpireDateChangesAsync();
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
     public async Task A_dependency_tells_of_the_conflicts_its_shifts_leave_but_not_of_its_own_blocked_task()
     {
         long backlog = await _mona.CreateBacklogAsync("Ideas", _art);

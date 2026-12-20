@@ -1,16 +1,10 @@
 @using System.Globalization
 @inject IStringLocalizer<Strings> Localizer
 
-@if (PushCount > 0)
+@foreach (Badge badge in Badges().Where(badge => badge.Count > 0))
 {
-    <span id="@(Id is null ? null : Id + "-push-count")" class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["PushCount"]">
-        @Localizer["PushedCount", PushCount.ToString(CultureInfo.CurrentCulture)]
-    </span>
-}
-@if (ShiftPushCount > 0)
-{
-    <span id="@(Id is null ? null : Id + "-shift-push-count")" class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["ShiftPushCount"]">
-        @Localizer["ShiftPushedCount", ShiftPushCount.ToString(CultureInfo.CurrentCulture)]
+    <span id="@(Id is null ? null : $"{Id}-{badge.IdSuffix}")" class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer[badge.TitleKey]">
+        @Localizer[badge.TextKey, badge.Count.ToString(CultureInfo.CurrentCulture)]
     </span>
 }
 
@@ -26,4 +20,13 @@
     /// <summary>What the badges' element ids start with; null for none.</summary>
     [Parameter]
     public string? Id { get; set; }
+
+    private Badge[] Badges() =>
+    [
+        new(PushCount, "push-count", "PushCount", "PushedCount"),
+        new(ShiftPushCount, "shift-push-count", "ShiftPushCount", "ShiftPushedCount"),
+    ];
+
+    /// <summary>One count shown as a badge: its element id after <see cref="Id" />, and the keys of its tooltip and its text.</summary>
+    private sealed record Badge(int Count, string IdSuffix, string TitleKey, string TextKey);
 }

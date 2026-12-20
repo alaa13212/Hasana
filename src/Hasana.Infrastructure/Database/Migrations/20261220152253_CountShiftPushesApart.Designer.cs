@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261220145850_CountShiftPushesApart")]
+[Migration("20261220152253_CountShiftPushesApart")]
 partial class CountShiftPushesApart
 {
     /// <inheritdoc />
@@ -3427,11 +3427,6 @@ partial class CountShiftPushesApart
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
 
-                b.PrimitiveCollection<long[]>("ConflictTaskIds")
-                    .IsRequired()
-                    .HasColumnType("bigint[]")
-                    .HasColumnName("conflict_task_ids");
-
                 b.Property<bool>("DidCountPush")
                     .HasColumnType("boolean")
                     .HasColumnName("did_count_push");
@@ -3642,6 +3637,36 @@ partial class CountShiftPushesApart
                     .HasDatabaseName("ix_hand_offs_team_id");
 
                 b.ToTable("hand_offs");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.HeldConflict", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("uuid")
+                    .HasColumnName("token");
+
+                b.HasKey("Id")
+                    .HasName("pk_held_conflicts");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_held_conflicts_task_id");
+
+                b.HasIndex("Token", "TaskId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_held_conflicts_token_task_id");
+
+                b.ToTable("held_conflicts");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>
@@ -5709,6 +5734,18 @@ partial class CountShiftPushesApart
                 b.Navigation("Task");
 
                 b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.HeldConflict", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_held_conflicts_tasks_task_id");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>

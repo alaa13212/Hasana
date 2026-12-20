@@ -128,20 +128,14 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
 
     /// <summary>
     ///     Tells the assignees of the tasks with <paramref name="conflictIds" /> that the change of <paramref name="ticket" /> left them in conflict, or, while
-    ///     the ticket holds its notices, keeps their ids on its first change until it is closed or ends.
+    ///     the ticket holds its notices, holds them under its token until its changes are closed, end or are undone.
     /// </summary>
     private async Task TellConflictsAsync(DateChangeTicket ticket, IReadOnlyList<long> conflictIds, CancellationToken cancellationToken)
     {
-        if (conflictIds.Count == 0)
-            return;
-
-        if (ticket.IsNoticeHeld && await db.DateChanges.Where(change => change.Token == ticket.Token).OrderBy(change => change.Id).FirstOrDefaultAsync(cancellationToken) is { } holder)
-        {
-            holder.ConflictTaskIds = conflictIds.ToArray();
-            return;
-        }
-
-        await notices.ProduceLeftInConflictAsync(conflictIds, cancellationToken);
+        if (ticket.IsNoticeHeld)
+            db.HeldConflicts.AddRange(conflictIds.Select(id => new HeldConflict { Token = ticket.Token, TaskId = id }));
+        else
+            await notices.ProduceLeftInConflictAsync(conflictIds, cancellationToken);
     }
 
     /// <summary>Why <paramref name="task" />, which a shift would move, keeps its dates; null when it moves.</summary>

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220145850_CountShiftPushesApart";
+    public override string LastMigrationId => "20261220152253_CountShiftPushesApart";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3429,11 +3429,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
 
-                b.PrimitiveCollection<long[]>("ConflictTaskIds")
-                    .IsRequired()
-                    .HasColumnType("bigint[]")
-                    .HasColumnName("conflict_task_ids");
-
                 b.Property<bool>("DidCountPush")
                     .HasColumnType("boolean")
                     .HasColumnName("did_count_push");
@@ -3644,6 +3639,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_hand_offs_team_id");
 
                 b.ToTable("hand_offs");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.HeldConflict", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("uuid")
+                    .HasColumnName("token");
+
+                b.HasKey("Id")
+                    .HasName("pk_held_conflicts");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_held_conflicts_task_id");
+
+                b.HasIndex("Token", "TaskId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_held_conflicts_token_task_id");
+
+                b.ToTable("held_conflicts");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>
@@ -5711,6 +5736,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
 
                 b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.HeldConflict", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_held_conflicts_tasks_task_id");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>

@@ -353,8 +353,11 @@ The first Due date the team committed to, kept when the Due date is pushed by ha
 **Push count**:
 How many times a person moved a task's Due date later; its Shift pushes count apart how many times a shift did. The task shows both, a filter tests each as a number, and an undone move takes back the pushes it counted.
 
+**Shift pushes**:
+How many times a shift moved a task's Due date later, counted apart from its Push count; the task shows it beside the Push count, a filter tests it as a number, and an undone shift takes back the push it counted.
+
 **Date change**:
-One move of a task's Start date, Due date or both, with the shifts it made. For five minutes whoever made it may undo it, which erases its activity entries and pushes, its shifts' among them, as if it never happened, unless a date it moved has changed since; a dependency that shifted tasks offers the same undo for those shifts. The app holds its notices until the maker closes the offer to undo or those five minutes end; an agent's move tells at once, and its undo tells again.
+One move of a task's Start date, Due date or both, with the shifts it made. For five minutes whoever made it may undo it, which erases its activity entries and pushes, its shifts' among them, as if it never happened, unless a date it moved has changed since; a dependency that shifted tasks offers the same undo for those shifts. The app holds its notices until the maker closes the offer to undo or those five minutes end; an agent's move tells at once, and its undo tells of its Due date again but not of the conflicts it left. A held notice of a conflict goes out only when its task is still open and in conflict.
 _Avoid_: Reschedule
 
 **Start date**:

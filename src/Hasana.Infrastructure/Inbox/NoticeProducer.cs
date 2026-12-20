@@ -10,12 +10,13 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChannel> channels, IChangeActor actor, TimeProvider clock) : INoticeProducer
+internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChannel> channels, IDependencyConflicts conflicts, IChangeActor actor, TimeProvider clock) : INoticeProducer
 {
     public async Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken)
     {
@@ -96,14 +97,18 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
-        if (taskIds.Count == 0)
-            return;
+        foreach (TaskItem task in await conflicts.AssignedInConflictAsync(taskIds, cancellationToken))
+            await ProduceToOneAsync(new OnePersonNotice(task, NoticeKind.LeftInConflict, task.AssigneeId), cancellationToken);
+    }
 
-        List<(long Id, long AssigneeId)> told = (await db.Tasks.AsNoTracking().Where(task => taskIds.Contains(task.Id) && task.ClosedAt == null && task.AssigneeId != null)
-            .Select(task => new { task.Id, task.AssigneeId }).ToListAsync(cancellationToken)).Select(task => (task.Id, task.AssigneeId!.Value)).ToList();
-        long actorId = actor.RequirePersonId();
-        DateTimeOffset at = clock.GetUtcNow();
-        await DeliverAsync(told.Select(task => new Delivery(new Notice { Kind = NoticeKind.LeftInConflict, ActorId = actorId, TaskId = task.Id, At = at }, [task.AssigneeId])).ToList(), cancellationToken);
+    public async Task ProduceHeldAsync(DateChange change, CancellationToken cancellationToken)
+    {
+        change.IsNoticeHeld = false;
+        if (await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == change.TaskId, cancellationToken) is { } task)
+            await ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
+
+        List<long> held = await db.Database.SqlQuery<long>($"""DELETE FROM held_conflicts WHERE token = {change.Token} RETURNING task_id AS "Value" """).ToListAsync(cancellationToken);
+        await ProduceLeftInConflictAsync(held, cancellationToken);
     }
 
     public Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken) =>
