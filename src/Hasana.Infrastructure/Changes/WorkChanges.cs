@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Changes;
 
-internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjectAccess projects, ILiveReach reach) : IWorkChanges
+internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjectAccess projects, ILiveReach reach, IMilestoneNews milestones) : IWorkChanges
 {
     public Task ChangeTaskAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
         ChangeTasksAsync([taskId], async () => await decide(await tasks.FindForChangeAsync(taskId, cancellationToken)), cancellationToken);
@@ -66,6 +66,7 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
     public async Task SaveSoFarAsync(CancellationToken cancellationToken)
     {
         RequireOpenChange();
+        await milestones.NoteAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -97,6 +98,7 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
         {
             db.ChangeTracker.Clear();
             await decide();
+            await milestones.NoteAsync(cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         });
 

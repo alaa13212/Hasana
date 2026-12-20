@@ -12,7 +12,13 @@
     <ItemList TItem="Line" Id="today-list" Items="_lines" EmptyText="@Localizer["NothingToday"]" ItemKey="line => line.Id" ItemId="line => line.Id" ItemClass="@(_ => "row-linked")">
         <ItemTemplate Context="line">
             <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                <a class="row-link font-medium" href="@line.Href"><UserText Text="@line.Name"/></a>
+                <span class="flex min-w-0 items-center gap-1.5">
+                    @if (line.IsMilestone)
+                    {
+                        <MilestoneBadge Id="@($"{line.Id}-milestone")" IsLate="line.IsLate" IsIconOnly="true"/>
+                    }
+                    <a class="row-link font-medium" href="@line.Href"><UserText Text="@line.Name"/></a>
+                </span>
                 <p class="text-muted text-sm flex flex-wrap items-center gap-x-2">
                     <span>@line.What</span>
                     @if (line.TeamName is { } team)
@@ -66,8 +72,10 @@
 
     private sealed record Line(string Id, string Name, string Href, string What, DateOnly? DueDate, bool IsLate, string? TeamName = null)
     {
+        public bool IsMilestone { get; private init; }
+
         public static Line From(TodayTask task, IStringLocalizer<Strings> localizer) =>
-            new($"today-task-{task.TaskId}", task.Name, Home.PathOf(task.TaskId), localizer[task.IsLate ? "TodayLateTask" : "TodayDueTask"], task.DueDate, task.IsLate);
+            new($"today-task-{task.TaskId}", task.Name, Home.PathOf(task.TaskId), localizer[WhatOf(task)], task.DueDate, task.IsLate) { IsMilestone = task.IsMilestone };
 
         public static Line From(TodayAnswer answer, IStringLocalizer<Strings> localizer) =>
             new($"{IdPrefixOf(answer.Kind)}-{answer.TaskId}", answer.Name, Home.PathOf(answer.TaskId), localizer.Name(answer.Kind), answer.DueDate, answer.IsLate);
@@ -78,6 +86,14 @@
         public static Line From(TodayStatusUpdate owed, IStringLocalizer<Strings> localizer) =>
             new($"today-status-{owed.ProjectId}", owed.ProjectName, ProjectLink.NewStatusUpdatePathOf(owed.ProjectId),
                 localizer[owed.IsLate ? "TodayStatusUpdateLate" : "TodayStatusUpdateDue"], owed.DueDate, owed.IsLate);
+
+        private static string WhatOf(TodayTask task) => (task.IsMilestone, task.IsLate) switch
+        {
+            (true, true) => "TodayLateMilestone",
+            (true, false) => "TodayDueMilestone",
+            (false, true) => "TodayLateTask",
+            _ => "TodayDueTask",
+        };
 
         private static string IdPrefixOf(OwedKind kind) => kind == OwedKind.Review ? "today-review" : "today-decision";
     }

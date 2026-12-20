@@ -70,6 +70,7 @@ public static class ActivityKindExtensions
         ActivityKind.RecordedDecisionLinked => ActivityTarget.Project,
         ActivityKind.DueDateShifted => ActivityTarget.ReasonTask,
         ActivityKind.DueDateShiftedByLink => ActivityTarget.ReasonTask,
+        ActivityKind.MilestoneMarked or ActivityKind.MilestoneUnmarked or ActivityKind.MilestoneDateChanged => ActivityTarget.Task,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }

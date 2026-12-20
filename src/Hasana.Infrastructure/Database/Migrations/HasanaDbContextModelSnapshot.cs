@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220152253_CountShiftPushesApart";
+    public override string LastMigrationId => "20261220193418_AddMilestones";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2006,6 +2006,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(30)")
                     .HasColumnName("kind");
 
+                b.Property<long?>("MilestoneId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("milestone_id");
+
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
@@ -3574,6 +3578,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_shift");
 
+                b.Property<long?>("MilestoneActivityId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("milestone_activity_id");
+
                 b.Property<DateOnly?>("OriginalDueDateBefore")
                     .HasColumnType("date")
                     .HasColumnName("original_due_date_before");
@@ -4160,9 +4168,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("intake_entered_at");
 
+                b.Property<bool>("IsMilestone")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_milestone");
+
                 b.Property<bool>("IsWithReviewers")
                     .HasColumnType("boolean")
                     .HasColumnName("is_with_reviewers");
+
+                b.Property<DateOnly?>("MilestoneLateToldFor")
+                    .HasColumnType("date")
+                    .HasColumnName("milestone_late_told_for");
 
                 b.Property<string>("Name")
                     .IsRequired()

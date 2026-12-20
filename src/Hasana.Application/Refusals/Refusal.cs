@@ -994,4 +994,10 @@ public enum Refusal
 
     /// <summary>Only a Delivery project has a start date and Target finish.</summary>
     ProjectDatesNeedDeliveryProject,
+
+    /// <summary>Only a Delivery project owns Milestones: a task owned by a Backlog cannot be marked one, nor a Milestone come to be owned by one.</summary>
+    MilestoneNeedsDeliveryProject,
+
+    /// <summary>A Milestone has a plain date and no Start date.</summary>
+    StartDateNotOnMilestone,
 }

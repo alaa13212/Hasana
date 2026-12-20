@@ -14,6 +14,7 @@ public static class SearchValueText
         [SearchOperators.DONE] = "SearchValueDone",
         [SearchOperators.BLOCKED] = "FilterFieldBlocked",
         [SearchOperators.BLOCKING] = "FilterFieldBlocking",
+        [SearchOperators.MILESTONE] = "FilterFieldMilestone",
     };
 
     /// <summary>The words for <paramref name="key" />, one of <see cref="SearchOperators.StaticValuesOf" /> of <paramref name="searchOperator" />.</summary>

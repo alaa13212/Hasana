@@ -77,4 +77,11 @@ public interface ITaskService
     ///     <see cref="Refusal.RepeatNeedsDueDate" />, <see cref="Refusal.RepeatAboveOrBelow" /> or <see cref="Refusal.RepeatOnClosedTask" />.
     /// </summary>
     Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Marks a task a Milestone, or makes a Milestone an ordinary task again, for whoever may change the task. Marking drops its Start date, any Due date
+    ///     pause and its Original due date, and takes it out of Intake to belong to the owning team; unmarking makes its plain date its Due date and Original
+    ///     due date. Refuses a task a Backlog owns with <see cref="Refusal.MilestoneNeedsDeliveryProject" />.
+    /// </summary>
+    Task SetMilestoneAsync(MilestoneForm form, CancellationToken cancellationToken);
 }

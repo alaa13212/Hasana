@@ -45,14 +45,21 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
         return parts.Count == 0 ? null : parts.Aggregate((all, one) => group.IsAny ? all.Or(one) : all.And(one));
     }
 
-    /// <summary>The test of one condition; null while it still misses its value.</summary>
+    /// <summary>The test of one condition, which never matches a Milestone when it asks of an Original due date or pushes; null while it still misses its value.</summary>
     private async Task<Expression<Func<TaskItem, bool>>?> CompileConditionAsync(FilterCondition condition, FilterRun run, CancellationToken cancellationToken)
+    {
+        Expression<Func<TaskItem, bool>>? test = await CompileTestAsync(condition, run, cancellationToken);
+        return condition.Field is FilterField.OriginalDueDate or FilterField.PushCount or FilterField.ShiftPushCount ? test?.And(task => !task.IsMilestone) : test;
+    }
+
+    /// <summary>The test of one condition on any task; null while it still misses its value.</summary>
+    private async Task<Expression<Func<TaskItem, bool>>?> CompileTestAsync(FilterCondition condition, FilterRun run, CancellationToken cancellationToken)
     {
         if (condition.IsUnavailable)
             return null;
 
         if (condition.Operator is FilterOperator.DoesNotContain or FilterOperator.IsNot or FilterOperator.IsEmpty)
-            return (await CompileConditionAsync(condition.With(Opposite(condition.Operator)), run, cancellationToken))?.Not();
+            return (await CompileTestAsync(condition.With(Opposite(condition.Operator)), run, cancellationToken))?.Not();
 
         if (!FilterFields.IsUnary(condition.Operator) && FilterFields.KindOf(condition) is not (FilterFieldKind.Date or FilterFieldKind.Flag) && condition.Values.Count == 0)
             return null;
@@ -80,6 +87,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
             FilterField.Repeats => Flag(condition, task => task.Repeat != null),
             FilterField.Blocked => Flag(condition, TaskWaits.IS_BLOCKED),
             FilterField.Blocking => Flag(condition, TaskWaits.IS_BLOCKING),
+            FilterField.Milestone => Flag(condition, task => task.IsMilestone),
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };

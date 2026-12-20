@@ -7,4 +7,5 @@ public enum StartDateFault
     InIntake,
     NoDueDate,
     AfterDueDate,
+    Milestone,
 }

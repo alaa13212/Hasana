@@ -59,9 +59,14 @@ public sealed record TaskDetail(
     RelatedTasksView? RelatedTasks = null,
     RepeatView? Repeat = null,
     bool CanEditRepeat = false,
-    bool IsRepeatCopyInIntake = false)
+    bool IsRepeatCopyInIntake = false,
+    bool IsMilestone = false,
+    bool CanMarkMilestone = false)
 {
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]
     public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();
+
+    /// <summary>Whether the caller may mark the task a Milestone or make it an ordinary task again: they may change it, and a Delivery project owns it or it is one already.</summary>
+    public bool CanMarkMilestone { get; init; } = CanMarkMilestone;
 }

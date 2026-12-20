@@ -12,7 +12,6 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -25,7 +24,6 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
     private static readonly DateOnly START = new(2027, 3, 1);
     private static readonly DateOnly FINISH = new(2027, 3, 20);
     private static readonly DateOnly MOVED_FINISH = new(2027, 4, 5);
-    private static readonly TimeSpan HELD = TimeSpan.FromSeconds(1);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -347,17 +345,7 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
     private Task CheckWhileHeldAsync(int checks) =>
         WhileHeldAsync(Enumerable.Range(0, checks).Select(_ => (Func<Task>)(() => _cast.Workspace.Server.RunCheckAsync<PastTargetFinishWorker>())).ToArray());
 
-    /// <summary>Starts <paramref name="changes" /> at once while another change holds the project's row, so they queue for it in either order.</summary>
-    private async Task WhileHeldAsync(params Func<Task>[] changes)
-    {
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR NO KEY UPDATE", Ct);
-        Task running = Task.WhenAll(changes.Select(change => Task.Run(change, Ct)));
-        await Task.Delay(HELD, TimeProvider.System, Ct);
-        await held.CommitAsync(Ct);
-        await running;
-    }
+    private Task WhileHeldAsync(params Func<Task>[] changes) => _cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR NO KEY UPDATE", changes);
 
     /// <summary>A browser signed in as <paramref name="member" /> now, whose session the moved clock has not ended.</summary>
     private CookieContainer BrowserOf(TestWorkspace.Member member) => _cast.Workspace.Server.CreateSessionBrowser(member.Id);

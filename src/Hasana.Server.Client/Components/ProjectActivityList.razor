@@ -107,6 +107,10 @@
         ProjectActivityKind.ShiftModeChanged => Localizer["ProjectActivityShiftModeChanged", Localizer.Name(entry.FromShiftMode!.Value), Localizer.Name(entry.ToShiftMode!.Value)],
         ProjectActivityKind.StartDateMoved => DateSentence(entry, "ProjectActivityStartDate"),
         ProjectActivityKind.TargetFinishMoved => DateSentence(entry, "ProjectActivityTargetFinish"),
+        ProjectActivityKind.MilestoneMarked => Localizer["ProjectActivityMilestoneMarked", entry.ToLabelOrName!],
+        ProjectActivityKind.MilestoneUnmarked => Localizer["ProjectActivityMilestoneUnmarked", entry.ToLabelOrName!],
+        ProjectActivityKind.MilestoneReached => Localizer["ProjectActivityMilestoneReached", entry.ToLabelOrName!],
+        ProjectActivityKind.MilestoneMoved => MilestoneSentence(entry),
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 
@@ -123,6 +127,14 @@
         { FromDate: { } from, ToDate: { } to } => Localizer[$"{keyStart}Moved", from.ToShortDate(), to.ToShortDate()],
         { ToDate: { } to } => Localizer[$"{keyStart}Set", to.ToShortDate()],
         _ => Localizer[$"{keyStart}Cleared", entry.FromDate!.Value.ToShortDate()],
+    };
+
+    /// <summary>The sentence for a Milestone's date set, moved or cleared.</summary>
+    private string MilestoneSentence(ProjectActivityView entry) => entry switch
+    {
+        { FromDate: { } from, ToDate: { } to } => Localizer["ProjectActivityMilestoneMoved", entry.ToLabelOrName!, from.ToShortDate(), to.ToShortDate()],
+        { ToDate: { } to } => Localizer["ProjectActivityMilestoneDateSet", entry.ToLabelOrName!, to.ToShortDate()],
+        _ => Localizer["ProjectActivityMilestoneDateCleared", entry.ToLabelOrName!, entry.FromDate!.Value.ToShortDate()],
     };
 
     private string OwnerSentence(ProjectActivityView entry) => entry switch

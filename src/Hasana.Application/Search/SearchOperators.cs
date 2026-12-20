@@ -19,6 +19,9 @@ public static class SearchOperators
     /// <summary>The value of <see cref="SearchOperator.Is" /> for Blocking tasks.</summary>
     public const string BLOCKING = "blocking";
 
+    /// <summary>The value of <see cref="SearchOperator.Is" /> for Milestones.</summary>
+    public const string MILESTONE = "milestone";
+
     private const char SEPARATOR = ':';
     private const char QUOTE = '"';
     private const string DAYS_SUFFIX = "d";
@@ -35,6 +38,7 @@ public static class SearchOperators
         [DONE] = () => new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = DONE_STATUSES.Select(status => status.ToString()).ToList() },
         [BLOCKED] = () => new FilterCondition { Field = FilterField.Blocked, Operator = FilterOperator.Is },
         [BLOCKING] = () => new FilterCondition { Field = FilterField.Blocking, Operator = FilterOperator.Is },
+        [MILESTONE] = () => new FilterCondition { Field = FilterField.Milestone, Operator = FilterOperator.Is },
     };
 
     private static readonly Dictionary<SearchOperator, OperatorKind> KINDS = new()
@@ -105,7 +109,7 @@ public static class SearchOperators
     /// <summary>The value that writes <paramref name="condition" /> as typed, such as <c>open</c> or <c>+3d</c>; null for a condition no operator writes.</summary>
     public static string? ValueOf(FilterCondition condition)
     {
-        if (condition.Field is FilterField.Status or FilterField.Blocked or FilterField.Blocking)
+        if (condition.Field is FilterField.Status or FilterField.Blocked or FilterField.Blocking or FilterField.Milestone)
             return IS_CONDITIONS.Keys.FirstOrDefault(value => IsSame(IsCondition(value)!, condition));
 
         if (condition.Field is not (FilterField.DueDate or FilterField.StartDate) || condition.Operator != FilterOperator.Is || condition.Date is not { } date)

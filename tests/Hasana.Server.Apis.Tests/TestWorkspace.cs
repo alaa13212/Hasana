@@ -18,6 +18,7 @@ using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Apis.Tests;
@@ -156,6 +157,18 @@ internal sealed class TestWorkspace : IAsyncDisposable
         await using HasanaDbContext db = OpenDatabase();
         while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(Ct) < count)
             await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
+    }
+
+    /// <summary>Starts <paramref name="changes" /> at once while another transaction holds for a second the rows <paramref name="holding" /> locks, so they queue for them in either order.</summary>
+    public async Task WhileHeldAsync(FormattableString holding, params Func<Task>[] changes)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync(holding, Ct);
+        Task running = Task.WhenAll(changes.Select(change => Task.Run(change, Ct)));
+        await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, Ct);
+        await held.CommitAsync(Ct);
+        await running;
     }
 
     /// <summary>How many items of <paramref name="kind" /> <paramref name="member" /> has across every Inbox queue.</summary>

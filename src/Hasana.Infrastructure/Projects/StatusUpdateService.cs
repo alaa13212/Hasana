@@ -31,6 +31,7 @@ internal sealed class StatusUpdateService(
     INoticeProducer notices,
     IChangeActor actor,
     IWorkingCalendarService calendars,
+    IMilestoneReader milestones,
     TimeProvider clock) : IStatusUpdateService
 {
     public async Task<StatusUpdateList> GetStatusUpdatesAsync(long projectId, CancellationToken cancellationToken)
@@ -211,7 +212,8 @@ internal sealed class StatusUpdateService(
         int completed = await counted.CountAsync(task => task.ClosedAt != null, cancellationToken);
         IQueryable<long> late = db.TasksLateOn(calendar.Today).Select(task => task.Id);
         int lateCount = await counted.CountAsync(task => late.Contains(task.Id), cancellationToken);
-        return new ProgressSnapshot(total, completed, MilestoneCount: 0, ReachedMilestoneCount: 0, lateCount);
+        MilestoneProgress reached = (await milestones.ReadProgressAsync([projectId], cancellationToken))[projectId];
+        return new ProgressSnapshot(total, completed, reached.Count, reached.ReachedCount, lateCount);
     }
     /// <summary>When the newest Status update of the project with <paramref name="projectId" /> was posted and what it said; null for none.</summary>
     private Task<StatusMark?> ReadLatestMarkAsync(long projectId, CancellationToken cancellationToken) =>

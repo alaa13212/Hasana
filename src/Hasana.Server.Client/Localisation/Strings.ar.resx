@@ -5781,4 +5781,88 @@
   <data name="RefusalSupersedingLoop" xml:space="preserve">
     <value>لا يمكن لقرار أن يحلّ محلّ قرار يحلّ محلّه.</value>
   </data>
+  <data name="MarkMilestone" xml:space="preserve">
+    <value>تحديد كمعلم</value>
+  </data>
+  <data name="UnmarkMilestone" xml:space="preserve">
+    <value>إعادتها مهمة عادية</value>
+  </data>
+  <data name="Milestone" xml:space="preserve">
+    <value>معلم</value>
+  </data>
+  <data name="Milestones" xml:space="preserve">
+    <value>المعالم</value>
+  </data>
+  <data name="MilestoneDate" xml:space="preserve">
+    <value>تاريخ المعلم</value>
+  </data>
+  <data name="MilestoneDateChangedTo" xml:space="preserve">
+    <value>تغيّر تاريخ المعلم إلى {0}</value>
+  </data>
+  <data name="MilestoneDateCleared" xml:space="preserve">
+    <value>أُزيل تاريخ المعلم</value>
+  </data>
+  <data name="ActivityMilestoneMarked" xml:space="preserve">
+    <value>حدّد المهمة كمعلم</value>
+  </data>
+  <data name="ActivityMilestoneUnmarked" xml:space="preserve">
+    <value>أعاد المعلم مهمة عادية</value>
+  </data>
+  <data name="ActivityMilestoneDateSet" xml:space="preserve">
+    <value>عيّن تاريخ المعلم إلى {0}</value>
+  </data>
+  <data name="ActivityMilestoneDateChanged" xml:space="preserve">
+    <value>غيّر تاريخ المعلم من {0} إلى {1}</value>
+  </data>
+  <data name="ActivityMilestoneDateCleared" xml:space="preserve">
+    <value>مسح تاريخ المعلم من {0}</value>
+  </data>
+  <data name="ProjectActivityMilestoneMarked" xml:space="preserve">
+    <value>حدّد {0} كمعلم</value>
+  </data>
+  <data name="ProjectActivityMilestoneUnmarked" xml:space="preserve">
+    <value>أعاد المعلم {0} مهمة عادية</value>
+  </data>
+  <data name="ProjectActivityMilestoneReached" xml:space="preserve">
+    <value>حقّق المعلم {0}</value>
+  </data>
+  <data name="ProjectActivityMilestoneMoved" xml:space="preserve">
+    <value>نقل المعلم {0} من {1} إلى {2}</value>
+  </data>
+  <data name="ProjectActivityMilestoneDateSet" xml:space="preserve">
+    <value>حدّد تاريخ المعلم {0} بـ {1}</value>
+  </data>
+  <data name="ProjectActivityMilestoneDateCleared" xml:space="preserve">
+    <value>أزال تاريخ المعلم {0}، وكان {1}</value>
+  </data>
+  <data name="NoMilestoneDate" xml:space="preserve">
+    <value>بلا تاريخ</value>
+  </data>
+  <data name="MilestoneReached" xml:space="preserve">
+    <value>تحقّق</value>
+  </data>
+  <data name="AllMilestones" xml:space="preserve">
+    <value>كل المعالم</value>
+  </data>
+  <data name="NoMilestones" xml:space="preserve">
+    <value>لا توجد معالم بعد.</value>
+  </data>
+  <data name="NoReadableMilestones" xml:space="preserve">
+    <value>لا يظهر لك أي من المعالم.</value>
+  </data>
+  <data name="FilterFieldMilestone" xml:space="preserve">
+    <value>علم</value>
+  </data>
+  <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
+    <value>المعالم لمشاريع التسليم فقط.</value>
+  </data>
+  <data name="RefusalStartDateNotOnMilestone" xml:space="preserve">
+    <value>للمعلم تاريخ واحد ولا تاريخ بدء له.</value>
+  </data>
+  <data name="TodayLateMilestone" xml:space="preserve">
+    <value>معلمك، تجاوز موعده</value>
+  </data>
+  <data name="TodayDueMilestone" xml:space="preserve">
+    <value>معلمك، موعده اليوم</value>
+  </data>
 </root>

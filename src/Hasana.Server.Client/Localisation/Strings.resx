@@ -5781,4 +5781,88 @@
   <data name="RefusalSupersedingLoop" xml:space="preserve">
     <value>A decision can’t supersede one that supersedes it.</value>
   </data>
+  <data name="MarkMilestone" xml:space="preserve">
+    <value>Mark as milestone</value>
+  </data>
+  <data name="UnmarkMilestone" xml:space="preserve">
+    <value>Make it a task again</value>
+  </data>
+  <data name="Milestone" xml:space="preserve">
+    <value>Milestone</value>
+  </data>
+  <data name="Milestones" xml:space="preserve">
+    <value>Milestones</value>
+  </data>
+  <data name="MilestoneDate" xml:space="preserve">
+    <value>Milestone date</value>
+  </data>
+  <data name="MilestoneDateChangedTo" xml:space="preserve">
+    <value>Milestone date changed to {0}</value>
+  </data>
+  <data name="MilestoneDateCleared" xml:space="preserve">
+    <value>Milestone date cleared</value>
+  </data>
+  <data name="ActivityMilestoneMarked" xml:space="preserve">
+    <value>marked the task a milestone</value>
+  </data>
+  <data name="ActivityMilestoneUnmarked" xml:space="preserve">
+    <value>made the milestone a task again</value>
+  </data>
+  <data name="ActivityMilestoneDateSet" xml:space="preserve">
+    <value>set the milestone date to {0}</value>
+  </data>
+  <data name="ActivityMilestoneDateChanged" xml:space="preserve">
+    <value>changed the milestone date from {0} to {1}</value>
+  </data>
+  <data name="ActivityMilestoneDateCleared" xml:space="preserve">
+    <value>cleared the milestone date from {0}</value>
+  </data>
+  <data name="ProjectActivityMilestoneMarked" xml:space="preserve">
+    <value>marked {0} a milestone</value>
+  </data>
+  <data name="ProjectActivityMilestoneUnmarked" xml:space="preserve">
+    <value>made the milestone {0} a task again</value>
+  </data>
+  <data name="ProjectActivityMilestoneReached" xml:space="preserve">
+    <value>reached the milestone {0}</value>
+  </data>
+  <data name="ProjectActivityMilestoneMoved" xml:space="preserve">
+    <value>moved the milestone {0} from {1} to {2}</value>
+  </data>
+  <data name="ProjectActivityMilestoneDateSet" xml:space="preserve">
+    <value>set the date of the milestone {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityMilestoneDateCleared" xml:space="preserve">
+    <value>cleared the date of the milestone {0}, which was {1}</value>
+  </data>
+  <data name="NoMilestoneDate" xml:space="preserve">
+    <value>No date</value>
+  </data>
+  <data name="MilestoneReached" xml:space="preserve">
+    <value>Reached</value>
+  </data>
+  <data name="AllMilestones" xml:space="preserve">
+    <value>All milestones</value>
+  </data>
+  <data name="NoMilestones" xml:space="preserve">
+    <value>No milestones yet.</value>
+  </data>
+  <data name="NoReadableMilestones" xml:space="preserve">
+    <value>None of the milestones are visible to you.</value>
+  </data>
+  <data name="FilterFieldMilestone" xml:space="preserve">
+    <value>Milestone</value>
+  </data>
+  <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
+    <value>Only Delivery projects have milestones.</value>
+  </data>
+  <data name="RefusalStartDateNotOnMilestone" xml:space="preserve">
+    <value>A milestone has one date and no Start date.</value>
+  </data>
+  <data name="TodayLateMilestone" xml:space="preserve">
+    <value>Your milestone, passed</value>
+  </data>
+  <data name="TodayDueMilestone" xml:space="preserve">
+    <value>Your milestone, due today</value>
+  </data>
 </root>

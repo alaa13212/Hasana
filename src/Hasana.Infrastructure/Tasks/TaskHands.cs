@@ -5,7 +5,6 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Activity;
@@ -14,6 +13,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Shifting;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +26,7 @@ internal sealed class TaskHands(
     ITeamRights rights,
     ITriageGate triage,
     IActivityLog activity,
+    IProjectActivityLog projectActivity,
     INoticeProducer notices,
     IReviewFollowUp followUp,
     IDateShifts shifts,
@@ -236,7 +237,10 @@ internal sealed class TaskHands(
 
         if (applied.From != applied.To)
         {
-            activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, applied.From.ToIsoDate(), applied.To.ToIsoDate()));
+            activity.Record(task, ActivityChange.DueDateMoved(task, new DateMove(applied.From, applied.To)));
+            if (task.IsMilestone)
+                projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestoneMoved(task, new DateMove(applied.From, applied.To)));
+
             activity.RecordStartMoved(task, applied.Start);
             activity.RecordRepeatStopped(task, applied);
             await followUp.NoteDueDateChangedAsync(task, cancellationToken);

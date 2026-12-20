@@ -20,4 +20,5 @@ public sealed record TaskRow(
     bool IsPaused = false,
     string? StatusName = null,
     DateOnly? StartDate = null,
-    int OpenBlockingCount = 0);
+    int OpenBlockingCount = 0,
+    bool IsMilestone = false);

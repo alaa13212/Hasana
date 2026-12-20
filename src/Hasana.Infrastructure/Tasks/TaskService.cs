@@ -33,6 +33,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Sections;
@@ -46,6 +47,7 @@ internal sealed class TaskService(
     ITaskAccess tasks,
     ITaskFacets facets,
     IActivityLog activity,
+    IProjectActivityLog projectActivity,
     IReviewFollowUp followUp,
     IDescriptionHistory descriptions,
     IDraftClearing drafts,
@@ -109,7 +111,7 @@ internal sealed class TaskService(
             await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken),
             task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             task.MayChangeRequestedDate(callerId, canChange),
-            task.MayChangeDueDate(callerId, teamRights),
+            task.MayChangeDates(new TaskChanger(callerId, canChange), teamRights),
             pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
             pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
@@ -117,7 +119,8 @@ internal sealed class TaskService(
             task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
             task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(callerId, canChange) && (task.Repeat is not null || task.CanHaveRepeat),
-            task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken));
+            task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
+            task.IsMilestone, canChange && (task.IsMilestone || task.Project.Kind == ProjectKind.Delivery));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -314,6 +317,30 @@ internal sealed class TaskService(
             task.Repeat = task.Repeat?.ChangedTo(pattern, due) ?? Repeat.Start(pattern, due).FirstSetBy(callerId);
         }, cancellationToken);
     }
+
+    public async Task SetMilestoneAsync(MilestoneForm form, CancellationToken cancellationToken) =>
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
+        {
+            if (form.IsMilestone == task.IsMilestone)
+                return;
+
+            if (!form.IsMilestone)
+            {
+                task.UnmarkMilestone();
+                activity.Record(task, new ActivityChange(ActivityKind.MilestoneUnmarked));
+                projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneUnmarked, task));
+                return;
+            }
+
+            if (task.Project.Kind != ProjectKind.Delivery)
+                throw new RefusedException(Refusal.MilestoneNeedsDeliveryProject);
+
+            db.DueDatePauses.RemoveRange(await db.OpenDueDatePauses.Where(pause => pause.TaskId == task.Id).ToListAsync(cancellationToken));
+            DateMove dropped = task.MarkMilestone();
+            activity.Record(task, new ActivityChange(ActivityKind.MilestoneMarked));
+            activity.RecordStartMoved(task, dropped);
+            projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, task));
+        }, cancellationToken);
 
     /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
     private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)

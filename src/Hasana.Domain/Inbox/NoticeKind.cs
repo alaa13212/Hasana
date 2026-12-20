@@ -221,4 +221,7 @@ public enum NoticeKind
 
     /// <summary>The Recorded decision that superseded the Decision on a task the recipient decided, asked it of or is assigned stopped superseding it.</summary>
     DecisionStandsAgain,
+
+    /// <summary>A Milestone of a project the recipient owns, or whose owning team they lead or dispatch for with no Project owner, passed its date while open.</summary>
+    MilestoneLate,
 }

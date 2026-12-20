@@ -2,6 +2,7 @@ using Hasana.Domain.Import;
 using Hasana.Domain.Comments;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq.Expressions;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Extensions;
@@ -28,6 +29,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The longest description as a person sends it, with the names in its mentions.</summary>
     public const int MAX_TYPED_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
+
+    /// <summary>Whether a task is an open Milestone whose date is before the given day, with nobody told yet of that date passing.</summary>
+    private static readonly Expression<Func<TaskItem, DateOnly, bool>> MILESTONE_LATE_NEWS =
+        (task, today) => task.IsMilestone && task.ClosedAt == null && task.DueDate < today && task.MilestoneLateToldFor != task.DueDate;
+
+    private static readonly Func<TaskItem, DateOnly, bool> HAS_MILESTONE_LATE_NEWS = MILESTONE_LATE_NEWS.Compile();
 
     public long Id { get; set; }
 
@@ -84,6 +91,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>How many times a shift pushed the Due date later.</summary>
     public int ShiftPushCount { get; set; }
+
+    /// <summary>Whether the task is a Milestone, a point its owning Delivery project reaches, whose <see cref="DueDate" /> is a plain date: no original, push, reason or pause.</summary>
+    public bool IsMilestone { get; private set; }
+
+    /// <summary>The milestone date whose passing was last told of; null for none.</summary>
+    public DateOnly? MilestoneLateToldFor { get; set; }
 
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
     public long? AssigneeId { get; set; }
@@ -174,10 +187,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the status closes the task.</summary>
     public bool IsClosed => Status.IsClosed();
 
+    /// <summary>Whether the task is a Milestone completed, by hand or by an approved Work review.</summary>
+    public bool IsReachedMilestone => IsMilestone && Status is WorkStatus.Done or WorkStatus.Approved;
+
     /// <summary>Whether the task waits in a team's Intake: open, with a team and no person.</summary>
     public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed;
 
-    /// <summary>Whether the task may carry a Start date: it has a committed Due date and is not waiting in Intake.</summary>
+    /// <summary>Whether the task may carry a Start date: it has a committed Due date, is not waiting in Intake and is no Milestone.</summary>
     public bool CanHaveStartDate => IsStartDateRequirementMet(DueDate);
 
     /// <summary>Whether the task may be given a Repeat: it is open and has a Due date to schedule from.</summary>
@@ -189,6 +205,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the task has waited in Intake longer than <paramref name="targetWorkingDays" /> working days in <paramref name="calendar" />.</summary>
     public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
         IsInIntake && IntakeEnteredAt is { } entered && calendar.WorkingDaysBetween(calendar.DayOf(entered), calendar.Today) > targetWorkingDays;
+
+    /// <summary>Whether the task is a Milestone past its date on <paramref name="today" /> while open, with nobody told yet of that date passing.</summary>
+    public bool HasMilestoneLateNewsOn(DateOnly today) => HAS_MILESTONE_LATE_NEWS(this, today);
+
+    /// <summary>The open Milestones past their date on <paramref name="today" /> that nobody was told of passing it yet.</summary>
+    public static Expression<Func<TaskItem, bool>> MilestoneLateNewsOn(DateOnly today) => MILESTONE_LATE_NEWS.With(today);
 
     /// <summary>Brings a deleted task back, no longer marked as gone with a task or project.</summary>
     public override void Restore()
@@ -206,6 +228,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         if (!IsClosed)
         {
             ClosedAt = null;
+            if (isAlreadyClosed)
+                MilestoneLateToldFor = null;
+
             return isAlreadyClosed && IsInIntake ? EnterIntake(now) : default;
         }
 
@@ -259,6 +284,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool MayChangeRequestedDate(long personId, bool canChangeTask) =>
         !IsClosed && (RequesterId is { } requesterId ? requesterId == personId : canChangeTask);
 
+    /// <summary>
+    ///     Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may change its dates: a Milestone's plain date anyone who
+    ///     may change it, else as <see cref="MayChangeDueDate" /> says.
+    /// </summary>
+    public bool MayChangeDates(TaskChanger changer, TeamRights teamRights) =>
+        IsMilestone ? !IsClosed && changer.CanChangeTask : MayChangeDueDate(changer.PersonId, teamRights);
+
     /// <summary>Whether <paramref name="personId" /> with <paramref name="teamRights" /> in the task's team may change or clear the Due date: on an open task, its assignee or a lead or Dispatcher.</summary>
     public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
         !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
@@ -272,6 +304,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Why the task cannot hold the Start date <paramref name="start" /> beside the Due date <paramref name="due" />.</summary>
     public StartDateFault CheckStartDate(DateOnly start, DateOnly? due)
     {
+        if (IsMilestone)
+            return StartDateFault.Milestone;
+
         if (IsInIntake)
             return StartDateFault.InIntake;
 
@@ -279,6 +314,35 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             return StartDateFault.NoDueDate;
 
         return start > due ? StartDateFault.AfterDueDate : StartDateFault.None;
+    }
+
+    /// <summary>
+    ///     Marks the task a Milestone: it drops its Start date and Original due date, and leaves Intake to belong to the owning team; answers the Start date
+    ///     it dropped.
+    /// </summary>
+    public DateMove MarkMilestone()
+    {
+        DateMove dropped = new(StartDate, null);
+        if (IsInIntake)
+        {
+            AssigneeTeamId = null;
+            SuggestedAssigneeId = null;
+            LeaveIntake();
+        }
+
+        IsMilestone = true;
+        StartDate = null;
+        OriginalDueDate = null;
+        MilestoneLateToldFor = null;
+        return dropped;
+    }
+
+    /// <summary>Makes the Milestone an ordinary task again, its plain date becoming its Due date and its Original due date.</summary>
+    public void UnmarkMilestone()
+    {
+        IsMilestone = false;
+        OriginalDueDate = DueDate;
+        MilestoneLateToldFor = null;
     }
 
     /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
@@ -324,20 +388,26 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     {
         DateOnly? from = DueDate;
         DueDate = dueDate;
-        if (dueDate is { } chosen)
+        if (dueDate is { } chosen && !IsMilestone)
             OriginalDueDate ??= chosen;
 
         bool didPassRequested = DidPassRequested(from, dueDate);
-        bool shouldTellRequester = RequesterId is not null && dueDate != RequestedDate && (dueDate != from || from is null);
+        bool shouldTellRequester = !IsMilestone && RequesterId is not null && dueDate != RequestedDate && (dueDate != from || from is null);
         DateMove start = StartMovedBy(from, dueDate);
         StartDate = start.To;
         return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester) { Start = start, DidStopRepeat = StopRepeatWithoutDueDate() };
     }
 
-    /// <summary>Changes or clears the Due date by hand, incrementing <see cref="PushCount" /> when moved later.</summary>
+    /// <summary>Changes or clears the Due date by hand, incrementing <see cref="PushCount" /> when moved later; a Milestone's plain date just moves.</summary>
     public DueDateChange ChangeDueDate(DateOnly? dueDate)
     {
         DateOnly? from = DueDate;
+        if (IsMilestone)
+        {
+            DueDate = dueDate;
+            return new DueDateChange(from, dueDate, DidPassRequested: false, ShouldTellRequester: false) { DidStopRepeat = StopRepeatWithoutDueDate() };
+        }
+
         if (from is not null && dueDate is { } next && next > from)
             PushCount++;
 
@@ -401,12 +471,19 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>
     ///     Moves the Start date and Due date later by <paramref name="workingDays" />, keeping the task's length, as a push: the Original due date
-    ///     stays and <see cref="ShiftPushCount" /> rises; the Requester is told, and the leads when it passes the Requested date.
+    ///     stays and <see cref="ShiftPushCount" /> rises; the Requester is told, and the leads when it passes the Requested date. A Milestone's plain
+    ///     date just moves, telling nobody.
     /// </summary>
     public DueDateChange ShiftDates(int workingDays, WorkingCalendar calendar)
     {
         DateOnly from = DueDate ?? throw new InvalidOperationException($"Task {Id} has no Due date to shift.");
         DateOnly to = calendar.AddWorkingDays(from, workingDays);
+        if (IsMilestone)
+        {
+            DueDate = to;
+            return new DueDateChange(from, to, DidPassRequested: false, ShouldTellRequester: false);
+        }
+
         DateMove start = StartDate is { } begins ? new DateMove(begins, calendar.AddWorkingDays(begins, workingDays)) : default;
         OriginalDueDate ??= from;
         DueDate = to;
@@ -466,7 +543,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return due < start && from is { } was ? new DateMove(start, start.AddDays(due.DayNumber - was.DayNumber)) : new DateMove(start, start);
     }
 
-    private bool IsStartDateRequirementMet(DateOnly? due) => due is not null && !IsInIntake;
+    private bool IsStartDateRequirementMet(DateOnly? due) => due is not null && !IsInIntake && !IsMilestone;
 
     private bool StopRepeatWithoutDueDate()
     {
