@@ -194,4 +194,7 @@ public enum ActivityKind
 
     /// <summary>The task's completion made its next copy, with the copy's name as the to value and its id as the target id.</summary>
     NextCopyCreated,
+
+    /// <summary>A shift moved the Due date, from and to ISO dates, with the blocking task that shifted it: its name as the reason (null for one the reader may not read) and its id as the target id.</summary>
+    DueDateShifted,
 }

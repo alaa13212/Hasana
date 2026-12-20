@@ -46,6 +46,20 @@ else
             }
         </PageSection>
 
+        <PageSection Id="project-shift-mode-section" Heading="@Localizer["ShiftMode"]">
+            <p class="text-muted text-sm">@Localizer["ShiftModeIntro"]</p>
+            @if (settings.CanEdit)
+            {
+                <OptionPicker TValue="ShiftMode" Id="project-shift-mode" Label="@Localizer["ShiftMode"]" IsLabelHidden="true" Items="SHIFT_MODES"
+                              ItemText="Localizer.Name" Value="settings.ShiftMode" ValueChanged="ShiftModeAsync" Class="w-full sm:w-md"/>
+            }
+            else
+            {
+                <p id="project-shift-mode-text">@Localizer.Name(settings.ShiftMode)</p>
+                <SettingNote Id="project-shift-mode-note" Key="ProjectChangeNote" TeamName="@settings.TeamName"/>
+            }
+        </PageSection>
+
         @if (settings.Visibility == ProjectVisibility.Private)
         {
             <ProjectMembers ProjectId="ProjectId" CanEdit="settings.CanEdit"/>
@@ -73,6 +87,7 @@ else
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.SETTINGS_SEGMENT;
 
     private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
+    private static readonly IReadOnlyList<ShiftMode> SHIFT_MODES = Enum.GetValues<ShiftMode>();
 
     private ProjectSettings? _settings;
     private long _shownProjectId;
@@ -112,6 +127,9 @@ else
 
     private Task VisibilityAsync(ProjectVisibility visibility) =>
         ActAsync(() => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None));
+
+    private Task ShiftModeAsync(ShiftMode mode) =>
+        ActAsync(() => ProjectService.SetShiftModeAsync(new ShiftModeForm { ProjectId = ProjectId, ShiftMode = mode }, CancellationToken.None));
 
     private async Task DeleteAsync()
     {

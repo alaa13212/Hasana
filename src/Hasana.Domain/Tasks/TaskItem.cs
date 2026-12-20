@@ -79,7 +79,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The first Due date the team committed to, kept across manual pushes and hand-offs; null while no Due date was ever set.</summary>
     public DateOnly? OriginalDueDate { get; set; }
 
-    /// <summary>How many times the Due date was manually moved later.</summary>
+    /// <summary>How many times the Due date was pushed later, by hand or by a shift.</summary>
     public int ManualPushCount { get; set; }
 
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
@@ -395,6 +395,22 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
         bool didPassRequested = DidPassRequested(from, DueDate);
         return new DueDateChange(from, DueDate, didPassRequested, didPassRequested && RequesterId is not null);
+    }
+
+    /// <summary>
+    ///     Moves the Start date and Due date later by <paramref name="workingDays" />, keeping the task's length, as a push: the Original due date
+    ///     stays and the push count rises; the Requester is told, and the leads when it passes the Requested date.
+    /// </summary>
+    public DueDateChange ShiftDates(int workingDays, WorkingCalendar calendar)
+    {
+        DateOnly from = DueDate ?? throw new InvalidOperationException($"Task {Id} has no Due date to shift.");
+        DateOnly to = calendar.AddWorkingDays(from, workingDays);
+        DateMove start = StartDate is { } begins ? new DateMove(begins, calendar.AddWorkingDays(begins, workingDays)) : default;
+        OriginalDueDate ??= from;
+        DueDate = to;
+        StartDate = start.To ?? StartDate;
+        ManualPushCount++;
+        return new DueDateChange(from, to, DidPassRequested(from, to), RequesterId is not null) { Start = start };
     }
 
     /// <summary>

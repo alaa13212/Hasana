@@ -52,18 +52,21 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 
     [McpServerTool(Name = "change_dates", Title = "Change a task's dates", UseStructuredContent = true)]
     [Description("Moves a task's Due date (due), Start date (start) or both: what you leave out stays, and a due or start with no date clears it. Ask for a reason (reasonPreset, reasonText) only when the Due date moves; it is optional. " +
-                 "Those concerned are told at once. The answer's undoToken undoes the change with undo_date_change until its undoExpiresAt.")]
+                 "Those concerned are told at once. Moving dates later shifts the task's dependents as each one's project's Shift mode says: the answer lists them in shifted, with their old and new dates, " +
+                 "and those left in conflict in kept, with why (Closed, Paused, NoRight or ShiftModeNone). The answer's undoToken undoes the change and every shift with undo_date_change until its undoExpiresAt.")]
     public Task<DateChangeResult> ChangeDatesAsync(AgentDatesChange dates, CancellationToken cancellationToken) => writer.ChangeDatesAsync(dates, cancellationToken);
 
     [McpServerTool(Name = "undo_date_change", Title = "Undo a date change")]
-    [Description("Undoes a change_dates change by its undoToken, for a short time after it, as if it never happened; those told of it are told the dates are back. Refused as undo-dates-changed-since when a date it moved has changed since.")]
+    [Description("Undoes a change_dates change, or the shifts of a change_dependencies change, by its undoToken, for a short time after it, as if it never happened; those told of it are told the dates are back. " +
+                 "Refused as undo-dates-changed-since when a date it moved has changed since.")]
     public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) => writer.UndoDateChangeAsync(undoToken, cancellationToken);
 
-    [McpServerTool(Name = "change_dependencies", Title = "Change a task's dependencies")]
+    [McpServerTool(Name = "change_dependencies", Title = "Change a task's dependencies", UseStructuredContent = true)]
     [Description("Takes away the dependencies named in remove, then adds those in add, on the task taskId, all or none. Each link names the otherTaskId, a direction (BlockedBy, the default, when the other task blocks this one; Blocking when this task blocks the other) " +
                  "and, in add, a type: FinishToStart by default, StartToStart, FinishToFinish or StartToFinish; adding a link the two tasks already have changes its type. A circle is refused as dependency-cycle and more than 30 dependencies and dependents together as dependency-limit-reached. " +
-                 "Both tasks must be readable, and one of them changeable.")]
-    public Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) => writer.ChangeDependenciesAsync(change, cancellationToken);
+                 "Both tasks must be readable, and one of them changeable. A blocked task that now overlaps the task it waits on shifts later as its project's Shift mode says, with its dependents: " +
+                 "the answer lists shifted and kept tasks as change_dates does, and its undoToken undoes the shifts, not the links, with undo_date_change.")]
+    public Task<DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) => writer.ChangeDependenciesAsync(change, cancellationToken);
 
     [McpServerTool(Name = "set_completed", Title = "Complete or reopen a task")]
     [Description("Marks a task Done, or puts it back to To do with isCompleted false; a status a review or decision sets is refused.")]

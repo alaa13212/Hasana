@@ -51,7 +51,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long id = 0;
         await changes.ChangeTogetherAsync(async () =>
         {
-            Project project = new() { Name = form.Name.Trim(), Kind = form.Kind, Visibility = form.Visibility, TeamId = teamId, CreatedAt = clock.GetUtcNow(), OwnerId = session.RequirePersonId() };
+            Project project = new() { Name = form.Name.Trim(), Kind = form.Kind, Visibility = form.Visibility, TeamId = teamId, CreatedAt = clock.GetUtcNow(), OwnerId = session.RequirePersonId(), ShiftMode = Project.DefaultShiftModeOf(form.Kind) };
             db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));
             await changes.AddProjectAsync(project, cancellationToken);
             foreach (long memberId in memberIds)
@@ -224,6 +224,20 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
                     setters => setters.SetProperty(project => project.Visibility, form.Visibility),
                     reach.ProjectAccess(form.ProjectId)), cancellationToken);
             await roles.DropAsync(role => role.ProjectId == form.ProjectId, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public async Task SetShiftModeAsync(ShiftModeForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            Project project = await db.Projects.SingleAsync(project => project.Id == form.ProjectId, cancellationToken);
+            if (project.ShiftMode == form.ShiftMode)
+                return;
+
+            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.ShiftModeChanged) { FromShiftMode = project.ShiftMode, ToShiftMode = form.ShiftMode });
+            project.ShiftMode = form.ShiftMode;
         }, cancellationToken);
     }
 

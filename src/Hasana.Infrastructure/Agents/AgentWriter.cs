@@ -5,13 +5,16 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Validation;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Shifting;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IWorkChanges changes) : IAgentWriter
 {
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
@@ -151,15 +154,32 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) => dates.UndoDateChangeAsync(undoToken, cancellationToken);
 
-    public Task ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) =>
-        changes.ChangeTogetherAsync(async () =>
+    public async Task<DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AgentDependencyLink> removed = change.Remove ?? [];
+        IReadOnlyList<AgentDependencyLink> added = change.Add ?? [];
+        long[] taskIds = removed.Concat(added).Select(link => link.OtherTaskId).Append(change.TaskId).Distinct().ToArray();
+        DateChangeResult result = new();
+        await shifts.ChangeWithDependentsAsync(taskIds, async () =>
         {
-            foreach (AgentDependencyLink link in change.Remove ?? [])
-                await dependencies.RemoveDependencyAsync(link.FormFor(change.TaskId), cancellationToken);
+            foreach (DependencyForm form in removed.Select(link => link.FormFor(change.TaskId)))
+            {
+                RefusalRules.Enforce(form);
+                await dependencyEdits.RemoveAsync(form, cancellationToken);
+            }
 
-            foreach (AgentDependencyLink link in change.Add ?? [])
-                await dependencies.SetDependencyAsync(link.FormFor(change.TaskId), cancellationToken);
+            List<Dependency> links = [];
+            foreach (DependencyForm form in added.Select(link => link.FormFor(change.TaskId)))
+            {
+                RefusalRules.Enforce(form);
+                if (await dependencyEdits.SetAsync(form, cancellationToken) is { } set)
+                    links.Add(set);
+            }
+
+            result = await shifts.ShiftLinksAsync(links, isNoticeHeld: false, cancellationToken);
         }, cancellationToken);
+        return result;
+    }
 
     public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) =>
         tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = isCompleted ? WorkStatus.Done : WorkStatus.ToDo }, cancellationToken);

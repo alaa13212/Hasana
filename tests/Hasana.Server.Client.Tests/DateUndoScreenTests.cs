@@ -62,6 +62,49 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
         Assert.Single(message.FindAll("#date-undo-button"));
     }
 
+    [Theory]
+    [InlineData("en", "Moved", "Kept, now in conflict", "Private task", "You may not change its Due date")]
+    [InlineData("ar", "نُقلت", "بقيت، وهي الآن متعارضة", "مهمة خاصة", "لا يمكنك تغيير تاريخ استحقاقها")]
+    public void A_move_lists_the_dependents_it_shifted_and_those_it_kept_with_why(string code, string moved, string kept, string privateTask, string noRight)
+    {
+        UseLanguage(code);
+        DateUndoOffer offer = Moved(DUE, LATER);
+
+        IRenderedComponent<DateUndoMessage> message = Show(offer with
+        {
+            Change = offer.Change with
+            {
+                Shifted = [new ShiftedTask(7, "Ink the hero", new DateMove(DUE, LATER), default)],
+                Kept = [new KeptTask(8, null, ShiftKeptReason.NoRight)],
+            },
+        });
+
+        Assert.Equal(moved, message.Find("#date-undo-shifted p").TextContent);
+        Assert.Contains("Ink the hero", message.Find("#date-undo-shifted .shifted-task").TextContent);
+        Assert.Contains(LATER.ToString("d", CultureInfo.CurrentCulture), message.Find("#date-undo-shifted .shifted-task").TextContent);
+        Assert.Equal(kept, message.Find("#date-undo-kept p").TextContent);
+        Assert.Contains(privateTask, message.Find("#date-undo-kept .kept-task").TextContent);
+        Assert.Contains(noRight, message.Find("#date-undo-kept .kept-task").TextContent);
+        AssertFitsAPhone(message);
+    }
+
+    [Theory]
+    [InlineData("en", "Dependent tasks moved")]
+    [InlineData("ar", "نُقلت المهام التابعة")]
+    public void A_new_dependency_that_shifted_tasks_offers_undo_without_a_reason(string code, string sentence)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<DateUndoMessage> message = Show(new DateUndoOffer("Ship feature", new DateChangeResult
+        {
+            UndoToken = TOKEN,
+            Shifted = [new ShiftedTask(7, "Ink the hero", new DateMove(DUE, LATER), default)],
+        }));
+
+        Assert.Contains(sentence, message.Find("#date-undo [role=status]").TextContent);
+        Assert.Empty(message.FindAll("#date-undo-reason"));
+    }
+
     [Fact]
     public void The_message_closes_after_ten_seconds_and_reports_it()
     {

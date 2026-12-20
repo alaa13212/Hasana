@@ -5307,4 +5307,52 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>Those weeks cannot be shown.</value>
   </data>
+  <data name="RefusalUnknownShiftMode" xml:space="preserve">
+    <value>That way of shifting tasks does not exist.</value>
+  </data>
+  <data name="ShiftMode" xml:space="preserve">
+    <value>Shifting dependents</value>
+  </data>
+  <data name="ShiftModeIntro" xml:space="preserve">
+    <value>When a task moves later, how the tasks waiting on it move, counted in working days.</value>
+  </data>
+  <data name="ShiftModeNone" xml:space="preserve">
+    <value>None: they keep their dates</value>
+  </data>
+  <data name="ShiftModeMaintainBuffer" xml:space="preserve">
+    <value>Maintain buffer: they keep every gap</value>
+  </data>
+  <data name="ShiftModeConsumeBuffer" xml:space="preserve">
+    <value>Consume buffer: only overlapping tasks move</value>
+  </data>
+  <data name="ProjectActivityShiftModeChanged" xml:space="preserve">
+    <value>changed how dependents shift from {0} to {1}</value>
+  </data>
+  <data name="ActivityDueDateShifted" xml:space="preserve">
+    <value>shifted the Due date from {0} to {1} because “{2}” moved</value>
+  </data>
+  <data name="ShiftKeptReasonClosed" xml:space="preserve">
+    <value>Closed, so it keeps its dates</value>
+  </data>
+  <data name="ShiftKeptReasonPaused" xml:space="preserve">
+    <value>Its Due date is paused</value>
+  </data>
+  <data name="ShiftKeptReasonNoRight" xml:space="preserve">
+    <value>You may not change its Due date</value>
+  </data>
+  <data name="ShiftKeptReasonShiftModeNone" xml:space="preserve">
+    <value>Its project does not shift tasks</value>
+  </data>
+  <data name="ShiftedTasks" xml:space="preserve">
+    <value>Moved</value>
+  </data>
+  <data name="KeptTasks" xml:space="preserve">
+    <value>Kept, now in conflict</value>
+  </data>
+  <data name="ShiftedDueOn" xml:space="preserve">
+    <value>Due {0}</value>
+  </data>
+  <data name="DependentsShifted" xml:space="preserve">
+    <value>Dependent tasks moved</value>
+  </data>
 </root>

@@ -127,4 +127,26 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         Assert.Contains(new DateOnly(2026, 12, 25).ToString("d", CultureInfo.CurrentCulture), text);
         Assert.Contains("Waiting on client", text);
     }
+
+    [Theory]
+    [InlineData("en", "shifted the Due date from", "because “Sketch the hero” moved", "Private task")]
+    [InlineData("ar", "أزاح تاريخ الاستحقاق من", "لأن «Sketch the hero» تأخرت", "مهمة خاصة")]
+    public void Activity_sentence_names_the_blocking_task_of_a_shift_or_Private_task(string code, string shifted, string because, string privateTask)
+    {
+        UseLanguage(code);
+
+        string named = ShiftSentence("Sketch the hero");
+        string hidden = ShiftSentence(null);
+
+        Assert.Contains(shifted, named);
+        Assert.Contains(because, named);
+        Assert.Contains(new DateOnly(2026, 12, 25).ToString("d", CultureInfo.CurrentCulture), named);
+        Assert.Contains(privateTask, hidden);
+        Assert.DoesNotContain("Sketch", hidden);
+    }
+
+    private string ShiftSentence(string? blocking) =>
+        Render<ActivitySentence>(parameters => parameters.Add(component => component.Entry, new ActivityView(
+            new Application.People.PersonSummary(1, "Omar", "omar@example.com"), default, ActivityKind.DueDateShifted, "2026-12-20", "2026-12-25", null, blocking))).Nodes
+            .Select(node => node.TextContent).Aggregate(string.Empty, string.Concat);
 }

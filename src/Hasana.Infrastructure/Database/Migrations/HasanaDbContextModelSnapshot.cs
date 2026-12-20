@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220005015_RepeatStartedBy";
+    public override string LastMigrationId => "20261220051925_ShiftingDependents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1844,6 +1844,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("search_text");
 
+                b.Property<int>("ShiftMode")
+                    .HasColumnType("integer")
+                    .HasColumnName("shift_mode");
+
                 b.Property<bool>("ShouldCompleteOnApproval")
                     .HasColumnType("boolean")
                     .HasColumnName("should_complete_on_approval");
@@ -1910,6 +1914,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("from_owner_id");
 
+                b.Property<int?>("FromShiftMode")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_shift_mode");
+
                 b.Property<int?>("FromVisibility")
                     .HasColumnType("integer")
                     .HasColumnName("from_visibility");
@@ -1940,6 +1948,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ToOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("to_owner_id");
+
+                b.Property<int?>("ToShiftMode")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_shift_mode");
 
                 b.Property<int?>("ToVisibility")
                     .HasColumnType("integer")
@@ -3144,6 +3156,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_notice_held");
 
+                b.Property<bool>("IsShift")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_shift");
+
                 b.Property<DateOnly?>("OriginalDueDateBefore")
                     .HasColumnType("date")
                     .HasColumnName("original_due_date_before");
@@ -3232,9 +3248,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_date_changes_task_id");
 
-                b.HasIndex("Token")
+                b.HasIndex("Token", "TaskId")
                     .IsUnique()
-                    .HasDatabaseName("ix_date_changes_token");
+                    .HasDatabaseName("ix_date_changes_token_task_id");
 
                 b.ToTable("date_changes");
             });

@@ -152,6 +152,9 @@ public enum Refusal
     /// <summary>The project visibility is not Public or Private.</summary>
     UnknownProjectVisibility,
 
+    /// <summary>The Shift mode is not None, Maintain buffer or Consume buffer.</summary>
+    UnknownShiftMode,
+
     /// <summary>No project has this id.</summary>
     UnknownProject,
 

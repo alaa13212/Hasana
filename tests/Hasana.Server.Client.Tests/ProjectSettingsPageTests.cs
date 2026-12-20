@@ -33,12 +33,38 @@ public sealed class ProjectSettingsPageTests : LocalisedContextBase
         IRenderedComponent<ProjectSettingsPage> page = Show();
 
         Assert.Equal(heading, page.Find("h1").TextContent.Trim());
-        Assert.Equal(["review-rules-section", "project-fields-section", "project-tags-section", "project-visibility-section", "delete-project-section"],
+        Assert.Equal(["review-rules-section", "project-fields-section", "project-tags-section", "project-visibility-section", "project-shift-mode-section", "delete-project-section"],
             page.FindAll("section[id]").Where(item => item.ParentElement?.ClassList.Contains("max-w-3xl") == true).Select(item => item.Id));
         Assert.Equal(rules, page.Find("#review-rules-section h2").TextContent);
         Assert.Equal(visibility, page.Find("#project-visibility-section h2").TextContent);
         Assert.Equal(delete, page.Find("#delete-project-section h2").TextContent);
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Shifting dependents", "Consume buffer: only overlapping tasks move", "None: they keep their dates")]
+    [InlineData("ar", "إزاحة المهام التابعة", "استهلاك الهامش: تتحرك المهام المتداخلة فقط", "بلا إزاحة: تبقى تواريخها")]
+    public void Whoever_may_change_the_project_picks_its_Shift_mode_and_a_reader_sees_it_read_only(string code, string heading, string consume, string none)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default),
+            DefaultServerAnswers.LAUNCH_SETTINGS with { ShiftMode = ShiftMode.ConsumeBuffer });
+
+        IRenderedComponent<ProjectSettingsPage> page = Show();
+
+        Assert.Equal(heading, page.Find("#project-shift-mode-section h2").TextContent);
+        Assert.Contains(consume, page.Find("#project-shift-mode").TextContent);
+        page.Find("#project-shift-mode").Change(((int)ShiftMode.MaintainBuffer).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        ShiftModeForm change = Assert.Single(Server.Sent<IProjectService, ShiftModeForm>(service => service.SetShiftModeAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, ShiftMode.MaintainBuffer), (change.ProjectId, change.ShiftMode));
+        AssertFitsAPhone(page);
+
+        Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default),
+            DefaultServerAnswers.LAUNCH_SETTINGS with { ShiftMode = ShiftMode.None, CanEdit = false });
+        IRenderedComponent<ProjectSettingsPage> reader = Show();
+
+        Assert.Empty(reader.FindAll("#project-shift-mode"));
+        Assert.Equal(none, reader.Find("#project-shift-mode-text").TextContent);
     }
 
     [Fact]

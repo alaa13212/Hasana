@@ -248,7 +248,7 @@ A project's tab that says what the project is and how it stands, read by whoever
 _Avoid_: Project home, project brief
 
 **Project activity**:
-A project's record of its own changes, shown on its Overview newest first, the latest 10 with Show all, to whoever may read the project: its dates moved, completed and reopened, Status updates posted and deleted, milestones marked, unmarked, moved and reached, Project owner, Project roles, Project description and Key resources changed, Status cadence, auto-shift, Visibility and Review rules changed, and Recorded decisions recorded, withdrawn, reinstated and superseded, each with who and when. Portfolios keep no such record.
+A project's record of its own changes, shown on its Overview newest first, the latest 10 with Show all, to whoever may read the project: its dates moved, completed and reopened, Status updates posted and deleted, milestones marked, unmarked, moved and reached, Project owner, Project roles, Project description and Key resources changed, Status cadence, Shift mode, Visibility and Review rules changed, and Recorded decisions recorded, withdrawn, reinstated and superseded, each with who and when. Portfolios keep no such record.
 _Avoid_: Project log, project feed
 
 **Project description**:
@@ -345,10 +345,10 @@ _Avoid_: Freeze, hold
 A day of the organisation's one work week, in the organisation's time zone; holidays and personal leave still count as working days.
 
 **Original due date**:
-The first Due date the team committed to, kept when the Due date is pushed by hand so repeated pushes stay visible; it moves only with the time a task waits on reviewers or a decider.
+The first Due date the team committed to, kept when the Due date is pushed by hand or by a shift so repeated pushes stay visible; it moves only with the time a task waits on reviewers or a decider.
 
 **Date change**:
-One move of a task's Start date, Due date or both. For five minutes whoever made it may undo it, which erases its activity entries and manual push as if it never happened, unless a date it moved has changed since. The app holds its notices until the maker closes the offer to undo or those five minutes end; an agent's move tells at once, and its undo tells again.
+One move of a task's Start date, Due date or both, with the shifts it made. For five minutes whoever made it may undo it, which erases its activity entries and pushes, its shifts' among them, as if it never happened, unless a date it moved has changed since; a dependency that shifted tasks offers the same undo for those shifts. The app holds its notices until the maker closes the offer to undo or those five minutes end; an agent's move tells at once, and its undo tells again.
 _Avoid_: Reschedule
 
 **Start date**:
@@ -359,7 +359,7 @@ A link saying one task, the blocked task, waits on another, the blocking task: f
 _Avoid_: Blocker (that is the blocking task, not the link)
 
 **Shifting**:
-Moving a task's dependents when its dates move, as its owning project chooses: None, Maintain buffer (every gap kept) or Consume buffer (only dependents that would overlap move); a Delivery project starts on Consume buffer and a Backlog on None. A shift counts Working days and keeps each task's length; it never moves a closed task, a task in a Due date pause, or one whose Due date the mover may not change, which keeps its dates and shows the conflict. A shifted Due date is a push, whose reason is Hasana's own: shifted by the blocking task, by whoever moved it.
+Moving a task's dependents later when its dates move later, as each dependent's owning project's Shift mode chooses: None, Maintain buffer (every gap kept) or Consume buffer (only dependents that would overlap move); a Delivery project starts on Consume buffer and a Backlog on None, and whoever works on the owning team's projects changes it in Project settings. Moving a task earlier never moves a dependent. Adding or retyping a dependency shifts the blocked task when it now overlaps. A shift counts Working days and keeps each task's length; it never moves a closed task, a task in a Due date pause, a task of a project on None, or one whose Due date the mover may not change, which keeps its dates and is listed as kept with why. A shifted Due date is a push, whose reason is Hasana's own, not a preset and not removable: shifted by the blocking task, by whoever moved it; the Original due date stays, the push count rises and the Requester (and the lead past the Requested date) is told.
 _Avoid_: Auto-scheduling
 
 **Related task**:

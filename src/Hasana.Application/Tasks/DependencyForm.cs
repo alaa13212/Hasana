@@ -6,4 +6,7 @@ namespace Hasana.Application.Tasks;
 public sealed class DependencyForm : DependencyLinkForm
 {
     public DependencyType Type { get; set; }
+
+    /// <summary>Whether the Requester and leads are told of the shifts it makes only once <see cref="ITaskDateService.CloseDateChangeAsync" /> is called or the Undo token expires.</summary>
+    public bool IsNoticeHeld { get; set; }
 }

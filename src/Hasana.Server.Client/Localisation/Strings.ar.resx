@@ -5307,4 +5307,52 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>لا يمكن عرض هذه الأسابيع.</value>
   </data>
+  <data name="RefusalUnknownShiftMode" xml:space="preserve">
+    <value>طريقة إزاحة المهام هذه غير موجودة.</value>
+  </data>
+  <data name="ShiftMode" xml:space="preserve">
+    <value>إزاحة المهام التابعة</value>
+  </data>
+  <data name="ShiftModeIntro" xml:space="preserve">
+    <value>عندما تتأخر مهمة، كيف تتحرك المهام التي تنتظرها، بحساب أيام العمل.</value>
+  </data>
+  <data name="ShiftModeNone" xml:space="preserve">
+    <value>بلا إزاحة: تبقى تواريخها</value>
+  </data>
+  <data name="ShiftModeMaintainBuffer" xml:space="preserve">
+    <value>الحفاظ على الهامش: تبقى كل فجوة كما هي</value>
+  </data>
+  <data name="ShiftModeConsumeBuffer" xml:space="preserve">
+    <value>استهلاك الهامش: تتحرك المهام المتداخلة فقط</value>
+  </data>
+  <data name="ProjectActivityShiftModeChanged" xml:space="preserve">
+    <value>غيّر طريقة إزاحة المهام التابعة من {0} إلى {1}</value>
+  </data>
+  <data name="ActivityDueDateShifted" xml:space="preserve">
+    <value>أزاح تاريخ الاستحقاق من {0} إلى {1} لأن «{2}» تأخرت</value>
+  </data>
+  <data name="ShiftKeptReasonClosed" xml:space="preserve">
+    <value>مغلقة، فتبقى تواريخها</value>
+  </data>
+  <data name="ShiftKeptReasonPaused" xml:space="preserve">
+    <value>تاريخ استحقاقها متوقف مؤقتًا</value>
+  </data>
+  <data name="ShiftKeptReasonNoRight" xml:space="preserve">
+    <value>لا يمكنك تغيير تاريخ استحقاقها</value>
+  </data>
+  <data name="ShiftKeptReasonShiftModeNone" xml:space="preserve">
+    <value>مشروعها لا يزيح المهام</value>
+  </data>
+  <data name="ShiftedTasks" xml:space="preserve">
+    <value>نُقلت</value>
+  </data>
+  <data name="KeptTasks" xml:space="preserve">
+    <value>بقيت، وهي الآن متعارضة</value>
+  </data>
+  <data name="ShiftedDueOn" xml:space="preserve">
+    <value>تستحق في {0}</value>
+  </data>
+  <data name="DependentsShifted" xml:space="preserve">
+    <value>نُقلت المهام التابعة</value>
+  </data>
 </root>

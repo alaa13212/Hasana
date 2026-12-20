@@ -21,6 +21,10 @@
                 </div>
                 <ActionButton Id="date-undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
             </div>
+            @if (offer.Change.Shifted.Count + offer.Change.Kept.Count > 0)
+            {
+                <ShiftedTaskList Change="offer.Change"/>
+            }
             <RefusalAlert Refusal="_refusal" IsSmall="true"/>
             @if (_isReasonSaved)
             {
@@ -96,7 +100,10 @@
         if (change.Due.IsMoved)
             return change.Due.To is { } due ? Localizer["DueDateChangedTo", due.ToShortDate()] : Localizer["DueDateCleared"];
 
-        return change.Start.To is { } start ? Localizer["StartDateChangedTo", start.ToShortDate()] : Localizer["StartDateCleared"];
+        if (change.Start.IsMoved)
+            return change.Start.To is { } start ? Localizer["StartDateChangedTo", start.ToShortDate()] : Localizer["StartDateCleared"];
+
+        return Localizer["DependentsShifted"];
     }
 
     private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;

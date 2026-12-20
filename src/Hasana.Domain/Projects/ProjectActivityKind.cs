@@ -32,4 +32,7 @@ public enum ProjectActivityKind
 
     /// <summary>A Status update was deleted.</summary>
     StatusUpdateDeleted,
+
+    /// <summary>The Shift mode changed, from and to the Shift mode.</summary>
+    ShiftModeChanged,
 }

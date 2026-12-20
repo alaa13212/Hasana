@@ -101,6 +101,8 @@
         ActivityKind.CreatedByRepeat => Localizer.WithUserText("ActivityCreatedByRepeat", Entry.To),
         ActivityKind.NextCopyCreated when Entry.To is null => Words(Localizer["ActivityNextCopyCreated", Localizer["PrivateTask"]]),
         ActivityKind.NextCopyCreated => Localizer.WithUserText("ActivityNextCopyCreated", Entry.To),
+        ActivityKind.DueDateShifted when Entry.Reason is null => Words(Localizer["ActivityDueDateShifted", FormatDate(Entry.From!), FormatDate(Entry.To!), Localizer["PrivateTask"]]),
+        ActivityKind.DueDateShifted => Localizer.WithUserText("ActivityDueDateShifted", new LeftToRightText(FormatDate(Entry.From!)), new LeftToRightText(FormatDate(Entry.To!)), Entry.Reason),
         ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", FormatDate(Entry.From!), FormatDate(Entry.To!)]),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };

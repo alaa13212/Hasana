@@ -57,6 +57,9 @@ public interface IProjectService
     /// <summary>Makes a project public or private, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken);
 
+    /// <summary>Sets how the project's tasks move when a task they wait on moves later, under the same rule as <see cref="CreateProjectAsync" />.</summary>
+    Task SetShiftModeAsync(ShiftModeForm form, CancellationToken cancellationToken);
+
     /// <summary>The rules the project puts on the Work reviews of its tasks; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken);
 
