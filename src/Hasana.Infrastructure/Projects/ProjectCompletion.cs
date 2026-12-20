@@ -19,7 +19,7 @@ internal sealed class ProjectCompletion(IProjectActivityLog activity, IChangeAct
         if (!project.IsCompleted)
             return;
 
-        project.Reopen();
+        project.Reopen(clock.GetUtcNow());
         activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Reopened));
     }
 }

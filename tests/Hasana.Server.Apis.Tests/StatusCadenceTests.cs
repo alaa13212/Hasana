@@ -22,6 +22,8 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     private const int RACES = 3;
     private static readonly DateOnly FIRST_DUE = new(2026, 12, 31);
     private static readonly DateOnly SECOND_DUE = new(2027, 1, 14);
+    private static readonly DateOnly RESTARTED_ON = new(2027, 1, 26);
+    private static readonly DateOnly RESTARTED_DUE = new(2027, 2, 18);
     private static readonly TimeSpan HELD = TimeSpan.FromSeconds(1);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -311,6 +313,84 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         Assert.DoesNotContain(await ActivityAsync(_sami), item => item.ProjectId == backlog);
     }
 
+    [Fact]
+    public async Task An_archived_project_owes_nothing_and_bringing_it_back_starts_its_cadence_over()
+    {
+        await CheckOnAsync(new DateOnly(2026, 12, 21));
+        await Projects(_mona).SetArchivedAsync(new ProjectArchiveForm { ProjectId = _project, IsArchived = true }, Ct);
+        await CheckOnAsync(FIRST_DUE);
+        await CheckOnAsync(FIRST_DUE.AddDays(1));
+        await CheckOnAsync(RESTARTED_ON);
+
+        await AssertOwesNothingAsync();
+
+        await Projects(_mona).SetArchivedAsync(new ProjectArchiveForm { ProjectId = _project, IsArchived = false }, Ct);
+
+        await AssertRestartedAsync();
+    }
+
+    [Theory]
+    [InlineData(Reopening.FromTheMenu)]
+    [InlineData(Reopening.ByAnotherStatus)]
+    [InlineData(Reopening.ByEditingTheCompletingUpdate)]
+    [InlineData(Reopening.ByDeletingTheCompletingUpdate)]
+    public async Task A_completed_project_owes_nothing_and_reopening_it_starts_its_cadence_over(Reopening reopening)
+    {
+        await CheckOnAsync(new DateOnly(2026, 12, 21));
+        long completing = await PostAsync(StatusUpdateValue.Complete);
+        await CheckOnAsync(FIRST_DUE);
+        await CheckOnAsync(FIRST_DUE.AddDays(1));
+        await CheckOnAsync(RESTARTED_ON);
+
+        await AssertOwesNothingAsync();
+
+        await (reopening switch
+        {
+            Reopening.FromTheMenu => Projects(_mona).SetCompletedAsync(new ProjectCompletionForm { ProjectId = _project, IsCompleted = false }, Ct),
+            Reopening.ByAnotherStatus => PostAsync(StatusUpdateValue.OnTrack),
+            Reopening.ByEditingTheCompletingUpdate => EditToOnTrackAsync(completing),
+            _ => Updates(_mona).DeleteAsync(completing, Ct),
+        });
+
+        await AssertRestartedAsync();
+    }
+
+    /// <summary>Asserts the project owes nothing: no late mark, Today strip item, reminder or late notice.</summary>
+    private async Task AssertOwesNothingAsync()
+    {
+        Assert.False((await Updates(_omar).GetStatusUpdatesAsync(_project, Ct)).IsStatusLate);
+        Assert.Empty((await TodayAsync(_mona)).StatusUpdates);
+        Assert.Empty(await RemindersAsync(_mona));
+        Assert.DoesNotContain(await ActivityAsync(_sami), item => item.Kind == NoticeKind.StatusLate);
+    }
+
+    /// <summary>
+    ///     Asserts the cadence started over on <see cref="RESTARTED_ON" />, as for a new project: its fortnight owes nothing, so nothing is owed on the due day of
+    ///     the fortnights counted from creation, and the first update is due at the end of the next fortnight and late the day after.
+    /// </summary>
+    private async Task AssertRestartedAsync()
+    {
+        await CheckOnAsync(RESTARTED_ON.AddDays(1));
+        await CheckOnAsync(new DateOnly(2027, 2, 11));
+        await AssertOwesNothingAsync();
+
+        await CheckOnAsync(RESTARTED_DUE);
+        Assert.Equal(_project, Assert.Single(await RemindersAsync(_mona)).ProjectId);
+        Assert.Equal([new TodayStatusUpdate(_project, "Spring release", RESTARTED_DUE, IsLate: false)], (await TodayAsync(_mona)).StatusUpdates);
+
+        await CheckOnAsync(RESTARTED_DUE.AddDays(1));
+        Assert.True((await Updates(_omar).GetStatusUpdatesAsync(_project, Ct)).IsStatusLate);
+        Assert.Single(await ActivityAsync(_sami), item => item.Kind == NoticeKind.StatusLate);
+    }
+
+    private async Task EditToOnTrackAsync(long statusUpdateId)
+    {
+        StatusUpdateContent seen = StatusUpdateContent.Of(await Updates(_mona).GetStatusUpdateAsync(statusUpdateId, Ct));
+        await Updates(_mona).EditAsync(new StatusUpdateEditForm { StatusUpdateId = statusUpdateId, Previous = seen, Value = StatusUpdateValue.OnTrack, Title = "Week" }, Ct);
+    }
+
+    private IProjectService Projects(TestWorkspace.Member member) => _workspace.Server.Api<IProjectService>(BrowserOf(member));
+
     private static string Isolated(string name) => $"{ISOLATE_START}{name}{ISOLATE_END}";
 
     /// <summary>Moves the clock to nine in the morning of <paramref name="day" /> in Riyadh and runs one check of the cadence job.</summary>
@@ -361,4 +441,13 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
 
     private Task<IReadOnlyList<InboxItemView>> ActivityAsync(TestWorkspace.Member member) =>
         _workspace.Server.Api<IInboxService>(BrowserOf(member)).GetItemsAsync(InboxQueue.Activity, Ct);
+
+    /// <summary>How a test reopens a completed project.</summary>
+    public enum Reopening
+    {
+        FromTheMenu,
+        ByAnotherStatus,
+        ByEditingTheCompletingUpdate,
+        ByDeletingTheCompletingUpdate,
+    }
 }

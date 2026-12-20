@@ -7,7 +7,8 @@ public sealed class StatusSchedule
 {
     private const int FORTNIGHT_DAYS = 2 * WorkingCalendar.DAYS_IN_WEEK;
 
-    private static readonly StatusUpdateValue[] STOPPING_VALUES = [StatusUpdateValue.OnHold, StatusUpdateValue.Complete, StatusUpdateValue.Dropped];
+    /// <summary>The statuses that stop the cadence until a later update; Complete stops it by completing the project instead.</summary>
+    private static readonly StatusUpdateValue[] STOPPING_VALUES = [StatusUpdateValue.OnHold, StatusUpdateValue.Dropped];
 
     private readonly StatusCadence _cadence;
     private readonly WorkingCalendar _calendar;
@@ -32,9 +33,9 @@ public sealed class StatusSchedule
         _setIn = cadence == StatusCadence.Off ? default : PeriodOf(_setOn);
     }
 
-    /// <summary>The Status cadence of <paramref name="project" /> over <paramref name="calendar" />; a Backlog owes nothing.</summary>
+    /// <summary>The Status cadence of <paramref name="project" /> over <paramref name="calendar" />; a Backlog, a completed project and an archived one owe nothing.</summary>
     public static StatusSchedule Of(Project project, WorkingCalendar calendar) =>
-        new(project.Kind == ProjectKind.Delivery ? project.StatusCadence : StatusCadence.Off, project.StatusCadenceSetAt, calendar)
+        new(project is { Kind: ProjectKind.Delivery, IsCompleted: false, IsArchived: false } ? project.StatusCadence : StatusCadence.Off, project.StatusCadenceSetAt, calendar)
         {
             LateCarriedFor = project.StatusLateCarriedFor,
         };

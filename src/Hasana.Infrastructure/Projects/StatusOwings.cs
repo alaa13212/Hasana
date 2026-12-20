@@ -18,8 +18,9 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
         return new StatusOwingPage(OwingOf(rows, calendar), rows.Count == PAGE_SIZE ? rows[^1].Id : null);
     }
 
+    /// <summary>The projects <see cref="StatusSchedule.Of" /> gives a cadence: Delivery projects with one that are neither completed nor archived.</summary>
     private static IQueryable<Project> WithCadence(IQueryable<Project> projects) =>
-        projects.Where(project => project.Kind == ProjectKind.Delivery && project.StatusCadence != StatusCadence.Off);
+        projects.Where(project => project.Kind == ProjectKind.Delivery && project.StatusCadence != StatusCadence.Off && project.CompletedAt == null && !project.IsArchived);
 
     private static List<ProjectOwing> OwingOf(IEnumerable<StatusRow> rows, WorkingCalendar calendar)
     {

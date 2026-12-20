@@ -249,7 +249,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             if (form.IsArchived)
                 project.Archive();
             else
-                project.Unarchive();
+                project.Unarchive(clock.GetUtcNow());
 
             activity.Record(project.Id, new ProjectActivityChange(form.IsArchived ? ProjectActivityKind.Archived : ProjectActivityKind.Unarchived));
         }, cancellationToken);
