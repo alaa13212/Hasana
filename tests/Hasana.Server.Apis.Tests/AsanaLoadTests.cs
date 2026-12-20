@@ -94,7 +94,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         await _crawl.CrawlAsync();
 
         await Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
-        await UntilLoadedAsync();
+        await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal([StatusCadence.Off], await db.Projects.Where(project => project.ImportLoadId != null).Select(project => project.StatusCadence).ToListAsync(Ct));
