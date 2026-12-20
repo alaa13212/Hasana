@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Hasana.Application.Activity;
+using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -22,7 +23,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering, IBacklogHealthReader health) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering, IBacklogHealthReader health, IProjectDecisionsReader decisions) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -37,6 +38,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         return new ProjectOverview(canEdit, description, descriptionHtml, members, await CountAsync(projectId, cancellationToken),
             latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner))
         {
+            Decisions = await decisions.ReadAsync(new ProjectDecisionsQuery { ProjectId = projectId }, ProjectOverview.LATEST_DECISIONS, cancellationToken),
             BacklogHealth = project.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
             Roles = await ReadRolesAsync(project, cancellationToken),
             KeyResources = (await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId).ToListAsync(cancellationToken))

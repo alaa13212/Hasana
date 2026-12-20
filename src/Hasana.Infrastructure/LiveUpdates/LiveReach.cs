@@ -307,6 +307,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 if (scoped is TaskFollower or DecisionRequest)
                     reach.DescendantRoots.Add(scoped.TaskId);
 
+                if (scoped is DecisionRequest)
+                    reach.TaskIds.Add(scoped.TaskId);
+
                 break;
             case MyTaskPlace place:
                 reach.PersonIds.Add(place.PersonId);

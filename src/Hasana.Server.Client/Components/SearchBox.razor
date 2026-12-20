@@ -1,3 +1,4 @@
+@using Hasana.Server.Client.Browser
 @using Hasana.Application.Filtering
 @using Hasana.Application.Search
 @using Hasana.Server.Client.Extensions
@@ -38,8 +39,6 @@
 </div>
 
 @code {
-    private static readonly TimeSpan TYPING_PAUSE = TimeSpan.FromMilliseconds(300);
-
     private SearchNameLookup _names = null!;
     private SearchValueSuggestions _suggestions = null!;
     private SearchQuery _query = new(string.Empty);
@@ -48,7 +47,7 @@
     private bool _isPanelOpen;
     private SearchScope? _place;
     private bool _isPlaceDismissed;
-    private CancellationTokenSource? _typing;
+    private readonly TypingPause _typing = new();
 
     private IReadOnlyDictionary<string, SearchOperator> OperatorNames => SearchOperatorNames.Of(Localizer);
 
@@ -66,7 +65,7 @@
     public void Dispose()
     {
         Navigation.LocationChanged -= ReadLocation;
-        CancelTyping();
+        _typing.Dispose();
     }
 
     protected override void OnInitialized()
@@ -104,17 +103,10 @@
     private async Task Typed(ChangeEventArgs args)
     {
         _text = args.Value?.ToString() ?? string.Empty;
-        CancelTyping();
-        _typing = new CancellationTokenSource();
+        Task<bool> pause = _typing.WaitAsync(Clock);
         _suggestions.Start(SearchOperators.Tokens(_text, OperatorNames).LastOrDefault(token => token.End == _text.Length));
-        try
-        {
-            await Task.Delay(TYPING_PAUSE, Clock, _typing.Token);
-        }
-        catch (OperationCanceledException)
-        {
+        if (!await pause)
             return;
-        }
 
         if (_suggestions.Active is not { } active)
             Search(false);
@@ -131,7 +123,7 @@
     /// <summary>Searches now for the words in the box, the operators typed in them whose value needs no lookup becoming chips.</summary>
     private void Search(bool isFinal)
     {
-        CancelTyping();
+        _typing.Cancel();
         SearchTyped typed = isFinal ? SearchOperators.Extract(_text, OperatorNames) : SearchOperators.ExtractSettled(_text, OperatorNames);
         Show(new SearchQuery(typed.Words, typed.Within(_draft is null ? Where : FilterAddress.Read(_draft)), Scope, _query.Kind));
     }
@@ -150,7 +142,7 @@
     private void Pick(SuggestedValue value)
     {
         string words = _suggestions.Active is { } active ? SearchOperators.Without(_text, active) : _text;
-        CancelTyping();
+        _typing.Cancel();
         Show(new SearchQuery(words, (Where ?? new FilterGroup()).With([value.Condition]), Scope, _query.Kind));
     }
 
@@ -190,11 +182,4 @@
     private void Draft(string? filter) => _draft = filter;
 
     private void Apply() => Search(true);
-
-    private void CancelTyping()
-    {
-        _typing?.Cancel();
-        _typing?.Dispose();
-        _typing = null;
-    }
 }

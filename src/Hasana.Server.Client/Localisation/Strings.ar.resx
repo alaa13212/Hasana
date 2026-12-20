@@ -5193,4 +5193,46 @@
   <data name="BacklogHealthAgeOther" xml:space="preserve">
     <value>{0} يوم</value>
   </data>
+  <data name="ViewDecisions" xml:space="preserve">
+    <value>القرارات</value>
+  </data>
+  <data name="ProjectDecisionsHeading" xml:space="preserve">
+    <value>القرارات</value>
+  </data>
+  <data name="NoProjectDecisions" xml:space="preserve">
+    <value>لا توجد قرارات بعد.</value>
+  </data>
+  <data name="NoDecisionsMatchFilter" xml:space="preserve">
+    <value>لا توجد قرارات تطابق عامل التصفية.</value>
+  </data>
+  <data name="AllDecisions" xml:space="preserve">
+    <value>كل القرارات</value>
+  </data>
+  <data name="DecisionsSearchText" xml:space="preserve">
+    <value>ابحث في القرارات وأسبابها</value>
+  </data>
+  <data name="DecisionsAnyDecider" xml:space="preserve">
+    <value>كل أصحاب القرار</value>
+  </data>
+  <data name="DecisionsSource" xml:space="preserve">
+    <value>المهمة المصدر</value>
+  </data>
+  <data name="DecisionsWhat" xml:space="preserve">
+    <value>القرار</value>
+  </data>
+  <data name="DecisionsDate" xml:space="preserve">
+    <value>التاريخ</value>
+  </data>
+  <data name="DecisionTagPicked" xml:space="preserve">
+    <value>مُختار</value>
+  </data>
+  <data name="DecisionTagDecided" xml:space="preserve">
+    <value>محسوم</value>
+  </data>
+  <data name="DecisionTagDeclined" xml:space="preserve">
+    <value>مرفوض</value>
+  </data>
+  <data name="DecisionsShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
+  </data>
 </root>
