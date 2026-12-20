@@ -30,7 +30,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Workload of Art", "6 a week", "Work in this view", "Other work", "Private tasks", "Over capacity")]
-    [InlineData("ar", "عبء عمل Art", "6 أسبوعيًا", "عمل هذا العرض", "عمل آخر", "مهام خاصة", "فوق السعة")]
+    [InlineData("ar", "عبء عمل Art", "السعة: 6 في الأسبوع", "عمل هذا العرض", "عمل آخر", "مهام خاصة", "تجاوز السعة")]
     public void The_grid_shows_each_member_by_week_with_their_capacity_and_a_legend(string code, string title, string capacity, string view, string other, string hidden, string over)
     {
         UseLanguage(code);

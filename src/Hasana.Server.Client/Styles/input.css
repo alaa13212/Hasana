@@ -1904,7 +1904,7 @@
     .workload-grid {
         --workload-name: 12rem;
         display: grid;
-        grid-template-columns: var(--workload-name) repeat(8, minmax(6rem, 1fr));
+        grid-template-columns: var(--workload-name) repeat(var(--workload-weeks), minmax(6rem, 1fr));
         min-inline-size: max-content;
     }
 

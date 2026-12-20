@@ -1,8 +1,10 @@
 @using System.Globalization
 @using Hasana.Application.Workload
+@using Hasana.Domain.Localisation
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"workload-load {(Week.Total > Capacity ? "is-over" : null)}")" dir="@(CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? "rtl" : "ltr")">
+<div class="@($"workload-load {(Week.Total > Capacity ? "is-over" : null)}")" dir="@Language.Current.HtmlDirection">
     <svg class="workload-bar" role="img" aria-label="@Description">
         <title>@Description</title>
         @foreach ((string kind, double start, double length) in Segments())
@@ -12,7 +14,7 @@
     </svg>
     @if (Week.Total > 0)
     {
-        <bdi class="workload-count" dir="ltr">@Week.Total / @Number(Capacity)</bdi>
+        <bdi class="workload-count" dir="ltr">@Week.Total / @Capacity.ToCapacityText()</bdi>
     }
 </div>
 
@@ -28,9 +30,7 @@
     [Parameter, EditorRequired]
     public decimal Capacity { get; set; }
 
-    private string Description => Localizer["WorkloadCell", Week.Total, Number(Capacity), Week.InView, Week.Other, Week.Private];
-
-    private static string Number(decimal value) => value.ToString("0.##", CultureInfo.CurrentCulture);
+    private string Description => Localizer["WorkloadCell", Week.Total, Capacity.ToCapacityText(), Week.InView, Week.Other, Week.Private];
 
     /// <summary>Each kind of work up to the capacity, then what runs past it, as shares of a bar holding the capacity or all the work.</summary>
     private IEnumerable<(string Kind, double Start, double Length)> Segments()

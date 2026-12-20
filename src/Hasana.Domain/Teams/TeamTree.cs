@@ -47,8 +47,8 @@ public sealed class TeamTree
         bool isDispatcher = isLead || role == TeamRole.Dispatcher || rolesAbove.Contains(TeamRole.Dispatcher);
         bool canManage = isLead || standing.IsWorkspaceAdmin;
         bool canWorkOnProjects = isDispatcher || role == TeamRole.Member;
-        bool isInTree = role is not (null or TeamRole.Guest) || rolesAbove.Any(above => above != TeamRole.Guest);
-        TeamRight rights = (isInTree || standing.IsWorkspaceAdmin ? TeamRight.SeeWorkload : TeamRight.None)
+        bool isNonGuestInTree = role is not (null or TeamRole.Guest) || rolesAbove.Any(above => above != TeamRole.Guest);
+        TeamRight rights = (isNonGuestInTree || standing.IsWorkspaceAdmin ? TeamRight.SeeWorkload : TeamRight.None)
                            | (isLead ? TeamRight.Lead : TeamRight.None)
                            | (isDispatcher ? TeamRight.Dispatch : TeamRight.None)
                            | (canManage ? TeamRight.ManageMembers | TeamRight.CreateSubTeam : TeamRight.None)

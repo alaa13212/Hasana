@@ -1,5 +1,6 @@
-@using System.Globalization
 @using Hasana.Application.Workload
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Localisation
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -9,8 +10,8 @@
             <rect class="workload-hatch" width="2" height="4"/>
         </pattern>
     </svg>
-    <div class="workload-grid">
-        <div class="workload-name is-head"><span class="workload-who" dir="@PageDirection">@Localizer["Members"]</span></div>
+    <div class="workload-grid" style="--workload-weeks: @Workload.WeekStarts.Count">
+        <div class="workload-name is-head"><span class="workload-who" dir="@Language.Current.HtmlDirection">@Localizer["Members"]</span></div>
         @foreach (DateOnly week in Workload.WeekStarts)
         {
             <div @key="week" class="@($"workload-week {(week == Workload.CurrentWeek ? "is-current" : null)}")"><bdi>@week.ToShortDate()</bdi></div>
@@ -19,27 +20,27 @@
         {
             <div @key="@($"group-{group.TeamId}")" id="@($"workload-team-{group.TeamId}")" class="workload-group">
                 <div class="workload-group-label">
-                    <h2 class="workload-group-name" dir="@PageDirection"><UserText Text="@group.TeamName"/></h2>
+                    <h2 class="workload-group-name" dir="@Language.Current.HtmlDirection"><UserText Text="@group.TeamName"/></h2>
                     @if (group.Members.Count == 0)
                     {
-                        <span class="text-muted" dir="@PageDirection">@Localizer["NoMembers"]</span>
+                        <span class="text-muted" dir="@Language.Current.HtmlDirection">@Localizer["NoMembers"]</span>
                     }
                 </div>
             </div>
             @foreach (WorkloadMember member in group.Members)
             {
                 <div @key="@($"name-{group.TeamId}-{member.Person.Id}")" id="@($"workload-member-{group.TeamId}-{member.Person.Id}")" class="workload-name">
-                    <span class="workload-who" dir="@PageDirection">
+                    <span class="workload-who" dir="@Language.Current.HtmlDirection">
                         <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
                         <span class="min-w-0">
                             <span class="workload-person"><UserText Text="@member.Person.Name"/></span>
-                            <span class="workload-capacity">@Localizer["WeeklyCapacityAWeek", member.Capacity.ToString("0.##", CultureInfo.CurrentCulture)]</span>
+                            <span class="workload-capacity">@Localizer["WeeklyCapacityAWeek", member.Capacity.ToCapacityText()]</span>
                         </span>
                     </span>
                 </div>
                 @foreach (WorkloadWeek week in member.Weeks)
                 {
-                    <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start:yyyy-MM-dd}")" class="workload-cell">
+                    <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start.ToIsoDate()}")" class="workload-cell">
                         <WorkloadBar Week="week" Capacity="member.Capacity"/>
                     </div>
                 }
@@ -52,6 +53,4 @@
     /// <summary>The Workload shown.</summary>
     [Parameter, EditorRequired]
     public TeamWorkload Workload { get; set; } = null!;
-
-    private static string PageDirection => CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? "rtl" : "ltr";
 }

@@ -11,7 +11,7 @@ public sealed record WorkloadWeek(DateOnly Start, int InView, int Other, int Pri
     /// <summary>The count of the week starting on <paramref name="start" /> among <paramref name="tasks" />.</summary>
     public static WorkloadWeek From(DateOnly start, IReadOnlyList<WorkloadTask> tasks)
     {
-        DateOnly end = start.AddDays(WorkingCalendar.DAYS_IN_WEEK - 1);
+        DateOnly end = WorkingCalendar.EndOfWeek(start);
         ILookup<WorkloadTaskKind, WorkloadTask> spanning = tasks.Where(task => task.StartDate <= end && task.DueDate >= start).ToLookup(task => task.Kind);
         return new WorkloadWeek(start, spanning[WorkloadTaskKind.InView].Count(), spanning[WorkloadTaskKind.Other].Count(), spanning[WorkloadTaskKind.Private].Count());
     }

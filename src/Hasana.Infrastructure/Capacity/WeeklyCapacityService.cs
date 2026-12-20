@@ -15,7 +15,7 @@ namespace Hasana.Infrastructure.Capacity;
 
 internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson currentPerson, ICurrentSession session, ILiveReach reach) : IWeeklyCapacityService
 {
-    public async Task<IReadOnlyList<WeeklyCapacityLine>> GetDefaultsAsync(CancellationToken cancellationToken) => await ReadDefaultLinesAsync(cancellationToken);
+    public async Task<IReadOnlyList<WeeklyCapacityLine>> GetDefaultsAsync(CancellationToken cancellationToken) => await db.ReadWeeklyCapacityDefaultsAsync(await ReadMeasuresAsync(cancellationToken), cancellationToken);
 
     public Task<IReadOnlyList<MemberWeeklyCapacities>> GetForWorkspaceAsync(CancellationToken cancellationToken) =>
         ReadForAsync(db.People.Where(person => person.DeactivatedAt == null).Select(person => person.Id), cancellationToken);
@@ -85,27 +85,9 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
         return scope.Where(stored => stored.Kind == kind && stored.FieldName == fieldName).ExecuteDeleteAsync(cancellationToken);
     }
 
-    /// <summary>The Weekly capacity of each person <paramref name="personIds" /> selects, by person id.</summary>
-    private async Task<IReadOnlyList<MemberWeeklyCapacities>> ReadForAsync(IQueryable<long> personIds, CancellationToken cancellationToken)
-    {
-        List<WeeklyCapacityLine> defaults = await ReadDefaultLinesAsync(cancellationToken);
-        List<long> ids = await personIds.OrderBy(id => id).ToListAsync(cancellationToken);
-        ILookup<long, WeeklyCapacityOverride> overrides = (await db.WeeklyCapacityOverrides.AsNoTracking()
-            .Where(capacity => personIds.Contains(capacity.PersonId))
-            .ToListAsync(cancellationToken)).ToLookup(capacity => capacity.PersonId);
-        return ids.Select(personId => new MemberWeeklyCapacities(personId, defaults
-            .Select(line => line with { Override = overrides[personId].FirstOrDefault(capacity => capacity.Measure.IsSameAs(line.Measure))?.Value })
-            .ToList())).ToList();
-    }
-
-    private async Task<List<WeeklyCapacityLine>> ReadDefaultLinesAsync(CancellationToken cancellationToken)
-    {
-        IReadOnlyList<WeeklyCapacityMeasure> measures = await ReadMeasuresAsync(cancellationToken);
-        List<WeeklyCapacityDefault> defaults = await db.WeeklyCapacityDefaults.AsNoTracking().ToListAsync(cancellationToken);
-        return measures
-            .Select(measure => new WeeklyCapacityLine(measure, defaults.FirstOrDefault(stored => stored.Measure.IsSameAs(measure))?.Value ?? measure.BuiltInDefault, null))
-            .ToList();
-    }
+    /// <summary>The Weekly capacity of every measure of each person <paramref name="personIds" /> selects, by person id.</summary>
+    private async Task<IReadOnlyList<MemberWeeklyCapacities>> ReadForAsync(IQueryable<long> personIds, CancellationToken cancellationToken) =>
+        await db.ReadWeeklyCapacitiesAsync(await ReadMeasuresAsync(cancellationToken), personIds, cancellationToken);
 
     /// <summary>Task count, then each Number custom field name of the workspace by name, one for names that differ only in case.</summary>
     private async Task<IReadOnlyList<WeeklyCapacityMeasure>> ReadMeasuresAsync(CancellationToken cancellationToken)

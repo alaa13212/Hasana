@@ -117,6 +117,22 @@ public sealed class WorkloadTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_listing_in_a_team_project_the_reader_may_not_read_does_not_put_a_task_in_view()
+    {
+        long campaign = await _dina.CreateProjectAsync("Campaign", _design);
+        long hidden = await _sara.CreateProjectAsync("Hidden rigs", (_characters, ProjectVisibility.Private));
+        await _dina.Teams.SetMemberAsync(new MembershipForm { TeamId = _design, PersonId = _sara.Id, Role = TeamRole.Member }, Ct);
+        long task = await TaskOfAsync(_sara, new Work("Shared", _week, Project: campaign, By: _dina));
+        await _sara.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = hidden }, Ct);
+
+        WorkloadTask seenByMona = Member(await ReadAsync(_mona), _sara).Tasks.Single();
+        WorkloadTask seenByAdmin = Member(await ReadAsync(_workspace.Admin), _sara).Tasks.Single();
+
+        Assert.Equal(("Shared", WorkloadTaskKind.Other), (seenByMona.Name, seenByMona.Kind));
+        Assert.Equal(WorkloadTaskKind.InView, seenByAdmin.Kind);
+    }
+
+    [Fact]
     public async Task A_task_the_reader_may_not_read_is_private_work_with_its_dates_and_no_name_or_id()
     {
         long secret = await _dina.CreateProjectAsync("Secret", (_design, ProjectVisibility.Private));

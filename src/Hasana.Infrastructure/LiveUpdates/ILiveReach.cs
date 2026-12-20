@@ -19,7 +19,10 @@ internal interface ILiveReach
     /// <summary>The items reached when a task and its descendants are handed over to another owning project.</summary>
     IReadOnlyList<LiveItem> HandOver(HandOver handOver);
 
-    /// <summary>Records the project list and private project items that a membership or tree change on <paramref name="teamId" /> reaches.</summary>
+    /// <summary>
+    ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the project list and private project items, and the
+    ///     Workloads of the team and of those above it.
+    /// </summary>
     Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
 
     /// <summary>Records the Workloads a change of Weekly capacity reaches: those showing <paramref name="personId" />, or every one when it is null.</summary>

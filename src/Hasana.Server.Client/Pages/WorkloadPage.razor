@@ -1,9 +1,9 @@
 @attribute [Route(WorkloadPage.ROUTE)]
 @inherits ActingComponentBase
-@using System.Globalization
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Workload
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IWorkloadService Workloads
 @inject NavigationManager Navigation
@@ -25,7 +25,7 @@ else
         <div class="workload-weeks" dir="ltr">
             <ActionButton Id="workload-previous" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronLeft" Text="@Localizer["PreviousWeek"]"
                           AriaLabel="@Localizer["PreviousWeek"]" OnClick="() => Move(-1)"/>
-            <span class="workload-range"><bdi>@workload.WeekStarts[0].ToShortDate() – @workload.WeekStarts[^1].AddDays(WorkingCalendar.DAYS_IN_WEEK - 1).ToShortDate()</bdi></span>
+            <span class="workload-range"><bdi>@workload.WeekStarts[0].ToShortDate() – @WorkingCalendar.EndOfWeek(workload.WeekStarts[^1]).ToShortDate()</bdi></span>
             <ActionButton Id="workload-next" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronRight" Text="@Localizer["NextWeek"]"
                           AriaLabel="@Localizer["NextWeek"]" OnClick="() => Move(1)"/>
         </div>
@@ -44,8 +44,6 @@ else
     public const string ROUTE = "/teams/{TeamId:long}/workload";
 
     private const string WEEK_QUERY = "week";
-
-    private const string WEEK_FORMAT = "yyyy-MM-dd";
 
     private TeamWorkload? _workload;
     private (long TeamId, string? Week)? _loaded;
@@ -86,13 +84,13 @@ else
         _workload = await Workloads.GetTeamAsync(new TeamWorkloadQuery { TeamId = TeamId, From = FromAddress() }, cancellationToken);
 
     private DateOnly? FromAddress() =>
-        DateOnly.TryParseExact(Week, WEEK_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
+        Week.TryParseIsoDate(out DateOnly day) ? day : null;
 
     /// <summary>Shows the weeks starting <paramref name="weeks" /> weeks from the first one shown.</summary>
     private Task Move(int weeks)
     {
         DateOnly first = _workload!.WeekStarts[0].AddDays(weeks * WorkingCalendar.DAYS_IN_WEEK);
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(WEEK_QUERY, first.ToString(WEEK_FORMAT, CultureInfo.InvariantCulture)));
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(WEEK_QUERY, first.ToIsoDate()));
         return Task.CompletedTask;
     }
 }
