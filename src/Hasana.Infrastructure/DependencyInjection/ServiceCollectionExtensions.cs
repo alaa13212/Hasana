@@ -173,6 +173,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
         services.AddScoped<IPortfolioService, PortfolioService>();
         services.AddScoped<IPortfolioAccess, PortfolioAccess>();
+        services.AddScoped<IPortfolioTree, PortfolioTree>();
         services.AddScoped<IBacklogHealthReader, BacklogHealthReader>();
         services.AddScoped<IProjectDecisionsReader, ProjectDecisionsReader>();
         services.AddScoped<IProjectDecisionsService, ProjectDecisionsService>();

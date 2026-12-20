@@ -6,7 +6,7 @@ using Hasana.Domain.Visibility;
 
 namespace Hasana.Domain.Portfolios;
 
-/// <summary>A named collection of projects owned by one team, which grants nothing on the projects it lists.</summary>
+/// <summary>A named collection of projects and other portfolios owned by one team, which grants nothing on what it lists.</summary>
 [Index(nameof(TeamId))]
 public sealed class Portfolio : INamed
 {
@@ -27,6 +27,9 @@ public sealed class Portfolio : INamed
     /// <summary>The people added to the portfolio, who may read it.</summary>
     public List<PortfolioMember> Members { get; set; } = new();
 
-    /// <summary>What the portfolio lists.</summary>
+    /// <summary>What the portfolio lists: projects and nested portfolios.</summary>
     public List<PortfolioItem> Items { get; set; } = new();
+
+    /// <summary>The items listing this portfolio inside other portfolios.</summary>
+    public List<PortfolioItem> Listings { get; set; } = new();
 }

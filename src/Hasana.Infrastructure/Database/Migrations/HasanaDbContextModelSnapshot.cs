@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220193308_AddPortfolios";
+    public override string LastMigrationId => "20261220204442_AddNestedPortfolios";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1856,25 +1856,39 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<long?>("NestedPortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("nested_portfolio_id");
+
                 b.Property<long>("PortfolioId")
                     .HasColumnType("bigint")
                     .HasColumnName("portfolio_id");
 
-                b.Property<long>("ProjectId")
+                b.Property<long?>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
                 b.HasKey("Id")
                     .HasName("pk_portfolio_items");
 
+                b.HasIndex("NestedPortfolioId")
+                    .HasDatabaseName("ix_portfolio_items_nested_portfolio_id");
+
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_portfolio_items_project_id");
+
+                b.HasIndex("PortfolioId", "NestedPortfolioId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_portfolio_items_portfolio_id_nested_portfolio_id");
 
                 b.HasIndex("PortfolioId", "ProjectId")
                     .IsUnique()
                     .HasDatabaseName("ix_portfolio_items_portfolio_id_project_id");
 
-                b.ToTable("portfolio_items");
+                b.ToTable("portfolio_items", t =>
+                    {
+                        t.HasCheckConstraint("ck_portfolio_items_one_item", "(project_id IS NULL) <> (nested_portfolio_id IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioMember", b =>
@@ -5293,6 +5307,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioItem", b =>
             {
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "NestedPortfolio")
+                    .WithMany("Listings")
+                    .HasForeignKey("NestedPortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_portfolio_items_portfolios_nested_portfolio_id");
+
                 b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
                     .WithMany("Items")
                     .HasForeignKey("PortfolioId")
@@ -5304,8 +5324,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("ProjectId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
                     .HasConstraintName("fk_portfolio_items_projects_project_id");
+
+                b.Navigation("NestedPortfolio");
 
                 b.Navigation("Portfolio");
 
@@ -6493,6 +6514,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
             {
                 b.Navigation("Items");
+
+                b.Navigation("Listings");
 
                 b.Navigation("Members");
             });

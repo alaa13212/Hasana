@@ -4,7 +4,6 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Domain.Names
-@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject IStringLocalizer<Strings> Localizer
@@ -24,6 +23,11 @@
                                             Send="AddAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadCandidatesAsync" OnAccepted="ReloadAsync">
                                     <OptionField TValue="long?" Id="portfolio-project" Label="@Localizer["Project"]" Items="Candidates" ItemText="ProjectText"
                                                  Value="_addedProjectId" ValueChanged="id => _addedProjectId = id" ValueExpression="() => _addedProjectId"/>
+                                </FormDialog>
+                                <FormDialog Id="add-portfolio-portfolio" Title="@Localizer["AddPortfolioToPortfolio"]" SubmitText="@Localizer["AddToPortfolio"]" Model="_nested"
+                                            Send="NestAsync" ButtonClass="btn-sm" OnOpening="ReadPortfolioCandidatesAsync" OnAccepted="ReloadAsync">
+                                    <OptionField TValue="long?" Id="portfolio-portfolio" Label="@Localizer["Portfolio"]" Items="PortfolioCandidates" ItemText="PortfolioText"
+                                                 Value="_nestedPortfolioId" ValueChanged="id => _nestedPortfolioId = id" ValueExpression="() => _nestedPortfolioId"/>
                                 </FormDialog>
                                 <FormDialog Id="rename-portfolio" Title="@Localizer["RenamePortfolio"]" ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="_rename"
                                             Send="RenameAsync" OnOpening="FillName" OnAccepted="ReloadAsync">
@@ -54,27 +58,8 @@
             }
         </div>
 
-        <ItemList TItem="PortfolioProjectRow" Id="portfolio-projects" Items="Shown" EmptyText="@Localizer["NoPortfolioProjects"]" ItemClass="@(_ => "row-linked")"
-                  ItemId="@(row => $"portfolio-project-{row.ProjectId}")">
-            <ItemTemplate Context="row">
-                <NameTile ItemId="row.ProjectId" Name="@row.Name" IsSmall="true"/>
-                <div class="list-col-grow flex min-w-0 flex-col gap-1">
-                    <div class="flex flex-wrap items-center gap-x-2">
-                        <a class="row-link font-medium" href="@ProjectLink.OverviewPathOf(row.ProjectId)"><UserText Text="@row.Name"/></a>
-                        <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", row.TeamName)</span>
-                        <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
-                    </div>
-                    <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
-                </div>
-                @if (detail.CanEdit)
-                {
-                    <ActionButton Id="@($"remove-portfolio-project-{row.ProjectId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]"
-                                  AriaLabel="@Localizer["RemoveFromPortfolio", row.Name]" OnClick="() => RemoveAsync(row.ProjectId)">
-                        <Icon Name="IconName.Close" Class="size-4"/>
-                    </ActionButton>
-                }
-            </ItemTemplate>
-        </ItemList>
+        <PortfolioRows Detail="detail" IdPrefix="portfolio" IsCompletedShown="_isCompletedShown" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
+                       OnRemovePortfolio="RemovePortfolioAsync"/>
     </div>
 </PortfolioFrame>
 
@@ -83,18 +68,24 @@
     public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}";
 
     private readonly PortfolioItemsForm _added = new();
+    private readonly PortfolioItemsForm _nested = new();
     private readonly PortfolioNameForm _rename = new();
     private IReadOnlyList<ProjectSummary> _projects = [];
+    private IReadOnlyList<PortfolioSummary> _portfolios = [];
     private long? _addedProjectId;
+    private long? _nestedPortfolioId;
     private bool _isCompletedShown;
-    /// <summary>The rows shown: every readable project, less completed Delivery projects unless the person shows them.</summary>
-    private IReadOnlyList<PortfolioProjectRow> Shown => Detail?.Projects.Where(row => _isCompletedShown || !IsCompletedDelivery(row)).ToList() ?? [];
 
-    private int CompletedCount => Detail?.Projects.Count(IsCompletedDelivery) ?? 0;
+    private int CompletedCount => Detail?.Projects.Count(PortfolioRows.IsCompletedDelivery) ?? 0;
 
     /// <summary>No project yet, then each active project the person may read that the portfolio does not list.</summary>
     private IReadOnlyList<long?> Candidates =>
         [null, .. _projects.Where(project => Detail?.Projects.All(row => row.ProjectId != project.Id) ?? true).Select(project => (long?)project.Id)];
+
+    /// <summary>No portfolio yet, then each portfolio the person may read that is not this one and that it does not list.</summary>
+    private IReadOnlyList<long?> PortfolioCandidates =>
+        [null, .. _portfolios.Where(portfolio => portfolio.Id != PortfolioId && (Detail?.Portfolios.All(row => row.PortfolioId != portfolio.Id) ?? true))
+            .Select(portfolio => (long?)portfolio.Id)];
 
     private IReadOnlyList<Crumb> Crumbs => [new(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false)];
 
@@ -104,8 +95,6 @@
     protected override void OnPortfolioChanged() => _isCompletedShown = false;
 
     private void ShowCompleted(bool isShown) => _isCompletedShown = isShown;
-
-    private static bool IsCompletedDelivery(PortfolioProjectRow row) => row.Headline is { Kind: ProjectKind.Delivery, IsCompleted: true };
 
     private async Task ReadCandidatesAsync()
     {
@@ -122,8 +111,26 @@
         return PortfolioService.ChangeItemsAsync(form, CancellationToken.None);
     }
 
-    private Task RemoveAsync(long projectId) =>
+    private async Task ReadPortfolioCandidatesAsync()
+    {
+        _nestedPortfolioId = null;
+        _portfolios = await PortfolioService.GetPortfoliosAsync(CancellationToken.None);
+    }
+
+    private string PortfolioText(long? portfolioId) => _portfolios.FirstOrDefault(portfolio => portfolio.Id == portfolioId)?.Name ?? Localizer["ChoosePortfolio"];
+
+    private Task NestAsync(PortfolioItemsForm form)
+    {
+        form.PortfolioId = PortfolioId;
+        form.AddedPortfolioIds = _nestedPortfolioId is { } portfolioId ? [portfolioId] : [];
+        return PortfolioService.ChangeItemsAsync(form, CancellationToken.None);
+    }
+
+    private Task RemoveProjectAsync(long projectId) =>
         ActAsync(() => PortfolioService.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = PortfolioId, RemovedProjectIds = [projectId] }, CancellationToken.None));
+
+    private Task RemovePortfolioAsync(long portfolioId) =>
+        ActAsync(() => PortfolioService.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = PortfolioId, RemovedPortfolioIds = [portfolioId] }, CancellationToken.None));
 
     private void FillName()
     {

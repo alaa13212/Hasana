@@ -118,11 +118,11 @@ internal static class DefaultServerAnswers
         new PortfolioSummary(52, "Hiring", ItemVisibility.Private, ENGINEERING, "Engineering"),
     ];
 
-    public static readonly PortfolioDetail ROADMAP_DETAIL = new(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art", true, true, [],
+    public static readonly PortfolioDetail ROADMAP_DETAIL = new(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art", true, true, [], [],
     [
         new PortfolioProjectRow(LAUNCH, "Launch", ItemVisibility.Public, "الشخصيات", LAUNCH_HEADLINE),
         new PortfolioProjectRow(IDEAS, "أفكار", ItemVisibility.Public, "Art", IDEAS_HEADLINE),
-    ]);
+    ], 0);
 
     public static readonly StatusUpdateList NO_STATUS_UPDATES = new(true, null, []);
 

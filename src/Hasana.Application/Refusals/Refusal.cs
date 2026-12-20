@@ -1009,4 +1009,7 @@ public enum Refusal
 
     /// <summary>Only the owning team's lead, the lead of a team above it, or a workspace admin deletes a portfolio.</summary>
     PortfolioDeleteNotAllowed,
+
+    /// <summary>A portfolio would list itself, directly or through the portfolios nested in it.</summary>
+    PortfolioCycle,
 }

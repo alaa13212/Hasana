@@ -5823,8 +5823,26 @@
   <data name="ShowCompletedProjects" xml:space="preserve">
     <value>إظهار المكتملة ({0})</value>
   </data>
-  <data name="NoPortfolioProjects" xml:space="preserve">
-    <value>لا توجد مشاريع في هذه المحفظة بعد.</value>
+  <data name="NoPortfolioItems" xml:space="preserve">
+    <value>لا توجد مشاريع أو محافظ في هذه المحفظة بعد.</value>
+  </data>
+  <data name="AddPortfolioToPortfolio" xml:space="preserve">
+    <value>إضافة محفظة</value>
+  </data>
+  <data name="Portfolio" xml:space="preserve">
+    <value>المحفظة</value>
+  </data>
+  <data name="ChoosePortfolio" xml:space="preserve">
+    <value>اختر محفظة</value>
+  </data>
+  <data name="NestedPortfolios" xml:space="preserve">
+    <value>المحافظ الفرعية</value>
+  </data>
+  <data name="ShowNestedPortfolio" xml:space="preserve">
+    <value>إظهار ما تدرجه {0}</value>
+  </data>
+  <data name="LatestFinish" xml:space="preserve">
+    <value>آخر موعد انتهاء</value>
   </data>
   <data name="RemoveFromPortfolio" xml:space="preserve">
     <value>إزالة {0} من المحفظة</value>
@@ -5861,6 +5879,9 @@
   </data>
   <data name="RefusalPortfolioDeleteNotAllowed" xml:space="preserve">
     <value>لا يستطيع حذف هذه المحفظة إلا قادة الفريق المالك وقادة أي فريق أعلى منه ومديرو مساحة العمل.</value>
+  </data>
+  <data name="RefusalPortfolioCycle" xml:space="preserve">
+    <value>لا يمكن أن تدرج المحفظة نفسها، مباشرة أو عبر المحافظ التي فيها.</value>
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">
     <value>هذا المشروع ليس في أي محفظة تستطيع رؤيتها.</value>

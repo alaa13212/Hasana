@@ -5823,8 +5823,26 @@
   <data name="ShowCompletedProjects" xml:space="preserve">
     <value>Show completed ({0})</value>
   </data>
-  <data name="NoPortfolioProjects" xml:space="preserve">
-    <value>No projects in this portfolio yet.</value>
+  <data name="NoPortfolioItems" xml:space="preserve">
+    <value>No projects or portfolios in this portfolio yet.</value>
+  </data>
+  <data name="AddPortfolioToPortfolio" xml:space="preserve">
+    <value>Add portfolio</value>
+  </data>
+  <data name="Portfolio" xml:space="preserve">
+    <value>Portfolio</value>
+  </data>
+  <data name="ChoosePortfolio" xml:space="preserve">
+    <value>Choose a portfolio</value>
+  </data>
+  <data name="NestedPortfolios" xml:space="preserve">
+    <value>Nested portfolios</value>
+  </data>
+  <data name="ShowNestedPortfolio" xml:space="preserve">
+    <value>Show what {0} lists</value>
+  </data>
+  <data name="LatestFinish" xml:space="preserve">
+    <value>Latest finish</value>
   </data>
   <data name="RemoveFromPortfolio" xml:space="preserve">
     <value>Remove {0} from the portfolio</value>
@@ -5861,6 +5879,9 @@
   </data>
   <data name="RefusalPortfolioDeleteNotAllowed" xml:space="preserve">
     <value>Only the owning team's leads, the leads of a team above it and workspace admins can delete this portfolio.</value>
+  </data>
+  <data name="RefusalPortfolioCycle" xml:space="preserve">
+    <value>A portfolio cannot list itself, directly or through the portfolios in it.</value>
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">
     <value>This project is in no portfolio you can see.</value>
