@@ -44,4 +44,7 @@ public enum ProjectActivityKind
 
     /// <summary>The archived project was brought back.</summary>
     Unarchived,
+
+    /// <summary>The Status cadence changed, from and to a cadence.</summary>
+    StatusCadenceChanged,
 }

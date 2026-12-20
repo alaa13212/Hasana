@@ -109,6 +109,12 @@ internal interface INoticeProducer
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that <paramref name="task" /> passed the triage target.</summary>
     Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 
+    /// <summary>Reminds the Project owner, or with none those <see cref="ProduceStatusLateAsync" /> tells, that a Status update is due today.</summary>
+    Task ProduceStatusUpdateDueAsync(Project project, CancellationToken cancellationToken);
+
+    /// <summary>Tells the owning team's own lead and Dispatchers and, while it has no lead, the leads of the nearest team above with one, that the project is Status late.</summary>
+    Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken);
+
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Work review awaits routing.</summary>
     Task ProduceTeamReviewRequestedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 

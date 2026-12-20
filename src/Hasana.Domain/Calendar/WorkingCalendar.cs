@@ -16,6 +16,9 @@ public sealed class WorkingCalendar
     /// <summary>The date it is now in the organisation's time zone.</summary>
     public DateOnly Today => DayOf(_clock.GetUtcNow());
 
+    /// <summary>The time of day it is now in the organisation's time zone.</summary>
+    public TimeOnly TimeOfDay => TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), _timeZone).DateTime);
+
     public WorkingCalendar(CalendarSettings settings, TimeProvider clock)
     {
         if (settings.WorkWeek.Count == 0)

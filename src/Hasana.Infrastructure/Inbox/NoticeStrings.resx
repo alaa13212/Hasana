@@ -210,4 +210,10 @@
   <data name="MentionedYourTeamInStatusUpdateComment" xml:space="preserve">
     <value>{0} mentioned {2} in a comment on a status update of {7}</value>
   </data>
+  <data name="StatusUpdateDue" xml:space="preserve">
+    <value>A status update for {7} is due today</value>
+  </data>
+  <data name="StatusLate" xml:space="preserve">
+    <value>The project {7} is status late</value>
+  </data>
 </root>

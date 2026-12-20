@@ -210,4 +210,10 @@
   <data name="MentionedYourTeamInStatusUpdateComment" xml:space="preserve">
     <value>ذكر {0} فريق {2} في تعليق على تحديث حالة لمشروع {7}</value>
   </data>
+  <data name="StatusUpdateDue" xml:space="preserve">
+    <value>تحديث حالة المشروع {7} مستحق اليوم</value>
+  </data>
+  <data name="StatusLate" xml:space="preserve">
+    <value>تأخر تحديث حالة المشروع {7}</value>
+  </data>
 </root>

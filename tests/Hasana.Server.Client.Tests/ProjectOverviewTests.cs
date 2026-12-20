@@ -177,6 +177,22 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "changed the status cadence from Every 2 weeks to Monthly")]
+    [InlineData("ar", "غيّر وتيرة تحديث الحالة من كل أسبوعين إلى شهريًا")]
+    public void A_Status_cadence_change_reads_as_a_sentence(string code, string sentence)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            Activity = [new ProjectActivityView(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusCadenceChanged, null, null) { FromCadence = StatusCadence.EveryTwoWeeks, ToCadence = StatusCadence.Monthly }],
+        });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.WaitForAssertion(() => Assert.Contains(sentence, page.Find("#project-activity").TextContent));
+    }
+
+    [Theory]
     [InlineData("en", "gave Huda Nasser the Project role “Design”", "changed the Project role of Huda Nasser from “Design” to “Delivery”", "removed the Project role “Delivery” of Huda Nasser", "added the Key resource brief.pdf", "took off the Key resource brief.pdf", "restored the Key resource brief.pdf")]
     [InlineData("ar", "منح Huda Nasser دور «Design» في المشروع", "غيّر دور Huda Nasser في المشروع من «Design» إلى «Delivery»", "أزال دور «Delivery» في المشروع عن Huda Nasser", "أضاف المورد الأساسي brief.pdf", "أزال المورد الأساسي brief.pdf", "استعاد المورد الأساسي brief.pdf")]
     public void Role_and_Key_resource_changes_read_as_sentences(string code, string given, string changed, string taken, string added, string removed, string restored)

@@ -97,6 +97,7 @@
         ProjectActivityKind.Reopened => Localizer["ProjectActivityReopened"],
         ProjectActivityKind.Archived => Localizer["ProjectActivityArchived"],
         ProjectActivityKind.Unarchived => Localizer["ProjectActivityUnarchived"],
+        ProjectActivityKind.StatusCadenceChanged => Localizer["ProjectActivityStatusCadenceChanged", Localizer.Name(entry.FromCadence!.Value), Localizer.Name(entry.ToCadence!.Value)],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 

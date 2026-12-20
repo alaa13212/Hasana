@@ -188,4 +188,10 @@ public enum NoticeKind
 
     /// <summary>A comment on a Status update mentioned a team the recipient leads or dispatches.</summary>
     MentionedYourTeamInStatusUpdateComment,
+
+    /// <summary>A Status update the recipient owes for a Delivery project is due today.</summary>
+    StatusUpdateDue,
+
+    /// <summary>A Delivery project of a team the recipient leads or dispatches for went Status late.</summary>
+    StatusLate,
 }

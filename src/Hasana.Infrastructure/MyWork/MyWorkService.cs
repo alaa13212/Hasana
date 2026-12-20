@@ -7,12 +7,14 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +29,7 @@ internal sealed class MyWorkService(
     IMyTaskPlaces places,
     ICurrentSession session,
     ITaskFiltering filtering,
+    IStatusOwings owings,
     TimeProvider clock) : IMyWorkService
 {
     private static readonly TimeSpan COMPLETED_SPAN = TimeSpan.FromDays(7);
@@ -152,7 +155,7 @@ internal sealed class MyWorkService(
             .OrderBy(task => task.DueDate).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
         return new TodayView(due.Select(task => TodayTask.From(task, today)).ToList(), await ReadDueAnswersAsync(scope, today, cancellationToken),
-            await ReadLateIntakeAsync(scope, calendar, cancellationToken));
+            await ReadLateIntakeAsync(scope, calendar, cancellationToken), await ReadOwedStatusUpdatesAsync(scope, calendar, cancellationToken));
     }
 
     private IQueryable<TaskItem> Assigned(ReadScope scope) => db.Tasks.Where(scope.Tasks).Where(task => task.AssigneeId == scope.PersonId);
@@ -172,6 +175,18 @@ internal sealed class MyWorkService(
                 select new DueOnTask(task, answer.Kind, answer.DueDate))
             .ToListAsync(cancellationToken);
         return read.Select(item => TodayAnswer.From(item.Task, new OwedDate(item.Kind, item.DueDate, item.DueDate < today))).ToList();
+    }
+
+    /// <summary>The Status updates the caller owes, as Project owner or, for a project with none, as one asked to act for its owning team.</summary>
+    private async Task<List<TodayStatusUpdate>> ReadOwedStatusUpdatesAsync(ReadScope scope, WorkingCalendar calendar, CancellationToken cancellationToken)
+    {
+        long[] routed = await db.ReadRoutedTeamsAsync(scope.PersonId, cancellationToken);
+        IQueryable<Project> owed = db.Projects.AsNoTracking().Where(scope.Projects)
+            .Where(project => project.OwnerId == scope.PersonId || (project.OwnerId == null && routed.Contains(project.TeamId)));
+        IReadOnlyList<ProjectOwing> owing = await owings.ReadAsync(owed, calendar, cancellationToken);
+        return owing.OrderBy(item => item.Owing.DueDate).ThenBy(item => item.Project.Id)
+            .Select(item => new TodayStatusUpdate(item.Project.Id, item.Project.Name, item.Owing.DueDate, item.Owing.IsLate))
+            .ToList();
     }
 
     private async Task<List<TodayIntakeItem>> ReadLateIntakeAsync(ReadScope scope, WorkingCalendar calendar, CancellationToken cancellationToken)

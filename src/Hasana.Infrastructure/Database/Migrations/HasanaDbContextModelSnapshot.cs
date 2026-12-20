@@ -1876,6 +1876,26 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("should_require_merge");
 
+                b.Property<int>("StatusCadence")
+                    .HasColumnType("integer")
+                    .HasColumnName("status_cadence");
+
+                b.Property<DateTimeOffset>("StatusCadenceSetAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("status_cadence_set_at");
+
+                b.Property<DateOnly?>("StatusLateCarriedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("status_late_carried_for");
+
+                b.Property<DateOnly?>("StatusLateToldFor")
+                    .HasColumnType("date")
+                    .HasColumnName("status_late_told_for");
+
+                b.Property<DateOnly?>("StatusRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("status_reminded_for");
+
                 b.Property<long>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
@@ -1924,6 +1944,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("at");
 
+                b.Property<int?>("FromCadence")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_cadence");
+
                 b.Property<string>("FromLabelOrName")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -1954,6 +1978,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("RolePersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("role_person_id");
+
+                b.Property<int?>("ToCadence")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_cadence");
 
                 b.Property<string>("ToLabelOrName")
                     .HasMaxLength(255)

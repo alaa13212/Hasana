@@ -355,6 +355,26 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.EndsWith(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH), navigation.Uri);
     }
 
+    [Theory]
+    [InlineData("en", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "A status update for Launch is due today")]
+    [InlineData("ar", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "تحديث حالة المشروع Launch مستحق اليوم")]
+    [InlineData("en", NoticeKind.StatusLate, InboxQueue.Activity, InboxView.Activity, "The project Launch is status late")]
+    [InlineData("ar", NoticeKind.StatusLate, InboxQueue.Activity, InboxView.Activity, "تأخر تحديث حالة المشروع Launch")]
+    public void Opening_a_Status_update_notice_goes_to_the_Overview_of_the_project(string code, NoticeKind kind, InboxQueue queue, InboxView view, string text)
+    {
+        UseLanguage(code);
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
+            asked => asked == queue
+                ? [new InboxItemView(7, kind, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, DefaultServerAnswers.LAUNCH, text, DefaultServerAnswers.POSTED, true)]
+                : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == asked).ToArray());
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        Assert.Equal(text, Show(InboxPage.PathOf(view)).Find("#inbox-open-7").TextContent.Trim());
+        Show(InboxPage.PathOf(view, 7));
+
+        Assert.EndsWith(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH), navigation.Uri);
+    }
+
     private void AnswerInbox(params InboxItemView[] items) =>
         DefaultServerAnswers.AnswerInbox(Server, items);
 

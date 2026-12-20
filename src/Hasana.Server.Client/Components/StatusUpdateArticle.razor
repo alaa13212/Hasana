@@ -5,7 +5,7 @@
 <article id="status-update-@Summary.Id" class="flex flex-col gap-3">
     @if (!IsInHistory)
     {
-        <StatusUpdateHeader Summary="Summary" IsHeading="true"/>
+        <StatusUpdateHeader Summary="Summary" IsHeading="true" IsStatusLate="IsStatusLate"/>
     }
     @if (View.Progress is { } progress)
     {
@@ -39,6 +39,10 @@
 </article>
 
 @code {
+    /// <summary>Whether the project is Status late, which the header of the latest update marks.</summary>
+    [Parameter]
+    public bool IsStatusLate { get; set; }
+
     /// <summary>The Status update shown in full.</summary>
     [Parameter, EditorRequired]
     public StatusUpdateView View { get; set; } = null!;

@@ -168,6 +168,16 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
 
+    public async Task ProduceStatusUpdateDueAsync(Project project, CancellationToken cancellationToken)
+    {
+        long[] recipients = project.OwnerId is { } ownerId ? [ownerId] : await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken);
+        await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusUpdateDue, recipients), cancellationToken);
+    }
+
+    public async Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken) =>
+        await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusLate, await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken)),
+            cancellationToken);
+
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
@@ -341,6 +351,16 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     private Task ProduceAboutProjectAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
 
+    /// <summary>Delivers a notice no person's change produced, about a project, as by its owner or else its first recipient.</summary>
+    private async Task ProduceAboutProjectAsync(ProjectNotice told, CancellationToken cancellationToken)
+    {
+        if (told.PersonIds.Length == 0)
+            return;
+
+        Notice notice = new() { Kind = told.Kind, ActorId = told.Project.OwnerId ?? told.PersonIds[0], ProjectId = told.Project.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, told.PersonIds, ShouldIncludeActor: true)], cancellationToken);
+    }
+
     private async Task DeliverAsync(IReadOnlyList<Delivery> deliveries, CancellationToken cancellationToken)
     {
         long[] wanted = deliveries.SelectMany(delivery => delivery.PersonIds).Distinct().ToArray();
@@ -390,6 +410,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     private readonly record struct Mentioning(Notice Notice, IReadOnlyList<MentionLink> Mentions);
 
     private readonly record struct OnePersonNotice(TaskItem Task, NoticeKind Kind, long? PersonId);
+
+    private readonly record struct ProjectNotice(Project Project, NoticeKind Kind, long[] PersonIds);
 
     private readonly record struct TeamRoutingNotice(long TeamId, NoticeKind Kind);
 }

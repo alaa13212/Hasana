@@ -337,7 +337,7 @@
     {
         { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
         { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject or NoticeKind.MentionedInStatusUpdate or NoticeKind.MentionedYourTeamInStatusUpdate or NoticeKind.CommentedOnStatusUpdate
-            or NoticeKind.MentionedInStatusUpdateComment or NoticeKind.MentionedYourTeamInStatusUpdateComment or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
+            or NoticeKind.MentionedInStatusUpdateComment or NoticeKind.MentionedYourTeamInStatusUpdateComment or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject or NoticeKind.StatusUpdateDue or NoticeKind.StatusLate, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
         { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
         _ => ConnectedAgentsPage.ROUTE,
     };

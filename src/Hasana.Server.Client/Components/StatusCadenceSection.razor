@@ -1,0 +1,37 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Projects
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStatusUpdateService StatusUpdates
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_view is { IsDelivery: true } view)
+{
+    <SettingPicker TValue="StatusCadence" Id="status-cadence" Heading="@Localizer["StatusCadence"]" Items="CADENCES" ItemText="Localizer.Name" Value="view.Cadence"
+                   ValueChanged="SetAsync" CanEdit="view.CanEdit" TeamName="@TeamName">
+        <p id="status-cadence-hint" class="text-muted text-sm">@Localizer["StatusCadenceHint"]</p>
+        <RefusalAlert Refusal="Refusal"/>
+    </SettingPicker>
+}
+
+@code {
+    private static readonly IReadOnlyList<StatusCadence> CADENCES = [StatusCadence.Weekly, StatusCadence.EveryTwoWeeks, StatusCadence.Monthly, StatusCadence.Off];
+
+    private StatusCadenceView? _view;
+
+    /// <summary>The id of the project whose cadence is shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The name of the team that owns the project.</summary>
+    [Parameter, EditorRequired]
+    public string TeamName { get; set; } = string.Empty;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _view = await StatusUpdates.GetCadenceAsync(ProjectId, cancellationToken);
+
+    private Task SetAsync(StatusCadence cadence) =>
+        ActAsync(() => StatusUpdates.SetCadenceAsync(new StatusCadenceForm { ProjectId = ProjectId, Cadence = cadence }, CancellationToken.None));
+}

@@ -62,6 +62,21 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// </summary>
     public bool IsArchived { get; private set; }
 
+    /// <summary>How often the project owes a Status update while it is a Delivery project.</summary>
+    public StatusCadence StatusCadence { get; set; } = StatusCadence.EveryTwoWeeks;
+
+    /// <summary>When the Status cadence was last set, at creation or by a change.</summary>
+    public DateTimeOffset StatusCadenceSetAt { get; set; }
+
+    /// <summary>The due day of the update the project was Status late for when its cadence last changed, owed until a later update; null for none.</summary>
+    public DateOnly? StatusLateCarriedFor { get; set; }
+
+    /// <summary>The due day of the last Status update reminder sent; null for none.</summary>
+    public DateOnly? StatusRemindedFor { get; set; }
+
+    /// <summary>The due day of the last Status late notice sent; null for none.</summary>
+    public DateOnly? StatusLateToldFor { get; set; }
+
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 

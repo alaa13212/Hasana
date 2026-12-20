@@ -228,6 +228,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult stale = await agent.CallToolAsync("update_project", Args(new { update = new { projectId = _project, description = "Again", previousDescription = first.Description } }), cancellationToken: Ct);
 
         Assert.Equal(("Spring release", "Art", ProjectVisibility.Public, string.Empty, true), (first.Name, first.TeamName, first.Visibility, first.Description, first.CanEdit));
+        Assert.Equal((StatusCadence.EveryTwoWeeks, false), (first.StatusCadence, first.IsStatusLate));
         Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
         Assert.True(stale.IsError);
         Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));

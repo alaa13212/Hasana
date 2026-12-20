@@ -615,6 +615,9 @@
   <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
     <value>Choose public to the workspace or private.</value>
   </data>
+  <data name="RefusalUnknownStatusCadence" xml:space="preserve">
+    <value>Choose weekly, every 2 weeks, monthly or off.</value>
+  </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>All tasks</value>
   </data>
@@ -5108,6 +5111,36 @@
   </data>
   <data name="PostStatusUpdate" xml:space="preserve">
     <value>Post update</value>
+  </data>
+  <data name="StatusCadence" xml:space="preserve">
+    <value>Status cadence</value>
+  </data>
+  <data name="StatusCadenceOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="StatusCadenceWeekly" xml:space="preserve">
+    <value>Weekly</value>
+  </data>
+  <data name="StatusCadenceEveryTwoWeeks" xml:space="preserve">
+    <value>Every 2 weeks</value>
+  </data>
+  <data name="StatusCadenceMonthly" xml:space="preserve">
+    <value>Monthly</value>
+  </data>
+  <data name="StatusCadenceHint" xml:space="preserve">
+    <value>An update is due on the last working day of each calendar period, starting with the next one.</value>
+  </data>
+  <data name="StatusLate" xml:space="preserve">
+    <value>Status late</value>
+  </data>
+  <data name="TodayStatusUpdateDue" xml:space="preserve">
+    <value>Status update, due today</value>
+  </data>
+  <data name="TodayStatusUpdateLate" xml:space="preserve">
+    <value>Status update, late</value>
+  </data>
+  <data name="ProjectActivityStatusCadenceChanged" xml:space="preserve">
+    <value>changed the status cadence from {0} to {1}</value>
   </data>
   <data name="NoStatusUpdates" xml:space="preserve">
     <value>No status updates yet.</value>
