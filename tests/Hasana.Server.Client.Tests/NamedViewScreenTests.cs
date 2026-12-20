@@ -183,6 +183,26 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_view_read_for_a_link_left_before_it_answers_is_dropped()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        TaskCompletionSource<FoundView> left = Server.HoldNext<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default));
+        Task leaving = page.InvokeAsync(() => Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?named={BOARD}"));
+
+        Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?named={PLAIN}");
+        page.WaitForAssertion(() => Assert.Equal("Plain", page.Find("#view-menu-toggle").TextContent.Trim()));
+        left.SetResult(new FoundView(new SavedViewSummary(BOARD, "Late board", true, new SavedViewSettings { Layout = ViewLayout.Board, Where = LATE, Sort = TaskSort.DueDate })));
+        await leaving;
+        await page.InvokeAsync(Task.Yield);
+
+        Assert.Equal("Plain", page.Find("#view-menu-toggle").TextContent.Trim());
+        Assert.Contains($"named={PLAIN}", Navigation.Uri);
+        Assert.DoesNotContain("view=board", Navigation.Uri);
+        Assert.Null(Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last().Where);
+    }
+
+    [Fact]
     public void A_taken_name_is_refused_in_the_dialog()
     {
         UseLanguage("en");

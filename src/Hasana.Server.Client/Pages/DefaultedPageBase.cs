@@ -9,6 +9,7 @@ namespace Hasana.Server.Client.Pages;
 /// <summary>A page with a saved default and named views: shows them when the address names nothing, and goes back to them on Reset.</summary>
 public abstract class DefaultedPageBase : FilteredPageBase
 {
+    private object? _pageKey;
     private object? _defaultKey;
     private long? _appliedViewId;
 
@@ -76,18 +77,26 @@ public abstract class DefaultedPageBase : FilteredPageBase
 
     /// <summary>
     ///     Reads the default the first time the page shows <paramref name="key" /> and the named view whenever the address names another,
-    ///     and shows the page by it unless the address names something else. A named view that is gone opens the default.
+    ///     and shows the page by it unless the address names something else. A named view that is gone opens the default. A read that
+    ///     answers after the address has moved on is dropped.
     /// </summary>
     protected async Task ApplyDefaultOnceAsync(object key)
     {
+        _pageKey = key;
+        long? namedView = NamedView;
         bool isNewPage = !Equals(_defaultKey, key);
         if (isNewPage)
         {
-            _defaultKey = key;
+            _defaultKey = null;
             _appliedViewId = null;
             ActiveView = null;
             IsViewGone = false;
-            await ReadDefaultAsync();
+            PageDefault? read = await Views.TryGetDefaultAsync(Target);
+            if (HasMovedOn(key, namedView))
+                return;
+
+            _defaultKey = key;
+            Default = read;
         }
 
         if (!IsViewLinked)
@@ -98,7 +107,7 @@ public abstract class DefaultedPageBase : FilteredPageBase
             return;
         }
 
-        if (NamedView is not { } viewId)
+        if (namedView is not { } viewId)
         {
             _appliedViewId = null;
             ActiveView = null;
@@ -112,7 +121,11 @@ public abstract class DefaultedPageBase : FilteredPageBase
             return;
 
         _appliedViewId = viewId;
-        ActiveView = await Views.TryGetViewAsync(Target, viewId);
+        SavedViewSummary? named = await Views.TryGetViewAsync(Target, viewId);
+        if (HasMovedOn(key, viewId))
+            return;
+
+        ActiveView = named;
         IsViewGone = ActiveView is null;
         if (ActiveView is { } view)
         {
@@ -211,6 +224,9 @@ public abstract class DefaultedPageBase : FilteredPageBase
         Sort = sort;
         IsSortDescending = isDescending;
     }
+
+    /// <summary>Whether the address has named another page or named view since the page began showing <paramref name="key" /> and <paramref name="namedView" />.</summary>
+    private bool HasMovedOn(object key, long? namedView) => !Equals(_pageKey, key) || NamedView != namedView;
 
     private void ShowDefault()
     {

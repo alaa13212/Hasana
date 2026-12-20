@@ -154,7 +154,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         page.Find("#task-sort-Position").Change(true);
 
         Assert.Contains("sort=Position", Navigation.Uri);
-        Assert.Equal(TaskSort.Position, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default)).Last().Sort);
+        Assert.Equal(TaskSort.Position, ProjectLoads()[^1].Sort);
     }
 
     [Theory]
@@ -358,6 +358,46 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Assert.Equal("Filters: 1", builder.Find("#filter-builder-toggle").TextContent.Trim());
         Assert.Contains("filter-on", builder.Find("#filter-builder-toggle").ClassName, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_default_read_for_a_project_left_before_it_answers_is_dropped()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        TaskCompletionSource<PageDefault> left = Server.HoldNext<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
+        Task leaving = page.InvokeAsync(() => page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT + 1)));
+        page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT));
+        Assert.DoesNotContain("view=board", Navigation.Uri);
+
+        int loadsBeforeLateRead = ProjectLoads().Count;
+        left.SetResult(new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { Layout = ViewLayout.Board, Sort = TaskSort.DueDate }), true));
+        await leaving;
+        page.WaitForAssertion(() => Assert.True(ProjectLoads().Count > loadsBeforeLateRead));
+
+        Assert.DoesNotContain("view=board", Navigation.Uri);
+        Assert.Equal(TaskSort.Position, ProjectLoads()[^1].Sort);
+    }
+
+    [Fact]
+    public async Task Returning_to_a_project_before_the_left_ones_default_answers_opens_on_its_own_default()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        Serve(new SavedViewSettings { Layout = ViewLayout.Board, Sort = TaskSort.DueDate });
+        TaskCompletionSource<PageDefault> left = Server.HoldNext<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
+        Task leaving = page.InvokeAsync(() => page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT + 1)));
+
+        page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT));
+        int loadsBeforeLateRead = ProjectLoads().Count;
+        left.SetResult(new PageDefault(null, true));
+        await leaving;
+        page.WaitForAssertion(() => Assert.True(ProjectLoads().Count > loadsBeforeLateRead));
+
+        Assert.Contains("view=board", Navigation.Uri);
+        Assert.Equal(TaskSort.DueDate, ProjectLoads()[^1].Sort);
+    }
+
+    private IReadOnlyList<ProjectQuery> ProjectLoads() => Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default));
 
     private void Serve(SavedViewSettings settings, bool canSave = true) => Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),
         new PageDefault(new SavedViewSummary(1, "Default", true, settings), canSave));
