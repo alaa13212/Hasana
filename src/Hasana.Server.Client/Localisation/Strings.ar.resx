@@ -5346,6 +5346,9 @@
   <data name="WorkloadOf" xml:space="preserve">
     <value>عبء عمل {0}</value>
   </data>
+  <data name="WorkloadPortfolioEmpty" xml:space="preserve">
+    <value>لا توجد مهام مسندة لها تاريخ استحقاق في مشاريع هذه المحفظة التي يمكنك رؤيتها.</value>
+  </data>
   <data name="PreviousWeek" xml:space="preserve">
     <value>الأسبوع السابق</value>
   </data>

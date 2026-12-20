@@ -2,10 +2,8 @@ using Hasana.Application.Refusals;
 using Hasana.Application.People;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
-using Hasana.Application.Visibility;
 using Hasana.Application.Workload;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -21,15 +19,14 @@ internal sealed class WorkloadMoveService(
     ITaskHands hands,
     ITaskService taskService,
     ITaskDateService dates,
-    IVisibility visibility,
     IWorkloadAccess access) : IWorkloadMoveService
 {
     public async Task<WorkloadMoveChoices> GetChoicesAsync(WorkloadTaskQuery query, CancellationToken cancellationToken)
     {
-        TeamSubtree shown = await access.RequireTeamsAsync(query.TeamId, cancellationToken);
-        TaskItem task = await RequireInViewAsync(shown, query.TaskId, cancellationToken);
+        WorkloadOpening opening = await access.RequireOpenAsync(query.Scope, cancellationToken);
+        TaskItem task = await RequireInViewAsync(opening, query.TaskId, cancellationToken);
         Refusal? datesRefusal = await RefusalOfAsync(() => tasks.RequireMayChangeDatesAsync(task, cancellationToken));
-        long[] teamIds = shown.Ids;
+        long[] teamIds = await access.ReadGroupTeamIdsAsync(opening, cancellationToken);
         List<WorkloadReassignChoice> seats = [];
         foreach (TeamChoice team in (await taskService.GetDestinationsAsync(task.Id, cancellationToken)).Where(team => teamIds.Contains(team.Id)))
         {
@@ -46,11 +43,11 @@ internal sealed class WorkloadMoveService(
         if (Math.Abs(form.Days) > WorkloadMoveForm.MAX_DAYS)
             throw new RefusedException(Refusal.WorkloadMoveTooFar);
 
-        TeamSubtree shown = await access.RequireTeamsAsync(form.TeamId, cancellationToken);
+        WorkloadOpening opening = await access.RequireOpenAsync(form.Scope, cancellationToken);
         WorkloadMoveResult result = new(new DateChangeResult(), false);
         await changes.ChangeTogetherAsync(async () =>
         {
-            TaskItem task = await RequireInViewAsync(shown, form.TaskId, cancellationToken);
+            TaskItem task = await RequireInViewAsync(opening, form.TaskId, cancellationToken);
             DateChangeResult moved = form.Days == 0 || task.DueDate is null ? new DateChangeResult() : await dates.ChangeDatesAsync(MovedDates(task, form.Days), cancellationToken);
             bool isSuggested = false;
             if (form.Seat is { } seat && (seat.PersonId != task.AssigneeId || seat.TeamId != task.AssigneeTeamId))
@@ -74,17 +71,16 @@ internal sealed class WorkloadMoveService(
     };
 
     /// <summary>
-    ///     The task, when a project of the Workload's view lists it or it waits in the Intake of a team the Workload shows; refuses with
+    ///     The task, when a project of the Workload's view lists it or it waits in the Intake of a team a team's Workload shows; refuses with
     ///     <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.OtherWorkNotMoved" />.
     /// </summary>
-    private async Task<TaskItem> RequireInViewAsync(TeamSubtree shown, long taskId, CancellationToken cancellationToken)
+    private async Task<TaskItem> RequireInViewAsync(WorkloadOpening opening, long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
-        if (task.IsInIntake && shown.Ids.Contains(task.AssigneeTeamId!.Value))
+        if (task.IsInIntake && opening.Teams is { } shown && shown.Ids.Contains(task.AssigneeTeamId!.Value))
             return task;
 
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> viewed = access.ViewProjectIds(scope, shown.Ids);
+        IQueryable<long> viewed = opening.ViewedProjectIds;
         if (!await db.TaskListings().AnyAsync(listing => listing.TaskId == taskId && viewed.Contains(listing.ProjectId), cancellationToken))
             throw new RefusedException(Refusal.OtherWorkNotMoved);
 

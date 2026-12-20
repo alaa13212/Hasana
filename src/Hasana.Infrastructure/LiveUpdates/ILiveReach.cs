@@ -21,7 +21,8 @@ internal interface ILiveReach
 
     /// <summary>
     ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the project list, private project and portfolio items, the portfolios and
-    ///     Overviews that list or show those, and the Workloads of the team and of those above it.
+    ///     Overviews that list or show those, the Workloads of the team and of those above it, and those of the portfolios showing those portfolios or work
+    ///     assigned in the team.
     /// </summary>
     Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
 
@@ -32,8 +33,8 @@ internal interface ILiveReach
     void Record(HasanaDbContext db, IEnumerable<LiveItem> items);
 
     /// <summary>
-    ///     The tasks, every project that lists or owns them, the Intake of every team they are assigned to and the Workloads of that team and those above it, as
-    ///     live-update items, deleted ones included.
+    ///     The tasks, every project that lists or owns them, the Intake of every team they are assigned to, the Workloads of that team and those above it
+    ///     and those of the portfolios showing them or their assignees, as live-update items, deleted ones included.
     /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 

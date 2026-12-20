@@ -9,7 +9,7 @@ public abstract class WorkloadTestsBase(PostgresContainer postgres) : IAsyncLife
 
     private protected WorkloadCast Cast { get; private set; } = null!;
 
-    public async ValueTask InitializeAsync() => Cast = await WorkloadCast.StartAsync(postgres);
+    public virtual async ValueTask InitializeAsync() => Cast = await WorkloadCast.StartAsync(postgres);
 
     public async ValueTask DisposeAsync() => await Cast.DisposeAsync();
 

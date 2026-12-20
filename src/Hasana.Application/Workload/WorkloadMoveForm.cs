@@ -2,13 +2,14 @@ using Hasana.Domain.Calendar;
 
 namespace Hasana.Application.Workload;
 
-/// <summary>A move of a task on the Workload of a team: its dates by some days, its assignee to a member of a team, or both.</summary>
+/// <summary>A move of a task on a team's or a portfolio's Workload: its dates by some days, its assignee to a member of a team, or both.</summary>
 public sealed class WorkloadMoveForm
 {
     /// <summary>The most days a move takes a task's dates.</summary>
-    public const int MAX_DAYS = TeamWorkloadQuery.MAX_WEEKS * WorkingCalendar.DAYS_IN_WEEK;
+    public const int MAX_DAYS = WorkloadQuery.MAX_WEEKS * WorkingCalendar.DAYS_IN_WEEK;
 
-    public long TeamId { get; set; }
+    /// <summary>The team or portfolio whose Workload the task is moved on.</summary>
+    public WorkloadScope Scope { get; set; }
 
     public long TaskId { get; set; }
 

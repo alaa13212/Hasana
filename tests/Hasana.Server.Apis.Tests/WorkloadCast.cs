@@ -43,7 +43,7 @@ internal sealed class WorkloadCast : IAsyncDisposable
         TestWorkspace.Member sara = await workspace.AddPersonToAsync("Sara Al-Noor", (characters, TeamRole.Member));
         TestWorkspace.Member dina = await workspace.AddPersonToAsync("Dina Al-Otaibi", (design, TeamRole.Lead));
         long spring = await lead.CreateProjectAsync("Spring release", art);
-        DateOnly week = (await workspace.Server.Api<IWorkloadService>(lead.Browser).GetTeamAsync(new TeamWorkloadQuery { TeamId = art }, Ct)).CurrentWeek;
+        DateOnly week = (await workspace.Server.Api<IWorkloadService>(lead.Browser).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(art) }, Ct)).CurrentWeek;
         return new WorkloadCast
         {
             Workspace = workspace,

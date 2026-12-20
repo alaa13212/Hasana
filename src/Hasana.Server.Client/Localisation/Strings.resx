@@ -5346,6 +5346,9 @@
   <data name="WorkloadOf" xml:space="preserve">
     <value>Workload of {0}</value>
   </data>
+  <data name="WorkloadPortfolioEmpty" xml:space="preserve">
+    <value>No assigned tasks with a Due date in the projects of this portfolio you can see.</value>
+  </data>
   <data name="PreviousWeek" xml:space="preserve">
     <value>Previous week</value>
   </data>

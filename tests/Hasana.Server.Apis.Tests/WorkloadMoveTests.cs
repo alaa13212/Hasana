@@ -15,7 +15,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long task = await TaskOfAsync(Cast.Mona, new Work("Sketches", Cast.Week.AddDays(3), Cast.Week.AddDays(1)));
 
-        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 2 }, Ct);
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 2 }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
         await Cast.Lead.Dates.UndoDateChangeAsync(moved.Dates.UndoToken!.Value, Ct);
         TaskDetail undone = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
@@ -30,7 +30,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long task = await TaskOfAsync(Cast.Mona, new Work("Rig", Cast.Week.AddDays(2)));
 
-        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) }, Ct);
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
         await Cast.Lead.Dates.UndoDateChangeAsync(moved.Dates.UndoToken!.Value, Ct);
         TaskDetail undone = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
@@ -44,7 +44,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long task = await TaskOfAsync(Cast.Mona, new Work("Rig", Cast.Week.AddDays(2)));
 
-        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct);
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.Equal((Cast.Lead.Id, Cast.Week.AddDays(2)), (after.Assignee!.Id, after.DueDate));
@@ -57,7 +57,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         long task = await TaskOfAsync(Cast.Lead, new Work("Lead's own", Cast.Week.AddDays(2)));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed,
-            () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 1, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct));
+            () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 1, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct));
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.Equal((Cast.Lead.Id, Cast.Week.AddDays(2)), (after.Assignee!.Id, after.DueDate));
@@ -70,7 +70,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         long task = await TaskOfAsync(Cast.Mona, new Work("Mona's own", Cast.Week.AddDays(2)));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed,
-            () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 1, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct));
+            () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 1, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct));
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.Equal((Cast.Mona.Id, Cast.Week.AddDays(2)), (after.Assignee!.Id, after.DueDate));
@@ -81,7 +81,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long task = await TaskOfAsync(Cast.Mona, new Work("Mona's own", Cast.Week.AddDays(2)));
 
-        WorkloadMoveResult moved = await Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) }, Ct);
+        WorkloadMoveResult moved = await Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.True(moved.IsSuggested);
@@ -97,9 +97,9 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         long other = await TaskOfAsync(Cast.Mona, new Work("Theirs", Cast.Week.AddDays(2), Project: campaign, By: Cast.Dina));
         long hidden = await TaskOfAsync(Cast.Mona, new Work("Hidden", Cast.Week.AddDays(2), Project: secret, By: Cast.Dina));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.OtherWorkNotMoved, () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = other, Days = 1 }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.OtherWorkNotMoved, () => Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = other }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = hidden, Days = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.OtherWorkNotMoved, () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = other, Days = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.OtherWorkNotMoved, () => Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = other }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = hidden, Days = 1 }, Ct));
         Assert.Equal(Cast.Week.AddDays(2), (await Cast.Dina.Tasks.GetTaskAsync(other, Ct)).DueDate);
     }
 
@@ -108,9 +108,9 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long task = await TaskOfAsync(Cast.Mona, new Work("Sketches", Cast.Week.AddDays(2)));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.WorkloadNotAllowed, () => Moves(Cast.Dina).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 1 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.WorkloadNotAllowed, () => Moves(Cast.Dina).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 1 }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.WorkloadMoveTooFar,
-            () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = -WorkloadMoveForm.MAX_DAYS - 1 }, Ct));
+            () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = -WorkloadMoveForm.MAX_DAYS - 1 }, Ct));
     }
 
     [Fact]
@@ -118,10 +118,10 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long leads = await TaskOfAsync(Cast.Lead, new Work("Lead's own", Cast.Week.AddDays(2)));
 
-        WorkloadMoveChoices byLead = await Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = leads }, Ct);
-        WorkloadMoveChoices byMona = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = leads }, Ct);
+        WorkloadMoveChoices byLead = await Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = leads }, Ct);
+        WorkloadMoveChoices byMona = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = leads }, Ct);
         await Cast.Lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsLeadOnly = true, TriageTargetWorkingDays = 4 }, Ct);
-        WorkloadMoveChoices leadOnly = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = leads }, Ct);
+        WorkloadMoveChoices leadOnly = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = leads }, Ct);
 
         Assert.Null(byLead.DatesRefusal);
         Assert.All(byLead.Seats, choice => Assert.Equal((false, null, true), (choice.IsSuggested, choice.Refusal, choice.IsPickable)));
@@ -139,11 +139,11 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         long task = await Cast.Lead.QuickAddAsync(Cast.SpringId, "Waiting");
         await Cast.Lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = Cast.ArtId }, Ct);
 
-        WorkloadMoveChoices choices = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = task }, Ct);
+        WorkloadMoveChoices choices = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task }, Ct);
 
         WorkloadReassignChoice toLead = choices.Seats.Single(choice => choice.Seat == new WorkloadSeat(Cast.ArtId, Cast.Lead.Id));
         Assert.Equal((Refusal.TriageNotAllowed, false), (toLead.Refusal, toLead.IsPickable));
-        await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct));
     }
 
     [Fact]
@@ -152,8 +152,8 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
         long task = await IntakeTaskOfAsync(Cast.ArtId, new Work("Banner", Cast.Week.AddDays(2), Project: campaign, By: Cast.Dina));
 
-        WorkloadMoveChoices choices = await Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { TeamId = Cast.ArtId, TaskId = task }, Ct);
-        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct);
+        WorkloadMoveChoices choices = await Moves(Cast.Lead).GetChoicesAsync(new WorkloadTaskQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task }, Ct);
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.All(choices.Seats, choice => Assert.True(choice.IsPickable));
@@ -165,7 +165,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long task = await IntakeTaskOfAsync(Cast.ArtId, new Work("Poster", Cast.Week.AddDays(2)));
 
-        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct);
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.Equal((Cast.Mona.Id, Cast.Week.AddDays(9), false), (after.Assignee!.Id, after.DueDate, moved.IsSuggested));
@@ -177,7 +177,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long task = await IntakeTaskOfAsync(Cast.ArtId, new Work("Poster", Cast.Week.AddDays(2)));
 
-        await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 2 }, Ct);
+        await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 2 }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.Equal((null, "Art", Cast.Week.AddDays(4)), (after.Assignee?.Id, after.AssigneeTeam!.Name, after.DueDate));
@@ -189,7 +189,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         long task = await IntakeTaskOfAsync(Cast.ArtId, new Work("Poster", Cast.Week.AddDays(2)));
 
         Refusal? refused = await TestWorkspace.OutcomeAsync(
-            () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Days = 1, Seat = new WorkloadSeat(Cast.ArtId, Cast.Sara.Id) }, Ct));
+            () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 1, Seat = new WorkloadSeat(Cast.ArtId, Cast.Sara.Id) }, Ct));
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.Equal(Refusal.AssigneeNotInTeam, refused);
@@ -201,7 +201,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     {
         long task = await IntakeTaskOfAsync(Cast.CharactersId, new Work("Hero", Cast.Week.AddDays(2)));
 
-        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct);
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.Equal((Cast.Mona.Id, "Art", false), (after.Assignee!.Id, after.AssigneeTeam!.Name, moved.IsSuggested));
@@ -214,7 +214,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         await Cast.Lead.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.CharactersId, PersonId = Cast.Mona.Id, Role = TeamRole.Dispatcher }, Ct);
         long task = await IntakeTaskOfAsync(Cast.CharactersId, new Work("Hero", Cast.Week.AddDays(2)));
 
-        WorkloadMoveResult moved = await Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct);
+        WorkloadMoveResult moved = await Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Lead.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.True(moved.IsSuggested);
@@ -228,7 +228,7 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         long task = await IntakeTaskOfAsync(Cast.ArtId, new Work("Poster", Cast.Week.AddDays(2)));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed,
-            () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { TeamId = Cast.ArtId, TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct));
+            () => Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct));
         await Cast.Workspace.Server.Api<IIntakeService>(Cast.Mona.Browser).ClaimAsync(task, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 

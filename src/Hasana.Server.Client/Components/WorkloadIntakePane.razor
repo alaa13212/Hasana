@@ -43,7 +43,7 @@
 
     /// <summary>The Workload the Intake row is on.</summary>
     [Parameter, EditorRequired]
-    public TeamWorkload Workload { get; set; } = null!;
+    public WorkloadDetail Workload { get; set; } = null!;
 
     /// <summary>The Intake task shown.</summary>
     [Parameter, EditorRequired]
@@ -78,7 +78,7 @@
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _choices = await Moves.GetChoicesAsync(new WorkloadTaskQuery { TeamId = Workload.TeamId, TaskId = Pick.TaskId }, cancellationToken);
+        _choices = await Moves.GetChoicesAsync(new WorkloadTaskQuery { Scope = Workload.Scope, TaskId = Pick.TaskId }, cancellationToken);
 
     /// <summary>The first day of the week shown that holds the task's Due date, whose load each member shows.</summary>
     private DateOnly WeekOf(WorkloadTask task) => Workload.WeekStarts.LastOrDefault(start => start <= task.DueDate, Workload.WeekStarts[0]);

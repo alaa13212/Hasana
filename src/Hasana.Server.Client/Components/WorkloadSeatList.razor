@@ -3,13 +3,13 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@($"reassign-list-{TaskId}")" class="workload-seats" role="group" aria-label="@Label">
-    @foreach (WorkloadGroup group in Workload.Groups.Where(group => group.Members.Count > 0))
+    @foreach (WorkloadGroup group in Workload.Groups.Where(group => group.Members.Any(member => ChoiceAt(group, member) is not null)))
     {
         <p class="workload-seats-team"><UserText Text="@group.TeamName"/></p>
         @foreach (WorkloadMember member in group.Members)
         {
             WorkloadSeat seat = new(group.TeamId, member.Person.Id);
-            if (seat == Excluded || Choices.Seats.FirstOrDefault(offered => offered.Seat == seat) is not { } choice)
+            if (ChoiceAt(group, member) is not { } choice)
                 continue;
 
             WorkloadWeek? week = member.Weeks.FirstOrDefault(item => item.Start == Week);
@@ -39,7 +39,7 @@
 @code {
     /// <summary>The Workload whose members are listed.</summary>
     [Parameter, EditorRequired]
-    public TeamWorkload Workload { get; set; } = null!;
+    public WorkloadDetail Workload { get; set; } = null!;
 
     /// <summary>The task the list gives to someone.</summary>
     [Parameter, EditorRequired]
@@ -64,6 +64,13 @@
     /// <summary>Runs when a member is picked.</summary>
     [Parameter, EditorRequired]
     public EventCallback<WorkloadSeat> OnPicked { get; set; }
+
+    /// <summary>Where giving the task to the member's row in the group takes it; null for the excluded row or one not offered.</summary>
+    private WorkloadReassignChoice? ChoiceAt(WorkloadGroup group, WorkloadMember member)
+    {
+        WorkloadSeat seat = new(group.TeamId, member.Person.Id);
+        return seat == Excluded ? null : Choices.Seats.FirstOrDefault(offered => offered.Seat == seat);
+    }
 
     private static string LoadText(WorkloadWeek week, decimal? capacity) =>
         capacity is { } line ? $"{week.Total.ToCapacityText()} / {line.ToCapacityText()}" : week.Total.ToCapacityText();

@@ -47,4 +47,7 @@ public enum LiveItemKind
 
     /// <summary>A portfolio, whose page lists its projects, named by the portfolio's id.</summary>
     Portfolio,
+
+    /// <summary>A portfolio's Workload, named by the portfolio's id.</summary>
+    PortfolioWorkload,
 }
