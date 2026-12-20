@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Finding tasks, projects, teams and people, and what search leaves out.</summary>
+/// <summary>Finding tasks, projects, teams and people, and what search leaves out; Recorded decisions are found in <see cref="RecordedDecisionSearchTests" />.</summary>
 public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

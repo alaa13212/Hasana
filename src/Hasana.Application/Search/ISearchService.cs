@@ -7,7 +7,7 @@ namespace Hasana.Application.Search;
 public interface ISearchService
 {
     /// <summary>
-    ///     Finds tasks and subtasks, projects, teams and people having every word of the form; with a filter or a scope, only the tasks passing it, words or none.
+    ///     Finds tasks and subtasks, projects, teams, people and Recorded decisions having every word of the form; with a filter or a scope, only the tasks passing it, words or none.
     ///     Leaves out, and does not count, what the caller may not read, deleted items, deactivated people and unposted drafts.
     ///     Refuses with <see cref="Refusal.SearchTooLong" /> and <see cref="Refusal.InvalidFilter" />.
     /// </summary>

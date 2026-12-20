@@ -528,7 +528,7 @@ The date a reviewer should give a verdict by, one per Deliverable: two Working d
 ## Search
 
 **Search**:
-Finding tasks, projects, teams and people by the words typed in the top bar. Every word must match, each anywhere in a task's texts (a word of one or two letters only at the start of a word), and tasks with the words in their name come first. With a Filter or a Search scope it lists tasks only, and needs no words. Matches the searcher cannot open are left out, counts included. Every search has a Search link that reopens it exactly.
+Finding tasks, projects, teams, people and Recorded decisions by the words typed in the top bar. Every word must match, each anywhere in a task's texts or a Recorded decision's what and why (a word of one or two letters only at the start of a word); tasks with the words in their name and Recorded decisions with them in what come first, and a withdrawn Recorded decision, marked Withdrawn, comes after the standing ones that match as well. With a Filter or a Search scope it lists tasks only, and needs no words. Matches the searcher cannot open are left out, counts included. Every search has a Search link that reopens it exactly.
 _Avoid_: Lookup, find box
 
 **Search operator**:
@@ -547,7 +547,7 @@ What search reads of a task: its name, description, comments, verdict comments, 
 _Avoid_: Index text
 
 **Search result**:
-A task, subtask, project, team or person that search found, shown grouped by kind with its total. Comments, attachments and tags are never results of their own.
+A task, subtask, project, team, person or Recorded decision that search found, shown grouped by kind with its total. Comments, attachments and tags are never results of their own.
 _Avoid_: Hit, match
 
 **Saved view**:

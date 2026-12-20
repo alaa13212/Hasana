@@ -2878,7 +2878,7 @@
     <value>ابحث</value>
   </data>
   <data name="SearchHint" xml:space="preserve">
-    <value>ابحث عن المهام والمشاريع والفرق والأشخاص.</value>
+    <value>ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة.</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>لا شيء يطابق «{0}».</value>
@@ -2894,6 +2894,12 @@
   </data>
   <data name="SearchKindPerson" xml:space="preserve">
     <value>الأشخاص</value>
+  </data>
+  <data name="SearchKindRecordedDecision" xml:space="preserve">
+    <value>القرارات المسجَّلة</value>
+  </data>
+  <data name="RecordedDecisionStateWithdrawn" xml:space="preserve">
+    <value>مسحوب</value>
   </data>
   <data name="SeeAll" xml:space="preserve">
     <value>عرض الكل</value>

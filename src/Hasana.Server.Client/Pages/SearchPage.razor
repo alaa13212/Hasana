@@ -1,5 +1,6 @@
 @attribute [Route(SearchPage.ROUTE)]
 @inherits FilteredPageBase
+@using Hasana.Application.Decisions
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Projects
@@ -115,8 +116,28 @@
                         </div>
                     </ItemTemplate>
                 </SearchSection>
+
+                <SearchSection TItem="RecordedDecisionResult" Kind="SearchKind.RecordedDecision" Group="_results.RecordedDecisions" SeeAllHref="@SeeAllOf(SearchKind.RecordedDecision)"
+                               ItemId="@(result => $"search-recorded-decision-{result.Decision.Id}")">
+                    <ItemTemplate Context="result">
+                        <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                            <RecordedDecisionLink Id="@($"search-recorded-decision-open-{result.Decision.Id}")" Decision="result.Decision" DetailsId="@DECISION_DETAILS_ID"
+                                                  Class="@(result.State == RecordedDecisionState.Standing ? "font-medium" : "text-muted line-through")" OnOpen="decisionId => _openDecisionId = decisionId"/>
+                            <span class="text-muted flex flex-wrap gap-x-2 text-sm">
+                                <UserText Text="@result.ProjectName"/>
+                                <span>@result.Decision.DecidedOn.ToShortDate()</span>
+                            </span>
+                        </div>
+                        @if (result.State != RecordedDecisionState.Standing)
+                        {
+                            <span id="@($"search-recorded-decision-state-{result.Decision.Id}")" class="badge badge-ghost badge-sm shrink-0">@Localizer.Name(result.State)</span>
+                        }
+                    </ItemTemplate>
+                </SearchSection>
             }
         }
+
+        <RecordedDecisionDetails Id="@DECISION_DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="ShowTask" OnChanged="ReloadAsync"/>
     </ChildContent>
     <Pane>
         @if (_openTaskId is { } taskId)
@@ -132,11 +153,14 @@
 
     private const string TASK_QUERY = "task";
 
+    private const string DECISION_DETAILS_ID = "search-recorded-decision-details";
+
     private SearchResults? _results;
     private bool _isLoading;
     private long _searchCount;
     private string? _loadedAddress;
     private long? _openTaskId;
+    private long? _openDecisionId;
     private SavedSearchSummary? _saved;
     private long? _loadedSavedId;
 
@@ -260,6 +284,8 @@
     private static string TaskRowClass(TaskResult task) => task.Status.IsClosed() ? "row-linked task-done" : "row-linked";
 
     private void Close() => Navigation.NavigateTo(AddressOf(Query));
+
+    private void ShowTask(long taskId) => Navigation.NavigateTo(TaskAddress(taskId));
 
     protected override void WriteFilter(string? filter) =>
         Navigation.NavigateTo(AddressOf(Query with { Where = FilterAddress.Read(filter), Kind = null }), replace: true);

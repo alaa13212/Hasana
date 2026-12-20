@@ -2878,7 +2878,7 @@
     <value>Search</value>
   </data>
   <data name="SearchHint" xml:space="preserve">
-    <value>Search tasks, projects, teams and people.</value>
+    <value>Search tasks, projects, teams, people and Recorded decisions.</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>Nothing matches “{0}”.</value>
@@ -2894,6 +2894,12 @@
   </data>
   <data name="SearchKindPerson" xml:space="preserve">
     <value>People</value>
+  </data>
+  <data name="SearchKindRecordedDecision" xml:space="preserve">
+    <value>Recorded decisions</value>
+  </data>
+  <data name="RecordedDecisionStateWithdrawn" xml:space="preserve">
+    <value>Withdrawn</value>
   </data>
   <data name="SeeAll" xml:space="preserve">
     <value>See all</value>

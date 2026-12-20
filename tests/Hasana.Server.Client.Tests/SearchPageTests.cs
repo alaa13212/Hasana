@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -23,7 +24,12 @@ public sealed class SearchPageTests : LocalisedContextBase
         new SearchGroup<TaskResult>([new TaskResult(21, "Set up the rig", WorkStatus.ToDo, 1, "Spring release"), new TaskResult(22, "Review shots", WorkStatus.Done, null, null)], 7),
         new SearchGroup<ProjectSummary>([new ProjectSummary(1, "Spring release", ProjectKind.Delivery, ProjectVisibility.Public, 3, "Art")], 1),
         new SearchGroup<TeamSummary>([new TeamSummary(3, "Art", null, TeamRights.NONE)], 1),
-        new SearchGroup<PersonSummary>([new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example")], 1));
+        new SearchGroup<PersonSummary>([new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example")], 1),
+        new SearchGroup<RecordedDecisionResult>(
+        [
+            new RecordedDecisionResult(new RecordedDecisionSummary(41, 1, "Ship the rig in May", new DateOnly(2026, 12, 7), []), "Spring release"),
+            new RecordedDecisionResult(new RecordedDecisionSummary(42, 1, "Rent a rig", new DateOnly(2026, 12, 1), [], WithdrawnAt: new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)), "Spring release"),
+        ], 2));
 
     public SearchPageTests()
     {
@@ -34,8 +40,8 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Search", "Search tasks, projects, teams and people.")]
-    [InlineData("ar", "البحث", "ابحث عن المهام والمشاريع والفرق والأشخاص.")]
+    [InlineData("en", "Search", "Search tasks, projects, teams, people and Recorded decisions.")]
+    [InlineData("ar", "البحث", "ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة.")]
     public void Without_words_the_page_says_what_can_be_searched_for_and_asks_the_server_nothing(string code, string title, string hint)
     {
         UseLanguage(code);
@@ -49,16 +55,17 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Tasks", "Projects", "Teams", "People", "See all")]
-    [InlineData("ar", "المهام", "المشاريع", "الفرق", "الأشخاص", "عرض الكل")]
-    public void Results_are_grouped_by_kind_with_their_whole_count_and_a_way_to_see_all_of_a_kind(string code, string tasks, string projects, string teams, string people, string seeAll)
+    [InlineData("en", "Tasks", "Projects", "Teams", "People", "Recorded decisions", "See all")]
+    [InlineData("ar", "المهام", "المشاريع", "الفرق", "الأشخاص", "القرارات المسجَّلة", "عرض الكل")]
+    public void Results_are_grouped_by_kind_with_their_whole_count_and_a_way_to_see_all_of_a_kind(string code, string tasks, string projects, string teams, string people, string decisions,
+        string seeAll)
     {
         UseLanguage(code);
 
         IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
 
-        Assert.Equal([tasks, projects, teams, people], page.FindAll("section h2").Select(heading => heading.TextContent));
-        Assert.Equal(["7", "1", "1", "1"], page.FindAll("section .badge-ghost").Select(badge => badge.TextContent));
+        Assert.Equal([tasks, projects, teams, people, decisions], page.FindAll("section h2").Select(heading => heading.TextContent));
+        Assert.Equal(["7", "1", "1", "1", "2"], page.FindAll("section > .section-head .badge-ghost").Select(badge => badge.TextContent));
         Assert.Equal(seeAll, page.Find("#search-task-all").TextContent);
         Assert.EndsWith("/search?q=rig&kind=task", page.Find("#search-task-all").GetAttribute("href"));
         Assert.Empty(page.FindAll("#search-project-all"));
@@ -72,6 +79,32 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Equal(TeamLink.PathOf(3), page.Find("#search-team-3 a").GetAttribute("href"));
         Assert.Empty(page.FindAll("#search-empty"));
         Assert.Equal("rig", Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default))).Text);
+    }
+
+    [Theory]
+    [InlineData("en", "Withdrawn")]
+    [InlineData("ar", "مسحوب")]
+    public void A_recorded_decision_shows_its_project_and_date_a_withdrawn_one_is_struck_and_marked_and_opening_one_reads_it(string code, string withdrawn)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
+
+        Assert.Equal(["Ship the rig in May", "Rent a rig"], page.FindAll("#search-recordeddecision-items button").Select(link => link.TextContent.Trim()));
+        Assert.Equal("Spring release", page.Find("#search-recorded-decision-41 .text-sm bdi[dir=auto]").TextContent);
+        Assert.Contains("font-medium", page.Find("#search-recorded-decision-open-41").ClassList);
+        Assert.Empty(page.FindAll("#search-recorded-decision-state-41"));
+        Assert.Contains("line-through", page.Find("#search-recorded-decision-open-42").ClassList);
+        Assert.Equal(withdrawn, page.Find("#search-recorded-decision-state-42").TextContent);
+
+        RecordedDecisionSummary rent = FOUND.RecordedDecisions.Items[1].Decision;
+        Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default),
+            new RecordedDecisionView(rent, "Spring release", false, string.Empty, "<p>Cheaper</p>", [], [], new RecordedDecisionHistory([], false), 0));
+
+        page.Find("#search-recorded-decision-open-42").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Rent a rig", page.Find("#search-recorded-decision-details-what").TextContent));
+        Assert.Equal(42, Assert.Single(Server.Sent<IRecordedDecisionService, long>(service => service.GetAsync(0, default))));
     }
 
     [Fact]

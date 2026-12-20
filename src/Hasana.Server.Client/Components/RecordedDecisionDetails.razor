@@ -20,7 +20,7 @@
         <RefusalAlert Refusal="Refusal"/>
         @if (_shown is not { } shown || shown.Summary.Id != DecisionId)
         {
-            @if (Refusal is null)
+            @if (Refusal is null && DecisionId is not null)
             {
                 <p>@Localizer["Loading"]</p>
             }
