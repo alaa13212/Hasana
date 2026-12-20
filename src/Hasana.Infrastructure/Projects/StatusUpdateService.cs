@@ -84,7 +84,7 @@ internal sealed class StatusUpdateService(
                 Progress = await CountProgressAsync(form.ProjectId, cancellationToken),
             };
             db.StatusUpdates.Add(posted);
-            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToText = posted.Title });
+            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToLabelOrName = posted.Title });
             await notices.ProduceStatusUpdateMentionsAsync(posted, string.Empty, cancellationToken);
         }, cancellationToken);
         return posted.Id;
@@ -117,7 +117,7 @@ internal sealed class StatusUpdateService(
     public Task DeleteAsync(long statusUpdateId, CancellationToken cancellationToken) =>
         ChangeAsync(statusUpdateId, update =>
         {
-            activity.Record(update.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdateDeleted) { FromText = update.Title });
+            activity.Record(update.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdateDeleted) { FromLabelOrName = update.Title });
             db.StatusUpdates.Remove(update);
             return Task.CompletedTask;
         }, cancellationToken);

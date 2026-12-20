@@ -161,10 +161,10 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     public void Posting_and_deleting_a_Status_update_read_as_sentences(string code, string posted, string deleted)
     {
         UseLanguage(code);
-        ProjectActivityView entry = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusUpdatePosted, null, null) { ToText = "Week one" };
+        ProjectActivityView entry = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusUpdatePosted, null, null) { ToLabelOrName = "Week one" };
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
         {
-            Activity = [entry, entry with { Kind = ProjectActivityKind.StatusUpdateDeleted, ToText = null, FromText = "Week one" }],
+            Activity = [entry, entry with { Kind = ProjectActivityKind.StatusUpdateDeleted, ToLabelOrName = null, FromLabelOrName = "Week one" }],
         });
 
         IRenderedComponent<ProjectPage> page = Show();
@@ -189,12 +189,12 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         {
             Activity =
             [
-                role with { ToText = "Design" },
-                role with { FromText = "Design", ToText = "Delivery" },
-                role with { FromText = "Delivery" },
-                resource with { ToText = "brief.pdf" },
-                resource with { Kind = ProjectActivityKind.KeyResourceRemoved, FromText = "brief.pdf" },
-                resource with { Kind = ProjectActivityKind.KeyResourceRestored, ToText = "brief.pdf" },
+                role with { ToLabelOrName = "Design" },
+                role with { FromLabelOrName = "Design", ToLabelOrName = "Delivery" },
+                role with { FromLabelOrName = "Delivery" },
+                resource with { ToLabelOrName = "brief.pdf" },
+                resource with { Kind = ProjectActivityKind.KeyResourceRemoved, FromLabelOrName = "brief.pdf" },
+                resource with { Kind = ProjectActivityKind.KeyResourceRestored, ToLabelOrName = "brief.pdf" },
             ],
         });
 

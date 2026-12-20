@@ -1,13 +1,14 @@
 using Hasana.Application.Deletion;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
@@ -50,18 +51,12 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
 
     public async Task RestoreAsync(long id, CancellationToken cancellationToken)
     {
-        var owner = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id && attachment.DeletedAt != null).Select(attachment => new { attachment.TaskId, attachment.ProjectId })
-                        .SingleOrDefaultAsync(cancellationToken)
-                    ?? throw new RefusedException(Refusal.UnknownDeletedItem);
-        if (owner.ProjectId is { } projectId)
+        AttachmentHolder holder = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id && attachment.DeletedAt != null).Select(AttachmentHolder.Of)
+                                      .SingleOrDefaultAsync(cancellationToken)
+                                  ?? throw new RefusedException(Refusal.UnknownDeletedItem);
+        Func<Task> restoreToTask = async () =>
         {
-            await changes.ChangeProjectsAsync([projectId], () => RestoreKeyResourceAsync(id, cancellationToken), cancellationToken);
-            return;
-        }
-
-        long taskId = owner.TaskId!.Value;
-        await changes.ChangeTasksAsync([taskId], async () =>
-        {
+            long taskId = holder.TaskId!.Value;
             Attachment attachment = await db.Attachments.IgnoreQueryFilters().Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownDeletedItem);
             TaskItem task = await db.Tasks.SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken) ?? throw new RefusedException(Refusal.DeletedWithin);
@@ -71,17 +66,17 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             attachment.Restore();
             if (attachment.CommentId is null)
                 activity.Record(task, new ActivityChange(attachment.IsOnRound ? ActivityKind.ReviewAttachmentRestored : ActivityKind.AttachmentRestored, To: attachment.Name));
-        }, cancellationToken);
+        };
+        await changes.ChangeHoldersAsync([holder], holder.ProjectId is null ? restoreToTask : () => RestoreKeyResourceAsync(id, cancellationToken), cancellationToken);
     }
 
     public async Task<bool> PurgeAsync(PurgeTarget target, CancellationToken cancellationToken)
     {
         long id = target.Id;
-        var owner = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id).Select(attachment => new { attachment.TaskId, attachment.ProjectId }).SingleOrDefaultAsync(cancellationToken);
-        if (owner is null)
+        AttachmentHolder? holder = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.Id == id).Select(AttachmentHolder.Of).SingleOrDefaultAsync(cancellationToken);
+        if (holder is null)
             return false;
 
-        LiveItem changed = owner.ProjectId is { } projectId ? new LiveItem(LiveItemKind.Project, projectId) : new LiveItem(LiveItemKind.Task, owner.TaskId!.Value);
         bool isPurged = false;
         Func<Task> purge = async () =>
         {
@@ -91,13 +86,10 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             if (!isPurged)
                 return;
 
-            await changes.DeleteInBulkAsync(rows, [changed], cancellationToken);
+            await changes.DeleteInBulkAsync(rows, [holder.Item], cancellationToken);
             await removal.ReleaseAsync(keys, cancellationToken);
         };
-        if (changed.Kind == LiveItemKind.Project)
-            await changes.ChangeProjectsAsync([changed.Id], purge, cancellationToken);
-        else
-            await changes.ChangeTasksAsync([changed.Id], purge, cancellationToken);
+        await changes.ChangeHoldersAsync([holder], purge, cancellationToken);
 
         return isPurged;
     }
@@ -115,6 +107,6 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             throw new RefusedException(Refusal.DeletedWithin);
 
         attachment.Restore();
-        projectActivity.Record(projectId, new ProjectActivityChange(ProjectActivityKind.KeyResourceRestored) { ToText = attachment.Name });
+        projectActivity.Record(projectId, new ProjectActivityChange(ProjectActivityKind.KeyResourceRestored) { ToLabelOrName = attachment.Name });
     }
 }

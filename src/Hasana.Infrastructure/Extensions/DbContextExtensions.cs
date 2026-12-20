@@ -92,6 +92,13 @@ internal static class DbContextExtensions
         db.Database.ExecuteSqlAsync(PersonHold(personId), cancellationToken);
 
     /// <summary>
+    ///     Keeps any team from moving until the open transaction ends, waiting for a move that is being made; others may hold the tree
+    ///     the same way meanwhile.
+    /// </summary>
+    public static Task HoldTeamTreeAsync(this DbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync("LOCK TABLE teams IN SHARE MODE", cancellationToken);
+
+    /// <summary>
     ///     Keeps the teams and account of the person with <paramref name="personId" /> from changing until the open transaction ends,
     ///     waiting for a change that is being made.
     /// </summary>

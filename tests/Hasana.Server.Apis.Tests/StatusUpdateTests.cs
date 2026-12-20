@@ -174,7 +174,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
 
         Assert.Equal(
             [(ProjectActivityKind.StatusUpdateDeleted, "Lina Farouk", "Kick-off, revised", null), (ProjectActivityKind.StatusUpdatePosted, "Mona Al-Saud", null, "Kick-off")],
-            activity.Select(entry => (entry.Kind, entry.Actor.Name, entry.FromText, entry.ToText)));
+            activity.Select(entry => (entry.Kind, entry.Actor.Name, entry.FromLabelOrName, entry.ToLabelOrName)));
     }
 
     [Fact]

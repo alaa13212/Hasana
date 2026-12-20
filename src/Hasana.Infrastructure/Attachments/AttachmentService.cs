@@ -98,16 +98,10 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     public async Task RemoveAsync(long attachmentId, CancellationToken cancellationToken)
     {
         ReadScope readable = await visibility.GetScopeAsync(cancellationToken);
-        var owner = await db.ReadableAttachments(readable).Where(attachment => attachment.Id == attachmentId).Select(attachment => new { attachment.TaskId, attachment.ProjectId })
-                        .SingleOrDefaultAsync(cancellationToken)
-                    ?? throw new RefusedException(Refusal.UnknownAttachment);
-        if (owner.ProjectId is { } projectId)
-        {
-            await changes.ChangeProjectAsync(projectId, () => RemoveKeyResourceAsync(attachmentId, cancellationToken), cancellationToken);
-            return;
-        }
-
-        await changes.ChangeTasksAsync([owner.TaskId!.Value], async () =>
+        AttachmentHolder holder = await db.ReadableAttachments(readable).Where(attachment => attachment.Id == attachmentId).Select(AttachmentHolder.Of)
+                                      .SingleOrDefaultAsync(cancellationToken)
+                                  ?? throw new RefusedException(Refusal.UnknownAttachment);
+        Func<Task> removeFromTask = async () =>
         {
             ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
             Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
@@ -115,7 +109,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             await RemoveHeldAsync(attachment, cancellationToken);
             if (attachment is { IsDraft: true, StorageKey: { } key })
                 await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
-        }, cancellationToken);
+        };
+        await changes.ChangeAsCallerAsync(holder, holder.ProjectId is null ? removeFromTask : () => RemoveKeyResourceAsync(attachmentId, cancellationToken), cancellationToken);
     }
 
     /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>
@@ -137,7 +132,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         Attachment attachment = await db.Attachments.SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                 ?? throw new RefusedException(Refusal.UnknownAttachment);
         attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
-        projectActivity.Record(attachment.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceRemoved) { FromText = attachment.Name });
+        projectActivity.Record(attachment.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceRemoved) { FromLabelOrName = attachment.Name });
     }
 
     /// <summary>Takes <paramref name="attachment" /> off the place it is on, once the caller may; its task's row is held.</summary>
@@ -212,16 +207,14 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             if (spot.Task is not null)
                 await RecordOnTaskAsync(spot, added, cancellationToken);
             else
-                projectActivity.Record(place.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceAdded) { ToText = added.Name });
+                projectActivity.Record(place.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceAdded) { ToLabelOrName = added.Name });
 
             saved = added;
             if (added is { Scan: ScanState.Scanning, StorageKey: { } key })
                 await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
         };
-        if (place.ProjectId is { } projectId)
-            await changes.ChangeProjectAsync(projectId, attach, cancellationToken);
-        else
-            await changes.ChangeTasksAsync([place.TaskId], attach, cancellationToken);
+        AttachmentHolder holder = new(place.ProjectId is null ? place.TaskId : null, place.ProjectId);
+        await changes.ChangeAsCallerAsync(holder, attach, cancellationToken);
 
         return saved!.Id;
     }

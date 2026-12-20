@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261219223337_AddProjectRolesAndKeyResources")]
+[Migration("20261219230354_AddProjectRolesAndKeyResources")]
 partial class AddProjectRolesAndKeyResources
 {
     /// <inheritdoc />
@@ -1899,14 +1899,14 @@ partial class AddProjectRolesAndKeyResources
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("at");
 
+                b.Property<string>("FromLabelOrName")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("from_label_or_name");
+
                 b.Property<long?>("FromOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("from_owner_id");
-
-                b.Property<string>("FromText")
-                    .HasMaxLength(255)
-                    .HasColumnType("character varying(255)")
-                    .HasColumnName("from_text");
 
                 b.Property<int?>("FromVisibility")
                     .HasColumnType("integer")
@@ -1930,14 +1930,14 @@ partial class AddProjectRolesAndKeyResources
                     .HasColumnType("bigint")
                     .HasColumnName("role_person_id");
 
+                b.Property<string>("ToLabelOrName")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("to_label_or_name");
+
                 b.Property<long?>("ToOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("to_owner_id");
-
-                b.Property<string>("ToText")
-                    .HasMaxLength(255)
-                    .HasColumnType("character varying(255)")
-                    .HasColumnName("to_text");
 
                 b.Property<int?>("ToVisibility")
                     .HasColumnType("integer")

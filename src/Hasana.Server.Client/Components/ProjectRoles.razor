@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Server.Client.Extensions
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Domain.Projects
@@ -94,9 +95,7 @@
         _candidates = Overview.CanEdit ? await RoleService.GetRoleCandidatesAsync(ProjectId, cancellationToken) : [];
 
     private string PersonText(long? personId) =>
-        _candidates.FirstOrDefault(candidate => candidate.Id == personId) is { } person
-            ? Localizer["PersonAndEmail", person.Name, person.Email]
-            : Localizer["ChoosePerson"];
+        Localizer.PersonChoice(new PersonAmong(_candidates, personId), "ChoosePerson");
 
     private Task SetAsync(ProjectRoleForm form) => RoleService.SetRoleAsync(form, CancellationToken.None);
 
