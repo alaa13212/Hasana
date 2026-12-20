@@ -1,10 +1,12 @@
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
-/// <summary>Finds the rounds that decided a Decision request.</summary>
+/// <summary>Finds the rounds that decided a Decision request and the Recorded decisions a reader may read.</summary>
 internal static class DecisionQueryExtensions
 {
     /// <summary>
@@ -17,4 +19,15 @@ internal static class DecisionQueryExtensions
         return db.DecisionRounds.Where(round =>
             round.Outcome != null && DecisionRound.DECIDING_OUTCOMES.Contains(round.Outcome.Value) && readableIds.Contains(round.Request.TaskId));
     }
+
+    /// <summary>The Recorded decisions on projects the <paramref name="scope" /> may read.</summary>
+    public static IQueryable<RecordedDecision> ReadableRecordedDecisions(this HasanaDbContext db, ReadScope scope)
+    {
+        IQueryable<long> readableIds = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        return db.RecordedDecisions.Where(decision => readableIds.Contains(decision.ProjectId));
+    }
+
+    /// <summary>The <paramref name="decisions" /> read with their deciders and who withdrew them, as a summary shows them.</summary>
+    public static IQueryable<RecordedDecision> WithPeople(this IQueryable<RecordedDecision> decisions) =>
+        decisions.Include(decision => decision.Deciders).ThenInclude(decider => decider.Person).Include(decision => decision.WithdrawnBy);
 }

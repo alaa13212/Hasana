@@ -2898,9 +2898,6 @@
   <data name="SearchKindRecordedDecision" xml:space="preserve">
     <value>القرارات المسجَّلة</value>
   </data>
-  <data name="RecordedDecisionStateWithdrawn" xml:space="preserve">
-    <value>مسحوب</value>
-  </data>
   <data name="SeeAll" xml:space="preserve">
     <value>عرض الكل</value>
   </data>

@@ -1,0 +1,40 @@
+@using Hasana.Application.Decisions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+    <RecordedDecisionLink Id="@Id" Decision="Decision" DetailsId="@DetailsId" Class="@(Decision.IsWithdrawn ? "text-muted line-through" : "font-medium")" OnOpen="OnOpen"/>
+    <span class="text-muted flex flex-wrap gap-x-2 text-sm">
+        @if (ProjectName is not null)
+        {
+            <UserText Text="@ProjectName"/>
+        }
+        <span>@Decision.DecidedOn.ToShortDate()</span>
+        @if (Decision.IsWithdrawn)
+        {
+            <span id="@($"{Id}-withdrawn")">@Localizer["RecordedDecisionWithdrawn"]</span>
+        }
+    </span>
+</div>
+
+@code {
+    /// <summary>The element id of the button that opens the decision.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The Recorded decision the row shows.</summary>
+    [Parameter, EditorRequired]
+    public RecordedDecisionSummary Decision { get; set; } = null!;
+
+    /// <summary>The name of the decision's project, shown before its date; null to show none.</summary>
+    [Parameter]
+    public string? ProjectName { get; set; }
+
+    /// <summary>The element id of the dialog that shows the decision.</summary>
+    [Parameter, EditorRequired]
+    public string DetailsId { get; set; } = string.Empty;
+
+    /// <summary>Runs with the id of the decision as the dialog opens.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnOpen { get; set; }
+}

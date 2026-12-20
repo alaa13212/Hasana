@@ -120,17 +120,15 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         if (!request.Includes(SearchKind.RecordedDecision))
             return SearchGroup<RecordedDecisionResult>.Empty;
 
-        IQueryable<long> readableIds = db.Projects.Where(request.Scope.Projects).Select(project => project.Id);
-        IQueryable<RecordedDecision> found = db.RecordedDecisions.Where(decision => readableIds.Contains(decision.ProjectId)).MatchingAll(decision => decision.SearchText, request.Terms);
+        IQueryable<RecordedDecision> found = db.ReadableRecordedDecisions(request.Scope).MatchingAll(decision => decision.SearchText, request.Terms);
         int total = await found.CountAsync(cancellationToken);
         List<RecordedDecision> shown = await found.AsNoTracking()
             .OrderByDescending(SearchExtensions.MatchesAll<RecordedDecision>(decision => decision.WhatSearchText, request.Terms))
             .ThenBy(decision => decision.WithdrawnAt != null)
             .ThenByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
             .Skip(request.Skip).Take(request.Take)
+            .WithPeople()
             .Include(decision => decision.Project)
-            .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
-            .Include(decision => decision.WithdrawnBy)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
         return new SearchGroup<RecordedDecisionResult>(shown.Select(RecordedDecisionResult.From).ToList(), total);

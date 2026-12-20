@@ -10,5 +10,5 @@ public sealed record AgentRecordedDecision(long Id, long ProjectId, string Proje
 {
     /// <summary>The row for <paramref name="result" />.</summary>
     public static AgentRecordedDecision From(RecordedDecisionResult result) =>
-        new(result.Decision.Id, result.Decision.ProjectId, result.ProjectName, result.Decision.What, result.Decision.DecidedOn, result.State);
+        new(result.Decision.Id, result.Decision.ProjectId, result.ProjectName, result.Decision.What, result.Decision.DecidedOn, result.Decision.State);
 }

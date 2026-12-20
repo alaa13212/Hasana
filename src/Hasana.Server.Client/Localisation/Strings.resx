@@ -2898,9 +2898,6 @@
   <data name="SearchKindRecordedDecision" xml:space="preserve">
     <value>Recorded decisions</value>
   </data>
-  <data name="RecordedDecisionStateWithdrawn" xml:space="preserve">
-    <value>Withdrawn</value>
-  </data>
   <data name="SeeAll" xml:space="preserve">
     <value>See all</value>
   </data>

@@ -38,7 +38,7 @@ public sealed class RecordedDecision : IWorkRecord, ISearchable
     /// <summary>The folded text of what and why that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
-    /// <summary>The folded text of what alone, which search ranks the decisions with the words in what first by.</summary>
+    /// <summary>The folded text of what alone.</summary>
     public string WhatSearchText { get; set; } = string.Empty;
 
     public Project Project { get; set; } = null!;

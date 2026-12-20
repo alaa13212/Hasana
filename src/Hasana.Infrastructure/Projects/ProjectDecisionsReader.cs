@@ -81,9 +81,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     /// <summary>The Recorded decisions of the project that pass the filters of <paramref name="query" />, read with their deciders, who withdrew them and their links.</summary>
     private IQueryable<RecordedDecision> Recorded(ReadScope scope, ProjectDecisionsQuery query)
     {
-        IQueryable<RecordedDecision> recorded = db.RecordedDecisions.AsNoTracking()
-            .Include(decision => decision.Deciders).ThenInclude(decider => decider.Person)
-            .Include(decision => decision.WithdrawnBy)
+        IQueryable<RecordedDecision> recorded = db.RecordedDecisions.AsNoTracking().WithPeople()
             .Include(decision => decision.Tasks)
             .AsSplitQuery()
             .Where(decision => decision.ProjectId == query.ProjectId);

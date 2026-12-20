@@ -93,9 +93,9 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Equal(["Ship the rig in May", "Rent a rig"], page.FindAll("#search-recordeddecision-items button").Select(link => link.TextContent.Trim()));
         Assert.Equal("Spring release", page.Find("#search-recorded-decision-41 .text-sm bdi[dir=auto]").TextContent);
         Assert.Contains("font-medium", page.Find("#search-recorded-decision-open-41").ClassList);
-        Assert.Empty(page.FindAll("#search-recorded-decision-state-41"));
+        Assert.Empty(page.FindAll("#search-recorded-decision-open-41-withdrawn"));
         Assert.Contains("line-through", page.Find("#search-recorded-decision-open-42").ClassList);
-        Assert.Equal(withdrawn, page.Find("#search-recorded-decision-state-42").TextContent);
+        Assert.Equal(withdrawn, page.Find("#search-recorded-decision-open-42-withdrawn").TextContent);
 
         RecordedDecisionSummary rent = FOUND.RecordedDecisions.Items[1].Decision;
         Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default),

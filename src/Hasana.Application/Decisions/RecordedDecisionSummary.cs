@@ -20,6 +20,9 @@ public sealed record RecordedDecisionSummary(
     /// <summary>Whether it was withdrawn.</summary>
     public bool IsWithdrawn => WithdrawnAt is not null;
 
+    /// <summary>Whether it stands or was withdrawn.</summary>
+    public RecordedDecisionState State => IsWithdrawn ? RecordedDecisionState.Withdrawn : RecordedDecisionState.Standing;
+
     /// <summary>The summary of <paramref name="decision" />, read with its deciders and who withdrew it.</summary>
     public static RecordedDecisionSummary From(RecordedDecision decision) =>
         new(decision.Id, decision.ProjectId, decision.What, decision.DecidedOn, PersonSummary.ByName(decision.Deciders.Select(decider => decider.Person)),

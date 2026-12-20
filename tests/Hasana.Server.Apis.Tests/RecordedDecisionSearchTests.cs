@@ -50,7 +50,7 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
         Assert.Equal([inWhat, inWhy], found.RecordedDecisions.Items.Select(result => result.Decision.Id));
         Assert.Equal(2, found.RecordedDecisions.Total);
         RecordedDecisionResult first = found.RecordedDecisions.Items[0];
-        Assert.Equal((_public, "Spring release", "Use the vendor gateway", RecordedDecisionState.Standing), (first.Decision.ProjectId, first.ProjectName, first.Decision.What, first.State));
+        Assert.Equal((_public, "Spring release", "Use the vendor gateway", RecordedDecisionState.Standing), (first.Decision.ProjectId, first.ProjectName, first.Decision.What, first.Decision.State));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
         SearchResults found = await SearchAsync(_omar, "launch");
 
         Assert.Equal([older, withdrawn, inWhy], found.RecordedDecisions.Items.Select(result => result.Decision.Id));
-        Assert.Equal([RecordedDecisionState.Standing, RecordedDecisionState.Withdrawn, RecordedDecisionState.Standing], found.RecordedDecisions.Items.Select(result => result.State));
+        Assert.Equal([RecordedDecisionState.Standing, RecordedDecisionState.Withdrawn, RecordedDecisionState.Standing], found.RecordedDecisions.Items.Select(result => result.Decision.State));
     }
 
     [Fact]

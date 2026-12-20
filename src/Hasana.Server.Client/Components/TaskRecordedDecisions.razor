@@ -2,7 +2,6 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
-@using Hasana.Server.Client.Extensions
 @inject IRecordedDecisionService RecordedDecisions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -22,17 +21,7 @@
                 <ItemList TItem="RecordedDecisionSummary" Id="task-recorded-decision-list" Items="_linked" Label="@Localizer["RecordedDecisions"]" IsPlain="true" EmptyText="@string.Empty"
                           ItemKey="@(decision => decision.Id)">
                     <ItemTemplate Context="decision">
-                        <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                            <RecordedDecisionLink Id="@($"task-recorded-decision-{decision.Id}")" Decision="decision" DetailsId="@DETAILS_ID" Class="@(decision.IsWithdrawn ? "text-muted line-through" : "font-medium")"
-                                                  OnOpen="decisionId => _openDecisionId = decisionId"/>
-                            <span class="text-muted flex flex-wrap gap-x-2 text-sm">
-                                <span>@decision.DecidedOn.ToShortDate()</span>
-                                @if (decision.IsWithdrawn)
-                                {
-                                    <span>@Localizer["RecordedDecisionWithdrawn"]</span>
-                                }
-                            </span>
-                        </div>
+                        <RecordedDecisionRow Id="@($"task-recorded-decision-{decision.Id}")" Decision="decision" DetailsId="@DETAILS_ID" OnOpen="decisionId => _openDecisionId = decisionId"/>
                     </ItemTemplate>
                 </ItemList>
             }
