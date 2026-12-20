@@ -21,14 +21,16 @@ internal sealed class RelatedTaskService(HasanaDbContext db, IWorkChanges change
         await changes.ChangeTasksAsync([form.TaskId, otherId], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            TaskItem other = await tasks.RequireReadAsync(otherId, cancellationToken);
-            if (!await tasks.CanChangeAsync(task, cancellationToken) && !await tasks.CanChangeAsync(other, cancellationToken))
+            if (!(await tasks.FindLinkableAsync(task, [otherId], cancellationToken)).Contains(otherId))
+            {
+                await tasks.RequireReadAsync(otherId, cancellationToken);
                 throw new RefusedException(Refusal.RelatedTaskChangeNotAllowed);
+            }
 
-            if (await links.CheckAsync(task.Id, other.Id, cancellationToken) is { } refusal)
+            if (await links.CheckAsync(task.Id, otherId, cancellationToken) is { } refusal)
                 throw new RefusedException(refusal);
 
-            await links.RelateAsync(task.Id, other.Id, cancellationToken);
+            await links.RelateAsync(task.Id, otherId, cancellationToken);
         }, cancellationToken);
     }
 
@@ -43,7 +45,7 @@ internal sealed class RelatedTaskService(HasanaDbContext db, IWorkChanges change
         await changes.ChangeTasksAsync([form.TaskId, otherId.Value], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            if (!await tasks.CanChangeAsync(task, cancellationToken) && !await MayChangeReadableAsync(otherId.Value, cancellationToken))
+            if (!await tasks.CanChangeAsync(task, cancellationToken) && (await tasks.FindLinkableAsync(task, [otherId.Value], cancellationToken)).Count == 0)
                 throw new RefusedException(Refusal.RelatedTaskChangeNotAllowed);
 
             await links.UnrelateAsync(task.Id, otherId.Value, cancellationToken);
@@ -63,13 +65,5 @@ internal sealed class RelatedTaskService(HasanaDbContext db, IWorkChanges change
             .OrderBy(other => other.Name).ThenBy(other => other.Id).Take(RelatableQuery.MAX_COUNT)
             .Select(other => new SearchSuggestion(other.Id, other.Name, readableProjects.Contains(other.ProjectId) ? other.Project.Name : null))
             .ToListAsync(cancellationToken);
-    }
-
-    /// <summary>Whether the caller may read the task with <paramref name="taskId" /> and change it.</summary>
-    private async Task<bool> MayChangeReadableAsync(long taskId, CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        TaskItem? task = await db.Tasks.Include(item => item.Project).Where(scope.Tasks).SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken);
-        return task is not null && await tasks.CanChangeAsync(task, cancellationToken);
     }
 }

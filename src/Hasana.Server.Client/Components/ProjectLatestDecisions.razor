@@ -1,0 +1,40 @@
+@using Hasana.Application.Decisions
+@using Hasana.Application.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-decisions-card" Heading="@Localizer["ProjectDecisionsHeading"]" Class="@Class">
+    <ItemList TItem="ProjectDecision" Id="latest-decisions" Items="Decisions" IsPlain="true" EmptyText="@Localizer["NoProjectDecisions"]" ItemKey="@(decision => decision.RequestId)">
+        <ItemTemplate Context="decision">
+            <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                <ProjectDecisionWhat Decision="decision"/>
+                <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                    <DecisionTag Outcome="decision.Result.Outcome"/>
+                    <UserText Text="@decision.Decider.Name"/>
+                    <RelativeTime At="decision.DecidedAt"/>
+                    <button type="button" class="link text-start" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
+                        <UserText Text="@decision.TaskName"/>
+                    </button>
+                </div>
+            </div>
+        </ItemTemplate>
+    </ItemList>
+    <a id="project-decisions-all" class="btn btn-ghost btn-sm self-start" href="@ProjectLink.DecisionsPathOf(ProjectId)">@Localizer["AllDecisions"]</a>
+</PageSection>
+
+@code {
+    /// <summary>The id of the project whose Decisions show.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The newest Decisions, newest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProjectDecision> Decisions { get; set; } = [];
+
+    /// <summary>Runs with the id of a task to open.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

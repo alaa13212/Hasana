@@ -272,7 +272,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await ConnectAsync();
         FakePullRequest pull = GitHub.Pull(7);
         await RequireMergeAsync();
-        await _mona.Tasks.ChangeDueDateAsync(new ChangeDueDateForm { TaskId = _task, DueDate = new DateOnly(2026, 12, 17) }, Ct);
+        await _mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(new DateOnly(2026, 12, 17)) }, Ct);
         await RequestAsync(Linked(pull));
 
         pull.Decision = "APPROVED";

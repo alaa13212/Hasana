@@ -11,7 +11,7 @@ internal sealed class TaskRemoval(HasanaDbContext db, IWorkChanges changes, IJob
 {
     public async Task RemoveAsync(long[] taskIds, CancellationToken cancellationToken)
     {
-        string[] keys = await db.Attachments.IgnoreQueryFilters().Where(attachment => taskIds.Contains(attachment.TaskId) && attachment.StorageKey != null)
+        string[] keys = await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.TaskId != null && taskIds.Contains(attachment.TaskId.Value) && attachment.StorageKey != null)
             .Select(attachment => attachment.StorageKey!).ToArrayAsync(cancellationToken);
         var depths = await db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id)).Select(task => new { task.Id, Depth = task.Ancestors.Count }).ToListAsync(cancellationToken);
         foreach (IGrouping<int, long> level in depths.GroupBy(task => task.Depth, task => task.Id).OrderByDescending(group => group.Key))

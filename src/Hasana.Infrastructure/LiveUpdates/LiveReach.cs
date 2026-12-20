@@ -54,6 +54,18 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             }
         }
 
+        if (reach.ClosedAtChangedTaskIds.Count > 0)
+        {
+            long[] changed = reach.ClosedAtChangedTaskIds.ToArray();
+            IQueryable<Dependency> links = db.Dependencies.AsNoTracking().IgnoreQueryFilters();
+            List<long> linkedIds = await links.Where(link => changed.Contains(link.BlockingTaskId)).Select(link => link.BlockedTaskId)
+                .Concat(links.Where(link => changed.Contains(link.BlockedTaskId)).Select(link => link.BlockingTaskId))
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            reach.Items.UnionWith(linkedIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
+            reach.TaskIds.AddRange(linkedIds);
+        }
+
         if (reach.TaskIds.Count > 0)
         {
             long[] distinctTaskIds = reach.TaskIds.Distinct().ToArray();
@@ -88,6 +100,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             reach.Items.UnionWith(await ReachOfTeamsAsync(db, reach.TeamIds.Distinct().ToArray(), cancellationToken));
 
         await AddMyWorkAsync(db, reach, cancellationToken);
+        await AddWorkloadsAsync(db, reach, cancellationToken);
         return reach.Items.ToList();
     }
 
@@ -102,7 +115,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .. projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)),
             .. teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)),
             .. tasks.TaskIds.Select(id => new LiveItem(LiveItemKind.Task, id)),
-            .. await ReachOfMyWorkAsync(db, tasks.TaskIds, cancellationToken),
+            .. await ReachOfPeopleAsync(db, tasks.TaskIds, cancellationToken),
         ];
     }
 
@@ -117,7 +130,17 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         ];
 
     public async Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken) =>
-        Record(db, await ReachOfTeamsAsync(db, [teamId], cancellationToken));
+        Record(db, [.. await ReachOfTeamsAsync(db, [teamId], cancellationToken), .. await WorkloadsAboveAsync(db, [teamId], cancellationToken)]);
+
+    public async Task RecordCapacityAsync(HasanaDbContext db, long? personId, CancellationToken cancellationToken)
+    {
+        IQueryable<TeamMembership> memberships = db.TeamMemberships.AsNoTracking();
+        if (personId is { } id)
+            memberships = memberships.Where(membership => membership.PersonId == id);
+
+        long[] teamIds = await memberships.Select(membership => membership.TeamId).Distinct().ToArrayAsync(cancellationToken);
+        Record(db, await WorkloadsAboveAsync(db, teamIds, cancellationToken));
+    }
 
     public void Record(HasanaDbContext db, IEnumerable<LiveItem> items)
     {
@@ -136,13 +159,35 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         Publish(items);
     }
 
-    /// <summary>The My Tasks of everyone the tasks with <paramref name="taskIds" /> show on, deleted or not.</summary>
-    private static async Task<IEnumerable<LiveItem>> ReachOfMyWorkAsync(HasanaDbContext db, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
+    /// <summary>The Workloads of <paramref name="teamIds" /> and of every team above one of them, which show their members.</summary>
+    private static async Task<IReadOnlyList<LiveItem>> WorkloadsAboveAsync(HasanaDbContext db, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
+        (await db.ReadSelfAndAboveAsync(teamIds, cancellationToken)).Select(id => new LiveItem(LiveItemKind.Workload, id)).ToList();
+
+    /// <summary>
+    ///     Adds the Workloads that count a changed task, by its assignee now or before, or show a changed team. Runs after
+    ///     <see cref="AddMyWorkAsync" />, which reads the assignees and the teams of the deactivated.
+    /// </summary>
+    private static async Task AddWorkloadsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        long[] memberIds = reach.FormerAssigneeIds.Union(reach.AssigneeIds).ToArray();
+        HashSet<long> teamIds = [.. reach.ReseatedTeamIds];
+        if (memberIds.Length > 0)
+        {
+            teamIds.UnionWith(await db.TeamMemberships.AsNoTracking().Where(membership => memberIds.Contains(membership.PersonId))
+                .Select(membership => membership.TeamId).ToListAsync(cancellationToken));
+        }
+
+        reach.Items.UnionWith(await WorkloadsAboveAsync(db, teamIds, cancellationToken));
+    }
+
+    /// <summary>The My Tasks and Workloads that show the tasks with <paramref name="taskIds" />, deleted or not.</summary>
+    private static async Task<IEnumerable<LiveItem>> ReachOfPeopleAsync(HasanaDbContext db, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
     {
         SaveReach reach = new();
         reach.Items.UnionWith(taskIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
         await AddMyWorkAsync(db, reach, cancellationToken);
-        return reach.Items.Where(item => item.Kind == LiveItemKind.MyWork);
+        await AddWorkloadsAsync(db, reach, cancellationToken);
+        return reach.Items.Where(item => item.Kind is LiveItemKind.MyWork or LiveItemKind.Workload);
     }
 
     /// <summary>
@@ -154,8 +199,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         long[] taskIds = reach.Items.Where(item => item.Kind == LiveItemKind.Task).Select(item => item.Id).ToArray();
         if (taskIds.Length > 0)
         {
-            reach.PersonIds.UnionWith(await db.Tasks.AsNoTracking().IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.AssigneeId != null)
+            reach.AssigneeIds.UnionWith(await db.Tasks.AsNoTracking().IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.AssigneeId != null)
                 .Select(task => task.AssigneeId!.Value).ToListAsync(cancellationToken));
+            reach.PersonIds.UnionWith(reach.AssigneeIds);
             reach.PersonIds.UnionWith(await db.Deliverables.AsNoTracking().IgnoreQueryFilters().Where(deliverable => taskIds.Contains(deliverable.Review.TaskId))
                 .SelectMany(deliverable => deliverable.Reviewers.Select(reviewer => reviewer.PersonId)).ToListAsync(cancellationToken));
             List<AnswerSeat> rounds = await db.DecisionRequests.AsNoTracking().IgnoreQueryFilters().Where(request => taskIds.Contains(request.TaskId))
@@ -184,8 +230,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         if (reach.ReseatedTeamIds.Count == 0)
             return;
 
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        reach.RoutingTeamIds.UnionWith(reach.ReseatedTeamIds.SelectMany(teamId => tree.AncestorsOf(teamId).Prepend(teamId)));
+        reach.RoutingTeamIds.UnionWith(await db.ReadSelfAndAboveAsync(reach.ReseatedTeamIds, cancellationToken));
     }
 
     private static PendingChange ToPendingChange(EntityEntry entry)
@@ -203,7 +248,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         bool isVisibilityChanged = IsPropertyChanged(entry, nameof(TaskItem.AssigneeId))
                                    || IsPropertyChanged(entry, nameof(TaskItem.AssigneeTeamId))
                                    || IsPropertyChanged(entry, nameof(TaskItem.RequesterId));
-        return new PendingChange(entry.Entity, entry.State, originalAssigneeTeamId, isVisibilityChanged, entry.Property(nameof(TaskItem.AssigneeId)).OriginalValue as long?);
+        return new PendingChange(entry.Entity, entry.State, originalAssigneeTeamId, isVisibilityChanged, entry.Property(nameof(TaskItem.AssigneeId)).OriginalValue as long?,
+            IsClosedAtChanged: IsPropertyChanged(entry, nameof(TaskItem.ClosedAt)));
     }
 
     /// <summary>The team a deliverable or decision round asked to route, or a team sat under, until this save; null for any other row.</summary>
@@ -245,6 +291,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 break;
             case ProjectActivity entry:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, entry.ProjectId));
+                break;
+            case StatusUpdate update:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, update.ProjectId));
                 break;
             case ProjectRequiredReviewer reviewer:
                 reach.Items.Add(new LiveItem(LiveItemKind.Project, reviewer.ProjectId));
@@ -290,10 +339,22 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case Attachment { IsDraft: true } upload:
                 reach.Items.Add(new LiveItem(LiveItemKind.Drafts, upload.AddedById));
                 break;
+            case Attachment { ProjectId: { } keyResourceOf }:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, keyResourceOf));
+                break;
+            case Attachment file:
+                reach.Items.Add(new LiveItem(LiveItemKind.Task, file.TaskId!.Value));
+                break;
+            case ProjectRole role:
+                reach.Items.Add(new LiveItem(LiveItemKind.Project, role.ProjectId));
+                break;
             case ITaskScoped scoped:
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, scoped.TaskId));
                 if (scoped is TaskFollower or DecisionRequest)
                     reach.DescendantRoots.Add(scoped.TaskId);
+
+                if (scoped is DecisionRequest)
+                    reach.TaskIds.Add(scoped.TaskId);
 
                 break;
             case MyTaskPlace place:
@@ -340,8 +401,14 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         reach.Items.Add(new LiveItem(LiveItemKind.Task, task.Id));
         reach.Items.Add(new LiveItem(LiveItemKind.Project, task.ProjectId));
         reach.TaskIds.Add(task.Id);
+        if (change.IsClosedAtChanged)
+            reach.ClosedAtChangedTaskIds.Add(task.Id);
+
         if (change.OriginalPersonId is { } oldAssigneeId)
+        {
             reach.PersonIds.Add(oldAssigneeId);
+            reach.FormerAssigneeIds.Add(oldAssigneeId);
+        }
 
         if (task.AssigneeTeamId is { } teamId)
             reach.Items.Add(new LiveItem(LiveItemKind.Intake, teamId));
@@ -405,6 +472,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
         public List<long> TaskIds { get; } = new();
 
+        public List<long> ClosedAtChangedTaskIds { get; } = new();
+
         public List<long> DescendantRoots { get; } = new();
 
         public List<long> ReviewerDeliverableIds { get; } = new();
@@ -412,6 +481,10 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         public List<long> TeamIds { get; } = new();
 
         public HashSet<long> PersonIds { get; } = new();
+
+        public HashSet<long> AssigneeIds { get; } = new();
+
+        public HashSet<long> FormerAssigneeIds { get; } = new();
 
         public HashSet<long> RoutingTeamIds { get; } = new();
 

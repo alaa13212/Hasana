@@ -121,7 +121,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             logger.LogWarning(refused, "Asana crawl: the token is refused, so the crawl failed. Save a working token and crawl again.");
             await FailAsync(fetch.Job, CrawlProblem.TokenRefused, cancellationToken);
         }
-        catch (AsanaException unavailable) when (unavailable.Fault == AsanaFault.Unavailable || (unavailable.Fault == AsanaFault.Rejected && AsanaKinds.Of(fetch.Item.Kind).IsOptional))
+        catch (AsanaException unavailable) when (unavailable.Fault == AsanaFault.Unavailable || (unavailable.Fault == AsanaFault.Rejected && AsanaKinds.Of(fetch.Item.Kind).WhenRefused == WhenRefused.LeaveOut))
         {
             logger.LogWarning(unavailable, "Asana crawl: an item is left out because Asana does not give it. Item={Path} Project={ProjectId}", fetch.Item.Path, fetch.Item.ProjectId);
             await LeaveOutAsync(fetch.Item, cancellationToken);
@@ -196,6 +196,10 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
                 offset = page.Next;
             }
             while (offset is not null);
+        }
+        catch (AsanaException refused) when (offset is null && AsanaKinds.Of(item.Kind).WhenRefused == WhenRefused.StoreEmpty && refused.Fault is AsanaFault.Unavailable or AsanaFault.Rejected)
+        {
+            logger.LogInformation(refused, "Asana crawl: a list counts as empty because Asana refuses it. Item={Path}", item.Path);
         }
         catch (AsanaException exception) when (offset is not null)
         {

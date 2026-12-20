@@ -306,7 +306,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         ImportAdded added = new(await db.Projects.CountAsync(project => project.ImportLoadId == load.Id, cancellationToken),
             await db.Tasks.CountAsync(task => task.ImportLoadId == load.Id, cancellationToken),
             await db.Comments.CountAsync(comment => comment.Task.ImportLoadId == load.Id, cancellationToken),
-            await db.Attachments.CountAsync(attachment => attachment.Task.ImportLoadId == load.Id, cancellationToken));
+            await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken));
         return ImportLoadView.From(load, added);
     }
 

@@ -75,11 +75,17 @@
   <data name="DueDateChanged" xml:space="preserve">
     <value>{0} changed the Due date on {1}</value>
   </data>
+  <data name="DueDateChangeUndone" xml:space="preserve">
+    <value>{0} put the Due date on {1} back</value>
+  </data>
   <data name="DueDatePassedRequested" xml:space="preserve">
     <value>{0} moved the Due date on {1} past the Requested date</value>
   </data>
   <data name="BlockingTaskAdded" xml:space="preserve">
     <value>{0} made {1} wait on a task that is still open</value>
+  </data>
+  <data name="BlockingTaskCompleted" xml:space="preserve">
+    <value>{0} completed a task that {1} was waiting on</value>
   </data>
   <data name="TriageTargetPassed" xml:space="preserve">
     <value>{1} in {2}'s Intake has passed the triage target</value>
@@ -147,6 +153,9 @@
   <data name="FileInfected" xml:space="preserve">
     <value>Malware was found in {4}, which you uploaded to {1}. The file is blocked</value>
   </data>
+  <data name="FileInfectedOnProject" xml:space="preserve">
+    <value>Malware was found in {4}, which you uploaded to {7}. The file is blocked</value>
+  </data>
   <data name="CrawlFinished" xml:space="preserve">
     <value>The crawl of Asana finished</value>
   </data>
@@ -171,10 +180,22 @@
   <data name="MappingSentBack" xml:space="preserve">
     <value>{0} sent back the Asana mapping of {7}</value>
   </data>
+  <data name="MentionedInStatusUpdate" xml:space="preserve">
+    <value>{0} mentioned you in a status update of {7}</value>
+  </data>
+  <data name="MentionedYourTeamInStatusUpdate" xml:space="preserve">
+    <value>{0} mentioned {2} in a status update of {7}</value>
+  </data>
   <data name="MentionedInProject" xml:space="preserve">
     <value>{0} mentioned you in the description of the project {7}</value>
   </data>
   <data name="MentionedYourTeamInProject" xml:space="preserve">
     <value>{0} mentioned your team {2} in the description of the project {7}</value>
+  </data>
+  <data name="NamedProjectOwner" xml:space="preserve">
+    <value>{0} named you the owner of the project {7}</value>
+  </data>
+  <data name="AddedToProject" xml:space="preserve">
+    <value>{0} added you to the project {7}</value>
   </data>
 </root>

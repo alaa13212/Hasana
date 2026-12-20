@@ -29,4 +29,19 @@ public enum RawItemKind
 
     /// <summary>The content of an attached file.</summary>
     File,
+
+    /// <summary>The portfolios Asana lists to the token.</summary>
+    Portfolios,
+
+    /// <summary>A portfolio another one holds.</summary>
+    Portfolio,
+
+    /// <summary>The projects and portfolios a portfolio holds.</summary>
+    PortfolioItems,
+
+    /// <summary>A portfolio's members, each with their access level.</summary>
+    PortfolioMembers,
+
+    /// <summary>A project's status updates.</summary>
+    StatusUpdates,
 }

@@ -19,8 +19,10 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
         ChangeTasksAsync([taskId], async () => await decide(await tasks.RequireReadAsync(taskId, cancellationToken)), cancellationToken);
 
     public Task ChangeTaskUnderParentsAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
-        ChangeHoldingAsync($"SELECT 1 FROM tasks WHERE id = {taskId} OR id IN (SELECT ancestor_id FROM task_ancestors WHERE task_id = {taskId}) ORDER BY id FOR NO KEY UPDATE",
-            async () => await decide(await tasks.FindForChangeAsync(taskId, cancellationToken)), cancellationToken);
+        HoldingParentsAsync(taskId, async () => await decide(await tasks.FindForChangeAsync(taskId, cancellationToken)), cancellationToken);
+
+    public Task ChangeTaskUnderParentsAsReaderAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
+        HoldingParentsAsync(taskId, async () => await decide(await tasks.RequireReadAsync(taskId, cancellationToken)), cancellationToken);
 
     public Task ChangeTaskHomeAsync(HomeKey home, Func<TaskItem, Task> decide, CancellationToken cancellationToken) =>
         ChangeHoldingAsync($"SELECT 1 FROM projects WHERE id = {home.ProjectId} FOR NO KEY UPDATE; SELECT 1 FROM tasks WHERE id = {home.TaskId} FOR NO KEY UPDATE",
@@ -94,4 +96,8 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
             await decide();
             await db.SaveChangesAsync(cancellationToken);
         });
+
+    private Task HoldingParentsAsync(long taskId, Func<Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync($"SELECT 1 FROM tasks WHERE id = {taskId} OR id IN (SELECT ancestor_id FROM task_ancestors WHERE task_id = {taskId}) ORDER BY id FOR NO KEY UPDATE",
+            decide, cancellationToken);
 }

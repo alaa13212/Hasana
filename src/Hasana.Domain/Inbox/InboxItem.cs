@@ -58,7 +58,7 @@ public sealed class InboxItem
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; set; }
 
-    /// <summary>The id of the project whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of, or whose description mentions the recipient; null for any other kind.</summary>
     public long? ProjectId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -140,8 +140,9 @@ public sealed class InboxItem
         NoticeKind.ReviewApproved or NoticeKind.ReviewChangesRequested or NoticeKind.ReviewRejected or NoticeKind.ReviewCommented or NoticeKind.ReviewHanded
             or NoticeKind.ReviewDeclined or NoticeKind.DecisionMade or NoticeKind.DecisionRevisionAsked or NoticeKind.ProposalDeclined or NoticeKind.PullRequestApproved
             or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed or NoticeKind.QuestionAnswered => (InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee),
-        NoticeKind.QuestionAsked or NoticeKind.Declined or NoticeKind.MergedAsDuplicate or NoticeKind.DueDateChanged or NoticeKind.DueDateExtendedPastRequested
+        NoticeKind.QuestionAsked or NoticeKind.Declined or NoticeKind.MergedAsDuplicate or NoticeKind.DueDateChanged or NoticeKind.DueDateChangeUndone or NoticeKind.DueDateExtendedPastRequested
             or NoticeKind.WorkRejected or NoticeKind.ClosedAsRejected => (InboxQueue.Activity, NoticeStake.Requester),
+        NoticeKind.BlockingTaskCompleted => (InboxQueue.WaitingOnOthers, NoticeStake.None),
         _ => (InboxQueue.Activity, NoticeStake.None),
     };
 

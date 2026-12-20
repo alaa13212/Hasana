@@ -85,7 +85,7 @@ public sealed class SavedViewSettings
             IsDoneGrouped = IsDoneGrouped,
         },
         SavedViewPage.Intake => new SavedViewSettings { Where = Where, Sort = Sort, IsSortDescending = IsSortDescending },
-        SavedViewPage.MyTasks => new SavedViewSettings { Where = Where },
+        SavedViewPage.MyTasks => new SavedViewSettings { Layout = Layout, Where = Where },
         _ => new SavedViewSettings { Queue = Queue },
     };
 }

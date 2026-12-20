@@ -8,6 +8,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Organisations;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -17,6 +18,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Organisations;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +26,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, IProjectActivityLog projectActivity, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -96,10 +98,10 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     public async Task RemoveAsync(long attachmentId, CancellationToken cancellationToken)
     {
         ReadScope readable = await visibility.GetScopeAsync(cancellationToken);
-        long taskId = await db.ReadableAttachments(readable).Where(attachment => attachment.Id == attachmentId).Select(attachment => (long?)attachment.TaskId)
-                          .SingleOrDefaultAsync(cancellationToken)
-                      ?? throw new RefusedException(Refusal.UnknownAttachment);
-        await changes.ChangeTasksAsync([taskId], async () =>
+        AttachmentHolder holder = await db.ReadableAttachments(readable).Where(attachment => attachment.Id == attachmentId).Select(AttachmentHolder.Of)
+                                      .SingleOrDefaultAsync(cancellationToken)
+                                  ?? throw new RefusedException(Refusal.UnknownAttachment);
+        Func<Task> removeFromTask = async () =>
         {
             ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
             Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
@@ -107,7 +109,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             await RemoveHeldAsync(attachment, cancellationToken);
             if (attachment is { IsDraft: true, StorageKey: { } key })
                 await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
-        }, cancellationToken);
+        };
+        await changes.ChangeAsCallerAsync(holder, holder.ProjectId is null ? removeFromTask : () => RemoveKeyResourceAsync(attachmentId, cancellationToken), cancellationToken);
     }
 
     /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>
@@ -121,6 +124,15 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         {
             logger.LogWarning(failure, "Attachment storage: deleting {Key} after a failed upload failed; the ReleaseAttachmentContent job deletes it.", key);
         }
+    }
+
+    /// <summary>Takes a Key resource off its project, whose row is held.</summary>
+    private async Task RemoveKeyResourceAsync(long attachmentId, CancellationToken cancellationToken)
+    {
+        Attachment attachment = await db.Attachments.SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
+                                ?? throw new RefusedException(Refusal.UnknownAttachment);
+        attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
+        projectActivity.Record(attachment.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceRemoved) { FromLabelOrName = attachment.Name });
     }
 
     /// <summary>Takes <paramref name="attachment" /> off the place it is on, once the caller may; its task's row is held.</summary>
@@ -144,7 +156,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             return;
         }
 
-        TaskItem task = await tasks.FindForChangeAsync(attachment.TaskId, cancellationToken);
+        TaskItem task = await tasks.FindForChangeAsync(attachment.TaskId!.Value, cancellationToken);
         ActivityChange onReview = new(ActivityKind.ReviewAttachmentRemoved, From: attachment.Name);
         if (attachment.ReviewRoundId is { } roundId)
         {
@@ -175,12 +187,13 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     private async Task<long> AttachAsync(AttachmentPlace place, Attachment attachment, CancellationToken cancellationToken)
     {
         Attachment? saved = null;
-        await changes.ChangeTasksAsync([place.TaskId], async () =>
+        Func<Task> attach = async () =>
         {
             Spot spot = await RequirePlaceAsync(place, cancellationToken);
             Attachment added = new()
             {
-                TaskId = spot.Task.Id,
+                TaskId = spot.Task?.Id,
+                ProjectId = place.ProjectId,
                 Name = attachment.Name,
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
@@ -191,30 +204,53 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 AddedAt = clock.GetUtcNow(),
             };
             db.Attachments.Add(added);
-            ActivityChange onReview = new(ActivityKind.ReviewAttachmentAdded, To: added.Name);
-            if (spot is { Reviews: { } state, Deliverable: { } deliverable })
-            {
-                added.ReviewRound = deliverable.CurrentRound;
-                await ChangeReviewRoundAsync(new RoundChange(new ReviewedTask(spot.Task, state), deliverable, onReview), cancellationToken);
-            }
-            else if (spot.Decision is { } decision)
-            {
-                added.DecisionRound = decision.CurrentRound;
-                decision.ChangeAttachments();
-                activity.Record(spot.Task, onReview);
-            }
-            else if (!place.IsForComment)
-                activity.Record(spot.Task, new ActivityChange(ActivityKind.AttachmentAdded, To: added.Name));
+            if (spot.Task is not null)
+                await RecordOnTaskAsync(spot, added, cancellationToken);
+            else
+                projectActivity.Record(place.ProjectId!.Value, new ProjectActivityChange(ProjectActivityKind.KeyResourceAdded) { ToLabelOrName = added.Name });
+
             saved = added;
             if (added is { Scan: ScanState.Scanning, StorageKey: { } key })
                 await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
-        }, cancellationToken);
+        };
+        AttachmentHolder holder = new(place.ProjectId is null ? place.TaskId : null, place.ProjectId);
+        await changes.ChangeAsCallerAsync(holder, attach, cancellationToken);
+
         return saved!.Id;
+    }
+
+    /// <summary>Puts <paramref name="added" /> on the round it is for, if any, and records it in the history of its task.</summary>
+    private async Task RecordOnTaskAsync(Spot spot, Attachment added, CancellationToken cancellationToken)
+    {
+        TaskItem task = spot.Task!;
+        ActivityChange onReview = new(ActivityKind.ReviewAttachmentAdded, To: added.Name);
+        if (spot is { Reviews: { } state, Deliverable: { } deliverable })
+        {
+            added.ReviewRound = deliverable.CurrentRound;
+            await ChangeReviewRoundAsync(new RoundChange(new ReviewedTask(task, state), deliverable, onReview), cancellationToken);
+        }
+        else if (spot.Decision is { } decision)
+        {
+            added.DecisionRound = decision.CurrentRound;
+            decision.ChangeAttachments();
+            activity.Record(task, onReview);
+        }
+        else if (!added.IsDraft)
+            activity.Record(task, new ActivityChange(ActivityKind.AttachmentAdded, To: added.Name));
     }
 
     /// <summary>What <paramref name="place" /> names, refused unless the caller may add to it.</summary>
     private async Task<Spot> RequirePlaceAsync(AttachmentPlace place, CancellationToken cancellationToken)
     {
+        if (place.ProjectId is { } projectId)
+        {
+            if (place.TaskId != 0 || place.IsForComment || place.DeliverableId is not null || place.DecisionRequestId is not null)
+                throw new RefusedException(Refusal.UnknownAttachment);
+
+            await projects.RequireWorkOnProjectAsync(projectId, cancellationToken);
+            return new Spot(null);
+        }
+
         if (place.IsForComment)
             return new Spot(await tasks.RequireReadAsync(place.TaskId, cancellationToken));
 
@@ -256,6 +292,6 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     /// <summary>A change to the attachments of a deliverable's current round, and the history entry that records it.</summary>
     private readonly record struct RoundChange(ReviewedTask Reviewed, Deliverable Deliverable, ActivityChange Entry);
 
-    /// <summary>A task, and the round of one of its reviews an attachment goes on, when it goes on one.</summary>
-    private readonly record struct Spot(TaskItem Task, TaskReviewState? Reviews = null, Deliverable? Deliverable = null, DecisionRequest? Decision = null);
+    /// <summary>A task, and the round of one of its reviews an attachment goes on, when it goes on one; no task for a Key resource.</summary>
+    private readonly record struct Spot(TaskItem? Task, TaskReviewState? Reviews = null, Deliverable? Deliverable = null, DecisionRequest? Decision = null);
 }

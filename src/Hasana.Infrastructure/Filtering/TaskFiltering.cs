@@ -77,6 +77,8 @@ internal sealed class TaskFiltering(HasanaDbContext db, IWorkingCalendarService 
             FilterField.Late => Flag(condition, IsLate(run.Calendar.Today)),
             FilterField.StaleApprovals => Flag(condition, computed.StaleApprovals()),
             FilterField.Repeats => Flag(condition, task => task.Repeat != null),
+            FilterField.Blocked => Flag(condition, TaskWaits.IS_BLOCKED),
+            FilterField.Blocking => Flag(condition, TaskWaits.IS_BLOCKING),
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };

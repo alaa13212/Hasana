@@ -20,15 +20,13 @@ internal static class TaskPageExtensions
     {
         IQueryable<TaskItem> readableTasks = source.AsNoTracking().Where(scope.Tasks);
         List<ReadableTask> tasks = await readableTasks.Select(task => new ReadableTask(task.Id, task.Name, task.ProjectId)).ToListAsync(cancellationToken);
-        ILookup<long, long> ancestors = (await db.TaskAncestors.AsNoTracking().Where(above => readableTasks.Any(task => task.Id == above.TaskId)).ToListAsync(cancellationToken))
-            .ToLookup(above => above.TaskId, above => above.AncestorId);
+        IQueryable<TaskListing> listings = db.TaskListings(readableTasks);
         ILookup<long, long> readable = (await (
-                from home in db.TaskHomes.AsNoTracking().Where(item => readableTasks.Any(task => task.Id == item.TaskId
-                    || db.TaskAncestors.Any(above => above.TaskId == task.Id && above.AncestorId == item.TaskId)))
-                join project in db.Projects.AsNoTracking().Where(scope.Projects) on home.ProjectId equals project.Id
-                select new { home.TaskId, home.ProjectId })
-            .ToListAsync(cancellationToken)).ToLookup(home => home.TaskId, home => home.ProjectId);
-        return tasks.Select(task => new TaskPage(task.Id, task.Name, PageProjectOf(task, ancestors[task.Id].Append(task.Id).SelectMany(id => readable[id]).ToList()))).ToList();
+                from listing in listings
+                join project in db.Projects.AsNoTracking().Where(scope.Projects) on listing.ProjectId equals project.Id
+                select new { listing.TaskId, listing.ProjectId })
+            .ToListAsync(cancellationToken)).ToLookup(listing => listing.TaskId, listing => listing.ProjectId);
+        return tasks.Select(task => new TaskPage(task.Id, task.Name, PageProjectOf(task, readable[task.Id].ToList()))).ToList();
     }
 
     private static long? PageProjectOf(ReadableTask task, List<long> readableProjectIds)

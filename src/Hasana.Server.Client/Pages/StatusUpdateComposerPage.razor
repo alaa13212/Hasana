@@ -1,0 +1,182 @@
+@attribute [Route(StatusUpdateComposerPage.NEW_ROUTE)]
+@attribute [Route(StatusUpdateComposerPage.EDIT_ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Names
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStatusUpdateService StatusUpdates
+@inject IProjectService ProjectService
+@inject IProjectOverviewService OverviewService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing)
+{
+    <PageHeading Text="@Localizer["StatusUpdateNotFound"]"/>
+}
+else if (_project is not { } project)
+{
+    <p>@Localizer["Loading"]</p>
+}
+else
+{
+    <div class="flex max-w-3xl flex-col gap-4">
+        <div class="flex flex-col gap-2">
+            <Breadcrumbs Items="Crumbs(project)"/>
+            <PageHeading Text="@Heading"/>
+        </div>
+
+        <RefusalAlert Refusal="Refusal ?? _notAllowed"/>
+
+        @if (_notAllowed is null)
+        {
+            @if (_progress is { } progress)
+            {
+                <PageSection Id="status-update-snapshot" Heading="@Localizer[IsEditing ? "ProgressAtPosting" : "ProgressNow"]" Class="rounded-box border border-base-300 bg-base-100 p-4">
+                    <ProgressFacts Id="status-update-snapshot-facts" Progress="progress"/>
+                </PageSection>
+            }
+            <RefusalForm @key="_form" TModel="StatusUpdateContentBase" Id="status-update-form" Model="_form" Send="SendAsync" Class="max-w-3xl!"
+                         SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="Leave" OnRefused="ReadOvertakenAsync">
+                <FormSection>
+                    <OptionField TValue="StatusUpdateValue?" Id="status-update-value" Label="@Localizer["StatusUpdateValueLabel"]" Items="VALUES" ItemText="value => Localizer.Name(value!.Value)"
+                                 @bind-Value="_form.Value">
+                        <Control Context="choice">
+                            <ChoiceChips TValue="StatusUpdateValue?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
+                                         IsPicked="value => value == choice.Value" ValueChanged="choice.ValueChanged"/>
+                        </Control>
+                    </OptionField>
+                    <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Title"/>
+                    <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" @bind-Value="_form.CurrentProgress"/>
+                    <MentionPicker IdPrefix="current-mention" ProjectId="ProjectId" OnPicked="link => _form.CurrentProgress = _form.CurrentProgress.AppendWord(link)"/>
+                    <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" Preview="PreviewAsync" @bind-Value="_form.NextSteps"/>
+                    <MentionPicker IdPrefix="next-mention" ProjectId="ProjectId" OnPicked="link => _form.NextSteps = _form.NextSteps.AppendWord(link)"/>
+                </FormSection>
+            </RefusalForm>
+        }
+        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["Cancel"]</a>
+    </div>
+}
+
+@code {
+    /// <summary>Where a new Status update is composed.</summary>
+    public const string NEW_ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.STATUS_UPDATES_SEGMENT + "/" + ProjectLink.NEW_SEGMENT;
+
+    /// <summary>Where a Status update is edited.</summary>
+    public const string EDIT_ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.STATUS_UPDATES_SEGMENT + "/{StatusUpdateId:long}/" + ProjectLink.EDIT_SEGMENT;
+
+    private static readonly IReadOnlyList<StatusUpdateValue?> VALUES = Enum.GetValues<StatusUpdateValue>().Cast<StatusUpdateValue?>().ToList();
+
+    private ProjectDetail? _project;
+    private ProgressSnapshot? _progress;
+    private StatusUpdateContentBase _form = null!;
+    private Refusal? _notAllowed;
+    private bool _isFilled;
+    private bool _isOvertaken;
+    private (long, long?) _shown;
+
+    /// <summary>The id of the project the update belongs to.</summary>
+    [Parameter]
+    public long ProjectId { get; set; }
+
+    /// <summary>The id of the update edited; null to post a new one.</summary>
+    [Parameter]
+    public long? StatusUpdateId { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => _project is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
+
+    private bool IsEditing => StatusUpdateId is not null;
+
+    private string Heading => Localizer[IsEditing ? "EditStatusUpdate" : "NewStatusUpdate"];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_shown != (ProjectId, StatusUpdateId))
+        {
+            _shown = (ProjectId, StatusUpdateId);
+            _project = null;
+            _progress = null;
+            _notAllowed = null;
+            _isFilled = false;
+            _isOvertaken = false;
+            _form = IsEditing
+                ? new StatusUpdateEditForm { StatusUpdateId = StatusUpdateId!.Value }
+                : new NewStatusUpdateForm { ProjectId = ProjectId };
+        }
+
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        ProjectDetail project = await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = ProjectId, IsHeaderOnly = true }, cancellationToken);
+        if (StatusUpdateId is { } statusUpdateId)
+            await ReadEditedAsync(statusUpdateId, cancellationToken);
+        else
+            await ReadNewAsync(project, cancellationToken);
+
+        _project = project;
+    }
+
+    private async Task ReadEditedAsync(long statusUpdateId, CancellationToken cancellationToken)
+    {
+        StatusUpdateView update = await StatusUpdates.GetStatusUpdateAsync(statusUpdateId, cancellationToken);
+        if (update.ProjectId != ProjectId)
+            throw new RefusedException(Application.Refusals.Refusal.UnknownStatusUpdate);
+
+        _notAllowed = update.CanEdit ? null : Application.Refusals.Refusal.ProjectChangeNotAllowed;
+        _progress = update.Progress;
+        if (_isOvertaken && _form is StatusUpdateEditForm overtaken)
+            overtaken.Previous = StatusUpdateContent.Of(update);
+
+        _isOvertaken = false;
+        if (_isFilled)
+            return;
+
+        _isFilled = true;
+        _form.Value = update.Summary.Value;
+        _form.Title = update.Summary.Title;
+        _form.CurrentProgress = update.CurrentProgress;
+        _form.NextSteps = update.NextSteps;
+        ((StatusUpdateEditForm)_form).Previous = StatusUpdateContent.Of(update);
+    }
+
+    /// <summary>Once told that someone else changed the update, saving again replaces what they saved.</summary>
+    private Task ReadOvertakenAsync(Refusal refusal)
+    {
+        if (refusal != Application.Refusals.Refusal.StatusUpdateChanged)
+            return Task.CompletedTask;
+
+        _isOvertaken = true;
+        return ReloadAsync();
+    }
+
+    private async Task ReadNewAsync(ProjectDetail project, CancellationToken cancellationToken)
+    {
+        StatusUpdateList list = await StatusUpdates.GetStatusUpdatesAsync(ProjectId, cancellationToken);
+        _notAllowed = list.CanPost ? null
+            : project.Kind == ProjectKind.Delivery ? Application.Refusals.Refusal.ProjectChangeNotAllowed
+            : Application.Refusals.Refusal.StatusUpdateNeedsDeliveryProject;
+        _progress = await StatusUpdates.GetProgressAsync(ProjectId, cancellationToken);
+    }
+
+    private IReadOnlyList<Crumb> Crumbs(ProjectDetail project) =>
+    [
+        new(ProjectsPage.ROUTE, Localizer["Projects"], IsTyped: false),
+        new(ProjectLink.OverviewPathOf(project.Id), project.Name, IsTyped: true),
+    ];
+
+    private Task<string> PreviewAsync(string markdown) => OverviewService.PreviewDescriptionAsync(markdown, CancellationToken.None);
+
+    private Task SendAsync(StatusUpdateContentBase form) => form switch
+    {
+        StatusUpdateEditForm edit => StatusUpdates.EditAsync(edit, CancellationToken.None),
+        _ => StatusUpdates.PostAsync((NewStatusUpdateForm)form, CancellationToken.None),
+    };
+
+    private void Leave() => Navigation.NavigateTo(ProjectLink.OverviewPathOf(ProjectId));
+}

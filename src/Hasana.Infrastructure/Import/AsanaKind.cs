@@ -12,11 +12,24 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
     /// <summary>What a list of this kind shows there is to read next.</summary>
     public Func<IEnumerable<JsonObject>, IEnumerable<FoundItem>> Find { get; init; } = _ => [];
 
-    /// <summary>Whether Asana rejecting the read means it has nothing of this kind.</summary>
-    public bool IsOptional { get; init; }
+    /// <summary>What the crawl does when Asana refuses or rejects the read.</summary>
+    public WhenRefused WhenRefused { get; init; }
 
     /// <summary>The item of this kind about <paramref name="gid" />.</summary>
     public FoundItem ItemOf(string gid) => new(Kind, gid, ZipPath!(gid));
+}
+
+/// <summary>What the crawl does with a read Asana refuses or rejects.</summary>
+internal enum WhenRefused
+{
+    /// <summary>Leaves a refused item out, counted as not shared, and tries a rejected read again.</summary>
+    RetryRejected,
+
+    /// <summary>Leaves the item out, counted as not shared.</summary>
+    LeaveOut,
+
+    /// <summary>Stores an empty list, not counted, when the first page is refused or rejected.</summary>
+    StoreEmpty,
 }
 
 /// <summary>What an item of a kind is read about.</summary>

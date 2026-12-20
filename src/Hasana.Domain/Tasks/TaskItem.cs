@@ -153,6 +153,14 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     [InverseProperty(nameof(TaskAncestor.Ancestor))]
     public List<TaskAncestor> Descendants { get; set; } = new();
 
+    /// <summary>The dependencies in which the task is the blocked one.</summary>
+    [InverseProperty(nameof(Dependency.BlockedTask))]
+    public List<Dependency> LinksToBlockingTasks { get; set; } = new();
+
+    /// <summary>The dependencies in which the task is the blocking one.</summary>
+    [InverseProperty(nameof(Dependency.BlockingTask))]
+    public List<Dependency> LinksToBlockedTasks { get; set; } = new();
+
     public TaskItem? Parent { get; set; }
 
     public SubtaskSection? Section { get; set; }
@@ -170,7 +178,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed;
 
     /// <summary>Whether the task may carry a Start date: it has a committed Due date and is not waiting in Intake.</summary>
-    public bool CanHaveStartDate => DueDate is not null && !IsInIntake;
+    public bool CanHaveStartDate => IsStartDateRequirementMet(DueDate);
 
     /// <summary>Whether the task may be given a Repeat: it is open and has a Due date to schedule from.</summary>
     public bool CanHaveRepeat => !IsClosed && DueDate is not null;
@@ -255,8 +263,23 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
         !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
 
-    /// <summary>Whether <paramref name="startDate" /> falls after the Due date.</summary>
-    public bool IsStartAfterDue(DateOnly startDate) => DueDate is { } due && startDate > due;
+    /// <summary>
+    ///     Whether the person with <paramref name="personId" /> may change or stop the Repeat: anyone who may change the task, and the Requester who
+    ///     first set it.
+    /// </summary>
+    public bool MayChangeRepeat(long personId, bool canChangeTask) => canChangeTask || (RequesterId == personId && Repeat?.StartedById == personId);
+
+    /// <summary>Why the task cannot hold the Start date <paramref name="start" /> beside the Due date <paramref name="due" />.</summary>
+    public StartDateFault CheckStartDate(DateOnly start, DateOnly? due)
+    {
+        if (IsInIntake)
+            return StartDateFault.InIntake;
+
+        if (!IsStartDateRequirementMet(due))
+            return StartDateFault.NoDueDate;
+
+        return start > due ? StartDateFault.AfterDueDate : StartDateFault.None;
+    }
 
     /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
     public void Place(AssignmentPlacement placement, DateTimeOffset now)
@@ -270,6 +293,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         AssigneeTeamId = placement.TeamId;
         AssigneeId = placement.AssigneeId;
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
+    }
+
+    /// <summary>Takes the task from whoever has it to the Intake of the team with <paramref name="teamId" />; answers the Start date it dropped.</summary>
+    public DateMove SendToIntake(long teamId, DateTimeOffset now)
+    {
+        Place(new AssignmentPlacement(teamId), now);
+        return EnterIntake(now);
     }
 
     /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set; answers the Start date it dropped, as Intake holds none.</summary>
@@ -322,6 +352,34 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             Start = start,
             DidStopRepeat = StopRepeatWithoutDueDate(),
         };
+    }
+
+    /// <summary>Sets or clears the Start date; a new one the task cannot hold leaves it as it was and is answered with why.</summary>
+    public StartDateFault SetStartDate(DateOnly? start)
+    {
+        StartDateFault fault = start is { } date && date != StartDate ? CheckStartDate(date, DueDate) : StartDateFault.None;
+        if (fault == StartDateFault.None)
+            StartDate = start;
+
+        return fault;
+    }
+
+    /// <summary>Puts back the dates <paramref name="change" /> changed, with the Original due date, manual push and Repeat it took.</summary>
+    public void UndoDateChange(DateChange change)
+    {
+        if (change.Due.IsMoved)
+        {
+            DueDate = change.Due.From;
+            OriginalDueDate = change.OriginalDueDateBefore;
+            if (change.DidCountPush)
+                ManualPushCount--;
+
+            if (change.StoppedRepeat is { } repeat)
+                Repeat = repeat;
+        }
+
+        if (change.Start.IsMoved)
+            StartDate = change.Start.From;
     }
 
     /// <summary>
@@ -389,6 +447,8 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
         return due < start && from is { } was ? new DateMove(start, start.AddDays(due.DayNumber - was.DayNumber)) : new DateMove(start, start);
     }
+
+    private bool IsStartDateRequirementMet(DateOnly? due) => due is not null && !IsInIntake;
 
     private bool StopRepeatWithoutDueDate()
     {

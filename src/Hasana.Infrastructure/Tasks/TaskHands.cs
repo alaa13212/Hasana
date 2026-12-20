@@ -123,8 +123,7 @@ internal sealed class TaskHands(
             long teamId = task.AssigningTeamId;
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
             await notices.ProduceLandedAsync(task, teamId, cancellationToken);
-            task.Place(new AssignmentPlacement(teamId), clock.GetUtcNow());
-            activity.RecordStartMoved(task, task.EnterIntake(clock.GetUtcNow()));
+            activity.RecordStartMoved(task, task.SendToIntake(teamId, clock.GetUtcNow()));
         }, cancellationToken);
     }
 
@@ -209,7 +208,8 @@ internal sealed class TaskHands(
         DueDateChange? change = null;
         if (assignment.IsInIntake)
         {
-            DateOnly? nextDue = assignment.DueDate ?? task.RequestedDate ?? task.DueDate;
+            bool isRepeatCopy = await db.IsRepeatCopyAsync(task.Id, cancellationToken);
+            DateOnly? nextDue = assignment.DueDate ?? new AcceptDates(task.RequestedDate, task.DueDate, isRepeatCopy).DueDateWhenNoneNamed;
             if (nextDue is not null || task.DueDate is not null)
                 change = task.AcceptDueDate(nextDue);
         }
@@ -228,7 +228,7 @@ internal sealed class TaskHands(
         }
 
         if (applied.ShouldTellRequester || applied.DidPassRequested)
-            await notices.ProduceDueDateChangeAsync(task, applied, cancellationToken);
+            await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(applied), cancellationToken);
     }
 
     private async Task ApplyIntakeArrivalAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)

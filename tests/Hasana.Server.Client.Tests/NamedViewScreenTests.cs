@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Filtering;
 using Hasana.Application.Intake;
+using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Views;
@@ -37,7 +38,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
             [new ViewListing(PLAIN, "Plain", false), new ViewListing(BOARD, "Late board", true)], true));
         Server.Answer<ISavedViewService, ViewReference, FoundView>(service => service.GetViewAsync(default!, default), reference => new FoundView(reference.ViewId switch
         {
-            BOARD => new SavedViewSummary(BOARD, "Late board", true, new SavedViewSettings { Layout = ViewLayout.Board, Where = LATE, Sort = TaskSort.DueDate, IsDoneGrouped = true }),
+            BOARD => new SavedViewSummary(BOARD, "Late board", true, new SavedViewSettings { Layout = ViewLayout.Board, Where = LATE, Sort = TaskSort.DueDate, IsDoneGrouped = true }.ForPage(reference.Target.Page)),
             PLAIN => new SavedViewSummary(PLAIN, "Plain", false, new SavedViewSettings()),
             MADE => new SavedViewSummary(MADE, "Mine", false, new SavedViewSettings { Layout = ViewLayout.Board }),
             _ => null,
@@ -228,6 +229,135 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Contains($"named={BOARD}", Navigation.Uri);
         AssertFitsAPhone(page);
     }
+
+    [Theory]
+    [InlineData("en", "Views", "Default")]
+    [InlineData("ar", "العروض", "الافتراضي")]
+    public void My_Tasks_picks_a_view_without_putting_a_link_to_it_in_the_address(string code, string views, string defaultBadge)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        Assert.Equal(views, page.Find("#view-menu-toggle").TextContent.Trim());
+
+        page.Find("#view-menu-toggle").Click();
+        Assert.Empty(page.FindAll("#view-menu-list a"));
+        Assert.Equal(["Plain", $"Late board{defaultBadge}"], page.FindAll("#view-menu-list button").Select(item => item.TextContent.Trim()).ToArray());
+        page.Find($"#view-item-{BOARD}").Click();
+
+        Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(LastMyTasks().Where));
+        Assert.Contains("view=board", Navigation.Uri);
+        Assert.DoesNotContain("named=", Navigation.Uri);
+        Assert.Equal("Late board", page.Find("#view-menu-toggle bdi").TextContent);
+        Assert.Single(page.FindAll("#my-board"));
+        Assert.Empty(page.FindAll("#reset-view"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void My_Tasks_ignores_a_view_named_in_the_address()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}?named={BOARD}");
+
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+
+        Assert.Empty(Server.Sent<ISavedViewService, ViewReference>(service => service.GetViewAsync(default!, default)));
+        Assert.Equal("Views", page.Find("#view-menu-toggle").TextContent.Trim());
+    }
+
+    [Fact]
+    public void My_Tasks_opens_on_the_layout_of_its_default()
+    {
+        UseLanguage("en");
+        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),
+            new PageDefault(new SavedViewSummary(BOARD, "Late board", true, new SavedViewSettings { Layout = ViewLayout.Board }), true));
+
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+
+        Assert.Contains("view=board", Navigation.Uri);
+        Assert.Single(page.FindAll("#my-board"));
+        Assert.Empty(page.FindAll("#reset-default"));
+    }
+
+    [Fact]
+    public void Another_My_Tasks_tab_keeps_the_views_filter_and_offers_reset_and_saving()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        PickView(page, BOARD);
+
+        Navigation.NavigateTo(page.Find("#view-list").GetAttribute("href")!);
+
+        Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(LastMyTasks().Where));
+        Assert.DoesNotContain("view=board", Navigation.Uri);
+        page.Find("#save-view").Click();
+        ChangeViewForm form = Assert.Single(Server.Sent<ISavedViewService, ChangeViewForm>(service => service.ChangeViewAsync(default!, default)));
+        Assert.Equal((BOARD, ViewLayout.List, SavedViewPage.MyTasks), (form.ViewId, form.Settings.Layout, form.Target.Page));
+        page.Find("#reset-view").Click();
+        Assert.Contains("view=board", Navigation.Uri);
+    }
+
+    [Fact]
+    public void A_new_My_Tasks_view_holds_what_the_page_shows_and_is_the_one_shown()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}?view=board");
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+
+        page.Find("#new-view-name").Change("Mine");
+        page.Find("#new-view-form").Submit();
+
+        NewViewForm form = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default)));
+        Assert.Equal(("Mine", ViewLayout.Board, SavedViewPage.MyTasks), (form.Name, form.Settings.Layout, form.Target.Page));
+        Assert.Equal("Mine", page.Find("#view-menu-toggle").TextContent.Trim());
+        Assert.DoesNotContain("named=", Navigation.Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "The view Plain is deleted. The tasks stay as they are.")]
+    [InlineData("ar", "يُحذف العرض Plain. وتبقى المهام كما هي.")]
+    public void The_shown_My_Tasks_view_is_renamed_made_default_and_deleted(string code, string intro)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        PickView(page, PLAIN);
+
+        page.Find("#view-actions-button").Click();
+        page.Find("#rename-view-name").Change("Plainer");
+        page.Find("#rename-view-form").Submit();
+        page.Find("#view-actions-button").Click();
+        page.Find("#make-default-view").Click();
+        page.Find("#view-actions-button").Click();
+        Assert.Contains(intro, page.Find("#view-actions-menu").TextContent);
+        page.Find("#delete-view-confirm").Click();
+
+        Assert.Equal("Plainer", Assert.Single(Server.Sent<ISavedViewService, RenameViewForm>(service => service.RenameViewAsync(default!, default))).Name);
+        Assert.Equal(PLAIN, Assert.Single(Server.Sent<ISavedViewService, ViewReference>(service => service.SetDefaultViewAsync(default!, default))).ViewId);
+        Assert.Equal(PLAIN, Assert.Single(Server.Sent<ISavedViewService, ViewReference>(service => service.DeleteViewAsync(default!, default))).ViewId);
+        Assert.Empty(page.FindAll("#view-actions-button"));
+    }
+
+    [Fact]
+    public void Picking_a_My_Tasks_view_deleted_elsewhere_opens_the_default_with_a_notice()
+    {
+        UseLanguage("en");
+        Server.Answer<ISavedViewService, PageViews>(service => service.GetViewsAsync(default!, default), new PageViews([new ViewListing(999, "Gone", false)], true));
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}?view=board");
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+
+        PickView(page, 999);
+
+        Assert.Single(page.FindAll("#view-gone"));
+        Assert.DoesNotContain("view=board", Navigation.Uri);
+    }
+
+    private static void PickView(IRenderedComponent<MyTasksPage> page, long viewId)
+    {
+        page.Find("#view-menu-toggle").Click();
+        page.Find($"#view-item-{viewId}").Click();
+    }
+
+    private MyTasksQuery LastMyTasks() => Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default)).Last();
 
     private IRenderedComponent<ProjectPage> ShowProject() => Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, PROJECT));
 }

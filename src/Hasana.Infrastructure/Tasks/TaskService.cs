@@ -5,7 +5,6 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Sections;
-using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -52,6 +51,7 @@ internal sealed class TaskService(
     IDraftClearing drafts,
     INoticeProducer notices,
     IMentionFollowing following,
+    IMentionRelating relating,
     ICurrentSession session,
     IVisibility visibility,
     ITaskHands hands,
@@ -116,7 +116,8 @@ internal sealed class TaskService(
             task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
             task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
-            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, canChange && (task.Repeat is not null || task.CanHaveRepeat));
+            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(callerId, canChange) && (task.Repeat is not null || task.CanHaveRepeat),
+            task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -182,8 +183,10 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
         string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
-        await changes.ChangeTaskAsync(form.TaskId, async task =>
+        long[] held = [form.TaskId, .. description.Value.Mentions().Except(seen.Mentions()).IdsOf(MentionKind.Task)];
+        await changes.ChangeTasksAsync(held, async () =>
         {
+            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             string previous = task.Description;
             await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
             if (description.Value == previous)
@@ -194,8 +197,10 @@ internal sealed class TaskService(
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            await following.FollowMentionedPeopleAsync(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+            List<MentionLink> added = description.Value.Mentions().Except(previous.Mentions()).ToList();
+            await following.FollowMentionedPeopleAsync(task.Id, added, cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
+            await relating.RelateMentionedTasksAsync(task.Id, added, cancellationToken);
         }, cancellationToken);
     }
 
@@ -278,54 +283,15 @@ internal sealed class TaskService(
             task.RequestedDate = form.Date;
         }, cancellationToken);
 
-    public async Task ChangeDueDateAsync(ChangeDueDateForm form, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(form);
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
-        {
-            await RequireMayChangeDatesAsync(task, cancellationToken);
-
-            string? reason = await FormatReasonAsync(form, cancellationToken);
-            if (form.DueDate == task.DueDate)
-                return;
-
-            DueDateChange change = task.ChangeDueDate(form.DueDate);
-            activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, change.From.ToIsoDate(), change.To.ToIsoDate(), Reason: reason));
-            activity.RecordStartMoved(task, change.Start);
-            activity.RecordRepeatStopped(task, change);
-            await followUp.NoteDueDateChangedAsync(task, cancellationToken);
-            await notices.ProduceDueDateChangeAsync(task, change, cancellationToken);
-        }, cancellationToken);
-    }
-
-    public async Task ChangeStartDateAsync(TaskDateForm form, CancellationToken cancellationToken) =>
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
-        {
-            await RequireMayChangeDatesAsync(task, cancellationToken);
-
-            if (form.Date is not { } start)
-            {
-                RecordStartChange(task, null);
-                return;
-            }
-
-            if (task.IsInIntake)
-                throw new RefusedException(Refusal.StartDateNotInIntake);
-
-            if (!task.CanHaveStartDate)
-                throw new RefusedException(Refusal.StartDateNeedsDueDate);
-
-            if (task.IsStartAfterDue(start))
-                throw new RefusedException(Refusal.StartDateAfterDueDate);
-
-            RecordStartChange(task, start);
-        }, cancellationToken);
-
     public async Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeTaskUnderParentsAsync(form.TaskId, async task =>
+        await changes.ChangeTaskUnderParentsAsReaderAsync(form.TaskId, async task =>
         {
+            long callerId = session.RequirePersonId();
+            if (!task.MayChangeRepeat(callerId, await tasks.CanChangeAsync(task, cancellationToken)))
+                throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+
             if (form.Pattern is not { } pattern)
             {
                 StopRepeat(task);
@@ -345,7 +311,7 @@ internal sealed class TaskService(
                 return;
 
             activity.Record(task, new ActivityChange(ActivityKind.RepeatChanged, task.Repeat?.Kind.ToString(), pattern.Kind.ToString()));
-            task.Repeat = Repeat.Start(pattern, due);
+            task.Repeat = task.Repeat?.ChangedTo(pattern, due) ?? Repeat.Start(pattern, due).FirstSetBy(callerId);
         }, cancellationToken);
     }
 
@@ -375,25 +341,6 @@ internal sealed class TaskService(
         db.Tasks.AnyAsync(other => other.Repeat != null && (db.TaskAncestors.Any(link => link.TaskId == taskId && link.AncestorId == other.Id)
                                                             || db.TaskAncestors.Any(link => link.TaskId == other.Id && link.AncestorId == taskId)), cancellationToken);
 
-    private void RecordStartChange(TaskItem task, DateOnly? start)
-    {
-        if (start == task.StartDate)
-            return;
-
-        activity.Record(task, ActivityChange.StartDateMoved(new DateMove(task.StartDate, start)));
-        task.StartDate = start;
-    }
-
-    private async Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        if (task.IsClosed)
-            throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
-
-        TeamRights teamRights = await rights.GetAsync(session.RequirePersonId(), task.AssigningTeamId, cancellationToken);
-        if (!task.MayChangeDueDate(session.RequirePersonId(), teamRights))
-            throw new RefusedException(Refusal.DueDateNotAllowed);
-    }
-
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);
 
     /// <summary>The readable subtasks of a task by its sections, those in no section first.</summary>
@@ -410,27 +357,6 @@ internal sealed class TaskService(
             .OrderBy(subtask => subtask.Position)
             .ThenBy(subtask => subtask.Id);
         return await taskRows.ReadAsync(new TaskRowsSource<TaskItem>(reader, subtasks, subtask => subtask, subtask => subtask.SectionId), sections, cancellationToken);
-    }
-
-    private async Task<string?> FormatReasonAsync(ChangeDueDateForm form, CancellationToken cancellationToken)
-    {
-        string? preset = string.IsNullOrWhiteSpace(form.ReasonPreset) ? null : form.ReasonPreset.Trim();
-        string? text = string.IsNullOrWhiteSpace(form.ReasonText) ? null : form.ReasonText.Trim();
-        if (preset is not null && !OrganisationSettings.OTHER_REASON_NAMES.Contains(preset, StringComparer.OrdinalIgnoreCase))
-        {
-            string[] presets = await db.Organisations.AsNoTracking().Select(organisation => organisation.DueDateReasonPresets).SingleAsync(cancellationToken);
-            if (!presets.Contains(preset, StringComparer.Ordinal))
-                throw new RefusedException(Refusal.UnknownDueDateReasonPreset);
-        }
-
-        if (preset is null)
-            return text;
-
-        if (text is null)
-            return preset;
-
-        string combined = $"{preset}: {text}";
-        return combined.Length <= TaskActivity.MAX_VALUE_LENGTH ? combined : combined[..TaskActivity.MAX_VALUE_LENGTH];
     }
 
     /// <summary>Records on the parent a subtask's move from the section <paramref name="from" />, or within it.</summary>

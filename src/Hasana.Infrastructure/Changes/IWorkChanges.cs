@@ -23,6 +23,9 @@ internal interface IWorkChanges
     /// </summary>
     Task ChangeTaskUnderParentsAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="ChangeTaskAsReaderAsync" />, holding the tasks above it too.</summary>
+    Task ChangeTaskUnderParentsAsReaderAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken);
+
     /// <summary>As <see cref="ChangeTaskAsReaderAsync" />, holding the project too, for a decision about the task's place in it.</summary>
     Task ChangeTaskHomeAsync(HomeKey home, Func<TaskItem, Task> decide, CancellationToken cancellationToken);
 

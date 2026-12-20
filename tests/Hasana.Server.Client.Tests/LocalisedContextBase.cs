@@ -68,12 +68,12 @@ public abstract partial class LocalisedContextBase : BunitContext
     protected static string? PlainSpaces(string? text) => text?.Replace('\u202F', ' ');
 
     /// <summary>
-    ///     Checks through the markup that <paramref name="screen" /> fits a phone: no inline styles and no fixed width
-    ///     wider than a phone. bUnit has no layout engine to measure with.
+    ///     Checks through the markup that <paramref name="screen" /> fits a phone: no inline styles beyond custom
+    ///     properties, which lay nothing out by themselves, and no fixed width wider than a phone. bUnit has no layout engine to measure with.
     /// </summary>
     protected static void AssertFitsAPhone<TComponent>(IRenderedComponent<TComponent> screen) where TComponent : IComponent
     {
-        Assert.Empty(screen.FindAll("[style]"));
+        Assert.All(screen.FindAll("[style]"), element => Assert.Matches(CustomPropertiesOnly(), element.GetAttribute("style")!));
         Assert.All(screen.FindAll("[class]").SelectMany(element => element.ClassList), FitsAPhone);
     }
 
@@ -85,6 +85,9 @@ public abstract partial class LocalisedContextBase : BunitContext
 
         Assert.True(int.Parse(width.Groups["units"].Value) * TAILWIND_SPACING_PX <= PHONE_WIDTH_PX, $"{cssClass} is wider than a phone.");
     }
+
+    [GeneratedRegex(@"^\s*(?:--[\w-]+\s*:[^;]*(?:;\s*|$))*$")]
+    private static partial Regex CustomPropertiesOnly();
 
     [GeneratedRegex(@"^(?:\w+:)*(?:min-)?w-(?<units>\d+)$")]
     private static partial Regex FixedWidth();
