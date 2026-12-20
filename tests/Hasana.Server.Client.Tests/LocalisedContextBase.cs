@@ -72,6 +72,9 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// </summary>
     protected static string? PlainSpaces(string? text) => text?.Replace('\u202F', ' ');
 
+    /// <summary><paramref name="text" /> with each run of whitespace, such as markup's line breaks, made one space.</summary>
+    protected static string Flat(string text) => Whitespace().Replace(text, " ");
+
     /// <summary>Renders the page as the shell does for <paramref name="person" /> signed in.</summary>
     protected IRenderedComponent<TPage> RenderSignedIn<TPage>(SignedInPerson person) where TPage : IComponent =>
         Render<CascadingValue<SignedInPerson>>(parameters => parameters
@@ -96,6 +99,9 @@ public abstract partial class LocalisedContextBase : BunitContext
 
         Assert.True(int.Parse(width.Groups["units"].Value) * TAILWIND_SPACING_PX <= PHONE_WIDTH_PX, $"{cssClass} is wider than a phone.");
     }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
 
     [GeneratedRegex(@"^\s*(?:--[\w-]+\s*:[^;]*(?:;\s*|$))*$")]
     private static partial Regex CustomPropertiesOnly();

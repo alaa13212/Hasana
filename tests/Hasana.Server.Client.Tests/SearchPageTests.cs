@@ -107,6 +107,35 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Equal(42, Assert.Single(Server.Sent<IRecordedDecisionService, long>(service => service.GetAsync(0, default))));
     }
 
+    [Theory]
+    [InlineData("en", "Superseded by")]
+    [InlineData("ar", "حلّ محلّه")]
+    public void A_superseded_recorded_decision_is_muted_and_names_the_decision_that_supersedes_it_which_opens_from_there(string code, string supersededBy)
+    {
+        UseLanguage(code);
+        RecordedDecisionSummary newer = new(43, 1, "Ship the rig in June", new DateOnly(2026, 12, 9), []);
+        RecordedDecisionSummary older = new(41, 1, "Ship the rig in May", new DateOnly(2026, 12, 7), [], SupersededBy: new SupersedingDecisionView(43, "Ship the rig in June"));
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), FOUND with
+        {
+            RecordedDecisions = new SearchGroup<RecordedDecisionResult>([new RecordedDecisionResult(newer, "Spring release"), new RecordedDecisionResult(older, "Spring release")], 2),
+        });
+        Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default),
+            new RecordedDecisionView(newer, "Spring release", false, string.Empty, string.Empty, [], [], new RecordedDecisionHistory([], false), [], 0));
+
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
+
+        Assert.Empty(page.FindAll("#search-recorded-decision-open-43-superseded"));
+        Assert.Contains("text-muted", page.Find("#search-recorded-decision-open-41").ClassList);
+        Assert.DoesNotContain("line-through", page.Find("#search-recorded-decision-open-41").ClassList);
+        Assert.Equal($"{supersededBy} Ship the rig in June", Flat(page.Find("#search-recorded-decision-open-41-superseded").TextContent));
+        AssertFitsAPhone(page);
+
+        page.Find("#search-recorded-decision-open-41-superseded-open").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Ship the rig in June", page.Find("#search-recorded-decision-details-what").TextContent));
+        Assert.Equal(43, Assert.Single(Server.Sent<IRecordedDecisionService, long>(service => service.GetAsync(0, default))));
+    }
+
     [Fact]
     public void A_completed_task_is_dimmed_and_a_task_shows_its_project_and_status_under_its_name()
     {

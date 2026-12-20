@@ -3,19 +3,19 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-    <RecordedDecisionLink Id="@Id" Decision="Decision" DetailsId="@DetailsId" Class="@(Decision.IsWithdrawn ? "text-muted line-through" : "font-medium")" OnOpen="OnOpen"/>
+    <RecordedDecisionLink Id="@Id" Decision="Decision" DetailsId="@DetailsId" Class="@WhatClass" OnOpen="OnOpen"/>
     <span class="text-muted flex flex-wrap gap-x-2 text-sm">
         @if (ProjectName is not null)
         {
             <UserText Text="@ProjectName"/>
         }
         <span>@Decision.DecidedOn.ToShortDate()</span>
-        @if (Decision.IsWithdrawn)
+        @if (Decision.State == RecordedDecisionState.Withdrawn)
         {
             <span id="@($"{Id}-withdrawn")">@Localizer["RecordedDecisionWithdrawn"]</span>
         }
     </span>
-    @if (Decision.IsSuperseded)
+    @if (Decision.State == RecordedDecisionState.Superseded)
     {
         <SupersededByNote Id="@($"{Id}-superseded")" Decision="Decision.SupersededBy" DetailsId="@DetailsId" OnOpen="OnOpen"/>
     }
@@ -41,4 +41,12 @@
     /// <summary>Runs with the id of the decision as the dialog opens.</summary>
     [Parameter, EditorRequired]
     public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>A withdrawn decision is struck through and a superseded one muted, as the project's Decisions tab shows them.</summary>
+    private string WhatClass => Decision.State switch
+    {
+        RecordedDecisionState.Withdrawn => "text-muted line-through",
+        RecordedDecisionState.Superseded => "text-muted",
+        _ => "font-medium",
+    };
 }

@@ -504,9 +504,6 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
         Assert.Contains(asked, entries[1]);
     }
 
-    /// <summary>The <paramref name="text" /> with each run of white space as one space.</summary>
-    private static string Flat(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
-
     private static ProjectActivityView ActivityOf(ProjectActivityKind kind) =>
         new(SARA, DefaultServerAnswers.POSTED, kind, null, null) { ToLabelOrName = "Ship in May" };
 

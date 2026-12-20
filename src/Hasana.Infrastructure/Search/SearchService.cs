@@ -116,7 +116,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
 
     /// <summary>
     ///     The Recorded decisions of the projects the searcher may read that have every word in what or why, those with the words in what first,
-    ///     the standing before the withdrawn among each, the newest first.
+    ///     the standing before the superseded and those before the withdrawn among each, the newest first.
     /// </summary>
     private async Task<SearchGroup<RecordedDecisionResult>> FindRecordedDecisionsAsync(SearchRequest request, CancellationToken cancellationToken)
     {
@@ -128,6 +128,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         List<RecordedDecision> shown = await found.AsNoTracking()
             .OrderByDescending(SearchExtensions.MatchesAll<RecordedDecision>(decision => decision.WhatSearchText, request.Terms))
             .ThenBy(decision => decision.WithdrawnAt != null)
+            .ThenBy(decision => decision.SupersededBy.Any(link => link.Decision.WithdrawnAt == null))
             .ThenByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
             .Skip(request.Skip).Take(request.Take)
             .ForSummary()

@@ -80,6 +80,38 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
     }
 
     [Fact]
+    public async Task A_superseded_decision_is_found_marked_superseded_after_standing_ones_and_before_withdrawn_ones_of_equal_match()
+    {
+        long superseded = await RecordAsync("Launch in May", form => form.DecidedOn = Today().AddDays(-5));
+        long standing = await RecordAsync("Launch in June", form =>
+        {
+            form.DecidedOn = Today().AddDays(-10);
+            form.SupersededDecisionIds = [superseded];
+        });
+        long withdrawn = await RecordAsync("Launch in April");
+        await Decisions(_mona).WithdrawAsync(withdrawn, Ct);
+
+        SearchResults found = await SearchAsync(_omar, "launch");
+
+        Assert.Equal([(standing, RecordedDecisionState.Standing), (superseded, RecordedDecisionState.Superseded), (withdrawn, RecordedDecisionState.Withdrawn)],
+            found.RecordedDecisions.Items.Select(result => (result.Decision.Id, result.Decision.State)));
+        Assert.Equal(new SupersedingDecisionView(standing, "Launch in June"), found.RecordedDecisions.Items[1].Decision.SupersededBy);
+    }
+
+    [Fact]
+    public async Task A_decision_stands_again_in_search_once_the_one_superseding_it_is_withdrawn()
+    {
+        long earlier = await RecordAsync("Print the posters");
+        long newer = await RecordAsync("Print the posters in colour", form => form.SupersededDecisionIds = [earlier]);
+        await Decisions(_mona).WithdrawAsync(newer, Ct);
+
+        SearchResults found = await SearchAsync(_omar, "posters");
+
+        Assert.Equal([(earlier, RecordedDecisionState.Standing), (newer, RecordedDecisionState.Withdrawn)], found.RecordedDecisions.Items.Select(result => (result.Decision.Id, result.Decision.State)));
+        Assert.Null(found.RecordedDecisions.Items[0].Decision.SupersededBy);
+    }
+
+    [Fact]
     public async Task Decisions_are_left_out_of_a_deleted_project_and_out_of_a_search_by_filter_or_scope()
     {
         long kept = await RecordAsync("Order the banners");
@@ -114,16 +146,19 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
     {
         long open = await RecordAsync("Hire a photographer");
         long withdrawn = await RecordAsync("Hire a caterer");
+        long superseded = await RecordAsync("Hire a florist", form => form.DecidedOn = Today().AddDays(-1));
         await RecordAsync("Hire a lawyer", form => form.ProjectId = _private);
         await Decisions(_mona).WithdrawAsync(withdrawn, Ct);
+        await RecordAsync("Skip the flowers", form => form.SupersededDecisionIds = [superseded]);
         await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_omar.Browser, AgentAccess.ReadOnly)).AccessToken);
 
         AgentSearchResults found = await agent.ReadAsync<AgentSearchResults>("search", new { search = new { query = "hire" } });
         AgentSearchResults paged = await agent.ReadAsync<AgentSearchResults>("search", new { search = new { query = "hire", kind = "RecordedDecision" } });
 
-        Assert.Equal([(open, RecordedDecisionState.Standing), (withdrawn, RecordedDecisionState.Withdrawn)], found.RecordedDecisions.Items.Select(result => (result.Id, result.State)));
+        Assert.Equal([(open, RecordedDecisionState.Standing), (superseded, RecordedDecisionState.Superseded), (withdrawn, RecordedDecisionState.Withdrawn)],
+            found.RecordedDecisions.Items.Select(result => (result.Id, result.State)));
         Assert.Equal(("Spring release", "Hire a photographer"), (found.RecordedDecisions.Items[0].ProjectName, found.RecordedDecisions.Items[0].What));
-        Assert.Equal(2, paged.RecordedDecisions.Items.Count);
+        Assert.Equal(3, paged.RecordedDecisions.Items.Count);
         Assert.Null(paged.RecordedDecisions.NextCursor);
     }
 
