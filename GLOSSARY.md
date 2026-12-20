@@ -170,7 +170,7 @@ How many Working days a team aims to triage an Intake item within, 2 working day
 ## Tasks
 
 **Delivery project**:
-A project, owned by one team, whose List view shows every task by default; the kind of project that has an end. It may have a start date and a Target finish, and owns any Milestones. Whoever works on the owning team's projects completes it at any time, its open tasks staying open, by posting a Complete Status update, and reopens it by posting any other status; an agent may also reopen it, and complete it again while its latest update is Complete.
+A project, owned by one team, whose List view shows every task by default; the kind of project that has an end. It may have a start date and a Target finish, and owns any Milestones. Whoever works on the owning team's projects completes it at any time, its open tasks staying open, by posting a Complete Status update, and reopens it by posting any other status, by editing the completing update to another status or deleting it, or from the project's menu; an agent may also reopen it, and complete it again while its latest update is Complete. Completing and reopening are recorded in its Project activity.
 
 **Target finish**:
 The day a Delivery project is planned to end, optional, set and changed by whoever works on the owning team's projects. The first one set is kept beside it once it moves, and no reason is asked. The project is late once it has passed while the project is not completed.
@@ -183,7 +183,7 @@ A task marked as a point a Delivery project reaches, with a date once one is set
 A project, owned by one team, whose List view shows open tasks and those closed within the Backlog completion window by default; the kind of project that never ends.
 
 **Archived project**:
-A project, Delivery project or Backlog, that whoever works on the owning team's projects has put away, and may bring back: it leaves the side navigation, the default project list, the team page's project list and project pickers, the filter builder's and the mention picker's among them, and shows under the project list's Archived view. It opens and changes as before under an Archived banner, and its tasks still count in My Tasks, Workload and search.
+A project, Delivery project or Backlog, that whoever works on the owning team's projects has put away, and may bring back: it leaves the side navigation, the default project list, the team page's project list and project pickers, the filter builder's and the mention picker's among them, and shows under the project list's Archived view. It opens and changes as before under an Archived banner, and its tasks still count in My Tasks, Workload and search. Archiving and bringing it back are recorded in its Project activity.
 
 **Completion filter**:
 The one choice on a project's List and Board views of which tasks show by whether they are completed: Incomplete; Incomplete plus completed within a window; Completed only within a window; All. The window is the last N days or since a date.

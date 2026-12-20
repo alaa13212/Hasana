@@ -5313,6 +5313,12 @@
   <data name="ProjectActivityReopened" xml:space="preserve">
     <value>reopened the project</value>
   </data>
+  <data name="ProjectActivityArchived" xml:space="preserve">
+    <value>archived the project</value>
+  </data>
+  <data name="ProjectActivityUnarchived" xml:space="preserve">
+    <value>unarchived the project</value>
+  </data>
   <data name="RefusalProjectCompletionNeedsCompleteUpdate" xml:space="preserve">
     <value>A project completes with a Complete status update. Post one to complete it.</value>
   </data>

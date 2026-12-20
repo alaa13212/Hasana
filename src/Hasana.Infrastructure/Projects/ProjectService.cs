@@ -243,10 +243,15 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            if (project.IsArchived == form.IsArchived)
+                return;
+
             if (form.IsArchived)
                 project.Archive();
             else
                 project.Unarchive();
+
+            activity.Record(project.Id, new ProjectActivityChange(form.IsArchived ? ProjectActivityKind.Archived : ProjectActivityKind.Unarchived));
         }, cancellationToken);
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long projectId, CancellationToken cancellationToken)

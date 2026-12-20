@@ -95,6 +95,8 @@
         ProjectActivityKind.StatusUpdateDeleted => Localizer["ProjectActivityStatusUpdateDeleted", entry.FromLabelOrName!],
         ProjectActivityKind.Completed => Localizer["ProjectActivityCompleted"],
         ProjectActivityKind.Reopened => Localizer["ProjectActivityReopened"],
+        ProjectActivityKind.Archived => Localizer["ProjectActivityArchived"],
+        ProjectActivityKind.Unarchived => Localizer["ProjectActivityUnarchived"],
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 

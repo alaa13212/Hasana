@@ -5313,6 +5313,12 @@
   <data name="ProjectActivityReopened" xml:space="preserve">
     <value>أعاد فتح المشروع</value>
   </data>
+  <data name="ProjectActivityArchived" xml:space="preserve">
+    <value>أرشف المشروع</value>
+  </data>
+  <data name="ProjectActivityUnarchived" xml:space="preserve">
+    <value>ألغى أرشفة المشروع</value>
+  </data>
   <data name="RefusalProjectCompletionNeedsCompleteUpdate" xml:space="preserve">
     <value>يكتمل المشروع بتحديث حالة «مكتمل». انشر تحديثًا كهذا لإكماله.</value>
   </data>

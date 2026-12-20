@@ -91,6 +91,52 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task Editing_the_completing_update_to_another_status_reopens_the_project_and_other_edits_keep_it_completed()
+    {
+        long earlier = await PostAsync(_mona, new Post(StatusUpdateValue.OnTrack, "Week one"));
+        long completing = await PostAsync(_mona, new Post(StatusUpdateValue.Complete, "Shipped"));
+
+        await EditAsync(_sami, new Edit(earlier, StatusUpdateValue.AtRisk, "Week one"));
+        await EditAsync(_sami, new Edit(completing, StatusUpdateValue.Complete, "Shipped at last"));
+        Assert.True(await IsCompletedAsync());
+
+        await EditAsync(_sami, new Edit(completing, StatusUpdateValue.OffTrack, "Shipped at last"));
+
+        Assert.False(await IsCompletedAsync());
+        Assert.Equal((ProjectActivityKind.Reopened, "Sami Nasser"), (await ActivityAsync()).Select(entry => (entry.Kind, entry.Actor.Name)).First());
+        await EditAsync(_sami, new Edit(completing, StatusUpdateValue.Complete, "Shipped at last"));
+        Assert.False(await IsCompletedAsync());
+    }
+
+    [Fact]
+    public async Task Deleting_the_completing_update_reopens_the_project_and_deleting_an_earlier_one_does_not()
+    {
+        long earlier = await PostAsync(_mona, new Post(StatusUpdateValue.OnTrack, "Week one"));
+        long completing = await PostAsync(_mona, new Post(StatusUpdateValue.Complete, "Shipped"));
+
+        await Updates(_sami).DeleteAsync(earlier, Ct);
+        Assert.True(await IsCompletedAsync());
+
+        await Updates(_sami).DeleteAsync(completing, Ct);
+
+        Assert.False(await IsCompletedAsync());
+        Assert.Equal([ProjectActivityKind.StatusUpdateDeleted, ProjectActivityKind.Reopened], (await ActivityAsync()).Take(2).Select(entry => entry.Kind).Order());
+    }
+
+    [Fact]
+    public async Task Archiving_and_unarchiving_are_in_the_Project_activity_once_each()
+    {
+        await SetArchivedAsync(_mona, new ProjectArchiveForm { ProjectId = _project, IsArchived = true });
+        await SetArchivedAsync(_sami, new ProjectArchiveForm { ProjectId = _project, IsArchived = true });
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await SetArchivedAsync(_sami, new ProjectArchiveForm { ProjectId = _project, IsArchived = false });
+        await SetArchivedAsync(_mona, new ProjectArchiveForm { ProjectId = _project, IsArchived = false });
+
+        Assert.Equal([(ProjectActivityKind.Unarchived, "Sami Nasser"), (ProjectActivityKind.Archived, "Mona Al-Saud")],
+            (await ActivityAsync()).Where(entry => entry.Kind is ProjectActivityKind.Archived or ProjectActivityKind.Unarchived).Select(entry => (entry.Kind, entry.Actor.Name)));
+    }
+
+    [Fact]
     public async Task A_Backlog_never_completes()
     {
         long backlog = await _mona.CreateBacklogAsync("Chores", _art);
@@ -165,6 +211,14 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
     private Task<long> PostAsync(TestWorkspace.Member by, Post post) =>
         _workspace.Server.Api<IStatusUpdateService>(by.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = post.Value, Title = post.Title }, Ct);
 
+    private IStatusUpdateService Updates(TestWorkspace.Member by) => _workspace.Server.Api<IStatusUpdateService>(by.Browser);
+
+    private async Task EditAsync(TestWorkspace.Member by, Edit edit)
+    {
+        StatusUpdateContent seen = StatusUpdateContent.Of(await Updates(by).GetStatusUpdateAsync(edit.StatusUpdateId, Ct));
+        await Updates(by).EditAsync(new StatusUpdateEditForm { StatusUpdateId = edit.StatusUpdateId, Previous = seen, Value = edit.Value, Title = edit.Title }, Ct);
+    }
+
     private Task SetCompletedAsync(TestWorkspace.Member by, bool isCompleted) =>
         by.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = _project, IsCompleted = isCompleted }, Ct);
 
@@ -175,6 +229,8 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
     private async Task<ProjectSummary> SummaryAsync(long projectId) => (await _mona.Projects.GetProjectsAsync(Ct)).Single(project => project.Id == projectId);
 
     private Task<IReadOnlyList<ProjectActivityView>> ActivityAsync() => _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct);
+
+    private sealed record Edit(long StatusUpdateId, StatusUpdateValue Value, string Title);
 
     private sealed record Post(StatusUpdateValue Value, string Title);
 }

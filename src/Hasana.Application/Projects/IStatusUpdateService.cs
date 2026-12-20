@@ -27,12 +27,14 @@ public interface IStatusUpdateService
     Task<long> PostAsync(NewStatusUpdateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Changes what an update says, keeping its progress and posting date and marking it Edited, telling those it newly mentions.
-    ///     Refuses with <see cref="Refusal.UnknownStatusUpdate" />, <see cref="Refusal.ProjectChangeNotAllowed" />, and with
-    ///     <see cref="Refusal.StatusUpdateChanged" /> when it no longer says what the form says the caller saw.
+    ///     Changes what an update says, keeping its progress and posting date and marking it Edited, telling those it newly mentions; a completed project whose latest
+    ///     update is no longer a Complete one reopens. Refuses with <see cref="Refusal.UnknownStatusUpdate" />, <see cref="Refusal.ProjectChangeNotAllowed" />, and
+    ///     with <see cref="Refusal.StatusUpdateChanged" /> when it no longer says what the form says the caller saw.
     /// </summary>
     Task EditAsync(StatusUpdateEditForm form, CancellationToken cancellationToken);
 
-    /// <summary>Deletes an update for good; refuses with <see cref="Refusal.UnknownStatusUpdate" /> and <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
+    /// <summary>
+    ///     Deletes an update for good, reopening a completed project whose latest update is then no longer a Complete one; refuses with <see cref="Refusal.UnknownStatusUpdate" /> and <see cref="Refusal.ProjectChangeNotAllowed" />.
+    /// </summary>
     Task DeleteAsync(long statusUpdateId, CancellationToken cancellationToken);
 }

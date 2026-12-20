@@ -117,17 +117,34 @@ internal sealed class StatusUpdateService(
             update.CurrentProgress = currentProgress.Value;
             update.NextSteps = nextSteps.Value;
             update.IsEdited = true;
+            await ReopenUnlessLatestIsCompleteAsync(update.ProjectId, deletedId: null, cancellationToken);
             await notices.ProduceStatusUpdateMentionsAsync(update, previous, cancellationToken);
         }, cancellationToken);
     }
 
     public Task DeleteAsync(long statusUpdateId, CancellationToken cancellationToken) =>
-        ChangeAsync(statusUpdateId, update =>
+        ChangeAsync(statusUpdateId, async update =>
         {
             activity.Record(update.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdateDeleted) { FromLabelOrName = update.Title });
             db.StatusUpdates.Remove(update);
-            return Task.CompletedTask;
+            await ReopenUnlessLatestIsCompleteAsync(update.ProjectId, update.Id, cancellationToken);
         }, cancellationToken);
+
+    /// <summary>
+    ///     Reopens a completed project whose latest Status update, once an edit or a deletion is in, is no longer a Complete one: the update that completed it was
+    ///     edited to another status or deleted. The edited update is the tracked entity the query hands back, so its new value counts.
+    /// </summary>
+    private async Task ReopenUnlessLatestIsCompleteAsync(long projectId, long? deletedId, CancellationToken cancellationToken)
+    {
+        Project project = await db.Projects.SingleAsync(item => item.Id == projectId, cancellationToken);
+        if (!project.IsCompleted)
+            return;
+
+        StatusUpdate? latest = await db.StatusUpdates.Where(item => item.ProjectId == projectId && item.Id != deletedId)
+            .OrderByDescending(item => item.PostedAt).ThenByDescending(item => item.Id).FirstOrDefaultAsync(cancellationToken);
+        if (latest?.Value != StatusUpdateValue.Complete)
+            completion.Reopen(project);
+    }
 
     private async Task<StatusUpdateView> ViewAsync(StatusUpdate update, bool canEdit, CancellationToken cancellationToken)
     {

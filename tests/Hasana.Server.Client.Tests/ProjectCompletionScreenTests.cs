@@ -28,7 +28,7 @@ public sealed class ProjectCompletionScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Completed", "This project is archived.", "Unarchive", "Reopen project")]
     [InlineData("ar", "مكتمل", "هذا المشروع مؤرشف.", "إلغاء الأرشفة", "إعادة فتح المشروع")]
-    public void A_completed_archived_project_says_so_and_reopens_through_a_new_status_update(string code, string completed, string archived, string unarchive, string reopen)
+    public void A_completed_archived_project_says_so_and_reopens_from_its_menu(string code, string completed, string archived, string unarchive, string reopen)
     {
         UseLanguage(code);
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { IsCompleted = true, IsArchived = true });
@@ -40,9 +40,15 @@ public sealed class ProjectCompletionScreenTests : LocalisedContextBase
         Assert.StartsWith(archived, page.Find("#project-archived").TextContent.Trim());
         Assert.Equal(unarchive, page.Find("#project-unarchive").TextContent);
         Assert.Equal(unarchive, page.Find("#project-archive").TextContent.Trim());
-        Assert.Equal(reopen, page.Find("#project-completion").TextContent.Trim());
-        Assert.Equal($"/projects/{DefaultServerAnswers.LAUNCH}/status-updates/new?value=OnTrack", page.Find("#project-completion").GetAttribute("href"));
+        Assert.Equal(reopen, page.Find("#project-reopen").TextContent.Trim());
+        Assert.Equal("BUTTON", page.Find("#project-reopen").TagName);
+        Assert.Empty(page.FindAll("#project-completion"));
         AssertFitsAPhone(page);
+
+        page.Find("#project-reopen").Click();
+
+        ProjectCompletionForm sent = Assert.Single(Server.Sent<IProjectService, ProjectCompletionForm>(service => service.SetCompletedAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, false), (sent.ProjectId, sent.IsCompleted));
     }
 
     [Fact]
@@ -65,12 +71,11 @@ public sealed class ProjectCompletionScreenTests : LocalisedContextBase
     public void A_reader_who_may_not_change_the_project_and_a_Backlog_offer_no_completion()
     {
         UseLanguage("en");
-        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false, IsArchived = true });
-
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false, IsArchived = true, IsCompleted = true });
         IRenderedComponent<ProjectPage> page = Show();
         page.Find("#project-actions-button").Click();
 
-        Assert.Empty(page.FindAll("#project-completion, #project-archive, #project-unarchive"));
+        Assert.Empty(page.FindAll("#project-completion, #project-reopen, #project-archive, #project-unarchive"));
         Assert.Single(page.FindAll("#project-archived"));
 
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Kind = ProjectKind.Backlog });
@@ -121,19 +126,20 @@ public sealed class ProjectCompletionScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "completed the project", "reopened the project")]
-    [InlineData("ar", "أكمل المشروع", "أعاد فتح المشروع")]
-    public void The_Project_activity_tells_completing_and_reopening(string code, string completedText, string reopenedText)
+    [InlineData("en", "completed the project", "reopened the project", "archived the project", "unarchived the project")]
+    [InlineData("ar", "أكمل المشروع", "أعاد فتح المشروع", "أرشف المشروع", "ألغى أرشفة المشروع")]
+    public void The_Project_activity_tells_completing_reopening_archiving_and_unarchiving(string code, string completedText, string reopenedText, string archivedText, string unarchivedText)
     {
         UseLanguage(code);
-        ProjectActivityView completed = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.Completed, null, null);
-        ProjectActivityView reopened = new(MONA, DefaultServerAnswers.POSTED.AddMinutes(1), ProjectActivityKind.Reopened, null, null);
+        ProjectActivityKind[] kinds = [ProjectActivityKind.Unarchived, ProjectActivityKind.Archived, ProjectActivityKind.Reopened, ProjectActivityKind.Completed];
+        ProjectActivityView[] latest = kinds.Select((kind, index) => new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-index), kind, null, null)).ToArray();
 
         IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters
             .Add(activity => activity.ProjectId, DefaultServerAnswers.LAUNCH)
-            .Add(activity => activity.Latest, [reopened, completed]));
+            .Add(activity => activity.Latest, latest));
 
-        Assert.Equal([$"Mona Al-Saud {reopenedText}", $"Mona Al-Saud {completedText}"], list.FindAll(".activity-text").Select(text => text.TextContent.Trim()));
+        Assert.Equal([$"Mona Al-Saud {unarchivedText}", $"Mona Al-Saud {archivedText}", $"Mona Al-Saud {reopenedText}", $"Mona Al-Saud {completedText}"],
+            list.FindAll(".activity-text").Select(text => text.TextContent.Trim()));
     }
 
     private IRenderedComponent<ProjectPage> Show() =>

@@ -38,4 +38,10 @@ public enum ProjectActivityKind
 
     /// <summary>The completed project was reopened.</summary>
     Reopened,
+
+    /// <summary>The project was archived.</summary>
+    Archived,
+
+    /// <summary>The archived project was brought back.</summary>
+    Unarchived,
 }

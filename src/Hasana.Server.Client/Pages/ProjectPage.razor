@@ -48,12 +48,18 @@ else
                             <Icon Name="IconName.Settings" Class="size-4"/>
                             @Localizer["ProjectSettings"]
                         </a>
-                        @if (detail is { CanEdit: true, Kind: ProjectKind.Delivery })
+                        @if (detail is { CanEdit: true, IsCompleted: true })
                         {
-                            <a id="project-completion" class="btn btn-ghost btn-sm justify-start"
-                               href="@ProjectLink.NewStatusUpdatePathOf(ProjectId, detail.IsCompleted ? StatusUpdateValue.OnTrack : StatusUpdateValue.Complete)">
-                                <Icon Name="@(detail.IsCompleted ? IconName.ArrowBackUp : IconName.Check)" Class="size-4"/>
-                                @Localizer[detail.IsCompleted ? "ReopenProject" : "CompleteProject"]
+                            <ActionButton Id="project-reopen" Class="btn-ghost btn-sm justify-start" Text="@Localizer["ReopenProject"]" OnClick="ReopenAsync">
+                                <Icon Name="IconName.ArrowBackUp" Class="size-4"/>
+                                @Localizer["ReopenProject"]
+                            </ActionButton>
+                        }
+                        else if (detail is { CanEdit: true, Kind: ProjectKind.Delivery })
+                        {
+                            <a id="project-completion" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.NewStatusUpdatePathOf(ProjectId, StatusUpdateValue.Complete)">
+                                <Icon Name="IconName.Check" Class="size-4"/>
+                                @Localizer["CompleteProject"]
                             </a>
                         }
                         @if (detail.CanEdit)
@@ -298,6 +304,12 @@ else
     {
         _isMenuOpen = false;
         return ActAsync(() => ProjectService.SetArchivedAsync(new ProjectArchiveForm { ProjectId = ProjectId, IsArchived = isArchived }, CancellationToken.None));
+    }
+
+    private Task ReopenAsync()
+    {
+        _isMenuOpen = false;
+        return ActAsync(() => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None));
     }
 
     private Task FilterAsync(TaskFilter filter)
