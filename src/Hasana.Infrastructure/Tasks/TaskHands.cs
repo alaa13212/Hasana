@@ -15,6 +15,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Reviews;
+using Hasana.Infrastructure.Shifting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
@@ -27,6 +28,8 @@ internal sealed class TaskHands(
     IActivityLog activity,
     INoticeProducer notices,
     IReviewFollowUp followUp,
+    IDateShifts shifts,
+    ITaskAccess tasks,
     ICurrentSession session,
     TimeProvider clock) : ITaskHands
 {
@@ -75,7 +78,7 @@ internal sealed class TaskHands(
     private async Task AssignAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushDueLaterAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             bool isInIntake = task.IsInIntake;
             AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await PlaceAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
@@ -83,10 +86,20 @@ internal sealed class TaskHands(
                 throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
 
             if (placement.AssigneeId is not null)
-                await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake), cancellationToken);
+                await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake) { Downstream = downstream }, cancellationToken);
             else
                 await ApplyIntakeArrivalAsync(task, placement, cancellationToken);
-        }, cancellationToken);
+        }, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Whether <paramref name="form" /> names a Due date later than the task's, or one for a task without, as only such a move shifts dependents.</summary>
+    private async Task<bool> MayPushDueLaterAsync(AssignTaskForm form, CancellationToken cancellationToken)
+    {
+        if (form.DueDate is not { } due)
+            return false;
+
+        DateOnly? current = (await tasks.RequireReadAsync(form.TaskId, cancellationToken)).DueDate;
+        return current is null || due > current;
     }
 
     private async Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken)
@@ -205,6 +218,7 @@ internal sealed class TaskHands(
 
     private async Task ApplyDueDateOnAssignAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
     {
+        TaskSpan? spanBefore = TaskSpan.Of(task);
         DueDateChange? change = null;
         if (assignment.IsInIntake)
         {
@@ -229,6 +243,9 @@ internal sealed class TaskHands(
 
         if (applied.ShouldTellRequester || applied.DidPassRequested)
             await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(applied), cancellationToken);
+
+        if (new SpanMove(spanBefore, TaskSpan.Of(task)) is { IsLater: true } moved)
+            await shifts.ShiftAsync(new ShiftCause(shifts.IssueTicket(isNoticeHeld: false), assignment.Downstream) { Moved = new Dictionary<long, SpanMove> { [task.Id] = moved } }, cancellationToken);
     }
 
     private async Task ApplyIntakeArrivalAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
@@ -360,7 +377,11 @@ internal sealed class TaskHands(
         db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleAsync(cancellationToken);
 
     /// <summary>A direct assignment with the optional Due date set when accepting from Intake.</summary>
-    private readonly record struct DirectAssignment(AssignmentPlacement Placement, DateOnly? DueDate, bool IsInIntake);
+    private readonly record struct DirectAssignment(AssignmentPlacement Placement, DateOnly? DueDate, bool IsInIntake)
+    {
+        /// <summary>The tasks downstream of the task that the change already holds; null when it holds only the task.</summary>
+        public HeldDownstream? Downstream { get; init; }
+    }
 
     /// <summary>The person asked for on a task of a team, and the team of theirs named with them, if any.</summary>
     private readonly record struct Wanted(long TaskTeamId, long PersonId, long? NamedTeamId);

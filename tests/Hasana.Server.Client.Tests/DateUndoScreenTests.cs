@@ -105,6 +105,28 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
         Assert.Empty(message.FindAll("#date-undo-reason"));
     }
 
+    [Theory]
+    [InlineData("en", "Dependent tasks now in conflict", "Closed, so it keeps its dates")]
+    [InlineData("ar", "مهام تابعة صارت متعارضة", "مغلقة، فتبقى تواريخها")]
+    public void A_new_dependency_that_only_met_kept_tasks_lists_them_without_an_undo(string code, string sentence, string closed)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<DateUndoMessage> message = Show(new DateUndoOffer("Ship feature", new DateChangeResult
+        {
+            Kept = [new KeptTask(8, "Ink the hero", ShiftKeptReason.Closed), new KeptTask(null, null, ShiftKeptReason.NoRight)],
+        }));
+
+        Assert.Contains(sentence, message.Find("#date-undo [role=status]").TextContent);
+        Assert.Equal(2, message.FindAll("#date-undo-kept .kept-task").Count);
+        Assert.Contains(closed, message.Find("#date-undo-kept .kept-task").TextContent);
+        Assert.Empty(message.FindAll("#date-undo-button"));
+        Assert.Empty(message.FindAll("#date-undo-reason"));
+        message.Find("#date-undo-close").Click();
+        Assert.Empty(message.FindAll("#date-undo"));
+        AssertFitsAPhone(message);
+    }
+
     [Fact]
     public void The_message_closes_after_ten_seconds_and_reports_it()
     {

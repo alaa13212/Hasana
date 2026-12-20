@@ -101,8 +101,8 @@
         ActivityKind.CreatedByRepeat => Localizer.WithUserText("ActivityCreatedByRepeat", Entry.To),
         ActivityKind.NextCopyCreated when Entry.To is null => Words(Localizer["ActivityNextCopyCreated", Localizer["PrivateTask"]]),
         ActivityKind.NextCopyCreated => Localizer.WithUserText("ActivityNextCopyCreated", Entry.To),
-        ActivityKind.DueDateShifted when Entry.Reason is null => Words(Localizer["ActivityDueDateShifted", FormatDate(Entry.From!), FormatDate(Entry.To!), Localizer["PrivateTask"]]),
-        ActivityKind.DueDateShifted => Localizer.WithUserText("ActivityDueDateShifted", new LeftToRightText(FormatDate(Entry.From!)), new LeftToRightText(FormatDate(Entry.To!)), Entry.Reason),
+        ActivityKind.DueDateShifted => Shift("ActivityDueDateShifted"),
+        ActivityKind.DueDateShiftedByLink => Shift("ActivityDueDateShiftedByLink"),
         ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", FormatDate(Entry.From!), FormatDate(Entry.To!)]),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };
@@ -125,6 +125,12 @@
         words(builder);
         builder.AddContent(1, $" ({Localizer.Name(Enum.Parse<DependencyType>(Entry.From!))})");
     };
+
+    /// <summary>A shift: the dates it moved between and the blocking task behind it, linked, or Private task when the reader may not read it.</summary>
+    private RenderFragment Shift(string key) =>
+        Entry.Reason is { } name && Entry.ReasonTaskId is { } taskId
+            ? Localizer.WithUserText(key, new LeftToRightText(FormatDate(Entry.From!)), new LeftToRightText(FormatDate(Entry.To!)), new LinkedText(name, Home.PathOf(taskId)))
+            : Words(Localizer[key, FormatDate(Entry.From!), FormatDate(Entry.To!), Localizer["PrivateTask"]]);
 
     private RenderFragment DueDateChangeSentence() => builder =>
     {

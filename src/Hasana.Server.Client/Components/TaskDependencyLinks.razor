@@ -83,10 +83,10 @@
     private Task RemoveAsync(DependencyDirection direction, DependencyView view) =>
         ActAsync(() => Dependencies.RemoveDependencyAsync(new DependencyLinkForm { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction }, CancellationToken.None));
 
-    /// <summary>Offers to undo the shifts a dependency made, when it made any.</summary>
+    /// <summary>Shows the shifts a dependency made, with an offer to undo them, and the tasks it left in conflict; nothing when it reached none.</summary>
     private void OfferUndo(DateChangeResult change)
     {
-        if (change.UndoToken is not null)
+        if (change.Shifted.Count + change.Kept.Count > 0)
             UndoOffers.Offer(new DateUndoOffer(Detail.Name, change));
     }
 

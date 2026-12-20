@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261220051925_ShiftingDependents")]
+[Migration("20261220062739_ShiftingDependents")]
 partial class ShiftingDependents
 {
     /// <inheritdoc />
@@ -3718,10 +3718,6 @@ partial class ShiftingDependents
                     .HasColumnType("boolean")
                     .HasColumnName("is_with_reviewers");
 
-                b.Property<int>("ManualPushCount")
-                    .HasColumnType("integer")
-                    .HasColumnName("manual_push_count");
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -3753,6 +3749,10 @@ partial class ShiftingDependents
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
+
+                b.Property<int>("PushCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("push_count");
 
                 b.Property<long?>("QuestionAskedById")
                     .HasColumnType("bigint")

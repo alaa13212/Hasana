@@ -1,5 +1,4 @@
 using Hasana.Application.Activity;
-using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -9,8 +8,10 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Shifting;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -89,10 +90,10 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((new DateMove(WEDNESDAY, NEXT_SUNDAY), new DateMove(TUESDAY, THURSDAY)), (shifted.Due, shifted.Start));
         Assert.Empty(moved.Kept);
         TaskDetail detail = await _omar.Tasks.GetTaskAsync(ink, Ct);
-        Assert.Equal((THURSDAY, NEXT_SUNDAY, WEDNESDAY, 1), (detail.StartDate!.Value, detail.DueDate!.Value, detail.OriginalDueDate!.Value, detail.ManualPushCount));
+        Assert.Equal((THURSDAY, NEXT_SUNDAY, WEDNESDAY, 1), (detail.StartDate!.Value, detail.DueDate!.Value, detail.OriginalDueDate!.Value, detail.PushCount));
         Assert.Equal(NEXT_WEDNESDAY, (await _omar.Tasks.GetTaskAsync(colour, Ct)).DueDate);
         ActivityView push = Assert.Single(await ActivityAsync(_omar, ink), entry => entry.Kind == ActivityKind.DueDateShifted);
-        Assert.Equal(("Sketch the hero", "Omar Salem"), (push.Reason, push.Actor.Name));
+        Assert.Equal(("Sketch the hero", "Omar Salem", (long?)_sketch), (push.Reason, push.Actor.Name, push.ReasonTaskId));
     }
 
     [Fact]
@@ -169,8 +170,9 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Empty(moved.Shifted);
         Assert.Equal(
-            [(closed, "Ink the hero", ShiftKeptReason.Closed), (paused, "Colour the hero", ShiftKeptReason.Paused), (others, "Letter the title", ShiftKeptReason.NoRight), (secret, null, ShiftKeptReason.NoRight)],
+            [((long?)null, (string?)null, ShiftKeptReason.NoRight), (closed, "Ink the hero", ShiftKeptReason.Closed), (paused, "Colour the hero", ShiftKeptReason.Paused), (others, "Letter the title", ShiftKeptReason.NoRight)],
             moved.Kept.Select(kept => (kept.TaskId, kept.Name, kept.Reason)).OrderBy(kept => kept.TaskId));
+        Assert.Equal(WEDNESDAY, (await _mona.Tasks.GetTaskAsync(secret, Ct)).DueDate);
         Assert.Equal(WEDNESDAY, (await _mona.Tasks.GetTaskAsync(others, Ct)).DueDate);
     }
 
@@ -180,13 +182,13 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
         await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = ink, Date = WEDNESDAY }, Ct);
         await BlocksAsync((_sketch, ink));
-        int changed = await ToldAsync(_mona, NoticeKind.DueDateChanged);
-        int passed = await ToldAsync(_lina, NoticeKind.DueDatePassedRequested);
+        int changed = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
+        int passed = await _workspace.ToldAsync(_lina, NoticeKind.DueDatePassedRequested);
 
         await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
 
-        Assert.Equal(changed + 2, await ToldAsync(_mona, NoticeKind.DueDateChanged));
-        Assert.Equal(passed + 1, await ToldAsync(_lina, NoticeKind.DueDatePassedRequested));
+        Assert.Equal(changed + 2, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+        Assert.Equal(passed + 1, await _workspace.ToldAsync(_lina, NoticeKind.DueDatePassedRequested));
     }
 
     [Fact]
@@ -202,7 +204,8 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(ink, Assert.Single(moved.Shifted).TaskId);
         Assert.Equal("Plan the surprise", Assert.Single(await ActivityAsync(_mona, ink), entry => entry.Kind == ActivityKind.DueDateShifted).Reason);
-        Assert.Null(Assert.Single(await ActivityAsync(rana, ink), entry => entry.Kind == ActivityKind.DueDateShifted).Reason);
+        ActivityView unnamed = Assert.Single(await ActivityAsync(rana, ink), entry => entry.Kind == ActivityKind.DueDateShifted);
+        Assert.Equal((null, null), (unnamed.Reason, unnamed.ReasonTaskId));
     }
 
     [Fact]
@@ -214,18 +217,18 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         await BlocksAsync((_sketch, ink));
         await BlocksAsync((ink, colour));
         int entries = (await ActivityAsync(_omar, colour)).Count;
-        int told = await ToldAsync(_mona, NoticeKind.DueDateChanged) + await ToldAsync(_mona, NoticeKind.DueDateChangeUndone);
+        int told = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged) + await _workspace.ToldAsync(_mona, NoticeKind.DueDateChangeUndone);
 
         DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY, IsHeld: true));
         await _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct);
 
         TaskDetail inked = await _omar.Tasks.GetTaskAsync(ink, Ct);
-        Assert.Equal((NEXT_SUNDAY, NEXT_MONDAY, NEXT_MONDAY, 0), (inked.StartDate!.Value, inked.DueDate!.Value, inked.OriginalDueDate!.Value, inked.ManualPushCount));
-        Assert.Equal((NEXT_TUESDAY, 0), ((await _omar.Tasks.GetTaskAsync(colour, Ct)).DueDate!.Value, (await _omar.Tasks.GetTaskAsync(colour, Ct)).ManualPushCount));
+        Assert.Equal((NEXT_SUNDAY, NEXT_MONDAY, NEXT_MONDAY, 0), (inked.StartDate!.Value, inked.DueDate!.Value, inked.OriginalDueDate!.Value, inked.PushCount));
+        Assert.Equal((NEXT_TUESDAY, 0), ((await _omar.Tasks.GetTaskAsync(colour, Ct)).DueDate!.Value, (await _omar.Tasks.GetTaskAsync(colour, Ct)).PushCount));
         Assert.Equal(MONDAY, (await _omar.Tasks.GetTaskAsync(_sketch, Ct)).DueDate);
         Assert.Equal(entries, (await ActivityAsync(_omar, colour)).Count);
-        await ExpireAsync();
-        Assert.Equal(told, await ToldAsync(_mona, NoticeKind.DueDateChanged) + await ToldAsync(_mona, NoticeKind.DueDateChangeUndone));
+        await _workspace.ExpireDateChangesAsync();
+        Assert.Equal(told, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged) + await _workspace.ToldAsync(_mona, NoticeKind.DueDateChangeUndone));
 
         DateChangeResult again = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
         await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(colour, NEXT_THURSDAY.AddDays(7)), Ct);
@@ -240,15 +243,15 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
         await BlocksAsync((_sketch, ink));
-        int told = await ToldAsync(_mona, NoticeKind.DueDateChanged);
+        int told = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
 
         DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY, IsHeld: true));
-        Assert.Equal(told, await ToldAsync(_mona, NoticeKind.DueDateChanged));
+        Assert.Equal(told, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
 
         await _omar.Dates.CloseDateChangeAsync(moved.UndoToken!.Value, Ct);
-        await ExpireAsync();
+        await _workspace.ExpireDateChangesAsync();
 
-        Assert.Equal(told + 2, await ToldAsync(_mona, NoticeKind.DueDateChanged));
+        Assert.Equal(told + 2, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
     }
 
     [Fact]
@@ -283,7 +286,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
         long colour = await EngineeringTaskAsync((_project, "Colour the hero"), (MONDAY, TUESDAY));
-        int told = await ToldAsync(_mona, NoticeKind.DueDateChanged);
+        int told = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
         await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_omar.Browser)).AccessToken);
 
         DateChangeResult linked = await agent.ReadAsync<DateChangeResult>("change_dependencies",
@@ -297,12 +300,200 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
 
         ShiftedTask shifted = Assert.Single(moved.Shifted);
         Assert.Equal((ink, new DateMove(THURSDAY, NEXT_SUNDAY)), (shifted.TaskId, shifted.Due));
-        Assert.Equal(told + 3, await ToldAsync(_mona, NoticeKind.DueDateChanged));
+        Assert.Equal(told + 3, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
 
         await agent.CallOkAsync("undo_date_change", new { undoToken = moved.UndoToken });
 
         Assert.Equal((WEDNESDAY, THURSDAY), ((await _omar.Tasks.GetTaskAsync(ink, Ct)).StartDate!.Value, (await _omar.Tasks.GetTaskAsync(ink, Ct)).DueDate!.Value));
-        Assert.Equal(2, await ToldAsync(_mona, NoticeKind.DueDateChangeUndone));
+        Assert.Equal(2, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChangeUndone));
+    }
+
+    [Fact]
+    public async Task Maintain_buffer_lists_a_kept_dependent_only_when_it_now_overlaps()
+    {
+        await SetModeAsync(_project, ShiftMode.MaintainBuffer);
+        long apart = await EngineeringTaskAsync((_project, "Ink the hero"), (NEXT_SUNDAY, NEXT_MONDAY));
+        long overlapping = await EngineeringTaskAsync((_project, "Colour the hero"), (TUESDAY, WEDNESDAY));
+        await BlocksAsync((_sketch, apart));
+        await BlocksAsync((_sketch, overlapping));
+        foreach (long dependent in new[] { apart, overlapping })
+            await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = dependent, Status = WorkStatus.Done }, Ct);
+
+        DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+
+        Assert.Empty(moved.Shifted);
+        Assert.Equal(overlapping, Assert.Single(moved.Kept).TaskId);
+    }
+
+    [Fact]
+    public async Task A_diamond_moves_its_last_task_once_after_both_paths_in_one_move()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, TUESDAY));
+        long colour = await EngineeringTaskAsync((_project, "Colour the hero"), (TUESDAY, WEDNESDAY));
+        long letter = await EngineeringTaskAsync((_project, "Letter the title"), (THURSDAY, THURSDAY));
+        await BlocksAsync((_sketch, ink));
+        await BlocksAsync((_sketch, colour));
+        await BlocksAsync((ink, letter));
+        await BlocksAsync((colour, letter));
+
+        DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+
+        Assert.Equal([ink, colour, letter], moved.Shifted.Select(task => task.TaskId).Order());
+        ShiftedTask lettered = Assert.Single(moved.Shifted, task => task.TaskId == letter);
+        Assert.Equal((new DateMove(THURSDAY, NEXT_MONDAY), new DateMove(THURSDAY, NEXT_MONDAY)), (lettered.Due, lettered.Start));
+        Assert.Equal(1, (await _omar.Tasks.GetTaskAsync(letter, Ct)).PushCount);
+    }
+
+    [Fact]
+    public async Task A_dependency_that_shifts_its_blocked_task_says_so_holds_the_notices_and_is_undone_by_its_own_token()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+        int told = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
+
+        DateChangeResult linked = await _workspace.Server.Api<IDependencyService>(_omar.Browser).SetDependencyAsync(
+            new DependencyForm { TaskId = ink, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy, IsNoticeHeld = true }, Ct);
+
+        Assert.Equal((ink, new DateMove(WEDNESDAY, NEXT_SUNDAY)), (Assert.Single(linked.Shifted).TaskId, linked.Shifted[0].Due));
+        ActivityView shift = Assert.Single(await ActivityAsync(_omar, ink), entry => entry.Kind == ActivityKind.DueDateShiftedByLink);
+        Assert.Equal(("Sketch the hero", (long?)_sketch), (shift.Reason, shift.ReasonTaskId));
+        Assert.Equal(told, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+
+        await _omar.Dates.UndoDateChangeAsync(linked.UndoToken!.Value, Ct);
+
+        TaskDetail undone = await _omar.Tasks.GetTaskAsync(ink, Ct);
+        Assert.Equal((TUESDAY, WEDNESDAY, 0), (undone.StartDate!.Value, undone.DueDate!.Value, undone.PushCount));
+        Assert.Equal(_sketch, Assert.Single(undone.Dependencies.BlockingTasks).TaskId);
+        Assert.DoesNotContain(await ActivityAsync(_omar, ink), entry => entry.Kind == ActivityKind.DueDateShiftedByLink);
+    }
+
+    [Fact]
+    public async Task Held_notices_of_a_dependencys_shifts_go_out_when_the_message_closes()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (MONDAY, MONDAY));
+        int told = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
+
+        DateChangeResult linked = await _workspace.Server.Api<IDependencyService>(_omar.Browser).SetDependencyAsync(
+            new DependencyForm { TaskId = ink, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy, IsNoticeHeld = true }, Ct);
+        Assert.Equal(told, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+
+        await _omar.Dates.CloseDateChangeAsync(linked.UndoToken!.Value, Ct);
+        await _workspace.ExpireDateChangesAsync();
+
+        Assert.Equal(told + 1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+    }
+
+    [Fact]
+    public async Task A_dependency_that_only_meets_kept_tasks_answers_them_without_an_undo_token()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (MONDAY, MONDAY));
+        await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = ink, Status = WorkStatus.Done }, Ct);
+
+        DateChangeResult linked = await _workspace.Server.Api<IDependencyService>(_omar.Browser).SetDependencyAsync(
+            new DependencyForm { TaskId = ink, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy, IsNoticeHeld = true }, Ct);
+
+        Assert.Empty(linked.Shifted);
+        Assert.Equal((ink, ShiftKeptReason.Closed), (Assert.Single(linked.Kept).TaskId, linked.Kept[0].Reason));
+        Assert.Null(linked.UndoToken);
+    }
+
+    [Fact]
+    public async Task Undo_is_refused_once_a_shifted_dependent_closed_or_the_mover_may_no_longer_change_it()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        await BlocksAsync((_sketch, ink));
+        DateChangeResult first = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+        await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = ink, Status = WorkStatus.Done }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskDatesNotChanged, () => _omar.Dates.UndoDateChangeAsync(first.UndoToken!.Value, Ct));
+
+        await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = ink, Status = WorkStatus.ToDo }, Ct);
+        DateChangeResult second = await MoveDueAsync(new DueMove(_omar, _sketch, THURSDAY));
+        await _lina.AssignAsync(ink, _lina.Id);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => _omar.Dates.UndoDateChangeAsync(second.UndoToken!.Value, Ct));
+        Assert.Equal(THURSDAY, (await _omar.Tasks.GetTaskAsync(_sketch, Ct)).DueDate);
+    }
+
+    [Fact]
+    public async Task Reassigning_with_a_later_Due_date_shifts_the_dependents()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        await BlocksAsync((_sketch, ink));
+
+        await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _sketch, PersonId = _lina.Id, DueDate = WEDNESDAY }, Ct);
+
+        TaskDetail detail = await _omar.Tasks.GetTaskAsync(ink, Ct);
+        Assert.Equal((THURSDAY, NEXT_SUNDAY, 1), (detail.StartDate!.Value, detail.DueDate!.Value, detail.PushCount));
+        Assert.Equal("Lina Haddad", Assert.Single(await ActivityAsync(_omar, ink), entry => entry.Kind == ActivityKind.DueDateShifted).Actor.Name);
+    }
+
+    [Fact]
+    public async Task A_move_that_would_follow_more_dependencies_in_a_row_than_a_shift_reaches_is_refused()
+    {
+        long previous = _sketch;
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            for (int step = 0; step <= HeldDownstream.MAX_DEPTH; step++)
+            {
+                long next = await _mona.QuickAddAsync(_project, $"Step {step}");
+                db.Dependencies.Add(new Dependency { BlockingTaskId = previous, BlockedTaskId = next, Type = DependencyType.FinishToStart });
+                previous = next;
+            }
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyDependentsToShift, () => MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY)));
+
+        Assert.Equal(MONDAY, (await _omar.Tasks.GetTaskAsync(_sketch, Ct)).DueDate);
+        await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_sketch, NEXT_SUNDAY.AddDays(-14)), Ct);
+        Assert.Equal(NEXT_SUNDAY.AddDays(-14), (await _omar.Tasks.GetTaskAsync(_sketch, Ct)).DueDate);
+    }
+
+    [Fact]
+    public async Task A_dependent_added_while_a_move_waits_for_its_dependents_is_shifted_too()
+    {
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        long colour = await EngineeringTaskAsync((_project, "Colour the hero"), (WEDNESDAY, THURSDAY));
+        await BlocksAsync((_sketch, ink));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {ink} FOR NO KEY UPDATE", Ct);
+
+        Task<DateChangeResult> move = MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+        await _workspace.WaitForBlockedAsync(1);
+        db.Dependencies.Add(new Dependency { BlockingTaskId = ink, BlockedTaskId = colour, Type = DependencyType.FinishToStart });
+        await db.SaveChangesAsync(Ct);
+        await stall.CommitAsync(Ct);
+
+        Assert.Equal([ink, colour], (await move).Shifted.Select(task => task.TaskId));
+        TaskDetail coloured = await _omar.Tasks.GetTaskAsync(colour, Ct);
+        Assert.Equal((NEXT_MONDAY, NEXT_TUESDAY), (coloured.StartDate!.Value, coloured.DueDate!.Value));
+    }
+
+    [Fact]
+    public async Task An_undo_that_waits_behind_another_shift_onto_a_task_it_shifted_is_refused_whole()
+    {
+        long outline = await EngineeringTaskAsync((_project, "Outline the hero"), (null, MONDAY));
+        long ink = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
+        await BlocksAsync((_sketch, ink));
+        await BlocksAsync((outline, ink));
+        DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {ink} FOR NO KEY UPDATE", Ct);
+
+        Task<DateChangeResult> shift = MoveDueAsync(new DueMove(_lina, outline, NEXT_SUNDAY));
+        await _workspace.WaitForBlockedAsync(1);
+        Task undo = _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct);
+        await _workspace.WaitForBlockedAsync(2);
+        await stall.CommitAsync(Ct);
+
+        Assert.Equal(ink, Assert.Single((await shift).Shifted).TaskId);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoDatesChangedSince, () => undo);
+        Assert.Equal(WEDNESDAY, (await _omar.Tasks.GetTaskAsync(_sketch, Ct)).DueDate);
+        Assert.Equal(NEXT_TUESDAY, (await _omar.Tasks.GetTaskAsync(ink, Ct)).DueDate);
     }
 
     private static Task<DateChangeResult> MoveDueAsync(DueMove move) =>
@@ -342,28 +533,6 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task<IReadOnlyList<ActivityView>> ActivityAsync(TestWorkspace.Member reader, long taskId) =>
         _workspace.Server.Api<ITaskActivityService>(reader.Browser).GetActivityAsync(taskId, Ct);
-
-    private async Task<int> ToldAsync(TestWorkspace.Member member, NoticeKind kind)
-    {
-        int count = 0;
-        foreach (InboxQueue queue in Enum.GetValues<InboxQueue>())
-            count += (await _workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(queue, Ct)).Count(item => item.Kind == kind);
-
-        return count;
-    }
-
-    /// <summary>Moves the clock past the Undo token's lifetime and waits for the queued ends of it to run.</summary>
-    private async Task ExpireAsync()
-    {
-        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(5));
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        for (int tries = 0; await db.DateChanges.AnyAsync(Ct); tries++)
-        {
-            Assert.True(tries < 400, "The expiry job did not run");
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-    }
 
     private readonly record struct DueMove(TestWorkspace.Member Mover, long TaskId, DateOnly Due, bool IsHeld = false);
 }

@@ -160,7 +160,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         IReadOnlyList<AgentDependencyLink> added = change.Add ?? [];
         long[] taskIds = removed.Concat(added).Select(link => link.OtherTaskId).Append(change.TaskId).Distinct().ToArray();
         DateChangeResult result = new();
-        await shifts.ChangeWithDependentsAsync(taskIds, async () =>
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots(taskIds, () => Task.FromResult(added.Count > 0)), async downstream =>
         {
             foreach (DependencyForm form in removed.Select(link => link.FormFor(change.TaskId)))
             {
@@ -176,7 +176,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
                     links.Add(set);
             }
 
-            result = await shifts.ShiftLinksAsync(links, isNoticeHeld: false, cancellationToken);
+            ShiftCause cause = new(shifts.IssueTicket(isNoticeHeld: false), downstream) { Links = links };
+            result = (await shifts.ShiftAsync(cause, cancellationToken)).ToResult(cause.Ticket);
         }, cancellationToken);
         return result;
     }

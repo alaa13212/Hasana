@@ -1,5 +1,4 @@
-using Hasana.Application.Tasks;
-using Hasana.Domain.Tasks;
+using Hasana.Application.Refusals;
 
 namespace Hasana.Infrastructure.Shifting;
 
@@ -10,20 +9,13 @@ internal interface IDateShifts
     DateChangeTicket IssueTicket(bool isNoticeHeld);
 
     /// <summary>
-    ///     Runs <paramref name="decide" /> in one change holding the tasks with <paramref name="rootIds" /> and every task that waits on them, directly or
-    ///     through others; run again when another task starts waiting on them meanwhile.
+    ///     Runs <paramref name="decide" /> in one change holding the roots, and every task downstream of them when the roots may move later;
+    ///     <paramref name="decide" /> gets the downstream it holds, or null. Refuses with
+    ///     <see cref="Refusal.TooManyDependentsToShift" /> past <see cref="HeldDownstream.MAX_TASKS" /> tasks or <see cref="HeldDownstream.MAX_DEPTH" /> steps.
     /// </summary>
-    Task ChangeWithDependentsAsync(long[] rootIds, Func<Task> decide, CancellationToken cancellationToken);
+    Task ChangeWithDependentsAsync(ShiftRoots roots, Func<HeldDownstream?, Task> decide, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Shifts the dependents <paramref name="cause" /> moves, within <see cref="ChangeWithDependentsAsync" /> of its tasks, as pushes of the caller, each
-    ///     undone under the cause's token; answers what moved and what was kept with why.
-    /// </summary>
+    /// <summary>The dependents <paramref name="cause" /> moved, as pushes of the caller undone under its token, and those it left in conflict with why.</summary>
     Task<ShiftList> ShiftAsync(ShiftCause cause, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Shifts the blocked tasks of <paramref name="links" />, just added or retyped, that now overlap, and their dependents, as <see cref="ShiftAsync" />
-    ///     does; answers them with the token that undoes them when any moved.
-    /// </summary>
-    Task<DateChangeResult> ShiftLinksAsync(IReadOnlyList<Dependency> links, bool isNoticeHeld, CancellationToken cancellationToken);
 }

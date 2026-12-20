@@ -1,5 +1,6 @@
+using System.Runtime.CompilerServices;
 using Hasana.Application.Calendar;
-using Hasana.Application.Jobs;
+using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -15,34 +16,53 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Inbox;
-using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Shifting;
 
-internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeamRights rights, IVisibility visibility, IActivityLog activity, INoticeProducer notices, IJobQueue jobs, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
+internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeamRights rights, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
 {
+    /// <summary>The walk down the dependencies from the tasks with ids <c>{0}</c>, each reached task with how many steps from them, stopping a step past <c>{1}</c>.</summary>
+    private const string DOWNSTREAM = """
+        WITH RECURSIVE downstream(id, depth) AS (
+            SELECT blocked_task_id, 1 FROM dependencies WHERE blocking_task_id = ANY({0})
+            UNION
+            SELECT link.blocked_task_id, downstream.depth + 1 FROM dependencies link JOIN downstream ON link.blocking_task_id = downstream.id WHERE downstream.depth <= {1})
+
+        """;
+
     public DateChangeTicket IssueTicket(bool isNoticeHeld) => new(Guid.NewGuid(), session.RequirePersonId(), clock.GetUtcNow() + DateChangeTicket.UNDO_LIFETIME, isNoticeHeld);
 
-    public Task ChangeWithDependentsAsync(long[] rootIds, Func<Task> decide, CancellationToken cancellationToken) =>
+    public Task ChangeWithDependentsAsync(ShiftRoots roots, Func<HeldDownstream?, Task> decide, CancellationToken cancellationToken) =>
         changes.ChangeTogetherAsync(async () =>
         {
-            long[] held = rootIds.Union(await DependentsOfAsync(rootIds, cancellationToken)).ToArray();
-            await changes.ChangeTasksAsync(held, async () =>
+            if (!await roots.MayPushLater())
             {
-                if ((await DependentsOfAsync(rootIds, cancellationToken)).Except(held).Any())
-                    throw new DbUpdateConcurrencyException($"Shifting found new dependents of TaskIds={string.Join(',', rootIds)} while holding them");
+                await changes.ChangeTasksAsync(roots.TaskIds, () => decide(null), cancellationToken);
+                return;
+            }
 
-                await decide();
+            long[] downstream = await WalkAsync(roots.TaskIds, cancellationToken);
+            await changes.ChangeTasksAsync(roots.TaskIds.Union(downstream).ToArray(), async () =>
+            {
+                await RequireNoNewDependentsAsync(roots.TaskIds, downstream, cancellationToken);
+                await decide(new HeldDownstream(downstream));
             }, cancellationToken);
         }, cancellationToken);
 
     public async Task<ShiftList> ShiftAsync(ShiftCause cause, CancellationToken cancellationToken)
     {
+        long[] roots = cause.Moved.Where(pair => pair.Value.IsLater).Select(pair => pair.Key).Concat(cause.Links.Select(link => link.BlockedTaskId)).Distinct().ToArray();
+        if (roots.Length == 0)
+            return ShiftList.EMPTY;
+
+        IReadOnlyList<long> downstream = cause.Downstream?.TaskIds ?? await HoldDownstreamAsync(roots, cancellationToken);
+        if (cause.Links.Count == 0 && downstream.Count == 0)
+            return ShiftList.EMPTY;
+
         await changes.SaveSoFarAsync(cancellationToken);
-        long[] roots = cause.Moved.Keys.Concat(cause.Links.Select(link => link.BlockedTaskId)).Distinct().ToArray();
-        long[] ids = roots.Union(cause.Links.Select(link => link.BlockingTaskId)).Union(await DependentsOfAsync(roots, cancellationToken)).ToArray();
+
+        long[] ids = roots.Union(cause.Links.Select(link => link.BlockingTaskId)).Union(downstream).ToArray();
         Dictionary<long, TaskItem> tasks = await db.Tasks.Include(task => task.Project).Where(task => ids.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
         ILookup<long, Dependency> blockingLinks = (await db.Dependencies.AsNoTracking()
             .Where(link => ids.Contains(link.BlockedTaskId) && ids.Contains(link.BlockingTaskId)).ToListAsync(cancellationToken)).ToLookup(link => link.BlockedTaskId);
@@ -53,41 +73,29 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
             Readable = await ReadableAsync(ids, cancellationToken),
         };
 
-        List<DateChange> made = [];
+        List<MadeDateChange> made = [];
         foreach (TaskItem task in run.InOrder())
         {
-            if (cause.Moved.ContainsKey(task.Id) || TaskSpan.Of(task) is not { } span)
-                continue;
-
-            if (run.PullOn(task, span) is not { } pull)
+            if (cause.Moved.ContainsKey(task.Id) || TaskSpan.Of(task) is not { } span || run.PullOn(task, span) is not { } pull)
                 continue;
 
             if (await KeptReasonAsync(task, run, cancellationToken) is { } reason)
             {
-                run.Kept.Add(new KeptTask(task.Id, run.NameOf(task), reason));
+                if (pull.OverlapDays > 0)
+                    run.Kept.Add(run.Readable.Contains(task.Id) ? KeptTask.From(task, reason) : KeptTask.Unreadable(reason));
+
                 continue;
             }
 
-            made.Add(await ShiftAsync(pull, run, cancellationToken));
+            made.Add(Shift(pull, run));
         }
 
-        await changes.SaveSoFarAsync(cancellationToken);
-        foreach (DateChange change in made)
-            await jobs.EnqueueAtAsync(new DateChangeExpiry(change.Id), change.ExpiresAt, cancellationToken);
-
-        return new ShiftList(run.Shifted, run.Kept);
+        await recorder.RecordAsync(made, cancellationToken);
+        return new ShiftList(made.Select(item => ShiftedTask.From(item.Task, item.Change)).ToList(), run.Kept);
     }
 
-    public async Task<DateChangeResult> ShiftLinksAsync(IReadOnlyList<Dependency> links, bool isNoticeHeld, CancellationToken cancellationToken)
-    {
-        DateChangeTicket ticket = IssueTicket(isNoticeHeld);
-        ShiftList shifted = await ShiftAsync(new ShiftCause(ticket) { Links = links }, cancellationToken);
-        DateChangeResult result = new() { Shifted = shifted.Shifted, Kept = shifted.Kept };
-        return shifted.Shifted.Count == 0 ? result : result with { UndoToken = ticket.Token, UndoExpiresAt = ticket.ExpiresAt };
-    }
-
-    /// <summary>Moves the task <paramref name="pull" /> pulls, records it as a push and the Date change that undoes it, and tells those concerned unless the ticket holds notices.</summary>
-    private async Task<DateChange> ShiftAsync(ShiftRun.Pull pull, ShiftRun run, CancellationToken cancellationToken)
+    /// <summary>The Date change that moves the task <paramref name="pull" /> pulls, as a push, with the activity entries it writes.</summary>
+    private MadeDateChange Shift(ShiftRun.Pull pull, ShiftRun run)
     {
         TaskItem task = pull.Blocked;
         DateChange change = run.Cause.Ticket.ChangeOf(task.Id);
@@ -100,24 +108,20 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         change.DidCountPush = true;
         change.ShouldTellRequester = due.ShouldTellRequester;
         change.DidPassRequested = due.DidPassRequested;
-        List<TaskActivity> entries = [activity.Record(task, new ActivityChange(ActivityKind.DueDateShifted, due.From.ToIsoDate(), due.To.ToIsoDate(), pull.Blocking.Id, pull.Blocking.Name))];
+        ActivityKind kind = pull.IsLinked ? ActivityKind.DueDateShiftedByLink : ActivityKind.DueDateShifted;
+        List<TaskActivity> entries = [activity.Record(task, new ActivityChange(kind, due.From.ToIsoDate(), due.To.ToIsoDate(), pull.Blocking.Id, pull.Blocking.Name))];
         if (activity.RecordStartMoved(task, due.Start) is { } started)
             entries.Add(started);
 
-        await changes.SaveSoFarAsync(cancellationToken);
-        change.ActivityIds = entries.Select(entry => entry.Id).ToArray();
-        db.DateChanges.Add(change);
-        if (!change.IsNoticeHeld)
-            await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
-
-        run.Shifted.Add(new ShiftedTask(task.Id, run.NameOf(task), change.Due, change.Start));
-        return change;
+        return new MadeDateChange(task, change, entries);
     }
 
     /// <summary>Why <paramref name="task" />, which a shift would move, keeps its dates; null when it moves.</summary>
     private async Task<ShiftKeptReason?> KeptReasonAsync(TaskItem task, ShiftRun run, CancellationToken cancellationToken)
     {
-        long actorId = run.Cause.Ticket.ActorId;
+        if (!run.Readable.Contains(task.Id))
+            return ShiftKeptReason.NoRight;
+
         if (task.IsClosed)
             return ShiftKeptReason.Closed;
 
@@ -127,6 +131,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         if (task.Project.ShiftMode == ShiftMode.None)
             return ShiftKeptReason.ShiftModeNone;
 
+        long actorId = run.Cause.Ticket.ActorId;
         if (!run.Rights.TryGetValue(task.AssigningTeamId, out TeamRights? teamRights))
         {
             teamRights = await rights.GetAsync(actorId, task.AssigningTeamId, cancellationToken);
@@ -142,15 +147,52 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         return (await db.Tasks.Where(scope.Tasks).Where(task => ids.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
-    /// <summary>The ids of every task that waits on one of <paramref name="taskIds" />, directly or through others.</summary>
-    private async Task<long[]> DependentsOfAsync(long[] taskIds, CancellationToken cancellationToken) =>
-        (await db.Database.SqlQuery<long>($"""
-            WITH RECURSIVE downstream(id) AS (
-                SELECT blocked_task_id FROM dependencies WHERE blocking_task_id = ANY({taskIds})
-                UNION
-                SELECT link.blocked_task_id FROM dependencies link JOIN downstream ON link.blocking_task_id = downstream.id)
-            SELECT id AS "Value" FROM downstream
-            """).ToListAsync(cancellationToken)).ToArray();
+    /// <summary>The ids of the tasks downstream of <paramref name="rootIds" />, held within the open change, for a change that did not hold them before it moved.</summary>
+    private async Task<long[]> HoldDownstreamAsync(long[] rootIds, CancellationToken cancellationToken)
+    {
+        long[] downstream = await WalkAsync(rootIds, cancellationToken);
+        if (downstream.Length == 0)
+            return [];
+
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = ANY({downstream}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+        await RequireNoNewDependentsAsync(rootIds, downstream, cancellationToken);
+        return downstream;
+    }
+
+    /// <summary>
+    ///     The ids of every task downstream of <paramref name="rootIds" />, none when no task waits on them; refuses with
+    ///     <see cref="Refusal.TooManyDependentsToShift" /> past the limits of <see cref="HeldDownstream" />.
+    /// </summary>
+    private async Task<long[]> WalkAsync(long[] rootIds, CancellationToken cancellationToken)
+    {
+        if (!await db.Dependencies.AnyAsync(link => rootIds.Contains(link.BlockingTaskId), cancellationToken))
+            return [];
+
+        FormattableString walk = FormattableStringFactory.Create(DOWNSTREAM + """SELECT id AS "Id", max(depth) AS "Depth" FROM downstream GROUP BY id LIMIT {2}""",
+            rootIds, HeldDownstream.MAX_DEPTH, HeldDownstream.MAX_TASKS + 1);
+        List<ReachedTask> reached = await db.Database.SqlQuery<ReachedTask>(walk).ToListAsync(cancellationToken);
+        if (reached.Count > HeldDownstream.MAX_TASKS || reached.Any(task => task.Depth > HeldDownstream.MAX_DEPTH))
+            throw new RefusedException(Refusal.TooManyDependentsToShift);
+
+        return reached.Select(task => task.Id).ToArray();
+    }
+
+    /// <summary>Makes the change run again when a task started waiting downstream of <paramref name="rootIds" /> after <paramref name="held" /> was walked.</summary>
+    private async Task RequireNoNewDependentsAsync(long[] rootIds, long[] held, CancellationToken cancellationToken)
+    {
+        FormattableString check = FormattableStringFactory.Create("""SELECT EXISTS (""" + DOWNSTREAM + """SELECT 1 FROM downstream WHERE id <> ALL({2})) AS "Value" """,
+            rootIds, HeldDownstream.MAX_DEPTH, held);
+        if (await db.Database.SqlQuery<bool>(check).SingleAsync(cancellationToken))
+            throw new DbUpdateConcurrencyException($"Shifting found new dependents of TaskIds={string.Join(',', rootIds)} while holding them");
+    }
+
+    /// <summary>One task the walk down the dependencies reached, with the most steps it took to reach it.</summary>
+    private sealed class ReachedTask
+    {
+        public long Id { get; init; }
+
+        public int Depth { get; init; }
+    }
 
     /// <summary>One shift as it runs: the tasks it reaches, what holds them, and what it has moved and kept so far.</summary>
     private sealed class ShiftRun(ShiftCause cause, Dictionary<long, TaskItem> tasks, ILookup<long, Dependency> blockingLinks)
@@ -166,12 +208,10 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         public required HashSet<long> Readable { get; init; }
 
         /// <summary>The spans before the move of the tasks moved so far, by hand or by the shift.</summary>
-        public Dictionary<long, TaskSpan?> Moved { get; } = new(cause.Moved);
+        public Dictionary<long, TaskSpan?> Moved { get; } = cause.Moved.ToDictionary(pair => pair.Key, pair => pair.Value.Before);
 
         /// <summary>The caller's rights in each assigning team read so far.</summary>
         public Dictionary<long, TeamRights> Rights { get; } = new();
-
-        public List<ShiftedTask> Shifted { get; } = [];
 
         public List<KeptTask> Kept { get; } = [];
 
@@ -196,6 +236,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         public Pull? PullOn(TaskItem task, TaskSpan span)
         {
             Pull? strongest = null;
+            int overlap = 0;
             foreach (Dependency link in blockingLinks[task.Id])
             {
                 TaskItem blocking = tasks[link.BlockingTaskId];
@@ -203,18 +244,23 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
                 if (TaskSpan.Of(blocking) is not { } after || !Moved.TryGetValue(blocking.Id, out TaskSpan? before) && !isLinked)
                     continue;
 
-                int days = new ShiftPull(link.Type, before, after, span).WorkingDays(task.Project.ShiftMode, Calendar);
+                ShiftPull shiftPull = new(link.Type, isLinked ? null : before, after, span);
+                int days = shiftPull.WorkingDays(task.Project.ShiftMode, Calendar);
+                if (days == 0)
+                    continue;
+
+                overlap = Math.Max(overlap, shiftPull.OverlapDays(Calendar));
                 if (days > (strongest?.WorkingDays ?? 0))
-                    strongest = new Pull(task, blocking, days);
+                    strongest = new Pull(task, blocking, days, isLinked);
             }
 
-            return strongest;
+            return strongest is null ? null : strongest with { OverlapDays = overlap };
         }
 
-        /// <summary>The name of <paramref name="task" /> as the caller may see it; null for Private task.</summary>
-        public string? NameOf(TaskItem task) => Readable.Contains(task.Id) ? task.Name : null;
-
-        /// <summary>The blocking task that moves a blocked task furthest, and by how many Working days.</summary>
-        public sealed record Pull(TaskItem Blocked, TaskItem Blocking, int WorkingDays);
+        /// <summary>The blocking task that moves a blocked task furthest, by how many Working days, whether it was just linked, and the most Working days the blocked task overlaps a blocking task that pulls it.</summary>
+        public sealed record Pull(TaskItem Blocked, TaskItem Blocking, int WorkingDays, bool IsLinked)
+        {
+            public int OverlapDays { get; init; }
+        }
     }
 }

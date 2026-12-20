@@ -24,15 +24,15 @@
         (@original.ToShortDate())
     </span>
 }
-@if (Task.ManualPushCount > 0)
+@if (Task.PushCount > 0)
 {
-    <span class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["ManualPushCount"]">
-        @Localizer["PushedCount", Task.ManualPushCount.ToString(CultureInfo.CurrentCulture)]
+    <span class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer["PushCount"]">
+        @Localizer["PushedCount", Task.PushCount.ToString(CultureInfo.CurrentCulture)]
     </span>
 }
 
 @code {
-    /// <summary>The task whose Due date, Original due date and manual push count are shown.</summary>
+    /// <summary>The task whose Due date, Original due date and push count are shown.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
 }

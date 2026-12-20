@@ -10,11 +10,7 @@ namespace Hasana.Domain.Tasks;
 /// <param name="BlockingBefore">The blocking task's span before the move; null when it had no dates or is newly linked, which only an overlap moves.</param>
 public readonly record struct ShiftPull(DependencyType Type, TaskSpan? BlockingBefore, TaskSpan BlockingAfter, TaskSpan Blocked)
 {
-    /// <summary>
-    ///     How many Working days the blocked task moves later under <paramref name="mode" />: none when the blocking task's date that the type ties to did not
-    ///     move later; with Maintain buffer as many as that date moved, and at least as many as end the overlap; with Consume buffer, or None, only as many as
-    ///     end the overlap.
-    /// </summary>
+    /// <summary>How many Working days the blocked task moves later under <paramref name="mode" />; 0 when it stays.</summary>
     public int WorkingDays(ShiftMode mode, WorkingCalendar calendar)
     {
         DateOnly after = TiedDate(BlockingAfter);
@@ -25,8 +21,8 @@ public readonly record struct ShiftPull(DependencyType Type, TaskSpan? BlockingB
         return mode == ShiftMode.MaintainBuffer && BlockingBefore is { } before ? Math.Max(overlap, calendar.WorkingDaysBetween(TiedDate(before), after)) : overlap;
     }
 
-    /// <summary>The Working days that end the overlap: the blocked task's date the type ties no earlier than the blocking task's allows.</summary>
-    private int OverlapDays(WorkingCalendar calendar)
+    /// <summary>How many Working days the blocked task overlaps the blocking task's tied date now; 0 when it does not.</summary>
+    public int OverlapDays(WorkingCalendar calendar)
     {
         (DateOnly blocked, DateOnly earliest) = Type switch
         {

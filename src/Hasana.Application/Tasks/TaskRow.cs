@@ -14,7 +14,7 @@ public sealed record TaskRow(
     bool IsToReassign = false,
     DateOnly? DueDate = null,
     DateOnly? OriginalDueDate = null,
-    int ManualPushCount = 0,
+    int PushCount = 0,
     bool IsLate = false,
     bool IsPaused = false,
     string? StatusName = null,

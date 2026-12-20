@@ -68,6 +68,7 @@ public static class ActivityKindExtensions
         ActivityKind.CreatedByRepeat => ActivityTarget.RelatedTask,
         ActivityKind.NextCopyCreated => ActivityTarget.RelatedTask,
         ActivityKind.DueDateShifted => ActivityTarget.ReasonTask,
+        ActivityKind.DueDateShiftedByLink => ActivityTarget.ReasonTask,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }

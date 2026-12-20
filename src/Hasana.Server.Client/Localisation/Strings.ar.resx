@@ -2487,8 +2487,8 @@
   <data name="OriginalDueDate" xml:space="preserve">
     <value>تاريخ الاستحقاق الأصلي</value>
   </data>
-  <data name="ManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="PushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="PushedCount" xml:space="preserve">
     <value>تأجيل {0}</value>
@@ -2526,8 +2526,8 @@
   <data name="TaskSortOriginalDueDate" xml:space="preserve">
     <value>تاريخ الاستحقاق الأصلي</value>
   </data>
-  <data name="TaskSortManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="TaskSortPushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="SortDescending" xml:space="preserve">
     <value>عكس الترتيب</value>
@@ -3897,8 +3897,8 @@
   <data name="FilterFieldCompletedOn" xml:space="preserve">
     <value>تاريخ الإكمال</value>
   </data>
-  <data name="FilterFieldManualPushCount" xml:space="preserve">
-    <value>مرات التأجيل اليدوي</value>
+  <data name="FilterFieldPushCount" xml:space="preserve">
+    <value>مرات التأجيل</value>
   </data>
   <data name="FilterFieldCustomField" xml:space="preserve">
     <value>حقل مخصص</value>
@@ -5354,5 +5354,14 @@
   </data>
   <data name="DependentsShifted" xml:space="preserve">
     <value>نُقلت المهام التابعة</value>
+  </data>
+  <data name="ActivityDueDateShiftedByLink" xml:space="preserve">
+    <value>أزاح تاريخ الاستحقاق من {0} إلى {1} لأنها صارت تنتظر «{2}»</value>
+  </data>
+  <data name="RefusalTooManyDependentsToShift" xml:space="preserve">
+    <value>تنتظر هذه المهمة مهامَّ كثيرة جدًا، مباشرةً أو عبر غيرها، فلا يمكن نقلها كلها. احذف بعض الاعتماديات أولًا.</value>
+  </data>
+  <data name="DependentsInConflict" xml:space="preserve">
+    <value>مهام تابعة صارت متعارضة</value>
   </data>
 </root>

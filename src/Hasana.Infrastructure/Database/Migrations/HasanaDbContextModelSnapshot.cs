@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220051925_ShiftingDependents";
+    public override string LastMigrationId => "20261220062739_ShiftingDependents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3720,10 +3720,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_with_reviewers");
 
-                b.Property<int>("ManualPushCount")
-                    .HasColumnType("integer")
-                    .HasColumnName("manual_push_count");
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -3755,6 +3751,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
+
+                b.Property<int>("PushCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("push_count");
 
                 b.Property<long?>("QuestionAskedById")
                     .HasColumnType("bigint")

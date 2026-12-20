@@ -2487,8 +2487,8 @@
   <data name="OriginalDueDate" xml:space="preserve">
     <value>Original due date</value>
   </data>
-  <data name="ManualPushCount" xml:space="preserve">
-    <value>Manual pushes</value>
+  <data name="PushCount" xml:space="preserve">
+    <value>Pushes</value>
   </data>
   <data name="PushedCount" xml:space="preserve">
     <value>{0} pushed</value>
@@ -2526,8 +2526,8 @@
   <data name="TaskSortOriginalDueDate" xml:space="preserve">
     <value>Original due date</value>
   </data>
-  <data name="TaskSortManualPushCount" xml:space="preserve">
-    <value>Manual pushes</value>
+  <data name="TaskSortPushCount" xml:space="preserve">
+    <value>Pushes</value>
   </data>
   <data name="SortDescending" xml:space="preserve">
     <value>Reverse order</value>
@@ -3897,8 +3897,8 @@
   <data name="FilterFieldCompletedOn" xml:space="preserve">
     <value>Completed on</value>
   </data>
-  <data name="FilterFieldManualPushCount" xml:space="preserve">
-    <value>Manual pushes</value>
+  <data name="FilterFieldPushCount" xml:space="preserve">
+    <value>Pushes</value>
   </data>
   <data name="FilterFieldCustomField" xml:space="preserve">
     <value>Custom field</value>
@@ -5354,5 +5354,14 @@
   </data>
   <data name="DependentsShifted" xml:space="preserve">
     <value>Dependent tasks moved</value>
+  </data>
+  <data name="ActivityDueDateShiftedByLink" xml:space="preserve">
+    <value>shifted the Due date from {0} to {1} because it now waits on “{2}”</value>
+  </data>
+  <data name="RefusalTooManyDependentsToShift" xml:space="preserve">
+    <value>Too many tasks wait on this one, directly or through others, to move them all. Remove some dependencies first.</value>
+  </data>
+  <data name="DependentsInConflict" xml:space="preserve">
+    <value>Dependent tasks now in conflict</value>
   </data>
 </root>

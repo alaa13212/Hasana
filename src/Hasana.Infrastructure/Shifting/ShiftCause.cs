@@ -2,11 +2,12 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Shifting;
 
-/// <summary>What starts a shift: tasks moved by hand, with their spans before, or dependencies just added or retyped, under one ticket.</summary>
-internal sealed record ShiftCause(DateChangeTicket Ticket)
+/// <summary>What starts a shift: tasks moved by hand, or dependencies just added or retyped, under one ticket.</summary>
+/// <param name="Downstream">The tasks downstream of the cause that the change already holds; null when it holds only the tasks it moved or linked.</param>
+internal sealed record ShiftCause(DateChangeTicket Ticket, HeldDownstream? Downstream)
 {
-    /// <summary>The tasks moved by hand, by id, with their spans before the move; null for a task that had no Due date.</summary>
-    public IReadOnlyDictionary<long, TaskSpan?> Moved { get; init; } = new Dictionary<long, TaskSpan?>();
+    /// <summary>The tasks moved by hand, by id, with their spans before and after the move.</summary>
+    public IReadOnlyDictionary<long, SpanMove> Moved { get; init; } = new Dictionary<long, SpanMove>();
 
     /// <summary>The dependencies just added or retyped, whose blocked tasks move only when they now overlap.</summary>
     public IReadOnlyList<Dependency> Links { get; init; } = [];

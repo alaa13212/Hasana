@@ -12,6 +12,6 @@ public enum TaskSort
     /// <summary>Earliest Original due date first, tasks without one last.</summary>
     OriginalDueDate,
 
-    /// <summary>Most manual Due date pushes first.</summary>
-    ManualPushCount,
+    /// <summary>Most Due date pushes first, by hand or by a shift.</summary>
+    PushCount,
 }

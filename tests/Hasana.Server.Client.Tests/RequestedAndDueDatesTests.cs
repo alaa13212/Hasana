@@ -30,8 +30,8 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Requested date", "Due date", "Original due date", "Manual pushes", "Late")]
-    [InlineData("ar", "التاريخ المطلوب", "تاريخ الاستحقاق", "تاريخ الاستحقاق الأصلي", "مرات التأجيل اليدوي", "متأخرة")]
+    [InlineData("en", "Requested date", "Due date", "Original due date", "Pushes", "Late")]
+    [InlineData("ar", "التاريخ المطلوب", "تاريخ الاستحقاق", "تاريخ الاستحقاق الأصلي", "مرات التأجيل", "متأخرة")]
     public void Task_pane_shows_dates_and_push_count_in_each_language(
         string code,
         string requestedLabel,
@@ -64,7 +64,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
             RequestedDate: REQUESTED,
             DueDate: DUE,
             OriginalDueDate: ORIGINAL,
-            ManualPushCount: 2,
+            PushCount: 2,
             CanEditRequestedDate: true,
             CanEditDueDate: true,
             IsLate: true);
@@ -145,8 +145,25 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         Assert.DoesNotContain("Sketch", hidden);
     }
 
-    private string ShiftSentence(string? blocking) =>
+    [Theory]
+    [InlineData("en", "because it now waits on “Sketch the hero”")]
+    [InlineData("ar", "لأنها صارت تنتظر «Sketch the hero»")]
+    public void Activity_sentence_of_a_shift_by_a_new_dependency_says_so_and_links_the_blocking_task(string code, string because)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ActivitySentence> sentence = RenderShift(ActivityKind.DueDateShiftedByLink, "Sketch the hero");
+
+        Assert.Contains(because, TextOf(sentence));
+        Assert.Equal(Home.PathOf(7), sentence.Find("a.link").GetAttribute("href"));
+        Assert.Empty(RenderShift(ActivityKind.DueDateShiftedByLink, null).FindAll("a"));
+    }
+
+    private string ShiftSentence(string? blocking) => TextOf(RenderShift(ActivityKind.DueDateShifted, blocking));
+
+    private IRenderedComponent<ActivitySentence> RenderShift(ActivityKind kind, string? blocking) =>
         Render<ActivitySentence>(parameters => parameters.Add(component => component.Entry, new ActivityView(
-            new Application.People.PersonSummary(1, "Omar", "omar@example.com"), default, ActivityKind.DueDateShifted, "2026-12-20", "2026-12-25", null, blocking))).Nodes
-            .Select(node => node.TextContent).Aggregate(string.Empty, string.Concat);
+            new Application.People.PersonSummary(1, "Omar", "omar@example.com"), default, kind, "2026-12-20", "2026-12-25", null, blocking, ReasonTaskId: blocking is null ? null : 7)));
+
+    private static string TextOf(IRenderedComponent<ActivitySentence> sentence) => sentence.Nodes.Select(node => node.TextContent).Aggregate(string.Empty, string.Concat);
 }

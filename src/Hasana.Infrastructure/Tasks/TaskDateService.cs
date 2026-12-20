@@ -1,4 +1,3 @@
-using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
@@ -20,13 +19,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, IDateShifts shifts, ITaskAccess tasks, ITeamRights rights, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : ITaskDateService
+internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, IDateShifts shifts, ITaskAccess tasks, ITeamRights rights, IActivityLog activity, IReviewFollowUp followUp, IDateChangeRecorder recorder, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : ITaskDateService
 {
     public async Task<DateChangeResult> ChangeDatesAsync(ChangeDatesForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         DateChangeResult result = new();
-        await shifts.ChangeWithDependentsAsync([form.TaskId], async () =>
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushLaterAsync(form, cancellationToken)), async downstream =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             await RequireMayChangeDatesAsync(task, cancellationToken);
@@ -42,7 +41,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
             DateOnly? dueBefore = task.DueDate;
             DateOnly? startBefore = task.StartDate;
             Repeat? repeat = task.Repeat;
-            int pushes = task.ManualPushCount;
+            int pushes = task.PushCount;
             DueDateChange due = default;
             if (form.Due is { } wantedDue && wantedDue.Date != task.DueDate)
                 due = task.ChangeDueDate(wantedDue.Date);
@@ -56,7 +55,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
             if (!change.Due.IsMoved && !change.Start.IsMoved)
                 return;
 
-            change.DidCountPush = task.ManualPushCount > pushes;
+            change.DidCountPush = task.PushCount > pushes;
             change.StoppedRepeat = due.DidStopRepeat ? repeat : null;
             change.ShouldTellRequester = due.ShouldTellRequester;
             change.DidPassRequested = due.DidPassRequested;
@@ -73,15 +72,9 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
             if (activity.RecordRepeatStopped(task, due) is { } stopped)
                 entries.Add(stopped);
 
-            await changes.SaveSoFarAsync(cancellationToken);
-            change.ActivityIds = entries.Select(entry => entry.Id).ToArray();
-            db.DateChanges.Add(change);
-            if (!change.IsNoticeHeld)
-                await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
-
-            await changes.SaveSoFarAsync(cancellationToken);
-            await jobs.EnqueueAtAsync(new DateChangeExpiry(change.Id), change.ExpiresAt, cancellationToken);
-            ShiftList shifted = await shifts.ShiftAsync(new ShiftCause(ticket) { Moved = new Dictionary<long, TaskSpan?> { [task.Id] = spanBefore } }, cancellationToken);
+            await recorder.RecordAsync([new MadeDateChange(task, change, entries)], cancellationToken);
+            ShiftCause cause = new(ticket, downstream) { Moved = new Dictionary<long, SpanMove> { [task.Id] = new(spanBefore, TaskSpan.Of(task)) } };
+            ShiftList shifted = await shifts.ShiftAsync(cause, cancellationToken);
             result = result with { UndoToken = change.Token, UndoExpiresAt = change.ExpiresAt, Shifted = shifted.Shifted, Kept = shifted.Kept };
         }, cancellationToken);
         return result;
@@ -94,8 +87,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         {
             foreach (DateChange change in await RequireOwnAsync(undoToken, cancellationToken))
             {
-                TaskItem task = change.IsShift ? await db.Tasks.Include(row => row.Project).SingleAsync(row => row.Id == change.TaskId, cancellationToken)
-                    : await tasks.RequireReadAsync(change.TaskId, cancellationToken);
+                TaskItem task = await tasks.RequireReadAsync(change.TaskId, cancellationToken);
                 await RequireMayChangeDatesAsync(task, cancellationToken);
                 await RequireUnchangedSinceAsync(task, change, cancellationToken);
 
@@ -147,6 +139,14 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         }, cancellationToken);
     }
 
+    /// <summary>Whether <paramref name="form" /> would give the task a span, or move its Start date or Due date later, as only such a move shifts dependents.</summary>
+    private async Task<bool> MayPushLaterAsync(ChangeDatesForm form, CancellationToken cancellationToken)
+    {
+        TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+        TaskSpan? after = TaskSpan.Of(form.Start is { } start ? start.Date : task.StartDate, form.Due is { } due ? due.Date : task.DueDate);
+        return new SpanMove(TaskSpan.Of(task), after).IsLater;
+    }
+
     /// <summary>The caller's Date change named by <paramref name="undoToken" />, the move and its shifts, while it can still be undone.</summary>
     private async Task<IReadOnlyList<DateChange>> RequireOwnAsync(Guid undoToken, CancellationToken cancellationToken)
     {
@@ -166,7 +166,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         bool isStartDateChanged = change.Start.IsMoved;
         long last = change.ActivityIds.Max();
         bool hasLaterEntry = await db.TaskActivities.AnyAsync(entry => entry.TaskId == task.Id && entry.Id > last
-                                                                       && (isDueDateChanged && (entry.Kind == ActivityKind.DueDateChanged || entry.Kind == ActivityKind.DueDateShifted)
+                                                                       && (isDueDateChanged && (entry.Kind == ActivityKind.DueDateChanged || entry.Kind == ActivityKind.DueDateShifted || entry.Kind == ActivityKind.DueDateShiftedByLink)
                                                                            || isStartDateChanged && entry.Kind == ActivityKind.StartDateChanged), cancellationToken);
         DateOnly? due = change.Due.IsMoved ? change.Due.From : task.DueDate;
         DateOnly? start = change.Start.IsMoved ? change.Start.From : task.StartDate;

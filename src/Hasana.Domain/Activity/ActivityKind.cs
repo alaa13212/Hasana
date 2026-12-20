@@ -197,4 +197,7 @@ public enum ActivityKind
 
     /// <summary>A shift moved the Due date, from and to ISO dates, with the blocking task that shifted it: its name as the reason (null for one the reader may not read) and its id as the target id.</summary>
     DueDateShifted,
+
+    /// <summary>A shift moved the Due date because the task now waits on a blocking task, from and to ISO dates, with that task as in <see cref="DueDateShifted" />.</summary>
+    DueDateShiftedByLink,
 }

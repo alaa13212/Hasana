@@ -938,4 +938,7 @@ public enum Refusal
 
     /// <summary>A Workload was asked for no weeks, too many weeks or a date out of range.</summary>
     InvalidWorkloadRange,
+
+    /// <summary>A date change or dependency would shift more tasks, or follow more dependencies in a row, than a shift reaches.</summary>
+    TooManyDependentsToShift,
 }

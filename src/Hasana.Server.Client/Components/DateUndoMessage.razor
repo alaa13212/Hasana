@@ -30,7 +30,7 @@
             {
                 <p id="date-undo-reason-saved" class="text-sm" role="status">@Localizer["ReasonSaved"]</p>
             }
-            else if (IsLater(offer.Change))
+            else if (offer.Change.UndoToken is not null && IsLater(offer.Change))
             {
                 <div id="date-undo-reason" @onfocusin="HoldForReason" @onfocusout="LeaveReason">
                     <RefusalForm @key="_reason" Id="date-undo-reason-form" Model="_reason" Send="GiveReasonAsync" SubmitText="@Localizer["SaveReason"]" OnAccepted="ReasonAccepted">
@@ -41,7 +41,10 @@
                     </RefusalForm>
                 </div>
             }
-            <ActionButton Id="date-undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
+            @if (offer.Change.UndoToken is not null)
+            {
+                <ActionButton Id="date-undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
+            }
         </div>
     </div>
 }
@@ -79,7 +82,7 @@
     {
         Guid? replaced = _offer?.Change.UndoToken;
         _offer = offer;
-        _reason = new DateChangeReasonForm { UndoToken = offer.Change.UndoToken!.Value, ReasonPreset = string.Empty };
+        _reason = new DateChangeReasonForm { UndoToken = offer.Change.UndoToken ?? Guid.Empty, ReasonPreset = string.Empty };
         _refusal = null;
         _isReasonFocused = false;
         _isReasonSaved = false;
@@ -88,7 +91,7 @@
         if (replaced is { } token)
             await ReportClosedAsync(token);
 
-        if (!IsLater(offer.Change))
+        if (offer.Change.UndoToken is null || !IsLater(offer.Change))
             return;
 
         _presets = (await SettingsService.GetAsync(CancellationToken.None)).DueDateReasonPresets;
@@ -103,7 +106,7 @@
         if (change.Start.IsMoved)
             return change.Start.To is { } start ? Localizer["StartDateChangedTo", start.ToShortDate()] : Localizer["StartDateCleared"];
 
-        return Localizer["DependentsShifted"];
+        return Localizer[change.Shifted.Count > 0 ? "DependentsShifted" : "DependentsInConflict"];
     }
 
     private string ReasonChoiceText(string preset) => string.IsNullOrEmpty(preset) ? Localizer["NoReason"].Value : preset;
@@ -153,12 +156,13 @@
 
     private async Task CloseAsync()
     {
-        if (_offer?.Change.UndoToken is not { } token)
+        if (_offer is not { } offer)
             return;
 
         StopCountdown();
         _offer = null;
-        await ReportClosedAsync(token);
+        if (offer.Change.UndoToken is { } token)
+            await ReportClosedAsync(token);
     }
 
     /// <summary>Tells the server the offer is closed, so it sends what it holds.</summary>

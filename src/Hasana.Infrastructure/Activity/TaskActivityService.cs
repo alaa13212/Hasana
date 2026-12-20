@@ -97,7 +97,8 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? PersonSummary.From(targets[entry.TargetId.Value]) : null,
             entry.Reason,
             revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null,
-            entry.IsByGitHub)).ToList();
+            entry.IsByGitHub,
+            entry.Kind.Target() == ActivityTarget.ReasonTask && entry.Reason is not null ? entry.TargetId : null)).ToList();
     }
 
     /// <summary>Filters and redacts activity entries according to each kind's declared target.</summary>

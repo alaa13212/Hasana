@@ -69,7 +69,8 @@ internal static class DbContextExtensions
 
     /// <summary>
     ///     Runs <paramref name="steps" />, each a change of its own that joins one transaction, so a refusal in any of them leaves
-    ///     nothing of the others; the whole is run again as in <see cref="ChangeResolvingConflictsAsync" />. Inside an open transaction it joins it.
+    ///     nothing of the others; the whole is run again as in <see cref="ChangeResolvingConflictsAsync" />. Inside an open transaction it joins that
+    ///     transaction, which commits and is run again as a whole.
     /// </summary>
     public static Task ChangeTogetherAsync(this DbContext db, Func<Task> steps) =>
         db.Database.CurrentTransaction is not null ? steps() : db.ChangeResolvingConflictsAsync(async () =>

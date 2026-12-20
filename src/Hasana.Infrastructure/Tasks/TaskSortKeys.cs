@@ -25,8 +25,8 @@ internal sealed record TaskSortKeys<T, TNatural>(Expression<Func<T, TaskItem>> T
             (TaskSort.DueDate, true) => rows.OrderBy(Of(task => task.DueDate == null)).ThenByDescending(Of(task => task.DueDate)),
             (TaskSort.OriginalDueDate, false) => rows.OrderBy(Of(task => task.OriginalDueDate == null)).ThenBy(Of(task => task.OriginalDueDate)),
             (TaskSort.OriginalDueDate, true) => rows.OrderBy(Of(task => task.OriginalDueDate == null)).ThenByDescending(Of(task => task.OriginalDueDate)),
-            (_, false) => rows.OrderByDescending(Of(task => task.ManualPushCount)),
-            _ => rows.OrderBy(Of(task => task.ManualPushCount)),
+            (_, false) => rows.OrderByDescending(Of(task => task.PushCount)),
+            _ => rows.OrderBy(Of(task => task.PushCount)),
         };
         return ordered.ThenBy(Natural).ThenBy(Id);
     }

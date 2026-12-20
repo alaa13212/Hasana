@@ -14,6 +14,11 @@ internal partial class ShiftingDependents : Migration
             name: "ix_date_changes_token",
             table: "date_changes");
 
+        migrationBuilder.RenameColumn(
+            name: "manual_push_count",
+            table: "tasks",
+            newName: "push_count");
+
         migrationBuilder.AddColumn<int>(
             name: "shift_mode",
             table: "projects",
@@ -69,6 +74,11 @@ internal partial class ShiftingDependents : Migration
         migrationBuilder.DropColumn(
             name: "is_shift",
             table: "date_changes");
+
+        migrationBuilder.RenameColumn(
+            name: "push_count",
+            table: "tasks",
+            newName: "manual_push_count");
 
         migrationBuilder.CreateIndex(
             name: "ix_date_changes_token",

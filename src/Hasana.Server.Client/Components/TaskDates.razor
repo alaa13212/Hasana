@@ -35,10 +35,10 @@
             {
                 <span id="task-original-due-date" class="text-muted text-xs" title="@Localizer["OriginalDueDate"]">@Localizer["WasDate", original.ToShortDate()]</span>
             }
-            @if (Detail.ManualPushCount > 0)
+            @if (Detail.PushCount > 0)
             {
-                <span id="task-push-count" class="badge badge-ghost badge-sm" title="@Localizer["ManualPushCount"]">
-                    @Localizer["PushedCount", Detail.ManualPushCount.ToString(CultureInfo.CurrentCulture)]
+                <span id="task-push-count" class="badge badge-ghost badge-sm" title="@Localizer["PushCount"]">
+                    @Localizer["PushedCount", Detail.PushCount.ToString(CultureInfo.CurrentCulture)]
                 </span>
             }
         </div>

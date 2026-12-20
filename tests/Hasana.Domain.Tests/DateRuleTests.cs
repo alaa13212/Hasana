@@ -55,7 +55,7 @@ public sealed class DateRuleTests
         DueDateChange same = task.AcceptDueDate(REQUESTED);
         Assert.Equal(REQUESTED, task.DueDate);
         Assert.Equal(REQUESTED, task.OriginalDueDate);
-        Assert.Equal(0, task.ManualPushCount);
+        Assert.Equal(0, task.PushCount);
         Assert.False(same.ShouldTellRequester);
         Assert.False(same.DidPassRequested);
 
@@ -63,7 +63,7 @@ public sealed class DateRuleTests
         DueDateChange pushed = differed.AcceptDueDate(LATER);
         Assert.Equal(LATER, differed.DueDate);
         Assert.Equal(LATER, differed.OriginalDueDate);
-        Assert.Equal(0, differed.ManualPushCount);
+        Assert.Equal(0, differed.PushCount);
         Assert.True(pushed.ShouldTellRequester);
         Assert.True(pushed.DidPassRequested);
     }
@@ -77,14 +77,14 @@ public sealed class DateRuleTests
             RequestedDate = REQUESTED,
             DueDate = EARLIER,
             OriginalDueDate = EARLIER,
-            ManualPushCount = 1,
+            PushCount = 1,
         };
 
         DueDateChange change = task.AcceptDueDate(LATER);
 
         Assert.Equal(LATER, task.DueDate);
         Assert.Equal(EARLIER, task.OriginalDueDate);
-        Assert.Equal(1, task.ManualPushCount);
+        Assert.Equal(1, task.PushCount);
         Assert.True(change.ShouldTellRequester);
         Assert.True(change.DidPassRequested);
     }
@@ -95,25 +95,25 @@ public sealed class DateRuleTests
         TaskItem task = new() { RequesterId = 1, RequestedDate = REQUESTED };
 
         DueDateChange initial = task.ChangeDueDate(EARLIER);
-        Assert.Equal(0, task.ManualPushCount);
+        Assert.Equal(0, task.PushCount);
         Assert.Equal(EARLIER, task.OriginalDueDate);
         Assert.True(initial.ShouldTellRequester);
         Assert.False(initial.DidPassRequested);
 
         DueDateChange push = task.ChangeDueDate(LATER);
-        Assert.Equal(1, task.ManualPushCount);
+        Assert.Equal(1, task.PushCount);
         Assert.Equal(EARLIER, task.OriginalDueDate);
         Assert.True(push.ShouldTellRequester);
         Assert.True(push.DidPassRequested);
 
         DueDateChange earlier = task.ChangeDueDate(REQUESTED);
-        Assert.Equal(1, task.ManualPushCount);
+        Assert.Equal(1, task.PushCount);
         Assert.True(earlier.ShouldTellRequester);
         Assert.False(earlier.DidPassRequested);
 
         DueDateChange cleared = task.ChangeDueDate(null);
         Assert.Null(task.DueDate);
-        Assert.Equal(1, task.ManualPushCount);
+        Assert.Equal(1, task.PushCount);
         Assert.Equal(EARLIER, task.OriginalDueDate);
         Assert.True(cleared.ShouldTellRequester);
         Assert.False(cleared.DidPassRequested);

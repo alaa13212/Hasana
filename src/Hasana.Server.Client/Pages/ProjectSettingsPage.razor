@@ -33,32 +33,12 @@ else
         <ProjectFields @key="@($"fields-{ProjectId}")" ProjectId="ProjectId" Settings="settings"/>
         <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId" Settings="settings"/>
 
-        <PageSection Id="project-visibility-section" Heading="@Localizer["ProjectVisibility"]">
-            @if (settings.CanEdit)
-            {
-                <OptionPicker TValue="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" IsLabelHidden="true" Items="VISIBILITIES"
-                              ItemText="Localizer.Name" Value="settings.Visibility" ValueChanged="VisibilityAsync" Class="w-full sm:w-80"/>
-            }
-            else
-            {
-                <p id="project-visibility-text">@Localizer.Name(settings.Visibility)</p>
-                <SettingNote Id="project-visibility-note" Key="ProjectChangeNote" TeamName="@settings.TeamName"/>
-            }
-        </PageSection>
+        <SettingPicker TValue="ProjectVisibility" Id="project-visibility" Heading="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
+                       Value="settings.Visibility" ValueChanged="VisibilityAsync" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"/>
 
-        <PageSection Id="project-shift-mode-section" Heading="@Localizer["ShiftMode"]">
-            <p class="text-muted text-sm">@Localizer["ShiftModeIntro"]</p>
-            @if (settings.CanEdit)
-            {
-                <OptionPicker TValue="ShiftMode" Id="project-shift-mode" Label="@Localizer["ShiftMode"]" IsLabelHidden="true" Items="SHIFT_MODES"
-                              ItemText="Localizer.Name" Value="settings.ShiftMode" ValueChanged="ShiftModeAsync" Class="w-full sm:w-md"/>
-            }
-            else
-            {
-                <p id="project-shift-mode-text">@Localizer.Name(settings.ShiftMode)</p>
-                <SettingNote Id="project-shift-mode-note" Key="ProjectChangeNote" TeamName="@settings.TeamName"/>
-            }
-        </PageSection>
+        <SettingPicker TValue="ShiftMode" Id="project-shift-mode" Heading="@Localizer["ShiftMode"]" Intro="@Localizer["ShiftModeIntro"]" Items="SHIFT_MODES"
+                       ItemText="Localizer.Name" Value="settings.ShiftMode" ValueChanged="ShiftModeAsync" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"
+                       PickerClass="w-full sm:w-md"/>
 
         @if (settings.Visibility == ProjectVisibility.Private)
         {
