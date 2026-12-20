@@ -12,7 +12,6 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -688,23 +687,5 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
     private Task<IReadOnlyList<InboxItemView>> ToldAsync(TestWorkspace.Member member) =>
         _workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.Activity, Ct);
 
-    private async Task DecideAsync(long taskId, string question)
-    {
-        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm
-        {
-            TaskId = taskId,
-            Question = question,
-            DeciderId = _lina.Id,
-            Options = [new DecisionOptionForm { Name = "Flat" }, new DecisionOptionForm { Name = "Painted" }],
-        }, Ct);
-        DecisionRequestView request = (await _lina.Tasks.GetTaskAsync(taskId, Ct)).DecisionRequests!.Single(item => item.Rounds[^1].Question == question);
-        await _lina.DecisionRequests.DecideAsync(new DecideForm
-        {
-            TaskId = taskId,
-            DecisionRequestId = request.Id,
-            Version = request.Version,
-            Outcome = DecisionOutcome.OptionPicked,
-            OptionId = request.Rounds[^1].Options[0].Id,
-        }, Ct);
-    }
+    private Task DecideAsync(long taskId, string question) => _mona.AskDecidedAsync(taskId, (question, _lina));
 }

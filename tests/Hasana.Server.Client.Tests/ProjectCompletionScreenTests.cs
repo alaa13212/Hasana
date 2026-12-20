@@ -1,29 +1,15 @@
 using Bunit;
-using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Domain.Projects;
-using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class ProjectCompletionScreenTests : LocalisedContextBase
+public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
 {
-    private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
-
-    public ProjectCompletionScreenTests()
-    {
-        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
-        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
-        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DefaultServerAnswers.POSTED));
-    }
 
     [Theory]
     [InlineData("en", "Completed", "This project is archived.", "Unarchive", "Reopen project")]
@@ -141,7 +127,4 @@ public sealed class ProjectCompletionScreenTests : LocalisedContextBase
         Assert.Equal([$"Mona Al-Saud {unarchivedText}", $"Mona Al-Saud {archivedText}", $"Mona Al-Saud {reopenedText}", $"Mona Al-Saud {completedText}"],
             list.FindAll(".activity-text").Select(text => text.TextContent.Trim()));
     }
-
-    private IRenderedComponent<ProjectPage> Show() =>
-        Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 }

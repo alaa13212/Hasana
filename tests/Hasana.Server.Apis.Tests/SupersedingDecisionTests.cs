@@ -4,7 +4,6 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
@@ -279,24 +278,5 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
     private Task<IReadOnlyList<ProjectActivityView>> ActivityAsync() => _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetActivityAsync(_project, Ct);
 
     /// <summary>Has Mona ask Lina a Decision request on the task and Lina pick its first option, and returns the request's id.</summary>
-    private async Task<long> DecideAsync(long taskId, string question)
-    {
-        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm
-        {
-            TaskId = taskId,
-            Question = question,
-            DeciderId = _lina.Id,
-            Options = [new DecisionOptionForm { Name = "Flat" }, new DecisionOptionForm { Name = "Painted" }],
-        }, Ct);
-        DecisionRequestView request = (await _lina.Tasks.GetTaskAsync(taskId, Ct)).DecisionRequests!.Single(item => item.Rounds[^1].Question == question);
-        await _lina.DecisionRequests.DecideAsync(new DecideForm
-        {
-            TaskId = taskId,
-            DecisionRequestId = request.Id,
-            Version = request.Version,
-            Outcome = DecisionOutcome.OptionPicked,
-            OptionId = request.Rounds[^1].Options[0].Id,
-        }, Ct);
-        return request.Id;
-    }
+    private Task<long> DecideAsync(long taskId, string question) => _mona.AskDecidedAsync(taskId, (question, _lina));
 }

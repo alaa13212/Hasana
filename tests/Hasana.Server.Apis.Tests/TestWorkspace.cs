@@ -333,5 +333,28 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
         public Task ReturnAsync(long taskId, string note) =>
             Tasks.ReturnTaskAsync(new ReturnTaskForm { TaskId = taskId, Note = note }, Ct);
+
+        /// <summary>Asks the decider of <paramref name="ask" /> its question as a Decision request on the task, has them pick its first option, and returns the request's id.</summary>
+        public async Task<long> AskDecidedAsync(long taskId, (string Question, Member Decider) ask)
+        {
+            (string question, Member decider) = ask;
+            await DecisionRequests.AskAsync(new DecisionRequestForm
+            {
+                TaskId = taskId,
+                Question = question,
+                DeciderId = decider.Id,
+                Options = [new DecisionOptionForm { Name = "Flat" }, new DecisionOptionForm { Name = "Painted" }],
+            }, Ct);
+            DecisionRequestView request = (await decider.Tasks.GetTaskAsync(taskId, Ct)).DecisionRequests!.Single(item => item.Rounds[^1].Question == question);
+            await decider.DecisionRequests.DecideAsync(new DecideForm
+            {
+                TaskId = taskId,
+                DecisionRequestId = request.Id,
+                Version = request.Version,
+                Outcome = DecisionOutcome.OptionPicked,
+                OptionId = request.Rounds[^1].Options[0].Id,
+            }, Ct);
+            return request.Id;
+        }
     }
 }

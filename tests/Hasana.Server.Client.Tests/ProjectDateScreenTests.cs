@@ -1,33 +1,18 @@
 using Bunit;
-using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Domain.Projects;
-using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
-using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class ProjectDateScreenTests : LocalisedContextBase
+public sealed class ProjectDateScreenTests : ProjectPageContextBase
 {
-    private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
     private static readonly DateOnly START = new(2026, 11, 2);
     private static readonly DateOnly FIRST_FINISH = new(2026, 11, 30);
     private static readonly DateOnly FINISH = new(2026, 12, 3);
     private static readonly ProjectDates LATE = new(START, FINISH, FIRST_FINISH, IsLate: true);
-
-    public ProjectDateScreenTests()
-    {
-        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
-        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
-        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DefaultServerAnswers.POSTED));
-    }
 
     [Theory]
     [InlineData("en", "Start date", "Target finish", "Late", "was {0}")]
@@ -144,7 +129,4 @@ public sealed class ProjectDateScreenTests : LocalisedContextBase
 
     private static ProjectActivityView Entry(ProjectActivityKind kind, (DateOnly? From, DateOnly? To) dates) =>
         new(MONA, DefaultServerAnswers.POSTED, kind, null, null) { FromDate = dates.From, ToDate = dates.To };
-
-    private IRenderedComponent<ProjectPage> Show() =>
-        Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 }
