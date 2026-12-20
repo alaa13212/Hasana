@@ -8,9 +8,11 @@ namespace Hasana.Infrastructure.Visibility;
 
 internal sealed class VisibilityService(HasanaDbContext db, ICurrentSession session) : IVisibility
 {
-    public async Task<ReadScope> GetScopeAsync(CancellationToken cancellationToken)
+    public Task<ReadScope> GetScopeAsync(CancellationToken cancellationToken) =>
+        GetScopeOfAsync(session.PersonId ?? throw new InvalidOperationException("Reading needs a signed-in person."), cancellationToken);
+
+    public async Task<ReadScope> GetScopeOfAsync(long personId, CancellationToken cancellationToken)
     {
-        long personId = session.PersonId ?? throw new InvalidOperationException("Reading needs a signed-in person.");
         WorkspaceStanding standing = await db.ReadStandingAsync(personId, cancellationToken);
         if (standing.Roles.Count == 0)
             return new ReadScope(personId, new ReadReach(standing.IsWorkspaceAdmin, [], []));

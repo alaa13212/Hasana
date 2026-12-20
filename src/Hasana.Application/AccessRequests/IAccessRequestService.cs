@@ -1,0 +1,34 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.AccessRequests;
+
+/// <summary>
+///     Access requests: a reader asks to read a project or portfolio they may not read, and the owning team's own lead and Dispatchers, or the leads of the
+///     nearest team above while it has no lead, answer it once. A request closes by itself once the requester may read the item another way.
+/// </summary>
+[RemoteService]
+public interface IAccessRequestService
+{
+    /// <summary>
+    ///     The items a portfolio lists that the caller may not read, in the order they were added, each named only by its kind and owning team;
+    ///     refuses with <see cref="Refusal.UnknownPortfolio" />.
+    /// </summary>
+    Task<IReadOnlyList<HiddenItemRow>> GetHiddenItemsAsync(long portfolioId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Asks for access to a project or portfolio the caller may not read, telling the owning team's lead and Dispatchers in Team intake; refuses with
+    ///     <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.UnknownPortfolio" /> when it does not exist, with <see cref="Refusal.AccessNotNeeded" />
+    ///     when the caller may read it, and with <see cref="Refusal.AccessRequestAlreadyOpen" /> while the caller's earlier request for it is open.
+    /// </summary>
+    Task RequestAsync(AccessRequestForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Grants an open request, adding the requester as a Project member or Portfolio member, and tells the requester in Activity; refuses with
+    ///     <see cref="Refusal.UnknownAccessRequest" /> unless the caller is asked to answer it, and with <see cref="Refusal.AccessRequestClosed" /> once it is answered or closed.
+    /// </summary>
+    Task GrantAsync(long requestId, CancellationToken cancellationToken);
+
+    /// <summary>Declines an open request with an optional reason and tells the requester in Activity, under the same rules as <see cref="GrantAsync" />.</summary>
+    Task DeclineAsync(AccessDeclineForm form, CancellationToken cancellationToken);
+}

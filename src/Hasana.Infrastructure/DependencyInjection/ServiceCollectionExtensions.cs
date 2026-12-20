@@ -1,3 +1,4 @@
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Capacity;
 using Hasana.Application.Filtering;
 using Hasana.Application.Decisions;
@@ -69,6 +70,7 @@ using Hasana.Infrastructure.Settings;
 using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Localisation;
 using Hasana.Infrastructure.PasswordResets;
+using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Repeats;
@@ -173,6 +175,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
         services.AddScoped<IPortfolioService, PortfolioService>();
         services.AddScoped<IPortfolioAccess, PortfolioAccess>();
+        services.AddScoped<IAccessRequestService, AccessRequestService>();
+        services.AddScoped<IAccessRequestSettling, AccessRequestSettling>();
         services.AddScoped<IBacklogHealthReader, BacklogHealthReader>();
         services.AddScoped<IProjectDecisionsReader, ProjectDecisionsReader>();
         services.AddScoped<IProjectDecisionsService, ProjectDecisionsService>();

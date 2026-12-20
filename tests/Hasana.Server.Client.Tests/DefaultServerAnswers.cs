@@ -1,3 +1,4 @@
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Import;
 using Hasana.Application.Filtering;
 using Hasana.Application.Deletion;
@@ -372,6 +373,10 @@ internal static class DefaultServerAnswers
         server.Answer<IPortfolioService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.RemoveMemberAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.DeletePortfolioAsync(0, default));
+        server.Answer<IAccessRequestService, IReadOnlyList<HiddenItemRow>>(service => service.GetHiddenItemsAsync(0, default), Array.Empty<HiddenItemRow>());
+        server.Answer<IAccessRequestService>(service => service.RequestAsync(default!, default));
+        server.Answer<IAccessRequestService>(service => service.GrantAsync(0, default));
+        server.Answer<IAccessRequestService>(service => service.DeclineAsync(default!, default));
         server.Answer<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), new ProjectDecisions([], [], false, false, new FoldedPage<ProjectDecisionEntry>([], 0, false), new FoldedPage<RecordedDecisionSummary>([], 0, false)));
         server.Answer<IRecordedDecisionService, IReadOnlyList<RecordedDecisionSummary>>(service => service.GetForTaskAsync(0, default), Array.Empty<RecordedDecisionSummary>());
         server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), LAUNCH_OVERVIEW);

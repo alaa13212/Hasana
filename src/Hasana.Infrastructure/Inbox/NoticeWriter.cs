@@ -10,6 +10,8 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string DESCRIPTION_SUFFIX = "InDescription";
     private const string REFUSED_SUFFIX = "WithRefused";
     private const string PROJECT_SUFFIX = "OnProject";
+    private const string NAMED_SUFFIX = "Named";
+    private const string PRIVATE_SUFFIX = "Private";
     private const char ISOLATE_START = '\u2068';
     private const char ISOLATE_END = '\u2069';
 
@@ -25,9 +27,20 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 
-        string template = STRINGS.GetString(key, culture) ?? throw new InvalidOperationException($"NoticeStrings has no {key}.");
-        return string.Format(culture, template, Isolate(wording.Actor), Isolate(wording.Task), Isolate(wording.Team), Isolate(wording.Client), Isolate(wording.File), wording.RefusedItems, wording.MappingRows, Isolate(wording.Project));
+        return string.Format(culture, TemplateOf(key, culture), Isolate(wording.Actor), Isolate(wording.Task), Isolate(wording.Team), Isolate(wording.Client), Isolate(wording.File), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
     }
+
+    /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team; otherwise the isolated project name.</summary>
+    private static string ItemOf(NoticeWording wording, CultureInfo culture)
+    {
+        if (wording.AccessKind is not { } kind)
+            return Isolate(wording.Project);
+
+        string key = kind + (wording.Project is null ? PRIVATE_SUFFIX : NAMED_SUFFIX);
+        return string.Format(culture, TemplateOf(key, culture), Isolate(wording.Project ?? wording.Team));
+    }
+
+    private static string TemplateOf(string key, CultureInfo culture) => STRINGS.GetString(key, culture) ?? throw new InvalidOperationException($"NoticeStrings has no {key}.");
 
     private static string Isolate(string? name) => name is null ? string.Empty : $"{ISOLATE_START}{name}{ISOLATE_END}";
 }

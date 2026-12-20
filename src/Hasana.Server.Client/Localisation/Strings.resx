@@ -5868,4 +5868,73 @@
   <data name="PortfolioOwnedBy" xml:space="preserve">
     <value>Owned by {0}</value>
   </data>
+  <data name="NoAccessToItemsOne" xml:space="preserve">
+    <value>You don't have access to 1 item</value>
+  </data>
+  <data name="NoAccessToItemsTwo" xml:space="preserve">
+    <value>You don't have access to 2 items</value>
+  </data>
+  <data name="NoAccessToItemsFew" xml:space="preserve">
+    <value>You don't have access to {0} items</value>
+  </data>
+  <data name="NoAccessToItemsMany" xml:space="preserve">
+    <value>You don't have access to {0} items</value>
+  </data>
+  <data name="NoAccessToItemsOther" xml:space="preserve">
+    <value>You don't have access to {0} items</value>
+  </data>
+  <data name="ShowPrivateItems" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="HidePrivateItems" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="RequestAccess" xml:space="preserve">
+    <value>Request access</value>
+  </data>
+  <data name="AccessAsked" xml:space="preserve">
+    <value>Requested</value>
+  </data>
+  <data name="NoReadablePortfolioProjects" xml:space="preserve">
+    <value>None of this portfolio's projects are open to you.</value>
+  </data>
+  <data name="GrantAccess" xml:space="preserve">
+    <value>Grant</value>
+  </data>
+  <data name="DeclineAccess" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="DeclineAccessTitle" xml:space="preserve">
+    <value>Decline access request</value>
+  </data>
+  <data name="DeclineAccessReason" xml:space="preserve">
+    <value>Why are you declining it? (optional)</value>
+  </data>
+  <data name="AccessGrantedBy" xml:space="preserve">
+    <value>Granted by {0}</value>
+  </data>
+  <data name="AccessDeclinedBy" xml:space="preserve">
+    <value>Declined by {0}</value>
+  </data>
+  <data name="AccessNoLongerNeeded" xml:space="preserve">
+    <value>No longer needed</value>
+  </data>
+  <data name="AccessDeclineReasonShown" xml:space="preserve">
+    <value>Reason: {0}</value>
+  </data>
+  <data name="RefusalUnknownAccessItemKind" xml:space="preserve">
+    <value>Ask for access to a project or a portfolio.</value>
+  </data>
+  <data name="RefusalAccessNotNeeded" xml:space="preserve">
+    <value>You can already open this item.</value>
+  </data>
+  <data name="RefusalAccessRequestAlreadyOpen" xml:space="preserve">
+    <value>You already asked for access to this item; wait for the answer.</value>
+  </data>
+  <data name="RefusalUnknownAccessRequest" xml:space="preserve">
+    <value>This access request is not one you can answer.</value>
+  </data>
+  <data name="RefusalAccessRequestClosed" xml:space="preserve">
+    <value>This access request was already answered or is no longer needed.</value>
+  </data>
 </root>

@@ -1,0 +1,53 @@
+@using Hasana.Application.AccessRequests
+@using Hasana.Domain.AccessRequests
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Items.Count > 0)
+{
+    <section id="private-items" class="alert alert-soft flex flex-col items-stretch gap-2" aria-label="@Localizer["NoAccessToItems".PluralKey(Items.Count), Items.Count]">
+        <div class="flex flex-wrap items-center gap-2">
+            <Icon Name="IconName.Key" Class="text-muted size-4"/>
+            <p class="flex-1 text-sm">@Localizer["NoAccessToItems".PluralKey(Items.Count), Items.Count]</p>
+            <ActionButton Id="private-items-toggle" Class="btn-ghost btn-sm" Text="@(_isShown ? Localizer["HidePrivateItems"] : Localizer["ShowPrivateItems"])"
+                          Attributes="@(new Dictionary<string, object> { ["aria-expanded"] = _isShown ? "true" : "false", ["aria-controls"] = "private-items-list" })"
+                          OnClick="Toggle"/>
+        </div>
+        @if (_isShown)
+        {
+            <ItemList TItem="HiddenItemRow" Id="private-items-list" Items="Items" EmptyText="" ItemId="@(row => $"private-item-{row.Item.Kind}-{row.Item.Id}")">
+                <ItemTemplate Context="row">
+                    <div class="list-col-grow flex min-w-0 flex-col">
+                        <span class="font-medium">@KindText(row.Item.Kind)</span>
+                        <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", row.TeamName)</span>
+                    </div>
+                    @if (row.IsRequested)
+                    {
+                        <span id="@($"access-requested-{row.Item.Kind}-{row.Item.Id}")" class="badge badge-ghost">@Localizer["AccessAsked"]</span>
+                    }
+                    else
+                    {
+                        <ActionButton Id="@($"request-access-{row.Item.Kind}-{row.Item.Id}")" Class="btn-sm" Text="@Localizer["RequestAccess"]"
+                                      OnClick="() => OnRequest.InvokeAsync(row.Item)"/>
+                    }
+                </ItemTemplate>
+            </ItemList>
+        }
+    </section>
+}
+
+@code {
+    private bool _isShown;
+
+    /// <summary>The items listed that the reader may not read.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<HiddenItemRow> Items { get; set; } = [];
+
+    /// <summary>Asks for access to an item.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<AccessItem> OnRequest { get; set; }
+
+    private void Toggle() => _isShown = !_isShown;
+
+    private string KindText(AccessItemKind kind) => kind == AccessItemKind.Project ? Localizer["PrivateProject"] : Localizer["PrivatePortfolio"];
+}

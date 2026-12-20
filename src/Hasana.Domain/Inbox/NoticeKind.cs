@@ -224,4 +224,13 @@ public enum NoticeKind
 
     /// <summary>The recipient was added as a Portfolio member.</summary>
     AddedToPortfolio,
+
+    /// <summary>Someone asked for access to a project or portfolio of a team the recipient leads or dispatches, or is asked to answer for.</summary>
+    AccessRequested,
+
+    /// <summary>The recipient's Access request was granted.</summary>
+    AccessGranted,
+
+    /// <summary>The recipient's Access request was declined.</summary>
+    AccessDeclined,
 }

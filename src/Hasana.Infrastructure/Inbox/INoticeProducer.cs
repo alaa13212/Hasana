@@ -1,3 +1,4 @@
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
@@ -162,6 +163,12 @@ internal interface INoticeProducer
 
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
     Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people asked to act for the team with <paramref name="teamId" />, apart from the requester, of the saved <paramref name="request" />.</summary>
+    Task ProduceAccessRequestedAsync(AccessRequest request, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the requester, and nobody else, that the caller granted or declined the saved <paramref name="request" />.</summary>
+    Task ProduceAccessAnsweredAsync(AccessRequest request, CancellationToken cancellationToken);
 
     /// <summary>Tells whoever uploaded <paramref name="file" />, and nobody else, that malware was found in it.</summary>
     Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken);
