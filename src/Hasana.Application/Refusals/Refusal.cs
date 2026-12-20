@@ -1,4 +1,5 @@
 using Hasana.Application.Invites;
+using Hasana.Application.Workload;
 
 namespace Hasana.Application.Refusals;
 
@@ -944,6 +945,12 @@ public enum Refusal
 
     /// <summary>A Workload was asked for no weeks, too many weeks or a date out of range.</summary>
     InvalidWorkloadRange,
+
+    /// <summary>Work outside a Workload's view, or a task the caller may not read, moves only from its own task.</summary>
+    OtherWorkNotMoved,
+
+    /// <summary>A Workload move takes a task's dates further than <see cref="WorkloadMoveForm.MAX_DAYS" /> days.</summary>
+    WorkloadMoveTooFar,
 
     /// <summary>A project completes only while its latest Status update is a Complete one.</summary>
     ProjectCompletionNeedsCompleteUpdate,

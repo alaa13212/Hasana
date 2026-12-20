@@ -5,8 +5,12 @@
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Dates
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Rebalancing
 @inject IWorkloadService Workloads
+@inject IWorkloadMoveService Moves
+@inject IDateUndoOffers UndoOffers
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -20,30 +24,47 @@ else if (_workload is not { } workload)
 }
 else
 {
-    <Breadcrumbs Items="Crumbs"/>
-    <div class="workload-head">
-        <PageHeading Text="@Localizer["Workload"]" Title="@Localizer.WithUserText("WorkloadOf", workload.TeamName)"/>
-        <div class="workload-tools">
-            <WorkloadMeasureMenu Measure="workload.Measure" AddressOf="AddressOf"/>
-            <div class="workload-weeks" dir="ltr">
-                <ActionButton Id="workload-previous" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronLeft" Text="@Localizer["PreviousWeek"]"
-                              AriaLabel="@Localizer["PreviousWeek"]" OnClick="() => Move(-1)"/>
-                <span class="workload-range"><bdi>@workload.WeekStarts[0].ToShortDate() – @WorkingCalendar.EndOfWeek(workload.WeekStarts[^1]).ToShortDate()</bdi></span>
-                <ActionButton Id="workload-next" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronRight" Text="@Localizer["NextWeek"]"
-                              AriaLabel="@Localizer["NextWeek"]" OnClick="() => Move(1)"/>
+    <PaneLayout>
+        <ChildContent>
+            <Breadcrumbs Items="Crumbs"/>
+            <div class="workload-head">
+                <PageHeading Text="@Localizer["Workload"]" Title="@Localizer.WithUserText("WorkloadOf", workload.TeamName)"/>
+                <div class="workload-tools">
+                    <WorkloadMeasureMenu Measure="workload.Measure" AddressOf="AddressOf"/>
+                    <div class="workload-weeks" dir="ltr">
+                        <ActionButton Id="workload-previous" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronLeft" Text="@Localizer["PreviousWeek"]"
+                                      AriaLabel="@Localizer["PreviousWeek"]" OnClick="() => Move(-1)"/>
+                        <span class="workload-range"><bdi>@workload.WeekStarts[0].ToShortDate() – @WorkingCalendar.EndOfWeek(workload.WeekStarts[^1]).ToShortDate()</bdi></span>
+                        <ActionButton Id="workload-next" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronRight" Text="@Localizer["NextWeek"]"
+                                      AriaLabel="@Localizer["NextWeek"]" OnClick="() => Move(1)"/>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-    <p class="workload-legend">
-        <span><i class="workload-swatch is-view"></i>@Localizer["WorkloadInView"]</span>
-        <span><i class="workload-swatch is-other"></i>@Localizer["WorkloadOther"]</span>
-        <span><i class="workload-swatch is-private"></i>@Localizer["WorkloadPrivate"]</span>
-        @if (workload.Groups.SelectMany(group => group.Members).Any(member => member.Capacity is not null))
-        {
-            <span><i class="workload-swatch is-over"></i>@Localizer["WorkloadOver"]</span>
-        }
-    </p>
-    <WorkloadGrid Workload="workload"/>
+            <p class="workload-legend">
+                <span><i class="workload-swatch is-view"></i>@Localizer["WorkloadInView"]</span>
+                <span><i class="workload-swatch is-other"></i>@Localizer["WorkloadOther"]</span>
+                <span><i class="workload-swatch is-private"></i>@Localizer["WorkloadPrivate"]</span>
+                @if (workload.Groups.SelectMany(group => group.Members).Any(member => member.Capacity is not null))
+                {
+                    <span><i class="workload-swatch is-over"></i>@Localizer["WorkloadOver"]</span>
+                }
+            </p>
+            <RefusalAlert Refusal="Refusal"/>
+            @if (_suggested is { } suggested)
+            {
+                <p id="workload-suggested" class="alert alert-info" role="status">
+                    @Localizer.WithUserText("WorkloadSentToIntake", suggested.TaskName, suggested.TeamName, suggested.PersonName)
+                </p>
+            }
+            <WorkloadGrid Workload="workload" Picked="_picked" OnWeekPicked="Pick" OnMove="MoveAsync"/>
+        </ChildContent>
+        <Pane>
+            @if (_picked is { } picked)
+            {
+                <WorkloadWeekPane Workload="workload" Pick="picked" OnClose="ClosePane" OnMove="MoveAsync"/>
+            }
+        </Pane>
+    </PaneLayout>
 }
 
 @code {
@@ -55,6 +76,8 @@ else
     private const string FIELD_QUERY = "field";
 
     private TeamWorkload? _workload;
+    private WorkloadWeekPick? _picked;
+    private SuggestedMove? _suggested;
     private (long TeamId, string? Week, string? Field)? _loaded;
 
     /// <summary>The id of the team the page shows.</summary>
@@ -104,6 +127,22 @@ else
     private string AddressOf(WeeklyCapacityMeasure measure) =>
         Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.AddressName());
 
+    private void Pick(WorkloadWeekPick pick) => _picked = pick == _picked ? null : pick;
+
+    private void ClosePane() => _picked = null;
+
+    /// <summary>Makes <paramref name="move" />, offering to undo the dates it moved and saying when it sent the task to an Intake instead of assigning it.</summary>
+    private Task MoveAsync(WorkloadMove move) => ActAsync(async () =>
+    {
+        _suggested = null;
+        WorkloadMoveResult result = await Moves.MoveAsync(move.Form, CancellationToken.None);
+        if (result.Dates.UndoToken is not null)
+            UndoOffers.Offer(new DateUndoOffer(move.TaskName, result.Dates));
+
+        if (result.IsSuggested && move.Form.Seat is { } seat && _workload?.Groups.FirstOrDefault(group => group.TeamId == seat.TeamId) is { } team)
+            _suggested = new SuggestedMove(move.TaskName, team.TeamName, team.Members.First(member => member.Person.Id == seat.PersonId).Person.Name);
+    });
+
     /// <summary>Shows the weeks starting <paramref name="weeks" /> weeks from the first one shown.</summary>
     private Task Move(int weeks)
     {
@@ -111,4 +150,7 @@ else
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(WEEK_QUERY, first.ToIsoDate()));
         return Task.CompletedTask;
     }
+
+    /// <summary>A task a move sent to a team's Intake with a member as its Suggested assignee.</summary>
+    private sealed record SuggestedMove(string TaskName, string TeamName, string PersonName);
 }

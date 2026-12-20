@@ -1,7 +1,9 @@
 @using Hasana.Application.Workload
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Rebalancing
 @inject IBrowserStorage Storage
 @inject IStringLocalizer<Strings> Localizer
 
@@ -32,7 +34,8 @@
             {
                 string row = RowOf(group, member);
                 bool isOpen = _open.Contains(row);
-                <div @key="@($"name-{row}")" id="@($"workload-member-{row}")" class="workload-name">
+                WorkloadSeat seat = new(group.TeamId, member.Person.Id);
+                <div @key="@($"name-{row}")" id="@($"workload-member-{row}")" class="workload-name" @ondragover:preventDefault @ondrop="() => DropAsync(seat, null)">
                     <button id="@($"workload-toggle-{row}")" type="button" class="workload-who workload-toggle" dir="@Language.Current.HtmlDirection"
                             aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"workload-tasks-{row}")" title="@Localizer["WorkloadShowTasks"]" @onclick="() => ToggleAsync(row)">
                         <Icon Name="IconName.ChevronRight" Class="size-4 shrink-0"/>
@@ -46,16 +49,24 @@
                         </span>
                     </button>
                 </div>
-                @foreach (WorkloadWeek week in member.Weeks)
+                @for (int index = 0; index < member.Weeks.Count; index++)
                 {
-                    <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start.ToIsoDate()}")" class="workload-cell">
-                        <WorkloadBar Week="week" Measure="Workload.Measure" Capacity="member.Capacity" Peak="_peak"/>
+                    WorkloadWeek week = member.Weeks[index];
+                    int weekIndex = index;
+                    WorkloadWeekPick pick = new(seat, week.Start);
+                    <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start.ToIsoDate()}")"
+                         class="@($"workload-cell {(pick == Picked ? "is-picked" : null)}")" @ondragover:preventDefault @ondrop="() => DropAsync(seat, weekIndex)">
+                        <button type="button" class="workload-cell-open" aria-label="@Localizer["WorkloadOpenWeek", member.Person.Name, week.Start.ToShortDate()]"
+                                aria-pressed="@(pick == Picked ? "true" : "false")" @onclick="() => OnWeekPicked.InvokeAsync(pick)">
+                            <WorkloadBar Week="week" Measure="Workload.Measure" Capacity="member.Capacity" Peak="_peak"/>
+                        </button>
                     </div>
                 }
                 @if (isOpen)
                 {
                     <div @key="@($"gap-{row}")" class="workload-name workload-lane-gap"></div>
-                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks"/>
+                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks"
+                                  Seat="seat" OnGrab="Grab" OnDrop="day => DropOnDayAsync(seat, day)"/>
                 }
             }
         }
@@ -69,10 +80,23 @@
     private HashSet<string> _open = new();
 
     private decimal _peak;
+    private WorkloadGrab? _grab;
 
     /// <summary>The Workload shown.</summary>
     [Parameter, EditorRequired]
     public TeamWorkload Workload { get; set; } = null!;
+
+    /// <summary>The week whose pane is open, marked on the grid; null for none.</summary>
+    [Parameter]
+    public WorkloadWeekPick? Picked { get; set; }
+
+    /// <summary>Runs when a member's week is clicked, to open its pane.</summary>
+    [Parameter]
+    public EventCallback<WorkloadWeekPick> OnWeekPicked { get; set; }
+
+    /// <summary>Runs when a task bar is dropped somewhere that moves it.</summary>
+    [Parameter]
+    public EventCallback<WorkloadMove> OnMove { get; set; }
 
     protected override async Task OnInitializedAsync() =>
         _open = (await Storage.GetAsync(OPEN_ROWS_KEY) ?? string.Empty).Split(ROW_SEPARATOR, StringSplitOptions.RemoveEmptyEntries).ToHashSet();
@@ -87,6 +111,31 @@
             _open.Add(row);
 
         await Storage.SetAsync(OPEN_ROWS_KEY, string.Join(ROW_SEPARATOR, _open));
+    }
+
+    private void Grab(WorkloadGrab grab) => _grab = grab;
+
+    /// <summary>Drops the dragged bar on a day of <paramref name="seat" />'s lane, moving it by the days between where it was held and there.</summary>
+    private Task DropOnDayAsync(WorkloadSeat seat, int day) => MoveDraggedAsync(seat, day);
+
+    /// <summary>Drops the dragged bar on <paramref name="seat" />'s row: on the same weekday of a week cell, or on the same day of its name.</summary>
+    private Task DropAsync(WorkloadSeat seat, int? weekIndex) =>
+        _grab is { } grab ? MoveDraggedAsync(seat, weekIndex is { } week ? week * WorkingCalendar.DAYS_IN_WEEK + grab.Day % WorkingCalendar.DAYS_IN_WEEK : grab.Day) : Task.CompletedTask;
+
+    /// <summary>Moves the dragged task to <paramref name="seat" /> and the day of the range shown, counted from 0, that the day it was held by lands on.</summary>
+    private Task MoveDraggedAsync(WorkloadSeat seat, int day)
+    {
+        if (_grab is not { } grab)
+            return Task.CompletedTask;
+
+        _grab = null;
+        int days = day - grab.Day;
+        bool isReassigned = seat != grab.Seat;
+        if (days == 0 && !isReassigned)
+            return Task.CompletedTask;
+
+        WorkloadMoveForm form = new() { TeamId = Workload.TeamId, TaskId = grab.Task.TaskId!.Value, Days = days, Seat = isReassigned ? seat : null };
+        return OnMove.InvokeAsync(new WorkloadMove(form, grab.Task.Name!));
     }
 
     protected override void OnParametersSet() =>

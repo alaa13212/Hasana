@@ -2,12 +2,20 @@
 @using Hasana.Application.Workload
 @using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Rebalancing
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@Id" class="workload-lane" style="@($"--workload-days: {Days.ToString(CultureInfo.InvariantCulture)}; --workload-week-days: {WorkingCalendar.DAYS_IN_WEEK.ToString(CultureInfo.InvariantCulture)}")">
     @foreach (int day in DaysOff())
     {
         <i class="workload-day-off" aria-hidden="true" style="@($"--day: {(day + 1).ToString(CultureInfo.InvariantCulture)}; --rows: {Rows.ToString(CultureInfo.InvariantCulture)}")"></i>
+    }
+    @for (int day = 0; day < Days; day++)
+    {
+        int dropped = day;
+        <i @key="@($"drop-{dropped}")" class="workload-day-drop" aria-hidden="true" data-day="@dropped"
+           style="@($"--day: {(dropped + 1).ToString(CultureInfo.InvariantCulture)}; --rows: {Rows.ToString(CultureInfo.InvariantCulture)}")"
+           @ondragover:preventDefault @ondrop="() => OnDrop.InvokeAsync(dropped)"></i>
     }
     @if (_bars.Count == 0)
     {
@@ -17,7 +25,15 @@
     {
         <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {bar.Task.Kind.ToCssClass()}")" title="@FullName(bar.Task)"
                 style="@($"--from: {bar.From.ToString(CultureInfo.InvariantCulture)}; --to: {bar.To.ToString(CultureInfo.InvariantCulture)}; --row: {bar.Row.ToString(CultureInfo.InvariantCulture)}")"
-                dir="@Language.Current.HtmlDirection" @onclick="() => Show(bar)">
+                dir="@Language.Current.HtmlDirection" draggable="@(IsMovable(bar.Task) ? "true" : null)" @onclick="() => Show(bar)"
+                @ondragstart="() => GrabAsync(bar)" @ondragover:preventDefault>
+            <i class="workload-task-days" aria-hidden="true">
+                @for (int day = bar.From - 1; day < bar.To - 1; day++)
+                {
+                    int held = day;
+                    <i data-day="@held" @onpointerdown="() => _heldDay = held" @ondrop="() => OnDrop.InvokeAsync(held)"></i>
+                }
+            </i>
             <span class="workload-task-name"><UserText Text="@NameOf(bar.Task)" IsBlock="true"/></span>
             @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
             {
@@ -33,6 +49,7 @@
 
     private IReadOnlyList<TaskBar> _bars = [];
     private TaskBar? _shown;
+    private int? _heldDay;
 
     /// <summary>The lane's element id.</summary>
     [Parameter, EditorRequired]
@@ -49,6 +66,18 @@
     /// <summary>The member's tasks, earliest first.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<WorkloadTask> Tasks { get; set; } = [];
+
+    /// <summary>The member's row the lane opens under.</summary>
+    [Parameter, EditorRequired]
+    public WorkloadSeat Seat { get; set; } = null!;
+
+    /// <summary>Runs when a task bar the person may move starts being dragged.</summary>
+    [Parameter]
+    public EventCallback<WorkloadGrab> OnGrab { get; set; }
+
+    /// <summary>Runs when something dragged is dropped on a day of the lane, counted from 0.</summary>
+    [Parameter]
+    public EventCallback<int> OnDrop { get; set; }
 
     private int Rows => _bars.Count == 0 ? 1 : _bars.Max(bar => bar.Row);
 
@@ -94,6 +123,17 @@
     /// <summary>The days shown, counted from 0, that are not in the work week.</summary>
     private IEnumerable<int> DaysOff() =>
         WeekStarts.Count == 0 ? [] : Enumerable.Range(0, Days).Where(day => !WorkWeek.Contains(WeekStarts[0].AddDays(day).DayOfWeek));
+
+    /// <summary>Whether the task moves from the Workload: work in its view does, other and private work only from its own task.</summary>
+    private static bool IsMovable(WorkloadTask task) => task.Kind == WorkloadTaskKind.InView;
+
+    /// <summary>Starts dragging <paramref name="bar" /> by the day it was held by, its first one when that is not known.</summary>
+    private Task GrabAsync(TaskBar bar)
+    {
+        int day = _heldDay is { } held && held >= bar.From - 1 && held < bar.To - 1 ? held : bar.From - 1;
+        _heldDay = null;
+        return IsMovable(bar.Task) ? OnGrab.InvokeAsync(new WorkloadGrab(bar.Task, Seat, day)) : Task.CompletedTask;
+    }
 
     /// <summary>The task's name, or that it is private when the reader may not read it.</summary>
     private string NameOf(WorkloadTask task) => task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : task.Name!;

@@ -5421,6 +5421,45 @@
   <data name="WorkloadUncappedCell" xml:space="preserve">
     <value>{0}: {1}. Work in this view: {2}. Other work: {3}. Private tasks: {4}.</value>
   </data>
+  <data name="RefusalOtherWorkNotMoved" xml:space="preserve">
+    <value>Other work and private tasks move only from their own task.</value>
+  </data>
+  <data name="RefusalWorkloadMoveTooFar" xml:space="preserve">
+    <value>A move on the workload cannot take a task that far.</value>
+  </data>
+  <data name="WorkloadOpenWeek" xml:space="preserve">
+    <value>Open the week of {1} for {0}</value>
+  </data>
+  <data name="WorkloadWeekPane" xml:space="preserve">
+    <value>Tasks of the week</value>
+  </data>
+  <data name="WorkloadWeekOf" xml:space="preserve">
+    <value>Week of {0}</value>
+  </data>
+  <data name="WorkloadWeekNoTasks" xml:space="preserve">
+    <value>No tasks this week.</value>
+  </data>
+  <data name="WorkloadOtherWorkNote" xml:space="preserve">
+    <value>Other work moves only from its own task.</value>
+  </data>
+  <data name="WorkloadOpenTask" xml:space="preserve">
+    <value>Open the task</value>
+  </data>
+  <data name="WeekEarlier" xml:space="preserve">
+    <value>Week earlier</value>
+  </data>
+  <data name="WeekLater" xml:space="preserve">
+    <value>Week later</value>
+  </data>
+  <data name="Reassign" xml:space="preserve">
+    <value>Reassign</value>
+  </data>
+  <data name="WorkloadThroughIntake" xml:space="preserve">
+    <value>Goes to the Intake of {0} as Suggested assignee</value>
+  </data>
+  <data name="WorkloadSentToIntake" xml:space="preserve">
+    <value>{0} now waits in the Intake of {1}, with {2} as Suggested assignee.</value>
+  </data>
   <data name="RecordADecision" xml:space="preserve">
     <value>Record a decision</value>
   </data>

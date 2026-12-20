@@ -23,11 +23,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
     public async Task<TeamWorkload> GetTeamAsync(TeamWorkloadQuery query, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(query);
-        TeamSubtree shown = await db.ReadTeamSubtreeAsync(query.TeamId, cancellationToken);
-        WorkspaceStanding standing = await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken);
-        if (!shown.Tree.RightsIn(query.TeamId, standing).Has(TeamRight.SeeWorkload))
-            throw new RefusedException(Refusal.WorkloadNotAllowed);
-
+        TeamSubtree shown = await db.ReadWorkloadTeamsAsync(query.TeamId, session.RequirePersonId(), cancellationToken);
         CalendarSettings settings = await calendars.GetCalendarSettingsAsync(cancellationToken);
         WorkingCalendar calendar = new(settings, clock);
         DateOnly[] weekStarts = WeekStarts(calendar, query);
@@ -88,7 +84,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                                                                              && task.DueDate >= from && (task.StartDate ?? task.DueDate) <= to);
         IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
         IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
-        IQueryable<long> viewed = readableProjects.Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
+        IQueryable<long> viewed = db.WorkloadViewProjectIds(scope, teamIds);
         IQueryable<TaskListing> listings = db.TaskListings();
         bool isMeasured = !window.Measure.IsTaskCount;
         IQueryable<CustomField> fields = db.CustomFields.Where(field => !field.IsOffList && field.Kind == CustomFieldKind.Number).WhereNameIs(field => field.Name, window.Measure.FieldName);
