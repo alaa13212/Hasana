@@ -30,6 +30,7 @@ public sealed class ShellTests : LocalisedContextBase
         shell.Find("#account-menu").Click();
 
         Assert.Equal(settings, shell.Find("#account-menu").GetAttribute("aria-label"));
+        Assert.Equal(settings, shell.Find("#account-menu").GetAttribute("title"));
         Assert.Equal(home, shell.Find(".drawer-side a[href='']").TextContent);
         Assert.Equal(language, shell.Find("dialog h2").TextContent);
         Assert.Equal(signOut, shell.Find("#sign-out").TextContent);
@@ -110,10 +111,11 @@ public sealed class ShellTests : LocalisedContextBase
         JSInterop.VerifyFocusAsyncInvoke();
     }
 
-    [Fact]
-    public void Opening_a_place_in_the_account_menu_closes_it()
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Opening_a_place_in_the_account_menu_closes_it(string code)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         shell.Find("#account-menu").Click();
 

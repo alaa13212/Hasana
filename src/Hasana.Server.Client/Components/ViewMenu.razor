@@ -9,7 +9,7 @@
 
 <div id="view-menu" class="flex flex-wrap items-center gap-2">
     <DropdownMenu IsOpen="IsOpen" IsStartAligned="true" ButtonId="view-menu-toggle" ContentId="view-menu-list" ButtonIcon="IconName.ChevronDown" ButtonText="@(Active?.Name ?? Localizer["Views"])"
-                  IsTextShown="true" AriaLabel="@Localizer["Views"]" ContentClass="w-64 p-2" IsOpenChanged="ToggleAsync" ButtonContent="ButtonWords">
+                  IsTextShown="true" AriaLabel="@Localizer["Views"]" ContentClass="w-64 p-2" IsOpenChanged="ToggleAsync" ButtonWords="ButtonWords">
         @if (_listed is { Count: 0 })
         {
             <p id="no-named-views" class="text-muted px-2 py-1 text-sm">@Localizer["NoNamedViews"]</p>

@@ -15,11 +15,11 @@
     <div class="flex min-w-0 flex-1 justify-center px-2">
         <SearchBox/>
     </div>
-    <DropdownMenu ButtonId="account-menu" ContentId="account-menu-content" ButtonText="@Localizer["Settings"]" AriaLabel="@Localizer["Settings"]" ButtonClass="btn-circle btn-ghost"
-                  ContentClass="mt-1 w-56 p-2 shadow-lg" @bind-IsOpen="_isMenuOpen">
-        <ButtonFace>
+    <Dropdown ButtonId="account-menu" ContentId="account-menu-content" Title="@Localizer["Settings"]" AriaLabel="@Localizer["Settings"]" ButtonClass="btn-circle btn-ghost"
+              ContentClass="mt-1 w-56 p-2 shadow-lg" @bind-IsOpen="_isMenuOpen">
+        <ButtonContent>
             <PersonAvatar PersonId="Person.Id" Name="@Person.Name"/>
-        </ButtonFace>
+        </ButtonContent>
         <ChildContent>
             <ul class="menu w-full p-0">
                 <li class="menu-title">
@@ -39,7 +39,7 @@
                 </li>
             </ul>
         </ChildContent>
-    </DropdownMenu>
+    </Dropdown>
 </nav>
 
 @code {

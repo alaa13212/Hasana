@@ -1,0 +1,74 @@
+<div class="@($"dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(IsOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscapeAsync" @onkeydown:stopPropagation="IsOpen || _didCloseOnKey">
+    <button @ref="_button" id="@ButtonId" type="button" class="@($"btn {ButtonClass}")" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@Title"
+            @onclick="ToggleAsync">
+        @ButtonContent
+    </button>
+    @if (IsOpen)
+    {
+        <MenuBackdrop OnClick="ToggleAsync"/>
+        <div id="@ContentId" class="@($"dropdown-content z-20 flex flex-col rounded-box border border-base-300 bg-base-100 shadow {ContentClass}")">
+            @ChildContent
+        </div>
+    }
+</div>
+
+@code {
+    private ElementReference _button;
+    private bool _didCloseOnKey;
+
+    /// <summary>Whether the content shows.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Runs with the new state when the person opens or closes the dropdown.</summary>
+    [Parameter]
+    public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>Whether the content lines up with the button's start instead of its end.</summary>
+    [Parameter]
+    public bool IsStartAligned { get; set; }
+
+    /// <summary>The id of the button that opens the dropdown.</summary>
+    [Parameter, EditorRequired]
+    public string ButtonId { get; set; } = string.Empty;
+
+    /// <summary>The id of the content; none when null.</summary>
+    [Parameter]
+    public string? ContentId { get; set; }
+
+    /// <summary>The whole face of the button, such as a person's avatar.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ButtonContent { get; set; } = null!;
+
+    /// <summary>The name the button shows on hover; none when null, for a face whose words already say it.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>What the button is called for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string AriaLabel { get; set; } = string.Empty;
+
+    /// <summary>The classes of the button beside <c>btn</c>, such as <c>btn-ghost btn-sm</c>.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost btn-sm";
+
+    /// <summary>The classes that size and space the content.</summary>
+    [Parameter]
+    public string? ContentClass { get; set; }
+
+    /// <summary>What the dropdown holds.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private Task ToggleAsync() => IsOpenChanged.InvokeAsync(!IsOpen);
+
+    private async Task CloseOnEscapeAsync(KeyboardEventArgs args)
+    {
+        _didCloseOnKey = IsOpen && args.Key == "Escape";
+        if (!_didCloseOnKey)
+            return;
+
+        await ToggleAsync();
+        await _button.FocusAsync();
+    }
+}
