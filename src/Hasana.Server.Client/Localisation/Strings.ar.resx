@@ -1389,6 +1389,12 @@
   <data name="PrivatePortfolio" xml:space="preserve">
     <value>محفظة خاصة</value>
   </data>
+  <data name="AccessItemKindProject" xml:space="preserve">
+    <value>مشروع خاص</value>
+  </data>
+  <data name="AccessItemKindPortfolio" xml:space="preserve">
+    <value>محفظة خاصة</value>
+  </data>
   <data name="TaskFilterIncomplete" xml:space="preserve">
     <value>المهام غير المكتملة</value>
   </data>

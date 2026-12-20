@@ -5,10 +5,13 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Teams;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -26,6 +29,7 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     private TestWorkspace.Member _dina = null!;
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _omar = null!;
+    private long _art;
     private long _props;
     private long _zeppelin;
     private long _launches;
@@ -34,7 +38,7 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     {
         _workspace = await TestWorkspace.StartAsync(postgres);
         long studio = await _workspace.CreateTeamAsync("Studio");
-        long art = await _workspace.CreateTeamAsync("Art", studio);
+        long art = _art = await _workspace.CreateTeamAsync("Art", studio);
         _props = await _workspace.CreateTeamAsync("Props", studio);
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (studio, TeamRole.Lead));
         _lina = await _workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
@@ -78,6 +82,7 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
         long chairs = await _workspace.CreateTeamAsync("Chairs", _props);
         await _workspace.AddPersonToAsync("Rami Aziz", (chairs, TeamRole.Member));
         long hidden = await _sara.CreateProjectAsync("Stools", (chairs, ItemVisibility.Private));
+        await Portfolios(_sara).ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = _launches, AddedProjectIds = [hidden] }, Ct);
 
         await Requests(_omar).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Project, ItemId = hidden }, Ct);
 
@@ -91,9 +96,43 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AccessRequestAlreadyOpen, () => RequestZeppelinAsync(_omar));
         await TestWorkspace.AssertRefusedAsync(Refusal.AccessNotNeeded, () => RequestZeppelinAsync(_mona));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject,
-            () => Requests(_omar).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Project, ItemId = _zeppelin + 1000 }, Ct));
         Assert.Equal(1, await _workspace.ToldAsync(_lina, NoticeKind.AccessRequested));
+    }
+
+    [Fact]
+    public async Task A_request_for_an_item_no_readable_portfolio_lists_is_refused_exactly_as_one_for_an_item_that_does_not_exist()
+    {
+        long unlisted = await _mona.CreateProjectAsync("Vault", (_art, ItemVisibility.Private));
+        long board = await Portfolios(_lina).CreatePortfolioAsync(new NewPortfolioForm { Name = "Board", TeamId = _art, Visibility = ItemVisibility.Private }, Ct);
+
+        string?[] projects = await Task.WhenAll(RefusalTextAsync(AccessItemKind.Project, unlisted), RefusalTextAsync(AccessItemKind.Project, unlisted + 1000));
+        string?[] portfolios = await Task.WhenAll(RefusalTextAsync(AccessItemKind.Portfolio, board), RefusalTextAsync(AccessItemKind.Portfolio, board + 1000));
+
+        Assert.Equal(projects[1], projects[0]);
+        Assert.Equal(portfolios[1], portfolios[0]);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Requests(_omar).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Project, ItemId = unlisted }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPortfolio, () => Requests(_omar).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Portfolio, ItemId = board }, Ct));
+        Assert.Equal(0, await _workspace.ToldAsync(_lina, NoticeKind.AccessRequested));
+    }
+
+    [Fact]
+    public async Task An_agent_token_opens_no_web_API_to_ask_for_or_answer_Access_requests()
+    {
+        await RequestZeppelinAsync(_omar);
+        long requestId = (await AccessItemOfAsync(_lina)).AccessRequest!.Id;
+        AgentClientCalls.Connected agent = await _workspace.Server.Agents.ConnectAsync(_lina.Browser);
+        HttpClient bearer = _workspace.Server.CreateClient();
+        bearer.DefaultRequestHeaders.Authorization = new("Bearer", agent.AccessToken);
+
+        HttpStatusCode[] answers =
+        [
+            (await bearer.PostAsJsonAsync("/api/v1/AccessRequestService/Request", new { Kind = AccessItemKind.Project, ItemId = _zeppelin }, Ct)).StatusCode,
+            (await bearer.PostAsJsonAsync("/api/v1/AccessRequestService/Grant", requestId, Ct)).StatusCode,
+            (await bearer.PostAsJsonAsync("/api/v1/AccessRequestService/Decline", new { RequestId = requestId }, Ct)).StatusCode,
+        ];
+
+        Assert.All(answers, status => Assert.Equal(HttpStatusCode.Unauthorized, status));
+        Assert.Equal(AccessRequestState.Open, (await AccessItemOfAsync(_lina)).AccessRequest!.State);
     }
 
     [Fact]
@@ -169,10 +208,14 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     public async Task An_open_request_closes_by_itself_once_the_item_is_readable_another_way_and_the_requester_is_not_told()
     {
         await RequestZeppelinAsync(_omar);
+        Assert.Equal(1, await TeamIntakeNewCountAsync(_lina));
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_lina.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _lina.Id), signal.SignalAsync);
 
         await _workspace.Server.Api<IProjectService>(_mona.Browser).SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _zeppelin, Visibility = ItemVisibility.Public }, Ct);
 
-        Assert.Equal(0, (await Inbox(_lina).GetQueuesAsync(Ct)).Single(queue => queue.Queue == InboxQueue.TeamIntake).NewCount);
+        await signal.WaitAsync();
+        Assert.Equal(0, await TeamIntakeNewCountAsync(_lina));
         InboxItemView asked = await AccessItemOfAsync(_dina);
         Assert.Equal((AccessRequestState.NoLongerNeeded, false), (asked.AccessRequest!.State, asked.IsNew));
         Assert.Empty(await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct));
@@ -180,28 +223,47 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
-    public async Task An_open_request_for_a_deleted_project_leaves_Team_intake()
+    public async Task An_open_request_closes_the_moment_the_requester_joins_the_owning_team_even_if_they_leave_before_anyone_reads_it()
     {
         await RequestZeppelinAsync(_omar);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_dina.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _dina.Id), signal.SignalAsync);
 
-        await _workspace.Server.Api<IDeletionService>(_lina.Browser).DeleteProjectAsync(_zeppelin, Ct);
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = _art, PersonId = _omar.Id, Role = TeamRole.Member }, Ct);
 
-        Assert.DoesNotContain(await Inbox(_dina).GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.Kind == NoticeKind.AccessRequested);
-        Assert.Equal(0, (await Inbox(_dina).GetQueuesAsync(Ct)).Single(queue => queue.Queue == InboxQueue.TeamIntake).NewCount);
+        await signal.WaitAsync();
+        await _workspace.Admin.Teams.RemoveMemberAsync(_art, _omar.Id, Ct);
+        Assert.Equal(0, await TeamIntakeNewCountAsync(_dina));
+        await RequestZeppelinAsync(_omar);
+        Assert.Equal(1, await TeamIntakeNewCountAsync(_dina));
     }
 
     [Fact]
-    public async Task Granting_a_request_for_a_Private_portfolio_makes_the_requester_a_Portfolio_member()
+    public async Task An_open_request_closes_the_moment_the_requester_is_made_a_Project_member()
     {
-        long board = await Portfolios(_lina).CreatePortfolioAsync(new NewPortfolioForm { Name = "Board", TeamId = (await Portfolios(_lina).GetPortfolioAsync(_launches, Ct)).TeamId, Visibility = ItemVisibility.Private }, Ct);
-        await Requests(_omar).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Portfolio, ItemId = board }, Ct);
-        InboxItemView asked = await AccessItemOfAsync(_dina);
-        Assert.Equal("Omar Haddad asks for access to the portfolio Board", Plain(asked.Text));
+        await RequestZeppelinAsync(_omar);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_lina.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _lina.Id), signal.SignalAsync);
 
-        await Requests(_dina).GrantAsync(asked.AccessRequest!.Id, Ct);
+        await _workspace.Server.Api<IProjectService>(_mona.Browser).AddMemberAsync(new ProjectMemberForm { ProjectId = _zeppelin, PersonId = _omar.Id }, Ct);
 
-        Assert.Equal(["Omar Haddad"], (await Portfolios(_omar).GetPortfolioAsync(board, Ct)).Members.Select(member => member.Name));
-        Assert.Equal((long?)board, Assert.Single(await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct)).PortfolioId);
+        await signal.WaitAsync();
+        Assert.Equal(0, await TeamIntakeNewCountAsync(_lina));
+        Assert.Equal(AccessRequestState.NoLongerNeeded, (await AccessItemOfAsync(_lina)).AccessRequest!.State);
+    }
+
+    [Fact]
+    public async Task An_open_request_for_a_deleted_project_leaves_Team_intake()
+    {
+        await RequestZeppelinAsync(_omar);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_dina.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _dina.Id), signal.SignalAsync);
+
+        await _workspace.Server.Api<IDeletionService>(_lina.Browser).DeleteProjectAsync(_zeppelin, Ct);
+
+        await signal.WaitAsync();
+        Assert.Equal(0, await TeamIntakeNewCountAsync(_dina));
+        Assert.DoesNotContain(await Inbox(_dina).GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.Kind == NoticeKind.AccessRequested);
     }
 
     [Fact]
@@ -219,6 +281,17 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     private static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
+
+    private async Task<int> TeamIntakeNewCountAsync(TestWorkspace.Member recipient) =>
+        (await Inbox(recipient).GetQueuesAsync(Ct)).Single(queue => queue.Queue == InboxQueue.TeamIntake).NewCount;
+
+    /// <summary>The whole answer refusing Omar's request for an item, as the web API sends it.</summary>
+    private async Task<string?> RefusalTextAsync(AccessItemKind kind, long itemId)
+    {
+        HttpClient browser = _workspace.Server.CreateDefaultClient(new CookieContainerHandler(_omar.Browser));
+        HttpResponseMessage answer = await browser.PostAsJsonAsync("/api/v1/AccessRequestService/Request", new AccessRequestForm { Kind = kind, ItemId = itemId }, Ct);
+        return $"{(int)answer.StatusCode} {await answer.Content.ReadAsStringAsync(Ct)}";
+    }
 
     private Task RequestZeppelinAsync(TestWorkspace.Member requester) =>
         Requests(requester).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Project, ItemId = _zeppelin }, Ct);

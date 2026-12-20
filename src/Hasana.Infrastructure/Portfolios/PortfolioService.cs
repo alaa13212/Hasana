@@ -3,10 +3,12 @@ using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -15,7 +17,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Portfolios;
 
-internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibility, IPortfolioAccess access, IProjectHeadlines headlines, INoticeProducer notices, TimeProvider clock) : IPortfolioService
+internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibility, IPortfolioAccess access, IProjectHeadlines headlines, INoticeProducer notices, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IPortfolioService
 {
     public async Task<IReadOnlyList<PortfolioSummary>> GetPortfoliosAsync(CancellationToken cancellationToken)
     {
@@ -92,10 +94,11 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
     public async Task SetVisibilityAsync(PortfolioVisibilityForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await ChangeAsync(form.PortfolioId, portfolio =>
+        await ChangeAsync(form.PortfolioId, async portfolio =>
         {
             portfolio.Visibility = form.Visibility;
-            return Task.CompletedTask;
+            if (form.Visibility == ItemVisibility.Public)
+                await accessRequests.SettleItemAsync(AccessItem.OfPortfolio(portfolio.Id), cancellationToken);
         }, cancellationToken);
     }
 
@@ -108,11 +111,8 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
             if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
                 throw new RefusedException(Refusal.UnknownPerson);
 
-            if (await db.PortfolioMembers.AnyAsync(member => member.PortfolioId == portfolio.Id && member.PersonId == personId, cancellationToken))
-                return;
-
-            db.PortfolioMembers.Add(new PortfolioMember { PortfolioId = portfolio.Id, PersonId = personId });
-            await notices.ProduceAddedToPortfolioAsync(portfolio.Id, personId, cancellationToken);
+            if (await members.AddToPortfolioAsync(portfolio.Id, personId, cancellationToken))
+                await notices.ProduceAddedToPortfolioAsync(portfolio.Id, personId, cancellationToken);
         }, cancellationToken);
     }
 
@@ -132,6 +132,7 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
             if (!await access.CanDeleteAsync(readable.TeamId, cancellationToken))
                 throw new RefusedException(Refusal.PortfolioDeleteNotAllowed);
 
+            await accessRequests.SettleItemAsync(AccessItem.OfPortfolio(portfolioId), cancellationToken);
             db.Portfolios.Remove(await ReadWithItemsAsync(portfolioId, cancellationToken));
             await db.SaveChangesAsync(cancellationToken);
         });

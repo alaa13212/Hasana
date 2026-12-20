@@ -70,6 +70,18 @@ public sealed class AccessRequestScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_banner_that_cannot_be_read_leaves_the_portfolio_page_showing_its_projects()
+    {
+        UseLanguage("en");
+        Server.Answer<IAccessRequestService, IReadOnlyList<HiddenItemRow>>(service => service.GetHiddenItemsAsync(0, default), () => throw new HttpRequestException("The server is down."));
+
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        Assert.Empty(page.FindAll("#private-items"));
+        Assert.Equal(2, page.FindAll("#portfolio-projects li").Count);
+    }
+
+    [Fact]
     public void A_portfolio_with_nothing_hidden_shows_no_banner()
     {
         UseLanguage("en");

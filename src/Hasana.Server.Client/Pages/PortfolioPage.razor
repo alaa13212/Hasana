@@ -1,14 +1,11 @@
 @attribute [Route(PortfolioPage.ROUTE)]
 @inherits PortfolioPageBase
-@using Hasana.Application.AccessRequests
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
-@using Hasana.Domain.AccessRequests
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
-@inject IAccessRequestService AccessRequests
 @inject IProjectService ProjectService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -57,7 +54,7 @@
             }
         </div>
 
-        <PrivateItemsBanner Items="_hidden" OnRequest="RequestAsync"/>
+        <PrivateItemsBanner PortfolioId="PortfolioId" Source="detail" OnCounted="count => _hiddenCount = count"/>
 
         <ItemList TItem="PortfolioProjectRow" Id="portfolio-projects" Items="Shown" EmptyText="@EmptyText" ItemClass="@(_ => "row-linked")"
                   ItemId="@(row => $"portfolio-project-{row.ProjectId}")">
@@ -90,14 +87,14 @@
     private readonly PortfolioItemsForm _added = new();
     private readonly PortfolioNameForm _rename = new();
     private IReadOnlyList<ProjectSummary> _projects = [];
-    private IReadOnlyList<HiddenItemRow> _hidden = [];
+    private int _hiddenCount;
     private long? _addedProjectId;
     private bool _isCompletedShown;
     /// <summary>The rows shown: every readable project, less completed Delivery projects unless the person shows them.</summary>
     private IReadOnlyList<PortfolioProjectRow> Shown => Detail?.Projects.Where(row => _isCompletedShown || !IsCompletedDelivery(row)).ToList() ?? [];
 
     /// <summary>What the list says when it shows no row: that nothing is listed only when nothing is hidden either.</summary>
-    private string EmptyText => _hidden.Count > 0 ? Localizer["NoReadablePortfolioProjects"] : Localizer["NoPortfolioProjects"];
+    private string EmptyText => _hiddenCount > 0 ? Localizer["NoReadablePortfolioProjects"] : Localizer["NoPortfolioProjects"];
 
     private int CompletedCount => Detail?.Projects.Count(IsCompletedDelivery) ?? 0;
 
@@ -110,20 +107,11 @@
     protected override IEnumerable<LiveItem> WatchingOf(PortfolioDetail detail) =>
         [.. base.WatchingOf(detail), .. detail.Projects.Select(row => new LiveItem(LiveItemKind.Project, row.ProjectId))];
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
-    {
-        await base.ReadAsync(cancellationToken);
-        _hidden = await AccessRequests.GetHiddenItemsAsync(PortfolioId, cancellationToken);
-    }
-
     protected override void OnPortfolioChanged()
     {
         _isCompletedShown = false;
-        _hidden = [];
+        _hiddenCount = 0;
     }
-
-    private Task RequestAsync(AccessItem item) =>
-        ActAsync(() => AccessRequests.RequestAsync(new AccessRequestForm { Kind = item.Kind, ItemId = item.Id }, CancellationToken.None));
 
     private void ShowCompleted(bool isShown) => _isCompletedShown = isShown;
 

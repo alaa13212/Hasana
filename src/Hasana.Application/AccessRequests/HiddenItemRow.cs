@@ -7,5 +7,5 @@ namespace Hasana.Application.AccessRequests;
 public sealed record HiddenItemRow(AccessItem Item, string TeamName, bool IsRequested)
 {
     /// <summary>The row of <paramref name="project" />, whose team is loaded.</summary>
-    public static HiddenItemRow OfProject(Project project, bool isRequested) => new(new AccessItem(AccessItemKind.Project, project.Id), project.Team.Name, isRequested);
+    public static HiddenItemRow OfProject(Project project, bool isRequested) => new(AccessItem.OfProject(project.Id), project.Team.Name, isRequested);
 }

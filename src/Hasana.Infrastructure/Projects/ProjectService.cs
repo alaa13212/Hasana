@@ -7,6 +7,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
@@ -14,6 +15,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
@@ -26,7 +28,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -148,11 +150,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
                 throw new RefusedException(Refusal.UnknownPerson);
 
-            if (await db.ProjectMembers.AnyAsync(member => member.ProjectId == form.ProjectId && member.PersonId == personId, cancellationToken))
-                return;
-
-            db.ProjectMembers.Add(new ProjectMember { ProjectId = form.ProjectId, PersonId = personId });
-            await notices.ProduceAddedToProjectAsync(form.ProjectId, personId, cancellationToken);
+            if (await members.AddToProjectAsync(form.ProjectId, personId, cancellationToken))
+                await notices.ProduceAddedToProjectAsync(form.ProjectId, personId, cancellationToken);
         }, cancellationToken);
     }
 
@@ -218,6 +217,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
                     setters => setters.SetProperty(project => project.Visibility, form.Visibility),
                     await reach.ProjectAccessAsync(db, form.ProjectId, cancellationToken)), cancellationToken);
             await roles.DropAsync(role => role.ProjectId == form.ProjectId, cancellationToken);
+            if (form.Visibility == ItemVisibility.Public)
+                await accessRequests.SettleItemAsync(AccessItem.OfProject(form.ProjectId), cancellationToken);
         }, cancellationToken);
     }
 

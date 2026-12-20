@@ -1,17 +1,20 @@
 using Hasana.Domain.AccessRequests;
-using Hasana.Domain.Visibility;
 
 namespace Hasana.Infrastructure.AccessRequests;
 
-/// <summary>Closes Access requests that are no longer needed, and tells whether a reader may read an item asked for.</summary>
+/// <summary>
+///     Closes open Access requests as no longer needed at the moment their item becomes readable to the requester another way, or goes away, and makes what
+///     told of them stop being new for everyone told. Changes tracked rows, which the caller's save writes and whose save reaches the Inboxes and banners
+///     showing them.
+/// </summary>
 internal interface IAccessRequestSettling
 {
-    /// <summary>
-    ///     Closes, as no longer needed, the open Access requests the person with <paramref name="recipientId" /> was told of whose requester may now read
-    ///     the item, and makes their Inbox items stop being new for everyone told of them.
-    /// </summary>
-    Task SettleAsync(long recipientId, CancellationToken cancellationToken);
+    /// <summary>Closes every open request for <paramref name="item" />, as it was made Public, which lets anyone read it, or is being deleted.</summary>
+    Task SettleItemAsync(AccessItem item, CancellationToken cancellationToken);
 
-    /// <summary>Whether the reader with <paramref name="scope" /> may read <paramref name="item" />.</summary>
-    Task<bool> MayReadAsync(ReadScope scope, AccessItem item, CancellationToken cancellationToken);
+    /// <summary>Closes the open request of the person with <paramref name="personId" /> for <paramref name="item" />, as they were made its member.</summary>
+    Task SettleMemberAsync(long personId, AccessItem item, CancellationToken cancellationToken);
+
+    /// <summary>Closes the open requests of the people with <paramref name="personIds" /> for items they may now read, as their standing in a team grew.</summary>
+    Task SettleRequestersAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 }

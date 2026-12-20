@@ -1,24 +1,29 @@
+@inherits ActingComponentBase
 @using Hasana.Application.AccessRequests
+@using Hasana.Application.Refusals
 @using Hasana.Domain.AccessRequests
+@using Hasana.RemoteService
 @using Hasana.Server.Client.Extensions
+@inject IAccessRequestService AccessRequests
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Items.Count > 0)
+@if (_items.Count > 0)
 {
-    <section id="private-items" class="alert alert-soft flex flex-col items-stretch gap-2" aria-label="@Localizer["NoAccessToItems".PluralKey(Items.Count), Items.Count]">
+    <section id="private-items" class="alert alert-soft flex flex-col items-stretch gap-2" aria-label="@Localizer["NoAccessToItems".PluralKey(_items.Count), _items.Count]">
         <div class="flex flex-wrap items-center gap-2">
             <Icon Name="IconName.Key" Class="text-muted size-4"/>
-            <p class="flex-1 text-sm">@Localizer["NoAccessToItems".PluralKey(Items.Count), Items.Count]</p>
+            <p class="flex-1 text-sm">@Localizer["NoAccessToItems".PluralKey(_items.Count), _items.Count]</p>
             <ActionButton Id="private-items-toggle" Class="btn-ghost btn-sm" Text="@(_isShown ? Localizer["HidePrivateItems"] : Localizer["ShowPrivateItems"])"
                           Attributes="@(new Dictionary<string, object> { ["aria-expanded"] = _isShown ? "true" : "false", ["aria-controls"] = "private-items-list" })"
                           OnClick="Toggle"/>
         </div>
+        <RefusalAlert Refusal="Refusal"/>
         @if (_isShown)
         {
-            <ItemList TItem="HiddenItemRow" Id="private-items-list" Items="Items" EmptyText="" ItemId="@(row => $"private-item-{row.Item.Kind}-{row.Item.Id}")">
+            <ItemList TItem="HiddenItemRow" Id="private-items-list" Items="_items" EmptyText="" ItemId="@(row => $"private-item-{row.Item.Kind}-{row.Item.Id}")">
                 <ItemTemplate Context="row">
                     <div class="list-col-grow flex min-w-0 flex-col">
-                        <span class="font-medium">@KindText(row.Item.Kind)</span>
+                        <span class="font-medium">@Localizer.Name(row.Item.Kind)</span>
                         <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", row.TeamName)</span>
                     </div>
                     @if (row.IsRequested)
@@ -28,7 +33,7 @@
                     else
                     {
                         <ActionButton Id="@($"request-access-{row.Item.Kind}-{row.Item.Id}")" Class="btn-sm" Text="@Localizer["RequestAccess"]"
-                                      OnClick="() => OnRequest.InvokeAsync(row.Item)"/>
+                                      OnClick="() => RequestAsync(row.Item)"/>
                     }
                 </ItemTemplate>
             </ItemList>
@@ -37,17 +42,46 @@
 }
 
 @code {
+    private IReadOnlyList<HiddenItemRow> _items = [];
     private bool _isShown;
 
-    /// <summary>The items listed that the reader may not read.</summary>
+    /// <summary>The id of the portfolio whose unreadable items the banner shows.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<HiddenItemRow> Items { get; set; } = [];
+    public long PortfolioId { get; set; }
 
-    /// <summary>Asks for access to an item.</summary>
+    /// <summary>The page's read of the portfolio; each new read reads the banner again.</summary>
     [Parameter, EditorRequired]
-    public EventCallback<AccessItem> OnRequest { get; set; }
+    public object Source { get; set; } = null!;
+
+    /// <summary>Tells the page how many items the banner shows after each read.</summary>
+    [Parameter]
+    public EventCallback<int> OnCounted { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        await ReadForAsync(Source);
+    }
+
+    /// <summary>Reads the unreadable items, showing none when the read fails, so the page around the banner still shows.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        int shown = _items.Count;
+        try
+        {
+            _items = await AccessRequests.GetHiddenItemsAsync(PortfolioId, cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
+        {
+            _items = [];
+        }
+
+        if (_items.Count != shown)
+            await OnCounted.InvokeAsync(_items.Count);
+    }
 
     private void Toggle() => _isShown = !_isShown;
 
-    private string KindText(AccessItemKind kind) => kind == AccessItemKind.Project ? Localizer["PrivateProject"] : Localizer["PrivatePortfolio"];
+    private Task RequestAsync(AccessItem item) =>
+        ActAsync(() => AccessRequests.RequestAsync(new AccessRequestForm { Kind = item.Kind, ItemId = item.Id }, CancellationToken.None));
 }

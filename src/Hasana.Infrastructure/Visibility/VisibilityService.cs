@@ -1,8 +1,10 @@
 using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Visibility;
 
@@ -30,5 +32,18 @@ internal sealed class VisibilityService(HasanaDbContext db, ICurrentSession sess
         }
 
         return new ReadScope(personId, new ReadReach(standing.IsWorkspaceAdmin, workedTeamIds, dispatchedTeamIds));
+    }
+
+    public async Task<IReadOnlySet<AccessItem>> ReadableAmongAsync(ReadScope scope, IReadOnlyCollection<AccessItem> items, CancellationToken cancellationToken)
+    {
+        long[] projectIds = items.Select(item => item.ProjectId).OfType<long>().Distinct().ToArray();
+        long[] portfolioIds = items.Select(item => item.PortfolioId).OfType<long>().Distinct().ToArray();
+        List<long> projects = projectIds.Length == 0
+            ? []
+            : await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken);
+        List<long> portfolios = portfolioIds.Length == 0
+            ? []
+            : await db.Portfolios.Where(scope.Portfolios).Where(portfolio => portfolioIds.Contains(portfolio.Id)).Select(portfolio => portfolio.Id).ToListAsync(cancellationToken);
+        return new HashSet<AccessItem>([.. projects.Select(AccessItem.OfProject), .. portfolios.Select(AccessItem.OfPortfolio)]);
     }
 }

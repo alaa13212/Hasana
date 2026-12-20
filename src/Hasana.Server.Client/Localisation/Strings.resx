@@ -1389,6 +1389,12 @@
   <data name="PrivatePortfolio" xml:space="preserve">
     <value>Private portfolio</value>
   </data>
+  <data name="AccessItemKindProject" xml:space="preserve">
+    <value>Private project</value>
+  </data>
+  <data name="AccessItemKindPortfolio" xml:space="preserve">
+    <value>Private portfolio</value>
+  </data>
   <data name="TaskFilterIncomplete" xml:space="preserve">
     <value>Incomplete tasks</value>
   </data>

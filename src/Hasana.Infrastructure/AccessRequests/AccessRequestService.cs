@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -22,7 +21,7 @@ internal sealed class AccessRequestService(
     IVisibility visibility,
     IPortfolioAccess portfolios,
     IWorkChanges changes,
-    IAccessRequestSettling settling,
+    IItemMembers members,
     INoticeProducer notices,
     TimeProvider clock) : IAccessRequestService
 {
@@ -45,12 +44,14 @@ internal sealed class AccessRequestService(
         AccessItem item = form.Item;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         long teamId = await OwningTeamOfAsync(item, cancellationToken) ?? throw new RefusedException(UnknownOf(item));
-        if (await settling.MayReadAsync(scope, item, cancellationToken))
+        if ((await visibility.ReadableAmongAsync(scope, [item], cancellationToken)).Contains(item))
             throw new RefusedException(Refusal.AccessNotNeeded);
+        if (!await IsListedToAsync(scope, item, cancellationToken))
+            throw new RefusedException(UnknownOf(item));
 
         await changes.ChangeTogetherAsync(async () =>
         {
-            if (await OpenOf(scope.PersonId).AnyAsync(AskingFor(item), cancellationToken))
+            if (await OpenOf(scope.PersonId).AnyAsync(AccessRequest.AskingFor(item), cancellationToken))
                 throw new RefusedException(Refusal.AccessRequestAlreadyOpen);
 
             AccessRequest request = AccessRequest.For(item, new AccessAct(scope.PersonId, clock.GetUtcNow()));
@@ -65,18 +66,7 @@ internal sealed class AccessRequestService(
         AnswerAsync(requestId, async (request, answer) =>
         {
             request.Grant(answer);
-            long personId = request.RequesterId;
-            if (request.ProjectId is { } projectId)
-            {
-                if (!await db.ProjectMembers.AnyAsync(member => member.ProjectId == projectId && member.PersonId == personId, cancellationToken))
-                    db.ProjectMembers.Add(new ProjectMember { ProjectId = projectId, PersonId = personId });
-
-                return;
-            }
-
-            long portfolioId = request.PortfolioId!.Value;
-            if (!await db.PortfolioMembers.AnyAsync(member => member.PortfolioId == portfolioId && member.PersonId == personId, cancellationToken))
-                db.PortfolioMembers.Add(new PortfolioMember { PortfolioId = portfolioId, PersonId = personId });
+            await members.AddAsync(request.Item, request.RequesterId, cancellationToken);
         }, cancellationToken);
 
     public async Task DeclineAsync(AccessDeclineForm form, CancellationToken cancellationToken)
@@ -89,21 +79,30 @@ internal sealed class AccessRequestService(
         }, cancellationToken);
     }
 
+    /// <summary>The refusal for an item that does not exist or that no portfolio the caller may read lists, which are told apart from neither.</summary>
     private static Refusal UnknownOf(AccessItem item) => item.Kind == AccessItemKind.Project ? Refusal.UnknownProject : Refusal.UnknownPortfolio;
 
-    /// <summary>The requests asking for <paramref name="item" />.</summary>
-    private static Expression<Func<AccessRequest, bool>> AskingFor(AccessItem item) => item.Kind == AccessItemKind.Project
-        ? request => request.ProjectId == item.Id
-        : request => request.PortfolioId == item.Id;
+    /// <summary>
+    ///     Whether a portfolio the reader with <paramref name="scope" /> may read lists <paramref name="item" />, the one place an item they may not read shows;
+    ///     a portfolio lists only projects.
+    /// </summary>
+    private Task<bool> IsListedToAsync(ReadScope scope, AccessItem item, CancellationToken cancellationToken)
+    {
+        IQueryable<Portfolio> readable = db.Portfolios.Where(scope.Portfolios);
+        return item.ProjectId is { } projectId
+            ? db.PortfolioItems.AnyAsync(listing => listing.ProjectId == projectId && readable.Any(portfolio => portfolio.Id == listing.PortfolioId), cancellationToken)
+            : Task.FromResult(false);
+    }
 
     /// <summary>The open requests of the person with <paramref name="requesterId" />.</summary>
     private IQueryable<AccessRequest> OpenOf(long requesterId) =>
         db.AccessRequests.Where(request => request.RequesterId == requesterId && request.State == AccessRequestState.Open);
 
     /// <summary>The id of the team owning <paramref name="item" />; null when it does not exist.</summary>
-    private Task<long?> OwningTeamOfAsync(AccessItem item, CancellationToken cancellationToken) => item.Kind == AccessItemKind.Project
-        ? db.Projects.Where(project => project.Id == item.Id).Select(project => (long?)project.TeamId).SingleOrDefaultAsync(cancellationToken)
-        : db.Portfolios.Where(portfolio => portfolio.Id == item.Id).Select(portfolio => (long?)portfolio.TeamId).SingleOrDefaultAsync(cancellationToken);
+    private Task<long?> OwningTeamOfAsync(AccessItem item, CancellationToken cancellationToken) =>
+        db.Projects.Where(project => project.Id == item.ProjectId).Select(project => (long?)project.TeamId)
+            .Concat(db.Portfolios.Where(portfolio => portfolio.Id == item.PortfolioId).Select(portfolio => (long?)portfolio.TeamId))
+            .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>
     ///     Runs <paramref name="answer" /> on the open request with <paramref name="requestId" /> while holding it and its item, makes it stop being new for
@@ -112,7 +111,6 @@ internal sealed class AccessRequestService(
     private async Task AnswerAsync(long requestId, Func<AccessRequest, AccessAct, Task> answer, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        await settling.SettleAsync(scope.PersonId, cancellationToken);
         AccessRequest found = await db.AccessRequests.AsNoTracking().SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken)
                               ?? throw new RefusedException(Refusal.UnknownAccessRequest);
         long teamId = await OwningTeamOfAsync(found.Item, cancellationToken) ?? throw new RefusedException(Refusal.UnknownAccessRequest);
@@ -135,7 +133,7 @@ internal sealed class AccessRequestService(
         }, cancellationToken);
     }
 
-    /// <summary>Runs <paramref name="decide" /> while holding <paramref name="item" />, then saves.</summary>
+    /// <summary>Runs <paramref name="decide" /> while holding <paramref name="item" />, then saves; projects and portfolios each have their own change path.</summary>
     private Task HoldingAsync(AccessItem item, Func<Task> decide, CancellationToken cancellationToken) => item.Kind == AccessItemKind.Project
         ? changes.ChangeOnProjectAsync(item.Id, decide, cancellationToken)
         : db.ChangeHoldingPortfolioAsync(item.Id, async () =>
