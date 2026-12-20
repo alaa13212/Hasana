@@ -569,6 +569,37 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_request_to_another_team_carries_the_Due_date_and_Repeat_set_on_create_task()
+    {
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        await using McpClient agent = await OpenAsync(_mona);
+
+        CreatedItem created = await agent.ReadAsync<CreatedItem>("create_task", new { task = new { projectId = _project, name = "Service the lifts", requestToTeamId = engineering, dueDate = "2027-01-15", repeat = new { kind = "WorkingDays" } } });
+
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(created.Id, Ct);
+        Assert.Equal(("Engineering", new DateOnly(2027, 1, 15), RepeatKind.WorkingDays), (detail.AssigneeTeam?.Name, detail.DueDate, detail.Repeat?.Pattern.Kind));
+    }
+
+    [Fact]
+    public async Task A_lead_of_the_receiving_team_sends_a_Due_date_and_Repeat_with_their_request_on_create_task()
+    {
+        long engineering = await _workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member sami = await _workspace.AddPersonToAsync("Sami Nasser", (_art, TeamRole.Member));
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            db.TeamMemberships.Add(new TeamMembership { TeamId = engineering, PersonId = sami.Id, Role = TeamRole.Lead });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using McpClient agent = await OpenAsync(sami);
+
+        CreatedItem created = await agent.ReadAsync<CreatedItem>("create_task", new { task = new { projectId = _project, name = "Service the lifts", requestToTeamId = engineering, dueDate = "2027-01-15", repeat = new { kind = "WorkingDays" } } });
+
+        TaskDetail detail = await sami.Tasks.GetTaskAsync(created.Id, Ct);
+        Assert.Equal(("Engineering", new DateOnly(2027, 1, 15), RepeatKind.WorkingDays), (detail.AssigneeTeam?.Name, detail.DueDate, detail.Repeat?.Pattern.Kind));
+    }
+
+    [Fact]
     public async Task Tags_and_custom_field_values_follow_the_projects_lists()
     {
         await _mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = _project, Name = "Urgent" }, Ct);

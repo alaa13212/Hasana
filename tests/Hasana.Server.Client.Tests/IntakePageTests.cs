@@ -344,6 +344,27 @@ public sealed class IntakePageTests : LocalisedContextBase
         AssertFitsAPhone(pane);
     }
 
+    [Theory]
+    [InlineData(false, 10)]
+    [InlineData(true, 20)]
+    public void Accepting_offers_the_Requested_date_and_a_Repeat_copy_its_own_Due_date(bool isRepeatCopy, int day)
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with
+        {
+            Triage = new TriageRights(CanTriage: true, CanClaim: false),
+            RequestedDate = new DateOnly(2026, 12, 10),
+            DueDate = new DateOnly(2026, 12, 20),
+            IsRepeatCopyInIntake = isRepeatCopy,
+        });
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+
+        pane.Find("#accept-task-form").Submit();
+
+        AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        Assert.Equal(new DateOnly(2026, 12, day), sent.DueDate);
+    }
+
     [Fact]
     public void Each_triage_action_sends_what_was_answered()
     {

@@ -87,13 +87,15 @@ internal sealed class IntakeService(
     public async Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        NewCommentForm comment = new() { TaskId = form.TaskId, Body = form.Question };
+        await changes.ChangeTasksAsync(comments.TasksToHold(comment), async () =>
         {
+            TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             await RequireTriageAsync(task, cancellationToken);
             if (task.RequesterId is null)
                 throw new RefusedException(Refusal.NoRequester);
 
-            Comment question = await comments.AddAsync(new NewCommentForm { TaskId = task.Id, Body = form.Question }, cancellationToken);
+            Comment question = await comments.AddAsync(comment, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.AskedRequester));
             long asker = session.RequirePersonId();

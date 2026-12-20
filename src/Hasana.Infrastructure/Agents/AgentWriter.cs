@@ -13,6 +13,7 @@ namespace Hasana.Infrastructure.Agents;
 
 internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyService dependencies, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IWorkChanges changes) : IAgentWriter
 {
+    /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
@@ -23,21 +24,18 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             if (!string.IsNullOrWhiteSpace(task.Description))
                 await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description }, cancellationToken);
 
+            bool isDatedFirst = task.RequestToTeamId is null || (await tasks.GetTaskAsync(id, cancellationToken)).CanEditDueDate;
+            if (isDatedFirst)
+                await SetDueDateAndRepeatAsync(id, task, cancellationToken);
+
             if (task.RequestToTeamId is { } teamId)
                 await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = id, TeamId = teamId }, cancellationToken);
 
-            if (task.DueDate is not null || task.StartDate is not null)
-            {
-                await dates.ChangeDatesAsync(new ChangeDatesForm
-                {
-                    TaskId = id,
-                    Due = task.DueDate is { } due ? new DateUpdate(due) : null,
-                    Start = task.StartDate is { } start ? new DateUpdate(start) : null,
-                }, cancellationToken);
-            }
+            if (!isDatedFirst)
+                await SetDueDateAndRepeatAsync(id, task, cancellationToken);
 
-            if (task.Repeat?.Kind is not null)
-                await tasks.ChangeRepeatAsync(task.Repeat.ToForm(id), cancellationToken);
+            if (task.StartDate is { } start)
+                await dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(id, start), cancellationToken);
 
             AttachmentPlace place = new() { TaskId = id };
             await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);
@@ -196,6 +194,15 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             await attachments.LinkAsync(place, added.Links ?? [], cancellationToken);
             await attachments.StoreAsync(place, files, cancellationToken);
         }, cancellationToken);
+    }
+
+    private async Task SetDueDateAndRepeatAsync(long id, NewAgentTask task, CancellationToken cancellationToken)
+    {
+        if (task.DueDate is { } due)
+            await dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(id, due), cancellationToken);
+
+        if (task.Repeat?.Kind is not null)
+            await tasks.ChangeRepeatAsync(task.Repeat.ToForm(id), cancellationToken);
     }
 
     private static TaskDescriptionForm? DescriptionOf(AgentTaskUpdate update) => update.Description is null

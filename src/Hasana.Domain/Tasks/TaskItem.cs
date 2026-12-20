@@ -263,6 +263,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
         !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
 
+    /// <summary>
+    ///     Whether the person with <paramref name="personId" /> may change or stop the Repeat: anyone who may change the task, and the Requester who
+    ///     first set it.
+    /// </summary>
+    public bool MayChangeRepeat(long personId, bool canChangeTask) => canChangeTask || (RequesterId == personId && Repeat?.StartedById == personId);
+
     /// <summary>Why the task cannot hold the Start date <paramref name="start" /> beside the Due date <paramref name="due" />.</summary>
     public StartDateFault CheckStartDate(DateOnly start, DateOnly? due)
     {
@@ -287,6 +293,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         AssigneeTeamId = placement.TeamId;
         AssigneeId = placement.AssigneeId;
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
+    }
+
+    /// <summary>Takes the task from whoever has it to the Intake of the team with <paramref name="teamId" />; answers the Start date it dropped.</summary>
+    public DateMove SendToIntake(long teamId, DateTimeOffset now)
+    {
+        Place(new AssignmentPlacement(teamId), now);
+        return EnterIntake(now);
     }
 
     /// <summary>Records that the task entered Intake at <paramref name="now" />, keeping its earlier age when <paramref name="shouldKeepAge" /> is set; answers the Start date it dropped, as Intake holds none.</summary>

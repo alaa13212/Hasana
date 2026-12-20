@@ -51,6 +51,7 @@ internal sealed class TaskService(
     IDraftClearing drafts,
     INoticeProducer notices,
     IMentionFollowing following,
+    IMentionRelating relating,
     ICurrentSession session,
     IVisibility visibility,
     ITaskHands hands,
@@ -115,7 +116,8 @@ internal sealed class TaskService(
             task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
             task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
-            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, canChange && (task.Repeat is not null || task.CanHaveRepeat));
+            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(callerId, canChange) && (task.Repeat is not null || task.CanHaveRepeat),
+            task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken));
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
@@ -181,8 +183,10 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
         string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
-        await changes.ChangeTaskAsync(form.TaskId, async task =>
+        long[] held = [form.TaskId, .. description.Value.Mentions().Except(seen.Mentions()).IdsOf(MentionKind.Task)];
+        await changes.ChangeTasksAsync(held, async () =>
         {
+            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
             string previous = task.Description;
             await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
             if (description.Value == previous)
@@ -193,8 +197,10 @@ internal sealed class TaskService(
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            await following.FollowMentionedPeopleAsync(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+            List<MentionLink> added = description.Value.Mentions().Except(previous.Mentions()).ToList();
+            await following.FollowMentionedPeopleAsync(task.Id, added, cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
+            await relating.RelateMentionedTasksAsync(task.Id, added, cancellationToken);
         }, cancellationToken);
     }
 
@@ -280,8 +286,12 @@ internal sealed class TaskService(
     public async Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeTaskUnderParentsAsync(form.TaskId, async task =>
+        await changes.ChangeTaskUnderParentsAsReaderAsync(form.TaskId, async task =>
         {
+            long callerId = session.RequirePersonId();
+            if (!task.MayChangeRepeat(callerId, await tasks.CanChangeAsync(task, cancellationToken)))
+                throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+
             if (form.Pattern is not { } pattern)
             {
                 StopRepeat(task);
@@ -301,7 +311,7 @@ internal sealed class TaskService(
                 return;
 
             activity.Record(task, new ActivityChange(ActivityKind.RepeatChanged, task.Repeat?.Kind.ToString(), pattern.Kind.ToString()));
-            task.Repeat = Repeat.Start(pattern, due);
+            task.Repeat = task.Repeat?.ChangedTo(pattern, due) ?? Repeat.Start(pattern, due).FirstSetBy(callerId);
         }, cancellationToken);
     }
 

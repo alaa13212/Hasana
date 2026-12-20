@@ -45,8 +45,9 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         Comment? added = null;
-        await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        await changes.ChangeTasksAsync(writer.TasksToHold(form), async () =>
         {
+            TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             added = await writer.AddAsync(form, cancellationToken);
             await AnswerAsync(task, added, cancellationToken);
             await drafts.ClearAsync(form.TaskId, DraftKind.Comment, cancellationToken);

@@ -23,11 +23,15 @@ public static class AssignmentRule
         if (!MayAssign(attempt.Assigner, attempt.IsLeadOnly))
             return AssignmentDenial.AssignerNotAllowed;
 
-        return attempt.AssigneeRole switch
+        return CheckAssignee(attempt.AssigneeRole);
+    }
+
+    /// <summary>Why a person with <paramref name="role" /> in a team, null for none, may not be assigned its tasks, or null when they may.</summary>
+    public static AssignmentDenial? CheckAssignee(TeamRole? role) =>
+        role switch
         {
             null => AssignmentDenial.AssigneeNotInTeam,
             TeamRole.Guest => AssignmentDenial.AssigneeIsGuest,
             _ => null,
         };
-    }
 }
