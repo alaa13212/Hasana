@@ -73,8 +73,6 @@
     private const string ARROW_UP_KEY = "ArrowUp";
     private const int NO_OPTION = -1;
 
-    private static readonly string[] NAVIGATION_KEYS = [ARROW_DOWN_KEY, ARROW_UP_KEY];
-
     private readonly Dictionary<int, ElementReference> _options = new();
     private ElementReference _trigger;
     private ElementReference _menu;
@@ -129,7 +127,7 @@
             return;
 
         _isOpening = false;
-        _keyDefaults = await Keyboard.PreventDefaultsAsync(_menu, NAVIGATION_KEYS);
+        _keyDefaults = await Keyboard.PreventDefaultsAsync(_menu, [ARROW_DOWN_KEY, ARROW_UP_KEY]);
         if (SearchLabel is not null)
             await _searchBox.FocusAsync();
         else
@@ -216,8 +214,8 @@
                 _reached = NO_OPTION;
                 await _searchBox.FocusAsync();
                 break;
-            case ENTER_KEY when _reached == NO_OPTION && _search.Trim().Length > 0 && Matches is [int first, ..]:
-                await PickAsync(Items[first]);
+            case ENTER_KEY when _reached == NO_OPTION && _search.Trim().Length > 0 && Matches.Count > 0:
+                await PickAsync(Items[Matches[0]]);
                 break;
         }
     }

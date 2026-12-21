@@ -65,7 +65,7 @@ else
             }
             else
             {
-                <p id="task-start-date" class="text-sm">@start.ToShortDate()</p>
+                <p id="@START_DATE_ID" class="text-sm">@start.ToShortDate()</p>
             }
         </PageSection>
     }
@@ -78,13 +78,16 @@ else
             }
             else
             {
-                <p id="task-requested-date" class="text-sm">@requested.ToShortDate()</p>
+                <p id="@REQUESTED_DATE_ID" class="text-sm">@requested.ToShortDate()</p>
             }
         </PageSection>
     }
 }
 
 @code {
+    private const string START_DATE_ID = "task-start-date";
+    private const string REQUESTED_DATE_ID = "task-requested-date";
+
     private WorkingCalendar? _calendar;
 
     /// <summary>The task whose dates this section shows and changes.</summary>
@@ -99,11 +102,11 @@ else
     private string? RelativeDueDate => _calendar is { } calendar && Detail.DueDate is { } due && !Detail.Status.IsClosed() ? Localizer.NearDay(due, calendar.Today) : null;
 
     private RenderFragment<WorkingCalendar> StartPicker => calendar =>
-        @<DatePicker Id="task-start-date" Label="@Localizer["StartDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true"
+        @<DatePicker Id="@START_DATE_ID" Label="@Localizer["StartDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true"
                      Placeholder="@Localizer["StartDate"]" Value="Detail.StartDate" ValueChanged="SetStartDateAsync"/>;
 
     private RenderFragment<WorkingCalendar> RequestedPicker => calendar =>
-        @<DatePicker Id="task-requested-date" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true"
+        @<DatePicker Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true"
                      Placeholder="@Localizer["RequestedDate"]" Value="Detail.RequestedDate" ValueChanged="SetRequestedDateAsync"/>;
 
     /// <summary>The name of the date: a Milestone's plain date, or the Due date.</summary>
