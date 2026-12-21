@@ -182,6 +182,23 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     }
 
     [Fact]
+    public async Task Dropping_an_Intake_task_with_a_Requested_date_on_a_member_on_another_day_keeps_the_moved_Due_date_and_Undo_restores_both()
+    {
+        long task = await IntakeTaskOfAsync(Cast.ArtId, new Work("Poster", Cast.Week.AddDays(2)));
+        await Cast.Lead.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = task, Date = Cast.Week.AddDays(4) }, Ct);
+
+        WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.ArtId, Cast.Mona.Id) }, Ct);
+        TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+
+        Assert.Equal((Cast.Mona.Id, Cast.Week.AddDays(9), Cast.Week.AddDays(4), false), (after.Assignee!.Id, after.DueDate, after.RequestedDate, moved.IsSuggested));
+        Assert.Equal(moved.Dates.UndoToken, moved.Assignment!.UndoToken);
+
+        await Cast.Lead.Undo.UndoAsync(moved.UndoToken!.Value, Ct);
+        TaskDetail undone = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+        Assert.Equal((null, "Art", Cast.Week.AddDays(2), Cast.Week.AddDays(4)), (undone.Assignee?.Id, undone.AssigneeTeam!.Name, undone.DueDate, undone.RequestedDate));
+    }
+
+    [Fact]
     public async Task Dropping_an_Intake_task_on_another_day_of_its_own_row_moves_its_dates_and_leaves_it_waiting()
     {
         long task = await IntakeTaskOfAsync(Cast.ArtId, new Work("Poster", Cast.Week.AddDays(2)));

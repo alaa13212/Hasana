@@ -222,6 +222,27 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task UndoDateChangeAsync_refuses_an_assignment_token_and_leaves_the_assignment_in_place()
+    {
+        AssignmentChangeResult assigned = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, IsNoticeHeld = true }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoExpired, () => _mona.Dates.UndoDateChangeAsync(assigned.UndoToken!.Value, Ct));
+        Assert.Equal(_tariq.Id, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Id);
+
+        long intakeTask = await _mona.QuickAddAsync(_project, "Ink the hero");
+        await _mona.AssignTeamAsync(intakeTask, _engineering);
+        AssignmentChangeResult accepted = await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = intakeTask, PersonId = _omar.Id, DueDate = DUE, IsNoticeHeld = true }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoExpired, () => _lina.Dates.UndoDateChangeAsync(accepted.UndoToken!.Value, Ct));
+        TaskDetail stillAccepted = await _lina.Tasks.GetTaskAsync(intakeTask, Ct);
+        Assert.Equal((_omar.Id, DUE), (stillAccepted.Assignee!.Id, stillAccepted.DueDate));
+
+        await _lina.Undo.UndoAsync(accepted.UndoToken!.Value, Ct);
+        TaskDetail undone = await _lina.Tasks.GetTaskAsync(intakeTask, Ct);
+        Assert.Equal((null, null), (undone.Assignee?.Id, undone.DueDate));
+    }
+
+    [Fact]
     public async Task Undoing_an_assignment_publishes_live_updates_to_watchers()
     {
         AssignmentChangeResult assigned = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, IsNoticeHeld = true }, Ct);

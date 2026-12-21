@@ -9,7 +9,7 @@ namespace Hasana.Infrastructure.Tasks;
 
 internal sealed class DateChangeUndoPart(HasanaDbContext db, ITaskAccess tasks, INoticeProducer notices) : ITaskUndoPart
 {
-    public int UndoOrder => 20;
+    public TaskUndoOrder UndoOrder => TaskUndoOrder.Dates;
 
     public async Task<UndoPartInfo?> FindAsync(Guid token, CancellationToken cancellationToken)
     {

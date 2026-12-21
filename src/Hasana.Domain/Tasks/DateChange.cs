@@ -12,7 +12,7 @@ public sealed class DateChange : ITaskScoped, IDueDateConcern
 {
     public long Id { get; set; }
 
-    /// <summary>What the maker names the change by to undo it, shared by the move and the shifts it made.</summary>
+    /// <summary>What the maker names the change by to undo it, shared by the move, the shifts it made and any assignment change made with it.</summary>
     public Guid Token { get; set; }
 
     public long TaskId { get; set; }

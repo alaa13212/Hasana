@@ -275,6 +275,35 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Assigned to Mona Al-Saud", "Due date changed to")]
+    [InlineData("ar", "مسندة إلى Mona Al-Saud", "تغيّر تاريخ الاستحقاق إلى")]
+    public void Undo_after_assigning_an_Intake_task_on_the_same_day_shows_the_Due_date_change_and_shifted_dependents(string code, string assigned, string moved)
+    {
+        UseLanguage(code);
+        Guid token = Guid.NewGuid();
+        DateChangeResult acceptedDates = new()
+        {
+            UndoToken = token,
+            Due = new DateMove(WEEK.AddDays(2), WEEK.AddDays(4)),
+            Shifted = [new ShiftedTask(31, "Ink", new DateMove(WEEK.AddDays(5), WEEK.AddDays(7)), default)],
+        };
+        AssignmentChangeResult assignment = new() { UndoToken = token, AssigneeName = MONA.Name, TeamName = "Art", Dates = acceptedDates };
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(true, false)));
+        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(new DateChangeResult(), false, assignment));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        Drop(page, new SlotDrop(POSTER, "intake-1", 2, MONAS_ROW, 2, null));
+
+        message.WaitForAssertion(() =>
+        {
+            Assert.Contains(assigned, message.Find("#undo-message [role=status]").TextContent);
+            Assert.Contains(moved, message.Find("#undo-dates-line").TextContent);
+            Assert.Contains("Ink", message.Find("#undo-message").TextContent);
+        });
+    }
+
+    [Theory]
     [InlineData("en", "Rig now waits in the Intake of Characters, with Sara Al-Noor as Suggested assignee.",
         "Sent to the Intake of Characters, suggesting Sara Al-Noor")]
     [InlineData("ar", "تنتظر Rig الآن في طلبات فريق Characters، وSara Al-Noor المُسنَد إليه المقترح.",

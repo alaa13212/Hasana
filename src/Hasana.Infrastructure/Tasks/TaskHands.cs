@@ -568,7 +568,7 @@ internal sealed class TaskHands(
     /// <summary>What an assignment finished with, to persist its undo record and build its result.</summary>
     private readonly record struct AssignmentOutcome(TaskItem Task, AssignmentTrace? Trace, DateChangeResult? Dates, bool HasSharedTicket);
 
-    /// <summary>What an in-flight assignment records so it can be undone cleanly.</summary>
+    /// <summary>The undo record, ticket and side effects captured during an in-flight assignment.</summary>
     private sealed class AssignmentTrace(AssignmentChange record, DateChangeTicket ticket)
     {
         public AssignmentChange Record { get; } = record;

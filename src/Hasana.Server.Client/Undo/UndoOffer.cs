@@ -32,7 +32,7 @@ public sealed record UndoOffer
         {
             TaskName = taskName,
             UndoToken = move.UndoToken,
-            Dates = move.Dates.UndoToken is not null || move.Dates.Shifted.Count + move.Dates.Kept.Count > 0 ? move.Dates : null,
+            Dates = move.Dates.UndoToken is not null || move.Dates.Shifted.Count + move.Dates.Kept.Count > 0 ? move.Dates : move.Assignment?.Dates,
             Assignment = move.Assignment,
         };
 }

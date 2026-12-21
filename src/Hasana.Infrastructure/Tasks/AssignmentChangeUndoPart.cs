@@ -27,7 +27,7 @@ internal sealed class AssignmentChangeUndoPart(
         ActivityKind.ReturnedToIntake,
     ];
 
-    public int UndoOrder => 10;
+    public TaskUndoOrder UndoOrder => TaskUndoOrder.Assignment;
 
     public async Task<UndoPartInfo?> FindAsync(Guid token, CancellationToken cancellationToken)
     {

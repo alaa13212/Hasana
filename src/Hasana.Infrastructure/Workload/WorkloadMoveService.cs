@@ -64,6 +64,7 @@ internal sealed class WorkloadMoveService(
                     ? new DateChangeTicket(token, session.RequirePersonId(), expiresAt, IsNoticeHeld: true)
                     : null;
                 AssignTaskForm assignment = AssignmentOf(task.Id, seat);
+                assignment.DueDate = moved.Due.To;
                 assignment.IsNoticeHeld = true;
                 assigned = await hands.AssignAsync(assignment, shared, cancellationToken);
                 isSuggested = assigned.IsInIntake;
