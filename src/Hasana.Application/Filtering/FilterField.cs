@@ -98,4 +98,28 @@ public enum FilterField
 
     /// <summary>A Custom field, named by its name and kind.</summary>
     CustomField,
+
+    /// <summary>A project's kind: Delivery project or Backlog.</summary>
+    ProjectKind,
+
+    /// <summary>The team that owns a project.</summary>
+    ProjectTeam,
+
+    /// <summary>A Delivery project's start date.</summary>
+    ProjectStartDate,
+
+    /// <summary>A Delivery project's Target finish.</summary>
+    TargetFinish,
+
+    /// <summary>Whether a project is an open Delivery project past its Target finish.</summary>
+    ProjectLate,
+
+    /// <summary>Whether a project is completed; asked not to be, whether it is open.</summary>
+    ProjectCompleted,
+
+    /// <summary>The value of a project's latest Status update; empty while it has none.</summary>
+    ProjectStatus,
+
+    /// <summary>A project's Project owner.</summary>
+    ProjectOwner,
 }

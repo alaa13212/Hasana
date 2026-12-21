@@ -17,9 +17,6 @@
 </div>
 
 @code {
-    /// <summary>Every field but the Custom ones, sections and projects among them.</summary>
-    private static readonly IReadOnlyList<FilterField> BUILT_IN = Enum.GetValues<FilterField>().Where(field => field != FilterField.CustomField).ToList();
-
     /// <summary>The row's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -47,7 +44,10 @@
     {
         get
         {
-            List<FilterFieldOption> fields = BUILT_IN.Where(built => built != (Setup.IsInProject ? FilterField.Project : FilterField.Section))
+            if (Setup.Of == FilterOf.Projects)
+                return FilterFields.FieldsOf(FilterOf.Projects).Select(built => new FilterFieldOption(built)).ToList();
+
+            List<FilterFieldOption> fields = FilterFields.FieldsOf(FilterOf.Tasks).Where(built => built != (Setup.IsInProject ? FilterField.Project : FilterField.Section))
                 .Select(built => new FilterFieldOption(built))
                 .Concat(Setup.Choices.Fields.Select(custom => new FilterFieldOption(FilterField.CustomField, custom.Name, custom.Kind)))
                 .ToList();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 
@@ -29,11 +30,27 @@ public static class FilterRules
             throw new RefusedException(Refusal.InvalidFilter);
     }
 
-    /// <summary>Whether <paramref name="filter" /> is within the limits and every condition compares what its field takes.</summary>
+    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" /> turns down or one of projects, where only tasks are narrowed.</summary>
+    public static void EnforceTasks(FilterGroup? filter)
+    {
+        Enforce(filter);
+        if (filter?.Of == FilterOf.Projects)
+            throw new RefusedException(Refusal.InvalidFilter);
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" /> turns down or one of tasks, where only projects are narrowed.</summary>
+    public static void EnforceProjects(FilterGroup? filter)
+    {
+        Enforce(filter);
+        if (filter?.Of == FilterOf.Tasks)
+            throw new RefusedException(Refusal.InvalidFilter);
+    }
+
+    /// <summary>Whether <paramref name="filter" /> is within the limits and every condition is of the filter's kind and compares what its field takes.</summary>
     public static bool IsValid(FilterGroup filter)
     {
         int parts = 0;
-        return Check(filter, 1);
+        return Enum.IsDefined(filter.Of) && Check(filter, 1);
 
         bool Check(FilterGroup group, int depth)
         {
@@ -42,7 +59,7 @@ public static class FilterRules
 
             parts += group.Conditions.Count + group.Groups.Count;
             return parts <= MAX_PARTS
-                   && group.Conditions.All(IsValidCondition)
+                   && group.Conditions.All(condition => IsValidCondition(condition) && FilterFields.Of(condition!.Field) == filter.Of)
                    && group.Groups.All(inner => inner is not null && Check(inner, depth + 1));
         }
     }
@@ -63,6 +80,8 @@ public static class FilterRules
             FilterValueType.Status => IsName<WorkStatus>,
             FilterValueType.ReviewState => IsName<ReviewState>,
             FilterValueType.DueVersusRequested => IsName<DueVersusRequested>,
+            FilterValueType.ProjectKind => IsName<ProjectKind>,
+            FilterValueType.StatusUpdateValue => IsName<StatusUpdateValue>,
             FilterValueType.Person or FilterValueType.Team => value => value == FilterValues.ME || IsId(value),
             FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => IsId,
             _ => _ => true,

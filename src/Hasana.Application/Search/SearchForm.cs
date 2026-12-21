@@ -20,7 +20,7 @@ public sealed class SearchForm
     [MaxTextLength(Refusal.SearchTooLong, MAX_TEXT_LENGTH)]
     public string Text { get; set; } = string.Empty;
 
-    /// <summary>The filter builder's conditions; when present, only tasks are searched and <see cref="Text" /> may be empty. A condition still missing its value narrows nothing.</summary>
+    /// <summary>The filter builder's conditions; when present, only tasks are searched, or only projects for a Projects filter, and <see cref="Text" /> may be empty. A condition still missing its value narrows nothing.</summary>
     public FilterGroup? Where { get; set; }
 
     /// <summary>The place to limit the search to; when present, only tasks are searched and <see cref="Text" /> may be empty. A scope the searcher may not read finds nothing.</summary>

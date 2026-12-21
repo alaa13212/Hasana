@@ -23,18 +23,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, ISearchSuggester suggester, ISearchNamer namer, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
+internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
 {
     public async Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        SearchTyped typed = SearchOperators.Extract(form.Text, SearchOperators.EnglishNames);
+        SearchTyped typed = TypedConditions.For(form.Where?.Of ?? FilterOf.Tasks).Extract(form.Text, SearchOperators.EnglishNames);
         FilterGroup? where = typed.Within(form.Where);
         IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(typed.Words);
         if (terms.Count == 0 && where is null && form.Scope is null)
             return SearchResults.Empty;
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        if (where?.Of == FilterOf.Projects)
+        {
+            Expression<Func<Project, bool>>? passing = await projectFiltering.CompileAsync(new FilterRequest(where, scope), cancellationToken);
+            SearchRequest projects = new(scope, terms, SearchKind.Project, PageSize(form), null, Math.Max(form.Offset, 0));
+            return SearchResults.Empty with { Projects = await FindProjectsAsync(projects, passing, cancellationToken) };
+        }
+
         if (where is not null || form.Scope is not null)
         {
             Expression<Func<TaskItem, bool>> passes = await filtering.CompileAsync(new FilterRequest(where, scope), cancellationToken) ?? (_ => true);
@@ -52,7 +59,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         SearchRequest request = form.Kind is null ? new(scope, terms, null, SearchForm.PREVIEW_COUNT) : new(scope, terms, form.Kind, PageSize(form), null, Math.Max(form.Offset, 0));
         return new SearchResults(
             await FindTasksAsync(request, cancellationToken),
-            await FindProjectsAsync(request, cancellationToken),
+            await FindProjectsAsync(request, null, cancellationToken),
             await FindAsync(new SearchSource<Team, TeamSummary>(SearchKind.Team, db.Teams, TeamSummary.From), request, cancellationToken),
             await FindAsync(new SearchSource<Person, PersonSummary>(SearchKind.Person, db.People.Where(person => person.DeactivatedAt == null), PersonSummary.From), request, cancellationToken),
             await FindRecordedDecisionsAsync(request, cancellationToken));
@@ -105,11 +112,12 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         return new SearchGroup<TaskResult>(results, total - (shownIds.Length - results.Count));
     }
 
-    private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, CancellationToken cancellationToken)
+    /// <summary>The projects the searcher may read that have every word and pass <paramref name="passing" />, null passing every one.</summary>
+    private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, Expression<Func<Project, bool>>? passing, CancellationToken cancellationToken)
     {
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(request.Scope, cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
-        IQueryable<Project> readable = db.Projects.Include(project => project.Team).Where(request.Scope.Projects);
+        IQueryable<Project> readable = db.Projects.Include(project => project.Team).Where(request.Scope.Projects).Where(passing ?? (_ => true));
         return await FindAsync(new SearchSource<Project, ProjectSummary>(SearchKind.Project, readable, project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today))), request,
             cancellationToken);
     }
@@ -144,7 +152,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         if (!request.Includes(source.Kind))
             return SearchGroup<TResult>.Empty;
 
-        IQueryable<TRow> found = source.Rows.MatchingAll(row => row.SearchText, request.Terms);
+        IQueryable<TRow> found = request.Terms.Count == 0 ? source.Rows : source.Rows.MatchingAll(row => row.SearchText, request.Terms);
         int total = await found.CountAsync(cancellationToken);
         List<TRow> shown = await found.AsNoTracking().OrderBy(row => row.Name).ThenBy(row => row.Id).Skip(request.Skip).Take(request.Take).ToListAsync(cancellationToken);
         return new SearchGroup<TResult>(shown.Select(source.Show).ToList(), total);

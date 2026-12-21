@@ -231,11 +231,11 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
         {
             Conditions =
             [
-                SearchOperators.ConditionOf(SearchOperator.Assignee, _lina.Id),
-                SearchOperators.ConditionOf(SearchOperator.Project, _secret),
-                SearchOperators.ConditionOf(SearchOperator.Section, section),
-                SearchOperators.ConditionOf(SearchOperator.Assignee, 999_999),
-                SearchOperators.ConditionOf(SearchOperator.Assignee, FilterValues.ME)!,
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, _lina.Id),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Project, _secret),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Section, section),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, 999_999),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, FilterValues.ME)!,
             ],
         };
         SearchNameForm form = new() { Where = filter, Scope = new SearchScope(SearchScopeKind.Team, _sub) };

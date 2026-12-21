@@ -2,6 +2,7 @@
 @using Hasana.Application.Calendar
 @using Hasana.Application.Filtering
 @using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
 @inject ITaskFilterService Filters
 @inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
@@ -9,7 +10,7 @@
 
 <div id="@($"{Id}-builder")" class="@($"dropdown filter-dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(_isOpen ? "dropdown-open" : null)}")"
      @onkeydown="CloseOnEscapeAsync">
-    <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="@($"btn btn-sm {(CountOf(_filter) > 0 || IsNarrowed ? "btn-active filter-on" : "btn-ghost")}")"
+    <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="@($"btn btn-sm {(CountOf(_filter) > 0 || IsNarrowed || Of == FilterOf.Projects ? "btn-active filter-on" : "btn-ghost")}")"
             aria-expanded="@(_isOpen ? "true" : "false")" aria-label="@ToggleLabel" @onclick="ToggleAsync">
         <Icon Name="IconName.Filter" Class="size-4"/>
         @ToggleText
@@ -34,17 +35,25 @@
             {
                 <p id="@($"{Id}-too-large")" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
             }
-            @ChildContent
+            @if (CanSwitchKind)
+            {
+                <ChoiceChips TValue="FilterOf" Id="@($"{Id}-of")" Label="@Localizer["FilterOfLabel"]" Items="KINDS" ItemText="Localizer.Name" IsPicked="of => of == Of"
+                             ValueChanged="SwitchAsync"/>
+            }
+            @if (Of == FilterOf.Tasks)
+            {
+                @ChildContent
+            }
             @if (_choices is not null && _calendar is not null)
             {
                 <section class="filter-popover-all">
-                    @if (ChildContent is not null)
+                    @if (ChildContent is not null && Of == FilterOf.Tasks)
                     {
                         <h3>@Localizer["AllFilters"]</h3>
                     }
                     @if (_filter is not null || _isAdding)
                     {
-                        <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Setup="new(_choices, _calendar, ProjectId is not null)" OnChanged="ChangeAsync"/>
+                        <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Setup="new(_choices, _calendar, ProjectId is not null, Of)" OnChanged="ChangeAsync"/>
                     }
                     else
                     {
@@ -60,6 +69,8 @@
 </div>
 
 @code {
+    private static readonly IReadOnlyList<FilterOf> KINDS = Enum.GetValues<FilterOf>();
+
     private FilterGroup? _filter;
     private FilterGroup _empty = new();
     private FilterChoices? _choices;
@@ -110,9 +121,16 @@
     [Parameter]
     public bool IsStartAligned { get; set; }
 
-    /// <summary>What the panel holds above the conditions.</summary>
+    /// <summary>What the panel holds above the conditions of tasks.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Whether the builder offers the Tasks | Projects switch.</summary>
+    [Parameter]
+    public bool CanSwitchKind { get; set; }
+
+    /// <summary>What the filter narrows.</summary>
+    private FilterOf Of => (_filter ?? _empty).Of;
 
     private string ToggleText
     {
@@ -188,7 +206,20 @@
     private Task AddFirstAsync()
     {
         _isAdding = true;
-        _empty.Conditions.Add(new FilterCondition { Field = FilterField.Name });
+        _empty.Conditions.Add(FilterFields.FirstOf(Of));
+        return ChangeAsync();
+    }
+
+    /// <summary>Switches the filter to <paramref name="of" />, taking off the other kind's conditions.</summary>
+    private Task SwitchAsync(FilterOf of)
+    {
+        if (of == Of)
+            return Task.CompletedTask;
+
+        if (of == FilterOf.Tasks)
+            return ClearAsync();
+
+        _filter = new FilterGroup { Of = of };
         return ChangeAsync();
     }
 
