@@ -1329,9 +1329,6 @@
   <data name="RemoveDependency" xml:space="preserve">
     <value>Remove dependency</value>
   </data>
-  <data name="NoDependencies" xml:space="preserve">
-    <value>This task has no dependencies.</value>
-  </data>
   <data name="WaitsOnOpenTasks" xml:space="preserve">
     <value>Open blocking tasks: {0}</value>
   </data>
@@ -1562,9 +1559,6 @@
   </data>
   <data name="NoTeam" xml:space="preserve">
     <value>No team</value>
-  </data>
-  <data name="PersonOfTeam" xml:space="preserve">
-    <value>{0} · {1}</value>
   </data>
   <data name="RequestedBy" xml:space="preserve">
     <value>Requested by {0}</value>
@@ -2162,6 +2156,9 @@
   </data>
   <data name="DecisionOutcomeDeclined" xml:space="preserve">
     <value>Decline the proposal</value>
+  </data>
+  <data name="DecisionCommentLabel" xml:space="preserve">
+    <value>Comment on your decision</value>
   </data>
   <data name="DecisionAnswerLabel" xml:space="preserve">
     <value>Your answer</value>
@@ -4593,9 +4590,6 @@
   <data name="NoStartDate" xml:space="preserve">
     <value>No start date</value>
   </data>
-  <data name="NoRequestedDate" xml:space="preserve">
-    <value>No requested date</value>
-  </data>
   <data name="AddNew" xml:space="preserve">
     <value>Add new</value>
   </data>
@@ -5589,9 +5583,6 @@
   <data name="DecisionsShowMoreWithdrawn" xml:space="preserve">
     <value>Show more withdrawn</value>
   </data>
-  <data name="NoRecordedDecisions" xml:space="preserve">
-    <value>No recorded decisions link this task.</value>
-  </data>
   <data name="DecisionTagRecorded" xml:space="preserve">
     <value>Recorded</value>
   </data>
@@ -6200,5 +6191,71 @@
   </data>
   <data name="UnreadableFieldNumber" xml:space="preserve">
     <value>This number can't be saved, so the saved value is unchanged. Use a number such as 1250.5.</value>
+  </data>
+  <data name="Dependency" xml:space="preserve">
+    <value>Dependency</value>
+  </data>
+  <data name="RelatedTask" xml:space="preserve">
+    <value>Related task</value>
+  </data>
+  <data name="AddProperty" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="EditDescription" xml:space="preserve">
+    <value>Edit description</value>
+  </data>
+  <data name="AssignToMe" xml:space="preserve">
+    <value>Assign to me</value>
+  </data>
+  <data name="PersonYou" xml:space="preserve">
+    <value>{0} (you)</value>
+  </data>
+  <data name="FindAssignee" xml:space="preserve">
+    <value>Find a person or team</value>
+  </data>
+  <data name="FindTeam" xml:space="preserve">
+    <value>Find a team</value>
+  </data>
+  <data name="FollowersCount" xml:space="preserve">
+    <value>Followers: {0}</value>
+  </data>
+  <data name="TriageNoPeople" xml:space="preserve">
+    <value>Nobody can be assigned in this team, so forward the task to another one.</value>
+  </data>
+  <data name="InDaysZero" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="PastDaysZero" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="InDaysOne" xml:space="preserve">
+    <value>in {0} day</value>
+  </data>
+  <data name="PastDaysOne" xml:space="preserve">
+    <value>{0} day ago</value>
+  </data>
+  <data name="InDaysTwo" xml:space="preserve">
+    <value>in {0} days</value>
+  </data>
+  <data name="PastDaysTwo" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="InDaysFew" xml:space="preserve">
+    <value>in {0} days</value>
+  </data>
+  <data name="PastDaysFew" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="InDaysMany" xml:space="preserve">
+    <value>in {0} days</value>
+  </data>
+  <data name="PastDaysMany" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="InDaysOther" xml:space="preserve">
+    <value>in {0} days</value>
+  </data>
+  <data name="PastDaysOther" xml:space="preserve">
+    <value>{0} days ago</value>
   </data>
 </root>

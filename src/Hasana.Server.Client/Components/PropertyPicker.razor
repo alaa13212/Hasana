@@ -1,44 +1,90 @@
 @typeparam TValue
 @inherits PickerBase<TValue>
+@implements IAsyncDisposable
+@using System.Globalization
+@using Hasana.Server.Client.Browser
+@inject IBrowserKeyboard Keyboard
+@inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="CloseOnEscape">
-    <button id="@Id" type="button" class="btn btn-ghost btn-sm property-button" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
-            aria-label="@Label" @onclick="() => _isOpen = !_isOpen">
+<div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation="_isOpen || _didCloseOnKey">
+    <button @ref="_trigger" id="@Id" type="button" class="btn btn-ghost btn-sm property-button" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
+            aria-label="@Label" @onclick="ToggleAsync">
         @if (Leading is not null && Value is { } shown)
         {
             @Leading(shown)
+        }
+        else if (EmptyIcon is { } icon)
+        {
+            <Icon Name="icon" Class="property-icon size-4"/>
         }
         <span class="@($"truncate {(IsEmpty(Value) ? "text-muted font-normal" : null)}")">@ItemText(Value!)</span>
         <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
     </button>
     @if (_isOpen)
     {
-        <MenuBackdrop OnClick="Close"/>
-        <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" class="dropdown-content picker-menu z-20">
-            @for (int index = 0; index < Items.Count; index++)
+        <MenuBackdrop OnClick="CloseAsync"/>
+        <div @ref="_menu" class="dropdown-content picker-menu z-20">
+            @if (SearchLabel is not null)
             {
-                TValue item = Items[index];
-                bool isCurrent = EqualityComparer<TValue>.Default.Equals(item, Value);
-                <li role="option" aria-selected="@(isCurrent ? "true" : "false")">
-                    <button id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" @onclick="() => PickAsync(item)">
-                        @if (Leading is not null && !IsEmpty(item))
-                        {
-                            @Leading(item)
-                        }
-                        <span class="truncate">@ItemText(item)</span>
-                        @if (isCurrent)
-                        {
-                            <Icon Name="IconName.Check" Class="size-4 ms-auto shrink-0 text-primary"/>
-                        }
-                    </button>
-                </li>
+                <label class="picker-search">
+                    <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
+                    <input @ref="_searchBox" id="@($"{Id}-search")" type="search" autocomplete="off" aria-label="@SearchLabel" placeholder="@SearchLabel" aria-controls="@($"{Id}-options")"
+                           value="@_search" @oninput="Search"/>
+                </label>
             }
-        </ul>
+            <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" class="picker-list">
+                @{ string? group = null; }
+                @foreach (int index in Matches)
+                {
+                    TValue item = Items[index];
+                    bool isCurrent = EqualityComparer<TValue>.Default.Equals(item, Value);
+                    @if (GroupText?.Invoke(item) is { } named && named != group)
+                    {
+                        group = named;
+                        <li role="presentation" class="picker-group" dir="auto">@named</li>
+                    }
+                    <li role="option" aria-selected="@(isCurrent ? "true" : "false")">
+                        <button @ref="_options[index]" id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" @onclick="() => PickAsync(item)">
+                            @if (Leading is not null && !IsEmpty(item))
+                            {
+                                @Leading(item)
+                            }
+                            <span class="truncate">@ItemText(item)</span>
+                            @if (isCurrent)
+                            {
+                                <Icon Name="IconName.Check" Class="size-4 ms-auto shrink-0 text-primary"/>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+            @if (Matches.Count == 0)
+            {
+                <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@Localizer["NoSearchResults", _search]</p>
+            }
+        </div>
     }
 </div>
 
 @code {
+    private const string ESCAPE_KEY = "Escape";
+    private const string ENTER_KEY = "Enter";
+    private const string ARROW_DOWN_KEY = "ArrowDown";
+    private const string ARROW_UP_KEY = "ArrowUp";
+    private const int NO_OPTION = -1;
+
+    private static readonly string[] NAVIGATION_KEYS = [ARROW_DOWN_KEY, ARROW_UP_KEY];
+
+    private readonly Dictionary<int, ElementReference> _options = new();
+    private ElementReference _trigger;
+    private ElementReference _menu;
+    private ElementReference _searchBox;
+    private IAsyncDisposable? _keyDefaults;
+    private string _search = string.Empty;
+    private int _reached = NO_OPTION;
     private bool _isOpen;
+    private bool _isOpening;
+    private bool _didCloseOnKey;
 
     /// <summary>The button's element id; each option's id starts with it.</summary>
     [Parameter, EditorRequired]
@@ -52,15 +98,83 @@
     [Parameter]
     public RenderFragment<TValue>? Leading { get; set; }
 
+    /// <summary>The icon that leads the button's words where <see cref="Leading" /> has nothing to show; null for none.</summary>
+    [Parameter]
+    public IconName? EmptyIcon { get; set; }
+
+    /// <summary>What the box that narrows the options asks for; null for no box.</summary>
+    [Parameter]
+    public string? SearchLabel { get; set; }
+
+    /// <summary>The words above the options an option stands with, which a search finds it by too; null for options in one group.</summary>
+    [Parameter]
+    public Func<TValue, string?>? GroupText { get; set; }
+
     /// <summary>Classes added to the picker.</summary>
     [Parameter]
     public string? Class { get; set; }
 
+    /// <summary>The places in <see cref="PickerBase{TValue}.Items" /> of the options the search leaves.</summary>
+    private IReadOnlyList<int> Matches => Enumerable.Range(0, Items.Count).Where(index => IsMatch(Items[index])).ToList();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_keyDefaults is not null)
+            await _keyDefaults.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isOpening)
+            return;
+
+        _isOpening = false;
+        _keyDefaults = await Keyboard.PreventDefaultsAsync(_menu, NAVIGATION_KEYS);
+        if (SearchLabel is not null)
+            await _searchBox.FocusAsync();
+        else
+            await ReachAsync(Math.Max(0, Items.ToList().IndexOf(Value!)));
+    }
+
     private static bool IsEmpty(TValue? item) => item is null;
+
+    private static bool Contains(string? text, string words) =>
+        text is not null && CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, words, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+    private bool IsMatch(TValue item) => _search.Trim() is not { Length: > 0 } words || Contains(ItemText(item), words) || Contains(GroupText?.Invoke(item), words);
+
+    private void Search(ChangeEventArgs change)
+    {
+        _search = (string?)change.Value ?? string.Empty;
+        _reached = NO_OPTION;
+    }
+
+    private Task ToggleAsync()
+    {
+        if (_isOpen)
+            return CloseAsync();
+
+        _search = string.Empty;
+        _reached = NO_OPTION;
+        _isOpen = true;
+        _isOpening = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task CloseAsync()
+    {
+        _isOpen = false;
+        _options.Clear();
+        IAsyncDisposable? keyDefaults = _keyDefaults;
+        _keyDefaults = null;
+        if (keyDefaults is not null)
+            await keyDefaults.DisposeAsync();
+    }
 
     private async Task PickAsync(TValue item)
     {
-        _isOpen = false;
+        await CloseAsync();
+        await _trigger.FocusAsync();
         if (EqualityComparer<TValue>.Default.Equals(item, Value))
             return;
 
@@ -68,11 +182,43 @@
         await ValueChanged.InvokeAsync(item);
     }
 
-    private void Close() => _isOpen = false;
-
-    private void CloseOnEscape(KeyboardEventArgs args)
+    /// <summary>Moves focus to the option at <paramref name="place" /> of those the search leaves, or to the nearest end.</summary>
+    private async Task ReachAsync(int place)
     {
-        if (args.Key == "Escape")
-            Close();
+        IReadOnlyList<int> matches = Matches;
+        if (matches.Count == 0)
+            return;
+
+        _reached = Math.Clamp(place, 0, matches.Count - 1);
+        if (_options.TryGetValue(matches[_reached], out ElementReference option))
+            await option.FocusAsync();
+    }
+
+    private async Task HandleKeyAsync(KeyboardEventArgs args)
+    {
+        _didCloseOnKey = _isOpen && args.Key == ESCAPE_KEY;
+        if (!_isOpen)
+            return;
+
+        switch (args.Key)
+        {
+            case ESCAPE_KEY:
+                await CloseAsync();
+                await _trigger.FocusAsync();
+                break;
+            case ARROW_DOWN_KEY:
+                await ReachAsync(_reached + 1);
+                break;
+            case ARROW_UP_KEY when _reached > 0 || SearchLabel is null:
+                await ReachAsync(_reached - 1);
+                break;
+            case ARROW_UP_KEY:
+                _reached = NO_OPTION;
+                await _searchBox.FocusAsync();
+                break;
+            case ENTER_KEY when _reached == NO_OPTION && _search.Trim().Length > 0 && Matches is [int first, ..]:
+                await PickAsync(Items[first]);
+                break;
+        }
     }
 }

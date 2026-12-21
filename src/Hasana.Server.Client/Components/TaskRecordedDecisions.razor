@@ -5,34 +5,31 @@
 @inject IRecordedDecisionService RecordedDecisions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (RecordIn.Count > 0 || _linked.Count > 0)
+@if (IsAdding)
 {
-    <PageSection Id="task-recorded-decisions" Heading="@Localizer["RecordedDecisions"]" HeadingLevel="3">
-        <Actions>
-            @if (RecordIn.Count > 0)
-            {
-                <RecordDecisionDialog Id="task-record-decision" Projects="RecordIn" TaskId="Detail.Id" TaskNames="@(new Dictionary<long, string> { [Detail.Id] = Detail.Name })" OnRecorded="LoadAsync"/>
-            }
-        </Actions>
-        <ChildContent>
-            <RefusalAlert Refusal="Refusal"/>
-            @if (_linked.Count > 0)
-            {
-                <ItemList TItem="RecordedDecisionSummary" Id="task-recorded-decision-list" Items="_linked" Label="@Localizer["RecordedDecisions"]" IsPlain="true" EmptyText="@string.Empty"
-                          ItemKey="@(decision => decision.Id)">
-                    <ItemTemplate Context="decision">
-                        <RecordedDecisionRow Id="@($"task-recorded-decision-{decision.Id}")" Decision="decision" DetailsId="@DETAILS_ID" OnOpen="decisionId => _openDecisionId = decisionId"/>
-                    </ItemTemplate>
-                </ItemList>
-            }
-            else
-            {
-                <p id="task-recorded-decisions-none" class="text-muted text-sm">@Localizer["NoRecordedDecisions"]</p>
-            }
-        </ChildContent>
-    </PageSection>
+    @if (RecordIn.Count > 0)
+    {
+        <RecordDecisionDialog Id="task-record-decision" Projects="RecordIn" TaskId="Detail.Id" TaskNames="@(new Dictionary<long, string> { [Detail.Id] = Detail.Name })" OnRecorded="OnChanged">
+            <ButtonContent>@Localizer["RecordedDecision"]</ButtonContent>
+        </RecordDecisionDialog>
+    }
 }
-<RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnOpenDecision="decisionId => _openDecisionId = decisionId" OnChanged="LoadAsync"/>
+else
+{
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_linked.Count > 0)
+    {
+        <PageSection Id="task-recorded-decisions" Heading="@Localizer["RecordedDecisions"]" HeadingLevel="3">
+            <ItemList TItem="RecordedDecisionSummary" Id="task-recorded-decision-list" Items="_linked" Label="@Localizer["RecordedDecisions"]" IsPlain="true" EmptyText="@string.Empty"
+                      ItemKey="@(decision => decision.Id)">
+                <ItemTemplate Context="decision">
+                    <RecordedDecisionRow Id="@($"task-recorded-decision-{decision.Id}")" Decision="decision" DetailsId="@DETAILS_ID" OnOpen="decisionId => _openDecisionId = decisionId"/>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
+    }
+    <RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnOpenDecision="decisionId => _openDecisionId = decisionId" OnChanged="LoadAsync"/>
+}
 
 @code {
     private const string DETAILS_ID = "task-recorded-decision-details";
@@ -53,13 +50,17 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
+    /// <summary>Whether only the button that records a decision shows, in place of the list.</summary>
+    [Parameter]
+    public bool IsAdding { get; set; }
+
     /// <summary>The task's projects the person may change, the one viewed first.</summary>
     private IReadOnlyList<ProjectChoice> RecordIn => Detail.Homes.Where(home => home.CanEdit).OrderBy(home => home.ProjectId != ViewedProjectId).Select(ProjectChoice.From).ToList();
 
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (ReferenceEquals(_readFor, Detail))
+        if (IsAdding || ReferenceEquals(_readFor, Detail))
             return;
 
         _readFor = Detail;

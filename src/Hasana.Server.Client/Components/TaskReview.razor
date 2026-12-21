@@ -15,7 +15,7 @@
 
 @if (Detail.Review is { } review)
 {
-    <PageSection Id="task-review" Heading="@Localizer["Review"]" HeadingLevel="3">
+    <PageSection Id="task-review" Heading="@Localizer["Review"]" HeadingLevel="3" Class="@Class">
         @foreach (DeliverableView deliverable in review.Deliverables)
         {
             <div @key="deliverable.Id" id="deliverable-@deliverable.Id" class="@(review.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
@@ -213,6 +213,10 @@
     /// <summary>The task whose review is shown.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Classes added to the section; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     /// <summary>Whether rejected work waits for the caller to close it or rework it.</summary>
     private bool IsChoosingAfterRejection => Detail is { Status: WorkStatus.ReviewRejected, CanEdit: true };

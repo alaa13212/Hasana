@@ -279,8 +279,8 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Recorded decisions", "Record a decision", "Project")]
-    [InlineData("ar", "القرارات المسجَّلة", "تسجيل قرار", "المشروع")]
+    [InlineData("en", "Recorded decisions", "Recorded decision", "Project")]
+    [InlineData("ar", "القرارات المسجَّلة", "قرار مسجَّل", "المشروع")]
     public void The_Task_pane_lists_its_Recorded_decisions_and_records_one_linking_it_on_the_viewed_project_first(string code, string heading, string record, string project)
     {
         UseLanguage(code);
@@ -333,7 +333,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = ShowPane(DefaultServerAnswers.LAUNCH);
 
-        Assert.Single(pane.FindAll("#task-recorded-decisions"));
+        Assert.Empty(pane.FindAll("#task-recorded-decisions"));
         Assert.Empty(Server.CallsTo<ITeamService>(service => service.GetPeopleAsync(default)));
         pane.Find("#task-record-decision-open").Click();
         pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#task-record-decision [role=alert]")));

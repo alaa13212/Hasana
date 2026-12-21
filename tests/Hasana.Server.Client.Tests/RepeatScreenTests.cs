@@ -39,14 +39,14 @@ public sealed class RepeatScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Does not repeat")]
-    [InlineData("ar", "لا تتكرر")]
-    public void An_editor_of_a_task_that_does_not_repeat_is_offered_the_Repeat_and_a_reader_sees_nothing(string code, string none)
+    [InlineData("en", "Repeat")]
+    [InlineData("ar", "التكرار")]
+    public void An_editor_of_a_task_that_does_not_repeat_is_offered_the_Repeat_and_a_reader_sees_nothing(string code, string offer)
     {
         UseLanguage(code);
         Answer(Detail(canEdit: true, null));
         IRenderedComponent<TaskPane> editor = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
-        Assert.Equal(none, editor.Find("#task-repeat").TextContent);
+        Assert.Equal(offer, editor.Find("#task-addable #task-repeat").TextContent.Trim());
 
         Answer(Detail(canEdit: false, null));
         Assert.Empty(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)).FindAll("#task-repeat"));

@@ -263,7 +263,8 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Contains(earlier, sara);
         Assert.Contains(required, sara);
         Assert.Contains("video", pane.Find("#review-pinned").TextContent);
-        Assert.Contains("Omar Salem", pane.Find($"#review-pinned-{DELIVERABLE}").TextContent);
+        Assert.Contains("Omar Salem", pane.Find("#task-status-line").TextContent);
+        Assert.DoesNotContain("Omar Salem", pane.Find("#review-pinned").TextContent);
         Assert.Equal(filter, pane.Find("#feed-mode-Reviews").GetAttribute("aria-label"));
         pane.Find("#feed-mode-Reviews").Change(true);
 

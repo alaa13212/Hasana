@@ -27,7 +27,7 @@
     {
         <span> · <bdi>@string.Join(Localizer["ListSeparator"], objectors)</bdi></span>
     }
-    @if (Outcome != ReviewOutcome.Approved && Waiting.Any())
+    @if (IsWaitingShown && Outcome != ReviewOutcome.Approved && Waiting.Any())
     {
         <span> · @Localizer["ReviewWaitingOn"] @Names(Waiting)</span>
     }
@@ -45,6 +45,10 @@
     /// <summary>The one deliverable the line speaks of; null for the review as a whole.</summary>
     [Parameter]
     public DeliverableView? Only { get; set; }
+
+    /// <summary>Whether the line names who is waited on; false where another line does.</summary>
+    [Parameter]
+    public bool IsWaitingShown { get; set; } = true;
 
     private ReviewOutcome Outcome => Only?.Outcome ?? Review.Outcome;
 

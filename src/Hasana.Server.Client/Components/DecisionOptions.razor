@@ -1,0 +1,23 @@
+@using Hasana.Application.Decisions
+
+@if (Options.Count > 0)
+{
+    <ul class="flex flex-col gap-1">
+        @foreach (DecisionOptionView option in Options)
+        {
+            <li @key="option.Id" class="flex flex-col">
+                <span class="font-medium"><UserText Text="@option.Name"/></span>
+                @if (option.TradeOff.Length > 0)
+                {
+                    <span class="text-muted text-sm"><UserText Text="@option.TradeOff"/></span>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>The options asked about, each with its trade-off.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DecisionOptionView> Options { get; set; } = [];
+}

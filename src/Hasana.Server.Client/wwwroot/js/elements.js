@@ -1,3 +1,6 @@
+/** What a click acts on itself. */
+const INTERACTIVE = "a, button, input, summary, audio, video";
+
 /** Moves focus to the text input with this id and selects all its text. */
 export function selectText(elementId) {
     const element = document.getElementById(elementId);
@@ -18,7 +21,10 @@ export function submitOnEnter(elementId) {
     });
 }
 
-/** Sends a form marked autosave inside the element with this id once focus leaves the form with a changed answer, so text saves when editing ends. */
+/**
+ * Sends a form marked autosave inside the element with this id once focus leaves the form with a changed answer, or with any answer
+ * when marked data-send-on-leave, so text saves when editing ends. A click on a text marked data-edit-by presses the button it names.
+ */
 export function autoSave(elementId) {
     const root = document.getElementById(elementId);
     if (!root || root.dataset.autoSave)
@@ -37,12 +43,23 @@ export function autoSave(elementId) {
 
         const changed = started.has(event.target) && started.get(event.target) !== event.target.value;
         started.delete(event.target);
-        if (!changed)
+        if (!changed && !("sendOnLeave" in form.dataset && document.hasFocus()))
             return;
 
         event.target.dispatchEvent(new Event("change", { bubbles: true }));
         form.requestSubmit();
     });
+    root.addEventListener("click", event => {
+        const text = event.target.closest("[data-edit-by]");
+        if (text && !event.target.closest(INTERACTIVE) && getSelection().isCollapsed)
+            document.getElementById(text.dataset.editBy)?.click();
+    });
+}
+
+/** Moves focus to the element with this id unless another element has it. */
+export function focusIfLost(elementId) {
+    if (!document.activeElement || document.activeElement === document.body)
+        focus(elementId);
 }
 
 /** Moves focus to the element with this id. */

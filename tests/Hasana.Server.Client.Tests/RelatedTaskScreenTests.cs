@@ -89,13 +89,15 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_task_without_related_tasks_shows_the_section_only_to_someone_who_may_add_one()
+    public void A_task_without_related_tasks_shows_the_section_only_once_someone_who_may_adds_one()
     {
         Answer(RelatedTasksView.None, canEdit: false);
-        Assert.Empty(OpenPane().FindAll("#related-tasks-section"));
+        Assert.Empty(OpenPane().FindAll("#related-tasks-section, #add-related"));
 
         Answer(RelatedTasksView.None, canEdit: true);
         IRenderedComponent<TaskPane> editor = OpenPane();
+        Assert.Empty(editor.FindAll("#related-tasks-section"));
+        editor.Find("#add-related").Click();
         Assert.Equal("No related tasks yet.", editor.Find("#related-tasks-none").TextContent);
         Assert.Empty(editor.FindAll("#related-progress"));
         Assert.Single(editor.FindAll("#related-picker"));

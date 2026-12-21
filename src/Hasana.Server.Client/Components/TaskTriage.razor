@@ -6,6 +6,7 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject IIntakeService Intake
 @inject ITaskService TaskService
 @inject IWorkingCalendarService CalendarService
@@ -13,42 +14,49 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
-@if (Detail.Triage.CanTriage || Detail.Triage.CanClaim)
+@if (Detail.IsTriageAwaited())
 {
-    <PageSection Heading="@Localizer["Triage"]" HeadingLevel="3" Id="task-triage">
-        <div class="flex flex-wrap gap-2">
+    <PageSection Heading="@Localizer["Triage"]" HeadingLevel="3" Id="task-triage" Class="pane-attention">
+        @if (IsWithoutPeople)
+        {
+            <p id="triage-no-people" class="text-muted text-sm">@Localizer["TriageNoPeople"]</p>
+        }
+        <div class="triage-actions">
+            @if (Detail.Triage.CanTriage && _calendar is { } calendar && _assignable.Count > 0)
+            {
+                <FormDialog Id="accept-task" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
+                            Send="form => TaskService.AssignTaskAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                    <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
+                                 @bind-Value="_accept.PersonId"/>
+                    <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" HasShortcuts="true" @bind-Value="_accept.DueDate"/>
+                </FormDialog>
+            }
             @if (Detail.Triage.CanClaim)
             {
-                <ActionButton Id="claim-task" Class="btn-primary" Text="@Localizer["Claim"]" OnClick="ClaimAsync"/>
+                <ActionButton Id="claim-task" Class="@($"btn-sm {(Detail.Triage.CanTriage && !IsWithoutPeople ? "btn-soft" : "btn-primary")}")" Text="@Localizer["Claim"]" OnClick="ClaimAsync"/>
             }
             @if (Detail.Triage.CanTriage)
             {
-                @if (_calendar is { } calendar && _assignable.Count > 0)
-                {
-                    <FormDialog Id="accept-task" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary" Model="_accept"
-                                Send="form => TaskService.AssignTaskAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
-                        <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
-                                     @bind-Value="_accept.PersonId"/>
-                        <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" @bind-Value="_accept.DueDate"/>
-                    </FormDialog>
-                }
                 @if (Detail.Requester is not null)
                 {
-                    <FormDialog Id="ask-requester" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft" Model="_question"
+                    <FormDialog Id="ask-requester" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" Model="_question"
                                 Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
                         <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
                     </FormDialog>
                 }
-                <SendToTeamDialog Id="forward-task" TeamFieldId="forward-team" Title="@Localizer["Forward"]" TeamLabel="@Localizer["ForwardTo"]" ButtonClass="btn-soft"
+                <SendToTeamDialog Id="forward-task" TeamFieldId="forward-team" Title="@Localizer["Forward"]" TeamLabel="@Localizer["ForwardTo"]"
+                                  ButtonClass="@($"btn-sm {(IsWithoutPeople && !Detail.Triage.CanClaim ? "btn-primary" : "btn-soft")}")"
                                   Detail="Detail" Teams="Teams" Send="form => Intake.ForwardAsync(form, CancellationToken.None)" OnSent="OnChanged"/>
-                <FormDialog Id="merge-task" Title="@Localizer["MergeDuplicate"]" ButtonIcon="IconName.Checks" ButtonClass="btn-soft" Model="_merge"
-                            Send="form => Intake.MergeAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
-                    <OptionField TValue="long?" Id="merge-original" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
-                </FormDialog>
-                <FormDialog Id="decline-task" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-soft btn-error" Model="_decline"
-                            Send="form => Intake.DeclineAsync(form, CancellationToken.None)" OnAccepted="DeclinedAsync">
-                    <TextField Id="decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
-                </FormDialog>
+                <MoreActionsMenu Id="triage-more" @bind-IsOpen="_isMenuOpen">
+                    <FormDialog Id="merge-task" Title="@Localizer["MergeDuplicate"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm justify-start" Model="_merge"
+                                Send="form => Intake.MergeAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                        <OptionField TValue="long?" Id="merge-original" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
+                    </FormDialog>
+                    <FormDialog Id="decline-task" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start text-error" Model="_decline"
+                                Send="form => Intake.DeclineAsync(form, CancellationToken.None)" OnAccepted="DeclinedAsync">
+                        <TextField Id="decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
+                    </FormDialog>
+                </MoreActionsMenu>
             }
         </div>
     </PageSection>
@@ -63,6 +71,8 @@
     private IReadOnlyList<OriginalChoice> _originals = [];
     private WorkingCalendar? _calendar;
     private TaskDetail? _shown;
+    private bool _areAssignableRead;
+    private bool _isMenuOpen;
 
     /// <summary>The task as the pane shows it.</summary>
     [Parameter, EditorRequired]
@@ -75,6 +85,9 @@
     private IReadOnlyList<long?> OriginalIds => [null, .. _originals.Select(original => (long?)original.Id)];
 
     private IReadOnlyList<long?> AssignableIds => _assignable.Select(person => (long?)person.Id).ToList();
+
+    /// <summary>Whether the team has nobody the task could be accepted for.</summary>
+    private bool IsWithoutPeople => Detail.Triage.CanTriage && _areAssignableRead && _assignable.Count == 0;
 
     protected override async Task OnInitializedAsync() =>
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
@@ -89,6 +102,7 @@
         _accept.DueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopyInIntake).DueDateWhenNoneNamed;
         _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
         _assignable = Detail.Triage.CanTriage ? await TaskService.GetAssignableAsync(Detail.Id, CancellationToken.None) : [];
+        _areAssignableRead = true;
         _accept.PersonId = Detail.SuggestedAssignee is { } suggested && _assignable.Any(person => person.Id == suggested.Id)
             ? suggested.Id
             : _assignable.FirstOrDefault()?.Id;

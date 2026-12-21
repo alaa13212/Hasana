@@ -7,7 +7,7 @@
 
 @if (Open is [_, ..] open)
 {
-    <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3">
+    <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class">
         @foreach (DecisionRequestView decision in open)
         {
             <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Options="_options" OnChanged="OnChanged"/>
@@ -21,6 +21,10 @@
     /// <summary>The task whose open Decision requests show.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>Classes added to the section; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     /// <summary>Runs after a request was answered, changed or withdrawn.</summary>
     [Parameter]

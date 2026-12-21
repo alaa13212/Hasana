@@ -23,12 +23,21 @@
         <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="CloseAsync"></button>
         <div id="@MenuId" class="dropdown-content date-menu z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label"
              @ref="_dialog" @onkeydown="HandleKeyAsync">
+            @if (HasShortcuts)
+            {
+                <div class="date-shortcuts">
+                    @foreach ((string key, DateOnly day) in Shortcuts)
+                    {
+                        <button @key="key" type="button" class="btn btn-soft btn-sm" title="@day.ToShortDate()" @onclick="() => PickAsync(day)">@Localizer[key]</button>
+                    }
+                </div>
+            }
             <div class="flex items-center justify-between gap-2">
                 <ChevronButton AriaLabel="@Localizer["PreviousMonth"]" OnClick="ShowPreviousMonth"/>
                 <span class="font-semibold" aria-live="polite">@_focused.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</span>
                 <ChevronButton IsForward="true" AriaLabel="@Localizer["NextMonth"]" OnClick="ShowNextMonth"/>
             </div>
-            <table role="grid" class="text-center">
+            <table role="grid" class="w-full text-center">
                 <thead>
                 <tr>
                     @foreach (DayOfWeek day in FirstDay.WeekDays())
@@ -153,7 +162,19 @@
     [Parameter]
     public string? Placeholder { get; set; }
 
+    /// <summary>Whether buttons above the calendar pick today, tomorrow or the first working day of next week.</summary>
+    [Parameter]
+    public bool HasShortcuts { get; set; }
+
     private string MenuId => $"{Id}-menu";
+
+    /// <summary>The days the buttons above the calendar pick, each with the key of its words.</summary>
+    private IReadOnlyList<(string Key, DateOnly Day)> Shortcuts =>
+    [
+        ("Today", Calendar.Today),
+        ("RelativeDayTomorrow", Calendar.Today.AddDays(1)),
+        ("NextWeek", Calendar.AddWorkingDays(WorkingCalendar.EndOfWeek(Calendar.StartOfWeek(Calendar.Today)), 1)),
+    ];
 
     /// <summary>The organisation's first day of the week, which the calendar's columns start from.</summary>
     private DayOfWeek FirstDay => Calendar.StartOfWeek(Calendar.Today).DayOfWeek;

@@ -177,8 +177,8 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Huda Karim", "Omar Salem · Design", "Design", "Requested by Mona Al-Saud", "Suggested assignee: Omar Salem")]
-    [InlineData("ar", "Huda Karim", "Omar Salem · Design", "Design", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Omar Salem")]
+    [InlineData("en", "Huda Karim", "Omar Salem", "Design", "Requested by Mona Al-Saud", "Suggested assignee: Omar Salem")]
+    [InlineData("ar", "Huda Karim", "Omar Salem", "Design", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Omar Salem")]
     public void The_pane_offers_other_teams_and_their_people_and_names_who_asked(string code, string own, string elsewhere, string team, string requester, string suggested)
     {
         UseLanguage(code);
@@ -191,6 +191,8 @@ public sealed class IntakePageTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
         Assert.Equal([own, "Mona Al-Saud", elsewhere], pane.OptionsOf("task-assignee").Skip(1));
+        pane.Find("#task-assignee").Click();
+        Assert.Equal(["Engineering", team], pane.FindAll("#task-assignee-options .picker-group").Select(group => group.TextContent.Trim()));
         Assert.Equal(["Engineering", team], pane.OptionsOf("task-team"));
         Assert.Equal(requester, pane.Find("#task-requester").TextContent.Trim());
         Assert.Equal(suggested, pane.Find("#task-suggested").TextContent.Trim());
@@ -223,6 +225,7 @@ public sealed class IntakePageTests : LocalisedContextBase
             DefaultServerAnswers.SETUP_TASK_DETAIL with { CanReturn = true });
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
+        pane.Find("#task-actions-button").Click();
         Assert.Equal(title, pane.Find("#return-task-open").TextContent.Trim());
         Assert.Equal(question, pane.Find("label[for=return-note]").TextContent);
         pane.Find("#return-note").Change("Away next week");
@@ -244,6 +247,7 @@ public sealed class IntakePageTests : LocalisedContextBase
             DefaultServerAnswers.SETUP_TASK_DETAIL with { CanReturn = true });
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
+        pane.Find("#task-actions-button").Click();
         Assert.Equal(title, pane.Find("#hand-off-task-open").TextContent.Trim());
         Assert.Equal(question, pane.Find("#hand-off-team").ParentElement!.FirstElementChild!.TextContent);
         pane.Find("#hand-off-team").Change("1");
@@ -266,6 +270,7 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(open => open.TaskId, 21));
 
+        pane.Find("#task-actions-button").Click();
         Assert.Equal(canReturn, pane.FindAll("#hand-off-task-open").Count == 1);
     }
 
@@ -296,6 +301,7 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
+        pane.Find("#task-actions-button").Click();
         Assert.Empty(pane.FindAll("#return-task-open"));
     }
 
@@ -340,7 +346,8 @@ public sealed class IntakePageTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: true));
 
         Assert.Equal(title, pane.Find("#task-triage h3").TextContent.Trim());
-        Assert.Equal([claim, accept, ask, forward, merge, decline], pane.FindAll("#task-triage button[id$=-open], #claim-task").Select(button => button.TextContent.Trim()));
+        pane.Find("#triage-more-button").Click();
+        Assert.Equal([accept, claim, ask, forward, merge, decline], pane.FindAll("#task-triage button[id$=-open], #claim-task").Select(button => button.TextContent.Trim()));
         AssertFitsAPhone(pane);
     }
 
@@ -376,6 +383,7 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Find("#ask-requester-form").Submit();
         pane.Find("#forward-team").Change("1");
         pane.Find("#forward-task-form").Submit();
+        pane.Find("#triage-more-button").Click();
         pane.Find("#merge-original").Change("1");
         pane.Find("#merge-task-form").Submit();
         pane.Find("#decline-reason").Change("Out of scope");

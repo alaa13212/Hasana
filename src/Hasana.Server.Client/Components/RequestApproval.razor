@@ -11,7 +11,7 @@
 
 @if (IsOffered)
 {
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="request-approval">
         <FormDialog TModel="object" Id="request-approval" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm"
                     Model="Model" Send="SendAsync" OnAccepted="AcceptedAsync" OnClosed="Forget">
             <Header>

@@ -28,7 +28,7 @@
                        ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
     </FormSection>
 </RefusalForm>
-<div class="composer-files">
+<div class="composer-files" @onmousedown:preventDefault>
     @if (_form.HasAttachments)
     {
         <ul id="comment-files" class="flex flex-wrap gap-2">
@@ -54,7 +54,7 @@
             }
         </ul>
     }
-    <AttachmentAdder Id="comment-attach" Place="Place" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="ReadScansAsync"/>
+    <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="ReadScansAsync"/>
     @if (_keeper.Version > 0 || _keeper.NotKept is not null)
     {
         <DraftBar Id="comment-draft" Kind="DraftKind.Comment" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>

@@ -497,8 +497,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Task", "Task name", "Description", "Assignee", "Subtasks", "Save task")]
-    [InlineData("ar", "المهمة", "اسم المهمة", "الوصف", "المُسنَد إليه", "المهام الفرعية", "حفظ المهمة")]
+    [InlineData("en", "Task", "Task name", "Description", "Assignee", "Subtasks", "Save")]
+    [InlineData("ar", "المهمة", "اسم المهمة", "الوصف", "المُسنَد إليه", "المهام الفرعية", "حفظ")]
     public void The_pane_speaks_its_language(string code, string heading, string name, string description, string assignee, string subtasks, string save)
     {
         UseLanguage(code);
@@ -508,9 +508,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.Equal(heading, page.Find("#task-pane-heading").TextContent.Trim());
         Assert.Equal(name, page.Find("label[for=task-name]").TextContent);
-        Assert.Equal(description, page.Find("#task-description-label").TextContent);
+        Assert.Equal(description, page.Find("#task-description-heading").TextContent);
         Assert.Equal(assignee, page.FindAll("#task-pane h3")[0].TextContent.Trim());
         Assert.Equal(subtasks, page.Find("#subtasks-section h3").TextContent.Trim());
+        page.EditDescription();
+        Assert.Equal(description, page.Find("#task-description-label").TextContent);
         Assert.Equal(save, page.Find("#task-form button[type=submit]").TextContent);
     }
 
@@ -535,6 +537,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Open(page, 21);
+        page.EditDescription();
 
         Assert.Equal("Rig the **hero**", page.Find("#task-description").GetAttribute("value"));
         Assert.Equal("TEXTAREA", page.Find("#task-description").TagName);
@@ -554,6 +557,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
+        page.EditDescription();
         _textArea.Answer = "Rig the *hero*";
 
         page.FindAll("#task-description-toolbar button")[1].Click();
@@ -570,11 +574,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
+        page.EditDescription();
 
         page.FindAll("#task-description-toolbar button")[0].Click();
-        page.Find("#task-form").Submit();
 
-        Assert.Equal("Rig the **hero**", Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default))).Description);
+        Assert.Equal("Rig the **hero**", page.Find("#task-description").GetAttribute("value"));
     }
 
     [Fact]
@@ -583,6 +587,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
+        page.EditDescription();
 
         page.Find("#task-name").Change("Rig the hero");
         page.Find("#task-description").Input("New _words_ and <script>x</script>");
@@ -601,6 +606,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
+        page.EditDescription();
         page.Find("#task-description").Input("Typed **now**");
 
         page.Find("#task-description-preview").Click();
@@ -622,6 +628,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
+        page.EditDescription();
         Server.Refuse<ITaskService>(service => service.PreviewDescriptionAsync(default!, default), Refusal.DescriptionTooLong);
 
         page.Find("#task-description-preview").Click();
@@ -639,6 +646,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Open(page, 21);
+        page.EditDescription();
 
         Assert.Equal(write, page.Find("#task-description-write").TextContent);
         Assert.Equal(preview, page.Find("#task-description-preview").TextContent);
@@ -1033,6 +1041,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
+        page.EditDescription();
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Set up the new rig", Description = "Rig it", StoredDescription = "Rig it" });
 

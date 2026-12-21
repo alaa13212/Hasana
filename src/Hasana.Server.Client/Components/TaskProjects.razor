@@ -7,10 +7,9 @@
 @inject ITaskHomeService HomeService
 @inject IStringLocalizer<Strings> Localizer
 
-<section id="task-projects-section" class="task-projects" aria-labelledby="task-projects-heading">
+<section id="task-projects-section" class="task-property task-projects" aria-labelledby="task-projects-heading">
     <div class="task-projects-head">
         <h3 id="task-projects-heading">@Localizer["TaskProjects"]</h3>
-        <span class="text-muted text-sm">@Detail.Homes.Count</span>
         @if (Detail.CanAddToProject && _candidates.Count > 0)
         {
             <FormDialog Id="add-home" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true"
@@ -39,14 +38,6 @@
                 bool isOpen = hasFields && !_folded.Contains(home.ProjectId);
                 <li @key="home.ProjectId" id="@($"task-home-{home.ProjectId}")" class="task-home">
                     <div class="task-home-head">
-                        @if (hasFields)
-                        {
-                            <ExpandButton Id="@($"task-home-fold-{home.ProjectId}")" IsExpanded="isOpen" AriaLabel="@Localizer["ShowProjectFields", home.ProjectName]" OnClick="() => Fold(home.ProjectId)"/>
-                        }
-                        else
-                        {
-                            <span class="expand-button" aria-hidden="true"></span>
-                        }
                         <a class="task-home-name" href="@ProjectLink.TaskPathOf(home.ProjectId, Detail.Id)">
                             <NameTile ItemId="home.ProjectId" Name="@home.ProjectName" IsSmall="true"/>
                             <span class="task-home-label"><UserText Text="@home.ProjectName"/></span>
@@ -64,6 +55,10 @@
                         @if (home.IsInherited)
                         {
                             <span class="text-muted text-sm">@Localizer["FromParentTask"]</span>
+                        }
+                        @if (hasFields)
+                        {
+                            <ExpandButton Id="@($"task-home-fold-{home.ProjectId}")" IsExpanded="isOpen" AriaLabel="@Localizer["ShowProjectFields", home.ProjectName]" OnClick="() => Fold(home.ProjectId)"/>
                         }
                         @if (CanRemove(home))
                         {

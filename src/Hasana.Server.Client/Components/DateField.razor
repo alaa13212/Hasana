@@ -3,7 +3,7 @@
 
 @if (Calendar is { } calendar)
 {
-    <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="IsIconShown" Placeholder="@Placeholder"
+    <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="IsIconShown" HasShortcuts="HasShortcuts" Placeholder="@Placeholder"
                 TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged"/>
 }
 else
@@ -51,6 +51,10 @@ else
     /// <summary>Whether the picker's trigger shows a calendar icon.</summary>
     [Parameter]
     public bool IsIconShown { get; set; }
+
+    /// <summary>Whether the picker offers today, tomorrow and next week above its calendar.</summary>
+    [Parameter]
+    public bool HasShortcuts { get; set; }
 
     /// <summary>Red when late, muted while unset or muted.</summary>
     private string? Colour => IsLate ? "text-error font-medium" : Value is null || IsMuted ? "text-muted" : null;

@@ -4,24 +4,17 @@
 {
     <UserText Text="@Round.Context" IsBlock="true"/>
 }
-@if (Round.Options.Count > 0)
+@if (!AreOptionsHidden)
 {
-    <ul class="flex flex-col gap-1">
-        @foreach (DecisionOptionView option in Round.Options)
-        {
-            <li @key="option.Id" class="flex flex-col">
-                <span class="font-medium"><UserText Text="@option.Name"/></span>
-                @if (option.TradeOff.Length > 0)
-                {
-                    <span class="text-muted text-sm"><UserText Text="@option.TradeOff"/></span>
-                }
-            </li>
-        }
-    </ul>
+    <DecisionOptions Options="Round.Options"/>
 }
 
 @code {
     /// <summary>The round whose context and options show.</summary>
     [Parameter, EditorRequired]
     public DecisionRoundView Round { get; set; } = null!;
+
+    /// <summary>Whether the options are left out, because the form that answers the round lists them.</summary>
+    [Parameter]
+    public bool AreOptionsHidden { get; set; }
 }

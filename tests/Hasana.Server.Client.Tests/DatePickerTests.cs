@@ -54,6 +54,33 @@ public sealed class DatePickerTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", 0, "Today", 8)]
+    [InlineData("en", 1, "Tomorrow", 9)]
+    [InlineData("en", 2, "Next week", 13)]
+    [InlineData("ar", 0, "اليوم", 8)]
+    [InlineData("ar", 1, "غدًا", 9)]
+    [InlineData("ar", 2, "الأسبوع التالي", 13)]
+    public void A_shortcut_picks_a_near_day_in_one_press(string code, int place, string words, int day)
+    {
+        UseLanguage(code);
+        DateOnly? picked = null;
+        IRenderedComponent<DatePicker> picker = Render<DatePicker>(parameters => parameters
+            .Add(shown => shown.Id, "due-date")
+            .Add(shown => shown.Label, "Due")
+            .Add(shown => shown.Calendar, _calendar)
+            .Add(shown => shown.HasShortcuts, true)
+            .Add(shown => shown.ValueChanged, date => picked = date));
+        picker.Find("#due-date").Click();
+        IElement shortcut = picker.FindAll(".date-shortcuts button")[place];
+
+        Assert.Equal(words, shortcut.TextContent);
+        shortcut.Click();
+
+        Assert.Equal(new DateOnly(2026, 12, day), picked);
+        Assert.Empty(picker.FindAll(".date-shortcuts"));
+    }
+
+    [Theory]
     [InlineData("en", "ArrowRight")]
     [InlineData("ar", "ArrowLeft")]
     public void Arrow_keys_move_to_the_next_day_in_the_reading_direction(string code, string nextDayKey)

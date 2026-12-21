@@ -19,15 +19,18 @@
         {
             <span class="badge badge-outline badge-sm">@Localizer["DecisionRequired"]</span>
         }
-        <span>@Localizer.WithUserText("AskedBy", Round.Author.Name)</span>
-        <span>@Localizer.WithUserText("DeciderIs", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
+        <span>@Localizer.WithUserText("AskedBy", Round.Author.Name) <RelativeTime At="Round.AskedAt"/></span>
+        @if (!Decision.IsWaiting)
+        {
+            <span>@Localizer.WithUserText("DeciderIs", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
+        }
         <span>@Localizer["AnswerByDate", Round.AnswerDue.Date.ToShortDate()]</span>
         @if (Decision.IsLate)
         {
             <LateBadge Id="@($"decision-late-{Decision.Id}")"/>
         }
     </p>
-    <DecisionDetails Round="Round"/>
+    <DecisionDetails Round="Round" AreOptionsHidden="Decision is { IsWaiting: true, CanAnswer: true }"/>
     <AttachmentList Id="@($"decision-files-{Decision.Id}")" Items="Round.Attachments ?? []" OnChanged="OnChanged"/>
     @if (Decision.CanAttach)
     {
