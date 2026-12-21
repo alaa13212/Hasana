@@ -1,3 +1,4 @@
+using System.Net;
 using Hasana.Application.Agents;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.LiveUpdates;
@@ -14,6 +15,8 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using StackExchange.Redis;
+using StackExchange.Redis.Configuration;
 
 namespace Hasana.Server.Apis.DependencyInjection;
 
@@ -66,8 +69,24 @@ public static class ServiceCollectionExtensions
     {
         ISignalRServerBuilder signalR = services.AddSignalR();
         if (settings.RedisAddress is { } address)
-            signalR.AddStackExchangeRedis(address);
+            signalR.AddStackExchangeRedis(address, options => options.ConnectionFactory = log => ConnectWithSignalRDefaults(options.Configuration, log));
 
         services.Replace(ServiceDescriptor.Singleton<IChangePublisher, HubChangePublisher>());
+    }
+
+    /// <summary>
+    ///     Connects to Redis before returning, at the loopback address when <paramref name="configuration" /> names no endpoint, under
+    ///     the library name SignalR gives its own connections.
+    /// </summary>
+    private static Task<IConnectionMultiplexer> ConnectWithSignalRDefaults(ConfigurationOptions configuration, TextWriter log)
+    {
+        if (configuration.EndPoints.Count == 0)
+        {
+            configuration.EndPoints.Add(IPAddress.Loopback, 0);
+            configuration.SetDefaultPorts();
+        }
+
+        configuration.LibraryName = $"{DefaultOptionsProvider.GetProvider(configuration.EndPoints).LibraryName} SignalR";
+        return Task.FromResult<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(configuration, log));
     }
 }
