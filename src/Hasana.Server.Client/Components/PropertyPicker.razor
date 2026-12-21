@@ -50,9 +50,18 @@
                                 @Leading(item)
                             }
                             <span class="truncate">@ItemText(item)</span>
-                            @if (isCurrent)
+                            @if ((Trailing is not null && !IsEmpty(item)) || isCurrent)
                             {
-                                <Icon Name="IconName.Check" Class="size-4 ms-auto shrink-0 text-primary"/>
+                                <span class="picker-option-end">
+                                    @if (Trailing is not null && !IsEmpty(item))
+                                    {
+                                        @Trailing(item)
+                                    }
+                                    @if (isCurrent)
+                                    {
+                                        <Icon Name="IconName.Check" Class="size-4 shrink-0 text-primary"/>
+                                    }
+                                </span>
                             }
                         </button>
                     </li>
@@ -95,6 +104,14 @@
     /// <summary>What leads an option's words, such as a person's avatar; none when null.</summary>
     [Parameter]
     public RenderFragment<TValue>? Leading { get; set; }
+
+    /// <summary>What follows an option's words in the open list, such as a member's open task count; none when null.</summary>
+    [Parameter]
+    public RenderFragment<TValue>? Trailing { get; set; }
+
+    /// <summary>Runs when the picker opens.</summary>
+    [Parameter]
+    public EventCallback OnOpening { get; set; }
 
     /// <summary>The icon that leads the button's words where <see cref="Leading" /> has nothing to show; null for none.</summary>
     [Parameter]
@@ -156,7 +173,7 @@
         _reached = NO_OPTION;
         _isOpen = true;
         _isOpening = true;
-        return Task.CompletedTask;
+        return OnOpening.HasDelegate ? OnOpening.InvokeAsync() : Task.CompletedTask;
     }
 
     private async Task CloseAsync()

@@ -6291,4 +6291,13 @@
   <data name="NothingWaitingIn" xml:space="preserve">
     <value>لا شيء ينتظر في:</value>
   </data>
+  <data name="AssigneeLoadCount" xml:space="preserve">
+    <value>{0}/{1}</value>
+  </data>
+  <data name="AssigneeLoadScreenReader" xml:space="preserve">
+    <value>{0} من {1} مهام مفتوحة</value>
+  </data>
+  <data name="AssigneeLoadFullScreenReader" xml:space="preserve">
+    <value>{0} من {1} مهام مفتوحة، ممتلئ</value>
+  </data>
 </root>

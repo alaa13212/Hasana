@@ -464,6 +464,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default),
             [HUDA_KARIM, MONA_AL_SAUD]);
         server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), Array.Empty<TeamChoice>());
+        server.Answer<ITaskService, AssigneeLoads>(service => service.GetAssigneeLoadsAsync(0, default), AssigneeLoads.NONE);
         server.Answer<ITaskService, string, string>(service => service.PreviewDescriptionAsync(default!, default), markdown => $"<p>preview of {markdown}</p>");
         server.Answer<ITaskService, long>(service => service.AddSubtaskAsync(default!, default), 401L);
         server.Answer<ITaskService>(service => service.AssignTaskAsync(default!, default));

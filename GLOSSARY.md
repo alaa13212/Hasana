@@ -22,7 +22,7 @@ _Avoid_: Preference, config
 The record of every organisation setting change or team policy change: who changed which setting or policy, from what, to what and when; each entry keeps the values it recorded.
 
 **Member capacity**:
-The number of open tasks a member carries before triage shows them as full; an organisation setting, 6 by default. Unrelated to Weekly capacity.
+The number of open tasks a member carries before triage shows them as full; the assignee picker shows each member's open tasks against it too for readers who may open a team Workload of theirs. An organisation setting, 6 by default. Unrelated to Weekly capacity.
 
 **Weekly capacity**:
 The most a member should carry in one week on a Workload, in tasks or in the sum of one number field name; an organisation default per measure (6 tasks a week by default) that workspace admins, or a lead of any team the member is in, may set otherwise for that member.

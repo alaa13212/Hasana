@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@implements IDisposable
 @using Hasana.Application.Calendar
 @using Hasana.Application.Intake
 @using Hasana.Application.People
@@ -27,7 +28,23 @@
                 <FormDialog Id="accept-task" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
                             Send="form => TaskService.AssignTaskAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
                     <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
-                                 @bind-Value="_accept.PersonId"/>
+                                 @bind-Value="_accept.PersonId">
+                        <Control Context="choice">
+                            <div class="assignee-field">
+                                <span class="assignee-field-label">@choice.Label</span>
+                                <PropertyPicker TValue="long?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
+                                                SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Class="assignee-field-picker"
+                                                Value="choice.Value" ValueChanged="choice.ValueChanged" OnOpening="() => _assigneeLoads.BeginLoadAsync(Detail.Id)">
+                                    <Leading Context="personId">
+                                        <PersonAvatar PersonId="personId!.Value" Name="@AssignableText(personId)" IsSmall="true"/>
+                                    </Leading>
+                                    <Trailing Context="personId">
+                                        <AssigneeLoadBadge Loads="_assigneeLoads.Loads" PersonId="personId!.Value"/>
+                                    </Trailing>
+                                </PropertyPicker>
+                            </div>
+                        </Control>
+                    </OptionField>
                     <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" HasShortcuts="true" @bind-Value="_accept.DueDate"/>
                 </FormDialog>
             }
@@ -67,6 +84,7 @@
     private readonly AskRequesterForm _question = new();
     private readonly MergeDuplicateForm _merge = new();
     private readonly DeclineForm _decline = new();
+    private AssigneeLoadLoader _assigneeLoads = null!;
     private IReadOnlyList<PersonSummary> _assignable = [];
     private IReadOnlyList<OriginalChoice> _originals = [];
     private WorkingCalendar? _calendar;
@@ -89,8 +107,13 @@
     /// <summary>Whether the team has nobody the task could be accepted for.</summary>
     private bool IsWithoutPeople => Detail.Triage.CanTriage && _areAssignableRead && _assignable.Count == 0;
 
-    protected override async Task OnInitializedAsync() =>
+    public void Dispose() => _assigneeLoads.Dispose();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _assigneeLoads = new AssigneeLoadLoader(TaskService, () => InvokeAsync(StateHasChanged));
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -98,6 +121,7 @@
             return;
 
         _shown = Detail;
+        _assigneeLoads.Reset(Detail.Id);
         _accept.TaskId = _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
         _accept.DueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopyInIntake).DueDateWhenNoneNamed;
         _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
