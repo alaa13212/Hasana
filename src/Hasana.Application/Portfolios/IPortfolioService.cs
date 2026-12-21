@@ -40,7 +40,7 @@ public interface IPortfolioService
     Task RenameAsync(PortfolioNameForm form, CancellationToken cancellationToken);
 
     /// <summary>Shows a column in the portfolio's table for everyone, or hides it, under the same rule as <see cref="ChangeItemsAsync" />.</summary>
-    Task ShowColumnAsync(PortfolioColumnForm form, CancellationToken cancellationToken);
+    Task SetColumnShownAsync(PortfolioColumnForm form, CancellationToken cancellationToken);
 
     /// <summary>Makes a portfolio Public or Private, under the same rule as <see cref="ChangeItemsAsync" />.</summary>
     Task SetVisibilityAsync(PortfolioVisibilityForm form, CancellationToken cancellationToken);

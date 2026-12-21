@@ -1244,6 +1244,11 @@
         inline-size: 9rem;
     }
 
+    .portfolio-value-refusal {
+        inline-size: 14rem;
+        white-space: normal;
+    }
+
     /* A value lines up with its column whichever way its own words run. */
     [dir=rtl] .portfolio-value:dir(ltr),
     [dir=ltr] .portfolio-value:dir(rtl) {
@@ -1259,6 +1264,10 @@
     @media (width < 48rem) {
         .portfolio-scroll {
             --portfolio-name: 11rem;
+        }
+
+        .portfolio-value-refusal {
+            inline-size: 9rem;
         }
 
         .portfolio-table .is-nested,

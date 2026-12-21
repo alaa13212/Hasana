@@ -1,6 +1,7 @@
 using System.Globalization;
 using Bunit;
 using Hasana.Application.Filtering;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -11,6 +12,7 @@ using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,12 +35,13 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     ];
 
     private readonly StubBrowserDragging _dragging = new();
+    private readonly StubChangeFeed _feed = new();
 
     public PortfolioColumnScreenTests()
     {
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IBrowserDragging>(_dragging);
-        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Services.AddSingleton<IChangeFeed>(_feed);
     }
 
     [Theory]
@@ -100,7 +103,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         page.Find("#portfolio-column-LateTasks").Change(false);
 
         Assert.Equal([(DefaultServerAnswers.ROADMAP, PortfolioColumn.StartDate, true), (DefaultServerAnswers.ROADMAP, PortfolioColumn.LateTasks, false)],
-            Server.Sent<IPortfolioService, PortfolioColumnForm>(service => service.ShowColumnAsync(default!, default)).Select(form => (form.PortfolioId, form.Column, form.IsShown)));
+            Server.Sent<IPortfolioService, PortfolioColumnForm>(service => service.SetColumnShownAsync(default!, default)).Select(form => (form.PortfolioId, form.Column, form.IsShown)));
         AssertFitsAPhone(page);
     }
 
@@ -115,6 +118,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
 
         Assert.Equal(["ملاحظة", "Budget", "Risk"], page.FindAll("#portfolio-table thead th[data-field] bdi").Select(head => head.TextContent));
         Assert.Equal(("12.5", label), (page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).GetAttribute("value"), page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).GetAttribute("aria-label")));
+        Assert.Equal(("ltr", "auto"), (page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).GetAttribute("dir"), page.Find(ValueOf(LAUNCH_ITEM, NOTE)).GetAttribute("dir")));
         Assert.Equal([none, "Low", "High"], page.FindAll($"{ValueOf(LAUNCH_ITEM, RISK)} option").Select(option => option.TextContent));
         page.Find(ValueOf(LAUNCH_ITEM, NOTE)).Change("Board asked");
         page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).Change("7.25");
@@ -129,6 +133,102 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
             ],
             Server.Sent<IPortfolioFieldService, PortfolioFieldValueForm>(service => service.SetValueAsync(default!, default))
                 .Select(form => (form.ItemId, form.FieldId, form.Text, form.Number, form.OptionId)));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "1e30", "This number can't be saved, so the saved value is unchanged. Use a number such as 1250.5.")]
+    [InlineData("ar", "12-", "لا يمكن حفظ هذا الرقم، فبقيت القيمة المحفوظة كما هي. استخدم رقمًا مثل 1250.5.")]
+    public void A_number_that_cannot_be_read_is_refused_and_leaves_the_saved_one(string code, string typed, string why)
+    {
+        UseLanguage(code);
+        AnswerFields(canEdit: true);
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).Change(typed);
+
+        Assert.Equal(why, page.Find($"#portfolio-project-{DefaultServerAnswers.LAUNCH} td[data-field='{BUDGET}'] [role=alert]").TextContent);
+        Assert.Equal(typed, page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).GetAttribute("value"));
+        Assert.Empty(SentValues());
+
+        page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).Change(" ");
+
+        Assert.Empty(page.FindAll("[role=alert]"));
+        Assert.Null(Assert.Single(SentValues()).Number);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData(NOTE, "Board asked", "Mine")]
+    [InlineData(BUDGET, "99", "7.")]
+    public async Task A_change_by_someone_else_reaches_an_untouched_value_and_not_one_being_typed(long fieldId, string theirs, string mine)
+    {
+        UseLanguage("en");
+        PortfolioDetail portfolio = AnswerFields(canEdit: true);
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        await AnswerAndRaiseAsync(page, WithValue(portfolio, AnswerOf(fieldId, theirs)));
+        Assert.Equal(theirs, page.Find(ValueOf(LAUNCH_ITEM, fieldId)).GetAttribute("value"));
+
+        page.Find(ValueOf(LAUNCH_ITEM, fieldId)).Input(mine);
+        await AnswerAndRaiseAsync(page, portfolio);
+
+        Assert.Equal(mine, page.Find(ValueOf(LAUNCH_ITEM, fieldId)).GetAttribute("value"));
+        Assert.Empty(SentValues());
+    }
+
+    [Fact]
+    public async Task The_reload_of_a_save_leaves_what_is_typed_after_it()
+    {
+        UseLanguage("en");
+        PortfolioDetail portfolio = AnswerFields(canEdit: true);
+        IRenderedComponent<PortfolioPage> page = Show();
+        TaskCompletionSource<PortfolioDetail> reload = Server.HoldNext<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default));
+
+        Task sent = page.Find(ValueOf(LAUNCH_ITEM, NOTE)).ChangeAsync(new ChangeEventArgs { Value = "First" });
+        Assert.Equal("First", page.Find(ValueOf(LAUNCH_ITEM, NOTE)).GetAttribute("value"));
+        await page.Find(ValueOf(LAUNCH_ITEM, NOTE)).InputAsync(new ChangeEventArgs { Value = "First and more" });
+        reload.SetResult(WithValue(portfolio, AnswerOf(NOTE, "First")));
+        await sent;
+
+        Assert.Equal("First and more", page.Find(ValueOf(LAUNCH_ITEM, NOTE)).GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task A_saved_value_shows_what_was_saved_and_follows_later_changes_by_others()
+    {
+        UseLanguage("en");
+        PortfolioDetail portfolio = AnswerFields(canEdit: true);
+        IRenderedComponent<PortfolioPage> page = Show();
+        Answer(WithValue(portfolio, AnswerOf(NOTE, "Changed meanwhile")));
+
+        page.Find(ValueOf(LAUNCH_ITEM, NOTE)).Change("Mine ");
+        page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).Change("12.50");
+        Assert.Equal(("Changed meanwhile", "12.5"), (page.Find(ValueOf(LAUNCH_ITEM, NOTE)).GetAttribute("value"), page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).GetAttribute("value")));
+        await AnswerAndRaiseAsync(page, WithValue(portfolio, AnswerOf(BUDGET, "80")));
+
+        Assert.Equal(("", "80"), (page.Find(ValueOf(LAUNCH_ITEM, NOTE)).GetAttribute("value"), page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).GetAttribute("value")));
+    }
+
+    [Theory]
+    [InlineData("en", "Remove Launch from the portfolio", "Launch has field values in this portfolio. Removing it from the portfolio deletes them for good.")]
+    [InlineData("ar", "إزالة Launch من المحفظة", "للعنصر Launch قيم في حقول هذه المحفظة، وإزالته منها تحذف هذه القيم نهائيًا.")]
+    public void Removing_an_item_that_has_field_values_asks_first_and_one_without_goes_at_once(string code, string title, string intro)
+    {
+        UseLanguage(code);
+        AnswerFields(canEdit: true);
+        IRenderedComponent<PortfolioPage> page = Show();
+        string remove = $"#remove-portfolio-project-{DefaultServerAnswers.LAUNCH}";
+
+        Assert.Equal(("show-modal", title), (page.Find(remove).GetAttribute("command"), page.Find(remove).GetAttribute("aria-label")));
+        Assert.Equal(title, page.Find($"{remove}-dialog h2").TextContent);
+        Assert.Equal(intro, page.Find($"{remove}-dialog p").TextContent.Replace("\u2068", "").Replace("\u2069", ""));
+        page.Find($"{remove}-confirm").Click();
+        page.Find($"#remove-portfolio-portfolio-{NESTED}").Click();
+
+        Assert.Equal([$"{DefaultServerAnswers.LAUNCH}/", $"/{NESTED}"],
+            Server.Sent<IPortfolioService, PortfolioItemsForm>(service => service.ChangeItemsAsync(default!, default))
+                .Select(form => $"{string.Join(",", form.RemovedProjectIds)}/{string.Join(",", form.RemovedPortfolioIds)}"));
         AssertFitsAPhone(page);
     }
 
@@ -256,6 +356,24 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         Answer(answered);
         return answered;
     }
+
+    /// <summary><paramref name="portfolio" /> with <paramref name="answer" /> in place of Launch's value for its field.</summary>
+    private static PortfolioDetail WithValue(PortfolioDetail portfolio, PortfolioFieldAnswer answer)
+    {
+        PortfolioProjectRow launch = portfolio.Projects[0];
+        return portfolio with { Projects = [launch with { Values = [.. launch.Values.Where(value => value.FieldId != answer.FieldId), answer] }, .. portfolio.Projects.Skip(1)] };
+    }
+
+    private static PortfolioFieldAnswer AnswerOf(long fieldId, string value) =>
+        fieldId == BUDGET ? new PortfolioFieldAnswer(fieldId, null, decimal.Parse(value, CultureInfo.InvariantCulture), null) : new PortfolioFieldAnswer(fieldId, value, null, null);
+
+    private Task AnswerAndRaiseAsync(IRenderedComponent<PortfolioPage> page, PortfolioDetail detail)
+    {
+        Answer(detail);
+        return page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Portfolio, DefaultServerAnswers.ROADMAP)));
+    }
+
+    private IReadOnlyList<PortfolioFieldValueForm> SentValues() => Server.Sent<IPortfolioFieldService, PortfolioFieldValueForm>(service => service.SetValueAsync(default!, default));
 
     private void Answer(PortfolioDetail detail) => Server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), detail);
 

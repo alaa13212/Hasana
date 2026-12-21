@@ -1,6 +1,7 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Domain.Portfolios
 @using Hasana.Domain.Visibility
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <tr id="@Id" class="@(Depth > 0 ? "is-nested" : null)" style="--depth: @Depth">
@@ -12,11 +13,16 @@
                 <a class="row-link font-medium" href="@Href"><UserText Text="@Name"/></a>
                 <VisibilityBadge Visibility="Visibility" Class="badge-sm"/>
             </span>
-            @if (CanEdit)
+            @if (CanEdit && Values.Count > 0)
             {
-                <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveFromPortfolio", Name]" OnClick="OnRemove">
-                    <Icon Name="IconName.Close" Class="size-4"/>
-                </ActionButton>
+                <ConfirmButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close" AriaLabel="@Localizer["RemoveFromPortfolio", Name]"
+                               Title="@Localizer["RemoveFromPortfolio", Name]" OnConfirm="OnRemove">
+                    <Message>@Localizer.WithUserText("RemoveValuedItemIntro", Name)</Message>
+                </ConfirmButton>
+            }
+            else if (CanEdit)
+            {
+                <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveFromPortfolio", Name]" Icon="IconName.Close" OnClick="OnRemove"/>
             }
         </div>
     </th>
@@ -72,7 +78,7 @@
     [Parameter]
     public bool CanEdit { get; set; }
 
-    /// <summary>Runs when the person takes the item out of the portfolio.</summary>
+    /// <summary>Runs when the person takes the item out of the portfolio, confirmed first when it has values.</summary>
     [Parameter]
     public EventCallback OnRemove { get; set; }
 

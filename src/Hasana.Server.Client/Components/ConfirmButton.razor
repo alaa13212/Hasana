@@ -1,6 +1,8 @@
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal">@Text</button>
+<button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)">
+    <ButtonFace Text="@Text" Icon="Icon"/>
+</button>
 <Modal Id="@DialogId" Title="@Title">
     <div class="flex flex-col gap-3">
         <p>@Message</p>
@@ -28,6 +30,14 @@
     /// <summary>The daisyUI button classes beside <c>btn</c>, such as <c>btn-ghost</c>.</summary>
     [Parameter]
     public string Class { get; set; } = string.Empty;
+
+    /// <summary>An icon the button shows in place of <see cref="Text" />, which only screen readers then get; null to show the text.</summary>
+    [Parameter]
+    public IconName? Icon { get; set; }
+
+    /// <summary>The words a screen reader says for the button instead of <see cref="Text" />; null to read the text.</summary>
+    [Parameter]
+    public string? AriaLabel { get; set; }
 
     /// <summary>Runs once the person confirms.</summary>
     [Parameter, EditorRequired]

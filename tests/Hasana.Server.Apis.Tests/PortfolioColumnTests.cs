@@ -60,14 +60,14 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
         await ShowAsync(_mona, PortfolioColumn.WaitingInIntake);
         await ShowAsync(_mona, PortfolioColumn.StartDate);
         await ShowAsync(_mona, PortfolioColumn.StartDate);
-        await Portfolios(_mona).ShowColumnAsync(new PortfolioColumnForm { PortfolioId = _launches, Column = PortfolioColumn.LateTasks }, Ct);
+        await Portfolios(_mona).SetColumnShownAsync(new PortfolioColumnForm { PortfolioId = _launches, Column = PortfolioColumn.LateTasks }, Ct);
 
         Assert.Equal([PortfolioColumn.OwningTeam, PortfolioColumn.ProjectOwner, PortfolioColumn.MilestoneProgress, PortfolioColumn.LastStatusUpdate, PortfolioColumn.StartDate, PortfolioColumn.WaitingInIntake],
             (await ReadAsync(_omar)).Columns);
         await TestWorkspace.AssertRefusedAsync(Refusal.PortfolioChangeNotAllowed, () => ShowAsync(_omar, PortfolioColumn.LateTasks));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPortfolioColumn, () => ShowAsync(_mona, (PortfolioColumn)99));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPortfolio,
-            () => Portfolios(_omar).ShowColumnAsync(new PortfolioColumnForm { PortfolioId = _board, Column = PortfolioColumn.StartDate, IsShown = true }, Ct));
+            () => Portfolios(_omar).SetColumnShownAsync(new PortfolioColumnForm { PortfolioId = _board, Column = PortfolioColumn.StartDate, IsShown = true }, Ct));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
         PortfolioProjectRow row = Assert.Single(seen.Projects);
         Assert.Equal(("Art", "Lina Haddad"), (row.TeamName, row.Facts.Owner!.Name));
         Assert.Equal(new MilestoneProgress(3, 1, new MilestoneView(beta, "Beta", _today.AddDays(10), IsReached: false, IsLate: false)), row.Facts.Milestones);
-        Assert.Equal((1, postedAt, (DateOnly?)start, 2), (row.Facts.LateTaskCount, row.Facts.LastStatusUpdateAt, row.Facts.StartDate, row.Facts.WaitingInIntakeCount));
+        Assert.Equal((1, postedAt, start, 2), (row.Facts.LateTaskCount, row.Facts.LastStatusUpdateAt, row.Facts.StartDate, row.Facts.WaitingInIntakeCount));
         Assert.Equal("Art", Assert.Single(seen.Portfolios).TeamName);
     }
 
@@ -243,11 +243,10 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Portfolio, _launches), signal.SignalAsync);
         long risk = 0;
-        CustomFieldOptionSummary? low = null;
 
         await AssertReachesAsync(signal, () => ShowAsync(_mona, PortfolioColumn.StartDate));
         await AssertReachesAsync(signal, async () => risk = await DropdownAsync("Risk", "Low"));
-        low = (await ReadAsync(_mona)).Fields[0].Options[0];
+        CustomFieldOptionSummary low = (await ReadAsync(_mona)).Fields[0].Options[0];
         await AssertReachesAsync(signal, () => Fields(_mona).EditFieldAsync(
             new EditPortfolioFieldForm { FieldId = risk, Name = "Risk", Options = [new FieldOptionAnswer(low.Id, "Slight")] }, Ct));
         long item = ItemOf(await ReadAsync(_mona), _release);
@@ -293,7 +292,7 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
     private Task<PortfolioDetail> ReadAsync(TestWorkspace.Member person) => Portfolios(person).GetPortfolioAsync(_launches, Ct);
 
     private Task ShowAsync(TestWorkspace.Member person, PortfolioColumn column) =>
-        Portfolios(person).ShowColumnAsync(new PortfolioColumnForm { PortfolioId = _launches, Column = column, IsShown = true }, Ct);
+        Portfolios(person).SetColumnShownAsync(new PortfolioColumnForm { PortfolioId = _launches, Column = column, IsShown = true }, Ct);
 
     private Task<long> FieldAsync(string name, CustomFieldKind kind) =>
         Fields(_mona).CreateFieldAsync(new NewPortfolioFieldForm { PortfolioId = _launches, Name = name, Kind = kind }, Ct);

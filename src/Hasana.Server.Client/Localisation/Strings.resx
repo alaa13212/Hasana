@@ -6195,4 +6195,10 @@
   <data name="RefusalPortfolioItemNotListed" xml:space="preserve">
     <value>This portfolio no longer lists this item, or you can't see it. Reload the page.</value>
   </data>
+  <data name="RemoveValuedItemIntro" xml:space="preserve">
+    <value>{0} has field values in this portfolio. Removing it from the portfolio deletes them for good.</value>
+  </data>
+  <data name="UnreadableFieldNumber" xml:space="preserve">
+    <value>This number can't be saved, so the saved value is unchanged. Use a number such as 1250.5.</value>
+  </data>
 </root>

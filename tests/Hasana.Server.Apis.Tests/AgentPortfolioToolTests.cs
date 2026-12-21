@@ -109,6 +109,7 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
         long risk = await fields.CreateFieldAsync(new NewPortfolioFieldForm { PortfolioId = _portfolio, Name = "Risk", Kind = CustomFieldKind.Dropdown, OptionNames = ["Low", "High"] }, Ct);
         await using McpClient agent = await OpenAsync(_mona);
         await using McpClient reader = await OpenAsync(_mona, AgentAccess.ReadOnly);
+        await using McpClient outsider = await OpenAsync(_omar);
         long item = Assert.Single((await ReadAsync(agent)).Projects).ItemId;
 
         await agent.CallOkAsync("update_portfolio", new
@@ -127,13 +128,11 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
             change = new { portfolioId = _portfolio, addedProjectIds = new[] { autumn } },
             fieldValues = new object[] { new { itemId = item, fieldId = budget, number = 99 }, new { itemId = item, fieldId = risk, option = "Medium" } },
         }), cancellationToken: Ct);
-        CallToolResult readOnly = await reader.CallToolAsync("update_portfolio", McpClientCalls.Args(new
-        {
-            change = new { portfolioId = _portfolio },
-            fieldValues = new[] { new { itemId = item, fieldId = budget, number = 99 } },
-        }), cancellationToken: Ct);
+        Dictionary<string, object?> onlyValue = McpClientCalls.Args(new { change = new { portfolioId = _portfolio }, fieldValues = new[] { new { itemId = item, fieldId = budget, number = 99 } } });
+        CallToolResult readOnly = await reader.CallToolAsync("update_portfolio", onlyValue, cancellationToken: Ct);
+        CallToolResult notAllowed = await outsider.CallToolAsync("update_portfolio", onlyValue, cancellationToken: Ct);
 
-        Assert.Equal(("Refused: InvalidFieldValue.", "Refused: AgentIsReadOnly."), (TextOf(refused), TextOf(readOnly)));
+        Assert.Equal(("Refused: InvalidFieldValue.", "Refused: AgentIsReadOnly.", "Refused: PortfolioChangeNotAllowed."), (TextOf(refused), TextOf(readOnly), TextOf(notAllowed)));
         await agent.CallOkAsync("update_portfolio", new { change = new { portfolioId = _portfolio }, fieldValues = new[] { new { itemId = item, fieldId = note } } });
         Assert.Equal([budget, risk], Assert.Single((await ReadAsync(agent)).Projects).Values.Select(value => value.FieldId).Order());
         Assert.Equal(12.5m, (await ReadAsync(agent)).Projects[0].Values.Single(value => value.FieldId == budget).Number);

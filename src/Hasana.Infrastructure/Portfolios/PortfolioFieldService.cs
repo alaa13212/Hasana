@@ -22,7 +22,7 @@ internal sealed class PortfolioFieldService(HasanaDbContext db, IVisibility visi
         {
             field = new() { PortfolioId = portfolio.Id, Name = form.Name.Trim(), Kind = form.Kind };
             field.OfferOptions(form.OptionNames);
-            await RequireFreeNameAsync(field, field.Name, cancellationToken);
+            await FieldsOf(field.PortfolioId).RequireFreeNameAsync(field, field.Name, cancellationToken);
             field.Position = (await FieldsOf(portfolio.Id).MaxAsync(other => (int?)other.Position, cancellationToken) ?? 0) + 1;
             db.PortfolioFields.Add(field);
         }, cancellationToken);
@@ -34,7 +34,7 @@ internal sealed class PortfolioFieldService(HasanaDbContext db, IVisibility visi
         RefusalRules.Enforce(form);
         await ChangeFieldAsync(form.FieldId, async field =>
         {
-            await RequireFreeNameAsync(field, form.Name.Trim(), cancellationToken);
+            await FieldsOf(field.PortfolioId).RequireFreeNameAsync(field, form.Name.Trim(), cancellationToken);
             field.Edit(form);
         }, cancellationToken);
     }
@@ -107,12 +107,5 @@ internal sealed class PortfolioFieldService(HasanaDbContext db, IVisibility visi
                                    ?? throw new RefusedException(Refusal.UnknownField);
             await change(field);
         }, cancellationToken);
-    }
-
-    /// <summary>Refuses with <see cref="Refusal.DuplicateFieldName" /> when another field of <paramref name="field" />'s portfolio is named <paramref name="name" />.</summary>
-    private async Task RequireFreeNameAsync(PortfolioField field, string name, CancellationToken cancellationToken)
-    {
-        if (await FieldsOf(field.PortfolioId).Where(other => other.Id != field.Id).WhereNameIs(other => other.Name, name).AnyAsync(cancellationToken))
-            throw new RefusedException(Refusal.DuplicateFieldName);
     }
 }

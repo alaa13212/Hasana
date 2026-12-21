@@ -43,7 +43,7 @@ public sealed class Portfolio : INamed
     public List<PortfolioField> Fields { get; set; } = new();
 
     /// <summary>Shows <paramref name="column" /> in the portfolio's table, or hides it when not <paramref name="isShown" />.</summary>
-    public void ShowColumn(PortfolioColumn column, bool isShown)
+    public void SetColumnShown(PortfolioColumn column, bool isShown)
     {
         IEnumerable<PortfolioColumn> others = Columns.Where(shown => shown != column);
         Columns = (isShown ? others.Append(column) : others).Order().ToArray();

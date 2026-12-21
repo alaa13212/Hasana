@@ -63,8 +63,8 @@
             }
             @if (detail.CanEdit)
             {
-                <NewFieldDialog TForm="NewPortfolioFieldForm" Title="@Localizer["NewPortfolioField"]" Send="CreateFieldAsync" OnAccepted="ReloadAsync"/>
-                <PortfolioColumnMenu PortfolioId="PortfolioId" Shown="detail.Columns" OnChange="ShowColumnAsync"/>
+                <NewPortfolioFieldDialog PortfolioId="PortfolioId" OnAccepted="ReloadAsync"/>
+                <PortfolioColumnMenu PortfolioId="PortfolioId" Shown="detail.Columns" OnChange="SetColumnShownAsync"/>
             }
         </div>
 
@@ -137,13 +137,7 @@
     private Task RemovePortfolioAsync(long portfolioId) =>
         ActAsync(() => PortfolioService.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = PortfolioId, RemovedPortfolioIds = [portfolioId] }, CancellationToken.None));
 
-    private Task ShowColumnAsync(PortfolioColumnForm form) => ActAsync(() => PortfolioService.ShowColumnAsync(form, CancellationToken.None));
-
-    private Task CreateFieldAsync(NewPortfolioFieldForm form)
-    {
-        form.PortfolioId = PortfolioId;
-        return FieldService.CreateFieldAsync(form, CancellationToken.None);
-    }
+    private Task SetColumnShownAsync(PortfolioColumnForm form) => ActAsync(() => PortfolioService.SetColumnShownAsync(form, CancellationToken.None));
 
     private Task SetValueAsync(PortfolioFieldValueForm form) => ActAsync(() => FieldService.SetValueAsync(form, CancellationToken.None));
 

@@ -375,7 +375,7 @@ internal static class DefaultServerAnswers
         server.Answer<IPortfolioService, long>(service => service.CreatePortfolioAsync(default!, default), ROADMAP);
         server.Answer<IPortfolioService>(service => service.ChangeItemsAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.RenameAsync(default!, default));
-        server.Answer<IPortfolioService>(service => service.ShowColumnAsync(default!, default));
+        server.Answer<IPortfolioService>(service => service.SetColumnShownAsync(default!, default));
         server.Answer<IPortfolioFieldService, long>(service => service.CreateFieldAsync(default!, default), 1);
         server.Answer<IPortfolioFieldService>(service => service.EditFieldAsync(default!, default));
         server.Answer<IPortfolioFieldService>(service => service.MoveFieldAsync(default!, default));

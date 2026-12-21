@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Domain;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,6 +56,14 @@ internal static class FieldExtensions
     /// <summary><paramref name="fields" /> with their options loaded, in the order they are offered.</summary>
     public static IQueryable<TField> WithOptions<TField, TOption>(this IQueryable<TField> fields) where TField : class, IValueField<TOption> where TOption : class, IFieldOption =>
         fields.Include(field => field.Options.OrderBy(option => option.Position).ThenBy(option => option.Id));
+
+    /// <summary>Refuses with <see cref="Refusal.DuplicateFieldName" /> when one of <paramref name="siblings" /> other than <paramref name="field" /> is named <paramref name="name" />.</summary>
+    public static async Task RequireFreeNameAsync<TField>(this IQueryable<TField> siblings, TField field, string name, CancellationToken cancellationToken) where TField : class, INamed
+    {
+        long fieldId = field.Id;
+        if (await siblings.Where(other => other.Id != fieldId).WhereNameIs(other => other.Name, name).AnyAsync(cancellationToken))
+            throw new RefusedException(Refusal.DuplicateFieldName);
+    }
 
     private static void RequireOptionsFit(CustomFieldKind kind, int optionCount)
     {

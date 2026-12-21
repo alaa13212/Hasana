@@ -6195,4 +6195,10 @@
   <data name="RefusalPortfolioItemNotListed" xml:space="preserve">
     <value>لم تعد المحفظة تدرج هذا العنصر، أو لا يمكنك رؤيته. أعد تحميل الصفحة.</value>
   </data>
+  <data name="RemoveValuedItemIntro" xml:space="preserve">
+    <value>للعنصر {0} قيم في حقول هذه المحفظة، وإزالته منها تحذف هذه القيم نهائيًا.</value>
+  </data>
+  <data name="UnreadableFieldNumber" xml:space="preserve">
+    <value>لا يمكن حفظ هذا الرقم، فبقيت القيمة المحفوظة كما هي. استخدم رقمًا مثل 1250.5.</value>
+  </data>
 </root>

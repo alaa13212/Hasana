@@ -25,7 +25,7 @@ internal sealed class MilestoneReader(HasanaDbContext db, IVisibility visibility
             .ToListAsync(cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         MilestoneCount counted = await CountAsync(readable, cancellationToken);
-        MilestoneProgress progress = new(counted.Count, counted.ReachedCount, open.Count == 0 ? null : MilestoneView.From(open[0], today));
+        MilestoneProgress progress = MilestoneProgress.From(new MilestoneReadout(counted.Count, counted.ReachedCount, open.FirstOrDefault()), today);
         IEnumerable<TaskItem> listed = lastReached is null ? open : open.Prepend(lastReached);
         return new ProjectMilestones(progress, listed.Select(task => MilestoneView.From(task, today)).ToList());
     }

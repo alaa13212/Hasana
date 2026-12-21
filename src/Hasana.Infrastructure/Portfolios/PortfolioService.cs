@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Portfolios;
 
-internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibility, IPortfolioAccess access, IPortfolioTree tree, IPortfolioProjectReader projectReader, INoticeProducer notices, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IPortfolioService
+internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibility, IPortfolioAccess access, IPortfolioTree tree, IPortfolioProjectReader projectReader, IPortfolioFieldReader fieldReader, INoticeProducer notices, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IPortfolioService
 {
     public async Task<IReadOnlyList<PortfolioSummary>> GetPortfoliosAsync(CancellationToken cancellationToken)
     {
@@ -55,8 +55,7 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         Portfolio portfolio = await access.RequireReadAsync(portfolioId, cancellationToken);
         List<Person> people = await db.PortfolioMembers.AsNoTracking().Where(member => member.PortfolioId == portfolioId)
             .OrderBy(member => member.Person.Name).ThenBy(member => member.PersonId).Select(member => member.Person).ToListAsync(cancellationToken);
-        List<PortfolioField> fields = await db.PortfolioFields.AsNoTracking().Where(field => field.PortfolioId == portfolioId).WithOptions<PortfolioField, PortfolioFieldOption>()
-            .OrderBy(field => field.Position).ThenBy(field => field.Id).ToListAsync(cancellationToken);
+        IReadOnlyList<PortfolioFieldSummary> fields = await fieldReader.ReadAsync(portfolioId, cancellationToken);
         IQueryable<PortfolioItem> items = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId);
         List<PortfolioItem> listed = await items.AsNoTracking().Include(item => item.Values).ToListAsync(cancellationToken);
         IQueryable<Project> projects = db.Projects.Where(scope.Projects).Where(project => items.Any(item => item.ProjectId == project.Id))
@@ -69,7 +68,7 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
             await access.CanDeleteAsync(portfolio.TeamId, cancellationToken), people.Select(PersonSummary.From).ToList(),
             nested.Join(listed, readout => readout.Portfolio.Id, item => item.NestedPortfolioId, (readout, item) => NestedPortfolioRow.From(item, readout)).ToList(),
             read.Join(listed, readout => readout.Project.Id, item => item.ProjectId, (readout, item) => PortfolioProjectRow.From(item, readout)).ToList(),
-            hiddenCount, fields.Select(PortfolioFieldSummary.From).ToList()));
+            hiddenCount, fields));
     }
 
     public async Task<PortfolioSummary> GetPortfolioSummaryAsync(long portfolioId, CancellationToken cancellationToken) =>
@@ -117,12 +116,12 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         }, cancellationToken);
     }
 
-    public async Task ShowColumnAsync(PortfolioColumnForm form, CancellationToken cancellationToken)
+    public async Task SetColumnShownAsync(PortfolioColumnForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await access.ChangeAsync(form.PortfolioId, portfolio =>
         {
-            portfolio.ShowColumn(form.Column, form.IsShown);
+            portfolio.SetColumnShown(form.Column, form.IsShown);
             return Task.CompletedTask;
         }, cancellationToken);
     }

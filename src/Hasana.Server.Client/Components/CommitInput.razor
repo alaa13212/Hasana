@@ -1,5 +1,5 @@
-<input id="@Id" type="@Type" class="input input-sm @Class" dir="auto" aria-label="@Label" placeholder="@(Placeholder ?? Label)" maxlength="@MaxLength" step="@Step"
-       value="@Value" @onchange="ChangeAsync"/>
+<input id="@Id" type="@Type" class="input input-sm @Class" dir="@(Direction?.ToString().ToLowerInvariant() ?? "auto")" aria-label="@Label" placeholder="@(Placeholder ?? Label)" maxlength="@MaxLength" step="@Step" inputmode="@InputMode"
+       value="@Value" @oninput="TypeAsync" @onchange="ChangeAsync"/>
 
 @code {
     /// <summary>The input's element id.</summary>
@@ -21,6 +21,10 @@
     [Parameter]
     public EventCallback<string> ValueChanged { get; set; }
 
+    /// <summary>Runs with what is typed so far at each change of it.</summary>
+    [Parameter]
+    public EventCallback<string> OnTyped { get; set; }
+
     /// <summary>The HTML input type.</summary>
     [Parameter]
     public string Type { get; set; } = "text";
@@ -29,12 +33,22 @@
     [Parameter]
     public string? Step { get; set; }
 
+    /// <summary>The direction the answer is typed in; null to follow the text.</summary>
+    [Parameter]
+    public TextDirection? Direction { get; set; }
+
+    /// <summary>The HTML <c>inputmode</c>, which picks a phone's keyboard; null for the type's own.</summary>
+    [Parameter]
+    public string? InputMode { get; set; }
+
     [Parameter]
     public int? MaxLength { get; set; }
 
     /// <summary>Classes added to the input.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    private Task TypeAsync(ChangeEventArgs args) => OnTyped.InvokeAsync(args.Value?.ToString() ?? string.Empty);
 
     private Task ChangeAsync(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
 }

@@ -11,11 +11,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Shifting;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, IWorkChanges changes) : IAgentWriter
 {
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
@@ -233,7 +234,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             if (values.Count == 0)
                 return;
 
-            IReadOnlyList<PortfolioFieldSummary> listed = (await portfolios.GetPortfolioAsync(items.PortfolioId, cancellationToken)).Fields;
+            IReadOnlyList<PortfolioFieldSummary> listed = await portfolioFieldReader.ReadAsync(items.PortfolioId, cancellationToken);
             foreach (AgentPortfolioFieldChange change in values)
             {
                 PortfolioFieldSummary field = listed.FirstOrDefault(candidate => candidate.Id == change.FieldId) ?? throw new RefusedException(Refusal.UnknownField);

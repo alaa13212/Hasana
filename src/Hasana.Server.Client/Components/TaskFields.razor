@@ -91,7 +91,7 @@
     private string OptionText(TaskFieldView field, long? optionId) => field.Options.NameOf(optionId) ?? Localizer["FieldNone"];
 
     private string ValueText(TaskFieldView field) =>
-        field.ReadAs(field, CultureInfo.CurrentCulture) ?? (field.Kind == CustomFieldKind.Dropdown ? Localizer["FieldNone"] : string.Empty);
+        field.ReadAs(CultureInfo.CurrentCulture) ?? (field.Kind == CustomFieldKind.Dropdown ? Localizer["FieldNone"] : string.Empty);
 
     private Task SendAsync(SetFieldValueForm form) => FieldService.SetFieldValueAsync(form, CancellationToken.None);
 

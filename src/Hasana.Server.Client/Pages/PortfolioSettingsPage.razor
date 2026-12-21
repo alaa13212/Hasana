@@ -31,7 +31,7 @@
             <Actions>
                 @if (detail.CanEdit)
                 {
-                    <NewFieldDialog TForm="NewPortfolioFieldForm" Title="@Localizer["NewPortfolioField"]" Send="CreateFieldAsync" OnAccepted="ReloadAsync"/>
+                    <NewPortfolioFieldDialog PortfolioId="PortfolioId" OnAccepted="ReloadAsync"/>
                 }
             </Actions>
             <ChildContent>
@@ -86,12 +86,6 @@
 
     private Task VisibilityAsync(ItemVisibility visibility) =>
         ActAsync(() => PortfolioService.SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = PortfolioId, Visibility = visibility }, CancellationToken.None));
-
-    private Task CreateFieldAsync(NewPortfolioFieldForm form)
-    {
-        form.PortfolioId = PortfolioId;
-        return FieldService.CreateFieldAsync(form, CancellationToken.None);
-    }
 
     private Task EditFieldAsync(EditPortfolioFieldForm form) => FieldService.EditFieldAsync(form, CancellationToken.None);
 
