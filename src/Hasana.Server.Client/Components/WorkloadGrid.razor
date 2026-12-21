@@ -7,6 +7,7 @@
 @implements IAsyncDisposable
 @inject IBrowserStorage Storage
 @inject IBrowserDragging Dragging
+@inject IBrowserDocument Document
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="workload-scroll" dir="ltr">
@@ -58,7 +59,7 @@
                     <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start.ToIsoDate()}")"
                          class="@($"workload-cell {(pick == Picked ? "is-picked" : null)}")" data-drop-slot="@row" data-drop-week="@index">
                         <button type="button" class="workload-cell-open" aria-label="@Localizer["WorkloadOpenWeek", member.Person.Name, week.Start.ToShortDate()]"
-                                aria-pressed="@(pick == Picked ? "true" : "false")" @onclick="() => OnWeekPicked.InvokeAsync(pick)">
+                                aria-pressed="@(pick == Picked ? "true" : "false")" @onclick="() => PickAsync(pick, isClosedByRepeat: true)">
                             <WorkloadBar Week="week" Measure="Workload.Measure" Capacity="member.Capacity" Peak="_peak"/>
                         </button>
                     </div>
@@ -66,7 +67,8 @@
                 @if (isOpen)
                 {
                     <div @key="@($"gap-{row}")" class="workload-name workload-lane-gap"></div>
-                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks" Slot="@row"/>
+                    <WorkloadLane @key="@($"lane-{row}")" Id="@($"workload-tasks-{row}")" WeekStarts="Workload.WeekStarts" WorkWeek="Workload.WorkWeek" Tasks="member.Tasks" Slot="@row"
+                                  OnWeekPicked="week => PickFromBarAsync(new WorkloadWeekPick(seat, week))"/>
                 }
             }
         }
@@ -92,9 +94,9 @@
     [Parameter]
     public WorkloadWeekPick? Picked { get; set; }
 
-    /// <summary>Runs when a member's week is clicked, to open its pane.</summary>
+    /// <summary>Runs when a member's week is picked, with the week whose pane shows, or null when none does.</summary>
     [Parameter]
-    public EventCallback<WorkloadWeekPick> OnWeekPicked { get; set; }
+    public EventCallback<WorkloadWeekPick?> OnWeekPicked { get; set; }
 
     /// <summary>Runs when a task bar is dropped somewhere that moves it.</summary>
     [Parameter]
@@ -114,6 +116,19 @@
 
         await Storage.SetAsync(OPEN_ROWS_KEY, string.Join(ROW_SEPARATOR, _open));
     }
+
+    /// <summary>
+    ///     Picks the week a bar was clicked in on a narrow screen, where its pane rises as a sheet, keeping the pane open when that week's already is, since a
+    ///     second tap only cuts the bar's name again. A wider screen leaves the pane as it was: a bar click there only shows the bar's whole name.
+    /// </summary>
+    private async Task PickFromBarAsync(WorkloadWeekPick pick)
+    {
+        if (await Document.IsNarrowAsync())
+            await PickAsync(pick, isClosedByRepeat: false);
+    }
+
+    /// <summary>Shows the pane of <paramref name="pick" />, or closes it when it already shows and <paramref name="isClosedByRepeat" />, as a week cell's pressed button is.</summary>
+    private Task PickAsync(WorkloadWeekPick pick, bool isClosedByRepeat) => OnWeekPicked.InvokeAsync(pick == Picked && isClosedByRepeat ? null : pick);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

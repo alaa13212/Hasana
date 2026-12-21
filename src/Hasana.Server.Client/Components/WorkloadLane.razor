@@ -23,11 +23,17 @@
     {
         <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {bar.Task.Kind.ToCssClass()}")" title="@FullName(bar.Task)"
                 style="@($"--from: {bar.From.ToString(CultureInfo.InvariantCulture)}; --to: {bar.To.ToString(CultureInfo.InvariantCulture)}; --row: {bar.Row.ToString(CultureInfo.InvariantCulture)}")"
-                dir="@Language.Current.HtmlDirection" data-slot-item="@IsMovable(bar.Task)" data-drag-id="@bar.Task.TaskId" @onclick="() => Show(bar)">
+                dir="@Language.Current.HtmlDirection" data-slot-item="@IsMovable(bar.Task)" data-drag-id="@bar.Task.TaskId" @onclick="() => ShowAsync(bar, WeekOf(bar.From - 1))">
             <span class="workload-task-name"><UserText Text="@NameOf(bar.Task)" IsBlock="true"/></span>
             @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
             {
                 <span class="workload-task-project">@SEPARATOR<UserText Text="@project" IsBlock="true"/></span>
+            }
+            @foreach (BarWeek part in WeeksOf(bar))
+            {
+                <span class="workload-task-week" aria-hidden="true"
+                      style="@($"--week-from: {part.From.ToString(CultureInfo.InvariantCulture)}; --week-to: {part.To.ToString(CultureInfo.InvariantCulture)}")"
+                      @onclick="() => ShowAsync(bar, part.Week)" @onclick:stopPropagation="true"></span>
             }
         </button>
     }
@@ -59,6 +65,13 @@
     /// <summary>The name of the member's row the lane opens under, which a bar dragged from it or dropped on it names.</summary>
     [Parameter, EditorRequired]
     public string Slot { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Runs when a bar is clicked, with the first day of the week shown that holds the day clicked, or of the week the bar starts in when a key pressed
+    ///     it.
+    /// </summary>
+    [Parameter]
+    public EventCallback<DateOnly> OnWeekPicked { get; set; }
 
     private int Rows => _bars.Count == 0 ? 1 : _bars.Max(bar => bar.Row);
 
@@ -108,15 +121,36 @@
     /// <summary>Whether the task moves from the Workload: work in its view does, other and private work only from its own task.</summary>
     private static bool IsMovable(WorkloadTask task) => task.Kind == WorkloadTaskKind.InView;
 
-
     /// <summary>The task's name, or that it is private when the reader may not read it.</summary>
     private string NameOf(WorkloadTask task) => task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : task.Name!;
 
     private string FullName(WorkloadTask task) => task.ProjectName is { } project ? NameOf(task) + SEPARATOR + project : NameOf(task);
 
-    /// <summary>Shows the whole name of <paramref name="bar" />, or cuts it again when it already shows.</summary>
-    private void Show(TaskBar bar) => _shown = bar == _shown ? null : bar;
+    /// <summary>Shows the whole name of <paramref name="bar" />, or cuts it again when it already shows, and raises <see cref="OnWeekPicked" /> with <paramref name="week" />.</summary>
+    private Task ShowAsync(TaskBar bar, DateOnly week)
+    {
+        _shown = bar == _shown ? null : bar;
+        return OnWeekPicked.InvokeAsync(week);
+    }
+
+    /// <summary>The first day of the week shown that holds <paramref name="day" />, counted from 0.</summary>
+    private DateOnly WeekOf(int day) => WeekStarts[day / WorkingCalendar.DAYS_IN_WEEK];
+
+    /// <summary>The part of <paramref name="bar" /> in each week shown that it spans.</summary>
+    private IEnumerable<BarWeek> WeeksOf(TaskBar bar)
+    {
+        int first = (bar.From - 1) / WorkingCalendar.DAYS_IN_WEEK;
+        int last = (bar.To - 2) / WorkingCalendar.DAYS_IN_WEEK;
+        for (int week = first; week <= last; week++)
+        {
+            int start = week * WorkingCalendar.DAYS_IN_WEEK + 1;
+            yield return new BarWeek(WeekStarts[week], Math.Max(bar.From, start), Math.Min(bar.To, start + WorkingCalendar.DAYS_IN_WEEK));
+        }
+    }
 
     /// <summary>A task on the grid lines of the day columns it starts and ends at, in its row, all counted from 1.</summary>
     private sealed record TaskBar(WorkloadTask Task, int From, int To, int Row);
+
+    /// <summary>The part of a bar in one week: the week's first day and the grid lines of the day columns the part starts and ends at.</summary>
+    private sealed record BarWeek(DateOnly Week, int From, int To);
 }
