@@ -3,15 +3,25 @@ using Hasana.Application.Tasks;
 namespace Hasana.Server.Client.Components;
 
 /// <summary>Reads open task counts for an assignee picker as it opens, without holding the picker back or failing it.</summary>
-internal sealed class AssigneeLoadLoader(ITaskService tasks, Action onChanged) : IDisposable
+internal sealed class AssigneeLoadLoader(ITaskService tasks, TimeProvider clock, ILogger logger, Action onChanged) : IDisposable
 {
+    private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+
     private CancellationTokenSource? _pending;
-    private long _taskId;
+    private long? _taskId;
 
     /// <summary>The latest counts read for the current task; null until read.</summary>
     public AssigneeLoads? Loads { get; private set; }
 
     public void Dispose() => CancelPending();
+
+    /// <summary>Clears any counts and stops any in-flight read.</summary>
+    public void Clear()
+    {
+        _taskId = null;
+        CancelPending();
+        Loads = null;
+    }
 
     /// <summary>Clears any counts kept for an earlier task.</summary>
     public void Reset(long taskId)
@@ -24,7 +34,7 @@ internal sealed class AssigneeLoadLoader(ITaskService tasks, Action onChanged) :
         Loads = null;
     }
 
-    /// <summary>Reads the counts for <paramref name="taskId" /> without blocking the caller; ignores errors and stale answers.</summary>
+    /// <summary>Reads the counts for <paramref name="taskId" /> without blocking the caller; ignores stale answers and logs errors or timeouts.</summary>
     public Task BeginLoadAsync(long taskId)
     {
         _taskId = taskId;
@@ -43,18 +53,25 @@ internal sealed class AssigneeLoadLoader(ITaskService tasks, Action onChanged) :
 
     private async Task ReadAsync(long taskId, CancellationTokenSource pending)
     {
+        CancellationToken cancellation = pending.Token;
+        using CancellationTokenSource limit = new(READ_LIMIT, clock);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, limit.Token);
         try
         {
-            AssigneeLoads read = await tasks.GetAssigneeLoadsAsync(taskId, pending.Token);
-            if (!pending.IsCancellationRequested && _taskId == taskId)
+            AssigneeLoads read = await tasks.GetAssigneeLoadsAsync(taskId, linked.Token).WaitAsync(linked.Token);
+            if (!cancellation.IsCancellationRequested && _taskId == taskId)
             {
                 Loads = read;
                 onChanged();
             }
         }
-        catch (Exception)
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            if (!pending.IsCancellationRequested && _taskId == taskId)
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Assignee picker load: reading open task counts failed or timed out for TaskId={TaskId}.", taskId);
+            if (!cancellation.IsCancellationRequested && _taskId == taskId)
             {
                 Loads = null;
                 onChanged();

@@ -8,10 +8,12 @@
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
+@using Microsoft.Extensions.Logging
 @inject IIntakeService Intake
 @inject ITaskService TaskService
 @inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
+@inject ILogger<TaskTriage> Logger
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
@@ -111,7 +113,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _assigneeLoads = new AssigneeLoadLoader(TaskService, () => InvokeAsync(StateHasChanged));
+        _assigneeLoads = new AssigneeLoadLoader(TaskService, Clock, Logger, () => InvokeAsync(StateHasChanged));
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
     }
 

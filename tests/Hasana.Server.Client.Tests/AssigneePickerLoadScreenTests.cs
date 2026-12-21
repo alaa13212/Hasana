@@ -5,12 +5,21 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
 {
-    public AssigneePickerLoadScreenTests() => Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+    private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
+
+    public AssigneePickerLoadScreenTests()
+    {
+        Services.AddSingleton<TimeProvider>(_clock);
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+    }
 
     [Theory]
     [InlineData("en", "Full", "2 of 6 open tasks", "9 of 6 open tasks, full")]
@@ -113,5 +122,31 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#task-pane [role=alert]"));
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.Equal(7L, sent.PersonId);
+    }
+
+    [Fact]
+    public void Hanging_load_read_times_out_and_leaves_the_picker_usable()
+    {
+        UseLanguage("en");
+        PersonSummary huda = new(7, "Huda Karim", "huda@alnoor.example");
+        Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [huda]);
+        TaskCompletionSource<AssigneeLoads> held = Server.Hold<ITaskService, AssigneeLoads>(service => service.GetAssigneeLoadsAsync(0, default));
+
+        IRenderedComponent<TaskPane> pane = WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, DefaultServerAnswers.SETUP_TASK)));
+        pane.Find("#task-assignee").Click();
+
+        Assert.Single(pane.FindAll("#task-assignee-options"));
+        Assert.Single(Server.CallsTo<ITaskService>(service => service.GetAssigneeLoadsAsync(0, default)));
+
+        _clock.Advance(READ_LIMIT);
+        held.SetResult(new AssigneeLoads(6, new Dictionary<long, int> { [huda.Id] = 2 }));
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#task-assignee-options .assignee-load")));
+        Assert.Empty(pane.FindAll("#task-pane [role=alert]"));
+
+        pane.Find("#task-assignee-option-1").Click();
+
+        AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        Assert.Equal(huda.Id, sent.PersonId);
     }
 }

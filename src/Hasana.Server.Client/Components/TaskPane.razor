@@ -17,10 +17,12 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Microsoft.Extensions.Logging
 @inject ITaskService TaskService
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
 @inject TimeProvider Clock
+@inject ILogger<TaskPane> Logger
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject IChangeFeed LiveFeed
@@ -482,7 +484,7 @@
     {
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Description };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, ShowDraft, ResetDescription, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
-        _assigneeLoads = new AssigneeLoadLoader(TaskService, () => InvokeAsync(StateHasChanged));
+        _assigneeLoads = new AssigneeLoadLoader(TaskService, Clock, Logger, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
@@ -642,7 +644,7 @@
         }
         catch (RefusedException)
         {
-            _assigneeLoads.Reset(0);
+            _assigneeLoads.Clear();
             _task = null;
             _parent = null;
             _people = [];

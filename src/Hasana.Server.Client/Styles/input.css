@@ -933,8 +933,9 @@
         font-size: 0.875rem;
     }
 
-    /* In a dialog the calendar floats over the dialog's edge instead of being cut off by it. */
-    .modal-box:has(.date-menu) {
+    /* In a dialog, open calendars and pickers float over the dialog's edge. */
+    .modal-box:has(.date-menu),
+    .modal-box:has(.picker-menu) {
         overflow: visible;
     }
 
