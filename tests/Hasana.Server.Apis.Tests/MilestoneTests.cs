@@ -11,7 +11,6 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Agents;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
@@ -132,7 +131,7 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_agent_s_new_Milestone_requested_of_a_team_belongs_to_it_without_landing_in_its_Intake()
     {
-        await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(BrowserOf(_cast.Mona), AgentAccess.ReadAndChange)).AccessToken);
+        await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(BrowserOf(_cast.Mona))).AccessToken);
         int landedBefore = await LandedAsync(_cast.Sami);
 
         long created = (await agent.ReadAsync<CreatedItem>("create_task",
@@ -484,7 +483,7 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Agents_set_the_mark_with_create_task_and_update_task_and_read_it_with_get_task_list_tasks_and_get_project()
     {
-        await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(BrowserOf(_cast.Mona), AgentAccess.ReadAndChange)).AccessToken);
+        await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(BrowserOf(_cast.Mona))).AccessToken);
 
         long created = (await agent.ReadAsync<CreatedItem>("create_task", new { task = new { projectId = _cast.ProjectId, name = "Open the doors", dueDate = "2027-03-25", isMilestone = true } })).Id;
 

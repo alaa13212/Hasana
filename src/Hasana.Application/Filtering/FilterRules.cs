@@ -59,7 +59,7 @@ public static class FilterRules
 
             parts += group.Conditions.Count + group.Groups.Count;
             return parts <= MAX_PARTS
-                   && group.Conditions.All(condition => IsValidCondition(condition) && FilterFields.Of(condition!.Field) == filter.Of)
+                   && group.Conditions.All(condition => IsValidCondition(condition) && FilterFields.Of(condition.Field) == filter.Of)
                    && group.Groups.All(inner => inner is not null && Check(inner, depth + 1));
         }
     }

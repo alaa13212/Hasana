@@ -4,7 +4,6 @@ using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Filtering;
 

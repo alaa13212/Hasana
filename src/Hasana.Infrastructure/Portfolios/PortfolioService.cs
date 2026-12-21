@@ -54,7 +54,7 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         Portfolio portfolio = await access.RequireReadAsync(portfolioId, cancellationToken);
-        List<Person> members = await db.PortfolioMembers.AsNoTracking().Where(member => member.PortfolioId == portfolioId)
+        List<Person> people = await db.PortfolioMembers.AsNoTracking().Where(member => member.PortfolioId == portfolioId)
             .OrderBy(member => member.Person.Name).ThenBy(member => member.PersonId).Select(member => member.Person).ToListAsync(cancellationToken);
         IQueryable<PortfolioItem> items = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId);
         IQueryable<Project> listed = db.Projects.Where(scope.Projects).Where(project => items.Any(item => item.ProjectId == project.Id))
@@ -64,7 +64,7 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         IReadOnlyList<NestedPortfolioRow> nestedRows = await tree.ReadNestedRowsAsync(portfolioId, cancellationToken);
 
         return PortfolioDetail.From(portfolio, new PortfolioReadout(await access.CanChangeAsync(portfolio.TeamId, cancellationToken),
-            await access.CanDeleteAsync(portfolio.TeamId, cancellationToken), members.Select(PersonSummary.From).ToList(),
+            await access.CanDeleteAsync(portfolio.TeamId, cancellationToken), people.Select(PersonSummary.From).ToList(),
             nestedRows,
             rows.Select(row => PortfolioProjectRow.From(row.Project, row.Headline)).ToList(), hiddenCount));
     }

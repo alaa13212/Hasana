@@ -74,10 +74,10 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
         await changes.SaveSoFarAsync(cancellationToken);
 
         long[] ids = roots.Union(cause.Links.Select(link => link.BlockingTaskId)).Union(downstream).ToArray();
-        Dictionary<long, TaskItem> tasks = await db.Tasks.Include(task => task.Project).Where(task => ids.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
+        Dictionary<long, TaskItem> reached = await db.Tasks.Include(task => task.Project).Where(task => ids.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
         ILookup<long, Dependency> blockingLinks = (await db.Dependencies.AsNoTracking()
             .Where(link => ids.Contains(link.BlockedTaskId) && ids.Contains(link.BlockingTaskId)).ToListAsync(cancellationToken)).ToLookup(link => link.BlockedTaskId);
-        ShiftRun run = new(cause, tasks, blockingLinks)
+        ShiftRun run = new(cause, reached, blockingLinks)
         {
             Calendar = await calendars.ReadCalendarAsync(clock, cancellationToken),
             Paused = (await db.OpenDueDatePauses.Where(pause => ids.Contains(pause.TaskId)).Select(pause => pause.TaskId).ToListAsync(cancellationToken)).ToHashSet(),

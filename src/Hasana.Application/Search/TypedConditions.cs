@@ -99,7 +99,7 @@ public sealed class TypedConditions
     public FilterField? FieldOf(SearchOperator searchOperator) => _kinds.TryGetValue(searchOperator, out OperatorKind? kind) ? kind.Field : null;
 
     /// <summary>What the value of <paramref name="searchOperator" /> names; null when its values need no lookup or the kind lacks it.</summary>
-    public FilterValueType? NamedTypeOf(SearchOperator searchOperator) => _kinds.GetValueOrDefault(searchOperator)?.Named;
+    public FilterValueType? NamedTypeOf(SearchOperator searchOperator) => _kinds.GetValueOrDefault(searchOperator)?.NamedType;
 
     /// <summary>
     ///     The values of <paramref name="searchOperator" /> that need no lookup, in the order they are offered: switch kinds, the values of <see cref="SearchOperator.Is" />,
@@ -198,7 +198,7 @@ public sealed class TypedConditions
     }
 
     /// <summary>The filter field an operator tests, what its value names, and its values that need no lookup; a dated one also takes written dates and day counts.</summary>
-    private sealed record OperatorKind(FilterField? Field, FilterValueType? Named, IReadOnlyList<TypedValue> Values)
+    private sealed record OperatorKind(FilterField? Field, FilterValueType? NamedType, IReadOnlyList<TypedValue> Values)
     {
         public bool IsDated { get; init; }
     }
