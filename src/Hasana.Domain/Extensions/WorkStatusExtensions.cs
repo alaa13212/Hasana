@@ -7,6 +7,9 @@ public static class WorkStatusExtensions
     /// <summary>Whether the status closes a task: Done, Approved or Rejected.</summary>
     public static bool IsClosed(this WorkStatus status) => status is WorkStatus.Done or WorkStatus.Approved or WorkStatus.Rejected;
 
+    /// <summary>Whether a Milestone in the status is reached: Done, by hand, or Approved, by its Work review.</summary>
+    public static bool IsReached(this WorkStatus status) => status is WorkStatus.Done or WorkStatus.Approved;
+
     /// <summary>Whether moving a task to the status starts or completes it: In progress or Done.</summary>
     public static bool StartsOrCompletes(this WorkStatus status) => status is WorkStatus.InProgress or WorkStatus.Done;
 

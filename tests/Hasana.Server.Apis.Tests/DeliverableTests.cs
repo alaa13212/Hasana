@@ -4,10 +4,10 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -379,7 +379,7 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task The_rules_of_the_owning_project_hold_for_a_task_listed_in_another()
     {
-        long other = await _cast.Mona.CreateProjectAsync("Launch", (_cast.ArtId, ProjectVisibility.Public));
+        long other = await _cast.Mona.CreateProjectAsync("Launch", (_cast.ArtId, ItemVisibility.Public));
         await _cast.Lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = other, ShouldCompleteOnApproval = false, RequiredReviewerIds = [_cast.Huda.Id] }, Ct);
         await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _cast.TaskId, ProjectId = other }, Ct);
 

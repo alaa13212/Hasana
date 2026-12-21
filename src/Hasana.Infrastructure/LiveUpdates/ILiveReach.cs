@@ -13,15 +13,16 @@ internal interface ILiveReach
     /// <summary>Resolves the live-update items reached by <paramref name="changes" /> once the save has populated database-generated keys.</summary>
     Task<IReadOnlyList<LiveItem>> ResolveSaveAsync(HasanaDbContext db, IReadOnlyList<PendingChange> changes, CancellationToken cancellationToken);
 
-    /// <summary>The items reached when access to <paramref name="projectId" /> changes.</summary>
-    IReadOnlyList<LiveItem> ProjectAccess(long projectId);
+    /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project and the portfolios listing it.</summary>
+    Task<IReadOnlyList<LiveItem>> ProjectAccessAsync(HasanaDbContext db, long projectId, CancellationToken cancellationToken);
 
     /// <summary>The items reached when a task and its descendants are handed over to another owning project.</summary>
     IReadOnlyList<LiveItem> HandOver(HandOver handOver);
 
     /// <summary>
-    ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the project list and private project items, and the
-    ///     Workloads of the team and of those above it.
+    ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the project list, private project and portfolio items, the portfolios and
+    ///     Overviews that list or show those, the Workloads of the team and of those above it, and those of the portfolios showing those portfolios or work
+    ///     assigned in the team.
     /// </summary>
     Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
 
@@ -31,7 +32,10 @@ internal interface ILiveReach
     /// <summary>Records <paramref name="items" /> for the open transaction on <paramref name="db" />, or publishes them now when none is open.</summary>
     void Record(HasanaDbContext db, IEnumerable<LiveItem> items);
 
-    /// <summary>The tasks, every project that lists or owns them and the Intake of every team they are assigned to, as live-update items, deleted ones included.</summary>
+    /// <summary>
+    ///     The tasks, every project that lists or owns them, the Intake of every team they are assigned to, the Workloads of that team and those above it
+    ///     and those of the portfolios showing them or their assignees, as live-update items, deleted ones included.
+    /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 
     /// <summary>Drops any items buffered for an uncommitted transaction.</summary>

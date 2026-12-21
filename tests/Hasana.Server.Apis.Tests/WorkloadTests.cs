@@ -7,7 +7,6 @@ using Hasana.Application.Teams;
 using Hasana.Application.Workload;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Capacity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.AspNetCore.SignalR;
@@ -16,6 +15,7 @@ using ModelContextProtocol.Client;
 using Hasana.Server.Apis.Tests.Extensions;
 
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -26,9 +26,9 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     {
         await Cast.Workspace.AddPersonToAsync("Guest Gamal", (Cast.ArtId, TeamRole.Guest));
 
-        TeamWorkload workload = await ReadAsync(Cast.Mona);
+        WorkloadDetail workload = await ReadAsync(Cast.Mona);
 
-        Assert.Equal(("Art", TeamWorkloadQuery.DEFAULT_WEEKS), (workload.TeamName, workload.WeekStarts.Count));
+        Assert.Equal(("Art", WorkloadQuery.DEFAULT_WEEKS), (workload.Name, workload.WeekStarts.Count));
         Assert.Equal(Enumerable.Range(0, 8).Select(week => Cast.Week.AddDays(7 * week)), workload.WeekStarts);
         Assert.Equal(["Art", "Characters"], workload.Groups.Select(group => group.TeamName));
         Assert.Equal(["Lina Al-Harbi", "Mona Al-Saud"], workload.Groups[0].Members.Select(member => member.Person.Name));
@@ -37,11 +37,79 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     }
 
     [Fact]
+    public async Task Each_team_group_shows_its_own_dated_Intake_tasks_in_the_weeks_shown_above_its_members()
+    {
+        long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
+        long art = await IntakeTaskOfAsync(Cast.ArtId, new Work("Poster", Cast.Week.AddDays(2)));
+        long handed = await IntakeTaskOfAsync(Cast.ArtId, new Work("Banner", Cast.Week.AddDays(9), Project: campaign, By: Cast.Dina));
+        long characters = await IntakeTaskOfAsync(Cast.CharactersId, new Work("Hero", Cast.Week.AddDays(3)));
+        await IntakeTaskOfAsync(Cast.ArtId, new Work("Later", Cast.Week.AddDays(7 * WorkloadQuery.DEFAULT_WEEKS)));
+        long undated = await Cast.Lead.QuickAddAsync(Cast.SpringId, "Undated");
+        await Cast.Lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = undated, TeamId = Cast.ArtId }, Ct);
+        await TaskOfAsync(Cast.Mona, new Work("Assigned", Cast.Week.AddDays(2)));
+
+        WorkloadDetail workload = await ReadAsync(Cast.Mona);
+
+        Assert.Equal([(art, "Poster", Cast.Week.AddDays(2)), (handed, "Banner", Cast.Week.AddDays(9))],
+            workload.Groups[0].Intake!.Tasks.Select(task => (task.TaskId!.Value, task.Name!, task.DueDate)));
+        Assert.Equal([(characters, "Hero")], workload.Groups[1].Intake!.Tasks.Select(task => (task.TaskId!.Value, task.Name!)));
+        Assert.Equal([WorkloadTaskKind.InView, WorkloadTaskKind.Other], workload.Groups[0].Intake!.Tasks.Select(task => task.Kind));
+    }
+
+    [Fact]
+    public async Task An_Intake_task_the_reader_may_not_read_stays_off_the_row()
+    {
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
+        long task = await Cast.Dina.QuickAddAsync(secret, "Hidden");
+        await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, Cast.Week.AddDays(2)), Ct);
+        await Cast.Dina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = Cast.ArtId }, Ct);
+
+        WorkloadDetail byMona = await ReadAsync(Cast.Mona);
+        WorkloadDetail byLead = await ReadAsync(Cast.Lead);
+
+        Assert.Empty(byMona.Groups[0].Intake!.Tasks);
+        Assert.Equal([task], byLead.Groups[0].Intake!.Tasks.Select(shown => shown.TaskId!.Value));
+    }
+
+    [Fact]
+    public async Task A_member_of_a_team_with_claiming_off_claims_nothing_from_its_Intake()
+    {
+        WorkloadDetail byMona = await ReadAsync(Cast.Mona);
+
+        Assert.False(byMona.Groups[0].Intake!.Triage.CanClaim);
+    }
+
+    [Fact]
+    public async Task Each_group_says_whether_the_reader_triages_its_Intake_or_claims_from_it()
+    {
+        await Cast.Lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsClaimingAllowed = true }, Ct);
+
+        WorkloadDetail byLead = await ReadAsync(Cast.Lead);
+        WorkloadDetail byMona = await ReadAsync(Cast.Mona);
+        WorkloadDetail bySara = await Workloads(Cast.Sara).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.CharactersId) }, Ct);
+
+        Assert.Equal([new TriageRights(true, false), new TriageRights(true, false)], byLead.Groups.Select(group => group.Intake!.Triage));
+        Assert.Equal([new TriageRights(false, true), new TriageRights(false, false)], byMona.Groups.Select(group => group.Intake!.Triage));
+        Assert.Equal([new TriageRights(false, false)], bySara.Groups.Select(group => group.Intake!.Triage));
+    }
+
+    [Fact]
+    public async Task A_watched_Workload_hears_of_a_task_landing_in_the_Intake_of_a_team_below()
+    {
+        long task = await Cast.Lead.QuickAddAsync(Cast.SpringId, "Hero");
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Workload, Cast.ArtId), signal.SignalAsync);
+
+        await Cast.Lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = Cast.CharactersId }, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
     public async Task Another_week_moves_the_range_by_the_week_the_asked_day_falls_in()
     {
-        TeamWorkload workload = await Workloads(Cast.Lead).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.ArtId, From = Cast.Week.AddDays(-4), Weeks = 2 }, Ct);
+        WorkloadDetail workload = await Workloads(Cast.Lead).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), From = Cast.Week.AddDays(-4), Weeks = 2 }, Ct);
 
-        Assert.Equal(Cast.ArtId, workload.TeamId);
+        Assert.Equal(WorkloadScope.OfTeam(Cast.ArtId), workload.Scope);
         Assert.Equal([Cast.Week.AddDays(-7), Cast.Week], workload.WeekStarts);
         Assert.Equal(Cast.Week, workload.CurrentWeek);
     }
@@ -59,7 +127,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         await Cast.Workspace.SetStatusDirectlyAsync(done, WorkStatus.Done);
 
         WorkloadMember mona = Member(await ReadAsync(Cast.Lead), Cast.Mona);
-        WorkloadMember earlier = Member(await Workloads(Cast.Lead).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.ArtId, From = Cast.Week.AddDays(-14), Weeks = 2 }, Ct), Cast.Mona);
+        WorkloadMember earlier = Member(await Workloads(Cast.Lead).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), From = Cast.Week.AddDays(-14), Weeks = 2 }, Ct), Cast.Mona);
 
         Assert.Equal([1m, 2m, 1m, 0m], mona.Weeks.Take(4).Select(week => week.Total));
         Assert.Equal(["Three weeks", "Due only"], mona.Tasks.Select(task => task.Name));
@@ -82,7 +150,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(subtask, Cast.Week), Ct);
 
         WorkloadMember mona = Member(await ReadAsync(Cast.Lead), Cast.Mona);
-        WorkloadMember below = Member(await Workloads(Cast.Sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.CharactersId }, Ct), Cast.Sara);
+        WorkloadMember below = Member(await Workloads(Cast.Sara).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.CharactersId) }, Ct), Cast.Sara);
 
         Assert.Equal(["Also ours", "Below", "Ours", "Part of ours"], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.InView).Select(task => task.Name).Order());
         Assert.Equal([("Theirs", "Campaign")], mona.Tasks.Where(task => task.Kind == WorkloadTaskKind.Other).Select(task => (task.Name, task.ProjectName)));
@@ -95,7 +163,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     public async Task A_listing_in_a_team_project_the_reader_may_not_read_does_not_put_a_task_in_view()
     {
         long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
-        long hidden = await Cast.Sara.CreateProjectAsync("Hidden rigs", (Cast.CharactersId, ProjectVisibility.Private));
+        long hidden = await Cast.Sara.CreateProjectAsync("Hidden rigs", (Cast.CharactersId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
         long task = await TaskOfAsync(Cast.Sara, new Work("Shared", Cast.Week, Project: campaign, By: Cast.Dina));
         await Cast.Sara.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = hidden }, Ct);
@@ -110,12 +178,12 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     [Fact]
     public async Task A_task_the_reader_may_not_read_is_private_work_with_its_dates_and_no_name_or_id()
     {
-        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
         await TaskOfAsync(Cast.Sara, new Work("Hush", Cast.Week.AddDays(7), Cast.Week, secret, Cast.Dina));
 
         WorkloadMember seenByMona = Member(await ReadAsync(Cast.Mona), Cast.Sara);
-        WorkloadMember seenBySara = Member(await Workloads(Cast.Sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.CharactersId }, Ct), Cast.Sara);
+        WorkloadMember seenBySara = Member(await Workloads(Cast.Sara).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.CharactersId) }, Ct), Cast.Sara);
 
         Assert.Equal([new WorkloadTask(null, null, null, Cast.Week, Cast.Week.AddDays(7), WorkloadTaskKind.Private)], seenByMona.Tasks);
         Assert.Equal((0m, 0m, 1m), (seenByMona.Weeks[0].InView, seenByMona.Weeks[0].Other, seenByMona.Weeks[0].Private));
@@ -125,12 +193,12 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     [Fact]
     public async Task A_readable_task_listed_in_no_project_the_reader_may_read_is_other_work_with_no_project()
     {
-        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
         long task = await TaskOfAsync(Cast.Sara, new Work("Hush", Cast.Week, Project: secret, By: Cast.Dina));
         await Cast.Dina.Teams.RemoveMemberAsync(Cast.DesignId, Cast.Sara.Id, Ct);
 
-        WorkloadTask seenBySara = Member(await Workloads(Cast.Sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.CharactersId }, Ct), Cast.Sara).Tasks.Single();
+        WorkloadTask seenBySara = Member(await Workloads(Cast.Sara).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.CharactersId) }, Ct), Cast.Sara).Tasks.Single();
 
         Assert.Equal(new WorkloadTask(task, "Hush", null, Cast.Week, Cast.Week, WorkloadTaskKind.Other), seenBySara);
     }
@@ -143,7 +211,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
 
         await admin.SetDefaultAsync(new DefaultWeeklyCapacityForm { Kind = WeeklyCapacityMeasureKind.TaskCount, Value = 8 }, Ct);
         await admin.SetOverrideAsync(new MemberWeeklyCapacityForm { PersonId = Cast.Mona.Id, Kind = WeeklyCapacityMeasureKind.TaskCount, Value = 3 }, Ct);
-        TeamWorkload workload = await ReadAsync(Cast.Lead);
+        WorkloadDetail workload = await ReadAsync(Cast.Lead);
 
         Assert.Equal((3m, 8m), (Member(workload, Cast.Mona).Capacity, Member(workload, Cast.Lead).Capacity));
     }
@@ -154,22 +222,22 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         TestWorkspace.Member guest = await Cast.Workspace.AddPersonToAsync("Guest Gamal", (Cast.ArtId, TeamRole.Guest));
 
         await ReadAsync(Cast.Workspace.Admin);
-        await Workloads(Cast.Mona).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.CharactersId }, Ct);
+        await Workloads(Cast.Mona).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.CharactersId) }, Ct);
         foreach (TestWorkspace.Member outsider in new[] { Cast.Dina, guest, Cast.Sara })
             await TestWorkspace.AssertRefusedAsync(Refusal.WorkloadNotAllowed, () => ReadAsync(outsider));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Workloads(Cast.Mona).GetTeamAsync(new TeamWorkloadQuery { TeamId = TestWorkspace.UNKNOWN_ID }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Workloads(Cast.Mona).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(TestWorkspace.UNKNOWN_ID) }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, () => ReadAsync(Cast.Mona, WeeklyCapacityMeasure.OfField("Hours")));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure,
-            () => Workloads(Cast.Mona).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.ArtId, Kind = (WeeklyCapacityMeasureKind)9 }, Ct));
-        foreach (TeamWorkloadQuery query in new TeamWorkloadQuery[]
+            () => Workloads(Cast.Mona).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), Kind = (WeeklyCapacityMeasureKind)9 }, Ct));
+        foreach (WorkloadQuery query in new WorkloadQuery[]
                  {
-                     new() { TeamId = Cast.ArtId, Weeks = 0 },
-                     new() { TeamId = Cast.ArtId, Weeks = TeamWorkloadQuery.MAX_WEEKS + 1 },
-                     new() { TeamId = Cast.ArtId, From = DateOnly.MaxValue },
-                     new() { TeamId = Cast.ArtId, From = DateOnly.MinValue },
+                     new() { Scope = WorkloadScope.OfTeam(Cast.ArtId), Weeks = 0 },
+                     new() { Scope = WorkloadScope.OfTeam(Cast.ArtId), Weeks = WorkloadQuery.MAX_WEEKS + 1 },
+                     new() { Scope = WorkloadScope.OfTeam(Cast.ArtId), From = DateOnly.MaxValue },
+                     new() { Scope = WorkloadScope.OfTeam(Cast.ArtId), From = DateOnly.MinValue },
                  })
-            await TestWorkspace.AssertRefusedAsync(Refusal.InvalidWorkloadRange, () => Workloads(Cast.Mona).GetTeamAsync(query, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.InvalidWorkloadRange, () => Workloads(Cast.Mona).GetAsync(query, Ct));
     }
 
     [Fact]
@@ -216,7 +284,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         Connected connected = await Cast.Workspace.Server.Agents.ConnectAsync(Cast.Mona.Browser, AgentAccess.ReadOnly);
         await using McpClient agent = await Cast.Workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
 
-        TeamWorkload workload = await agent.ReadAsync<TeamWorkload>("get_workload", new { query = new { teamId = Cast.ArtId, weeks = 2 } });
+        WorkloadDetail workload = await agent.ReadAsync<WorkloadDetail>("get_workload", new { query = new { scope = new { kind = "Team", id = Cast.ArtId }, weeks = 2 } });
 
         Assert.Equal(2, workload.WeekStarts.Count);
         Assert.Equal("Sketch", Member(workload, Cast.Mona).Tasks.Single().Name);
@@ -287,12 +355,12 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     {
         await FieldAsync(Cast.Lead, (Cast.SpringId, "Hours"));
         WeeklyCapacityMeasure measure = WeeklyCapacityMeasure.OfField("Hours");
-        TeamWorkload before = await ReadAsync(Cast.Lead, measure);
+        WorkloadDetail before = await ReadAsync(Cast.Lead, measure);
         IWeeklyCapacityService admin = Cast.Workspace.Server.Api<IWeeklyCapacityService>(Cast.Workspace.Admin.Browser);
 
         await admin.SetDefaultAsync(new DefaultWeeklyCapacityForm { Kind = WeeklyCapacityMeasureKind.NumberField, FieldName = "Hours", Value = 30 }, Ct);
         await admin.SetOverrideAsync(new MemberWeeklyCapacityForm { PersonId = Cast.Mona.Id, Kind = WeeklyCapacityMeasureKind.NumberField, FieldName = "Hours", Value = 12.5m }, Ct);
-        TeamWorkload after = await ReadAsync(Cast.Lead, measure);
+        WorkloadDetail after = await ReadAsync(Cast.Lead, measure);
 
         Assert.True(measure.IsSameAs(before.Measure));
         Assert.Equal((null, null), (Member(before, Cast.Mona).Capacity, Member(before, Cast.Lead).Capacity));
@@ -315,7 +383,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     [Fact]
     public async Task A_task_the_reader_may_not_read_adds_its_value_to_the_weeks_but_shows_none_to_the_API_or_an_agent()
     {
-        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
         await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
         long secretHours = await FieldAsync(Cast.Dina, (secret, "Hours"));
         long hush = await TaskOfAsync(Cast.Sara, new Work("Hush", Cast.Week, Project: secret, By: Cast.Dina));
@@ -324,7 +392,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         await using McpClient agent = await Cast.Workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
 
         WorkloadMember seen = Member(await ReadAsync(Cast.Mona, WeeklyCapacityMeasure.OfField("Hours")), Cast.Sara);
-        TeamWorkload byAgent = await agent.ReadAsync<TeamWorkload>("get_workload", new { query = new { teamId = Cast.ArtId, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
+        WorkloadDetail byAgent = await agent.ReadAsync<WorkloadDetail>("get_workload", new { query = new { scope = new { kind = "Team", id = Cast.ArtId }, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
 
         Assert.Equal([new WorkloadTask(null, null, null, Cast.Week, Cast.Week, WorkloadTaskKind.Private)], seen.Tasks);
         Assert.Equal((7m, 0), (seen.Weeks[0].Private, seen.Weeks[0].Unvalued));
@@ -357,20 +425,20 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         Connected connected = await Cast.Workspace.Server.Agents.ConnectAsync(Cast.Mona.Browser, AgentAccess.ReadOnly);
         await using McpClient agent = await Cast.Workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
 
-        TeamWorkload workload = await agent.ReadAsync<TeamWorkload>("get_workload", new { query = new { teamId = Cast.ArtId, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
+        WorkloadDetail workload = await agent.ReadAsync<WorkloadDetail>("get_workload", new { query = new { scope = new { kind = "Team", id = Cast.ArtId }, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
 
         Assert.Equal(3m, Member(workload, Cast.Mona).Weeks[0].Total);
     }
 
-    private static WorkloadMember Member(TeamWorkload workload, TestWorkspace.Member member) =>
+    private static WorkloadMember Member(WorkloadDetail workload, TestWorkspace.Member member) =>
         workload.Groups.SelectMany(group => group.Members).Single(row => row.Person.Id == member.Id);
 
     private IWorkloadService Workloads(TestWorkspace.Member member) => Cast.Workspace.Server.Api<IWorkloadService>(member.Browser);
 
-    private Task<TeamWorkload> ReadAsync(TestWorkspace.Member member) => Workloads(member).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.ArtId }, Ct);
+    private Task<WorkloadDetail> ReadAsync(TestWorkspace.Member member) => Workloads(member).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId) }, Ct);
 
-    private Task<TeamWorkload> ReadAsync(TestWorkspace.Member member, WeeklyCapacityMeasure measure) =>
-        Workloads(member).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.ArtId, Kind = measure.Kind, FieldName = measure.FieldName }, Ct);
+    private Task<WorkloadDetail> ReadAsync(TestWorkspace.Member member, WeeklyCapacityMeasure measure) =>
+        Workloads(member).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), Kind = measure.Kind, FieldName = measure.FieldName }, Ct);
 
     private static Task<long> FieldAsync(TestWorkspace.Member maker, (long ProjectId, string Name) field) =>
         maker.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = field.ProjectId, Name = field.Name, Kind = CustomFieldKind.Number }, Ct);

@@ -20,12 +20,15 @@ namespace Hasana.Server.Client.Tests;
 public sealed class WorkloadScreenTests : LocalisedContextBase
 {
     private const long ART = 1;
+    private const long DESIGN = 7;
+    private const long PROGRAMME = 30;
 
     private static readonly DateOnly WEEK = new(2026, 12, 6);
 
     private static readonly DayOfWeek[] SUNDAY_TO_THURSDAY = [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday];
 
     private static readonly PersonSummary MONA = new(4, "Mona Al-Saud", "mona@alnoor.example");
+    private static readonly PersonSummary DINA = new(8, "Dina Al-Otaibi", "dina@alnoor.example");
 
     private static readonly WorkloadTask[] TASKS =
     [
@@ -206,8 +209,8 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     public void The_address_field_is_asked_of_the_server()
     {
         UseLanguage("en");
-        TeamWorkloadQuery? asked = null;
-        Server.Answer<IWorkloadService, TeamWorkloadQuery, TeamWorkload>(service => service.GetTeamAsync(default!, default), query =>
+        WorkloadQuery? asked = null;
+        Server.Answer<IWorkloadService, WorkloadQuery, WorkloadDetail>(service => service.GetAsync(default!, default), query =>
         {
             asked = query;
             return Workload(new WorkloadSetup(WeeklyCapacityMeasure.OfField(query.FieldName), null), [new WorkloadWeek(WEEK, 1, 0, 0)]);
@@ -224,11 +227,56 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     public void Someone_who_may_not_open_it_is_told_why(string code, string message)
     {
         UseLanguage(code);
-        Server.Refuse<IWorkloadService>(service => service.GetTeamAsync(default!, default), Refusal.WorkloadNotAllowed);
+        Server.Refuse<IWorkloadService>(service => service.GetAsync(default!, default), Refusal.WorkloadNotAllowed);
 
         IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.TeamId, ART));
 
         page.WaitForAssertion(() => Assert.Equal(message, page.Find("[role=alert]").TextContent.Trim()));
+    }
+
+    [Theory]
+    [InlineData("en", "Workload of Programme", "Portfolios")]
+    [InlineData("ar", "عبء عمل Programme", "المحافظ")]
+    public void A_portfolios_Workload_groups_its_rows_by_team_with_no_Intake_row_and_watches_the_portfolio(string code, string title, string portfolios)
+    {
+        UseLanguage(code);
+        WorkloadQuery? asked = null;
+        Server.Answer<IWorkloadService, WorkloadQuery, WorkloadDetail>(service => service.GetAsync(default!, default), query =>
+        {
+            asked = query;
+            return PortfolioWorkload(
+            [
+                new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, 6, [new WorkloadWeek(WEEK, 1, 0, 0)], [])], null),
+                new WorkloadGroup(DESIGN, "Design", [new WorkloadMember(DINA, 6, [new WorkloadWeek(WEEK, 2, 0, 0)], [])], null),
+            ]);
+        });
+
+        IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.PortfolioId, PROGRAMME));
+        page.WaitForElement("#workload-member-1-4");
+
+        Assert.Equal(WorkloadScope.OfPortfolio(PROGRAMME), asked!.Scope);
+        Assert.Equal(title, page.Find("h1").TextContent.Trim());
+        Assert.Equal([portfolios, "Programme"], page.FindAll(".breadcrumbs a").Select(link => link.TextContent.Trim()));
+        Assert.Equal("/portfolios/30", page.FindAll(".breadcrumbs a")[1].GetAttribute("href"));
+        Assert.Equal(["Art", "Design"], page.FindAll(".workload-group h2").Select(name => name.TextContent.Trim()));
+        Assert.Equal("2 / 6", page.Find("#workload-cell-7-8-2026-12-06 .workload-count").TextContent);
+        Assert.Empty(page.FindAll(".workload-intake-name"));
+        Assert.Contains(new LiveItem(LiveItemKind.PortfolioWorkload, PROGRAMME), _feed.Watching);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "No open tasks with a Due date assigned to active people in the projects of this portfolio you can see.")]
+    [InlineData("ar", "لا توجد مهام مفتوحة لها تاريخ استحقاق ومسندة إلى أشخاص نشطين في مشاريع هذه المحفظة التي يمكنك رؤيتها.")]
+    public void A_portfolio_with_no_dated_work_of_active_people_says_so(string code, string message)
+    {
+        UseLanguage(code);
+        Server.Answer<IWorkloadService, WorkloadQuery, WorkloadDetail>(service => service.GetAsync(default!, default), _ => PortfolioWorkload([]));
+
+        IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.PortfolioId, PROGRAMME));
+
+        page.WaitForAssertion(() => Assert.Equal(message, page.Find("#workload-empty").TextContent));
+        Assert.Empty(page.FindAll("#workload-grid"));
     }
 
     [Fact]
@@ -248,7 +296,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Spring release", "Campaign", "Private task")]
     [InlineData("ar", "Spring release", "Campaign", "مهمة خاصة")]
-    public void Clicking_a_person_opens_their_row_with_task_bars_on_the_days_they_span_stacked_when_they_overlap(string code, string project, string other, string hidden)
+    public void Clicking_a_person_opens_their_row_with_task_bars_on_the_days_they_span_stacked_when_they_overlap_or_a_short_one_would_grow_into_the_next(string code, string project, string other, string hidden)
     {
         UseLanguage(code);
         IRenderedComponent<WorkloadPage> page = RenderPage();
@@ -262,8 +310,8 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         [
             "is-view --from: 1; --to: 4; --row: 1|Sketch the hero|Sketch the hero · " + project,
             "is-view --from: 2; --to: 10; --row: 2|Rig|Rig · " + project,
-            "is-other --from: 4; --to: 5; --row: 1|Brochure · Campaign|Brochure · " + other,
-            "is-private --from: 5; --to: 22; --row: 1|" + hidden + "|" + hidden,
+            "is-other --from: 4; --to: 5; --row: 3|Brochure · Campaign|Brochure · " + other,
+            "is-private --from: 5; --to: 22; --row: 4|" + hidden + "|" + hidden,
         ], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar =>
             $"{bar.ClassList[^1]} {bar.GetAttribute("style")}|{string.Join(' ', bar.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}|{bar.GetAttribute("title")}"));
         Assert.All(page.FindAll("#workload-tasks-1-4 .workload-task [dir]"), name => Assert.Equal("auto", name.GetAttribute("dir")));
@@ -278,7 +326,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
         page.Find("#workload-toggle-1-4").Click();
 
-        Assert.Equal(["6 2", "7 2", "13 2", "14 2", "20 2", "21 2"], page.FindAll("#workload-tasks-1-4 .workload-day-off").Select(day =>
+        Assert.Equal(["6 4", "7 4", "13 4", "14 4", "20 4", "21 4"], page.FindAll("#workload-tasks-1-4 .workload-day-off").Select(day =>
             string.Join(' ', day.GetAttribute("style")!.Split(';').Select(part => part.Split(':')[1].Trim()))));
     }
 
@@ -348,11 +396,14 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     private void Answer(IReadOnlyList<WorkloadTask> tasks, params WorkloadWeek[] weeks) => Answer(new WorkloadSetup(WeeklyCapacityMeasure.TASK_COUNT, 6, tasks), weeks);
 
     private void Answer(WorkloadSetup setup, params WorkloadWeek[] weeks) =>
-        Server.Answer<IWorkloadService, TeamWorkloadQuery, TeamWorkload>(service => service.GetTeamAsync(default!, default), _ => Workload(setup, weeks));
+        Server.Answer<IWorkloadService, WorkloadQuery, WorkloadDetail>(service => service.GetAsync(default!, default), _ => Workload(setup, weeks));
 
-    private static TeamWorkload Workload(WorkloadSetup setup, IReadOnlyList<WorkloadWeek> weeks) =>
-        new(ART, "Art", setup.Measure, weeks.Select(week => week.Start).ToList(), WEEK, SUNDAY_TO_THURSDAY,
-            [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, setup.Capacity, weeks, setup.Tasks ?? [])])]);
+    private static WorkloadDetail Workload(WorkloadSetup setup, IReadOnlyList<WorkloadWeek> weeks) =>
+        new(WorkloadScope.OfTeam(ART), "Art", setup.Measure, weeks.Select(week => week.Start).ToList(), WEEK, SUNDAY_TO_THURSDAY,
+            [new WorkloadGroup(ART, "Art", [new WorkloadMember(MONA, setup.Capacity, weeks, setup.Tasks ?? [])], new WorkloadIntake([], default))]);
+
+    private static WorkloadDetail PortfolioWorkload(IReadOnlyList<WorkloadGroup> groups) =>
+        new(WorkloadScope.OfPortfolio(PROGRAMME), "Programme", WeeklyCapacityMeasure.TASK_COUNT, [WEEK], WEEK, SUNDAY_TO_THURSDAY, groups);
 
     /// <summary>What a stubbed Workload is measured in, Mona's capacity in it and her tasks, none when not given.</summary>
     private sealed record WorkloadSetup(WeeklyCapacityMeasure Measure, decimal? Capacity, IReadOnlyList<WorkloadTask>? Tasks = null);

@@ -1,3 +1,4 @@
+@using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.Teams
@@ -6,6 +7,7 @@
 @using Hasana.Server.Client.Extensions
 @inject ITeamService Teams
 @inject IProjectService Projects
+@inject IPortfolioService Portfolios
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsOpen)
@@ -21,7 +23,7 @@
 }
 
 @code {
-    private static readonly IReadOnlyList<MentionKind> KINDS = [MentionKind.Person, MentionKind.Team, MentionKind.Project, MentionKind.Task];
+    private static readonly IReadOnlyList<MentionKind> KINDS = [MentionKind.Person, MentionKind.Team, MentionKind.Project, MentionKind.Portfolio, MentionKind.Task];
 
     private readonly List<MentionTarget> _all = new();
     private MentionKind _kind = MentionKind.Person;
@@ -63,6 +65,7 @@
         await AddAsync(async () => (await Teams.GetPeopleAsync(CancellationToken.None)).Select(person => new MentionTarget(MentionKind.Person, person.Id, person.Name)));
         await AddAsync(async () => (await Teams.GetTeamsAsync(CancellationToken.None)).Teams.Select(team => new MentionTarget(MentionKind.Team, team.Id, team.Name)));
         await AddAsync(async () => (await Projects.GetActiveProjectsAsync(CancellationToken.None)).Select(project => new MentionTarget(MentionKind.Project, project.Id, project.Name)));
+        await AddAsync(async () => (await Portfolios.GetPortfoliosAsync(CancellationToken.None)).Select(portfolio => new MentionTarget(MentionKind.Portfolio, portfolio.Id, portfolio.Name)));
         await AddAsync(ReadTasksAsync);
     }
 

@@ -1,0 +1,104 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Domain.Portfolios
+@using Hasana.Domain.Visibility
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<tr id="@Id" class="@(Depth > 0 ? "is-nested" : null)" style="--depth: @Depth">
+    <th scope="row" class="portfolio-name row-linked">
+        <div class="portfolio-name-content">
+            @Lead
+            <NameTile ItemId="ItemId" Name="@Name" IsSmall="true"/>
+            <span class="flex min-w-0 flex-1 flex-col items-start">
+                <a class="row-link font-medium" href="@Href"><UserText Text="@Name"/></a>
+                <VisibilityBadge Visibility="Visibility" Class="badge-sm"/>
+            </span>
+            @if (CanEdit && Values.Count > 0)
+            {
+                <ConfirmButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close" AriaLabel="@Localizer["RemoveFromPortfolio", Name]"
+                               Title="@Localizer["RemoveFromPortfolio", Name]" OnConfirm="OnRemove">
+                    <Message>@Localizer.WithUserText("RemoveValuedItemIntro", Name)</Message>
+                </ConfirmButton>
+            }
+            else if (CanEdit)
+            {
+                <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveFromPortfolio", Name]" Icon="IconName.Close" OnClick="OnRemove"/>
+            }
+        </div>
+    </th>
+    <td class="portfolio-summary">@Summary</td>
+    @foreach (PortfolioColumn column in Shape.Columns)
+    {
+        <td @key="column" data-column="@column">@Cell(column)</td>
+    }
+    @foreach (PortfolioFieldSummary field in Shape.Fields)
+    {
+        <td @key="field.Id" data-field="@field.Id">
+            <PortfolioFieldCell ItemId="ListingId" ItemName="@Name" Field="field" Answer="Values.FirstOrDefault(value => value.FieldId == field.Id)" CanEdit="CanEdit" OnSet="OnSetValue"/>
+        </td>
+    }
+</tr>
+
+@code {
+    /// <summary>The row's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the project or portfolio the row shows, which colours its tile.</summary>
+    [Parameter, EditorRequired]
+    public long ItemId { get; set; }
+
+    /// <summary>The id by which the portfolio lists what the row shows, which its values are set by.</summary>
+    [Parameter, EditorRequired]
+    public long ListingId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The page the row's name opens.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    [Parameter]
+    public ItemVisibility Visibility { get; set; }
+
+    /// <summary>What the table the row stands in shows.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioTableShape Shape { get; set; } = null!;
+
+    /// <summary>How many portfolios were opened in place to reach the row, which indents its name.</summary>
+    [Parameter]
+    public int Depth { get; set; }
+
+    /// <summary>The element id of the button that takes the item out of the portfolio.</summary>
+    [Parameter, EditorRequired]
+    public string RemoveId { get; set; } = string.Empty;
+
+    /// <summary>Whether the row offers to take the item out of the portfolio and to change its values.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Runs when the person takes the item out of the portfolio, confirmed first when it has values.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    /// <summary>What comes before the tile; nothing when null.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    /// <summary>The line that sums up the item.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Summary { get; set; } = null!;
+
+    /// <summary>What a column says of the item.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<PortfolioColumn> Cell { get; set; } = null!;
+
+    /// <summary>The values the item has for the table's Portfolio fields.</summary>
+    [Parameter]
+    public IReadOnlyList<PortfolioFieldAnswer> Values { get; set; } = [];
+
+    /// <summary>Runs with the value the person gives the item for a Portfolio field.</summary>
+    [Parameter]
+    public EventCallback<PortfolioFieldValueForm> OnSetValue { get; set; }
+}

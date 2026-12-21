@@ -150,8 +150,8 @@ public enum Refusal
     /// <summary>The project kind is not Delivery or Backlog.</summary>
     UnknownProjectKind,
 
-    /// <summary>The project visibility is not Public or Private.</summary>
-    UnknownProjectVisibility,
+    /// <summary>The visibility of a project or portfolio is not Public or Private.</summary>
+    UnknownVisibility,
 
     /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
     UnknownStatusCadence,
@@ -210,22 +210,22 @@ public enum Refusal
     /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
     ProjectChangeNotAllowed,
 
-    /// <summary>The custom field name is empty, longer than the limit or holds a control character.</summary>
+    /// <summary>The name of a custom field or Portfolio field is empty, longer than the limit or holds a control character.</summary>
     MissingFieldName,
 
-    /// <summary>Another custom field of the project already has this name, ignoring case.</summary>
+    /// <summary>Another custom field of the project, or another Portfolio field of the portfolio, already has this name, ignoring case.</summary>
     DuplicateFieldName,
 
-    /// <summary>The custom field kind is not Text, Number or Dropdown.</summary>
+    /// <summary>The field kind is not Text, Number or Dropdown.</summary>
     UnknownFieldKind,
 
     /// <summary>A Dropdown has no options, an option is blank, too long or holds a control character, two options share a name, or another kind has options.</summary>
     InvalidFieldOptions,
 
-    /// <summary>No custom field has this id.</summary>
+    /// <summary>No custom field has this id, or no Portfolio field of a portfolio the person may read.</summary>
     UnknownField,
 
-    /// <summary>The value does not fit the custom field: text too long, or an option the field does not have.</summary>
+    /// <summary>The value does not fit the field: text too long, or an option the field does not have.</summary>
     InvalidFieldValue,
 
     /// <summary>The custom field is off its project's list, or the task no longer lives in that project.</summary>
@@ -994,4 +994,52 @@ public enum Refusal
 
     /// <summary>Only a Delivery project has a start date and Target finish.</summary>
     ProjectDatesNeedDeliveryProject,
+
+    /// <summary>The portfolio name is empty, longer than the limit or holds a control character.</summary>
+    MissingPortfolioName,
+
+    /// <summary>No portfolio the caller may read has this id.</summary>
+    UnknownPortfolio,
+
+    /// <summary>Only a team's lead, or the lead of a team above it, creates portfolios for the team.</summary>
+    PortfolioCreationNotAllowed,
+
+    /// <summary>Only people who work on the owning team's projects change its portfolios.</summary>
+    PortfolioChangeNotAllowed,
+
+    /// <summary>Only the owning team's lead, the lead of a team above it, or a workspace admin deletes a portfolio.</summary>
+    PortfolioDeleteNotAllowed,
+
+    /// <summary>Only a Delivery project owns Milestones: a task owned by a Backlog cannot be marked one, nor a Milestone come to be owned by one.</summary>
+    MilestoneNeedsDeliveryProject,
+
+    /// <summary>A Milestone has a plain date and no Start date.</summary>
+    StartDateNotOnMilestone,
+
+    /// <summary>An Access request names neither a project nor a portfolio.</summary>
+    UnknownAccessItemKind,
+
+    /// <summary>The caller may read the item already.</summary>
+    AccessNotNeeded,
+
+    /// <summary>The caller's earlier Access request for the item is still open.</summary>
+    AccessRequestAlreadyOpen,
+
+    /// <summary>No Access request the caller is asked to answer has this id.</summary>
+    UnknownAccessRequest,
+
+    /// <summary>The Access request was answered already or closed by itself.</summary>
+    AccessRequestClosed,
+
+    /// <summary>A portfolio would list itself, directly or through the portfolios nested in it.</summary>
+    PortfolioCycle,
+
+    /// <summary>A Workload is opened on something other than a team or a portfolio.</summary>
+    UnknownWorkloadScope,
+
+    /// <summary>The column is not one a portfolio's table has.</summary>
+    UnknownPortfolioColumn,
+
+    /// <summary>The portfolio does not list the item, or the caller may not read it.</summary>
+    PortfolioItemNotListed,
 }

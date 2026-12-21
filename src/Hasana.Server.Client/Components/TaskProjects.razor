@@ -41,10 +41,7 @@
                     <div class="task-home-head">
                         @if (hasFields)
                         {
-                            <button id="@($"task-home-fold-{home.ProjectId}")" type="button" class="expand-button" aria-expanded="@(isOpen ? "true" : "false")"
-                                    aria-label="@Localizer["ShowProjectFields", home.ProjectName]" @onclick="() => Fold(home.ProjectId)">
-                                <Icon Name="IconName.ChevronRight" Class="size-4"/>
-                            </button>
+                            <ExpandButton Id="@($"task-home-fold-{home.ProjectId}")" IsExpanded="isOpen" AriaLabel="@Localizer["ShowProjectFields", home.ProjectName]" OnClick="() => Fold(home.ProjectId)"/>
                         }
                         else
                         {

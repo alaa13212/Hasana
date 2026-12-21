@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Tasks;
 
-/// <summary>What kind of value a custom field holds.</summary>
+/// <summary>What kind of value a custom field or Portfolio field holds.</summary>
 public enum CustomFieldKind
 {
     /// <summary>Free text.</summary>

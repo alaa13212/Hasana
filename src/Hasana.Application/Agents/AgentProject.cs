@@ -1,5 +1,6 @@
 using Hasana.Application.Projects;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Visibility;
 
 // ReSharper disable NotAccessedPositionalProperty.Global -- an agent reads these answer fields, not this code.
 
@@ -9,7 +10,7 @@ namespace Hasana.Application.Agents;
 ///     A project as an agent reads it. <c>Description</c> is the Overview text as Markdown, each Mention a link named as for a task;
 ///     <c>update_project</c> sends it back as the one it replaces. <c>Owner</c> is the Project owner, null for none.
 /// </summary>
-public sealed record AgentProject(long Id, string Name, string TeamName, ProjectVisibility Visibility, string Description, bool CanEdit, AgentNamed? Owner)
+public sealed record AgentProject(long Id, string Name, string TeamName, ItemVisibility Visibility, string Description, bool CanEdit, AgentNamed? Owner)
 {
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted { get; init; }
@@ -26,6 +27,9 @@ public sealed record AgentProject(long Id, string Name, string TeamName, Project
     /// <summary>A Delivery project's start date, Target finish, first Target finish and whether it is late; null for a Backlog.</summary>
     public ProjectDates? Dates { get; init; }
 
+    /// <summary>A Delivery project's Milestones as its Overview shows them; null for a Backlog.</summary>
+    public ProjectMilestones? Milestones { get; init; }
+
     /// <summary>How often a Delivery project owes a Status update, which agents only read; null for a Backlog.</summary>
     public StatusCadence? StatusCadence { get; init; }
 
@@ -40,4 +44,7 @@ public sealed record AgentProject(long Id, string Name, string TeamName, Project
 
     /// <summary>The Status update asked for by id; null when none was.</summary>
     public AgentStatusUpdate? RequestedStatusUpdate { get; init; }
+
+    /// <summary>The portfolios listing the project that the agent's person may read, by name.</summary>
+    public IReadOnlyList<AgentNamed> Portfolios { get; init; } = [];
 }

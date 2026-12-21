@@ -1,12 +1,17 @@
+using Hasana.Domain.Activity;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, ILiveReach reach) : ITaskOwnership
+internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, ILiveReach reach, IActivityLog activity, IProjectActivityLog projectActivity, IChangeActor actor, TimeProvider clock) : ITaskOwnership
 {
     public async Task<IReadOnlyList<long>> PassOnAsync(PassOn passOn, CancellationToken cancellationToken)
     {
@@ -15,10 +20,12 @@ internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, IL
         if (passOn.IsDeletedProjectSkipped)
             others = others.Where(home => home.Project.DeletedAt == null);
 
-        var homes = await others.Select(home => new { home.TaskId, home.ProjectId }).ToListAsync(cancellationToken);
-        ILookup<long, long> toProject = homes.GroupBy(home => home.TaskId).ToLookup(group => group.Min(home => home.ProjectId), group => group.Key);
+        var homes = await others.Select(home => new { home.TaskId, home.ProjectId, IsDelivery = home.Project.Kind == ProjectKind.Delivery, home.Task.IsMilestone })
+            .ToListAsync(cancellationToken);
+        ILookup<long, long> toProject = homes.GroupBy(home => home.TaskId)
+            .ToLookup(group => group.OrderByDescending(home => home.IsMilestone && home.IsDelivery).ThenBy(home => home.ProjectId).First().ProjectId, group => group.Key);
         foreach (IGrouping<long, long> group in toProject)
-            await HandOverAsync(new HandOver(passOn.FromProjectId, group.Key, group.ToArray()), cancellationToken);
+            await HandOverAsync(new HandOver(passOn.FromProjectId, group.Key, group.ToArray()) { JobActorId = passOn.JobActorId }, cancellationToken);
 
         return toProject.SelectMany(group => group).ToArray();
     }
@@ -34,5 +41,18 @@ internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, IL
             setters => setters.SetProperty(task => task.ProjectId, toProjectId)
                 .SetProperty(task => task.DeletedWithProjectId, task => task.DeletedWithProjectId == fromProjectId ? toProjectId : task.DeletedWithProjectId),
             reach.HandOver(handOver with { TaskIds = affectedIds })), cancellationToken);
+        if (!await db.Projects.IgnoreQueryFilters().AnyAsync(project => project.Id == toProjectId && project.Kind != ProjectKind.Delivery, cancellationToken))
+            return;
+
+        List<TaskItem> stranded = await db.Tasks.IgnoreQueryFilters().Where(task => affectedIds.Contains(task.Id) && task.IsMilestone).ToListAsync(cancellationToken);
+        if (stranded.Count > 0 && handOver.JobActorId is { } jobActorId)
+            actor.RecordAs(jobActorId);
+
+        foreach (TaskItem milestone in stranded)
+        {
+            activity.Record(milestone, new ActivityChange(ActivityKind.MilestoneUnmarked));
+            projectActivity.Record(toProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneUnmarked, milestone));
+            milestone.UnmarkMilestone(clock.GetUtcNow());
+        }
     }
 }

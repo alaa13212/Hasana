@@ -184,12 +184,12 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         list.Find("#new-field-name").Change("Notes");
         list.Find("#new-field-form").Submit();
 
-        Assert.Equal("Another field of this project already has this name.", list.Find("#new-field-form [role=alert]").TextContent.Trim());
+        Assert.Equal("Another field here already has this name.", list.Find("#new-field-form [role=alert]").TextContent.Trim());
 
         list.Find("#unlist-field-1").Click();
 
         IElement sectionAlert = Assert.Single(list.FindAll("#project-fields-section [role=alert]"), alert => alert.Closest("form") is null);
-        Assert.Contains("Another field of this project already has this name.", sectionAlert.TextContent);
+        Assert.Contains("Another field here already has this name.", sectionAlert.TextContent);
     }
 
     [Fact]

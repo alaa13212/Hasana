@@ -16,7 +16,7 @@ internal sealed class HasanaSession : IAsyncDisposable
 {
     private readonly HasanaServer _server;
     private readonly Func<ValueTask>? _onDispose;
-    private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
+    private readonly ConcurrentDictionary<(CookieContainer Cookies, DelegatingHandler? Language), IServiceScope> _clients = new();
 
     public FakeTimeProvider Clock { get; }
 
@@ -49,9 +49,12 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>An Application interface called through the HTTP API with no session cookies.</summary>
     public T Api<T>() where T : notnull => Api<T>(new CookieContainer());
 
-    /// <summary>An Application interface called through the HTTP API using <paramref name="cookies" /> and this session's clock.</summary>
-    public T Api<T>(CookieContainer cookies) where T : notnull =>
-        _clients.GetOrAdd(cookies, BuildClientScope).ServiceProvider.GetRequiredService<T>();
+    /// <summary>
+    ///     An Application interface called through the HTTP API using <paramref name="cookies" /> and this session's clock,
+    ///     from a page in the language <paramref name="language" /> names, or from no page when it is null.
+    /// </summary>
+    public T Api<T>(CookieContainer cookies, DelegatingHandler? language = null) where T : notnull =>
+        _clients.GetOrAdd((cookies, language), BuildClientScope).ServiceProvider.GetRequiredService<T>();
 
     /// <summary>A browser holding a sealed session cookie for <paramref name="personId" /> at this session's current clock time.</summary>
     public CookieContainer CreateSessionBrowser(long personId) => _server.CreateSessionBrowser(personId, Clock.GetUtcNow());
@@ -108,6 +111,9 @@ internal sealed class HasanaSession : IAsyncDisposable
             await _onDispose();
     }
 
-    private IServiceScope BuildClientScope(CookieContainer cookies) =>
-        TestApiClientFactory.CreateScope(CreateDefaultClient(new CookieContainerHandler(cookies)));
+    private IServiceScope BuildClientScope((CookieContainer Cookies, DelegatingHandler? Language) client)
+    {
+        CookieContainerHandler cookies = new(client.Cookies);
+        return TestApiClientFactory.CreateScope(client.Language is null ? CreateDefaultClient(cookies) : CreateDefaultClient(client.Language, cookies));
+    }
 }

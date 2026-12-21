@@ -1,8 +1,8 @@
-@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Visibility
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Visibility == ProjectVisibility.Private)
+@if (Visibility == ItemVisibility.Private)
 {
     <span class="@($"badge badge-ghost {Class}")">@Localizer.Name(Visibility)</span>
 }
@@ -10,7 +10,7 @@
 @code {
     /// <summary>Who may read the project; only a private project is marked.</summary>
     [Parameter, EditorRequired]
-    public ProjectVisibility Visibility { get; set; }
+    public ItemVisibility Visibility { get; set; }
 
     /// <summary>The daisyUI badge classes beside <c>badge</c>, such as <c>badge-sm</c>.</summary>
     [Parameter]

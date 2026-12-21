@@ -4,6 +4,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -150,7 +151,7 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Adding_a_private_subtask_to_a_public_project_opens_it_and_what_is_under_it_but_not_what_is_above()
     {
         long engineering = (await _huda.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _delivery }, Ct)).TeamId;
-        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
+        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ItemVisibility.Private));
         long task = await _huda.QuickAddAsync(secret, "Plan the reorg");
         long child = await _huda.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "List the teams" }, Ct);
         long grandchild = await _huda.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = child, Name = "Ask the leads" }, Ct);
@@ -168,7 +169,7 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_private_task_is_read_by_the_people_who_read_the_other_project_it_lives_in()
     {
         long engineering = (await _huda.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _delivery }, Ct)).TeamId;
-        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
+        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ItemVisibility.Private));
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         long task = await _huda.QuickAddAsync(secret, "Plan the reorg");
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => omar.Tasks.GetTaskAsync(task, Ct));
@@ -183,7 +184,7 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task The_subtasks_of_a_private_task_are_read_by_the_people_who_read_the_other_project_it_lives_in()
     {
         long engineering = (await _huda.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _delivery }, Ct)).TeamId;
-        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
+        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ItemVisibility.Private));
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         long task = await _huda.QuickAddAsync(secret, "Plan the reorg");
         long subtask = await _huda.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "List the teams" }, Ct);
@@ -198,7 +199,7 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_reader_of_a_task_sees_only_the_projects_it_lives_in_that_they_may_read()
     {
         long engineering = (await _huda.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _delivery }, Ct)).TeamId;
-        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
+        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ItemVisibility.Private));
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         long task = await _huda.QuickAddAsync(secret, "Plan the reorg");
         await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = _delivery }, Ct);
@@ -211,7 +212,7 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_reader_of_a_task_through_another_project_is_not_sent_the_name_of_an_owning_project_that_is_private_to_them()
     {
         long engineering = (await _huda.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _delivery }, Ct)).TeamId;
-        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
+        long secret = await _huda.CreateProjectAsync("Reorg", (engineering, ItemVisibility.Private));
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         long task = await _huda.QuickAddAsync(secret, "Plan the reorg");
         await _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = _delivery }, Ct);

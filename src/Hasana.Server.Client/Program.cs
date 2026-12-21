@@ -14,7 +14,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(services => new HttpClient(new SessionEndedHandler(services.GetRequiredService<NavigationManager>())
 {
-    InnerHandler = new KeptAliveSaveHandler { InnerHandler = new HttpClientHandler() },
+    InnerHandler = new PageLanguageHandler { InnerHandler = new KeptAliveSaveHandler { InnerHandler = new HttpClientHandler() } },
 })
 {
     BaseAddress = new Uri(builder.HostEnvironment.BaseAddress),

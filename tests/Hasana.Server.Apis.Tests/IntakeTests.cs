@@ -5,9 +5,9 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -148,7 +148,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Anyone_reads_any_teams_Intake_but_not_the_tasks_they_could_not_otherwise_see()
     {
         TestWorkspace.Member outsider = await _cast.Workspace.AddPersonAsync("Nora Aziz");
-        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long hidden = await _cast.Mona.QuickAddAsync(secret, "Merge teams");
         await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
         await _cast.Mona.AssignTeamAsync(hidden, _cast.EngineeringId);
@@ -173,7 +173,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_lead_opens_a_Private_projects_task_in_their_Intake_and_assigns_it_without_seeing_the_project()
     {
-        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long task = await _cast.Mona.QuickAddAsync(secret, "Merge teams");
         long other = await _cast.Mona.QuickAddAsync(secret, "Tell everyone");
         await _cast.Mona.AssignTeamAsync(task, _cast.EngineeringId);
@@ -225,7 +225,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Whoever_holds_a_task_reads_its_subtasks_but_a_subtask_does_not_open_its_parent()
     {
-        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long parent = await _cast.Mona.QuickAddAsync(secret, "Merge teams");
         long subtask = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Tell everyone" }, Ct);
         long sibling = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Move desks" }, Ct);
@@ -254,7 +254,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         await requester.AssignTeamAsync(_task, _cast.EngineeringId);
         await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
 
-        await _cast.Mona.Projects.SetVisibilityAsync(new() { ProjectId = _cast.ProjectId, Visibility = ProjectVisibility.Private }, Ct);
+        await _cast.Mona.Projects.SetVisibilityAsync(new() { ProjectId = _cast.ProjectId, Visibility = ItemVisibility.Private }, Ct);
         await _cast.Workspace.Admin.Teams.RemoveMemberAsync(_cast.ArtId, requester.Id, Ct);
 
         foreach (TestWorkspace.Member reader in new[] { requester, _cast.Omar, follower })
@@ -286,7 +286,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long platform = await _cast.Workspace.CreateTeamAsync("Platform", _cast.EngineeringId);
         TestWorkspace.Member sara = await _cast.Workspace.AddPersonToAsync("Sara Nasser", (platform, TeamRole.Member));
-        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long task = await _cast.Mona.QuickAddAsync(secret, "Merge teams");
         await _cast.Mona.AssignTeamAsync(task, platform);
 

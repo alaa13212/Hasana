@@ -1,3 +1,4 @@
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Application.Inbox;
@@ -55,10 +56,35 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     }
 
     public Task ProduceNamedOwnerAsync(long projectId, long personId, CancellationToken cancellationToken) =>
-        ProduceAboutProjectAsync(new Notice { Kind = NoticeKind.NamedProjectOwner, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
+        ProduceForAsync(new Notice { Kind = NoticeKind.NamedProjectOwner, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
     public Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken) =>
-        ProduceAboutProjectAsync(new Notice { Kind = NoticeKind.AddedToProject, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
+        ProduceForAsync(new Notice { Kind = NoticeKind.AddedToProject, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
+
+    public Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken) =>
+        ProduceForAsync(new Notice { Kind = NoticeKind.AddedToPortfolio, ActorId = actor.RequirePersonId(), PortfolioId = portfolioId, At = clock.GetUtcNow() }, personId, cancellationToken);
+
+    public async Task ProduceAccessRequestedAsync(AccessRequest request, long teamId, CancellationToken cancellationToken)
+    {
+        long[] recipients = await TeamLeadersOrAncestorLeadsAsync(teamId, request.RequesterId, cancellationToken);
+        Notice notice = new() { Kind = NoticeKind.AccessRequested, ActorId = request.RequesterId, AccessRequestId = request.Id, At = request.CreatedAt };
+        await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
+    }
+
+    public Task ProduceAccessAnsweredAsync(AccessRequest request, CancellationToken cancellationToken)
+    {
+        bool isGranted = request.State == AccessRequestState.Granted;
+        Notice notice = new()
+        {
+            Kind = isGranted ? NoticeKind.AccessGranted : NoticeKind.AccessDeclined,
+            ActorId = actor.RequirePersonId(),
+            AccessRequestId = request.Id,
+            ProjectId = isGranted ? request.ProjectId : null,
+            PortfolioId = isGranted ? request.PortfolioId : null,
+            At = clock.GetUtcNow(),
+        };
+        return ProduceForAsync(notice, request.RequesterId, cancellationToken);
+    }
 
     public async Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken)
     {
@@ -207,6 +233,17 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
         Notice notice = new() { Kind = NoticeKind.PastTargetFinish, ActorId = actorId, ProjectId = project.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
+    }
+
+    public async Task ProduceMilestoneLateAsync(TaskItem milestone, long? changedById, CancellationToken cancellationToken)
+    {
+        Project project = milestone.Project;
+        long[] recipients = project.OwnerId is { } ownerId ? [ownerId] : await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken);
+        if (recipients.Length == 0)
+            return;
+
+        Notice notice = new() { Kind = NoticeKind.MilestoneLate, ActorId = changedById ?? recipients[0], TaskId = milestone.Id, ProjectId = project.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: changedById is null)], cancellationToken);
     }
 
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken)
@@ -398,7 +435,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, admins, ShouldIncludeActor: true)], cancellationToken);
     }
 
-    private Task ProduceAboutProjectAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
+    /// <summary>Delivers <paramref name="notice" /> to the person with <paramref name="personId" /> alone, unless they made it.</summary>
+    private Task ProduceForAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
 
     /// <summary>Delivers a notice no person's change produced, about a project, as by its owner or else its first recipient.</summary>

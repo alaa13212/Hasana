@@ -1177,6 +1177,106 @@
         z-index: 1;
     }
 
+    /* A portfolio's table scrolls sideways under its names, which stay in view. */
+    .portfolio-scroll {
+        --portfolio-name: 16rem;
+        overflow-x: auto;
+        scroll-padding-inline-start: var(--portfolio-name);
+        max-inline-size: 100%;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+    }
+
+    .portfolio-table {
+        min-inline-size: max-content;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .portfolio-table :is(th, td) {
+        padding: 0.5rem 0.75rem;
+        vertical-align: middle;
+        text-align: start;
+    }
+
+    .portfolio-table tbody th {
+        font-weight: inherit;
+    }
+
+    .portfolio-table td {
+        max-inline-size: 18rem;
+        border-inline-start: 1px solid var(--color-base-300);
+    }
+
+    .portfolio-table .portfolio-summary {
+        inline-size: 23rem;
+        max-inline-size: 23rem;
+        border-inline-start: 0;
+    }
+
+    .portfolio-table .portfolio-name {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 2;
+        inline-size: var(--portfolio-name);
+        min-inline-size: var(--portfolio-name);
+        max-inline-size: var(--portfolio-name);
+        border-inline-end: 1px solid var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
+    .portfolio-table tbody .portfolio-name:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
+    }
+
+    .portfolio-name-content {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding-inline-start: calc(var(--depth) * 2.25rem);
+    }
+
+    .portfolio-note {
+        padding-inline-start: calc(var(--depth) * 2.25rem);
+    }
+
+    .portfolio-value {
+        inline-size: 9rem;
+    }
+
+    .portfolio-value-refusal {
+        inline-size: 14rem;
+        white-space: normal;
+    }
+
+    /* A value lines up with its column whichever way its own words run. */
+    [dir=rtl] .portfolio-value:dir(ltr),
+    [dir=ltr] .portfolio-value:dir(rtl) {
+        text-align: end;
+    }
+
+    .filter-popover.portfolio-columns-panel {
+        gap: 0.15rem;
+        inline-size: 17rem;
+    }
+
+    /* On a phone a nested portfolio opens as its own page. */
+    @media (width < 48rem) {
+        .portfolio-scroll {
+            --portfolio-name: 11rem;
+        }
+
+        .portfolio-value-refusal {
+            inline-size: 9rem;
+        }
+
+        .portfolio-table .is-nested,
+        .expand-button.portfolio-open,
+        .portfolio-name-content .name-tile {
+            display: none;
+        }
+    }
+
     .row-linked .dropdown.dropdown-open {
         z-index: 20;
     }
@@ -2200,6 +2300,17 @@
         margin-block: calc(-1 * var(--workload-lane-padding));
     }
 
+    /* A team's dated Intake tasks wait above its members on dashed bars. */
+    .workload-intake-name {
+        font-size: 0.82rem;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+    }
+
+    .workload-lane.is-intake .workload-task {
+        border-style: dashed;
+        border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+    }
+
     .workload-grid > .workload-lane-gap {
         padding: 0;
     }
@@ -2231,9 +2342,11 @@
         background: color-mix(in oklab, var(--color-primary) 10%, transparent);
     }
 
-    /* A bar that moves from the Workload is picked up, and the one being dragged stays faint where it was. */
-    .workload-task[data-slot-item] {
-        cursor: grab;
+    /* A bar that moves from the Workload is picked up where panes sit beside the page, the width page.js names, and the one being dragged stays faint where it was. */
+    @media (width >= 64rem) {
+        .workload-task[data-slot-item] {
+            cursor: grab;
+        }
     }
 
     .workload-task.sortable-ghost {
@@ -2288,14 +2401,17 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /* A bar is tinted with its kind's colour and marked at its start the way the legend draws the kind. */
+    /* A bar is tinted with its kind's colour and marked at its start the way the legend draws the kind. A short bar grows past its days to show the
+       start of its name, as the lane keeps its row clear for; its title holds the whole name. */
     .workload-task {
         position: relative;
         grid-column: var(--from) / var(--to);
         grid-row: var(--row);
+        justify-self: start;
         display: flex;
         gap: 0.25rem;
-        min-inline-size: 0;
+        inline-size: calc(100% - 4px);
+        min-inline-size: 5rem;
         margin-inline: 2px;
         padding-block: 0.2rem;
         padding-inline: 0.65rem 0.4rem;
@@ -2308,6 +2424,19 @@
         line-height: 1.3;
         text-align: start;
         cursor: pointer;
+    }
+
+    /* A bar's part in one week, laid over it so a click says which week was clicked. The lane's days run the same way in every language, so in an
+       Arabic bar a part starts from the bar's end. */
+    .workload-task-week {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: calc((var(--week-from) - var(--from)) / (var(--to) - var(--from)) * 100%);
+        inline-size: calc((var(--week-to) - var(--week-from)) / (var(--to) - var(--from)) * 100%);
+    }
+
+    .workload-task[dir="rtl"] .workload-task-week {
+        inset-inline-start: calc((var(--to) - var(--week-to)) / (var(--to) - var(--from)) * 100%);
     }
 
     .workload-task::before {
@@ -2343,7 +2472,7 @@
         z-index: 1;
         justify-self: start;
         inline-size: max-content;
-        min-inline-size: calc(100% - 4px);
+        min-inline-size: max(5rem, calc(100% - 4px));
         max-inline-size: 16rem;
         flex-wrap: wrap;
         box-shadow: 0 2px 6px color-mix(in oklab, var(--color-base-content) 18%, transparent);
@@ -2540,6 +2669,21 @@
     /* The task pane */
     .task-pane {
         border-inline-start: 1px solid var(--color-base-300);
+    }
+
+    /* A pane risen from the bottom of a narrow screen, and room under the page before it as tall as the pane can be, so the page's last rows scroll up above it. */
+    @media (width < 64rem) {
+        :root {
+            --pane-sheet-size: 70dvh;
+        }
+
+        .pane-sheet {
+            max-block-size: var(--pane-sheet-size);
+        }
+
+        :has(+ .pane-sheet) {
+            padding-block-end: var(--pane-sheet-size);
+        }
     }
 
     @media (width >= 64rem) {

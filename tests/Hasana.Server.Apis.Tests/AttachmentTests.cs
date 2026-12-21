@@ -9,11 +9,11 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -414,7 +414,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Lead));
-        _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        _project = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }
 

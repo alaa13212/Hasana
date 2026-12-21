@@ -35,7 +35,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         RefusalRules.Enforce(form.Target);
         RequireComplete(form.Target);
         RefusalRules.Enforce(form.Settings);
-        FilterRules.Enforce(form.Settings.Where);
+        FilterRules.EnforceTasks(form.Settings.Where);
         if (!await MaySaveAsync(form.Target, cancellationToken))
             throw new RefusedException(Refusal.SavedDefaultNotAllowed);
 
@@ -78,7 +78,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         RequireViews(form.Target);
         RefusalRules.Enforce(form);
         RefusalRules.Enforce(form.Settings);
-        FilterRules.Enforce(form.Settings.Where);
+        FilterRules.EnforceTasks(form.Settings.Where);
         await RequireMaySaveAsync(form.Target, cancellationToken);
         long id = 0;
         await ChangeHoldingPageAsync(form.Target, async () =>
@@ -95,7 +95,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
     public async Task ChangeViewAsync(ChangeViewForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form.Settings);
-        FilterRules.Enforce(form.Settings.Where);
+        FilterRules.EnforceTasks(form.Settings.Where);
         await ChangeExistingAsync(form, async view =>
         {
             form.Settings.ForPage(form.Target.Page).WriteTo(view);

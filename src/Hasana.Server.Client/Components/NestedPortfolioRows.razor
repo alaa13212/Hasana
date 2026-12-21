@@ -1,0 +1,60 @@
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Refusals
+@inject IPortfolioService PortfolioService
+@inject IStringLocalizer<Strings> Localizer
+
+<LiveWatch Item="@(new LiveItem(LiveItemKind.Portfolio, PortfolioId))" OnChanged="LoadAsync"/>
+@if (_detail is { } detail)
+{
+    @foreach (PortfolioProjectRow row in detail.Projects)
+    {
+        <LiveWatch @key="row.ProjectId" Item="@(new LiveItem(LiveItemKind.Project, row.ProjectId))" OnChanged="LoadAsync"/>
+    }
+    <PortfolioRows Detail="detail" IdPrefix="@($"nested-{PortfolioId}")" Shape="Shape" Depth="Depth"/>
+}
+else
+{
+    <PortfolioNoteRow Shape="Shape" Depth="Depth" Text="@Localizer[_isMissing ? "PortfolioNotFound" : "Loading"]"/>
+}
+
+@code {
+    private PortfolioDetail? _detail;
+    private long _loadedId;
+    private bool _isMissing;
+
+    /// <summary>The id of the nested portfolio whose items are listed in place.</summary>
+    [Parameter, EditorRequired]
+    public long PortfolioId { get; set; }
+
+    /// <summary>What the table the rows stand in shows.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioTableShape Shape { get; set; } = null!;
+
+    /// <summary>How many portfolios were opened in place to reach the rows, this one included.</summary>
+    [Parameter, EditorRequired]
+    public int Depth { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == PortfolioId)
+            return;
+
+        _loadedId = PortfolioId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _detail = await PortfolioService.GetPortfolioAsync(PortfolioId, CancellationToken.None);
+            _isMissing = false;
+        }
+        catch (RefusedException)
+        {
+            _detail = null;
+            _isMissing = true;
+        }
+    }
+}

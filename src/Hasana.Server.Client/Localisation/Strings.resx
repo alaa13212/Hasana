@@ -594,12 +594,6 @@
   <data name="ProjectKindBacklog" xml:space="preserve">
     <value>Backlog</value>
   </data>
-  <data name="ProjectVisibilityPublic" xml:space="preserve">
-    <value>Public to the workspace</value>
-  </data>
-  <data name="ProjectVisibilityPrivate" xml:space="preserve">
-    <value>Private</value>
-  </data>
   <data name="ProjectVisibility" xml:space="preserve">
     <value>Visibility</value>
   </data>
@@ -611,9 +605,6 @@
   </data>
   <data name="AddToProject" xml:space="preserve">
     <value>Add to project</value>
-  </data>
-  <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
-    <value>Choose public to the workspace or private.</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
     <value>Choose weekly, every 2 weeks, monthly or off.</value>
@@ -1093,7 +1084,7 @@
     <value>Enter the field's name, up to 200 characters.</value>
   </data>
   <data name="RefusalDuplicateFieldName" xml:space="preserve">
-    <value>Another field of this project already has this name.</value>
+    <value>Another field here already has this name.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
     <value>Pick Text, Number or Dropdown.</value>
@@ -1387,6 +1378,12 @@
     <value>Private team</value>
   </data>
   <data name="PrivatePortfolio" xml:space="preserve">
+    <value>Private portfolio</value>
+  </data>
+  <data name="AccessItemKindProject" xml:space="preserve">
+    <value>Private project</value>
+  </data>
+  <data name="AccessItemKindPortfolio" xml:space="preserve">
     <value>Private portfolio</value>
   </data>
   <data name="TaskFilterIncomplete" xml:space="preserve">
@@ -3828,10 +3825,10 @@
   <data name="NothingToPick" xml:space="preserve">
     <value>Nothing to pick.</value>
   </data>
-  <data name="FilterMe" xml:space="preserve">
+  <data name="SearchValueMe" xml:space="preserve">
     <value>Me</value>
   </data>
-  <data name="FilterMyTeams" xml:space="preserve">
+  <data name="SearchValueMyTeams" xml:space="preserve">
     <value>My teams</value>
   </data>
   <data name="FilterYes" xml:space="preserve">
@@ -4153,7 +4150,7 @@
     <value>“{0}” was searched as words. Pick a match from the list to filter by it.</value>
   </data>
   <data name="SearchHintOperators" xml:space="preserve">
-    <value>Try assignee:me, is:open or due:today.</value>
+    <value>Try assignee:me, is:open, due:today or find:projects.</value>
   </data>
   <data name="CopySearchLink" xml:space="preserve">
     <value>Copy link</value>
@@ -5478,6 +5475,9 @@
   <data name="WorkloadSentToIntake" xml:space="preserve">
     <value>{0} now waits in the Intake of {1}, with {2} as Suggested assignee.</value>
   </data>
+  <data name="WorkloadIntakePane" xml:space="preserve">
+    <value>Intake task</value>
+  </data>
   <data name="RecordADecision" xml:space="preserve">
     <value>Record a decision</value>
   </data>
@@ -5780,5 +5780,425 @@
   </data>
   <data name="RefusalSupersedingLoop" xml:space="preserve">
     <value>A decision can’t supersede one that supersedes it.</value>
+  </data>
+  <data name="MarkMilestone" xml:space="preserve">
+    <value>Mark as milestone</value>
+  </data>
+  <data name="UnmarkMilestone" xml:space="preserve">
+    <value>Make it a task again</value>
+  </data>
+  <data name="Milestone" xml:space="preserve">
+    <value>Milestone</value>
+  </data>
+  <data name="Milestones" xml:space="preserve">
+    <value>Milestones</value>
+  </data>
+  <data name="MilestoneDate" xml:space="preserve">
+    <value>Milestone date</value>
+  </data>
+  <data name="MilestoneDateChangedTo" xml:space="preserve">
+    <value>Milestone date changed to {0}</value>
+  </data>
+  <data name="MilestoneDateCleared" xml:space="preserve">
+    <value>Milestone date cleared</value>
+  </data>
+  <data name="ActivityMilestoneMarked" xml:space="preserve">
+    <value>marked the task a milestone</value>
+  </data>
+  <data name="ActivityMilestoneUnmarked" xml:space="preserve">
+    <value>made the milestone a task again</value>
+  </data>
+  <data name="ActivityMilestoneDateSet" xml:space="preserve">
+    <value>set the milestone date to {0}</value>
+  </data>
+  <data name="ActivityMilestoneDateChanged" xml:space="preserve">
+    <value>changed the milestone date from {0} to {1}</value>
+  </data>
+  <data name="ActivityMilestoneDateCleared" xml:space="preserve">
+    <value>cleared the milestone date from {0}</value>
+  </data>
+  <data name="ProjectActivityMilestoneMarked" xml:space="preserve">
+    <value>marked {0} a milestone</value>
+  </data>
+  <data name="ProjectActivityMilestoneUnmarked" xml:space="preserve">
+    <value>made the milestone {0} a task again</value>
+  </data>
+  <data name="ProjectActivityMilestoneReached" xml:space="preserve">
+    <value>reached the milestone {0}</value>
+  </data>
+  <data name="ProjectActivityMilestoneMoved" xml:space="preserve">
+    <value>moved the milestone {0} from {1} to {2}</value>
+  </data>
+  <data name="ProjectActivityMilestoneDateSet" xml:space="preserve">
+    <value>set the date of the milestone {0} to {1}</value>
+  </data>
+  <data name="ProjectActivityMilestoneDateCleared" xml:space="preserve">
+    <value>cleared the date of the milestone {0}, which was {1}</value>
+  </data>
+  <data name="NoMilestoneDate" xml:space="preserve">
+    <value>No date</value>
+  </data>
+  <data name="MilestoneReached" xml:space="preserve">
+    <value>Reached</value>
+  </data>
+  <data name="AllMilestones" xml:space="preserve">
+    <value>All milestones</value>
+  </data>
+  <data name="NoMilestones" xml:space="preserve">
+    <value>No milestones yet.</value>
+  </data>
+  <data name="FilterFieldMilestone" xml:space="preserve">
+    <value>Milestone</value>
+  </data>
+  <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
+    <value>Only Delivery projects have milestones.</value>
+  </data>
+  <data name="RefusalStartDateNotOnMilestone" xml:space="preserve">
+    <value>A milestone has one date and no Start date.</value>
+  </data>
+  <data name="TodayLateMilestone" xml:space="preserve">
+    <value>Your milestone, passed</value>
+  </data>
+  <data name="TodayDueMilestone" xml:space="preserve">
+    <value>Your milestone, due today</value>
+  </data>
+  <data name="FilterOfTasks" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="FilterOfProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="FilterOfLabel" xml:space="preserve">
+    <value>Search for</value>
+  </data>
+  <data name="FilterFieldProjectKind" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="FilterFieldProjectTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="FilterFieldProjectStartDate" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+  <data name="FilterFieldTargetFinish" xml:space="preserve">
+    <value>Target finish</value>
+  </data>
+  <data name="FilterFieldProjectLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="FilterFieldProjectCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="SearchValueOpenProject" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="FilterFieldProjectStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="FilterFieldProjectOwner" xml:space="preserve">
+    <value>Project owner</value>
+  </data>
+  <data name="SearchValueNoStatus" xml:space="preserve">
+    <value>None yet</value>
+  </data>
+  <data name="NoProjectFilterResults" xml:space="preserve">
+    <value>No projects match this filter.</value>
+  </data>
+  <data name="SearchOperatorFind" xml:space="preserve">
+    <value>find</value>
+  </data>
+  <data name="SearchOperatorKind" xml:space="preserve">
+    <value>kind</value>
+  </data>
+  <data name="SearchOperatorFinish" xml:space="preserve">
+    <value>finish</value>
+  </data>
+  <data name="SearchOperatorStatus" xml:space="preserve">
+    <value>status</value>
+  </data>
+  <data name="SearchOperatorOwner" xml:space="preserve">
+    <value>owner</value>
+  </data>
+  <data name="ItemVisibilityPublic" xml:space="preserve">
+    <value>Public to the workspace</value>
+  </data>
+  <data name="ItemVisibilityPrivate" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="RefusalUnknownVisibility" xml:space="preserve">
+    <value>Choose public to the workspace or private.</value>
+  </data>
+  <data name="Portfolios" xml:space="preserve">
+    <value>Portfolios</value>
+  </data>
+  <data name="CreatePortfolio" xml:space="preserve">
+    <value>Create portfolio</value>
+  </data>
+  <data name="PortfolioName" xml:space="preserve">
+    <value>Portfolio name</value>
+  </data>
+  <data name="PortfolioTeamHint" xml:space="preserve">
+    <value>You can pick a team you lead or a team beneath it. Everyone who works on its projects can change the portfolio.</value>
+  </data>
+  <data name="PortfolioVisibility" xml:space="preserve">
+    <value>Who can see this portfolio</value>
+  </data>
+  <data name="PortfolioVisibilityIntro" xml:space="preserve">
+    <value>Seeing a portfolio never shows a project the person can't already read.</value>
+  </data>
+  <data name="PortfolioSharedWithTeam" xml:space="preserve">
+    <value>People who work on the owning team's projects and workspace admins can already read it.</value>
+  </data>
+  <data name="NoPortfolios" xml:space="preserve">
+    <value>No portfolios yet.</value>
+  </data>
+  <data name="PortfolioNotFound" xml:space="preserve">
+    <value>This portfolio does not exist.</value>
+  </data>
+  <data name="AddProjectToPortfolio" xml:space="preserve">
+    <value>Add project</value>
+  </data>
+  <data name="AddToPortfolio" xml:space="preserve">
+    <value>Add to portfolio</value>
+  </data>
+  <data name="RenamePortfolio" xml:space="preserve">
+    <value>Rename portfolio</value>
+  </data>
+  <data name="PortfolioSettings" xml:space="preserve">
+    <value>Portfolio settings</value>
+  </data>
+  <data name="ShowCompletedProjects" xml:space="preserve">
+    <value>Show completed ({0})</value>
+  </data>
+  <data name="RemoveFromPortfolio" xml:space="preserve">
+    <value>Remove {0} from the portfolio</value>
+  </data>
+  <data name="PortfolioMembers" xml:space="preserve">
+    <value>Portfolio members</value>
+  </data>
+  <data name="PortfolioMembersIntro" xml:space="preserve">
+    <value>Portfolio members can read the portfolio but not change it. They see only the projects they can already read.</value>
+  </data>
+  <data name="NoPortfolioMembers" xml:space="preserve">
+    <value>No Portfolio members yet.</value>
+  </data>
+  <data name="DeletePortfolio" xml:space="preserve">
+    <value>Delete portfolio</value>
+  </data>
+  <data name="DeletePortfolioIntro" xml:space="preserve">
+    <value>The portfolio {0} is deleted for good. The projects it lists stay as they are.</value>
+  </data>
+  <data name="DeletePortfolioChangeNote" xml:space="preserve">
+    <value>Only the leads of {0}, the leads of a team above it and workspace admins can delete this portfolio.</value>
+  </data>
+  <data name="RefusalMissingPortfolioName" xml:space="preserve">
+    <value>Give the portfolio a name.</value>
+  </data>
+  <data name="RefusalUnknownPortfolio" xml:space="preserve">
+    <value>This portfolio no longer exists. Reload the page.</value>
+  </data>
+  <data name="RefusalPortfolioCreationNotAllowed" xml:space="preserve">
+    <value>Only the leads of a team, or of a team above it, can create a portfolio for it.</value>
+  </data>
+  <data name="RefusalPortfolioChangeNotAllowed" xml:space="preserve">
+    <value>Only people who work on the owning team's projects can change this portfolio.</value>
+  </data>
+  <data name="RefusalPortfolioDeleteNotAllowed" xml:space="preserve">
+    <value>Only the owning team's leads, the leads of a team above it and workspace admins can delete this portfolio.</value>
+  </data>
+  <data name="NoProjectPortfolios" xml:space="preserve">
+    <value>This project is in no portfolio you can see.</value>
+  </data>
+  <data name="PortfolioOwnedBy" xml:space="preserve">
+    <value>Owned by {0}</value>
+  </data>
+  <data name="NoAccessToItemsOne" xml:space="preserve">
+    <value>You don't have access to 1 item</value>
+  </data>
+  <data name="NoAccessToItemsTwo" xml:space="preserve">
+    <value>You don't have access to 2 items</value>
+  </data>
+  <data name="NoAccessToItemsFew" xml:space="preserve">
+    <value>You don't have access to {0} items</value>
+  </data>
+  <data name="NoAccessToItemsMany" xml:space="preserve">
+    <value>You don't have access to {0} items</value>
+  </data>
+  <data name="NoAccessToItemsOther" xml:space="preserve">
+    <value>You don't have access to {0} items</value>
+  </data>
+  <data name="ShowPrivateItems" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="HidePrivateItems" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="RequestAccess" xml:space="preserve">
+    <value>Request access</value>
+  </data>
+  <data name="AccessAsked" xml:space="preserve">
+    <value>Requested</value>
+  </data>
+  <data name="GrantAccess" xml:space="preserve">
+    <value>Grant</value>
+  </data>
+  <data name="DeclineAccess" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="DeclineAccessTitle" xml:space="preserve">
+    <value>Decline access request</value>
+  </data>
+  <data name="DeclineAccessReason" xml:space="preserve">
+    <value>Why are you declining it? (optional)</value>
+  </data>
+  <data name="AccessGrantedBy" xml:space="preserve">
+    <value>Granted by {0}</value>
+  </data>
+  <data name="AccessDeclinedBy" xml:space="preserve">
+    <value>Declined by {0}</value>
+  </data>
+  <data name="AccessNoLongerNeeded" xml:space="preserve">
+    <value>No longer needed</value>
+  </data>
+  <data name="AccessDeclineReasonShown" xml:space="preserve">
+    <value>Reason: {0}</value>
+  </data>
+  <data name="RefusalUnknownAccessItemKind" xml:space="preserve">
+    <value>Ask for access to a project or a portfolio.</value>
+  </data>
+  <data name="RefusalAccessNotNeeded" xml:space="preserve">
+    <value>You can already open this item.</value>
+  </data>
+  <data name="RefusalAccessRequestAlreadyOpen" xml:space="preserve">
+    <value>You already asked for access to this item; wait for the answer.</value>
+  </data>
+  <data name="RefusalUnknownAccessRequest" xml:space="preserve">
+    <value>This access request is not one you can answer.</value>
+  </data>
+  <data name="RefusalAccessRequestClosed" xml:space="preserve">
+    <value>This access request was already answered or is no longer needed.</value>
+  </data>
+  <data name="NoPortfolioItems" xml:space="preserve">
+    <value>No projects or portfolios in this portfolio yet.</value>
+  </data>
+  <data name="AddPortfolioToPortfolio" xml:space="preserve">
+    <value>Add portfolio</value>
+  </data>
+  <data name="Portfolio" xml:space="preserve">
+    <value>Portfolio</value>
+  </data>
+  <data name="ChoosePortfolio" xml:space="preserve">
+    <value>Choose a portfolio</value>
+  </data>
+  <data name="NestedPortfolios" xml:space="preserve">
+    <value>Nested portfolios</value>
+  </data>
+  <data name="ShowNestedPortfolio" xml:space="preserve">
+    <value>Show what {0} lists</value>
+  </data>
+  <data name="LatestFinish" xml:space="preserve">
+    <value>Latest finish</value>
+  </data>
+  <data name="RefusalPortfolioCycle" xml:space="preserve">
+    <value>A portfolio cannot list itself, directly or through the portfolios in it.</value>
+  </data>
+  <data name="BackToPortfolio" xml:space="preserve">
+    <value>Back to {0}</value>
+  </data>
+  <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
+    <value>Every project in this portfolio is completed.</value>
+  </data>
+  <data name="HiddenPortfolioItemsZero" xml:space="preserve">
+    <value>This portfolio lists nothing you can see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOne" xml:space="preserve">
+    <value>This portfolio lists 1 item you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsTwo" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsFew" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsMany" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOther" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="WorkloadPortfolioEmpty" xml:space="preserve">
+    <value>No open tasks with a Due date assigned to active people in the projects of this portfolio you can see.</value>
+  </data>
+  <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
+    <value>That is not a team or a portfolio, so it has no Workload.</value>
+  </data>
+  <data name="PortfolioSummaryColumn" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="PortfolioColumnOwningTeam" xml:space="preserve">
+    <value>Owning team</value>
+  </data>
+  <data name="PortfolioColumnProjectOwner" xml:space="preserve">
+    <value>Project owner</value>
+  </data>
+  <data name="PortfolioColumnMilestoneProgress" xml:space="preserve">
+    <value>Milestones</value>
+  </data>
+  <data name="PortfolioColumnLateTasks" xml:space="preserve">
+    <value>Late tasks</value>
+  </data>
+  <data name="PortfolioColumnLastStatusUpdate" xml:space="preserve">
+    <value>Last status update</value>
+  </data>
+  <data name="PortfolioColumnStartDate" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+  <data name="PortfolioColumnNextMilestone" xml:space="preserve">
+    <value>Next milestone</value>
+  </data>
+  <data name="PortfolioColumnWaitingInIntake" xml:space="preserve">
+    <value>Waiting in Intake</value>
+  </data>
+  <data name="PortfolioMilestonesReached" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="PortfolioColumns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="PortfolioColumnsIntro" xml:space="preserve">
+    <value>Everyone who opens this portfolio sees the same columns.</value>
+  </data>
+  <data name="PortfolioFieldValueOf" xml:space="preserve">
+    <value>{0} for {1}</value>
+  </data>
+  <data name="PortfolioFields" xml:space="preserve">
+    <value>Portfolio fields</value>
+  </data>
+  <data name="PortfolioFieldsIntro" xml:space="preserve">
+    <value>Extra columns of this portfolio alone, with a value for each project and portfolio in it.</value>
+  </data>
+  <data name="NoPortfolioFields" xml:space="preserve">
+    <value>This portfolio has no fields.</value>
+  </data>
+  <data name="NewPortfolioField" xml:space="preserve">
+    <value>New Portfolio field</value>
+  </data>
+  <data name="DeletePortfolioField" xml:space="preserve">
+    <value>Delete field</value>
+  </data>
+  <data name="DeletePortfolioFieldIntro" xml:space="preserve">
+    <value>The field {0} and every value it has in this portfolio are deleted for good.</value>
+  </data>
+  <data name="RefusalUnknownPortfolioColumn" xml:space="preserve">
+    <value>This is not a column a portfolio can show.</value>
+  </data>
+  <data name="RefusalPortfolioItemNotListed" xml:space="preserve">
+    <value>This portfolio no longer lists this item, or you can't see it. Reload the page.</value>
+  </data>
+  <data name="RemoveValuedItemIntro" xml:space="preserve">
+    <value>{0} has field values in this portfolio. Removing it from the portfolio deletes them for good.</value>
+  </data>
+  <data name="UnreadableFieldNumber" xml:space="preserve">
+    <value>This number can't be saved, so the saved value is unchanged. Use a number such as 1250.5.</value>
   </data>
 </root>

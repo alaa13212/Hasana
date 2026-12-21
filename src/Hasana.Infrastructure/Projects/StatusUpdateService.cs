@@ -31,6 +31,7 @@ internal sealed class StatusUpdateService(
     INoticeProducer notices,
     IChangeActor actor,
     IWorkingCalendarService calendars,
+    IMilestoneReader milestones,
     TimeProvider clock) : IStatusUpdateService
 {
     public async Task<StatusUpdateList> GetStatusUpdatesAsync(long projectId, CancellationToken cancellationToken)
@@ -38,8 +39,7 @@ internal sealed class StatusUpdateService(
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
         bool canEdit = await access.CanWorkAsync(project.TeamId, cancellationToken);
         List<StatusUpdate> newestFirst = await db.StatusUpdates.AsNoTracking().Include(update => update.Author)
-            .Where(update => update.ProjectId == projectId)
-            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+            .Where(update => update.ProjectId == projectId).NewestFirst()
             .ToListAsync(cancellationToken);
         StatusUpdateView? latest = newestFirst.Count > 0 ? await ViewAsync(newestFirst[0], canEdit, cancellationToken) : null;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
@@ -173,7 +173,7 @@ internal sealed class StatusUpdateService(
             return;
 
         StatusUpdate? latest = await db.StatusUpdates.Where(item => item.ProjectId == projectId && item.Id != deletedId)
-            .OrderByDescending(item => item.PostedAt).ThenByDescending(item => item.Id).FirstOrDefaultAsync(cancellationToken);
+            .NewestFirst().FirstOrDefaultAsync(cancellationToken);
         if (latest?.Value != StatusUpdateValue.Complete)
             await completion.ReopenAsync(project, cancellationToken);
     }
@@ -211,12 +211,12 @@ internal sealed class StatusUpdateService(
         int completed = await counted.CountAsync(task => task.ClosedAt != null, cancellationToken);
         IQueryable<long> late = db.TasksLateOn(calendar.Today).Select(task => task.Id);
         int lateCount = await counted.CountAsync(task => late.Contains(task.Id), cancellationToken);
-        return new ProgressSnapshot(total, completed, MilestoneCount: 0, ReachedMilestoneCount: 0, lateCount);
+        MilestoneCount owned = await milestones.CountAsync(projectId, cancellationToken);
+        return new ProgressSnapshot(total, completed, owned.Count, owned.ReachedCount, lateCount);
     }
     /// <summary>When the newest Status update of the project with <paramref name="projectId" /> was posted and what it said; null for none.</summary>
     private Task<StatusMark?> ReadLatestMarkAsync(long projectId, CancellationToken cancellationToken) =>
-        db.StatusUpdates.AsNoTracking().Where(update => update.ProjectId == projectId)
-            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+        db.StatusUpdates.AsNoTracking().Where(update => update.ProjectId == projectId).NewestFirst()
             .Select(update => (StatusMark?)new StatusMark(update.PostedAt, update.Value))
             .FirstOrDefaultAsync(cancellationToken);
 }

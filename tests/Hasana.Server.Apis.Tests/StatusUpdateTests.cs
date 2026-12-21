@@ -7,6 +7,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -36,7 +37,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         _guest = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Guest));
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
         _project = await _mona.CreateProjectAsync("Spring release", _art);
-        _private = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        _private = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();

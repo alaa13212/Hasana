@@ -28,6 +28,8 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
                 MappingRows = notice.MappingRows,
                 AsanaProjectId = notice.AsanaProjectId,
                 ProjectId = notice.ProjectId,
+                PortfolioId = notice.PortfolioId,
+                AccessRequestId = notice.AccessRequestId,
                 CreatedAt = notice.At,
             });
         }

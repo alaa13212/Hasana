@@ -24,7 +24,7 @@ internal static class AnalyzerRun
         new RepeatedBodyAnalyzer(),
         new ServiceAnalyzer(),
         new WorkChangeAnalyzer(),
-        new ViewFactoryAnalyzer(),
+        new ResultRecordFactoryAnalyzer(),
     ];
 
     private static readonly MetadataReference[] REFERENCES = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)

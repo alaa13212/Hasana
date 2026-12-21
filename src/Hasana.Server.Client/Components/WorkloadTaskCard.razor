@@ -1,0 +1,51 @@
+@using Hasana.Application.Workload
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<article id="@Id" class="workload-week-task">
+    <div class="flex items-start gap-2">
+        <i class="@($"workload-swatch mt-1.5 {Task.Kind.ToCssClass()}")" aria-hidden="true"></i>
+        <div class="min-w-0 flex-1">
+            <p class="font-medium wrap-anywhere">
+                @if (Task.Kind == WorkloadTaskKind.Private)
+                {
+                    @Localizer["PrivateTask"]
+                }
+                else
+                {
+                    <UserText Text="@(Task.Name ?? string.Empty)"/>
+                }
+            </p>
+            <p class="text-muted text-xs">
+                @if (Task.Kind == WorkloadTaskKind.Other && Task.ProjectName is { } project)
+                {
+                    <UserText Text="@project"/>
+                    @WorkloadLane.SEPARATOR
+                }
+                <bdi>@Task.StartDate.ToShortDate()</bdi>
+                @if (Task.StartDate != Task.DueDate)
+                {
+                    @DATE_RANGE<bdi>@Task.DueDate.ToShortDate()</bdi>
+                }
+            </p>
+        </div>
+    </div>
+    @ChildContent
+</article>
+
+@code {
+    /// <summary>What stands between a task's first and last day.</summary>
+    private const string DATE_RANGE = " – ";
+
+    /// <summary>The card's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The task shown.</summary>
+    [Parameter, EditorRequired]
+    public WorkloadTask Task { get; set; } = null!;
+
+    /// <summary>What the person may do with the task, under its name and dates; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

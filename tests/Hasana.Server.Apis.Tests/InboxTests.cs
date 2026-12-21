@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
@@ -7,11 +8,12 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Localisation;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -55,6 +57,50 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(($"{Isolated("Mona Al-Saud")} assigned you {Isolated("Sketch the hero")}", NoticeKind.Assigned, _task, "Mona Al-Saud"), (english.Text, english.Kind, english.TaskId, english.Actor.Name));
         Assert.Equal($"أُسندت إليك المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}", arabic.Text);
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
+    }
+
+    [Fact]
+    public async Task Notices_are_worded_in_the_language_the_page_is_shown_in_not_the_saved_one()
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        IInboxService page = _workspace.Server.Api<IInboxService>(_huda.Browser, new PageLanguageHandler());
+        CultureInfo shown = CultureInfo.CurrentUICulture;
+        InboxItemView arabic;
+        InboxItemView english;
+        try
+        {
+            await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ENGLISH, Ct);
+            CultureInfo.CurrentUICulture = Language.ARABIC.CreateCulture();
+            arabic = Assert.Single(await page.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+            await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.ARABIC, Ct);
+            CultureInfo.CurrentUICulture = Language.ENGLISH.CreateCulture();
+            english = Assert.Single(await page.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = shown;
+        }
+
+        Assert.Equal($"أُسندت إليك المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}", arabic.Text);
+        Assert.Equal($"{Isolated("Mona Al-Saud")} assigned you {Isolated("Sketch the hero")}", english.Text);
+    }
+
+    [Theory]
+    [InlineData("fr-FR", "ar")]
+    [InlineData("fr-FR", "en")]
+    [InlineData("not a language", "ar")]
+    [InlineData("fr, ar;q=0", "en")]
+    [InlineData("fr, en;q=0", "ar")]
+    public async Task A_page_in_no_listed_language_gets_notices_in_the_saved_language(string acceptLanguage, string saved)
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        await _workspace.Server.Api<IPersonLanguageService>(_huda.Browser).SaveAsync(Language.Find(saved)!, Ct);
+
+        InboxItemView item = Assert.Single(await _workspace.Server.Api<IInboxService>(_huda.Browser, new AcceptingHandler(acceptLanguage)).GetItemsAsync(InboxQueue.AssignedToMe, Ct));
+
+        Assert.Equal(saved == "ar"
+            ? $"أُسندت إليك المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}"
+            : $"{Isolated("Mona Al-Saud")} assigned you {Isolated("Sketch the hero")}", item.Text);
     }
 
     [Fact]
@@ -296,7 +342,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_item_about_a_task_its_recipient_may_not_read_is_neither_listed_nor_counted_nor_changed_until_they_may_read_it()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.AssignAsync(secretTask, _huda.Id);
         long itemId = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
@@ -315,7 +361,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_item_links_to_the_project_the_recipient_reads_the_task_in()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long open = await _mona.CreateProjectAsync("Public board", _art);
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = open }, Ct);
@@ -331,7 +377,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_item_about_a_task_that_no_project_page_shows_is_still_listed_and_counted_and_marked_seen_without_a_project()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.AssignAsync(secretTask, _huda.Id);
         await using (HasanaDbContext db = _workspace.OpenDatabase())
@@ -499,4 +545,14 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         queues.Select(queue => (queue.Queue, queue.NewCount)).ToList();
 
     private static string Isolated(string name) => $"{ISOLATE_START}{name}{ISOLATE_END}";
+
+    /// <summary>A page whose calls accept <paramref name="acceptLanguage" />, however it is written.</summary>
+    private sealed class AcceptingHandler(string acceptLanguage) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            request.Headers.TryAddWithoutValidation("Accept-Language", acceptLanguage);
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
 }

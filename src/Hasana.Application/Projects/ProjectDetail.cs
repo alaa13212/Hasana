@@ -1,5 +1,6 @@
 using Hasana.Application.Sections;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Projects;
 
@@ -10,7 +11,7 @@ public sealed record ProjectDetail(
     long Id,
     string Name,
     ProjectKind Kind,
-    ProjectVisibility Visibility,
+    ItemVisibility Visibility,
     long TeamId,
     string TeamName,
     bool CanEdit,

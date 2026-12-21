@@ -18,12 +18,13 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     [McpServerTool(Name = "get_project", Title = "Get a project", ReadOnly = true, UseStructuredContent = true)]
     [Description("A project with its team, visibility, Project owner, a Delivery project's dates (start, Target finish, the first Target finish and whether it is late) and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
                  "Send the text back as previousDescription when you change it. It has the latest Status update in full, with its frozen progress, and the earlier ones by title. " +
-                 "A Backlog posts none and has backlogHealth instead: its open tasks, the oldest one's age in days, and how many it completed in the last windowDays days, subtasks not counted.")]
+                 "A Backlog posts none and has backlogHealth instead: its open tasks, the oldest one's age in days, and how many it completed in the last windowDays days, subtasks not counted. " +
+                 "portfolios names the portfolios listing the project that you may read.")]
     public Task<AgentProject> GetProjectAsync([Description("The project's id.")] long projectId, CancellationToken cancellationToken,
         [Description("The id of an earlier Status update to read in full, as requestedStatusUpdate.")] long? statusUpdateId = null) => reader.GetProjectAsync(projectId, statusUpdateId, cancellationToken);
 
     [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Finds tasks, projects, teams, people and Recorded decisions, each decision with its project and state (Withdrawn ones after the Standing ones that match as well). The query is the words with typed operators such as assignee:me, or the query string of a Hasana search link (q, filter, scope). " +
+    [Description("Finds tasks, projects, teams, people and Recorded decisions, each decision with its project and state (Withdrawn ones after the Standing ones that match as well). The query is the words with typed operators such as assignee:me (find:projects lists projects only, narrowed by kind:, team:, owner:, status:, start:, finish: and is:late), or the query string of a Hasana search link (q, filter, scope). " +
                  "Without a kind it shows the first few of each, with how many there are in all; with one it lists every match of that kind, 50 at a time, with a cursor for the next page.")]
     public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
 
@@ -36,9 +37,11 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
                  "An optional query of typed operators narrows them. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
 
-    [McpServerTool(Name = "get_workload", Title = "Get a team's Workload", ReadOnly = true, UseStructuredContent = true)]
-    [Description("A team's Workload, the teams below grouped under it, in task count or, with kind NumberField and a fieldName, in the sum of the Number custom fields of that name (a task takes its value from the first of its projects that has the field, spread evenly over the working days it spans). " +
-                 "For each member their Weekly capacity in that measure (none for a field name without one), the load of each week (inView: in projects of the team or a team below; other; private; unvalued: how many tasks have no value for the field) and those tasks with their dates, value and a project you may read that lists them. " +
-                 "A task you may not read has its dates and no id, name or project. For members of the team or a team above, and workspace admins.")]
-    public Task<TeamWorkload> GetWorkloadAsync(TeamWorkloadQuery query, CancellationToken cancellationToken) => workload.GetTeamAsync(query, cancellationToken);
+    [McpServerTool(Name = "get_workload", Title = "Get a team's or a portfolio's Workload", ReadOnly = true, UseStructuredContent = true)]
+    [Description("A Workload, opened on a scope of kind Team or Portfolio with its id. A team's groups the team and the teams below under it, for members of the team or a team above and workspace admins; " +
+                 "a portfolio's groups, under each team they are assigned in, everyone holding an open task with a Due date in the projects you may read in the portfolio or in portfolios nested in it at any depth, for whoever may read the portfolio. " +
+                 "In task count or, with kind NumberField and a fieldName, in the sum of the Number custom fields of that name (a task takes its value from the first of its projects that has the field, spread evenly over the working days it spans). " +
+                 "For each member their Weekly capacity in that measure (none for a field name without one), the load of each week (inView: in projects of the Workload's view; other; private; unvalued: how many tasks have no value for the field) and those tasks with their dates, value and a project you may read that lists them. " +
+                 "A task you may not read has its dates and no id, name or project. A team's groups also list the dated tasks waiting in its Intake.")]
+    public Task<WorkloadDetail> GetWorkloadAsync(WorkloadQuery query, CancellationToken cancellationToken) => workload.GetAsync(query, cancellationToken);
 }

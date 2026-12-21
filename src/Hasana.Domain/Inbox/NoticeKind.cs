@@ -221,4 +221,19 @@ public enum NoticeKind
 
     /// <summary>The Recorded decision that superseded the Decision on a task the recipient decided, asked it of or is assigned stopped superseding it.</summary>
     DecisionStandsAgain,
+
+    /// <summary>The recipient was added as a Portfolio member.</summary>
+    AddedToPortfolio,
+
+    /// <summary>A Milestone of a project the recipient owns, or whose owning team they lead or dispatch for with no Project owner, passed its date while open.</summary>
+    MilestoneLate,
+
+    /// <summary>Someone asked for access to a project or portfolio of a team the recipient leads or dispatches, or is asked to answer for.</summary>
+    AccessRequested,
+
+    /// <summary>The recipient's Access request was granted.</summary>
+    AccessGranted,
+
+    /// <summary>The recipient's Access request was declined.</summary>
+    AccessDeclined,
 }

@@ -7,6 +7,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
@@ -14,6 +15,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
@@ -26,7 +28,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -88,7 +90,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     public async Task<ProjectSettings> GetProjectSettingsAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
-        return ProjectSettings.From(project, new ProjectRights(await access.CanWorkAsync(project.TeamId, cancellationToken), await deletionRights.MayDeleteProjectAsync(project, cancellationToken)));
+        return ProjectSettings.From(project, new ProjectRights(await access.CanWorkAsync(project.TeamId, cancellationToken), await deletionRights.MayDeleteOwnedByAsync(project.TeamId, cancellationToken)));
     }
 
     public async Task<long> AddSectionAsync(NewSectionForm form, CancellationToken cancellationToken)
@@ -135,7 +137,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .Where(member => member.ProjectId == projectId)
             .OrderBy(member => member.Person.Name)
             .ThenBy(member => member.PersonId)
-            .Select(member => new ProjectMemberSummary(member.PersonId, member.Person.Name))
+            .Select(ProjectMemberSummary.FROM_MEMBER)
             .ToListAsync(cancellationToken);
     }
 
@@ -148,11 +150,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
                 throw new RefusedException(Refusal.UnknownPerson);
 
-            if (await db.ProjectMembers.AnyAsync(member => member.ProjectId == form.ProjectId && member.PersonId == personId, cancellationToken))
-                return;
-
-            db.ProjectMembers.Add(new ProjectMember { ProjectId = form.ProjectId, PersonId = personId });
-            await notices.ProduceAddedToProjectAsync(form.ProjectId, personId, cancellationToken);
+            if (await members.AddToProjectAsync(form.ProjectId, personId, cancellationToken))
+                await notices.ProduceAddedToProjectAsync(form.ProjectId, personId, cancellationToken);
         }, cancellationToken);
     }
 
@@ -163,7 +162,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             await changes.DeleteInBulkAsync(db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId),
-                reach.ProjectAccess(form.ProjectId), cancellationToken);
+                await reach.ProjectAccessAsync(db, form.ProjectId, cancellationToken), cancellationToken);
             await roles.DropAsync(role => role.ProjectId == form.ProjectId && role.PersonId == personId, cancellationToken);
         }, cancellationToken);
     }
@@ -209,15 +208,17 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         RefusalRules.Enforce(form);
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            ProjectVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
+            ItemVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
             if (previous != form.Visibility)
                 activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous, form.Visibility));
 
             await changes.UpdateInBulkAsync(
                 new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
                     setters => setters.SetProperty(project => project.Visibility, form.Visibility),
-                    reach.ProjectAccess(form.ProjectId)), cancellationToken);
+                    await reach.ProjectAccessAsync(db, form.ProjectId, cancellationToken)), cancellationToken);
             await roles.DropAsync(role => role.ProjectId == form.ProjectId, cancellationToken);
+            if (form.Visibility == ItemVisibility.Public)
+                await accessRequests.SettleItemAsync(AccessItem.OfProject(form.ProjectId), cancellationToken);
         }, cancellationToken);
     }
 
@@ -352,8 +353,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     }
 
     private async Task<bool> IsLatestUpdateCompleteAsync(long projectId, CancellationToken cancellationToken) =>
-        await db.StatusUpdates.Where(update => update.ProjectId == projectId)
-            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
+        await db.StatusUpdates.Where(update => update.ProjectId == projectId).NewestFirst()
             .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefaultAsync(cancellationToken) == StatusUpdateValue.Complete;
 
     private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken) =>

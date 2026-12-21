@@ -1,14 +1,19 @@
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
+@if (Task.IsMilestone)
+{
+    <MilestoneBadge IsReached="Task.Status.IsReached()" IsLate="Task.IsLate" IsIconOnly="true"/>
+}
 @if (Task.StartDate is { } start)
 {
     <span class="text-sm text-muted whitespace-nowrap" title="@Localizer["StartDate"]">@start.ToShortDate() –</span>
 }
 @if (Task.DueDate is { } due)
 {
-    <span class="inline-flex items-center gap-1 text-sm whitespace-nowrap @(Task.IsLate ? "text-error font-medium" : "text-muted")" title="@Localizer[Task.IsPaused ? "DueDatePaused" : "DueDate"]">
+    <span class="inline-flex items-center gap-1 text-sm whitespace-nowrap @(Task.IsLate ? "text-error font-medium" : "text-muted")" title="@Localizer[Task.IsPaused ? "DueDatePaused" : Task.IsMilestone ? "MilestoneDate" : "DueDate"]">
         @if (Task.IsPaused)
         {
             <Icon Name="IconName.Pause" Class="size-3.5"/>
@@ -23,7 +28,10 @@
         (@original.ToShortDate())
     </span>
 }
-<PushCountBadges PushCount="Task.PushCount" ShiftPushCount="Task.ShiftPushCount"/>
+@if (!Task.IsMilestone)
+{
+    <PushCountBadges PushCount="Task.PushCount" ShiftPushCount="Task.ShiftPushCount"/>
+}
 
 @code {
     /// <summary>The task whose Due date, Original due date and push counts are shown.</summary>

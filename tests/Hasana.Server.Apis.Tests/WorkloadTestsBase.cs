@@ -9,7 +9,7 @@ public abstract class WorkloadTestsBase(PostgresContainer postgres) : IAsyncLife
 
     private protected WorkloadCast Cast { get; private set; } = null!;
 
-    public async ValueTask InitializeAsync() => Cast = await WorkloadCast.StartAsync(postgres);
+    public virtual async ValueTask InitializeAsync() => Cast = await WorkloadCast.StartAsync(postgres);
 
     public async ValueTask DisposeAsync() => await Cast.DisposeAsync();
 
@@ -20,6 +20,19 @@ public abstract class WorkloadTestsBase(PostgresContainer postgres) : IAsyncLife
         long task = await maker.QuickAddAsync(work.Project ?? Cast.SpringId, work.Name);
         await maker.AssignAsync(task, assignee.Id);
         await maker.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = task, Due = new DateUpdate(work.Due), Start = work.Start is { } start ? new DateUpdate(start) : null }, Ct);
+        return task;
+    }
+
+    /// <summary>
+    ///     Has the maker of <paramref name="work" />, Lina unless it names another, add it and send it to the Intake of <paramref name="teamId" />, then has
+    ///     Lina give it its Due date, and returns its id.
+    /// </summary>
+    private protected async Task<long> IntakeTaskOfAsync(long teamId, Work work)
+    {
+        TestWorkspace.Member maker = work.By ?? Cast.Lead;
+        long task = await maker.QuickAddAsync(work.Project ?? Cast.SpringId, work.Name);
+        await maker.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = teamId }, Ct);
+        await Cast.Lead.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, work.Due), Ct);
         return task;
     }
 

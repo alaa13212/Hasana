@@ -4,6 +4,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
@@ -12,6 +13,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -40,10 +42,31 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(tab, page.Find("#view-overview").TextContent);
         Assert.Equal("true", page.Find("#view-overview").GetAttribute("aria-selected"));
-        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, code == "en" ? "Decisions" : "القرارات", activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, code == "en" ? "Decisions" : "القرارات", activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية", code == "en" ? "Portfolios" : "المحافظ", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(empty, page.Find("#project-activity-section p").TextContent);
         Assert.Equal([intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
         Assert.Equal(["2", "3", "1"], page.FindAll("#overview-counts-card a span:last-child").Select(count => count.TextContent));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "4 of 10 tasks completed", "At risk")]
+    [InlineData("ar", "اكتمل 4 من 10 من المهام", "معرّض للخطر")]
+    public void The_Overview_heads_with_the_row_a_portfolio_shows_holding_its_dates_and_lists_the_portfolios_that_list_the_project(string code, string progress, string status)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE, Portfolios = [DefaultServerAnswers.PORTFOLIOS[1]] });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Contains(progress, page.Find("#overview-headline .headline-progress").TextContent, StringComparison.Ordinal);
+        Assert.Equal(status, page.Find("#overview-headline .status-badge").TextContent);
+        Assert.Single(page.FindAll("#project-dates"));
+        Assert.NotNull(page.Find("#overview-headline #project-dates #project-target-finish"));
+        Assert.Empty(page.FindAll("#overview-headline .headline-finish"));
+        Assert.Equal(PortfolioLink.PathOf(DefaultServerAnswers.PORTFOLIOS[1].Id), page.Find("#overview-portfolios a").GetAttribute("href"));
+        Assert.Equal("Hiring", page.Find("#overview-portfolios a bdi").TextContent);
         AssertFitsAPhone(page);
     }
 
@@ -136,7 +159,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
             Activity =
             [
                 new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-5), ProjectActivityKind.ReviewRulesChanged, null, null),
-                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddHours(-2), ProjectActivityKind.VisibilityChanged, ProjectVisibility.Public, ProjectVisibility.Private),
+                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddHours(-2), ProjectActivityKind.VisibilityChanged, ItemVisibility.Public, ItemVisibility.Private),
                 new ProjectActivityView(new PersonSummary(9, "Huda Nasser[bot]", "h@alnoor.example"), DefaultServerAnswers.POSTED.AddDays(-1), ProjectActivityKind.DescriptionChanged, null, null),
             ],
         });
@@ -352,29 +375,28 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["Mona Al-Saud"], page.FindAll("#overview-members .list-col-grow").Select(member => member.TextContent));
-        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-decisions-card", "project-members-card", "overview-counts-card", "project-activity-section"],
+        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-decisions-card", "project-members-card", "overview-portfolios-card", "overview-counts-card", "project-activity-section"],
             page.FindAll("#project-overview section").OrderBy(section => PhoneOrderOf(section)).Select(section => section.Id));
         Assert.All(page.FindAll("#project-overview section"), section => Assert.Contains("lg:order-none", section.ClassList));
     }
 
     [Theory]
-    [InlineData("en", "Backlog health", "Open tasks", "Oldest open task", "Completed", "23 days", "12 in the last 14 days")]
-    [InlineData("ar", "صحة قائمة الأعمال المؤجلة", "المهام المفتوحة", "أقدم مهمة مفتوحة", "المكتملة", "23 يومًا", "12 خلال آخر 14 يومًا")]
-    public void A_Backlog_shows_its_health_instead_of_Status_updates_with_the_oldest_task_linked(
-        string code, string heading, string open, string oldest, string completed, string age, string count)
+    [InlineData("en", "Open tasks", "Oldest open task", "Completed", "23 days", "12 in the last 14 days")]
+    [InlineData("ar", "المهام المفتوحة", "أقدم مهمة مفتوحة", "المكتملة", "23 يومًا", "12 خلال آخر 14 يومًا")]
+    public void A_Backlog_is_headed_by_its_health_instead_of_Status_updates_with_the_oldest_task_linked(
+        string code, string open, string oldest, string completed, string age, string count)
     {
         UseLanguage(code);
         ShowBacklog(new BacklogHealth(7, new OldestOpenTask(23, 31, "Fix the roof"), 12, 14));
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Empty(page.FindAll("#project-status-updates"));
-        Assert.Equal(heading, page.Find("#project-backlog-health h2").TextContent.Trim());
-        Assert.Equal([open, oldest, completed], page.FindAll("#project-backlog-health .text-muted").Select(label => label.TextContent));
-        Assert.Equal("7", page.Find("#backlog-health-open").TextContent);
-        Assert.Equal([age, "Fix the roof"], page.FindAll("#backlog-health-oldest > span").Select(part => part.TextContent.Trim()));
-        Assert.Equal(ProjectLink.OverviewTaskPathOf(DefaultServerAnswers.LAUNCH, 31), page.Find("a#backlog-health-oldest").GetAttribute("href"));
-        Assert.Equal(count, page.Find("#backlog-health-completed").TextContent);
+        Assert.Empty(page.FindAll("#project-status-updates, #project-dates"));
+        Assert.Equal([open, oldest, completed], page.FindAll("#overview-headline .text-muted").Select(label => label.TextContent));
+        Assert.Equal("7", page.Find("#overview-headline .headline-open .headline-value").TextContent);
+        Assert.Equal([age, "Fix the roof"], page.FindAll("#overview-headline .headline-oldest a > span").Select(part => part.TextContent.Trim()));
+        Assert.Equal(ProjectLink.OverviewTaskPathOf(DefaultServerAnswers.LAUNCH, 31), page.Find("#overview-headline .headline-oldest a").GetAttribute("href"));
+        Assert.Equal(count, page.Find("#overview-headline .headline-throughput .headline-value").TextContent);
         AssertFitsAPhone(page);
     }
 
@@ -388,12 +410,12 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> hidden = Show();
 
-        Assert.Equal(age, hidden.Find("#backlog-health-oldest").TextContent);
-        Assert.Empty(hidden.FindAll("#project-backlog-health a"));
+        Assert.Equal(age, hidden.Find("#overview-headline .headline-oldest .headline-value").TextContent);
+        Assert.Empty(hidden.FindAll("#overview-headline a"));
 
         ShowBacklog(new BacklogHealth(0, null, 0, 14));
 
-        Assert.Equal(none, Show().Find("#backlog-health-oldest").TextContent);
+        Assert.Equal(none, Show().Find("#overview-headline .headline-oldest .headline-value").TextContent);
     }
 
     [Theory]
@@ -411,8 +433,8 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(age, page.Find("#backlog-health-oldest").TextContent);
-        Assert.Equal(count, page.Find("#backlog-health-completed").TextContent);
+        Assert.Equal(age, page.Find("#overview-headline .headline-oldest .headline-value").TextContent);
+        Assert.Equal(count, page.Find("#overview-headline .headline-throughput .headline-value").TextContent);
     }
 
     [Fact]
@@ -434,7 +456,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     private void ShowBacklog(BacklogHealth health)
     {
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Kind = ProjectKind.Backlog });
-        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { BacklogHealth = health });
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.IDEAS_HEADLINE with { Backlog = health } });
     }
 
     private IRenderedComponent<ProjectPage> Show()

@@ -4,6 +4,7 @@ using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Infrastructure.Import;
 
@@ -38,7 +39,7 @@ internal sealed class ProjectStructure
     public IReadOnlyDictionary<string, FieldMap> Fields { get; private set; } = new Dictionary<string, FieldMap>();
 
     /// <summary>Whether Asana keeps the project private to its members, who are then its members here too.</summary>
-    public bool IsPrivateToMembers => Project.Visibility == ProjectVisibility.Private;
+    public bool IsPrivateToMembers => Project.Visibility == ItemVisibility.Private;
 
     public ProjectStructure(ProjectFacts facts)
     {
@@ -46,7 +47,7 @@ internal sealed class ProjectStructure
         {
             Name = facts.Record["name"].AsName(DisplayName.MAX_LENGTH) is { Length: > 0 } name ? name : facts.Asana.Name.AsPlainName(DisplayName.MAX_LENGTH),
             TeamId = facts.TeamId,
-            Visibility = IsPrivate(facts.Record) ? ProjectVisibility.Private : ProjectVisibility.Public,
+            Visibility = IsPrivate(facts.Record) ? ItemVisibility.Private : ItemVisibility.Public,
             CreatedAt = facts.Record["created_at"].AsMoment() ?? facts.Now,
             StatusCadence = StatusCadence.Off,
             StatusCadenceSetAt = facts.Now,

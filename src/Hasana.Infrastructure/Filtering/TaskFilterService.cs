@@ -33,7 +33,7 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
             .Select(section => new FilterChoice(section.Id, section.Name))
             .ToListAsync(cancellationToken);
         List<TagSummary> tags = await db.TagsListedBy(listIds).OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id)
-            .Select(tag => new TagSummary(tag.Id, tag.Name, tag.Colour))
+            .Select(TagSummary.FROM_TAG)
             .ToListAsync(cancellationToken);
         List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options)
             .Where(field => listIds.Contains(field.ProjectId) && !field.IsOffList)

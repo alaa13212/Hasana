@@ -15,6 +15,9 @@ public sealed record DateChangeResult
 
     public DateMove Start { get; init; }
 
+    /// <summary>Whether the task is a Milestone, whose plain date asks no reason.</summary>
+    public bool IsMilestone { get; init; }
+
     /// <summary>Whether clearing the Due date stopped the task's Repeat.</summary>
     public bool DidStopRepeat { get; init; }
 

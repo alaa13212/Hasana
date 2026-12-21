@@ -55,6 +55,8 @@ public enum IconName
 
     Close,
 
+    Columns,
+
     Clock,
 
     Pause,
@@ -104,4 +106,8 @@ public enum IconName
     Image,
 
     PullRequest,
+
+    Portfolio,
+
+    Milestone,
 }

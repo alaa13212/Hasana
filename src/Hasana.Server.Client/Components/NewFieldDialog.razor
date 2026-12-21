@@ -1,0 +1,41 @@
+@typeparam TForm where TForm : NewFieldFormBase, new()
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Names
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="new-field" Title="@Title" SubmitText="@Localizer["CreateField"]" Model="_form" Send="Send" OnAccepted="AcceptedAsync">
+    <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
+    <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_form.Kind"/>
+    @if (_form.Kind == CustomFieldKind.Dropdown)
+    {
+        <NameListField TItem="string" Id="new-field-options" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel"
+                       MaxLength="DisplayName.MAX_LENGTH" NameOf="name => name" Rename="(_, name) => name" NewItem="() => string.Empty" @bind-Value="_form.OptionNames"/>
+    }
+</FormDialog>
+
+@code {
+    private readonly TForm _form = new();
+
+    /// <summary>What the dialog makes, on its button and heading.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Creates the field the answers describe.</summary>
+    [Parameter, EditorRequired]
+    public Func<TForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Runs once the field is created and the dialog closed.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    private string OptionLabel(int number) => Localizer["FieldOptionNumber", number];
+
+    private Task AcceptedAsync()
+    {
+        _form.Name = string.Empty;
+        _form.Kind = CustomFieldKind.Text;
+        _form.OptionNames = [];
+        return OnAccepted.InvokeAsync();
+    }
+}

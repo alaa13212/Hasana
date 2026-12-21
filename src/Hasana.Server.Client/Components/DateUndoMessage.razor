@@ -82,7 +82,7 @@
     protected override void OnInitialized() => UndoOffers.Offered += Show;
 
     /// <summary>Whether the change pushed the Due date later, which a reason may explain.</summary>
-    private static bool IsLater(DateChangeResult change) => change.Due.To > change.Due.From;
+    private static bool IsLater(DateChangeResult change) => !change.IsMilestone && change.Due.To > change.Due.From;
 
     private void Show(object? sender, DateUndoOffer offer) => _ = InvokeAsync(() => ShowAsync(offer));
 
@@ -108,6 +108,9 @@
 
     private string Sentence(DateChangeResult change)
     {
+        if (change.Due.IsMoved && change.IsMilestone)
+            return change.Due.To is { } date ? Localizer["MilestoneDateChangedTo", date.ToShortDate()] : Localizer["MilestoneDateCleared"];
+
         if (change.Due.IsMoved)
             return change.Due.To is { } due ? Localizer["DueDateChangedTo", due.ToShortDate()] : Localizer["DueDateCleared"];
 

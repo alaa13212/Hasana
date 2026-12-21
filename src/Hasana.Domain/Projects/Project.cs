@@ -10,6 +10,7 @@ using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Domain.Projects;
 
@@ -28,6 +29,11 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     private static readonly Func<Project, DateOnly, bool> IS_LATE = LATE.Compile();
 
+    /// <summary>Whether a project is completed.</summary>
+    private static readonly Expression<Func<Project, bool>> COMPLETED = project => project.CompletedAt != null;
+
+    private static readonly Func<Project, bool> IS_COMPLETED = COMPLETED.Compile();
+
     /// <summary>Whether nobody was told yet of the project's Target finish passing.</summary>
     private static readonly Expression<Func<Project, bool>> PAST_TARGET_FINISH_UNTOLD = project => project.PastTargetFinishToldFor != project.TargetFinish;
 
@@ -36,6 +42,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Which projects the side navigation, the team page and project pickers offer: those not archived.</summary>
     public static Expression<Func<Project, bool>> IsActive { get; } = project => !project.IsArchived;
 
+    /// <summary>The projects completed.</summary>
+    public static Expression<Func<Project, bool>> Completed { get; } = COMPLETED;
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -43,7 +52,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public ProjectKind Kind { get; set; }
 
     /// <summary>Who may read the project and its tasks.</summary>
-    public ProjectVisibility Visibility { get; set; }
+    public ItemVisibility Visibility { get; set; }
 
     /// <summary>The id of the team that owns the project.</summary>
     public long TeamId { get; set; }
@@ -134,7 +143,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
 
     /// <summary>Whether the project is completed.</summary>
-    public bool IsCompleted => CompletedAt is not null;
+    public bool IsCompleted => IS_COMPLETED(this);
 
     /// <summary>Replaces the Project description.</summary>
     public void Describe(StoredText description) => Description = description.Value;
@@ -179,6 +188,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Whether the project is late on <paramref name="today" /> and nobody was told yet of its Target finish passing.</summary>
     public bool HasPastTargetFinishNewsOn(DateOnly today) => IsLateOn(today) && IS_PAST_TARGET_FINISH_UNTOLD(this);
 
+    /// <summary>The projects late on <paramref name="today" />: open Delivery projects whose Target finish is before it.</summary>
+    public static Expression<Func<Project, bool>> LateOn(DateOnly today) => LATE.With(today);
+
     /// <summary>The projects late on <paramref name="today" /> whose Target finish nobody was told of passing yet.</summary>
     public static Expression<Func<Project, bool>> PastTargetFinishNewsOn(DateOnly today) => LATE.With(today).And(PAST_TARGET_FINISH_UNTOLD);
 
@@ -193,7 +205,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     ///     member or not as <paramref name="standing" /> says.
     /// </summary>
     public bool IsReadableBy(TeamRights rights, ReaderStanding standing) =>
-        IS_READABLE(new ReaderFacts(standing.IsWorkspaceAdmin, Visibility == ProjectVisibility.Public, rights.Has(TeamRight.WorkOnProjects), standing.IsMember));
+        IS_READABLE(new ReaderFacts(standing.IsWorkspaceAdmin, Visibility == ItemVisibility.Public, rights.Has(TeamRight.WorkOnProjects), standing.IsMember));
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);

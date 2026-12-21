@@ -1,6 +1,7 @@
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
@@ -36,24 +37,26 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
     }
 
     /// <summary>The rows of <paramref name="projects" />, each joined to its own newest Status update, found by id.</summary>
-    private IQueryable<StatusRow> RowsOf(IQueryable<Project> projects) =>
-        from project in projects
-        let latestId = db.StatusUpdates.Where(update => update.ProjectId == project.Id)
-            .OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
-            .Select(update => (long?)update.Id)
-            .FirstOrDefault()
-        join update in db.StatusUpdates on latestId equals update.Id into newest
-        from latest in newest.DefaultIfEmpty()
-        select new StatusRow
-        {
-            Id = project.Id,
-            Name = project.Name,
-            Cadence = project.StatusCadence,
-            CadenceSetAt = project.StatusCadenceSetAt,
-            LateCarriedFor = project.StatusLateCarriedFor,
-            RemindedFor = project.StatusRemindedFor,
-            LateToldFor = project.StatusLateToldFor,
-            LatestPostedAt = latest == null ? null : latest.PostedAt,
-            LatestValue = latest == null ? null : latest.Value,
-        };
+    private IQueryable<StatusRow> RowsOf(IQueryable<Project> projects)
+    {
+        IQueryable<StatusUpdate> newestFirst = db.StatusUpdates.NewestFirst();
+        return from project in projects
+               let latestId = newestFirst.Where(update => update.ProjectId == project.Id)
+                   .Select(update => (long?)update.Id)
+                   .FirstOrDefault()
+               join update in db.StatusUpdates on latestId equals update.Id into newest
+               from latest in newest.DefaultIfEmpty()
+               select new StatusRow
+               {
+                   Id = project.Id,
+                   Name = project.Name,
+                   Cadence = project.StatusCadence,
+                   CadenceSetAt = project.StatusCadenceSetAt,
+                   LateCarriedFor = project.StatusLateCarriedFor,
+                   RemindedFor = project.StatusRemindedFor,
+                   LateToldFor = project.StatusLateToldFor,
+                   LatestPostedAt = latest == null ? null : latest.PostedAt,
+                   LatestValue = latest == null ? null : latest.Value,
+               };
+    }
 }

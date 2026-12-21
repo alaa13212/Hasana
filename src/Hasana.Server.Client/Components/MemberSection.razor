@@ -1,0 +1,113 @@
+@inherits LoadOnParametersComponentBase
+@typeparam TMember
+@typeparam TForm where TForm : MemberFormBase
+@using Hasana.Application.People
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="@($"{Kind}-members-section")" Heading="@Heading">
+    <Actions>
+        @if (CanEdit)
+        {
+            <FormDialog Id="@($"add-{Kind}-member")" Title="@Localizer["AddPerson"]" SubmitText="@SubmitText" Model="_form" Send="Add" OnAccepted="ReloadAsync">
+                <OptionField TValue="long?" Id="@($"new-{Kind}-member")" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText" @bind-Value="_form.PersonId"/>
+            </FormDialog>
+        }
+    </Actions>
+    <ChildContent>
+        @if (Intro is { } intro)
+        {
+            <p class="text-muted mb-2 text-sm">@intro</p>
+        }
+        <RefusalAlert Refusal="Refusal"/>
+        <ItemList TItem="TMember" Id="@($"{Kind}-members")" Items="_members" EmptyText="@EmptyText">
+            <ItemTemplate Context="member">
+                <PersonAvatar PersonId="PersonIdOf(member)" Name="@NameOf(member)" IsSmall="true"/>
+                <span class="list-col-grow"><UserText Text="@NameOf(member)"/></span>
+                @if (CanEdit)
+                {
+                    <ActionButton Id="@($"remove-{Kind}-member-{PersonIdOf(member)}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                                  AriaLabel="@Localizer["RemoveMember", NameOf(member)]" OnClick="() => RemoveAsync(member)"/>
+                }
+            </ItemTemplate>
+        </ItemList>
+    </ChildContent>
+</PageSection>
+
+@code {
+    private TForm _form = null!;
+    private IReadOnlyList<TMember> _members = [];
+    private IReadOnlyList<PersonSummary> _people = [];
+
+    /// <summary>What the members belong to, such as <c>project</c>, which names the section's elements.</summary>
+    [Parameter, EditorRequired]
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>The section's heading.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>What the members may do, shown above them; null for nothing.</summary>
+    [Parameter]
+    public string? Intro { get; set; }
+
+    /// <summary>What the list says while no one is added.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The words of the add dialog's button.</summary>
+    [Parameter, EditorRequired]
+    public string SubmitText { get; set; } = string.Empty;
+
+    /// <summary>Whether the person may add and remove members.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Reads the members, ordered by name.</summary>
+    [Parameter, EditorRequired]
+    public Func<CancellationToken, Task<IReadOnlyList<TMember>>> Read { get; set; } = null!;
+
+    /// <summary>The id of a member's person.</summary>
+    [Parameter, EditorRequired]
+    public Func<TMember, long> PersonIdOf { get; set; } = null!;
+
+    /// <summary>A member's name.</summary>
+    [Parameter, EditorRequired]
+    public Func<TMember, string> NameOf { get; set; } = null!;
+
+    /// <summary>A form naming what the members belong to, with no person yet.</summary>
+    [Parameter, EditorRequired]
+    public Func<TForm> NewForm { get; set; } = null!;
+
+    /// <summary>Adds the person a form names.</summary>
+    [Parameter, EditorRequired]
+    public Func<TForm, Task> Add { get; set; } = null!;
+
+    /// <summary>Removes the person a form names.</summary>
+    [Parameter, EditorRequired]
+    public Func<TForm, Task> Remove { get; set; } = null!;
+
+    /// <summary>No one yet, then every active person who is not a member.</summary>
+    private IReadOnlyList<long?> Candidates =>
+        [null, .. _people.Where(person => _members.All(member => PersonIdOf(member) != person.Id)).Select(person => (long?)person.Id)];
+
+    protected override void OnInitialized() => _form = NewForm();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _members = await Read(cancellationToken);
+        _people = CanEdit ? await TeamService.GetPeopleAsync(cancellationToken) : [];
+        _form = NewForm();
+    }
+
+    private string PersonText(long? personId) => Localizer.PersonChoice(new PersonAmong(_people, personId), "ChoosePerson");
+
+    private Task RemoveAsync(TMember member)
+    {
+        TForm form = NewForm();
+        form.PersonId = PersonIdOf(member);
+        return ActAsync(() => Remove(form));
+    }
+}

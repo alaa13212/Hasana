@@ -72,13 +72,7 @@ internal sealed class MyWorkService(
         List<MyTaskRow> RowsOf(IEnumerable<long> taskIds) => taskIds.Where(read.ContainsKey).Select(taskId =>
         {
             OwedAnswer? owed = board.Owed.GetValueOrDefault(taskId);
-            return MyTaskRow.From(read[taskId], scope.PersonId) with
-            {
-                ProjectId = pages.GetValueOrDefault(taskId),
-                IsBack = board.Back.Contains(taskId),
-                Owed = owed?.Kind,
-                AnswerDue = owed?.DueDate,
-            };
+            return MyTaskRow.From(read[taskId], new MyTaskReadout(scope.PersonId, pages.GetValueOrDefault(taskId), board.Back.Contains(taskId), owed?.Kind, owed?.DueDate));
         }).ToList();
     }
 
@@ -203,7 +197,7 @@ internal sealed class MyWorkService(
         {
             DateTimeOffset before = calendar.WaitedLongerThan(team.TriageTargetWorkingDays);
             List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
-                .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId == team.Id && task.IntakeEnteredAt < before)
+                .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId == team.Id && !task.IsMilestone && task.IntakeEnteredAt < before)
                 .ToListAsync(cancellationToken);
             late.AddRange(waiting.Select(task => new LateItem(task, team)));
         }

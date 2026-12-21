@@ -3,6 +3,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Infrastructure.Projects;
 
@@ -29,7 +30,7 @@ internal sealed class ProjectReaders(HasanaDbContext db) : IProjectReaders
         long[] teamIdsAbove = tree.AncestorsOf(teamId).ToArray();
         TeamRole[] ownRoles = RolesWorkingFrom(teamId);
         TeamRole[] rolesAbove = teamIdsAbove.Length > 0 ? RolesWorkingFrom(teamIdsAbove[0]) : [];
-        bool isPublic = project.Visibility == ProjectVisibility.Public;
+        bool isPublic = project.Visibility == ItemVisibility.Public;
         return await db.People.AsNoTracking()
             .Where(person => person.DeactivatedAt == null)
             .Where(new ReaderConditions<Person>(

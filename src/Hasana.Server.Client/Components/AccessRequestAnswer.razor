@@ -1,0 +1,63 @@
+@inherits ActingComponentBase
+@using Hasana.Application.AccessRequests
+@using Hasana.Domain.AccessRequests
+@using Hasana.Domain.Inbox
+@using Hasana.Server.Client.Extensions
+@inject IAccessRequestService AccessRequests
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex flex-col gap-1">
+    @if (Request.State == AccessRequestState.Open && Kind == NoticeKind.AccessRequested)
+    {
+        <div class="flex flex-wrap items-center gap-2">
+            <ActionButton Id="@($"grant-access-{Request.Id}")" Class="btn-primary btn-sm" Text="@Localizer["GrantAccess"]" OnClick="GrantAsync"/>
+            <FormDialog Id="@($"decline-access-{Request.Id}")" Title="@Localizer["DeclineAccessTitle"]" SubmitText="@Localizer["DeclineAccess"]" ButtonClass="btn-ghost btn-sm" Model="_decline" OnOpening="StartDecline" Send="DeclineAsync" OnAccepted="() => OnChanged.InvokeAsync()">
+                <ButtonContent><Icon Name="IconName.Close" Class="size-4"/>@Localizer["DeclineAccess"]</ButtonContent>
+                <ChildContent>
+                    <TextField Id="@($"decline-access-reason-{Request.Id}")" Label="@Localizer["DeclineAccessReason"]" MaxLength="AccessRequest.MAX_REASON_LENGTH" IsWrapping="true"
+                               @bind-Value="_decline.Reason"/>
+                </ChildContent>
+            </FormDialog>
+        </div>
+        <RefusalAlert Refusal="Refusal"/>
+    }
+    else if (StateText is { } state)
+    {
+        <p id="@($"access-state-{Request.Id}")" class="text-muted text-sm">@state</p>
+    }
+    @if (Request.Reason is { } reason)
+    {
+        <p class="text-muted text-sm" dir="auto">@Localizer.WithUserText("AccessDeclineReasonShown", reason)</p>
+    }
+</div>
+
+@code {
+    private readonly AccessDeclineForm _decline = new();
+
+    /// <summary>The kind of the Inbox item the request shows in.</summary>
+    [Parameter, EditorRequired]
+    public NoticeKind Kind { get; set; }
+
+    /// <summary>Where the request stands.</summary>
+    [Parameter, EditorRequired]
+    public AccessRequestView Request { get; set; } = null!;
+
+    /// <summary>Who answered the request, or that it is no longer needed; null for an open request or on the requester's own notice.</summary>
+    private RenderFragment? StateText => Kind != NoticeKind.AccessRequested ? null : Request switch
+    {
+        { State: AccessRequestState.Granted, AnsweredBy: { } answerer } => Localizer.WithUserText("AccessGrantedBy", answerer.Name),
+        { State: AccessRequestState.Declined, AnsweredBy: { } answerer } => Localizer.WithUserText("AccessDeclinedBy", answerer.Name),
+        { State: AccessRequestState.NoLongerNeeded } => builder => builder.AddContent(0, Localizer["AccessNoLongerNeeded"].Value),
+        _ => null,
+    };
+
+    private Task GrantAsync() => ActAsync(() => AccessRequests.GrantAsync(Request.Id, CancellationToken.None));
+
+    private void StartDecline()
+    {
+        _decline.RequestId = Request.Id;
+        _decline.Reason = string.Empty;
+    }
+
+    private Task DeclineAsync(AccessDeclineForm form) => AccessRequests.DeclineAsync(form, CancellationToken.None);
+}

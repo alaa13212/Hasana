@@ -26,7 +26,7 @@ internal sealed class StatusUpdateCommentDeletions(HasanaDbContext db, IWorkChan
             .ToListAsync(cancellationToken);
         DeletedContainerLookup lookup = await containers.LoadAsync([], cancellationToken);
         IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => row.Body).ToList(), CommentDeletions.EXCERPT_LENGTH, cancellationToken);
-        return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedRow(row.Id, excerpts[index], row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfProject(row.ProjectId) })).ToList();
+        return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedReadout(row.Id, excerpts[index], row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfProject(row.ProjectId) })).ToList();
     }
 
     protected override Task HoldAsync(long placeId, Func<Task> decide, CancellationToken cancellationToken) => changes.ChangeOnProjectAsync(placeId, decide, cancellationToken);

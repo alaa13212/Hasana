@@ -25,8 +25,11 @@
         </PageHeading>
 
         <div class="search-tools">
-            <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true"/>
-            <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
+            <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true" CanSwitchKind="true"/>
+            @if (!Query.IsProjectsOnly)
+            {
+                <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
+            }
         </div>
 
         @if (IsSavedGone)
@@ -65,7 +68,11 @@
                 @if (_results.IsEmpty && !_isLoading)
                 {
                     <p id="search-empty" class="text-muted">
-                        @if (IsTasksOnly)
+                        @if (Query.IsProjectsOnly)
+                        {
+                            @Localizer["NoProjectFilterResults"]
+                        }
+                        else if (IsTasksOnly)
                         {
                             @Localizer["NoFilterResults"]
                         }
@@ -87,7 +94,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@SeeAllOf(SearchKind.Project)" ItemId="@(project => $"search-project-{project.Id}")" ItemClass="@(_ => "row-linked")">
+                <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@(Query.IsProjectsOnly ? null : SeeAllOf(SearchKind.Project))" ItemId="@(project => $"search-project-{project.Id}")" ItemClass="@(_ => "row-linked")">
                     <ItemTemplate Context="project">
                         <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
                         <div class="list-col-grow flex min-w-0 flex-col">
@@ -281,5 +288,9 @@
     private void ShowTask(long taskId) => Navigation.NavigateTo(TaskAddress(taskId));
 
     protected override void WriteFilter(string? filter) =>
-        Navigation.NavigateTo(AddressOf(Query with { Where = FilterAddress.Read(filter), Kind = null }), replace: true);
+        WriteWhere(FilterAddress.Read(filter));
+
+    /// <summary>Searches by <paramref name="where" />, without the scope when it is a filter of projects.</summary>
+    private void WriteWhere(FilterGroup? where) =>
+        Navigation.NavigateTo(AddressOf(Query with { Where = where, Scope = where?.Of == FilterOf.Projects ? null : Query.Scope, Kind = null }), replace: true);
 }

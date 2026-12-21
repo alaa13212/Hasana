@@ -11,6 +11,7 @@ using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health, IWorkingCalendarService calendars, TimeProvider clock) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health, IMilestoneReader milestones, IPortfolioAccess portfolios, IWorkingCalendarService calendars, TimeProvider clock) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -44,12 +45,13 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             detail.Homes.Select(home => new AgentHome(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName)).ToList(),
             detail.Tags.Select(tag => new AgentNamed(tag.Id, tag.Name)).ToList(),
             detail.Fields.Select(AgentFieldValue.From).ToList(),
-            detail.SubtaskSections.Select(section => new AgentSection(section.Id, section.Name, section.Tasks.Select(row => AgentTaskRow.From(row, null)).ToList())).ToList(),
+            detail.SubtaskSections.Select(section => new AgentSection(section.Id, section.Name, section.Tasks.Select(row => AgentTaskRow.From(row, AgentTaskPlaceReadout.NONE)).ToList())).ToList(),
             (detail.Attachments ?? []).Select(AgentAttachment.From).ToList(),
             (detail.Review?.Deliverables ?? []).Select(ToDeliverable).ToList(),
             await ReadCommentsAsync(detail, cancellationToken),
             AgentRelatedTasks.From(detail.RelatedTasks ?? RelatedTasksView.None),
-            AgentRepeat.From(detail.Repeat));
+            AgentRepeat.From(detail.Repeat),
+            detail.IsMilestone);
     }
 
     public async Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken)
@@ -66,11 +68,13 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             ShiftMode = settings.ShiftMode,
             BacklogHealth = stored.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
             Dates = stored.Kind == ProjectKind.Delivery ? ProjectDates.From(stored, (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today) : null,
+            Milestones = stored.Kind == ProjectKind.Delivery ? await milestones.ReadAsync(projectId, cancellationToken) : null,
             StatusCadence = stored.Kind == ProjectKind.Delivery ? stored.StatusCadence : null,
             IsStatusLate = updates.IsStatusLate,
             LatestStatusUpdate = updates.Latest is null ? null : await ShowAsync(updates.Latest, cancellationToken),
             EarlierStatusUpdates = updates.Earlier,
             RequestedStatusUpdate = statusUpdateId is { } requested ? await ReadStatusUpdateAsync(projectId, requested, cancellationToken) : null,
+            Portfolios = (await portfolios.ReadListingAsync(projectId, cancellationToken)).Select(portfolio => new AgentNamed(portfolio.Id, portfolio.Name)).ToList(),
         };
     }
 
@@ -142,7 +146,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             await richText.NameForAgentAsync(stored.NextSteps, view.CanEdit, cancellationToken), view.Progress);
     }
 
-    private static IEnumerable<AgentTaskRow> PartOf(IEnumerable<MyTaskRow> rows, AgentMyTasksPart part) => rows.Select(row => AgentTaskRow.From(row.Task, null) with { Part = part });
+    private static IEnumerable<AgentTaskRow> PartOf(IEnumerable<MyTaskRow> rows, AgentMyTasksPart part) => rows.Select(row => AgentTaskRow.From(row.Task, AgentTaskPlaceReadout.InPart(part)));
 
     private static SearchGroup<TOut> Show<TIn, TOut>(SearchGroup<TIn> group, Func<TIn, TOut> show) => new(group.Items.Select(show).ToList(), group.Total);
 

@@ -14,6 +14,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -73,7 +74,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         UseLanguage(code);
         TaskRow row = new(1, "Task", WorkStatus.InProgress, 0, null, false, false, DUE, StartDate: START);
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
-            new ProjectDetail(1, "Release", ProjectKind.Delivery, ProjectVisibility.Public, 1, "Team", true, TaskFilter.All, 14, null, [new SectionView(null, null, [row])]));
+            new ProjectDetail(1, "Release", ProjectKind.Delivery, ItemVisibility.Public, 1, "Team", true, TaskFilter.All, 14, null, [new SectionView(null, null, [row])]));
 
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(component => component.ProjectId, 1));
 

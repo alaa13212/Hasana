@@ -15,6 +15,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -22,7 +23,7 @@ public sealed class SearchPageTests : LocalisedContextBase
 {
     private static readonly SearchResults FOUND = new(
         new SearchGroup<TaskResult>([new TaskResult(21, "Set up the rig", WorkStatus.ToDo, 1, "Spring release"), new TaskResult(22, "Review shots", WorkStatus.Done, null, null)], 7),
-        new SearchGroup<ProjectSummary>([new ProjectSummary(1, "Spring release", ProjectKind.Delivery, ProjectVisibility.Public, 3, "Art")], 1),
+        new SearchGroup<ProjectSummary>([new ProjectSummary(1, "Spring release", ProjectKind.Delivery, ItemVisibility.Public, 3, "Art")], 1),
         new SearchGroup<TeamSummary>([new TeamSummary(3, "Art", null, TeamRights.NONE)], 1),
         new SearchGroup<PersonSummary>([new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example")], 1),
         new SearchGroup<RecordedDecisionResult>(
@@ -312,11 +313,13 @@ public sealed class SearchPageTests : LocalisedContextBase
         clock.Advance(TimeSpan.FromMilliseconds(100));
         box.WaitForAssertion(() => Assert.EndsWith("/search?q=rig%20%26%20%D9%A3", navigation.Uri));
         Assert.Single(navigation.History);
-        box.Find("#search-box").Input("rig & ٣ x");
+        const string longer = "rig & ٣ x";
+        box.Find("#search-box").Input(longer);
+        box.WaitForAssertion(() => Assert.Equal(longer, box.Find("#search-box").GetAttribute("value")));
         clock.Advance(TimeSpan.FromSeconds(1));
         box.WaitForAssertion(() => Assert.EndsWith("%20x", navigation.Uri));
         Assert.True(navigation.History.First().Options.ReplaceHistoryEntry);
-        Assert.Equal("rig & ٣ x", box.Find("#search-box").GetAttribute("value"));
+        Assert.Equal(longer, box.Find("#search-box").GetAttribute("value"));
     }
 
     [Fact]

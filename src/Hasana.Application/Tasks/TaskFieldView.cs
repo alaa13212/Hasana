@@ -1,3 +1,6 @@
+using System.Globalization;
+using Hasana.Application.Extensions;
+using Hasana.Domain;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
@@ -14,10 +17,15 @@ public sealed record TaskFieldView(
     decimal? Number,
     long? OptionId,
     string? ProjectName = null,
-    long ProjectId = 0)
+    long ProjectId = 0) : IFieldSummary, IFieldAnswer
 {
+    long INamed.Id => FieldId;
+
     /// <summary>The view of <paramref name="field" />, which needs its options loaded in order, with what <paramref name="readout" /> read beside it.</summary>
     public static TaskFieldView From(CustomField field, TaskFieldReadout readout) =>
-        new(field.Id, field.Name, field.Kind, field.Options.Select(option => new CustomFieldOptionSummary(option.Id, option.Name)).ToList(),
+        new(field.Id, field.Name, field.Kind, field.Options.Select(CustomFieldOptionSummary.From).ToList(),
             readout.Value?.Text, readout.Value?.Number, readout.Value?.OptionId, readout.ProjectName, readout.ProjectId);
+
+    /// <summary>What the task's value reads as, its number written for <paramref name="culture" />; null when it has none.</summary>
+    public string? ReadAs(CultureInfo culture) => this.ReadAs(Options, culture);
 }

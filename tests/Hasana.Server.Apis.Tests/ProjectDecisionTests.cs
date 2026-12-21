@@ -4,9 +4,9 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -29,7 +29,7 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonAsync("Omar Salem");
-        _project = await _mona.CreateProjectAsync("Spring release", (_art, ProjectVisibility.Public));
+        _project = await _mona.CreateProjectAsync("Spring release", (_art, ItemVisibility.Public));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }
 
@@ -86,7 +86,7 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task A_reader_sees_only_Decisions_on_tasks_they_may_read()
     {
-        long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
         long hidden = await _mona.QuickAddAsync(secret, "Plan the launch");
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Farouk", (_art, TeamRole.Member));
         await DecideAsync(new Decided(hidden, "When?", DecisionOutcome.Answered, "May.", lina));

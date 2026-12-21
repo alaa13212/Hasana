@@ -1,6 +1,9 @@
 @attribute [Route(WorkloadPage.ROUTE)]
+@attribute [Route(WorkloadPage.PORTFOLIO_ROUTE)]
 @inherits ActingComponentBase
+@using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Portfolios
 @using Hasana.Application.Workload
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Calendar
@@ -10,6 +13,7 @@
 @using Hasana.Server.Client.Rebalancing
 @inject IWorkloadService Workloads
 @inject IWorkloadMoveService Moves
+@inject IIntakeService Intake
 @inject IDateUndoOffers UndoOffers
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -28,7 +32,7 @@ else
         <ChildContent>
             <Breadcrumbs Items="Crumbs"/>
             <div class="workload-head">
-                <PageHeading Text="@Localizer["Workload"]" Title="@Localizer.WithUserText("WorkloadOf", workload.TeamName)"/>
+                <PageHeading Text="@Localizer["Workload"]" Title="@Localizer.WithUserText("WorkloadOf", workload.Name)"/>
                 <div class="workload-tools">
                     <WorkloadMeasureMenu Measure="workload.Measure" AddressOf="AddressOf"/>
                     <div class="workload-weeks" dir="ltr">
@@ -56,12 +60,23 @@ else
                     @Localizer.WithUserText("WorkloadSentToIntake", suggested.TaskName, suggested.TeamName, suggested.PersonName)
                 </p>
             }
-            <WorkloadGrid Workload="workload" Picked="_picked" OnWeekPicked="Pick" OnMove="MoveAsync"/>
+            @if (workload.Groups.Count == 0)
+            {
+                <p id="workload-empty" class="text-muted">@Localizer["WorkloadPortfolioEmpty"]</p>
+            }
+            else
+            {
+                <WorkloadGrid Workload="workload" Picked="_picked" OnWeekPicked="Pick" OnIntakePicked="PickIntake" OnMove="MoveAsync"/>
+            }
         </ChildContent>
         <Pane>
             @if (_picked is { } picked)
             {
                 <WorkloadWeekPane Workload="workload" Pick="picked" OnClose="ClosePane" OnMove="MoveAsync"/>
+            }
+            else if (_intakePicked is { } intake)
+            {
+                <WorkloadIntakePane Workload="workload" Pick="intake" OnClose="ClosePane" OnMove="MoveAsync" OnClaim="ClaimAsync"/>
             }
         </Pane>
     </PaneLayout>
@@ -71,18 +86,26 @@ else
     /// <summary>Where a team's Workload lives.</summary>
     public const string ROUTE = "/teams/{TeamId:long}/workload";
 
+    /// <summary>Where a portfolio's Workload lives.</summary>
+    public const string PORTFOLIO_ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}/workload";
+
     private const string WEEK_QUERY = "week";
 
     private const string FIELD_QUERY = "field";
 
-    private TeamWorkload? _workload;
+    private WorkloadDetail? _workload;
     private WorkloadWeekPick? _picked;
+    private WorkloadIntakePick? _intakePicked;
     private SuggestedMove? _suggested;
-    private (long TeamId, string? Week, string? Field)? _loaded;
+    private (WorkloadScope Scope, string? Week, string? Field)? _loaded;
 
-    /// <summary>The id of the team the page shows.</summary>
+    /// <summary>The id of the team whose Workload the page shows; null on a portfolio's.</summary>
     [Parameter]
-    public long TeamId { get; set; }
+    public long? TeamId { get; set; }
+
+    /// <summary>The id of the portfolio whose Workload the page shows; null on a team's.</summary>
+    [Parameter]
+    public long? PortfolioId { get; set; }
 
     /// <summary>A day of the first week the address asks for; null for the current week.</summary>
     [Parameter, SupplyParameterFromQuery(Name = WEEK_QUERY)]
@@ -92,33 +115,56 @@ else
     [Parameter, SupplyParameterFromQuery(Name = FIELD_QUERY)]
     public string? Field { get; set; }
 
-    private IReadOnlyList<Crumb> Crumbs =>
-    [
-        new(TeamsPage.ROUTE, Localizer["Teams"], IsTyped: false),
-        new(TeamPage.RouteOf(TeamId), _workload!.TeamName, IsTyped: true),
-    ];
+    /// <summary>The team or portfolio the address opens the Workload of, as the page shows it.</summary>
+    private Place Shown => PortfolioId is { } portfolioId
+        ? new Place(WorkloadScope.OfPortfolio(portfolioId), LiveItemKind.PortfolioWorkload, new Crumb(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false), PortfolioLink.PathOf(portfolioId))
+        : new Place(WorkloadScope.OfTeam(TeamId!.Value), LiveItemKind.Workload, new Crumb(TeamsPage.ROUTE, Localizer["Teams"], IsTyped: false), TeamPage.RouteOf(TeamId.Value));
 
-    protected override IEnumerable<LiveItem> Watching => [new LiveItem(LiveItemKind.Workload, TeamId)];
+    private WorkloadScope Scope => Shown.Scope;
+
+    private IReadOnlyList<Crumb> Crumbs => [Shown.Listing, new(Shown.PagePath, _workload!.Name, IsTyped: true)];
+
+    protected override IEnumerable<LiveItem> Watching => [new LiveItem(Shown.Watched, Scope.Id)];
 
     /// <summary>The address of a team's Workload.</summary>
     public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/workload";
 
+    /// <summary>The address of a portfolio's Workload.</summary>
+    public static string PortfolioPathOf(long portfolioId) => $"{PortfolioLink.PathOf(portfolioId)}/workload";
+
+    /// <summary>Takes the address's parameters, forgetting the team or portfolio of an address left for one naming the other.</summary>
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        TeamId = null;
+        PortfolioId = null;
+        return base.SetParametersAsync(parameters);
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (_loaded == (TeamId, Week, Field))
+        if (_loaded == (Scope, Week, Field))
             return;
 
-        if (_loaded?.TeamId != TeamId)
+        if (_loaded?.Scope != Scope)
+        {
             _workload = null;
+            ClosePane();
+        }
 
-        _loaded = (TeamId, Week, Field);
+        _loaded = (Scope, Week, Field);
         await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _workload = await Workloads.GetTeamAsync(new TeamWorkloadQuery { TeamId = TeamId, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)),
-            cancellationToken);
+    /// <summary>Reads the Workload, closing the Intake pane when its task no longer waits on the row.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        WorkloadDetail workload = await Workloads.GetAsync(
+            new WorkloadQuery { Scope = Scope, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)), cancellationToken);
+        _workload = workload;
+        if (_intakePicked is { } intake && workload.GroupOf(intake.TeamId)?.Intake?.Tasks.Any(task => task.TaskId == intake.TaskId) != true)
+            _intakePicked = null;
+    }
 
     private DateOnly? FromAddress() =>
         Week.TryParseIsoDate(out DateOnly day) ? day : null;
@@ -127,9 +173,34 @@ else
     private string AddressOf(WeeklyCapacityMeasure measure) =>
         Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.AddressName());
 
-    private void Pick(WorkloadWeekPick pick) => _picked = pick == _picked ? null : pick;
+    /// <summary>Shows the pane of <paramref name="pick" /> in place of any other, or closes it when null.</summary>
+    private void Pick(WorkloadWeekPick? pick)
+    {
+        if (pick is not null)
+            _intakePicked = null;
 
-    private void ClosePane() => _picked = null;
+        _picked = pick;
+    }
+
+    /// <summary>Shows the Intake pane of <paramref name="pick" /> in place of any other.</summary>
+    private void PickIntake(WorkloadIntakePick pick)
+    {
+        _picked = null;
+        _intakePicked = pick;
+    }
+
+    private void ClosePane()
+    {
+        _picked = null;
+        _intakePicked = null;
+    }
+
+    /// <summary>Claims <paramref name="task" /> from its Intake for the reader and closes its pane.</summary>
+    private Task ClaimAsync(WorkloadTask task) => ActAsync(async () =>
+    {
+        await Intake.ClaimAsync(task.TaskId!.Value, CancellationToken.None);
+        _intakePicked = null;
+    });
 
     /// <summary>
     ///     Makes <paramref name="move" />, offering to undo the dates it moved, which leaves a reassignment made with them, and saying when it sent the task
@@ -160,6 +231,12 @@ else
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(WEEK_QUERY, first.ToIsoDate()));
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    ///     A team or portfolio whose Workload the page shows: the Workload's scope, the live item it watches, the crumb of the list the team or portfolio is
+    ///     in, and the address of its own page.
+    /// </summary>
+    private sealed record Place(WorkloadScope Scope, LiveItemKind Watched, Crumb Listing, string PagePath);
 
     /// <summary>A task a move sent to a team's Intake with a member as its Suggested assignee.</summary>
     private sealed record SuggestedMove(string TaskName, string TeamName, string PersonName);

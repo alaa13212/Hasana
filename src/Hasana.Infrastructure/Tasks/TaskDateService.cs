@@ -4,7 +4,6 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
@@ -49,7 +48,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
 
             change.Due = new DateMove(dueBefore, task.DueDate);
             change.Start = new DateMove(startBefore, task.StartDate);
-            result = new DateChangeResult { Due = change.Due, Start = change.Start, DidStopRepeat = due.DidStopRepeat };
+            result = new DateChangeResult { Due = change.Due, Start = change.Start, DidStopRepeat = due.DidStopRepeat, IsMilestone = task.IsMilestone };
             if (!change.Due.IsMoved && !change.Start.IsMoved)
                 return;
 
@@ -60,7 +59,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
             List<TaskActivity> entries = new();
             if (change.Due.IsMoved)
             {
-                entries.Add(activity.Record(task, new ActivityChange(ActivityKind.DueDateChanged, change.Due.From.ToIsoDate(), change.Due.To.ToIsoDate(), Reason: reason)));
+                entries.Add(activity.Record(task, ActivityChange.DueDateMoved(task, change.Due) with { Reason = task.IsMilestone ? null : reason }));
                 await followUp.NoteDueDateChangedAsync(task, cancellationToken);
             }
 
@@ -94,6 +93,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
                     paused.DueDateChangedAt = change.PauseDueDateChangedAtBefore;
 
                 db.TaskActivities.RemoveRange(await db.TaskActivities.Where(entry => change.ActivityIds.Contains(entry.Id)).ToListAsync(cancellationToken));
+                db.ProjectActivities.RemoveRange(await db.ProjectActivities.Where(entry => entry.Id == change.MilestoneActivityId).ToListAsync(cancellationToken));
                 if (!change.IsNoticeHeld)
                     await notices.ProduceDueDateChangeUndoneAsync(task, DueDateNotice.From(change), cancellationToken);
 
@@ -162,7 +162,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         bool isStartDateChanged = change.Start.IsMoved;
         long last = change.ActivityIds.Max();
         bool hasLaterEntry = await db.TaskActivities.AnyAsync(entry => entry.TaskId == task.Id && entry.Id > last
-                                                                       && (isDueDateChanged && (entry.Kind == ActivityKind.DueDateChanged || entry.Kind == ActivityKind.DueDateShifted || entry.Kind == ActivityKind.DueDateShiftedByLink)
+                                                                       && (isDueDateChanged && (entry.Kind == ActivityKind.DueDateChanged || entry.Kind == ActivityKind.MilestoneDateChanged || entry.Kind == ActivityKind.DueDateShifted || entry.Kind == ActivityKind.DueDateShiftedByLink)
                                                                            || isStartDateChanged && entry.Kind == ActivityKind.StartDateChanged), cancellationToken);
         DateOnly? due = change.Due.IsMoved ? change.Due.From : task.DueDate;
         DateOnly? start = change.Start.IsMoved ? change.Start.From : task.StartDate;
@@ -178,6 +178,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
             StartDateFault.InIntake => Refusal.StartDateNotInIntake,
             StartDateFault.NoDueDate => Refusal.StartDateNeedsDueDate,
             StartDateFault.AfterDueDate => Refusal.StartDateAfterDueDate,
+            StartDateFault.Milestone => Refusal.StartDateNotOnMilestone,
             _ => null,
         };
         if (refusal is { } reason)

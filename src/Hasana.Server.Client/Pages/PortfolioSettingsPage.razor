@@ -1,0 +1,116 @@
+@attribute [Route(PortfolioSettingsPage.ROUTE)]
+@inherits PortfolioPageBase
+@using Hasana.Application.People
+@using Hasana.Application.Portfolios
+@using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Visibility
+@inject IPortfolioFieldService FieldService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
+    <div class="flex max-w-3xl flex-col gap-8">
+        <div class="flex flex-col gap-2">
+            <Breadcrumbs Items="Crumbs(detail)"/>
+            <PageHeading Text="@Localizer["PortfolioSettings"]"/>
+        </div>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        <SettingPicker TValue="ItemVisibility" Id="portfolio-visibility" Heading="@Localizer["PortfolioVisibility"]" Intro="@Localizer["PortfolioVisibilityIntro"]"
+                       Items="VISIBILITIES" ItemText="Localizer.Name" Value="detail.Visibility" ValueChanged="VisibilityAsync" CanEdit="detail.CanEdit" TeamName="@detail.TeamName"/>
+
+        @if (detail.Visibility == ItemVisibility.Private)
+        {
+            <MemberSection TMember="PersonSummary" TForm="PortfolioMemberForm" Kind="portfolio" Heading="@Localizer["PortfolioMembers"]" Intro="@Localizer["PortfolioMembersIntro"]"
+                           EmptyText="@Localizer["NoPortfolioMembers"]" SubmitText="@Localizer["AddToPortfolio"]" CanEdit="detail.CanEdit" Read="ReadMembersAsync"
+                           PersonIdOf="PersonIdOf" NameOf="NameOf" NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
+        }
+
+        <PageSection Id="portfolio-fields-section" Heading="@Localizer["PortfolioFields"]">
+            <Actions>
+                @if (detail.CanEdit)
+                {
+                    <NewPortfolioFieldDialog PortfolioId="PortfolioId" OnAccepted="ReloadAsync"/>
+                }
+            </Actions>
+            <ChildContent>
+                <p class="text-muted text-sm">@Localizer["PortfolioFieldsIntro"]</p>
+                @if (!detail.CanEdit)
+                {
+                    <SettingNote Id="portfolio-fields-note" Key="ProjectChangeNote" TeamName="@detail.TeamName"/>
+                }
+                <FieldList TField="PortfolioFieldSummary" TEdit="EditPortfolioFieldForm" Id="portfolio-fields" Fields="detail.Fields" CanEdit="detail.CanEdit"
+                           EmptyText="@Localizer["NoPortfolioFields"]" Edit="EditFieldAsync" OnEdited="ReloadAsync" OnMove="MoveFieldAsync">
+                    <RowAction Context="field">
+                        <ConfirmButton Id="@($"delete-field-{field.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeletePortfolioField"]" Title="@Localizer["DeletePortfolioField"]"
+                                       OnConfirm="() => DeleteFieldAsync(field.Id)">
+                            <Message>@Localizer.WithUserText("DeletePortfolioFieldIntro", field.Name)</Message>
+                        </ConfirmButton>
+                    </RowAction>
+                </FieldList>
+            </ChildContent>
+        </PageSection>
+
+        <PageSection Id="delete-portfolio-section" Heading="@Localizer["DeletePortfolio"]">
+            @if (detail.CanDelete)
+            {
+                <div>
+                    <ConfirmButton Id="delete-portfolio" Class="btn-error btn-outline" Text="@Localizer["DeletePortfolio"]" Title="@Localizer["DeletePortfolio"]" OnConfirm="DeleteAsync">
+                        <Message>@Localizer.WithUserText("DeletePortfolioIntro", detail.Name)</Message>
+                    </ConfirmButton>
+                </div>
+            }
+            else
+            {
+                <SettingNote Id="delete-portfolio-note" Key="DeletePortfolioChangeNote" TeamName="@detail.TeamName"/>
+            }
+        </PageSection>
+    </div>
+</PortfolioFrame>
+
+@code {
+    /// <summary>Where a portfolio's settings page lives.</summary>
+    public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}/settings";
+
+    private static readonly IReadOnlyList<ItemVisibility> VISIBILITIES = Enum.GetValues<ItemVisibility>();
+
+    /// <summary>The settings page of the portfolio with <paramref name="portfolioId" />.</summary>
+    public static string RouteOf(long portfolioId) => $"{PortfolioLink.PathOf(portfolioId)}/settings";
+
+    private IReadOnlyList<Crumb> Crumbs(PortfolioDetail detail) =>
+    [
+        new(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false),
+        new(PortfolioLink.PathOf(detail.Id), detail.Name, IsTyped: true),
+    ];
+
+    private Task VisibilityAsync(ItemVisibility visibility) =>
+        ActAsync(() => PortfolioService.SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = PortfolioId, Visibility = visibility }, CancellationToken.None));
+
+    private Task EditFieldAsync(EditPortfolioFieldForm form) => FieldService.EditFieldAsync(form, CancellationToken.None);
+
+    private Task MoveFieldAsync(FieldMove move) =>
+        ActAsync(() => FieldService.MoveFieldAsync(new MovePortfolioFieldForm { FieldId = move.FieldId, Places = move.Places }, CancellationToken.None));
+
+    private Task DeleteFieldAsync(long fieldId) => ActAsync(() => FieldService.DeleteFieldAsync(fieldId, CancellationToken.None));
+
+    private static long PersonIdOf(PersonSummary member) => member.Id;
+
+    private static string NameOf(PersonSummary member) => member.Name;
+
+    private async Task<IReadOnlyList<PersonSummary>> ReadMembersAsync(CancellationToken cancellationToken) =>
+        (await PortfolioService.GetPortfolioAsync(PortfolioId, cancellationToken)).Members;
+
+    private PortfolioMemberForm NewMemberForm() => new() { PortfolioId = PortfolioId };
+
+    private Task AddMemberAsync(PortfolioMemberForm form) => PortfolioService.AddMemberAsync(form, CancellationToken.None);
+
+    private Task RemoveMemberAsync(PortfolioMemberForm form) => PortfolioService.RemoveMemberAsync(form, CancellationToken.None);
+
+    private async Task DeleteAsync()
+    {
+        await ActAsync(() => PortfolioService.DeletePortfolioAsync(PortfolioId, CancellationToken.None), shouldReload: false);
+        if (Refusal is null)
+            Navigation.NavigateTo(PortfoliosPage.ROUTE);
+    }
+}

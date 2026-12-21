@@ -8,6 +8,7 @@ namespace Hasana.Application.MyWork;
 /// </summary>
 public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, bool IsBack = false, OwedKind? Owed = null, DateOnly? AnswerDue = null)
 {
-    /// <summary>The row of <paramref name="task" /> for the person with <paramref name="personId" />, without what only their My Tasks knows.</summary>
-    public static MyTaskRow From(TaskRow task, long personId) => new(task, null, task.Assignee?.Id == personId);
+    /// <summary>The row of <paramref name="task" /> with what <paramref name="readout" /> read of it for its reader's My Tasks.</summary>
+    public static MyTaskRow From(TaskRow task, MyTaskReadout readout) =>
+        new(task, readout.ProjectId, task.Assignee?.Id == readout.PersonId, readout.IsBack, readout.Owed, readout.AnswerDue);
 }

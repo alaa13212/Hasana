@@ -1,7 +1,7 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -57,7 +57,7 @@ public sealed class FollowerTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Karim", (engineering, TeamRole.Member));
-        long secret = await huda.CreateProjectAsync("Reorg", (engineering, ProjectVisibility.Private));
+        long secret = await huda.CreateProjectAsync("Reorg", (engineering, ItemVisibility.Private));
         long task = await huda.QuickAddAsync(secret, "Plan the reorg");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _mona.Followers.FollowTaskAsync(task, Ct));

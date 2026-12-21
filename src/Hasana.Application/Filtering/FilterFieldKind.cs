@@ -12,10 +12,10 @@ public enum FilterFieldKind
     /// <summary>A date.</summary>
     Date,
 
-    /// <summary>Some of a list of choices, which a task may have none of.</summary>
+    /// <summary>Some of a list of choices, which a task or project may have none of.</summary>
     Choice,
 
-    /// <summary>One of a list of choices that every task has or lacks by itself.</summary>
+    /// <summary>One of a list of choices that every task or project has or lacks by itself.</summary>
     Fixed,
 
     /// <summary>Yes or no.</summary>

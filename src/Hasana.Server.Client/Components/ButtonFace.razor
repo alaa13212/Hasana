@@ -1,0 +1,19 @@
+@if (Icon is { } icon)
+{
+    <Icon Name="icon" Class="size-4"/>
+    <span class="sr-only">@Text</span>
+}
+else
+{
+    @Text
+}
+
+@code {
+    /// <summary>The words on the button.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>An icon shown in place of <see cref="Text" />, which only screen readers then get; null to show the text.</summary>
+    [Parameter]
+    public IconName? Icon { get; set; }
+}

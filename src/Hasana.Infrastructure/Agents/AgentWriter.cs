@@ -2,6 +2,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.People;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -10,11 +11,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Shifting;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, IWorkChanges changes) : IAgentWriter
 {
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
@@ -26,6 +28,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             id = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = task.ProjectId, SectionId = task.SectionId, Name = task.Name }, cancellationToken);
             if (!string.IsNullOrWhiteSpace(task.Description))
                 await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description }, cancellationToken);
+
+            if (task.IsMilestone)
+                await tasks.SetMilestoneAsync(new MilestoneForm { TaskId = id, IsMilestone = true }, cancellationToken);
 
             bool isDatedFirst = task.RequestToTeamId is null || (await tasks.GetTaskAsync(id, cancellationToken)).CanEditDueDate;
             if (isDatedFirst)
@@ -94,6 +99,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         List<SetFieldValueForm> values = (update.Fields ?? []).Select(change => ValueOf(task, change)).ToList();
         await changes.ChangeTogetherAsync(async () =>
         {
+            if (update.IsMilestone is { } isMilestone)
+                await tasks.SetMilestoneAsync(new MilestoneForm { TaskId = task.Id, IsMilestone = isMilestone }, cancellationToken);
+
             if (update.Name is not null)
                 await tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task.Id, Name = update.Name }, cancellationToken);
 
@@ -219,6 +227,23 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         return id;
     }
 
+    public Task UpdatePortfolioAsync(PortfolioItemsForm items, IReadOnlyList<AgentPortfolioFieldChange> values, CancellationToken cancellationToken) =>
+        changes.ChangeTogetherAsync(async () =>
+        {
+            await portfolios.ChangeItemsAsync(items, cancellationToken);
+            if (values.Count == 0)
+                return;
+
+            IReadOnlyList<PortfolioFieldSummary> listed = await portfolioFieldReader.ReadAsync(items.PortfolioId, cancellationToken);
+            foreach (AgentPortfolioFieldChange change in values)
+            {
+                PortfolioFieldSummary field = listed.FirstOrDefault(candidate => candidate.Id == change.FieldId) ?? throw new RefusedException(Refusal.UnknownField);
+                PortfolioFieldValueForm form = change.AnswerFor<PortfolioFieldValueForm>(field);
+                form.ItemId = change.ItemId;
+                await portfolioFields.SetValueAsync(form, cancellationToken);
+            }
+        }, cancellationToken);
+
     public async Task AddAttachmentsAsync(NewAgentAttachments added, CancellationToken cancellationToken)
     {
         if ((added.Files?.Count ?? 0) + (added.Links?.Count ?? 0) == 0)
@@ -271,11 +296,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
     private static SetFieldValueForm ValueOf(TaskDetail task, AgentFieldChange change)
     {
         TaskFieldView field = task.Fields.FirstOrDefault(candidate => candidate.FieldId == change.FieldId) ?? throw new RefusedException(Refusal.FieldNotOnTask);
-        CustomFieldOptionSummary? option = change.Option is null ? null : field.Options.FirstOrDefault(candidate => string.Equals(candidate.Name, change.Option, StringComparison.CurrentCultureIgnoreCase));
-        if (change.Option is not null && option is null)
-            throw new RefusedException(Refusal.InvalidFieldValue);
-
-        return new SetFieldValueForm { TaskId = task.Id, FieldId = field.FieldId, Text = change.Text ?? string.Empty, Number = change.Number, OptionId = option?.Id };
+        SetFieldValueForm form = change.AnswerFor<SetFieldValueForm>(field);
+        form.TaskId = task.Id;
+        return form;
     }
 
     private async Task<AssignTaskForm?> AssignmentOfAsync(TaskDetail task, AgentTaskUpdate update, CancellationToken cancellationToken)

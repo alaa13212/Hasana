@@ -9,6 +9,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -87,7 +88,7 @@ public sealed class ProjectSettingsPageTests : LocalisedContextBase
         Assert.NotEmpty(page.FindAll("#new-field-open, #new-project-tag-open"));
         page.Find("#project-visibility").Change("1");
         ProjectVisibilityForm change = Assert.Single(Server.Sent<IProjectService, ProjectVisibilityForm>(service => service.SetVisibilityAsync(default!, default)));
-        Assert.Equal((DefaultServerAnswers.LAUNCH, ProjectVisibility.Private), (change.ProjectId, change.Visibility));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, ItemVisibility.Private), (change.ProjectId, change.Visibility));
     }
 
     [Theory]
@@ -134,7 +135,7 @@ public sealed class ProjectSettingsPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default),
-            DefaultServerAnswers.LAUNCH_SETTINGS with { TeamName = "Art", Visibility = ProjectVisibility.Private, CanEdit = false });
+            DefaultServerAnswers.LAUNCH_SETTINGS with { TeamName = "Art", Visibility = ItemVisibility.Private, CanEdit = false });
         Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, [], false));
 
         IRenderedComponent<ProjectSettingsPage> page = Show();
@@ -196,7 +197,7 @@ public sealed class ProjectSettingsPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectSettingsPage> page = Show();
         Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default),
-            DefaultServerAnswers.LAUNCH_SETTINGS with { Visibility = ProjectVisibility.Private });
+            DefaultServerAnswers.LAUNCH_SETTINGS with { Visibility = ItemVisibility.Private });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 

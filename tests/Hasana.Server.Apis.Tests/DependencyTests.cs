@@ -10,12 +10,12 @@ using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Apis.Tests.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using ModelContextProtocol.Client;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -94,7 +94,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Finding_a_task_to_link_lists_readable_tasks_by_name_without_words_and_narrows_with_them_leaving_out_the_task_itself()
     {
-        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
 
         IReadOnlyList<SearchSuggestion> all = await Dependencies(_cast.Omar).FindLinkableAsync(new LinkableQuery { TaskId = _ink }, Ct);
@@ -120,7 +120,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_task_the_person_may_not_read_cannot_be_linked_and_shows_as_Private_task_with_only_whether_it_is_open()
     {
-        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long secret = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
         await _cast.Mona.AssignTeamAsync(_ink, _cast.EngineeringId);
         await _cast.Lina.AssignAsync(_ink, _cast.Omar.Id);
@@ -182,7 +182,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Starting_or_completing_a_task_that_waits_on_an_open_finish_to_start_task_is_not_refused_and_the_wait_is_counted()
     {
-        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long secret = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
         await Blocks(_cast.Mona, (_sketch, _ink));
         await Blocks(_cast.Mona, (secret, _ink));
@@ -201,7 +201,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Adding_retyping_and_removing_are_in_both_tasks_history_and_a_reader_of_one_sees_the_other_as_Private_task()
     {
-        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long secret = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
         await Blocks(_cast.Mona, (_sketch, _ink));
         await Dependencies(_cast.Mona).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _sketch, Type = DependencyType.FinishToFinish }, Ct);
@@ -360,7 +360,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_agent_changes_dependencies_both_ways_with_a_type_and_reads_them_with_get_task()
     {
-        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long secret = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
         await _cast.Mona.AssignTeamAsync(_ink, _cast.EngineeringId);
         await _cast.Lina.AssignAsync(_ink, _cast.Omar.Id);

@@ -6,6 +6,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -27,7 +28,7 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
         long audio = await _workspace.CreateTeamAsync("Audio");
         _reader = await _workspace.AddPersonToAsync("Sara Nasser", (audio, TeamRole.Member));
         _outsider = await _workspace.AddPersonToAsync("Omar Aziz", (audio, TeamRole.Member));
-        _project = await _mona.CreateProjectAsync("Spring release", (_art, ProjectVisibility.Public));
+        _project = await _mona.CreateProjectAsync("Spring release", (_art, ItemVisibility.Public));
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -58,7 +59,7 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Someone_who_may_not_save_the_default_cannot_manage_views_and_an_unreadable_page_does_not_exist()
     {
         long board = await Views(_mona).CreateViewAsync(On(Project(_project), New("Board", Of(ViewLayout.Board))), Ct);
-        long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_reader).CreateViewAsync(On(Project(_project), New("Mine", Of(ViewLayout.List))), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.SavedDefaultNotAllowed, () => Views(_reader).RenameViewAsync(new RenameViewForm { Target = Project(_project), ViewId = board, Name = "Mine" }, Ct));
@@ -72,7 +73,7 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_view_name_is_unique_on_its_page_whatever_its_case_and_another_page_may_reuse_it()
     {
-        long other = await _mona.CreateProjectAsync("Autumn release", (_art, ProjectVisibility.Public));
+        long other = await _mona.CreateProjectAsync("Autumn release", (_art, ItemVisibility.Public));
         long board = await Views(_mona).CreateViewAsync(On(Project(_project), New("Board", Of(ViewLayout.Board))), Ct);
         long list = await Views(_mona).CreateViewAsync(On(Project(_project), New("List", Of(ViewLayout.List))), Ct);
 
@@ -140,7 +141,7 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_view_of_another_page_is_not_found_and_conditions_naming_gone_things_come_back_unavailable()
     {
-        long other = await _mona.CreateProjectAsync("Autumn release", (_art, ProjectVisibility.Public));
+        long other = await _mona.CreateProjectAsync("Autumn release", (_art, ItemVisibility.Public));
         long board = await Views(_mona).CreateViewAsync(On(Project(other), New("Board", Of(ViewLayout.Board))), Ct);
         FilterGroup gone = new() { Conditions = [new FilterCondition { Field = FilterField.Tag, Operator = FilterOperator.Is, Values = [long.MaxValue.ToString()] }] };
         long gonePerson = await Views(_mona).CreateViewAsync(On(Project(_project), New("Gone", Of(ViewLayout.List, gone))), Ct);

@@ -13,6 +13,7 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -143,7 +144,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     {
         for (int race = 0; race < RACES; race++)
         {
-            long project = await _mona.CreateProjectAsync($"Secret {race}", (_art, ProjectVisibility.Private));
+            long project = await _mona.CreateProjectAsync($"Secret {race}", (_art, ItemVisibility.Private));
             ProjectMemberForm form = new() { ProjectId = project, PersonId = _omar.Id };
 
             await Task.WhenAll(_mona.Projects.AddMemberAsync(form, Ct), _omar.Projects.AddMemberAsync(form, Ct));
@@ -292,7 +293,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         long ink = await _workspace.CreateTeamAsync("Ink", studio);
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Farouk", (studio, TeamRole.Lead));
         TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Aziz", (ink, TeamRole.Member));
-        long secret = await nora.CreateProjectAsync("Secret", (ink, ProjectVisibility.Private));
+        long secret = await nora.CreateProjectAsync("Secret", (ink, ItemVisibility.Private));
         await using HasanaDbContext db = _workspace.OpenDatabase();
         await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlRawAsync("LOCK TABLE project_roles IN SHARE MODE", Ct);
@@ -315,7 +316,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         long ink = await _workspace.CreateTeamAsync("Ink", studio);
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Farouk", (studio, TeamRole.Lead));
         TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Aziz", (ink, TeamRole.Member));
-        long secret = await nora.CreateProjectAsync("Secret", (ink, ProjectVisibility.Private));
+        long secret = await nora.CreateProjectAsync("Secret", (ink, ItemVisibility.Private));
         await _workspace.Server.Api<IProjectRoleService>(nora.Browser).SetRoleAsync(new ProjectRoleForm { ProjectId = secret, PersonId = lina.Id, Label = "Sponsor" }, Ct);
         await using HasanaDbContext db = _workspace.OpenDatabase();
         await using IDbContextTransaction removal = await db.Database.BeginTransactionAsync(Ct);
@@ -368,7 +369,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     {
         long design = await _workspace.CreateTeamAsync("Design");
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (design, TeamRole.Member));
-        long project = await lina.CreateProjectAsync("Secret", (design, ProjectVisibility.Private));
+        long project = await lina.CreateProjectAsync("Secret", (design, ItemVisibility.Private));
         await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = design, PersonId = _omar.Id, Role = TeamRole.Member }, Ct);
         long task = await lina.QuickAddAsync(project, "Plan");
         ICommentService comments = _workspace.Server.Api<ICommentService>(_omar.Browser);
@@ -411,7 +412,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     [Fact]
     public async Task An_empty_comment_on_a_task_the_writer_cannot_read_is_refused_as_empty()
     {
-        long hidden = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private)), "Plan");
+        long hidden = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private)), "Plan");
         ICommentService comments = _workspace.Server.Api<ICommentService>((await _workspace.AddPersonAsync("Lina Haddad")).Browser);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => comments.AddCommentAsync(new NewCommentForm { TaskId = hidden, Body = "Hi" }, Ct));

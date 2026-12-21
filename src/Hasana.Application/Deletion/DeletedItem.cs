@@ -20,6 +20,6 @@ public sealed record DeletedItem(
     public bool IsWithinDeleted => DeletedWithin is not null;
 
     /// <summary>The row of a deleted item of the kind <paramref name="kind" />.</summary>
-    public static DeletedItem From(DeletedKind kind, DeletedRow row) =>
-        new(kind, row.Id, row.Name, row.WithinName, PersonSummary.From(row.DeletedBy), row.DeletedAt, DeletionRetention.PurgeAt(row.DeletedAt), row.DeletedWithin);
+    public static DeletedItem From(DeletedKind kind, DeletedReadout readout) =>
+        new(kind, readout.Id, readout.Name, readout.WithinName, PersonSummary.From(readout.DeletedBy), readout.DeletedAt, DeletionRetention.PurgeAt(readout.DeletedAt), readout.DeletedWithin);
 }

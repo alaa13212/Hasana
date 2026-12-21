@@ -3,14 +3,9 @@
     {
         @ChildContent
     }
-    else if (Icon is { } icon)
-    {
-        <Icon Name="icon" Class="size-4"/>
-        <span class="sr-only">@Text</span>
-    }
     else
     {
-        @Text
+        <ButtonFace Text="@Text" Icon="Icon"/>
     }
 </button>
 

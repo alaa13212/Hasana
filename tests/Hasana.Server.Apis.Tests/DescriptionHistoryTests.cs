@@ -8,12 +8,12 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -226,7 +226,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
     [Fact]
     public async Task A_mention_shows_the_current_name_to_a_reader_of_it_and_a_private_item_to_one_who_may_not_read_it()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.DescribeAsync(_task, "Ask Huda");
         _workspace.Server.Clock.Advance(WINDOW + TimeSpan.FromSeconds(1));
@@ -247,7 +247,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
     [Fact]
     public async Task A_private_mention_shows_no_bracket_text_address_or_id_and_a_deleted_one_looks_the_same()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         long gone = await _mona.QuickAddAsync(_project, "Old plan");
         string body = $"See [Secret title](hasana:task/{secretTask}) and [Gone title](hasana:task/{gone}) and [Plan][1] [a](hasana:portfolio/4)\n\n[1]: hasana:project/{secret}\n";
@@ -285,7 +285,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
     [Fact]
     public async Task A_link_definition_whose_target_holds_a_private_mention_shows_nothing_of_it()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.DescribeAsync(_task, $"See [Plan] and [Other][b]\n\n[Plan]: [SECRET](hasana:task/{secretTask})\n[b]: <hasana:task/{secretTask}> \"title\"\n");
 
@@ -323,7 +323,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
     [Fact]
     public async Task A_change_only_to_items_the_reader_may_not_read_or_only_to_line_endings_has_nothing_to_see()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long first = await _mona.QuickAddAsync(secret, "Merge teams");
         long second = await _mona.QuickAddAsync(secret, "Split teams");
         await _mona.DescribeAsync(_task, $"See [a](hasana:task/{first})\r\nthen");
@@ -371,7 +371,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
     [Fact]
     public async Task Only_a_reader_of_the_task_opens_its_changes_and_a_deleted_task_refuses_too()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.DescribeAsync(secretTask, "Hidden");
         long revision = (await HistoryAsync(_mona, secretTask)).Single(entry => entry.Kind == ActivityKind.DescriptionChanged).RevisionId!.Value;

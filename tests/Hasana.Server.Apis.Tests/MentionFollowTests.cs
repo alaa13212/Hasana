@@ -7,12 +7,12 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -37,7 +37,7 @@ public sealed class MentionFollowTests(PostgresContainer postgres) : IAsyncLifet
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
         _monaComments = _workspace.Server.Api<ICommentService>(_mona.Browser);
-        long project = await _mona.CreateProjectAsync("Reorg", (_art, ProjectVisibility.Private));
+        long project = await _mona.CreateProjectAsync("Reorg", (_art, ItemVisibility.Private));
         _parent = await _mona.QuickAddAsync(project, "Plan the quasar launch");
         _task = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _parent, Name = "Sketch the hero" }, Ct);
         _child = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Ink the hero" }, Ct);

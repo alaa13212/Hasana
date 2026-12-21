@@ -10,5 +10,11 @@ public sealed record TeamSummary(long Id, string Name, long? ParentId, TeamRight
 {
     public static TeamSummary From(Team team) => new(team.Id, team.Name, team.ParentId, TeamRights.NONE);
 
+    /// <summary>The summary of <paramref name="team" /> with what <paramref name="readout" /> read beside it.</summary>
+    public static TeamSummary From(Team team, TeamReadout readout) =>
+        new(team.Id, team.Name, team.ParentId, readout.Rights, readout.Memberships.Count,
+            readout.Memberships.Where(membership => membership.Role == TeamRole.Lead).Select(membership => PersonSummary.From(membership.Person))
+                .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
+
     public TeamNode ToNode() => new(Id, ParentId);
 }

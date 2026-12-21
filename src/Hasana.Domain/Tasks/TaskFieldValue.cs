@@ -7,7 +7,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>A task's value for one custom field; only the property of the field's kind is set.</summary>
 [PrimaryKey(nameof(TaskId), nameof(CustomFieldId))]
 [Index(nameof(CustomFieldId))]
-public sealed class TaskFieldValue : ITaskScoped, ISearchable
+public sealed class TaskFieldValue : ITaskScoped, ISearchable, IFieldAnswer
 {
     public long TaskId { get; set; }
 

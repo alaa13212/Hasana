@@ -1,0 +1,21 @@
+@using Hasana.Application.Portfolios
+@inject IPortfolioFieldService FieldService
+@inject IStringLocalizer<Strings> Localizer
+
+<NewFieldDialog TForm="NewPortfolioFieldForm" Title="@Localizer["NewPortfolioField"]" Send="CreateAsync" OnAccepted="OnAccepted"/>
+
+@code {
+    /// <summary>The id of the portfolio that gets the field.</summary>
+    [Parameter, EditorRequired]
+    public long PortfolioId { get; set; }
+
+    /// <summary>Runs once the field is created and the dialog closed.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    private Task CreateAsync(NewPortfolioFieldForm form)
+    {
+        form.PortfolioId = PortfolioId;
+        return FieldService.CreateFieldAsync(form, CancellationToken.None);
+    }
+}

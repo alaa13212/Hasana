@@ -3,10 +3,10 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -37,7 +37,7 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
         _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
         _spring = await _mona.CreateProjectAsync("Spring release", _art);
         _autumn = await _mona.CreateProjectAsync("Autumn release", _art);
-        _secret = await _mona.CreateProjectAsync("Secret plans", (_art, ProjectVisibility.Private));
+        _secret = await _mona.CreateProjectAsync("Secret plans", (_art, ItemVisibility.Private));
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -231,11 +231,11 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
         {
             Conditions =
             [
-                SearchOperators.ConditionOf(SearchOperator.Assignee, _lina.Id),
-                SearchOperators.ConditionOf(SearchOperator.Project, _secret),
-                SearchOperators.ConditionOf(SearchOperator.Section, section),
-                SearchOperators.ConditionOf(SearchOperator.Assignee, 999_999),
-                SearchOperators.ConditionOf(SearchOperator.Assignee, FilterValues.ME)!,
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, _lina.Id),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Project, _secret),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Section, section),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, 999_999),
+                TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, FilterValues.ME)!,
             ],
         };
         SearchNameForm form = new() { Where = filter, Scope = new SearchScope(SearchScopeKind.Team, _sub) };

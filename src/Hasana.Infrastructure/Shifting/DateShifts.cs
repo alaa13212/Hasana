@@ -17,11 +17,12 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Shifting;
 
-internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeamRights rights, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
+internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITeamRights rights, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
 {
     /// <summary>The walk down the dependencies from the tasks with ids <c>{0}</c>, each reached task with how many steps from them, stopping a step past <c>{1}</c>.</summary>
     private const string DOWNSTREAM = """
@@ -73,10 +74,10 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         await changes.SaveSoFarAsync(cancellationToken);
 
         long[] ids = roots.Union(cause.Links.Select(link => link.BlockingTaskId)).Union(downstream).ToArray();
-        Dictionary<long, TaskItem> tasks = await db.Tasks.Include(task => task.Project).Where(task => ids.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
+        Dictionary<long, TaskItem> reached = await db.Tasks.Include(task => task.Project).Where(task => ids.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
         ILookup<long, Dependency> blockingLinks = (await db.Dependencies.AsNoTracking()
             .Where(link => ids.Contains(link.BlockedTaskId) && ids.Contains(link.BlockingTaskId)).ToListAsync(cancellationToken)).ToLookup(link => link.BlockedTaskId);
-        ShiftRun run = new(cause, tasks, blockingLinks)
+        ShiftRun run = new(cause, reached, blockingLinks)
         {
             Calendar = await calendars.ReadCalendarAsync(clock, cancellationToken),
             Paused = (await db.OpenDueDatePauses.Where(pause => ids.Contains(pause.TaskId)).Select(pause => pause.TaskId).ToListAsync(cancellationToken)).ToHashSet(),
@@ -124,7 +125,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
         change.Due = new DateMove(due.From, due.To);
         change.Start = due.Start;
         change.IsShift = true;
-        change.DidCountPush = true;
+        change.DidCountPush = !task.IsMilestone;
         change.ShouldTellRequester = due.ShouldTellRequester;
         change.DidPassRequested = due.DidPassRequested;
         ActivityKind kind = pull.IsLinked ? ActivityKind.DueDateShiftedByLink : ActivityKind.DueDateShifted;
@@ -176,7 +177,8 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITeam
             run.Rights[task.AssigningTeamId] = teamRights;
         }
 
-        return task.MayChangeDueDate(actorId, teamRights) ? null : ShiftKeptReason.NoRight;
+        bool canChangeTask = task.IsMilestone && await tasks.CanChangeAsync(task, cancellationToken);
+        return task.MayChangeDates(new TaskChanger(actorId, canChangeTask), teamRights) ? null : ShiftKeptReason.NoRight;
     }
 
     private async Task<HashSet<long>> ReadableAsync(long[] ids, CancellationToken cancellationToken)

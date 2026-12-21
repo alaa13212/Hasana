@@ -15,9 +15,9 @@
 
 @if (Detail.CanEditDueDate || Detail.DueDate is not null || Detail.Pause is not null)
 {
-    <PageSection Heading="@Localizer["DueDate"]" HeadingLevel="3" Class="task-property">
+    <PageSection Heading="@Localizer[DateKey]" HeadingLevel="3" Class="task-property">
         <div class="due-date-line">
-            <DateField Id="task-due-date" Label="@Localizer["DueDate"]" Calendar="Detail.CanEditDueDate ? _calendar : null" IsIconShown="true"
+            <DateField Id="task-due-date" Label="@Localizer[DateKey]" Calendar="Detail.CanEditDueDate ? _calendar : null" IsIconShown="true"
                        Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"/>
             @if (Detail.IsLate)
             {
@@ -27,7 +27,10 @@
             {
                 <WasDate Id="task-original-due-date" Date="original" Title="@Localizer["OriginalDueDate"]"/>
             }
-            <PushCountBadges Id="task" PushCount="Detail.PushCount" ShiftPushCount="Detail.ShiftPushCount"/>
+            @if (!Detail.IsMilestone)
+            {
+                <PushCountBadges Id="task" PushCount="Detail.PushCount" ShiftPushCount="Detail.ShiftPushCount"/>
+            }
         </div>
         @if (Detail.Pause is { } pause)
         {
@@ -72,6 +75,9 @@
     /// <summary>The task whose dates this section shows and changes.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>The name of the date: a Milestone's plain date, or the Due date.</summary>
+    private string DateKey => Detail.IsMilestone ? "MilestoneDate" : "DueDate";
 
     protected override async Task OnInitializedAsync()
     {

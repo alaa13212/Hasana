@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220152253_CountShiftPushesApart";
+    public override string LastMigrationId => "20261221071235_AddPortfolioFields";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -29,6 +29,78 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Hasana.Domain.AccessRequests.AccessRequest", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("AnsweredById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("answered_by_id");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<long?>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<long>("RequesterId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("requester_id");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("state");
+
+                b.HasKey("Id")
+                    .HasName("pk_access_requests");
+
+                b.HasIndex("AnsweredById")
+                    .HasDatabaseName("ix_access_requests_answered_by_id");
+
+                b.HasIndex("PortfolioId")
+                    .HasDatabaseName("ix_access_requests_portfolio_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_access_requests_project_id");
+
+                b.HasIndex("RequesterId", "PortfolioId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_access_requests_open_portfolio")
+                    .HasFilter("state = 'Open' AND portfolio_id IS NOT NULL");
+
+                b.HasIndex("RequesterId", "ProjectId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_access_requests_open_project")
+                    .HasFilter("state = 'Open' AND project_id IS NOT NULL");
+
+                b.ToTable("access_requests", t =>
+                    {
+                        t.HasCheckConstraint("ck_access_requests_one_item", "(project_id IS NULL) <> (portfolio_id IS NULL)");
+                    });
+            });
 
         modelBuilder.Entity("Hasana.Domain.Activity.DescriptionRevision", b =>
             {
@@ -1295,6 +1367,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<long?>("AccessRequestId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("access_request_id");
+
                 b.Property<long>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
@@ -1338,6 +1414,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("mapping_rows");
 
+                b.Property<long?>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
                 b.Property<long?>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
@@ -1375,6 +1455,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_inbox_items");
 
+                b.HasIndex("AccessRequestId")
+                    .HasDatabaseName("ix_inbox_items_access_request_id");
+
                 b.HasIndex("ActorId")
                     .HasDatabaseName("ix_inbox_items_actor_id");
 
@@ -1386,6 +1469,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CommentId")
                     .HasDatabaseName("ix_inbox_items_comment_id");
+
+                b.HasIndex("PortfolioId")
+                    .HasDatabaseName("ix_inbox_items_portfolio_id");
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_inbox_items_project_id");
@@ -1802,6 +1888,215 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("people");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.PrimitiveCollection<int[]>("Columns")
+                    .IsRequired()
+                    .HasColumnType("integer[]")
+                    .HasColumnName("columns");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.Property<string>("Visibility")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("visibility");
+
+                b.HasKey("Id")
+                    .HasName("pk_portfolios");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_portfolios_team_id");
+
+                b.ToTable("portfolios");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioField", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("Id")
+                    .HasName("pk_portfolio_fields");
+
+                b.HasIndex("PortfolioId", "Position")
+                    .HasDatabaseName("ix_portfolio_fields_portfolio_id_position");
+
+                b.ToTable("portfolio_fields");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioFieldOption", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("PortfolioFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_field_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("Id")
+                    .HasName("pk_portfolio_field_options");
+
+                b.HasIndex("PortfolioFieldId", "Position")
+                    .HasDatabaseName("ix_portfolio_field_options_portfolio_field_id_position");
+
+                b.ToTable("portfolio_field_options");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioFieldValue", b =>
+            {
+                b.Property<long>("PortfolioItemId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_item_id");
+
+                b.Property<long>("PortfolioFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_field_id");
+
+                b.Property<decimal?>("Number")
+                    .HasColumnType("numeric")
+                    .HasColumnName("number");
+
+                b.Property<long?>("OptionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("option_id");
+
+                b.Property<string>("Text")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("text");
+
+                b.HasKey("PortfolioItemId", "PortfolioFieldId")
+                    .HasName("pk_portfolio_field_values");
+
+                b.HasIndex("OptionId")
+                    .HasDatabaseName("ix_portfolio_field_values_option_id");
+
+                b.HasIndex("PortfolioFieldId")
+                    .HasDatabaseName("ix_portfolio_field_values_portfolio_field_id");
+
+                b.ToTable("portfolio_field_values");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioItem", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("NestedPortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("nested_portfolio_id");
+
+                b.Property<long>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_portfolio_items");
+
+                b.HasIndex("NestedPortfolioId")
+                    .HasDatabaseName("ix_portfolio_items_nested_portfolio_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_portfolio_items_project_id");
+
+                b.HasIndex("PortfolioId", "NestedPortfolioId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_portfolio_items_portfolio_id_nested_portfolio_id");
+
+                b.HasIndex("PortfolioId", "ProjectId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_portfolio_items_portfolio_id_project_id");
+
+                b.ToTable("portfolio_items", t =>
+                    {
+                        t.HasCheckConstraint("ck_portfolio_items_one_item", "(project_id IS NULL) <> (nested_portfolio_id IS NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioMember", b =>
+            {
+                b.Property<long>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("PortfolioId", "PersonId")
+                    .HasName("pk_portfolio_members");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_portfolio_members_person_id");
+
+                b.ToTable("portfolio_members");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>
             {
                 var id = b.Property<long>("Id")
@@ -2005,6 +2300,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("kind");
+
+                b.Property<long?>("MilestoneId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("milestone_id");
 
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
@@ -3574,6 +3873,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_shift");
 
+                b.Property<long?>("MilestoneActivityId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("milestone_activity_id");
+
                 b.Property<DateOnly?>("OriginalDueDateBefore")
                     .HasColumnType("date")
                     .HasColumnName("original_due_date_before");
@@ -4160,9 +4463,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("intake_entered_at");
 
+                b.Property<bool>("IsMilestone")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_milestone");
+
                 b.Property<bool>("IsWithReviewers")
                     .HasColumnType("boolean")
                     .HasColumnName("is_with_reviewers");
+
+                b.Property<DateOnly?>("MilestoneLateToldFor")
+                    .HasColumnType("date")
+                    .HasColumnName("milestone_late_told_for");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -4659,6 +4970,41 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("data_protection_keys");
             });
 
+        modelBuilder.Entity("Hasana.Domain.AccessRequests.AccessRequest", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "AnsweredBy")
+                    .WithMany()
+                    .HasForeignKey("AnsweredById")
+                    .HasConstraintName("fk_access_requests_people_answered_by_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany()
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_access_requests_portfolios_portfolio_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_access_requests_projects_project_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Requester")
+                    .WithMany()
+                    .HasForeignKey("RequesterId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_access_requests_people_requester_id");
+
+                b.Navigation("AnsweredBy");
+
+                b.Navigation("Portfolio");
+
+                b.Navigation("Project");
+
+                b.Navigation("Requester");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Activity.DescriptionRevision", b =>
             {
                 b.HasOne("Hasana.Domain.Activity.TaskActivity", "Activity")
@@ -5048,6 +5394,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Inbox.InboxItem", b =>
             {
+                b.HasOne("Hasana.Domain.AccessRequests.AccessRequest", "AccessRequest")
+                    .WithMany()
+                    .HasForeignKey("AccessRequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_access_requests_access_request_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "Actor")
                     .WithMany()
                     .HasForeignKey("ActorId")
@@ -5072,6 +5424,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CommentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_comments_comment_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany()
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_portfolios_portfolio_id");
 
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
                     .WithMany()
@@ -5098,6 +5456,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_teams_team_id");
 
+                b.Navigation("AccessRequest");
+
                 b.Navigation("Actor");
 
                 b.Navigation("AgentConnection");
@@ -5105,6 +5465,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AsanaProject");
 
                 b.Navigation("Comment");
+
+                b.Navigation("Portfolio");
 
                 b.Navigation("Project");
 
@@ -5175,6 +5537,120 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_password_resets_people_person_id");
 
                 b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_portfolios_teams_team_id");
+
+                b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioField", b =>
+            {
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany("Fields")
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_portfolio_fields_portfolios_portfolio_id");
+
+                b.Navigation("Portfolio");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioFieldOption", b =>
+            {
+                b.HasOne("Hasana.Domain.Portfolios.PortfolioField", "PortfolioField")
+                    .WithMany("Options")
+                    .HasForeignKey("PortfolioFieldId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_portfolio_field_options_portfolio_fields_portfolio_field_id");
+
+                b.Navigation("PortfolioField");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioFieldValue", b =>
+            {
+                b.HasOne("Hasana.Domain.Portfolios.PortfolioFieldOption", "Option")
+                    .WithMany()
+                    .HasForeignKey("OptionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_portfolio_field_values_portfolio_field_options_option_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.PortfolioField", "PortfolioField")
+                    .WithMany()
+                    .HasForeignKey("PortfolioFieldId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_portfolio_field_values_portfolio_fields_portfolio_field_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.PortfolioItem", "PortfolioItem")
+                    .WithMany("Values")
+                    .HasForeignKey("PortfolioItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_portfolio_field_values_portfolio_items_portfolio_item_id");
+
+                b.Navigation("Option");
+
+                b.Navigation("PortfolioField");
+
+                b.Navigation("PortfolioItem");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioItem", b =>
+            {
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "NestedPortfolio")
+                    .WithMany("Listings")
+                    .HasForeignKey("NestedPortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_portfolio_items_portfolios_nested_portfolio_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany("Items")
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_portfolio_items_portfolios_portfolio_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_portfolio_items_projects_project_id");
+
+                b.Navigation("NestedPortfolio");
+
+                b.Navigation("Portfolio");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioMember", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_portfolio_members_people_person_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany("Members")
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_portfolio_members_portfolios_portfolio_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Portfolio");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>
@@ -6332,6 +6808,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>
             {
                 b.Navigation("Projects");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
+            {
+                b.Navigation("Fields");
+
+                b.Navigation("Items");
+
+                b.Navigation("Listings");
+
+                b.Navigation("Members");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioField", b =>
+            {
+                b.Navigation("Options");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioItem", b =>
+            {
+                b.Navigation("Values");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.Project", b =>

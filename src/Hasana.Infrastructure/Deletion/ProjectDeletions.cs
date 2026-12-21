@@ -24,7 +24,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             .Where(project => project.DeletedAt != null)
             .Select(project => new { project.Id, project.Name, Within = project.Team.Name, project.DeletedBy, DeletedAt = project.DeletedAt!.Value })
             .ToListAsync(cancellationToken);
-        return rows.Select(row => DeletedItem.From(Kind, new DeletedRow(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt))).ToList();
+        return rows.Select(row => DeletedItem.From(Kind, new DeletedReadout(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt))).ToList();
     }
 
     public async Task RestoreAsync(long id, CancellationToken cancellationToken)
@@ -36,7 +36,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
                 throw new RefusedException(Refusal.UnknownDeletedItem);
 
             await changes.UpdateInBulkAsync(new BulkUpdate<Project>(db.Projects.IgnoreQueryFilters().Where(project => project.Id == id),
-                setters => setters.SetProperty(project => project.DeletedAt, (DateTimeOffset?)null).SetProperty(project => project.DeletedById, (long?)null), reach.ProjectAccess(id)), cancellationToken);
+                setters => setters.SetProperty(project => project.DeletedAt, (DateTimeOffset?)null).SetProperty(project => project.DeletedById, (long?)null), await reach.ProjectAccessAsync(db, id, cancellationToken)), cancellationToken);
             IQueryable<TaskHome> homes = db.TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == id);
             long[] listedIds = await homes.Where(home => home.Task.ParentId == null).Select(home => home.TaskId).ToArrayAsync(cancellationToken);
             await BringBackAsync(id, listedIds, cancellationToken);
@@ -52,12 +52,14 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
         bool isPurged = false;
         await changes.ChangeProjectsAsync(held, async () =>
         {
-            isPurged = await db.Projects.IgnoreQueryFilters().AnyAsync(project => project.Id == id && project.DeletedAt != null && (target.OlderThan == null || project.DeletedAt <= target.OlderThan), cancellationToken);
+            List<long?> deleters = await db.Projects.IgnoreQueryFilters().Where(project => project.Id == id && project.DeletedAt != null && (target.OlderThan == null || project.DeletedAt <= target.OlderThan))
+                .Select(project => project.DeletedById).ToListAsync(cancellationToken);
+            isPurged = deleters.Count > 0;
             if (!isPurged)
                 return;
 
             long[] ownedIds = await db.Tasks.IgnoreQueryFilters().Where(task => task.ProjectId == id && task.ParentId == null).Select(task => task.Id).ToArrayAsync(cancellationToken);
-            await ownership.PassOnAsync(new PassOn(id, ownedIds, false), cancellationToken);
+            await ownership.PassOnAsync(new PassOn(id, ownedIds, false, target.OlderThan is null ? null : deleters[0]), cancellationToken);
             long[] taskIds = await db.Tasks.IgnoreQueryFilters().Where(task => task.ProjectId == id).Select(task => task.Id).ToArrayAsync(cancellationToken);
             await removal.RemoveAsync(taskIds, cancellationToken);
             await removal.ReleaseAsync(await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.ProjectId == id && attachment.StorageKey != null)

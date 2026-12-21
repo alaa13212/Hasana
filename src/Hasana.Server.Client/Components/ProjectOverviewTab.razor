@@ -1,4 +1,5 @@
 @using Hasana.Application.Filtering
+@using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
@@ -6,14 +7,19 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="project-overview" class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+    @if (Overview.Headline is { } headline)
+    {
+        <ProjectHeadlineLine Id="overview-headline" ProjectId="ProjectId" Headline="headline" Dates="DateBar"
+                             Class="rounded-box border border-base-300 bg-base-100 px-4 py-3 order-0 lg:col-span-2"/>
+    }
     <div class="contents lg:flex lg:flex-col lg:gap-4">
         @if (Kind == ProjectKind.Delivery)
         {
             <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         }
-        else if (Overview.BacklogHealth is { } health)
+        @if (Overview.Milestones is { } milestones)
         {
-            <ProjectBacklogHealth ProjectId="ProjectId" Health="health" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
+            <ProjectMilestonesCard Milestones="milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         }
         <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
         <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="rounded-box border border-base-300 bg-base-100 p-4 order-5 lg:order-none"/>
@@ -34,6 +40,16 @@
                 </ItemList>
             </PageSection>
         }
+        <PageSection Id="overview-portfolios-card" Heading="@Localizer["Portfolios"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-6 lg:order-none">
+            <ItemList TItem="PortfolioSummary" Id="overview-portfolios" Items="Overview.Portfolios" IsPlain="true" EmptyText="@Localizer["NoProjectPortfolios"]"
+                      ItemClass="@(_ => "row-linked")">
+                <ItemTemplate Context="portfolio">
+                    <Icon Name="IconName.Portfolio" Class="text-muted size-4"/>
+                    <a class="row-link list-col-grow" href="@PortfolioLink.PathOf(portfolio.Id)"><UserText Text="@portfolio.Name"/></a>
+                    <VisibilityBadge Visibility="portfolio.Visibility" Class="badge-sm"/>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
         <PageSection Id="overview-counts-card" Heading="@Localizer["OverviewTaskCounts"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-7 lg:order-none">
             <ul class="flex flex-col gap-1">
                 <li><OverviewCount Id="overview-count-intake" Text="@Localizer["OverviewWaitingInIntake"]" Count="Overview.Counts.WaitingInIntake" Href="@LinkOf(OverviewCounts.IntakeFilter())"/></li>
@@ -49,9 +65,13 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The project's kind; a Delivery project shows Status updates and a Backlog its Backlog health.</summary>
+    /// <summary>The project's kind; a Delivery project shows its dates and Status updates, and a Backlog its Backlog health in the header.</summary>
     [Parameter, EditorRequired]
     public ProjectKind Kind { get; set; }
+
+    /// <summary>A Delivery project's dates, which the Overview header shows and lets whoever may change the project change.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDates Dates { get; set; } = null!;
 
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
@@ -64,6 +84,11 @@
     /// <summary>Runs after a change, so the page reads the Overview again.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    /// <summary>A Delivery project's dates bar, shown in the header in place of its Target finish alone; null for a Backlog.</summary>
+    private RenderFragment? DateBar => Kind == ProjectKind.Delivery
+        ? @<ProjectDateBar @key="ProjectId" ProjectId="ProjectId" Dates="Dates" CanEdit="Overview.CanEdit" OnChanged="OnChanged"/>
+        : null;
 
     private string LinkOf(FilterGroup filter) => ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(filter));
 }

@@ -207,6 +207,9 @@
   <data name="AddedToProject" xml:space="preserve">
     <value>أضافك {0} إلى المشروع {7}</value>
   </data>
+  <data name="AddedToPortfolio" xml:space="preserve">
+    <value>أضافك {0} إلى المحفظة {7}</value>
+  </data>
   <data name="CommentedOnStatusUpdate" xml:space="preserve">
     <value>علّق {0} على تحديث الحالة الذي نشرته لمشروع {7}</value>
   </data>
@@ -236,5 +239,29 @@
   </data>
   <data name="DecisionStandsAgain" xml:space="preserve">
     <value>عاد القرار المتّخذ بشأن {1} نافذًا: غيّر {0} القرار المسجَّل الذي حلّ محلّه</value>
+  </data>
+  <data name="MilestoneLate" xml:space="preserve">
+    <value>تجاوز المعلم {1} موعده</value>
+  </data>
+  <data name="AccessRequested" xml:space="preserve">
+    <value>يطلب {0} الوصول إلى {7}</value>
+  </data>
+  <data name="AccessGranted" xml:space="preserve">
+    <value>منحك {0} الوصول إلى {7}</value>
+  </data>
+  <data name="AccessDeclined" xml:space="preserve">
+    <value>رفض {0} طلبك للوصول إلى {7}</value>
+  </data>
+  <data name="ProjectNamed" xml:space="preserve">
+    <value>المشروع {0}</value>
+  </data>
+  <data name="ProjectPrivate" xml:space="preserve">
+    <value>مشروع خاص لفريق {0}</value>
+  </data>
+  <data name="PortfolioNamed" xml:space="preserve">
+    <value>المحفظة {0}</value>
+  </data>
+  <data name="PortfolioPrivate" xml:space="preserve">
+    <value>محفظة خاصة لفريق {0}</value>
   </data>
 </root>

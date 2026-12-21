@@ -64,7 +64,7 @@
         {
             <CopyButton Id="copy-task-link" Class="btn-ghost btn-sm btn-square" Icon="IconName.Copy" Text="@Localizer["CopyTaskLink"]" Link="@LinkOf(linked)"/>
         }
-        @if (_task is { } menued && (menued.CanDelete || (menued.CanEdit && menued.Status is WorkStatus.ToDo or WorkStatus.InProgress && menued.Review is null)))
+        @if (_task is { } menued && (menued.CanDelete || menued.CanMarkMilestone || (menued.CanEdit && menued.Status is WorkStatus.ToDo or WorkStatus.InProgress && menued.Review is null)))
         {
             <MoreActionsMenu Id="task-actions" @bind-IsOpen="_isMenuOpen">
                 @if (menued.CanEdit && menued.Review is null && menued.Status == WorkStatus.ToDo)
@@ -74,6 +74,11 @@
                 @if (menued.CanEdit && menued.Review is null && menued.Status == WorkStatus.InProgress)
                 {
                     <ActionButton Id="stop-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MarkNotStarted"]" OnClick="() => MenuStatusAsync(WorkStatus.ToDo)"/>
+                }
+                @if (menued.CanMarkMilestone)
+                {
+                    <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" Icon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
+                                  OnClick="() => MarkMilestoneAsync(!menued.IsMilestone)"/>
                 }
                 @if (menued.CanDelete)
                 {
@@ -112,6 +117,10 @@
             </div>
             <div id="task-status-line" class="task-status-line">
                 <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
+                @if (titled.IsMilestone)
+                {
+                    <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>
+                }
                 @if (titled.Review is { } reviewed)
                 {
                     <ReviewSummary Review="reviewed"/>
@@ -605,6 +614,12 @@
 
     /// <summary>The address that opens the task, to paste elsewhere.</summary>
     private string LinkOf(TaskDetail task) => Navigation.ToAbsoluteUri(ProjectLink.TaskPathOf(task.ProjectId, task.Id)).ToString();
+
+    private Task MarkMilestoneAsync(bool isMilestone)
+    {
+        _isMenuOpen = false;
+        return ChangeAsync(() => TaskService.SetMilestoneAsync(new MilestoneForm { TaskId = TaskId, IsMilestone = isMilestone }, CancellationToken.None));
+    }
 
     private Task MenuStatusAsync(WorkStatus status)
     {

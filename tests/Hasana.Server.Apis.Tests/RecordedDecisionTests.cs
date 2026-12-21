@@ -15,6 +15,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -48,7 +49,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         _guest = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Guest));
         _sami = await _workspace.AddPersonToAsync("Sami Nasser", (_art, TeamRole.Lead));
         _project = await _mona.CreateProjectAsync("Spring release", _art);
-        _private = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        _private = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
         _secret = await _mona.QuickAddAsync(_private, "Zeppelin");
         await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
@@ -57,7 +58,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
             await db.SaveChangesAsync(Ct);
         }
 
-        _pricing = await _sara.QuickAddAsync(await _sara.CreateProjectAsync("Pricing", (sales, ProjectVisibility.Private)), "Price list");
+        _pricing = await _sara.QuickAddAsync(await _sara.CreateProjectAsync("Pricing", (sales, ItemVisibility.Private)), "Price list");
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();

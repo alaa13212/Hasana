@@ -1,11 +1,14 @@
+using System.Net;
 using Hasana.Application.Agents;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Localisation;
 using Hasana.Application.SignIn;
 using Hasana.RemoteService.Server.DependencyInjection;
 using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.AuthenticatorCodes;
 using Hasana.Server.Apis.LiveUpdates;
+using Hasana.Server.Apis.Localisation;
 using Hasana.Server.Apis.SignIn;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -14,6 +17,8 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using StackExchange.Redis;
+using StackExchange.Redis.Configuration;
 
 namespace Hasana.Server.Apis.DependencyInjection;
 
@@ -44,6 +49,7 @@ public static class ServiceCollectionExtensions
         });
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
+        services.AddScoped<IPageLanguage, AcceptLanguagePage>();
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
         AddHubPublisher(services, settings);
         AddAgentServer(services);
@@ -59,6 +65,7 @@ public static class ServiceCollectionExtensions
             .WithTools<AgentReadTools>()
             .WithTools<AgentWriteTools>()
             .WithTools<AgentDecisionTools>()
+            .WithTools<AgentPortfolioTools>()
             .WithRequestFilters(filters => filters.AddCallToolFilter(AgentToolGuard.Guard));
     }
 
@@ -66,8 +73,24 @@ public static class ServiceCollectionExtensions
     {
         ISignalRServerBuilder signalR = services.AddSignalR();
         if (settings.RedisAddress is { } address)
-            signalR.AddStackExchangeRedis(address);
+            signalR.AddStackExchangeRedis(address, options => options.ConnectionFactory = log => ConnectWithSignalRDefaults(options.Configuration, log));
 
         services.Replace(ServiceDescriptor.Singleton<IChangePublisher, HubChangePublisher>());
+    }
+
+    /// <summary>
+    ///     Connects to Redis before returning, at the loopback address when <paramref name="configuration" /> names no endpoint, under
+    ///     the library name SignalR gives its own connections.
+    /// </summary>
+    private static Task<IConnectionMultiplexer> ConnectWithSignalRDefaults(ConfigurationOptions configuration, TextWriter log)
+    {
+        if (configuration.EndPoints.Count == 0)
+        {
+            configuration.EndPoints.Add(IPAddress.Loopback, 0);
+            configuration.SetDefaultPorts();
+        }
+
+        configuration.LibraryName = $"{DefaultOptionsProvider.GetProvider(configuration.EndPoints).LibraryName} SignalR";
+        return Task.FromResult<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(configuration, log));
     }
 }

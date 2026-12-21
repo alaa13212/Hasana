@@ -1,4 +1,4 @@
-<aside id="@Id" class="task-pane fixed inset-0 z-30 flex flex-col bg-base-100 lg:sticky lg:z-auto lg:shrink-0" aria-label="@Label">
+<aside id="@Id" class="@($"{PANE} {(IsSheet ? SHEET : COVER)}")" aria-label="@Label">
     @Edge
     <header class="task-pane-head">
         @Heading
@@ -15,6 +15,15 @@
 </aside>
 
 @code {
+    /// <summary>Every pane: beside the page from 64rem, over it below that.</summary>
+    private const string PANE = "task-pane fixed z-30 flex flex-col bg-base-100 lg:sticky lg:z-auto lg:shrink-0";
+
+    /// <summary>A pane that covers the whole page below 64rem.</summary>
+    private const string COVER = "inset-0";
+
+    /// <summary>A pane that rises from the bottom below 64rem, as tall as its <c>pane-sheet</c> rule lets it.</summary>
+    private const string SHEET = "pane-sheet inset-x-0 bottom-0 rounded-t-box border-t border-base-300 shadow-2xl lg:bottom-auto lg:rounded-none lg:border-t-0 lg:shadow-none";
+
     /// <summary>The pane's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -54,6 +63,10 @@
     /// <summary>The rest of the head, under its top bar.</summary>
     [Parameter]
     public RenderFragment? Head { get; set; }
+
+    /// <summary>Whether the pane rises from the bottom of a narrow screen, leaving the page above it in view, instead of covering the page.</summary>
+    [Parameter]
+    public bool IsSheet { get; set; }
 
     /// <summary>The pane's body, under its head.</summary>
     [Parameter, EditorRequired]

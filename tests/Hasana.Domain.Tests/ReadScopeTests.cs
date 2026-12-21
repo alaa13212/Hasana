@@ -17,10 +17,10 @@ public sealed class ReadScopeTests
     public void A_scope_carries_the_id_of_its_person() => Assert.Equal(PERSON, ART_WORKER.PersonId);
 
     [Theory]
-    [InlineData(ProjectVisibility.Public, ENGINEERING, true)]
-    [InlineData(ProjectVisibility.Private, ART, true)]
-    [InlineData(ProjectVisibility.Private, ENGINEERING, false)]
-    public void A_project_is_read_when_it_is_public_or_its_team_is_one_the_person_works_on(ProjectVisibility visibility, long teamId, bool canRead)
+    [InlineData(ItemVisibility.Public, ENGINEERING, true)]
+    [InlineData(ItemVisibility.Private, ART, true)]
+    [InlineData(ItemVisibility.Private, ENGINEERING, false)]
+    public void A_project_is_read_when_it_is_public_or_its_team_is_one_the_person_works_on(ItemVisibility visibility, long teamId, bool canRead)
     {
         Project project = new() { Visibility = visibility, TeamId = teamId };
 
@@ -28,10 +28,10 @@ public sealed class ReadScopeTests
     }
 
     [Theory]
-    [InlineData(ProjectVisibility.Public, ENGINEERING, true)]
-    [InlineData(ProjectVisibility.Private, ART, true)]
-    [InlineData(ProjectVisibility.Private, ENGINEERING, false)]
-    public void A_task_is_read_when_its_project_is(ProjectVisibility visibility, long teamId, bool canRead)
+    [InlineData(ItemVisibility.Public, ENGINEERING, true)]
+    [InlineData(ItemVisibility.Private, ART, true)]
+    [InlineData(ItemVisibility.Private, ENGINEERING, false)]
+    public void A_task_is_read_when_its_project_is(ItemVisibility visibility, long teamId, bool canRead)
     {
         TaskItem task = new() { Project = new Project { Visibility = visibility, TeamId = teamId } };
 
@@ -41,7 +41,7 @@ public sealed class ReadScopeTests
     [Fact]
     public void A_workspace_admin_reads_every_project_and_task()
     {
-        Project project = new() { Visibility = ProjectVisibility.Private, TeamId = ENGINEERING };
+        Project project = new() { Visibility = ItemVisibility.Private, TeamId = ENGINEERING };
         TaskItem task = new() { Project = project };
 
         Assert.True(new[] { project }.AsQueryable().Where(ADMIN.Projects).Any());
@@ -51,8 +51,8 @@ public sealed class ReadScopeTests
     [Fact]
     public void A_member_of_a_private_project_reads_it_and_its_tasks_but_not_another_one()
     {
-        Project joined = new() { Visibility = ProjectVisibility.Private, TeamId = ENGINEERING, Members = [new ProjectMember { PersonId = PERSON }] };
-        Project other = new() { Visibility = ProjectVisibility.Private, TeamId = ENGINEERING, Members = [new ProjectMember { PersonId = PERSON + 1 }] };
+        Project joined = new() { Visibility = ItemVisibility.Private, TeamId = ENGINEERING, Members = [new ProjectMember { PersonId = PERSON }] };
+        Project other = new() { Visibility = ItemVisibility.Private, TeamId = ENGINEERING, Members = [new ProjectMember { PersonId = PERSON + 1 }] };
 
         Assert.Equal([joined], new[] { joined, other }.AsQueryable().Where(ART_WORKER.Projects));
         Assert.Equal([joined], new[] { joined, other }.Select(project => new TaskItem { Project = project }).AsQueryable().Where(ART_WORKER.Tasks).Select(task => task.Project));

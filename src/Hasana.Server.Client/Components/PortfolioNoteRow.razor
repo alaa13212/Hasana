@@ -1,0 +1,23 @@
+<tr class="@(Depth > 0 ? "is-nested" : null)" style="--depth: @Depth">
+    <td colspan="@Shape.ColumnCount">
+        <p id="@Id" class="portfolio-note text-muted">@Text</p>
+    </td>
+</tr>
+
+@code {
+    /// <summary>The note's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>What the table the note stands in shows.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioTableShape Shape { get; set; } = null!;
+
+    /// <summary>How many portfolios were opened in place to reach the note.</summary>
+    [Parameter]
+    public int Depth { get; set; }
+
+    /// <summary>The words that stand in place of rows.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+}

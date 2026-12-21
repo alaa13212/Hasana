@@ -1,0 +1,151 @@
+@attribute [Route(PortfolioPage.ROUTE)]
+@inherits PortfolioPageBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Names
+@using Hasana.Server.Client.Extensions
+@inject IPortfolioFieldService FieldService
+@inject IStringLocalizer<Strings> Localizer
+
+<PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
+    <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2">
+            <div class="flex items-center gap-1">
+                @if (_parent is { } parent)
+                {
+                    <a id="portfolio-back" class="btn btn-ghost btn-sm btn-square" href="@PortfolioLink.PathOf(parent.Id)" title="@Localizer["BackToPortfolio", parent.Name]"
+                       aria-label="@Localizer["BackToPortfolio", parent.Name]">
+                        <Icon Name="IconName.ChevronLeft" Class="size-4 rtl:rotate-180"/>
+                    </a>
+                }
+                <Breadcrumbs Items="Crumbs"/>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <NameTile ItemId="detail.Id" Name="@detail.Name"/>
+                <div class="flex min-w-60 flex-1 flex-col">
+                    <PageHeading Text="@detail.Name" IsTyped="true">
+                        <Actions>
+                            @if (detail.CanEdit)
+                            {
+                                <AddToPortfolioDialog Detail="detail" ButtonClass="btn-primary btn-sm" OnAccepted="ReloadAsync"/>
+                                <AddToPortfolioDialog Detail="detail" IsPortfolio="true" OnAccepted="ReloadAsync"/>
+                                <FormDialog Id="rename-portfolio" Title="@Localizer["RenamePortfolio"]" ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="_rename"
+                                            Send="RenameAsync" OnOpening="FillName" OnAccepted="ReloadAsync">
+                                    <TextField Id="portfolio-new-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
+                                </FormDialog>
+                            }
+                            <a id="portfolio-workload" class="btn btn-ghost btn-sm" href="@WorkloadPage.PortfolioPathOf(PortfolioId)">
+                                <Icon Name="IconName.Calendar" Class="size-4"/>
+                                @Localizer["Workload"]
+                            </a>
+                            <a id="portfolio-settings" class="btn btn-ghost btn-sm btn-square" href="@PortfolioSettingsPage.RouteOf(PortfolioId)"
+                               title="@Localizer["PortfolioSettings"]" aria-label="@Localizer["PortfolioSettings"]">
+                                <Icon Name="IconName.Settings" Class="size-4"/>
+                            </a>
+                        </Actions>
+                    </PageHeading>
+                    <div class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
+                        <p id="portfolio-owned-by" dir="auto">@Localizer.WithUserText("PortfolioOwnedBy", detail.TeamName)</p>
+                        <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            @if (CompletedCount > 0)
+            {
+                <ToggleField Id="show-completed-projects" Class="toggle-sm" Label="@Localizer["ShowCompletedProjects", CompletedCount]" Value="_isCompletedShown"
+                             ValueChanged="ShowCompleted" ValueExpression="() => _isCompletedShown"/>
+            }
+            @if (detail.CanEdit)
+            {
+                <NewPortfolioFieldDialog PortfolioId="PortfolioId" OnAccepted="ReloadAsync"/>
+                <PortfolioColumnMenu PortfolioId="PortfolioId" Shown="detail.Columns" OnChange="SetColumnShownAsync"/>
+            }
+        </div>
+
+        <PrivateItemsBanner PortfolioId="PortfolioId" Source="detail"/>
+
+        <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)">
+            <PortfolioRows Detail="detail" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
+                           OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync"/>
+        </PortfolioTable>
+    </div>
+</PortfolioFrame>
+
+@code {
+    /// <summary>Where a portfolio's page lives.</summary>
+    public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}";
+
+    private readonly PortfolioNameForm _rename = new();
+    private PortfolioSummary? _parent;
+    private bool _isCompletedShown;
+
+    /// <summary>The id of the portfolio whose page this nested portfolio was opened from, which the back arrow leads to; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = PortfolioLink.FROM_QUERY)]
+    public long? FromPortfolioId { get; set; }
+
+    private int CompletedCount => Detail?.Projects.Count(row => row.IsCompletedDelivery) ?? 0;
+
+    private IReadOnlyList<Crumb> Crumbs =>
+    [
+        new(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false),
+        .. _parent is { } parent ? [new Crumb(PortfolioLink.PathOf(parent.Id), parent.Name, IsTyped: true)] : Array.Empty<Crumb>(),
+    ];
+
+    protected override IEnumerable<LiveItem> WatchingOf(PortfolioDetail detail) =>
+        [.. base.WatchingOf(detail), .. detail.Projects.Select(row => new LiveItem(LiveItemKind.Project, row.ProjectId))];
+
+    protected override void OnPortfolioChanged() => _isCompletedShown = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (_parent?.Id == FromPortfolioId)
+            return;
+
+        _parent = null;
+        if (FromPortfolioId is { } parentId)
+            _parent = await ReadParentAsync(parentId);
+    }
+
+    /// <summary>The portfolio with <paramref name="parentId" /> as the reader may read it, or null when they may not.</summary>
+    private async Task<PortfolioSummary?> ReadParentAsync(long parentId)
+    {
+        try
+        {
+            return await PortfolioService.GetPortfolioSummaryAsync(parentId, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>What the table shows of <paramref name="detail" />.</summary>
+    private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown);
+
+    private void ShowCompleted(bool isShown) => _isCompletedShown = isShown;
+
+    private Task RemoveProjectAsync(long projectId) =>
+        ActAsync(() => PortfolioService.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = PortfolioId, RemovedProjectIds = [projectId] }, CancellationToken.None));
+
+    private Task RemovePortfolioAsync(long portfolioId) =>
+        ActAsync(() => PortfolioService.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = PortfolioId, RemovedPortfolioIds = [portfolioId] }, CancellationToken.None));
+
+    private Task SetColumnShownAsync(PortfolioColumnForm form) => ActAsync(() => PortfolioService.SetColumnShownAsync(form, CancellationToken.None));
+
+    private Task SetValueAsync(PortfolioFieldValueForm form) => ActAsync(() => FieldService.SetValueAsync(form, CancellationToken.None));
+
+    private void FillName()
+    {
+        _rename.PortfolioId = PortfolioId;
+        _rename.Name = Detail?.Name ?? string.Empty;
+    }
+
+    private Task RenameAsync(PortfolioNameForm form) => PortfolioService.RenameAsync(form, CancellationToken.None);
+}
