@@ -19,6 +19,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 {
     private const long LAUNCHES = 70;
     private const long SPRING = 71;
+    private const string PROJECT_ROWS = "tr[id^=portfolio-project-]";
 
     private readonly StubChangeFeed _feed = new();
 
@@ -112,8 +113,10 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     public void A_Backlog_row_shows_an_oldest_task_the_reader_may_not_read_by_its_age_alone(string code, string age)
     {
         UseLanguage(code);
-        PortfolioProjectRow hidden = new(DefaultServerAnswers.IDEAS, "Ideas", ItemVisibility.Public, "Art",
-            DefaultServerAnswers.IDEAS_HEADLINE with { Backlog = new BacklogHealth(1, new OldestOpenTask(40, null, null), 0, 14) });
+        PortfolioProjectRow hidden = DefaultServerAnswers.IDEAS_ROW with
+        {
+            Headline = DefaultServerAnswers.IDEAS_HEADLINE with { Backlog = new BacklogHealth(1, new OldestOpenTask(40, null, null), 0, 14) },
+        };
         AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [hidden] });
 
         IRenderedComponent<PortfolioPage> page = Show();
@@ -128,15 +131,15 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     public void A_completed_Delivery_project_waits_behind_Show_completed(string code, string toggle)
     {
         UseLanguage(code);
-        PortfolioProjectRow done = new(9, "Pilot", ItemVisibility.Public, "Art", DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, IsLate = false });
+        PortfolioProjectRow done = DefaultServerAnswers.LAUNCH_ROW with { ProjectId = 9, Headline = DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, IsLate = false } };
         AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [.. DefaultServerAnswers.ROADMAP_DETAIL.Projects, done] });
         IRenderedComponent<PortfolioPage> page = Show();
 
-        Assert.Equal(2, page.FindAll("#portfolio-projects li").Count);
+        Assert.Equal(2, page.FindAll(PROJECT_ROWS).Count);
         Assert.Contains(toggle, page.Find("label[for=show-completed-projects]").TextContent, StringComparison.Ordinal);
         page.Find("#show-completed-projects").Change(true);
 
-        Assert.Equal(3, page.FindAll("#portfolio-projects li").Count);
+        Assert.Equal(3, page.FindAll(PROJECT_ROWS).Count);
         Assert.NotEmpty(page.FindAll("#portfolio-project-9 .headline-completed"));
     }
 
@@ -177,11 +180,11 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         page.Find($"#portfolio-open-{LAUNCHES}").Click();
 
         Assert.Equal("true", page.Find($"#portfolio-open-{LAUNCHES}").GetAttribute("aria-expanded"));
-        Assert.Equal("Spring", page.Find($"{row} #nested-{LAUNCHES}-project-{SPRING} a.row-link bdi").TextContent);
+        Assert.Equal("Spring", page.Find($"{row} ~ #nested-{LAUNCHES}-project-{SPRING}.is-nested a.row-link bdi").TextContent);
         Assert.Contains(new LiveItem(LiveItemKind.Portfolio, LAUNCHES), _feed.Watching);
-        Assert.Empty(page.FindAll($"{row} [id^=remove-portfolio-project-]"));
+        Assert.Empty(page.FindAll($".is-nested [id^=remove-portfolio-project-]"));
         page.Find($"#portfolio-open-{LAUNCHES}").Click();
-        Assert.Empty(page.FindAll($"#nested-{LAUNCHES}-projects"));
+        Assert.Empty(page.FindAll(".is-nested"));
         AssertFitsAPhone(page);
     }
 
@@ -247,14 +250,14 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     public void A_portfolio_listing_only_completed_projects_says_so_until_they_are_shown(string code, string completed)
     {
         UseLanguage(code);
-        PortfolioProjectRow done = new(9, "Pilot", ItemVisibility.Public, "Art", DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, IsLate = false });
+        PortfolioProjectRow done = DefaultServerAnswers.LAUNCH_ROW with { ProjectId = 9, Headline = DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, IsLate = false } };
         AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [done], HiddenItemCount = 1 });
         IRenderedComponent<PortfolioPage> page = Show();
 
         Assert.Equal(completed, page.Find("#portfolio-empty").TextContent);
         page.Find("#show-completed-projects").Change(true);
         Assert.Empty(page.FindAll("#portfolio-empty"));
-        Assert.Single(page.FindAll("#portfolio-projects li"));
+        Assert.Single(page.FindAll(PROJECT_ROWS));
     }
 
     [Theory]
@@ -297,7 +300,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
 
         Assert.Empty(page.FindAll("#add-portfolio-project-open, #rename-portfolio-open, [id^=remove-portfolio-project-]"));
-        Assert.Equal(2, page.FindAll("#portfolio-projects li").Count);
+        Assert.Equal(2, page.FindAll(PROJECT_ROWS).Count);
     }
 
     [Fact]
@@ -374,13 +377,13 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
     private void AnswerNested()
     {
-        NestedPortfolioRow launches = new(LAUNCHES, "Launches", ItemVisibility.Public, "Art", new PortfolioRollup(2, 1, 0, new DateOnly(2027, 3, 1)));
+        NestedPortfolioRow launches = new(9, LAUNCHES, "Launches", ItemVisibility.Public, "Art", new PortfolioRollup(2, 1, 0, new DateOnly(2027, 3, 1)), []);
         PortfolioDetail top = DefaultServerAnswers.ROADMAP_DETAIL with { Portfolios = [launches] };
         PortfolioDetail inside = DefaultServerAnswers.ROADMAP_DETAIL with
         {
             Id = LAUNCHES,
             Name = "Launches",
-            Projects = [new PortfolioProjectRow(SPRING, "Spring", ItemVisibility.Public, "Art", DefaultServerAnswers.LAUNCH_HEADLINE)],
+            Projects = [DefaultServerAnswers.LAUNCH_ROW with { ProjectId = SPRING, Name = "Spring" }],
         };
         Server.Answer<IPortfolioService, long, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), id => id == LAUNCHES ? inside : top);
     }

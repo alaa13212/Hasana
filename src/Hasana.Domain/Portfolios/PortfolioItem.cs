@@ -26,4 +26,7 @@ public sealed class PortfolioItem
     public Project? Project { get; set; }
 
     public Portfolio? NestedPortfolio { get; set; }
+
+    /// <summary>The values the portfolio gives the item for its Portfolio fields.</summary>
+    public List<PortfolioFieldValue> Values { get; set; } = new();
 }

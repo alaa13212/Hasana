@@ -22,7 +22,7 @@ public interface IPortfolioService
 
     /// <summary>
     ///     A portfolio with the portfolios nested in it and the projects in it the caller may read, each in the order they were added, each nested portfolio
-    ///     with its rollup, and how many items the caller may not read; refuses with <see cref="Refusal.UnknownPortfolio" />.
+    ///     with its rollup and each project with what the table's columns say, its Portfolio fields, and how many items the caller may not read; refuses with <see cref="Refusal.UnknownPortfolio" />.
     /// </summary>
     Task<PortfolioDetail> GetPortfolioAsync(long portfolioId, CancellationToken cancellationToken);
 
@@ -38,6 +38,9 @@ public interface IPortfolioService
 
     /// <summary>Renames a portfolio, under the same rule as <see cref="ChangeItemsAsync" />.</summary>
     Task RenameAsync(PortfolioNameForm form, CancellationToken cancellationToken);
+
+    /// <summary>Shows a column in the portfolio's table for everyone, or hides it, under the same rule as <see cref="ChangeItemsAsync" />.</summary>
+    Task SetColumnShownAsync(PortfolioColumnForm form, CancellationToken cancellationToken);
 
     /// <summary>Makes a portfolio Public or Private, under the same rule as <see cref="ChangeItemsAsync" />.</summary>
     Task SetVisibilityAsync(PortfolioVisibilityForm form, CancellationToken cancellationToken);

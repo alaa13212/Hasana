@@ -4,6 +4,7 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Server.Client.Extensions
 @using Hasana.Domain.Visibility
+@inject IPortfolioFieldService FieldService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -25,6 +26,31 @@
                            EmptyText="@Localizer["NoPortfolioMembers"]" SubmitText="@Localizer["AddToPortfolio"]" CanEdit="detail.CanEdit" Read="ReadMembersAsync"
                            PersonIdOf="PersonIdOf" NameOf="NameOf" NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
         }
+
+        <PageSection Id="portfolio-fields-section" Heading="@Localizer["PortfolioFields"]">
+            <Actions>
+                @if (detail.CanEdit)
+                {
+                    <NewPortfolioFieldDialog PortfolioId="PortfolioId" OnAccepted="ReloadAsync"/>
+                }
+            </Actions>
+            <ChildContent>
+                <p class="text-muted text-sm">@Localizer["PortfolioFieldsIntro"]</p>
+                @if (!detail.CanEdit)
+                {
+                    <SettingNote Id="portfolio-fields-note" Key="ProjectChangeNote" TeamName="@detail.TeamName"/>
+                }
+                <FieldList TField="PortfolioFieldSummary" TEdit="EditPortfolioFieldForm" Id="portfolio-fields" Fields="detail.Fields" CanEdit="detail.CanEdit"
+                           EmptyText="@Localizer["NoPortfolioFields"]" Edit="EditFieldAsync" OnEdited="ReloadAsync" OnMove="MoveFieldAsync">
+                    <RowAction Context="field">
+                        <ConfirmButton Id="@($"delete-field-{field.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeletePortfolioField"]" Title="@Localizer["DeletePortfolioField"]"
+                                       OnConfirm="() => DeleteFieldAsync(field.Id)">
+                            <Message>@Localizer.WithUserText("DeletePortfolioFieldIntro", field.Name)</Message>
+                        </ConfirmButton>
+                    </RowAction>
+                </FieldList>
+            </ChildContent>
+        </PageSection>
 
         <PageSection Id="delete-portfolio-section" Heading="@Localizer["DeletePortfolio"]">
             @if (detail.CanDelete)
@@ -60,6 +86,13 @@
 
     private Task VisibilityAsync(ItemVisibility visibility) =>
         ActAsync(() => PortfolioService.SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = PortfolioId, Visibility = visibility }, CancellationToken.None));
+
+    private Task EditFieldAsync(EditPortfolioFieldForm form) => FieldService.EditFieldAsync(form, CancellationToken.None);
+
+    private Task MoveFieldAsync(FieldMove move) =>
+        ActAsync(() => FieldService.MoveFieldAsync(new MovePortfolioFieldForm { FieldId = move.FieldId, Places = move.Places }, CancellationToken.None));
+
+    private Task DeleteFieldAsync(long fieldId) => ActAsync(() => FieldService.DeleteFieldAsync(fieldId, CancellationToken.None));
 
     private static long PersonIdOf(PersonSummary member) => member.Id;
 

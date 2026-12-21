@@ -180,6 +180,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAccessRequestSettling, AccessRequestSettling>();
         services.AddScoped<IItemMembers, ItemMembers>();
         services.AddScoped<IPortfolioTree, PortfolioTree>();
+        services.AddScoped<IPortfolioProjectReader, PortfolioProjectReader>();
+        services.AddScoped<IPortfolioFieldService, PortfolioFieldService>();
+        services.AddScoped<IPortfolioFieldReader, PortfolioFieldReader>();
         services.AddScoped<IBacklogHealthReader, BacklogHealthReader>();
         services.AddScoped<IProjectDecisionsReader, ProjectDecisionsReader>();
         services.AddScoped<IProjectDecisionsService, ProjectDecisionsService>();

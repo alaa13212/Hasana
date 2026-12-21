@@ -17,6 +17,12 @@ internal interface IPortfolioAccess
     /// </summary>
     Task<Portfolio> RequireChangeAsync(long portfolioId, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Runs <paramref name="change" /> on the portfolio with <paramref name="portfolioId" />, tracked, while holding its row, then saves; refuses as
+    ///     <see cref="RequireChangeAsync" /> does.
+    /// </summary>
+    Task ChangeAsync(long portfolioId, Func<Portfolio, Task> change, CancellationToken cancellationToken);
+
     /// <summary>Refuses with <see cref="Refusal.UnknownTeam" /> and with <see cref="Refusal.PortfolioCreationNotAllowed" /> unless the caller leads the team with <paramref name="teamId" /> or a team above it.</summary>
     Task RequireCreateAsync(long teamId, CancellationToken cancellationToken);
 

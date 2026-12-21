@@ -1084,7 +1084,7 @@
     <value>أدخل اسم الحقل في حدود 200 حرف.</value>
   </data>
   <data name="RefusalDuplicateFieldName" xml:space="preserve">
-    <value>يوجد حقل آخر في هذا المشروع بهذا الاسم.</value>
+    <value>يوجد هنا حقل آخر بهذا الاسم.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
     <value>اختر نصًا أو رقمًا أو قائمة منسدلة.</value>
@@ -6131,5 +6131,74 @@
   </data>
   <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
     <value>هذا ليس فريقًا ولا محفظة، فليس له عبء عمل.</value>
+  </data>
+  <data name="PortfolioSummaryColumn" xml:space="preserve">
+    <value>الملخص</value>
+  </data>
+  <data name="PortfolioColumnOwningTeam" xml:space="preserve">
+    <value>الفريق المالك</value>
+  </data>
+  <data name="PortfolioColumnProjectOwner" xml:space="preserve">
+    <value>مالك المشروع</value>
+  </data>
+  <data name="PortfolioColumnMilestoneProgress" xml:space="preserve">
+    <value>المعالم</value>
+  </data>
+  <data name="PortfolioColumnLateTasks" xml:space="preserve">
+    <value>المهام المتأخرة</value>
+  </data>
+  <data name="PortfolioColumnLastStatusUpdate" xml:space="preserve">
+    <value>آخر تحديث للحالة</value>
+  </data>
+  <data name="PortfolioColumnStartDate" xml:space="preserve">
+    <value>تاريخ البدء</value>
+  </data>
+  <data name="PortfolioColumnNextMilestone" xml:space="preserve">
+    <value>المعلم التالي</value>
+  </data>
+  <data name="PortfolioColumnWaitingInIntake" xml:space="preserve">
+    <value>بانتظار طلبات الفريق</value>
+  </data>
+  <data name="PortfolioMilestonesReached" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="PortfolioColumns" xml:space="preserve">
+    <value>الأعمدة</value>
+  </data>
+  <data name="PortfolioColumnsIntro" xml:space="preserve">
+    <value>يرى كل من يفتح هذه المحفظة الأعمدة نفسها.</value>
+  </data>
+  <data name="PortfolioFieldValueOf" xml:space="preserve">
+    <value>{0} في {1}</value>
+  </data>
+  <data name="PortfolioFields" xml:space="preserve">
+    <value>حقول المحفظة</value>
+  </data>
+  <data name="PortfolioFieldsIntro" xml:space="preserve">
+    <value>أعمدة إضافية لهذه المحفظة وحدها، ولكل مشروع ومحفظة فيها قيمة.</value>
+  </data>
+  <data name="NoPortfolioFields" xml:space="preserve">
+    <value>لا حقول لهذه المحفظة.</value>
+  </data>
+  <data name="NewPortfolioField" xml:space="preserve">
+    <value>حقل محفظة جديد</value>
+  </data>
+  <data name="DeletePortfolioField" xml:space="preserve">
+    <value>حذف الحقل</value>
+  </data>
+  <data name="DeletePortfolioFieldIntro" xml:space="preserve">
+    <value>يُحذف الحقل {0} وكل قيمه في هذه المحفظة نهائيًا.</value>
+  </data>
+  <data name="RefusalUnknownPortfolioColumn" xml:space="preserve">
+    <value>ليس هذا عمودًا تعرضه المحافظ.</value>
+  </data>
+  <data name="RefusalPortfolioItemNotListed" xml:space="preserve">
+    <value>لم تعد المحفظة تدرج هذا العنصر، أو لا يمكنك رؤيته. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RemoveValuedItemIntro" xml:space="preserve">
+    <value>للعنصر {0} قيم في حقول هذه المحفظة، وإزالته منها تحذف هذه القيم نهائيًا.</value>
+  </data>
+  <data name="UnreadableFieldNumber" xml:space="preserve">
+    <value>لا يمكن حفظ هذا الرقم، فبقيت القيمة المحفوظة كما هي. استخدم رقمًا مثل 1250.5.</value>
   </data>
 </root>

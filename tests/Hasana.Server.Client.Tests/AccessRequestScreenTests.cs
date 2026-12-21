@@ -78,7 +78,7 @@ public sealed class AccessRequestScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
 
         Assert.Empty(page.FindAll("#private-items"));
-        Assert.Equal(2, page.FindAll("#portfolio-projects li").Count);
+        Assert.Equal(2, page.FindAll("tr[id^=portfolio-project-]").Count);
     }
 
     [Fact]

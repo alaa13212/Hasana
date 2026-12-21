@@ -1,3 +1,4 @@
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 
 namespace Hasana.Application.Agents;
@@ -19,6 +20,12 @@ public interface IAgentWriter
 
     /// <summary>Changes a project's Overview text as <see cref="Projects.IProjectOverviewService.DescribeProjectAsync" /> does.</summary>
     Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Changes what a portfolio lists, then sets the values of its fields, as <see cref="IPortfolioService.ChangeItemsAsync" /> and
+    ///     <see cref="IPortfolioFieldService.SetValueAsync" /> do; a refusal of any part leaves all of it undone.
+    /// </summary>
+    Task UpdatePortfolioAsync(PortfolioItemsForm items, IReadOnlyList<AgentPortfolioFieldChange> values, CancellationToken cancellationToken);
 
     /// <summary>Posts a Status update as <see cref="Projects.IStatusUpdateService.PostAsync" /> does.</summary>
     Task<long> PostStatusUpdateAsync(NewStatusUpdateForm form, CancellationToken cancellationToken);

@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using System.Globalization
+@using Hasana.Application.Extensions
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
 @inject ICustomFieldService FieldService
@@ -87,15 +88,10 @@
     /// <summary>The field's name; its project's row above it says whose it is.</summary>
     private static string LabelOf(TaskFieldView field) => field.Name;
 
-    private string OptionText(TaskFieldView field, long? optionId) =>
-        field.Options.FirstOrDefault(option => option.Id == optionId)?.Name ?? Localizer["FieldNone"];
+    private string OptionText(TaskFieldView field, long? optionId) => field.Options.NameOf(optionId) ?? Localizer["FieldNone"];
 
-    private string ValueText(TaskFieldView field) => field.Kind switch
-    {
-        CustomFieldKind.Dropdown => OptionText(field, field.OptionId),
-        CustomFieldKind.Number => field.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
-        _ => field.Text ?? string.Empty,
-    };
+    private string ValueText(TaskFieldView field) =>
+        field.ReadAs(CultureInfo.CurrentCulture) ?? (field.Kind == CustomFieldKind.Dropdown ? Localizer["FieldNone"] : string.Empty);
 
     private Task SendAsync(SetFieldValueForm form) => FieldService.SetFieldValueAsync(form, CancellationToken.None);
 

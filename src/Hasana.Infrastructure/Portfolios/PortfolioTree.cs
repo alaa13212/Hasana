@@ -22,7 +22,7 @@ internal sealed class PortfolioTree(HasanaDbContext db, IVisibility visibility) 
         return db.Projects.Where(scope.Projects).Where(project => listings.Any(item => item.ProjectId == project.Id));
     }
 
-    public async Task<IReadOnlyList<NestedPortfolioRow>> ReadNestedRowsAsync(long portfolioId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<NestedPortfolioReadout>> ReadNestedAsync(long portfolioId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<PortfolioItem> items = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId);
@@ -50,15 +50,14 @@ internal sealed class PortfolioTree(HasanaDbContext db, IVisibility visibility) 
                 OffTrackCount = under.Count(listed => listed.Status == StatusUpdateValue.OffTrack),
                 LatestFinish = under.Max(listed => listed.TargetFinish),
             });
-        List<RolledUpPortfolio> rolledUp = await db.Portfolios.AsNoTracking().Include(nested => nested.Team).Where(scope.Portfolios).Where(nested => items.Any(item => item.NestedPortfolioId == nested.Id))
+        return await db.Portfolios.AsNoTracking().Include(nested => nested.Team).Where(scope.Portfolios).Where(nested => items.Any(item => item.NestedPortfolioId == nested.Id))
             .GroupJoin(rollups, nested => nested.Id, rollup => rollup.TopId, (nested, found) => new { nested, found })
             .SelectMany(joined => joined.found.DefaultIfEmpty(), (joined, rollup) => new NestedRollup { Portfolio = joined.nested, Rollup = rollup })
             .OrderBy(row => items.Where(item => item.NestedPortfolioId == row.Portfolio.Id).Select(item => item.Id).First())
-            .Select(row => new RolledUpPortfolio(row.Portfolio, row.Rollup == null
+            .Select(row => new NestedPortfolioReadout(row.Portfolio, row.Rollup == null
                 ? new PortfolioRollup(0, 0, 0, null)
                 : new PortfolioRollup(row.Rollup.OnTrackCount, row.Rollup.AtRiskCount, row.Rollup.OffTrackCount, row.Rollup.LatestFinish)))
             .ToListAsync(cancellationToken);
-        return rolledUp.Select(row => NestedPortfolioRow.From(row.Portfolio, row.Rollup)).ToList();
     }
 
     /// <summary>Whether <paramref name="scope" /> may read every portfolio on a path, so the portfolio it ends at is reached through portfolios the reader may read.</summary>
@@ -105,9 +104,6 @@ internal sealed class PortfolioTree(HasanaDbContext db, IVisibility visibility) 
 
     /// <summary>A way down from <paramref name="TopId" />, a portfolio another lists, to <paramref name="PortfolioId" />, through the portfolios <paramref name="Through" />, both ends included.</summary>
     private sealed record NestingPath(long TopId, long PortfolioId, long[] Through);
-
-    /// <summary>A nested portfolio, with its team loaded, and its rollup.</summary>
-    private sealed record RolledUpPortfolio(Portfolio Portfolio, PortfolioRollup Rollup);
 
     /// <summary>The counts of a rollup of the portfolio with <c>TopId</c>, which another lists.</summary>
     private sealed class TopRollup

@@ -99,7 +99,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, descendantId));
         }
 
-        reach.Items.UnionWith(await ReachOfListingsAsync(db, new ListingReach(reach.ListedProjectIds, reach.ListingPortfolioIds, reach.PortfolioIdsWithChangedItems), cancellationToken));
+        reach.Items.UnionWith(await ReachOfListingsAsync(db, new ListingReach(reach.ListedProjectIds, reach.ListingPortfolioIds, reach.ShownPortfolioIds), cancellationToken));
         if (reach.TeamIds.Count > 0)
             reach.Items.UnionWith(await ReachOfTeamsAsync(db, reach.TeamIds.Distinct().ToArray(), cancellationToken));
 
@@ -378,8 +378,20 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case AccessRequest { ProjectId: { } askedFor }:
                 reach.ListedProjectIds.Add(askedFor);
                 break;
+            case AccessRequest { PortfolioId: { } askedForPortfolio }:
+                reach.ShownPortfolioIds.Add(askedForPortfolio);
+                break;
+            case PortfolioField field:
+                reach.Items.Add(new LiveItem(LiveItemKind.Portfolio, field.PortfolioId));
+                break;
+            case PortfolioFieldOption { PortfolioField: { } owner }:
+                reach.Items.Add(new LiveItem(LiveItemKind.Portfolio, owner.PortfolioId));
+                break;
+            case PortfolioFieldValue { PortfolioField: { } valued }:
+                reach.Items.Add(new LiveItem(LiveItemKind.Portfolio, valued.PortfolioId));
+                break;
             case PortfolioItem listing:
-                reach.PortfolioIdsWithChangedItems.Add(listing.PortfolioId);
+                reach.ShownPortfolioIds.Add(listing.PortfolioId);
                 if (listing.ProjectId is { } listedProjectId)
                     reach.Items.Add(new LiveItem(LiveItemKind.Project, listedProjectId));
 
@@ -580,15 +592,15 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
     /// <summary>
     ///     The portfolios listing <c>ProjectIds</c>, whose pages show those projects, the projects <c>PortfolioIds</c> list, whose Overviews show those portfolios,
-    ///     and every portfolio above those portfolios and <c>PortfolioIdsWithChangedItems</c> at any depth, whose pages roll them up.
+    ///     and every portfolio above those portfolios and <c>ShownPortfolioIds</c> at any depth, whose pages roll them up.
     /// </summary>
     private static async Task<IReadOnlyList<LiveItem>> ReachOfListingsAsync(HasanaDbContext db, ListingReach listings, CancellationToken cancellationToken)
     {
-        if (listings.ProjectIds.Count == 0 && listings.PortfolioIds.Count == 0 && listings.PortfolioIdsWithChangedItems.Count == 0)
+        if (listings.ProjectIds.Count == 0 && listings.PortfolioIds.Count == 0 && listings.ShownPortfolioIds.Count == 0)
             return [];
 
         long[] portfolioIds = listings.PortfolioIds.ToArray();
-        List<long> pageIds = await PortfoliosListingAsync(db, new ListedIn(listings.ProjectIds.ToArray(), [.. portfolioIds, .. listings.PortfolioIdsWithChangedItems]), cancellationToken);
+        List<long> pageIds = await PortfoliosListingAsync(db, new ListedIn(listings.ProjectIds.ToArray(), [.. portfolioIds, .. listings.ShownPortfolioIds]), cancellationToken);
         List<long> listedIds = portfolioIds.Length == 0 ? [] : await db.PortfolioItems.AsNoTracking().IgnoreQueryFilters()
             .Where(item => item.ProjectId != null && portfolioIds.Contains(item.PortfolioId)).Select(item => item.ProjectId!.Value).ToListAsync(cancellationToken);
         return [.. pageIds.Select(id => new LiveItem(LiveItemKind.Portfolio, id)), .. listedIds.Select(id => new LiveItem(LiveItemKind.Project, id))];
@@ -637,7 +649,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     private sealed record ListedIn(long[] ProjectIds, long[] PortfolioIds);
 
     /// <summary>The projects and portfolios whose listings a change reaches.</summary>
-    private sealed record ListingReach(IReadOnlyCollection<long> ProjectIds, IReadOnlyCollection<long> PortfolioIds, IReadOnlyCollection<long> PortfolioIdsWithChangedItems);
+    private sealed record ListingReach(IReadOnlyCollection<long> ProjectIds, IReadOnlyCollection<long> PortfolioIds, IReadOnlyCollection<long> ShownPortfolioIds);
 
     /// <summary>
     ///     What reaches portfolio Workloads: projects and portfolios, the people and teams whose open, dated tasks' projects count, the people deactivated or
@@ -683,8 +695,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         /// <summary>The portfolios whose name, visibility or readers changed, which reach the Overviews of the projects they list.</summary>
         public HashSet<long> ListingPortfolioIds { get; } = new();
 
-        /// <summary>The portfolios whose items changed, which reach their pages and the pages of the portfolios above them.</summary>
-        public HashSet<long> PortfolioIdsWithChangedItems { get; } = new();
+        /// <summary>The portfolios whose items changed or that an Access request asks for, which reach their pages and the pages of the portfolios above them.</summary>
+        public HashSet<long> ShownPortfolioIds { get; } = new();
 
         /// <summary>Whether the save changed a Number field, which reaches every Workload.</summary>
         public bool IsEveryWorkloadReached { get; set; }

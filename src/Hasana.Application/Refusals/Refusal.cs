@@ -210,22 +210,22 @@ public enum Refusal
     /// <summary>Only people who work on the owning team's projects, as its lead, Dispatcher or member, or as lead or Dispatcher of a team above it, create and change them.</summary>
     ProjectChangeNotAllowed,
 
-    /// <summary>The custom field name is empty, longer than the limit or holds a control character.</summary>
+    /// <summary>The name of a custom field or Portfolio field is empty, longer than the limit or holds a control character.</summary>
     MissingFieldName,
 
-    /// <summary>Another custom field of the project already has this name, ignoring case.</summary>
+    /// <summary>Another custom field of the project, or another Portfolio field of the portfolio, already has this name, ignoring case.</summary>
     DuplicateFieldName,
 
-    /// <summary>The custom field kind is not Text, Number or Dropdown.</summary>
+    /// <summary>The field kind is not Text, Number or Dropdown.</summary>
     UnknownFieldKind,
 
     /// <summary>A Dropdown has no options, an option is blank, too long or holds a control character, two options share a name, or another kind has options.</summary>
     InvalidFieldOptions,
 
-    /// <summary>No custom field has this id.</summary>
+    /// <summary>No custom field has this id, or no Portfolio field of a portfolio the person may read.</summary>
     UnknownField,
 
-    /// <summary>The value does not fit the custom field: text too long, or an option the field does not have.</summary>
+    /// <summary>The value does not fit the field: text too long, or an option the field does not have.</summary>
     InvalidFieldValue,
 
     /// <summary>The custom field is off its project's list, or the task no longer lives in that project.</summary>
@@ -1036,4 +1036,10 @@ public enum Refusal
 
     /// <summary>A Workload is opened on something other than a team or a portfolio.</summary>
     UnknownWorkloadScope,
+
+    /// <summary>The column is not one a portfolio's table has.</summary>
+    UnknownPortfolioColumn,
+
+    /// <summary>The portfolio does not list the item, or the caller may not read it.</summary>
+    PortfolioItemNotListed,
 }

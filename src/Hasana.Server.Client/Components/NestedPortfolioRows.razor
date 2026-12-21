@@ -11,15 +11,11 @@
     {
         <LiveWatch @key="row.ProjectId" Item="@(new LiveItem(LiveItemKind.Project, row.ProjectId))" OnChanged="LoadAsync"/>
     }
-    <PortfolioRows Detail="detail" IdPrefix="@($"nested-{PortfolioId}")" IsCompletedShown="IsCompletedShown"/>
-}
-else if (_isMissing)
-{
-    <p class="text-muted">@Localizer["PortfolioNotFound"]</p>
+    <PortfolioRows Detail="detail" IdPrefix="@($"nested-{PortfolioId}")" Shape="Shape" Depth="Depth"/>
 }
 else
 {
-    <p class="text-muted">@Localizer["Loading"]</p>
+    <PortfolioNoteRow Shape="Shape" Depth="Depth" Text="@Localizer[_isMissing ? "PortfolioNotFound" : "Loading"]"/>
 }
 
 @code {
@@ -31,9 +27,13 @@ else
     [Parameter, EditorRequired]
     public long PortfolioId { get; set; }
 
-    /// <summary>Whether completed Delivery projects are listed.</summary>
-    [Parameter]
-    public bool IsCompletedShown { get; set; }
+    /// <summary>What the table the rows stand in shows.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioTableShape Shape { get; set; } = null!;
+
+    /// <summary>How many portfolios were opened in place to reach the rows, this one included.</summary>
+    [Parameter, EditorRequired]
+    public int Depth { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {

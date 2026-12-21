@@ -1,0 +1,35 @@
+@using Hasana.Application.Filtering
+@using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Count == 0)
+{
+    <span class="text-muted">@Count</span>
+}
+else
+{
+    <a class="@($"link link-hover font-medium {Class}")" href="@ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(Filter))"
+       aria-label="@Localizer["OverviewCountLink", Text, Count]">@Count</a>
+}
+
+@code {
+    /// <summary>What is counted.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>The id of the project whose tasks are counted.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The filter that lists the counted tasks on the project's List.</summary>
+    [Parameter, EditorRequired]
+    public FilterGroup Filter { get; set; } = null!;
+
+    /// <summary>Classes added to the link; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

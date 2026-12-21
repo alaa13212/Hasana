@@ -55,6 +55,8 @@ public enum IconName
 
     Close,
 
+    Columns,
+
     Clock,
 
     Pause,

@@ -5,6 +5,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Extensions
+@inject IPortfolioFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
 
 <PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
@@ -60,12 +61,19 @@
                 <ToggleField Id="show-completed-projects" Class="toggle-sm" Label="@Localizer["ShowCompletedProjects", CompletedCount]" Value="_isCompletedShown"
                              ValueChanged="ShowCompleted" ValueExpression="() => _isCompletedShown"/>
             }
+            @if (detail.CanEdit)
+            {
+                <NewPortfolioFieldDialog PortfolioId="PortfolioId" OnAccepted="ReloadAsync"/>
+                <PortfolioColumnMenu PortfolioId="PortfolioId" Shown="detail.Columns" OnChange="SetColumnShownAsync"/>
+            }
         </div>
 
         <PrivateItemsBanner PortfolioId="PortfolioId" Source="detail"/>
 
-        <PortfolioRows Detail="detail" IdPrefix="portfolio" IsCompletedShown="_isCompletedShown" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
-                       OnRemovePortfolio="RemovePortfolioAsync"/>
+        <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)">
+            <PortfolioRows Detail="detail" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
+                           OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync"/>
+        </PortfolioTable>
     </div>
 </PortfolioFrame>
 
@@ -118,6 +126,9 @@
         }
     }
 
+    /// <summary>What the table shows of <paramref name="detail" />.</summary>
+    private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown);
+
     private void ShowCompleted(bool isShown) => _isCompletedShown = isShown;
 
     private Task RemoveProjectAsync(long projectId) =>
@@ -125,6 +136,10 @@
 
     private Task RemovePortfolioAsync(long portfolioId) =>
         ActAsync(() => PortfolioService.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = PortfolioId, RemovedPortfolioIds = [portfolioId] }, CancellationToken.None));
+
+    private Task SetColumnShownAsync(PortfolioColumnForm form) => ActAsync(() => PortfolioService.SetColumnShownAsync(form, CancellationToken.None));
+
+    private Task SetValueAsync(PortfolioFieldValueForm form) => ActAsync(() => FieldService.SetValueAsync(form, CancellationToken.None));
 
     private void FillName()
     {

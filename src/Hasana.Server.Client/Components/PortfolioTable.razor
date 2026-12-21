@@ -1,0 +1,40 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Domain.Portfolios
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="portfolio-scroll" role="region" tabindex="0" aria-label="@Label">
+    <table id="portfolio-table" class="portfolio-table table">
+        <thead>
+            <tr>
+                <th scope="col" class="portfolio-name">@Localizer["Name"]</th>
+                <th scope="col">@Localizer["PortfolioSummaryColumn"]</th>
+                @foreach (PortfolioColumn column in Shape.Columns)
+                {
+                    <th @key="column" scope="col" data-column="@column">@Localizer.Name(column)</th>
+                }
+                @foreach (PortfolioFieldSummary field in Shape.Fields)
+                {
+                    <th @key="field.Id" scope="col" data-field="@field.Id"><UserText Text="@field.Name"/></th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @ChildContent
+        </tbody>
+    </table>
+</div>
+
+@code {
+    /// <summary>The name of the portfolio whose items the table lists.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What the table shows.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioTableShape Shape { get; set; } = null!;
+
+    /// <summary>The table's rows.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}
