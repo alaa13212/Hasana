@@ -1,0 +1,22 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Inbox
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
+@inject IInboxService Inbox
+@inject IStringLocalizer<Strings> Localizer
+
+<SideNavLink Href="@InboxPage.ROUTE.TrimStart('/')" Text="@Localizer["Inbox"]" Icon="IconName.Inbox" Count="_newCount" CountText="@Localizer["InboxNewCount", _newCount]"/>
+
+@code {
+    private int _newCount;
+
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Inbox, Person.Id)];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _newCount = (await Inbox.GetQueuesAsync(cancellationToken)).Sum(queue => queue.NewCount);
+}

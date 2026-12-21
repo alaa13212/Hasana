@@ -35,7 +35,7 @@
 {
     <LiveWatch @key="item" Item="item" OnChanged="RefreshAsync"/>
 }
-<SidePane Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="close-task" CloseText="@Localizer["CloseTask"]" OnClose="OnClose">
+<SidePane Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="OnClose">
     <Edge>
         <div id="@RESIZER_ID" class="pane-resizer hidden lg:block" role="separator" aria-orientation="vertical" tabindex="0" aria-label="@Localizer["ResizePane"]" title="@Localizer["ResizePaneHint"]"></div>
     </Edge>
@@ -63,6 +63,7 @@
         </div>
     </Bar>
     <Tools>
+        @Steps
         @if (_task is { } linked)
         {
             <CopyButton Id="copy-task-link" Class="btn-ghost btn-sm btn-square" Icon="IconName.Link" Text="@Localizer["CopyTaskLink"]" Link="@LinkOf(linked)"/>
@@ -362,6 +363,9 @@
 </SidePane>
 
 @code {
+    /// <summary>The element id of the button that closes the pane.</summary>
+    public const string CLOSE_ID = "close-task";
+
     private const string NAME_ID = "task-name";
     private const string PANE_ID = "task-pane";
     private const string RESIZER_ID = "task-pane-resizer";
@@ -416,6 +420,10 @@
     /// <summary>Runs when the person closes the pane.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
+
+    /// <summary>What moves on to another task of the page's list, before the pane's own buttons; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Steps { get; set; }
 
     /// <summary>Runs with the id of a subtask or of the parent when the person opens it.</summary>
     [Parameter]

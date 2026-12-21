@@ -2,11 +2,14 @@ using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.Inbox;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Localisation;
 using Hasana.Application.Projects;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
 using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
@@ -63,7 +66,51 @@ public sealed class ShellTests : LocalisedContextBase
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
-        Assert.Equal(inbox, shell.Find(".drawer-side a[href=inbox]").TextContent);
+        Assert.StartsWith(inbox, shell.Find(".drawer-side a[href=inbox]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "2 new")]
+    [InlineData("ar", "2 جديد")]
+    public async Task The_navigation_counts_what_is_new_in_the_Inbox_and_follows_it_live(string code, string words)
+    {
+        UseLanguage(code);
+        StubChangeFeed feed = new();
+        Services.AddSingleton<IChangeFeed>(feed);
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.Equal("2", shell.Find("a[href=inbox] .nav-count").TextContent);
+        Assert.Equal("true", shell.Find("a[href=inbox] .nav-count").GetAttribute("aria-hidden"));
+        Assert.Equal(words, shell.Find("a[href=inbox] .sr-only").TextContent);
+        Assert.Single(Server.CallsTo<IInboxService>(service => service.GetQueuesAsync(default)));
+
+        DefaultServerAnswers.AnswerInbox(Server, []);
+        await shell.InvokeAsync(() => feed.RaiseAsync(new LiveItem(LiveItemKind.Inbox, DefaultServerAnswers.ADMIN.Id)));
+
+        Assert.Empty(shell.FindAll("a[href=inbox] .nav-count, a[href=inbox] .sr-only"));
+        Assert.Equal(2, Server.CallsTo<IInboxService>(service => service.GetQueuesAsync(default)).Count);
+    }
+
+    [Fact]
+    public void Opening_another_page_does_not_count_the_Inbox_again()
+    {
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        shell.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectsPage.ROUTE));
+
+        Assert.Single(Server.CallsTo<IInboxService>(service => service.GetQueuesAsync(default)));
+    }
+
+    [Fact]
+    public void A_long_count_of_new_items_is_cut_at_99()
+    {
+        Server.Answer<IInboxService, IReadOnlyList<InboxQueueSummary>>(service => service.GetQueuesAsync(default), [new InboxQueueSummary(default, 120)]);
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.Equal("99+", shell.Find("a[href=inbox] .nav-count").TextContent);
+        Assert.Equal("120 new", shell.Find("a[href=inbox] .sr-only").TextContent);
     }
 
     [Theory]
@@ -196,6 +243,7 @@ public sealed class ShellTests : LocalisedContextBase
     public void Only_a_workspace_admin_finds_the_admin_places_in_the_menu(bool isWorkspaceAdmin, string[] places)
     {
         UseLanguage("en");
+        DefaultServerAnswers.AnswerInbox(Server, []);
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
             new SignInState(true, DefaultServerAnswers.ADMIN with { IsWorkspaceAdmin = isWorkspaceAdmin }, false));
 

@@ -1,0 +1,27 @@
+@using System.Globalization
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="@($"due-when text-sm {Tone}")" title="@Day.ToShortDate()">@Localizer[IsRequested ? "NeedsItBy" : "DueWhen", When]</span>
+
+@code {
+    /// <summary>The day it is wanted by.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Day { get; set; }
+
+    /// <summary>The date it is now, which a near day is told from; null to write the date.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    /// <summary>Whether the day is when the Requester needs the work, not when it is due.</summary>
+    [Parameter]
+    public bool IsRequested { get; set; }
+
+    /// <summary>The day in words that read on from the ones before them, such as "tomorrow", or its date when it is far off or a Requester's.</summary>
+    private string When => (Today is { } today && !IsRequested ? Localizer.NearDay(Day, today) : null)?.ToLower(CultureInfo.CurrentCulture) ?? Day.ToShortDate();
+
+    private string Tone => Today is not { } today ? "text-muted"
+        : Day < today && !IsRequested ? "text-error"
+        : Day <= today.AddDays(1) ? "font-medium"
+        : "text-muted";
+}

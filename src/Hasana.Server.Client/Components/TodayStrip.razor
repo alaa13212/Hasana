@@ -1,49 +1,30 @@
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
-@using Hasana.Application.Projects
 @using Hasana.Application.SignIn
-@using Hasana.Server.Client.Extensions
 @inject IMyWorkService MyWork
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="today" Heading="@Localizer["Today"]" Class="max-w-3xl">
     <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="Line" Id="today-list" Items="_lines" EmptyText="@Localizer["NothingToday"]" ItemKey="line => line.Id" ItemId="line => line.Id" ItemClass="@(_ => "row-linked")">
-        <ItemTemplate Context="line">
-            <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                <span class="flex min-w-0 items-center gap-1.5">
-                    @if (line.IsMilestone)
-                    {
-                        <MilestoneBadge Id="@($"{line.Id}-milestone")" IsLate="line.IsLate" IsIconOnly="true"/>
-                    }
-                    <a class="row-link font-medium" href="@line.Href"><UserText Text="@line.Name"/></a>
-                </span>
-                <p class="text-muted text-sm flex flex-wrap items-center gap-x-2">
-                    <span>@line.What</span>
-                    @if (line.TeamName is { } team)
-                    {
-                        <span aria-hidden="true">·</span>
-                        <UserText Text="@team"/>
-                    }
-                    @if (line.DueDate is { } due)
-                    {
-                        <span aria-hidden="true">·</span>
-                        <span>@due.ToShortDate()</span>
-                    }
-                </p>
-            </div>
-            @if (line.IsLate)
-            {
-                <LateBadge/>
-            }
-        </ItemTemplate>
-    </ItemList>
+    <AttentionList Id="today-list" Lines="_lines" EmptyText="@Localizer["NothingToday"]" Today="Today" OpenTaskId="OpenTaskId"/>
 </PageSection>
 
 @code {
-    private IReadOnlyList<Line>? _lines;
+    private IReadOnlyList<AttentionLine>? _lines;
     private TodayView? _view;
+
+    /// <summary>The date it is now; null while it is not known.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    /// <summary>The id of the task open beside the strip; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Runs with what the strip shows each time it is read.</summary>
+    [Parameter]
+    public EventCallback<TodayView> OnRead { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -63,38 +44,11 @@
         _view = await MyWork.GetTodayAsync(cancellationToken);
         _lines =
         [
-            .. _view.Tasks.Select(task => Line.From(task, Localizer)),
-            .. _view.Answers.Select(answer => Line.From(answer, Localizer)),
-            .. _view.Intake.Select(item => Line.From(item, Localizer)),
-            .. _view.StatusUpdates.Select(owed => Line.From(owed, Localizer)),
+            .. _view.Tasks.Select(task => AttentionLine.From(task, Localizer)),
+            .. _view.Answers.Select(answer => AttentionLine.From(answer, Localizer)),
+            .. _view.Intake.Select(item => AttentionLine.From(item, Localizer)),
+            .. _view.StatusUpdates.Select(owed => AttentionLine.From(owed, Localizer)),
         ];
-    }
-
-    private sealed record Line(string Id, string Name, string Href, string What, DateOnly? DueDate, bool IsLate, string? TeamName = null)
-    {
-        public bool IsMilestone { get; private init; }
-
-        public static Line From(TodayTask task, IStringLocalizer<Strings> localizer) =>
-            new($"today-task-{task.TaskId}", task.Name, Home.PathOf(task.TaskId), localizer[WhatOf(task)], task.DueDate, task.IsLate) { IsMilestone = task.IsMilestone };
-
-        public static Line From(TodayAnswer answer, IStringLocalizer<Strings> localizer) =>
-            new($"{IdPrefixOf(answer.Kind)}-{answer.TaskId}", answer.Name, Home.PathOf(answer.TaskId), localizer.Name(answer.Kind), answer.DueDate, answer.IsLate);
-
-        public static Line From(TodayIntakeItem item, IStringLocalizer<Strings> localizer) =>
-            new($"today-intake-{item.TaskId}", item.Name, IntakePage.PathOf(item.TeamId, item.TaskId), localizer["TodayIntake"], null, true, item.TeamName);
-
-        public static Line From(TodayStatusUpdate owed, IStringLocalizer<Strings> localizer) =>
-            new($"today-status-{owed.ProjectId}", owed.ProjectName, ProjectLink.NewStatusUpdatePathOf(owed.ProjectId),
-                localizer[owed.IsLate ? "TodayStatusUpdateLate" : "TodayStatusUpdateDue"], owed.DueDate, owed.IsLate);
-
-        private static string WhatOf(TodayTask task) => (task.IsMilestone, task.IsLate) switch
-        {
-            (true, true) => "TodayLateMilestone",
-            (true, false) => "TodayDueMilestone",
-            (false, true) => "TodayLateTask",
-            _ => "TodayDueTask",
-        };
-
-        private static string IdPrefixOf(OwedKind kind) => kind == OwedKind.Review ? "today-review" : "today-decision";
+        await OnRead.InvokeAsync(_view);
     }
 }

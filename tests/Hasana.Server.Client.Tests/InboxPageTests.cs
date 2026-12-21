@@ -2,13 +2,21 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.MyWork;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,12 +26,14 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class InboxPageTests : LocalisedContextBase
 {
+    private static readonly DateOnly TOMORROW = new(2026, 12, 9);
+    private readonly StubBrowserElements _elements = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED.AddHours(3));
 
     public InboxPageTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<TimeProvider>(_clock);
     }
@@ -287,14 +297,16 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Nothing in this queue.")]
-    [InlineData("ar", "لا شيء في هذه القائمة.")]
-    public void An_empty_queue_says_so(string code, string message)
+    [InlineData("en", InboxView.Activity, "Nothing in this queue.")]
+    [InlineData("ar", InboxView.Activity, "لا شيء في هذه القائمة.")]
+    [InlineData("en", InboxView.All, "Your Inbox is empty. What others ask of you or tell you arrives here.")]
+    [InlineData("ar", InboxView.All, "لا شيء في الوارد. يصل إلى هنا ما يطلبه منك الآخرون أو يخبرونك به.")]
+    public void An_empty_queue_or_Inbox_says_so(string code, InboxView view, string message)
     {
         UseLanguage(code);
         AnswerInbox();
 
-        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(view));
 
         Assert.Equal(message, page.Find("p.text-muted").TextContent);
         Assert.Empty(page.FindAll("#inbox-views .badge"));
@@ -410,6 +422,150 @@ public sealed class InboxPageTests : LocalisedContextBase
         Show(InboxPage.PathOf(InboxView.Activity, 8));
 
         Assert.EndsWith(PortfolioLink.PathOf(52), navigation.Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "Due tomorrow", "No longer waiting for you")]
+    [InlineData("ar", "الموعد: غدًا", "لم يعد بانتظارك")]
+    public void An_item_says_when_what_it_asks_is_due_and_when_it_no_longer_waits(string code, string due, string settled)
+    {
+        UseLanguage(code);
+        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested), ItemAbout(2, NoticeKind.DecisionRequested), ItemAbout(3, NoticeKind.MentionedYou));
+        AnswerOwed(new MyTaskRow(new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0), 1, false, Owed: OwedKind.Review, AnswerDue: TOMORROW));
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Equal(due, page.Find("#inbox-item-1 .due-when").TextContent);
+        Assert.Empty(page.FindAll("#inbox-item-1 .item-settled"));
+        Assert.Equal(settled, page.Find("#inbox-item-2 .item-settled").TextContent);
+        Assert.Empty(page.FindAll("#inbox-item-3 .item-settled, #inbox-item-3 .due-when"));
+        Assert.Single(Server.CallsTo<IMyWorkService>(service => service.GetMyTasksAsync(default!, default)));
+    }
+
+    [Fact]
+    public void An_item_asking_for_one_answer_says_nothing_of_its_date_while_the_task_tells_of_the_other()
+    {
+        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested));
+        AnswerOwed(new MyTaskRow(new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0), 1, false, Owed: OwedKind.Decision, AnswerDue: TOMORROW));
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Empty(page.FindAll("#inbox-item-1 .item-settled, #inbox-item-1 .due-when"));
+    }
+
+    [Fact]
+    public void Items_stay_in_place_as_they_are_seen_until_the_view_is_opened_again()
+    {
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { IsNew = false }, DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2]);
+
+        page.Find("#mark-seen").Click();
+
+        Assert.Equal(["inbox-item-1", "inbox-item-3", "inbox-item-2"], RowIds(page));
+        Assert.Equal(["inbox-item-3", "inbox-item-1", "inbox-item-2"], RowIds(Render<InboxPage>()));
+    }
+
+    [Fact]
+    public void The_pane_leads_to_the_next_item_and_stops_at_the_last()
+    {
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.All, 1));
+        Assert.Equal(InboxPage.PathOf(InboxView.All, 3), page.Find("#next-item").GetAttribute("href"));
+
+        page.Find("#next-item").Click();
+        page.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(InboxPage.PathOf(InboxView.All, 3)));
+        page.WaitForAssertion(() => Assert.Equal("next-item", _elements.Focused[^1]));
+
+        page.Find("#next-item").Click();
+        page.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(InboxPage.PathOf(InboxView.All, 2)));
+        page.WaitForAssertion(() => Assert.Equal("close-task", _elements.Focused[^1]));
+        Assert.Empty(page.FindAll("#next-item"));
+    }
+
+    [Fact]
+    public async Task Answering_the_open_item_offers_the_next_even_when_a_live_update_settled_it_first()
+    {
+        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested), ItemAbout(2, NoticeKind.DecisionRequested));
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.All, 1));
+        Assert.Single(page.FindAll("#inbox-item-1 .item-settled"));
+
+        await page.InvokeAsync(() => page.FindComponent<TaskPane>().Instance.OnChanged.InvokeAsync());
+
+        Assert.Equal("next-item", _elements.Focused[^1]);
+    }
+
+    [Fact]
+    public void Archiving_the_open_item_opens_the_next_and_moves_focus_to_its_row()
+    {
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.All, 1));
+
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2]);
+        page.Find("#archive-1").Click();
+
+        Assert.EndsWith(InboxPage.PathOf(InboxView.All, 3), Services.GetRequiredService<NavigationManager>().Uri);
+        page.WaitForAssertion(() => Assert.Equal("inbox-open-3", _elements.Focused[^1]));
+    }
+
+    [Fact]
+    public void Archiving_the_last_item_while_it_is_open_closes_its_pane()
+    {
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0]);
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.All, 1));
+
+        AnswerInbox();
+        page.Find("#archive-1").Click();
+
+        Assert.Empty(page.FindAll("#task-pane"));
+        Assert.EndsWith(InboxPage.PathOf(InboxView.All), Services.GetRequiredService<NavigationManager>().Uri);
+        page.WaitForAssertion(() => Assert.Equal("inbox-All", _elements.Focused[^1]));
+    }
+
+    [Fact]
+    public void A_refused_archive_of_the_open_item_leaves_it_open()
+    {
+        Server.Refuse<IInboxService>(service => service.ArchiveAsync(0, default), Refusal.UnknownInboxItem);
+        IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.All, 1));
+
+        page.Find("#archive-1").Click();
+
+        Assert.EndsWith(InboxPage.PathOf(InboxView.All, 1), Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.Single(page.FindAll("#task-pane"));
+    }
+
+    [Theory]
+    [InlineData("en", "Nothing is waiting in:")]
+    [InlineData("ar", "لا شيء ينتظر في:")]
+    public async Task The_Intake_view_shows_requests_first_names_quiet_teams_and_follows_the_Intake_live(string code, string quiet)
+    {
+        UseLanguage(code);
+        StubChangeFeed feed = new();
+        Services.AddSingleton<IChangeFeed>(feed);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(team => new TeamRights(null, team.Id == DefaultServerAnswers.ART ? TeamRight.Dispatch : TeamRight.None)));
+
+        IRenderedComponent<InboxPage> page = RenderSignedInAt(InboxPage.PathOf(InboxView.Intake));
+
+        Assert.Equal(["intake-team-1"], page.FindAll(".intake-group").Select(group => group.Id));
+        Assert.Equal(quiet, page.Find("#intake-quiet > span").TextContent);
+        Assert.Equal(IntakePage.PathOf(2), page.Find("#intake-quiet a").GetAttribute("href"));
+        AssertFitsAPhone(page);
+
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [DefaultServerAnswers.INTAKE_GROUPS[1]]);
+        await page.InvokeAsync(() => feed.RaiseAsync(new LiveItem(LiveItemKind.Intake, 1)));
+
+        Assert.Empty(page.FindAll(".intake-group, #intake-quiet"));
+        Assert.NotEmpty(page.Find("#intake-empty").TextContent);
+    }
+
+    private static InboxItemView ItemAbout(long id, NoticeKind kind) => DefaultServerAnswers.INBOX_ITEMS[0] with { Id = id, TaskId = 20 + id, Kind = kind };
+
+    private static IEnumerable<string?> RowIds(IRenderedComponent<InboxPage> page) => page.FindAll("#inbox-items > li").Select(item => item.Id);
+
+    private void AnswerOwed(MyTaskRow row) =>
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([row], [], []));
+
+    private IRenderedComponent<InboxPage> RenderSignedInAt(string path)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+        return RenderSignedIn<InboxPage>(DefaultServerAnswers.ADMIN);
     }
 
     private void AnswerInbox(params InboxItemView[] items) =>

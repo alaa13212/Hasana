@@ -4,14 +4,20 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IIntakeService Intake
 @inject ITaskService TaskService
 @inject TimeProvider Clock
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
-@foreach (IntakeGroup group in Groups)
+@if (Listed.Count == 0)
+{
+    <p id="@EMPTY_ID" class="text-muted" tabindex="-1">@EmptyText</p>
+}
+@foreach (IntakeGroup group in Listed)
 {
     <section @key="group.TeamId" id="@($"intake-team-{group.TeamId}")" class="intake-group">
         @if (IsTeamNamed || Groups.Count > 1)
@@ -68,16 +74,16 @@
         }
         @if (group.Tasks.Count == 0 && group.ToReassign.Count == 0)
         {
-            <p id="@($"intake-tasks-{group.TeamId}")" class="text-muted intake-empty">@EmptyText</p>
+            <p id="@TasksIdOf(group.TeamId)" class="text-muted intake-empty" tabindex="-1">@EmptyText</p>
         }
         else if (group.Tasks.Count > 0)
         {
-            <div id="@($"intake-tasks-{group.TeamId}")" class="intake-cards">
+            <div id="@TasksIdOf(group.TeamId)" class="intake-cards">
                 @foreach (IntakeRow row in group.Tasks)
                 {
                     <article @key="row.Id" id="@($"intake-task-{row.Id}")" class="@CardClass(row.Id, row.IsPastTriageTarget)">
                         <div class="intake-card-head">
-                            <a class="intake-card-name" href="@LinkOf(row.Id)"><UserText Text="@row.Name"/></a>
+                            <a id="@LinkIdOf(row.Id)" class="intake-card-name" href="@LinkOf(row.Id)"><UserText Text="@row.Name"/></a>
                             @if (row.Status != WorkStatus.ToDo)
                             {
                                 <StatusBadge Status="row.Status" TypeName="@row.StatusName"/>
@@ -117,7 +123,7 @@
                                                @bind-Value="ask.Question"/>
                                 </FormDialog>
                                 <FormDialog Id="@($"intake-decline-{row.Id}")" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm"
-                                            Model="decline" Send="form => Intake.DeclineAsync(form, CancellationToken.None)" OnAccepted="ChangedAsync">
+                                            Model="decline" Send="form => Intake.DeclineAsync(form, CancellationToken.None)" OnAccepted="() => LeaveAsync(row.Id, ChangedAsync)">
                                     <TextField Id="@($"intake-decline-reason-{row.Id}")" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true"
                                                @bind-Value="decline.Reason"/>
                                 </FormDialog>
@@ -129,6 +135,16 @@
             </div>
         }
     </section>
+}
+@if (Listed.Count > 0 && Quiet.Count > 0)
+{
+    <p id="intake-quiet" class="text-muted flex flex-wrap gap-x-2 text-sm">
+        <span>@Localizer["NothingWaitingIn"]</span>
+        @foreach (IntakeGroup group in Quiet)
+        {
+            <a @key="group.TeamId" class="link" href="@IntakePage.PathOf(group.TeamId)"><UserText Text="@group.TeamName"/></a>
+        }
+    </p>
 }
 
 @code {
@@ -153,9 +169,24 @@
     [Parameter]
     public bool IsTeamNamed { get; set; }
 
+    /// <summary>Whether teams with nothing waiting are only named, after the others.</summary>
+    [Parameter]
+    public bool AreQuietTeamsNamedOnly { get; set; }
+
     /// <summary>What an Intake with nothing waiting says.</summary>
     [Parameter]
     public string EmptyText { get; set; } = string.Empty;
+
+    private const string EMPTY_ID = "intake-empty";
+
+    private static string TasksIdOf(long teamId) => $"intake-tasks-{teamId}";
+
+    private IReadOnlyList<IntakeGroup> Quiet => AreQuietTeamsNamedOnly ? Groups.Where(group => group.Tasks.Count == 0 && group.ToReassign.Count == 0).ToList() : [];
+
+    private IReadOnlyList<IntakeGroup> Listed => Groups.Except(Quiet).ToList();
+
+    /// <summary>The element id of the link that opens the request <paramref name="taskId" />.</summary>
+    public static string LinkIdOf(long taskId) => $"intake-open-{taskId}";
 
     /// <summary>The members a request can be assigned to from its card; the picker names no one until one is picked.</summary>
     private static IReadOnlyList<long?> AssignChoices(IReadOnlyList<MemberLoad> members) => members.Select(member => (long?)member.Member.Id).ToList();
@@ -204,7 +235,18 @@
     private Task AssignAsync(long taskId, long teamId, long? personId) =>
         personId is not { } person
             ? Task.CompletedTask
-            : ActAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = person, TeamId = teamId }, CancellationToken.None));
+            : LeaveAsync(taskId, () => ActAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = person, TeamId = teamId }, CancellationToken.None)));
+
+    /// <summary>Runs <paramref name="change" />, which takes the request <paramref name="taskId" /> off the list, and moves focus to the request after it, else the one before, else to what an empty Intake says.</summary>
+    private async Task LeaveAsync(long taskId, Func<Task> change)
+    {
+        IntakeGroup left = Groups.First(group => group.Tasks.Any(row => row.Id == taskId));
+        List<long> ids = Groups.SelectMany(group => group.Tasks).Select(row => row.Id).ToList();
+        int place = ids.IndexOf(taskId);
+        await change();
+        if (Refusal is null)
+            await Elements.FocusIfLostAsync(ids.Count > 1 ? LinkIdOf(ids[place + 1 < ids.Count ? place + 1 : place - 1]) : AreQuietTeamsNamedOnly ? EMPTY_ID : TasksIdOf(left.TeamId));
+    }
 
     private Task ChangedAsync()
     {

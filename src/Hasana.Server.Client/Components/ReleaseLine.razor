@@ -1,0 +1,11 @@
+@using Hasana.Application.About
+@inject IAboutService AboutService
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="release" class="text-muted text-sm">@(_about is null ? Localizer["Loading"] : Localizer["VersionAndSchema", _about.Version, _about.Schema])</p>
+
+@code {
+    private AboutInfo? _about;
+
+    protected override async Task OnInitializedAsync() => _about = await AboutService.GetAboutAsync(CancellationToken.None);
+}

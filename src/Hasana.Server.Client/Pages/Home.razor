@@ -1,11 +1,15 @@
 @attribute [Route(Home.ROUTE)]
 @using System.Globalization
-@using Hasana.Application.About
+@using Hasana.Application.Calendar
+@using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@inject IAboutService AboutService
+@inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject NavigationManager Navigation
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -22,18 +26,11 @@
             }
         </div>
 
-        <TodayStrip @ref="_today"/>
+        <TodayStrip @ref="_today" Today="_calendar?.Today" OpenTaskId="OpenTask" OnRead="view => _strip = view"/>
+
+        <UpNext @ref="_next" Strip="_strip" Today="_calendar?.Today" OpenTaskId="OpenTask"/>
 
         <DraftList @ref="_drafts"/>
-
-        @if (_about is null)
-        {
-            <p id="release">@Localizer["Loading"]</p>
-        }
-        else
-        {
-            <p id="release" class="home-release text-muted text-sm">@Localizer["VersionAndSchema", _about.Version, _about.Schema]</p>
-        }
     </ChildContent>
     <Pane>
         @if (OpenTask is { } taskId)
@@ -52,9 +49,11 @@
     private const int AFTERNOON_HOUR = 12;
     private const int EVENING_HOUR = 17;
 
-    private AboutInfo? _about;
+    private WorkingCalendar? _calendar;
     private DraftList? _drafts;
     private TodayStrip? _today;
+    private TodayView? _strip;
+    private UpNext? _next;
 
     /// <summary>The person the page greets; null when no one is signed in.</summary>
     [CascadingParameter]
@@ -78,11 +77,16 @@
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
 
     protected override async Task OnInitializedAsync() =>
-        _about = await AboutService.GetAboutAsync(CancellationToken.None);
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
 
     private void Open(long taskId) => Navigation.NavigateTo(PathOf(taskId));
 
     private void Close() => Navigation.NavigateTo(ROUTE);
 
-    private Task RefreshAsync() => Task.WhenAll(_drafts?.RefreshAsync() ?? Task.CompletedTask, _today?.RefreshAsync() ?? Task.CompletedTask);
+    /// <summary>Reads the page's lists again after a change in the pane, and keeps focus in the pane when the control that made the change is gone.</summary>
+    private async Task RefreshAsync()
+    {
+        await Task.WhenAll(_drafts?.RefreshAsync() ?? Task.CompletedTask, _today?.RefreshAsync() ?? Task.CompletedTask, _next?.RefreshAsync() ?? Task.CompletedTask);
+        await Elements.FocusIfLostAsync(TaskPane.CLOSE_ID);
+    }
 }

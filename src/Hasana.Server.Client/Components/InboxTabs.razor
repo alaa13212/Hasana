@@ -2,7 +2,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="inbox-views" role="tablist" class="tabs tabs-border">
-    <a id="inbox-All" role="tab" class="@TabClass(IsFeed) gap-2" aria-selected="@(IsFeed ? "true" : "false")" href="@InboxPage.PathOf(InboxView.All)">
+    <a id="@IdOf(InboxView.All)" role="tab" class="@TabClass(IsFeed) gap-2" aria-selected="@(IsFeed ? "true" : "false")" href="@InboxPage.PathOf(InboxView.All)">
         <span class="tab-name">@Localizer["Inbox"]</span>
         @if (NewTotal > 0)
         {
@@ -11,7 +11,7 @@
     </a>
     @if (IntakeCount is { } waiting)
     {
-        <a id="inbox-Intake" role="tab" class="@TabClass(Selected == InboxView.Intake) gap-2" aria-selected="@(Selected == InboxView.Intake ? "true" : "false")"
+        <a id="@IdOf(InboxView.Intake)" role="tab" class="@TabClass(Selected == InboxView.Intake) gap-2" aria-selected="@(Selected == InboxView.Intake ? "true" : "false")"
            href="@InboxPage.PathOf(InboxView.Intake)">
             <span class="tab-name">@Localizer["Intake"]</span>
             @if (waiting > 0)
@@ -20,7 +20,7 @@
             }
         </a>
     }
-    <a id="inbox-Archived" role="tab" class="@TabClass(Selected is InboxView.Archived or InboxView.Snoozed) gap-2"
+    <a id="@IdOf(InboxView.Archived)" role="tab" class="@TabClass(Selected is InboxView.Archived or InboxView.Snoozed) gap-2"
        aria-selected="@(Selected is InboxView.Archived or InboxView.Snoozed ? "true" : "false")" href="@InboxPage.PathOf(InboxView.Archived)">
         <span class="tab-name">@Localizer["InboxViewArchived"]</span>
     </a>
@@ -41,6 +41,14 @@
 
     /// <summary>Whether the feed of notices shows, whole or narrowed to one queue.</summary>
     private bool IsFeed => InboxPage.QueueOf(Selected) is not null || Selected == InboxView.All;
+
+    /// <summary>The id of the tab that shows <paramref name="view" />.</summary>
+    public static string IdOf(InboxView view) => view switch
+    {
+        InboxView.Intake => "inbox-Intake",
+        InboxView.Archived or InboxView.Snoozed => "inbox-Archived",
+        _ => "inbox-All",
+    };
 
     private int NewTotal => Queues.Sum(summary => summary.NewCount);
 
