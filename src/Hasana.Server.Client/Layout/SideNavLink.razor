@@ -1,8 +1,16 @@
 <li>
-    <NavLink id="@Id" href="@Href" Match="Match" ActiveClass="menu-active"><Icon Name="Icon" Class="nav-icon"/>@Text</NavLink>
+    <NavLink id="@Id" href="@Href" Match="Match" ActiveClass="menu-active"><Icon Name="Icon" Class="nav-icon"/>@Text
+        @if (Count > 0)
+        {
+            <span class="nav-count badge badge-primary badge-sm ms-auto" aria-hidden="true">@(Count > MAX_COUNT ? $"{MAX_COUNT}+" : Count)</span>
+            <span class="sr-only">@CountText</span>
+        }
+    </NavLink>
 </li>
 
 @code {
+    private const int MAX_COUNT = 99;
+
     /// <summary>The link's element id; null for none.</summary>
     [Parameter]
     public string? Id { get; set; }
@@ -18,6 +26,14 @@
     /// <summary>The place's icon.</summary>
     [Parameter, EditorRequired]
     public IconName Icon { get; set; }
+
+    /// <summary>How many new things the place holds; 0 shows no count.</summary>
+    [Parameter]
+    public int Count { get; set; }
+
+    /// <summary>What <see cref="Count" /> counts, for a screen reader.</summary>
+    [Parameter]
+    public string? CountText { get; set; }
 
     /// <summary>How the address must match for the link to show as current.</summary>
     [Parameter]

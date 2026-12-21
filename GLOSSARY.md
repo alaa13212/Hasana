@@ -443,7 +443,7 @@ What Hasana tells people when something happens that concerns them, such as bein
 _Avoid_: Notification, alert
 
 **Inbox**:
-A member's own list of notices, split into queues, each with a badge counting only what is new; nobody reads another person's, and an item about something the member may no longer read is left out.
+A member's own list of notices, split into queues, each with a badge counting only what is new; the side menu shows their sum; nobody reads another person's, and an item about something the member may no longer read is left out.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict or decision they owe, grouped into Your move, Waiting on others (folded) and Completed this week, the tasks assigned to them that closed in the last 7 days.
@@ -456,6 +456,9 @@ The part of My Tasks holding the tasks assigned to the member while any Delivera
 
 **Today strip**:
 The list at the top of Home of what the member should see to today: their tasks late or due today (not paused ones), the verdicts and decisions they owe that are due today or overdue, the Status updates they owe as Project owner (with no Project owner, the owning team's own lead and Dispatchers) that are due today or late until posted, and the items past the Triage target in the Intake of teams they lead or dispatch for directly.
+
+**Up next**:
+The list under the Today strip of what else waits for the member, the soonest date first and what has no date last: the verdicts and decisions they owe, the tasks of their Your move that are assigned to them, and the items in the Intakes of teams they lead or dispatch for and of the teams below. What the Today strip shows is left out.
 
 **Inbox queue**:
 One part of the Inbox: Assigned to me for tasks assigned to the member and Status update reminders, Team intake for tasks landing in the Intake of a team they lead or dispatch, for unrouted team reviews and Decision requests, for items past the Triage target, for the dates of unrouted team reviews and decisions, for Departures that leave tasks to reassign, and for Access requests to that team, Reviews for me for rounds of a review asking for their verdict or their decision and reminders of their dates, Waiting on others for what happens on a task they requested (questions, Declines, merges, rejected work, Due date changes, verdicts, decisions, Pull request reviews and answers) and for verdicts, decisions, Pull request reviews, answers and completed finish to start blocking tasks on a task assigned to them, and Activity for everything else, such as new agent connections of their own, files they uploaded that were found infected, mentions of them or of a team they lead or dispatch, decisions and answers they asked for on another's task, Due dates passing the Requested date on a task in a team they lead, late reviews and Decision requests they asked for, blockers others add and dependency conflicts on tasks assigned to them, late milestones, projects and Status updates, comments on their Status updates, Decisions they decided, asked for or are assigned the task of that come to be superseded or stand again, answers to their Access requests, and being named Project owner or added as a Project member or Portfolio member.

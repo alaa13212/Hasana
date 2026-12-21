@@ -3751,7 +3751,7 @@
     <value>اليوم</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>لا شيء يحتاج إليك اليوم.</value>
+    <value>لا شيء متأخر أو مستحق اليوم.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>مهمتك، متأخرة</value>
@@ -6257,5 +6257,38 @@
   </data>
   <data name="PastDaysOther" xml:space="preserve">
     <value>قبل {0} يوم</value>
+  </data>
+  <data name="UpNext" xml:space="preserve">
+    <value>التالي</value>
+  </data>
+  <data name="UpNextTask" xml:space="preserve">
+    <value>مهمتك</value>
+  </data>
+  <data name="UpNextMilestone" xml:space="preserve">
+    <value>معلمك</value>
+  </data>
+  <data name="UpNextIntake" xml:space="preserve">
+    <value>طلب بانتظار المعالجة</value>
+  </data>
+  <data name="NothingNext" xml:space="preserve">
+    <value>لا شيء آخر بانتظارك. تظهر هنا المراجعات والقرارات والمهام المطلوبة منك، الأقرب موعدًا أولًا.</value>
+  </data>
+  <data name="ShowAllCount" xml:space="preserve">
+    <value>عرض الكل ({0})</value>
+  </data>
+  <data name="DueWhen" xml:space="preserve">
+    <value>الموعد: {0}</value>
+  </data>
+  <data name="NextItem" xml:space="preserve">
+    <value>العنصر التالي</value>
+  </data>
+  <data name="NoLongerWaiting" xml:space="preserve">
+    <value>لم يعد بانتظارك</value>
+  </data>
+  <data name="InboxEmpty" xml:space="preserve">
+    <value>لا شيء في الوارد. يصل إلى هنا ما يطلبه منك الآخرون أو يخبرونك به.</value>
+  </data>
+  <data name="NothingWaitingIn" xml:space="preserve">
+    <value>لا شيء ينتظر في:</value>
   </data>
 </root>

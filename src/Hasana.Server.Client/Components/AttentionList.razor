@@ -1,0 +1,85 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+
+<ItemList TItem="AttentionLine" Id="@Id" Items="Lines" EmptyText="@EmptyText" ItemKey="line => line.Id" ItemId="line => line.Id" ItemClass="RowClass">
+    <ItemTemplate Context="line">
+        <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+            <span class="flex min-w-0 items-center gap-1.5">
+                @if (line.IsMilestone)
+                {
+                    <MilestoneBadge Id="@($"{line.Id}-milestone")" IsLate="line.IsLate" IsIconOnly="true"/>
+                }
+                <a id="@LinkIdOf(line)" class="row-link font-medium" href="@line.Href" aria-current="@(IsOpen(line) ? "true" : null)"><UserText Text="@line.Name"/></a>
+            </span>
+            <p class="text-muted text-sm flex flex-wrap items-center gap-x-2">
+                <span>@line.What</span>
+                @if (line.TeamName is { } team)
+                {
+                    <span aria-hidden="true">·</span>
+                    <UserText Text="@team"/>
+                }
+            </p>
+        </div>
+        <div class="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
+            @if (line.DueDate is { } due)
+            {
+                <DueWhen Day="due" Today="Today" IsRequested="line.IsRequestedDate"/>
+            }
+            @if (line.IsLate)
+            {
+                <LateBadge/>
+            }
+        </div>
+    </ItemTemplate>
+</ItemList>
+
+@code {
+    private string? _openLinkId;
+    private string? _toFocus;
+
+    /// <summary>The list's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The lines, in order; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AttentionLine>? Lines { get; set; }
+
+    /// <summary>The words shown when there are no lines.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The date it is now; null while it is not known.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    /// <summary>The id of the task open beside the list; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>The element id of the link of <paramref name="line" />.</summary>
+    public static string LinkIdOf(AttentionLine line) => $"{line.Id}-open";
+
+    protected override void OnParametersSet()
+    {
+        if (OpenTaskId is null && _openLinkId is not null)
+            _toFocus = _openLinkId;
+
+        _openLinkId = Lines?.Where(IsOpen).Select(LinkIdOf).FirstOrDefault();
+    }
+
+    /// <summary>Returns focus to the line whose task was just closed.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_toFocus is not { } target)
+            return;
+
+        _toFocus = null;
+        await Task.Yield();
+        await Elements.FocusAsync(target);
+    }
+
+    private bool IsOpen(AttentionLine line) => OpenTaskId is { } taskId && line.Href == Home.PathOf(taskId);
+
+    private string RowClass(AttentionLine line) => IsOpen(line) ? "row-linked task-row-open" : "row-linked";
+}

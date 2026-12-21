@@ -19,12 +19,13 @@ namespace Hasana.Server.Client.Tests;
 public sealed class IntakePageTests : LocalisedContextBase
 {
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserElements _elements = new();
 
     public IntakePageTests()
     {
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserElements>(_elements);
     }
 
     [Theory]
@@ -137,6 +138,7 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.Equal((21L, (long?)7, (long?)1), (sent.TaskId, sent.PersonId, sent.TeamId));
+        Assert.Equal("intake-tasks-1", _elements.Focused[^1]);
     }
 
     [Fact]

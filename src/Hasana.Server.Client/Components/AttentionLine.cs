@@ -1,0 +1,90 @@
+using Hasana.Application.Intake;
+using Hasana.Application.MyWork;
+using Hasana.Application.Projects;
+using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.Localization;
+
+namespace Hasana.Server.Client.Components;
+
+/// <summary>One thing Home lists for the person to see to: its element id, its name, where it opens, and what it is to them.</summary>
+public sealed record AttentionLine(string Id, string Name, string Href, string What)
+{
+    /// <summary>The date it is wanted by; null when it has none or <see cref="What" /> says it.</summary>
+    public DateOnly? DueDate { get; private init; }
+
+    /// <summary>Whether <see cref="DueDate" /> is when a Requester needs the work, not when the person owes it.</summary>
+    public bool IsRequestedDate { get; private init; }
+
+    public bool IsLate { get; private init; }
+
+    public bool IsMilestone { get; private init; }
+
+    /// <summary>The team whose Intake it waits in; null for none.</summary>
+    public string? TeamName { get; private init; }
+
+    /// <summary>The line of a task late or due today.</summary>
+    public static AttentionLine From(TodayTask task, IStringLocalizer<Strings> localizer) =>
+        new($"today-task-{task.TaskId}", task.Name, Home.PathOf(task.TaskId), localizer[WhatOf(task)])
+        {
+            DueDate = task.IsLate ? task.DueDate : null,
+            IsLate = task.IsLate,
+            IsMilestone = task.IsMilestone,
+        };
+
+    /// <summary>The line of a verdict or decision due today or overdue.</summary>
+    public static AttentionLine From(TodayAnswer answer, IStringLocalizer<Strings> localizer) =>
+        new($"today-{KeyOf(answer.Kind)}-{answer.TaskId}", answer.Name, Home.PathOf(answer.TaskId), localizer.Name(answer.Kind))
+        {
+            DueDate = answer.DueDate,
+            IsLate = answer.IsLate,
+        };
+
+    /// <summary>The line of an Intake item past the Triage target.</summary>
+    public static AttentionLine From(TodayIntakeItem item, IStringLocalizer<Strings> localizer) =>
+        new($"today-intake-{item.TaskId}", item.Name, IntakePage.PathOf(item.TeamId, item.TaskId), localizer["TodayIntake"])
+        {
+            IsLate = true,
+            TeamName = item.TeamName,
+        };
+
+    /// <summary>The line of a Status update due today or late.</summary>
+    public static AttentionLine From(TodayStatusUpdate owed, IStringLocalizer<Strings> localizer) =>
+        new($"today-status-{owed.ProjectId}", owed.ProjectName, ProjectLink.NewStatusUpdatePathOf(owed.ProjectId), localizer[owed.IsLate ? "TodayStatusUpdateLate" : "TodayStatusUpdateDue"])
+        {
+            DueDate = owed.IsLate ? owed.DueDate : null,
+            IsLate = owed.IsLate,
+        };
+
+    /// <summary>The line of a verdict or decision owed on the task of <paramref name="row" />, which has one, after today.</summary>
+    public static AttentionLine OwedNext(MyTaskRow row, IStringLocalizer<Strings> localizer) =>
+        new($"next-{KeyOf(row.Owed!.Value)}-{row.Task.Id}", row.Task.Name, Home.PathOf(row.Task.Id), localizer.Name(row.Owed.Value)) { DueDate = row.AnswerDue };
+
+    /// <summary>The line of a task assigned to the person that is not due yet; a paused date is left out.</summary>
+    public static AttentionLine AssignedNext(MyTaskRow row, IStringLocalizer<Strings> localizer) =>
+        new($"next-task-{row.Task.Id}", row.Task.Name, Home.PathOf(row.Task.Id), localizer[row.Task.IsMilestone ? "UpNextMilestone" : "UpNextTask"])
+        {
+            DueDate = row.Task.IsPaused ? null : row.Task.DueDate,
+            IsMilestone = row.Task.IsMilestone,
+        };
+
+    /// <summary>The lines of the tasks waiting in the Intake of <paramref name="group" />.</summary>
+    public static IEnumerable<AttentionLine> IntakeNext(IntakeGroup group, IStringLocalizer<Strings> localizer) =>
+        group.Tasks.Select(row => new AttentionLine($"next-intake-{row.Id}", row.Name, IntakePage.PathOf(group.TeamId, row.Id), localizer["UpNextIntake"])
+        {
+            DueDate = row.RequestedDate,
+            IsRequestedDate = true,
+            TeamName = group.TeamName,
+        });
+
+    private static string WhatOf(TodayTask task) => (task.IsMilestone, task.IsLate) switch
+    {
+        (true, true) => "TodayLateMilestone",
+        (true, false) => "TodayDueMilestone",
+        (false, true) => "TodayLateTask",
+        _ => "TodayDueTask",
+    };
+
+    private static string KeyOf(OwedKind kind) => kind == OwedKind.Review ? "review" : "decision";
+}

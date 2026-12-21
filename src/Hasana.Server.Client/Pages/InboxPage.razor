@@ -1,12 +1,15 @@
 @attribute [Route(InboxPage.ROUTE)]
 @inherits DefaultedPageBase
+@using Hasana.Application.Calendar
 @using Hasana.Application.Import
 @using Hasana.Application.Inbox
 @using Hasana.Application.Intake
+@using Hasana.Application.MyWork
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
-@using Hasana.Domain.Teams
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
@@ -16,6 +19,10 @@
 @inject IInboxService Inbox
 @inject IIntakeService IntakeService
 @inject ITeamService Teams
+@inject IMyWorkService MyWork
+@inject IWorkingCalendarService CalendarService
+@inject IBrowserElements Elements
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -66,12 +73,15 @@
 
             @if (Shown == InboxView.Intake)
             {
-                <IntakeTriage Groups="_intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="_openTaskId" IsTeamNamed="true" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
+                <IntakeTriage Groups="_intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="_openTaskId" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
             }
             else
             {
             <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
                 <ItemTemplate Context="item">
+                    @{
+                        InboxItemStanding standing = _waiting.StandingOf(item);
+                    }
                     @if (IconOf(item.Kind) is { } icon)
                     {
                         <span class="avatar-initials" aria-hidden="true"><Icon Name="icon" Class="size-4"/></span>
@@ -81,7 +91,7 @@
                         <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name"/>
                     }
                     <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                        <a id="@($"inbox-open-{item.Id}")" class="@($"row-link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@PathOf(Shown, item.Id)"
+                        <a id="@LinkIdOf(item.Id)" class="@($"row-link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@PathOf(Shown, item.Id)"
                            aria-current="@(item.Id == Item ? "true" : null)">@item.Text</a>
                         @if (item.AccessRequest is { } request)
                         {
@@ -89,6 +99,16 @@
                         }
                         <p class="text-muted text-sm">
                             <RelativeTime At="item.At"/>
+                            @if (standing.IsSettled)
+                            {
+                                <span aria-hidden="true"> · </span>
+                                <span class="item-settled">@Localizer["NoLongerWaiting"]</span>
+                            }
+                            else if (standing.DueDate is { } due)
+                            {
+                                <span aria-hidden="true"> · </span>
+                                <DueWhen Day="due" Today="_calendar?.Today" IsRequested="standing.IsRequestedDate"/>
+                            }
                             @if (Shown == InboxView.Snoozed && item.SnoozedUntil is { } until)
                             {
                                 <span aria-hidden="true"> · </span>
@@ -108,12 +128,12 @@
                         else
                         {
                             <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text]"
-                                          OnClick="() => ActAsync(() => Inbox.RestoreAsync(item.Id, CancellationToken.None))"/>
+                                          OnClick="() => PutAwayAsync(item, () => Inbox.RestoreAsync(item.Id, CancellationToken.None))"/>
                         }
                         @if (Shown != InboxView.Archived)
                         {
                             <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text]"
-                                          OnClick="() => ActAsync(() => Inbox.ArchiveAsync(item.Id, CancellationToken.None))"/>
+                                          OnClick="() => PutAwayAsync(item, () => Inbox.ArchiveAsync(item.Id, CancellationToken.None))"/>
                         }
                     </div>
                 </ItemTemplate>
@@ -124,7 +144,14 @@
     <Pane>
         @if (_openTaskId is { } taskId)
         {
-            <TaskPane @key="taskId" TaskId="taskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="ReloadAsync"/>
+            <TaskPane @key="taskId" TaskId="taskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="PaneChangedAsync">
+                <Steps>
+                    @if (NextId is { } nextId)
+                    {
+                        <a id="@NEXT_ID" class="btn btn-ghost btn-sm" href="@StepPath(nextId)" @onclick="() => _isStepping = true">@Localizer["NextItem"]</a>
+                    }
+                </Steps>
+            </TaskPane>
         }
     </Pane>
 </PaneLayout>
@@ -136,10 +163,12 @@
     private const string VIEW_QUERY = "view";
     private const string ITEM_QUERY = "item";
     private const string TASK_QUERY = "task";
+    private const string NEXT_ID = "next-item";
 
     private static readonly InboxView[] FEED_VIEWS =
         [InboxView.All, InboxView.AssignedToMe, InboxView.ReviewsForMe, InboxView.TeamIntake, InboxView.WaitingOnOthers, InboxView.Activity];
 
+    private readonly HashSet<long> _listedAsNew = [];
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
     private InboxView? _loaded;
@@ -149,6 +178,11 @@
     private IReadOnlyList<IntakeGroup>? _intake;
     private long? _shownIntakeTask;
     private bool _isQueueMenuOpen;
+    private WaitingWork _waiting = WaitingWork.NONE;
+    private WorkingCalendar? _calendar;
+    private IReadOnlyList<long> _openedAmong = [];
+    private bool _isStepping;
+    private string? _toFocus;
 
     /// <summary>The view the address names; none for the first queue.</summary>
     [Parameter, SupplyParameterFromQuery(Name = VIEW_QUERY)]
@@ -172,6 +206,31 @@
     /// <summary>How many requests wait in the Intakes the person triages; null when they triage none.</summary>
     private int? IntakeCount => _intake is null ? null : _intake.Sum(group => group.Tasks.Count);
 
+    /// <summary>What the view lists that opens beside it, in order: the requests of the Intake view, else the items about a task.</summary>
+    private IReadOnlyList<long> StepIds => Shown == InboxView.Intake
+        ? (_intake ?? []).SelectMany(group => group.Tasks).Select(row => row.Id).ToList()
+        : (_items ?? []).Where(item => item.TaskId is not null).Select(item => item.Id).ToList();
+
+    /// <summary>What the address opens, by its id in <see cref="StepIds" />; null for none.</summary>
+    private long? OpenedId => Shown == InboxView.Intake ? IntakeTask : Item;
+
+    /// <summary>What comes after the opened one, by the order it was opened in, and is still listed; null for none.</summary>
+    private long? NextId
+    {
+        get
+        {
+            HashSet<long> listed = StepIds.ToHashSet();
+            return _openedAmong.SkipWhile(id => id != OpenedId).Skip(1).Where(listed.Contains).Select(id => (long?)id).FirstOrDefault();
+        }
+    }
+
+    /// <summary>Whether what the opened item asks of the person is done, by them or another.</summary>
+    private bool IsOpenedSettled => Shown == InboxView.Intake
+        ? IntakeTask is { } taskId && !StepIds.Contains(taskId)
+        : _items!.FirstOrDefault(item => item.Id == Item) is { } opened && _waiting.StandingOf(opened).IsSettled;
+
+    private string StepFocusId => NextId is null ? TaskPane.CLOSE_ID : NEXT_ID;
+
     private string QueueButtonText => Shown == InboxView.All ? Localizer["ShowQueue"] : Localizer.Name(Shown);
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Inbox };
@@ -189,6 +248,7 @@
         InboxView.Snoozed => Localizer["NoSnoozedItems"],
         InboxView.Archived => Localizer["NoArchivedItems"],
         InboxView.Intake => Localizer["NoIntakeTasks"],
+        InboxView.All => Localizer["InboxEmpty"],
         _ => Localizer["NoInboxItems"],
     };
 
@@ -245,7 +305,8 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null
         ? []
-        : [new(LiveItemKind.Inbox, Me.Id), .. (_items ?? []).Select(item => item.TaskId).OfType<long>().Distinct().Select(id => new LiveItem(LiveItemKind.Task, id))];
+        : [new(LiveItemKind.Inbox, Me.Id), .. (_items ?? []).Select(item => item.TaskId).OfType<long>().Distinct().Select(id => new LiveItem(LiveItemKind.Task, id)),
+            .. (_intake ?? []).Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId))];
 
     protected override async Task OnParametersSetAsync()
     {
@@ -255,6 +316,7 @@
         if (_loaded != Shown)
         {
             _loaded = Shown;
+            _listedAsNew.Clear();
             await LoadAsync();
         }
 
@@ -266,13 +328,36 @@
             _shownIntakeTask = IntakeTask;
             _openTaskId = IntakeTask;
             _openProjectId = null;
+            FollowOpening();
         }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_toFocus is not { } target)
+            return;
+
+        _toFocus = null;
+        await Task.Yield();
+        await Elements.FocusAsync(target);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _queues = await Inbox.GetQueuesAsync(cancellationToken);
-        _intake = await ReadIntakeAsync(cancellationToken);
+        Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
+        Task<IReadOnlyList<IntakeGroup>?> intake = IntakeService.GetTriagedAsync(Teams, cancellationToken);
+        Task<MyTasks> mine = MyWork.GetMyTasksAsync(new MyTasksQuery(), cancellationToken);
+        await Task.WhenAll(queues, intake, mine);
+        _queues = await queues;
+        _intake = await intake;
+        _waiting = new WaitingWork(await mine, _intake ?? []);
         _items = Shown switch
         {
             InboxView.Snoozed => await Inbox.GetSnoozedAsync(cancellationToken),
@@ -283,29 +368,15 @@
         };
     }
 
-    /// <summary>Every queue's items in one feed: new ones first, then the latest.</summary>
+    /// <summary>Every queue's items in one feed: those new since the view was opened first, then the latest.</summary>
     private async Task<IReadOnlyList<InboxItemView>> ReadEverythingAsync(CancellationToken cancellationToken)
     {
         List<InboxItemView> items = [];
         foreach (InboxQueueSummary summary in _queues!)
             items.AddRange(await Inbox.GetItemsAsync(summary.Queue, cancellationToken));
 
-        return items.DistinctBy(item => item.Id).OrderByDescending(item => item.IsNew).ThenByDescending(item => item.At).ToList();
-    }
-
-    /// <summary>The Intakes of the teams the person leads or dispatches, each team's below it included once; null when there are none.</summary>
-    private async Task<IReadOnlyList<IntakeGroup>?> ReadIntakeAsync(CancellationToken cancellationToken)
-    {
-        IReadOnlyList<TeamSummary> teams = (await Teams.GetTeamsAsync(cancellationToken)).Teams;
-        HashSet<long> triaged = teams.Where(team => team.Rights.Has(TeamRight.Dispatch)).Select(team => team.Id).ToHashSet();
-        if (triaged.Count == 0)
-            return null;
-
-        List<IntakeGroup> groups = [];
-        foreach (long teamId in triaged.Where(id => teams.First(team => team.Id == id).ParentId is not { } parent || !triaged.Contains(parent)))
-            groups.AddRange(await IntakeService.GetIntakeAsync(new IntakeQuery { TeamId = teamId }, cancellationToken));
-
-        return groups.DistinctBy(group => group.TeamId).ToList();
+        _listedAsNew.UnionWith(items.Where(item => item.IsNew).Select(item => item.Id));
+        return items.DistinctBy(item => item.Id).OrderByDescending(item => _listedAsNew.Contains(item.Id)).ThenByDescending(item => item.At).ToList();
     }
 
     protected override void Show(SavedViewSettings settings)
@@ -320,6 +391,29 @@
         return Task.CompletedTask;
     }
 
+    private static string LinkIdOf(long itemId) => $"inbox-open-{itemId}";
+
+    /// <summary>The address that opens what <see cref="StepIds" /> names by <paramref name="id" />.</summary>
+    private string StepPath(long id) => Shown == InboxView.Intake ? IntakeTaskPath(id) : PathOf(Shown, id);
+
+    /// <summary>Keeps the order the open item was opened in, and focus in the pane when it was reached from the item before.</summary>
+    private void FollowOpening()
+    {
+        _openedAmong = StepIds;
+        if (_isStepping)
+            _toFocus = StepFocusId;
+
+        _isStepping = false;
+    }
+
+    /// <summary>Reads the page again after a change in the pane, and offers the next item when the change dealt with the open one and took focus with it.</summary>
+    private async Task PaneChangedAsync()
+    {
+        await ReloadAsync();
+        if (IsOpenedSettled)
+            await Elements.FocusIfLostAsync(StepFocusId);
+    }
+
     private static string ItemElementId(InboxItemView item) => $"inbox-item-{item.Id}";
 
     private string RowClass(InboxItemView item) => item.Id == _openItemId ? "row-linked task-row-open" : "row-linked";
@@ -331,6 +425,7 @@
         InboxItemView? opened = _items!.FirstOrDefault(item => item.Id == Item);
         _openTaskId = opened?.TaskId;
         _openProjectId = opened?.ProjectId;
+        FollowOpening();
         if (opened is { IsNew: true } && IsFeed)
             await ActAsync(() => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None));
         if (opened is { TaskId: null } && PageOf(opened) is { } page)
@@ -353,6 +448,9 @@
 
     private void Close()
     {
+        if (OpenedId is { } id)
+            _toFocus = Shown == InboxView.Intake ? IntakeTriage.LinkIdOf(id) : LinkIdOf(id);
+
         _openTaskId = null;
         Navigation.NavigateTo(PathOf(Shown));
     }
@@ -366,5 +464,23 @@
     });
 
     private Task SnoozeAsync(InboxItemView item, SnoozePeriod period) =>
-        ActAsync(() => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = period }, CancellationToken.None));
+        PutAwayAsync(item, () => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = period }, CancellationToken.None));
+
+    /// <summary>Runs <paramref name="change" />, which takes <paramref name="item" /> off the list, then opens the next item when it was the open one and moves focus to the row that took its place, else to the tab.</summary>
+    private async Task PutAwayAsync(InboxItemView item, Func<Task> change)
+    {
+        List<long> ids = _items!.Select(listed => listed.Id).ToList();
+        int place = ids.IndexOf(item.Id);
+        long? nextId = NextId;
+        await ActAsync(change);
+        if (Refusal is not null)
+            return;
+
+        if (item.Id == Item && nextId is { } opening)
+            Navigation.NavigateTo(StepPath(opening));
+        else if (item.Id == Item)
+            Close();
+
+        _toFocus = ids.Count > 1 ? LinkIdOf(ids[place + 1 < ids.Count ? place + 1 : place - 1]) : InboxTabs.IdOf(Shown);
+    }
 }

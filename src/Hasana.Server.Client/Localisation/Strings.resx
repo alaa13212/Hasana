@@ -3751,7 +3751,7 @@
     <value>Today</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>Nothing needs you today.</value>
+    <value>Nothing is late or due today.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>Your task, late</value>
@@ -6257,5 +6257,38 @@
   </data>
   <data name="PastDaysOther" xml:space="preserve">
     <value>{0} days ago</value>
+  </data>
+  <data name="UpNext" xml:space="preserve">
+    <value>Up next</value>
+  </data>
+  <data name="UpNextTask" xml:space="preserve">
+    <value>Your task</value>
+  </data>
+  <data name="UpNextMilestone" xml:space="preserve">
+    <value>Your milestone</value>
+  </data>
+  <data name="UpNextIntake" xml:space="preserve">
+    <value>Request to triage</value>
+  </data>
+  <data name="NothingNext" xml:space="preserve">
+    <value>Nothing else is waiting for you. Reviews, decisions and tasks asked of you show here, soonest first.</value>
+  </data>
+  <data name="ShowAllCount" xml:space="preserve">
+    <value>Show all {0}</value>
+  </data>
+  <data name="DueWhen" xml:space="preserve">
+    <value>Due {0}</value>
+  </data>
+  <data name="NextItem" xml:space="preserve">
+    <value>Next item</value>
+  </data>
+  <data name="NoLongerWaiting" xml:space="preserve">
+    <value>No longer waiting for you</value>
+  </data>
+  <data name="InboxEmpty" xml:space="preserve">
+    <value>Your Inbox is empty. What others ask of you or tell you arrives here.</value>
+  </data>
+  <data name="NothingWaitingIn" xml:space="preserve">
+    <value>Nothing is waiting in:</value>
   </data>
 </root>
