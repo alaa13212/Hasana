@@ -1,15 +1,8 @@
 @inherits ActingComponentBase
-@using System.Text.Json
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Names
-@using Hasana.Domain.Tasks
-@using Hasana.Server.Client.Browser
-@using Hasana.Server.Client.Extensions
 @inject ICustomFieldService FieldService
-@inject IBrowserDragging Dragging
-@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="project-fields-section" Heading="@Localizer["CustomFields"]">
@@ -23,59 +16,20 @@
                         <OptionField TValue="long?" Id="copy-field-source" Label="@Localizer["FieldToCopy"]" Items="CloneableIds" ItemText="CloneableText" @bind-Value="_copy.FieldId"/>
                     </FormDialog>
                 }
-                <FormDialog Id="new-field" Title="@Localizer["NewCustomField"]" SubmitText="@Localizer["CreateField"]" Model="_new" Send="CreateAsync" OnAccepted="CreatedAsync">
-                    <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
-                    <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_new.Kind"/>
-                    @if (_new.Kind == CustomFieldKind.Dropdown)
-                    {
-                        <NameListField TItem="string" Id="new-field-options" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel"
-                                       MaxLength="DisplayName.MAX_LENGTH" NameOf="name => name" Rename="(_, name) => name" NewItem="() => string.Empty" @bind-Value="_new.OptionNames"/>
-                    }
-                </FormDialog>
+                <NewFieldDialog TForm="NewCustomFieldForm" Title="@Localizer["NewCustomField"]" Send="CreateAsync" OnAccepted="ReloadAsync"/>
             </div>
         }
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
         <ProjectChangeNote Id="project-fields-note" Settings="Settings"/>
-        <div id="field-drag" @ref="_root" data-drag-by-handle>
-            <ul id="project-fields" class="list list-plain" data-drop-list>
-                @foreach (CustomFieldSummary field in Listed)
-                {
-                    EditCustomFieldForm edit = EditOf(field.Id);
-                    <li @key="field.Id" class="list-row items-center" data-drag-id="@field.Id">
-                        @if (CanEdit)
-                        {
-                            <DragHandle Id="@HandleId(field.Id)" Name="@field.Name" OnKeyDown="args => NudgeAsync(field.Id, args)"/>
-                        }
-                        <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
-                            <UserText Text="@field.Name"/>
-                            <span class="text-muted text-sm">@Localizer.Name(field.Kind)</span>
-                        </span>
-                        @if (CanEdit)
-                        {
-                            <FormDialog Id="@($"edit-field-{field.Id}")" Title="@Localizer["EditNamed", field.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                        IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="() => EditedAsync(field.Id)" OnClosed="() => Abandon(field)">
-                                <TextField Id="@($"edit-field-{field.Id}-name")" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
-                                @if (field.Kind == CustomFieldKind.Dropdown)
-                                {
-                                    <NameListField TItem="FieldOptionAnswer" Id="@($"edit-field-{field.Id}-options")" Legend="@Localizer["FieldOptions"]"
-                                                   AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" NameOf="option => option.Name"
-                                                   Rename="(option, name) => option with { Name = name }" NewItem="() => new FieldOptionAnswer(null, string.Empty)"
-                                                   CanRemove="option => option.Id is null" @bind-Value="edit.Options"/>
-                                }
-                            </FormDialog>
-                            <ActionButton Id="@($"unlist-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["TakeOffList"]" Icon="IconName.Archive"
-                                          AriaLabel="@Localizer["TakeFieldOffList", field.Name]" OnClick="() => SetListedAsync(field.Id, false)"/>
-                        }
-                    </li>
-                }
-            </ul>
-        </div>
-        @if (!Listed.Any())
-        {
-            <p class="text-muted">@Localizer["NoProjectFields"]</p>
-        }
+        <FieldList TField="CustomFieldSummary" TEdit="EditCustomFieldForm" Id="project-fields" Fields="Listed" CanEdit="CanEdit" EmptyText="@Localizer["NoProjectFields"]"
+                   Edit="EditAsync" OnEdited="ReloadAsync" OnMove="MoveAsync">
+            <RowAction Context="field">
+                <ActionButton Id="@($"unlist-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["TakeOffList"]" Icon="IconName.Archive"
+                              AriaLabel="@Localizer["TakeFieldOffList", field.Name]" OnClick="() => SetListedAsync(field.Id, false)"/>
+            </RowAction>
+        </FieldList>
         @if (CanEdit && Unlisted.Any())
         {
             <PageSection Id="fields-off-list" Heading="@Localizer["FieldsOffList"]" HeadingLevel="3">
@@ -95,13 +49,9 @@
 </PageSection>
 
 @code {
-    private readonly NewCustomFieldForm _new = new();
     private readonly CloneFieldForm _copy = new();
-    private readonly Dictionary<long, EditCustomFieldForm> _edits = new();
-    private readonly LiveGuards<string> _guards = new();
     private IReadOnlyList<CustomFieldSummary> _fields = [];
     private IReadOnlyList<CloneableField> _cloneable = [];
-    private ElementReference _root;
     private long _loadedProjectId;
 
     /// <summary>The id of the project whose fields are managed.</summary>
@@ -114,7 +64,7 @@
 
     private bool CanEdit => Settings.CanEdit;
 
-    private IEnumerable<CustomFieldSummary> Listed => _fields.Where(item => item.IsListed);
+    private IReadOnlyList<CustomFieldSummary> Listed => _fields.Where(item => item.IsListed).ToList();
 
     private IEnumerable<CustomFieldSummary> Unlisted => _fields.Where(item => !item.IsListed);
 
@@ -133,74 +83,19 @@
         await LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            DisposeWithComponent(await Dragging.EnableAsync(_root, DropAsync));
-    }
-
-    private static string HandleId(long fieldId) => $"field-handle-{fieldId}";
-
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _fields = await FieldService.GetProjectFieldsAsync(ProjectId, cancellationToken);
         _cloneable = CanEdit ? await FieldService.GetCloneableFieldsAsync(ProjectId, cancellationToken) : [];
-        foreach (CustomFieldSummary field in Listed)
-            FillEdit(field);
-    }
-
-    /// <summary>Shows a field's edit dialog as the field now is, leaving what is being typed.</summary>
-    private void FillEdit(CustomFieldSummary field)
-    {
-        EditCustomFieldForm form = EditOf(field.Id);
-        List<FieldOptionAnswer> options = field.Options.Select(option => new FieldOptionAnswer(option.Id, option.Name)).ToList();
-        if (!_guards[field.Id].ShouldFill(Print(field.Name, options), Print(form.Name, form.Options)))
-            return;
-
-        form.Name = field.Name;
-        form.Options = options;
-    }
-
-    private static string Print(string name, IEnumerable<FieldOptionAnswer> options) => JsonSerializer.Serialize(new { name, options });
-
-    private void Abandon(CustomFieldSummary field)
-    {
-        _guards[field.Id].Forget();
-        FillEdit(field);
-    }
-
-    private Task EditedAsync(long fieldId)
-    {
-        _guards[fieldId].Forget();
-        return ReloadAsync();
-    }
-
-    /// <summary>The answers of the dialog that edits the field with <paramref name="fieldId" />.</summary>
-    private EditCustomFieldForm EditOf(long fieldId)
-    {
-        if (!_edits.TryGetValue(fieldId, out EditCustomFieldForm? form))
-            _edits[fieldId] = form = new EditCustomFieldForm { FieldId = fieldId };
-
-        return form;
     }
 
     private string CloneableText(long? fieldId) =>
         _cloneable.FirstOrDefault(item => item.Id == fieldId) is { } chosen ? Localizer["FieldOfProject", chosen.Name, chosen.ProjectName] : Localizer["ChooseField"];
 
-    private string OptionLabel(int number) => Localizer["FieldOptionNumber", number];
-
     private async Task CreateAsync(NewCustomFieldForm form)
     {
         form.ProjectId = ProjectId;
         await FieldService.CreateCustomFieldAsync(form, CancellationToken.None);
-    }
-
-    private Task CreatedAsync()
-    {
-        _new.Name = string.Empty;
-        _new.Kind = CustomFieldKind.Text;
-        _new.OptionNames = [];
-        return ReloadAsync();
     }
 
     private async Task CopyAsync(CloneFieldForm form)
@@ -220,25 +115,6 @@
     private Task SetListedAsync(long fieldId, bool isListed) =>
         ActAsync(() => FieldService.SetFieldListingAsync(new FieldListingForm { FieldId = fieldId, IsListed = isListed }, CancellationToken.None));
 
-    private int IndexOf(long fieldId) => Listed.ToList().FindIndex(field => field.Id == fieldId);
-
-    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
-
-    /// <summary>Moves a field one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
-    private async Task NudgeAsync(long fieldId, KeyboardEventArgs args)
-    {
-        if (args.Key is not ("ArrowUp" or "ArrowDown"))
-            return;
-
-        int places = args.Key == "ArrowUp" ? -1 : 1;
-        int place = IndexOf(fieldId) + places;
-        if (place < 0 || place == Listed.Count())
-            return;
-
-        await MoveAsync(fieldId, places);
-        await Elements.FocusAsync(HandleId(fieldId));
-    }
-
-    private Task MoveAsync(long fieldId, int places) =>
-        ActAsync(() => FieldService.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = fieldId, Places = places }, CancellationToken.None));
+    private Task MoveAsync(FieldMove move) =>
+        ActAsync(() => FieldService.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = move.FieldId, Places = move.Places }, CancellationToken.None));
 }

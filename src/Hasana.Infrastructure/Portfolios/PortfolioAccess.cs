@@ -6,6 +6,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,13 @@ internal sealed class PortfolioAccess(HasanaDbContext db, IVisibility visibility
 
         return portfolio;
     }
+
+    public Task ChangeAsync(long portfolioId, Func<Portfolio, Task> change, CancellationToken cancellationToken) =>
+        db.ChangeHoldingPortfolioAsync(portfolioId, async () =>
+        {
+            await change(await RequireChangeAsync(portfolioId, cancellationToken));
+            await db.SaveChangesAsync(cancellationToken);
+        });
 
     public async Task RequireCreateAsync(long teamId, CancellationToken cancellationToken)
     {

@@ -6,7 +6,7 @@ namespace Hasana.Domain.Tasks;
 
 /// <summary>One choice of a Dropdown custom field.</summary>
 [Index(nameof(CustomFieldId), nameof(Position))]
-public sealed class CustomFieldOption : IWorkRecord
+public sealed class CustomFieldOption : IWorkRecord, IFieldOption
 {
     public long Id { get; set; }
 

@@ -1084,7 +1084,7 @@
     <value>Enter the field's name, up to 200 characters.</value>
   </data>
   <data name="RefusalDuplicateFieldName" xml:space="preserve">
-    <value>Another field of this project already has this name.</value>
+    <value>Another field here already has this name.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
     <value>Pick Text, Number or Dropdown.</value>
@@ -6131,5 +6131,68 @@
   </data>
   <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
     <value>That is not a team or a portfolio, so it has no Workload.</value>
+  </data>
+  <data name="PortfolioSummaryColumn" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="PortfolioColumnOwningTeam" xml:space="preserve">
+    <value>Owning team</value>
+  </data>
+  <data name="PortfolioColumnProjectOwner" xml:space="preserve">
+    <value>Project owner</value>
+  </data>
+  <data name="PortfolioColumnMilestoneProgress" xml:space="preserve">
+    <value>Milestones</value>
+  </data>
+  <data name="PortfolioColumnLateTasks" xml:space="preserve">
+    <value>Late tasks</value>
+  </data>
+  <data name="PortfolioColumnLastStatusUpdate" xml:space="preserve">
+    <value>Last status update</value>
+  </data>
+  <data name="PortfolioColumnStartDate" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+  <data name="PortfolioColumnNextMilestone" xml:space="preserve">
+    <value>Next milestone</value>
+  </data>
+  <data name="PortfolioColumnWaitingInIntake" xml:space="preserve">
+    <value>Waiting in Intake</value>
+  </data>
+  <data name="PortfolioMilestonesReached" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="PortfolioColumns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="PortfolioColumnsIntro" xml:space="preserve">
+    <value>Everyone who opens this portfolio sees the same columns.</value>
+  </data>
+  <data name="PortfolioFieldValueOf" xml:space="preserve">
+    <value>{0} for {1}</value>
+  </data>
+  <data name="PortfolioFields" xml:space="preserve">
+    <value>Portfolio fields</value>
+  </data>
+  <data name="PortfolioFieldsIntro" xml:space="preserve">
+    <value>Extra columns of this portfolio alone, with a value for each project and portfolio in it.</value>
+  </data>
+  <data name="NoPortfolioFields" xml:space="preserve">
+    <value>This portfolio has no fields.</value>
+  </data>
+  <data name="NewPortfolioField" xml:space="preserve">
+    <value>New Portfolio field</value>
+  </data>
+  <data name="DeletePortfolioField" xml:space="preserve">
+    <value>Delete field</value>
+  </data>
+  <data name="DeletePortfolioFieldIntro" xml:space="preserve">
+    <value>The field {0} and every value it has in this portfolio are deleted for good.</value>
+  </data>
+  <data name="RefusalUnknownPortfolioColumn" xml:space="preserve">
+    <value>This is not a column a portfolio can show.</value>
+  </data>
+  <data name="RefusalPortfolioItemNotListed" xml:space="preserve">
+    <value>This portfolio no longer lists this item, or you can't see it. Reload the page.</value>
   </data>
 </root>

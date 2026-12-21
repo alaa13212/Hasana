@@ -1,0 +1,58 @@
+@using Hasana.Application.Filtering
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Projects
+@using Hasana.Domain.Portfolios
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@switch (Column)
+{
+    case PortfolioColumn.OwningTeam:
+        <UserText Text="@Row.TeamName"/>
+        break;
+    case PortfolioColumn.ProjectOwner when Facts.Owner is { } owner:
+        <span class="flex items-center gap-2">
+            <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/>
+            <UserText Text="@owner.Name"/>
+        </span>
+        break;
+    case PortfolioColumn.MilestoneProgress when Facts.Milestones is { Count: > 0 } milestones:
+        <span class="flex items-center gap-2 whitespace-nowrap">
+            <progress class="progress progress-primary w-14" value="@milestones.ReachedCount" max="@milestones.Count" aria-hidden="true"></progress>
+            <span>@Localizer["PortfolioMilestonesReached", milestones.ReachedCount, milestones.Count]</span>
+        </span>
+        break;
+    case PortfolioColumn.LateTasks:
+        <PortfolioTaskCount Text="@Localizer.Name(Column)" Count="Facts.LateTaskCount" ProjectId="Row.ProjectId" Filter="ReadyFilters.Of(ReadyFilter.Late)" Class="text-error"/>
+        break;
+    case PortfolioColumn.LastStatusUpdate when Facts.LastStatusUpdateAt is { } postedAt:
+        <span class="whitespace-nowrap"><RelativeTime At="postedAt"/></span>
+        break;
+    case PortfolioColumn.StartDate when Facts.StartDate is { } start:
+        <span class="whitespace-nowrap">@start.ToShortDate()</span>
+        break;
+    case PortfolioColumn.NextMilestone when Facts.Milestones?.Next is { } next:
+        <span class="flex flex-col items-start">
+            <a class="link link-hover" href="@ProjectLink.OverviewTaskPathOf(Row.ProjectId, next.TaskId)"><UserText Text="@next.Name"/></a>
+            @if (next.Date is { } date)
+            {
+                <span class="@($"text-sm whitespace-nowrap {(next.IsLate ? "text-error" : "text-muted")}")">@date.ToShortDate()</span>
+            }
+        </span>
+        break;
+    case PortfolioColumn.WaitingInIntake:
+        <PortfolioTaskCount Text="@Localizer.Name(Column)" Count="Facts.WaitingInIntakeCount" ProjectId="Row.ProjectId" Filter="OverviewCounts.IntakeFilter()"/>
+        break;
+}
+
+@code {
+    /// <summary>The project the cell tells of.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioProjectRow Row { get; set; } = null!;
+
+    /// <summary>What the cell tells of it; it is empty when the project has nothing to tell.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioColumn Column { get; set; }
+
+    private PortfolioProjectFacts Facts => Row.Facts;
+}

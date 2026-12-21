@@ -1,0 +1,167 @@
+@typeparam TField where TField : IFieldSummary
+@typeparam TEdit where TEdit : EditFieldFormBase, new()
+@implements IAsyncDisposable
+@using System.Text.Json
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Names
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="field-drag" @ref="_root" data-drag-by-handle>
+    <ul id="@Id" class="list list-plain" data-drop-list>
+        @foreach (TField field in Fields)
+        {
+            TEdit edit = EditOf(field.Id);
+            <li @key="field.Id" class="list-row items-center" data-drag-id="@field.Id">
+                @if (CanEdit)
+                {
+                    <DragHandle Id="@HandleId(field.Id)" Name="@field.Name" OnKeyDown="args => NudgeAsync(field.Id, args)"/>
+                }
+                <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <UserText Text="@field.Name"/>
+                    <span class="text-muted text-sm">@Localizer.Name(field.Kind)</span>
+                </span>
+                @if (CanEdit)
+                {
+                    <FormDialog Id="@($"edit-field-{field.Id}")" Title="@Localizer["EditNamed", field.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
+                                IsIconOnly="true" Model="edit" Send="Edit" OnAccepted="() => EditedAsync(field.Id)" OnClosed="() => Abandon(field)">
+                        <TextField Id="@($"edit-field-{field.Id}-name")" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
+                        @if (field.Kind == CustomFieldKind.Dropdown)
+                        {
+                            <NameListField TItem="FieldOptionAnswer" Id="@($"edit-field-{field.Id}-options")" Legend="@Localizer["FieldOptions"]"
+                                           AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" NameOf="option => option.Name"
+                                           Rename="(option, name) => option with { Name = name }" NewItem="() => new FieldOptionAnswer(null, string.Empty)"
+                                           CanRemove="option => option.Id is null" @bind-Value="edit.Options"/>
+                        }
+                    </FormDialog>
+                    @RowAction(field)
+                }
+            </li>
+        }
+    </ul>
+</div>
+@if (Fields.Count == 0)
+{
+    <p class="text-muted">@EmptyText</p>
+}
+
+@code {
+    private readonly Dictionary<long, TEdit> _edits = new();
+    private readonly LiveGuards<string> _guards = new();
+    private ElementReference _root;
+    private IAsyncDisposable? _dragging;
+
+    /// <summary>The list's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The fields, in the order they are offered.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TField> Fields { get; set; } = [];
+
+    /// <summary>Whether the person may move and change the fields.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>What shows when there is no field.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>Saves the answers of a field's edit dialog.</summary>
+    [Parameter, EditorRequired]
+    public Func<TEdit, Task> Edit { get; set; } = null!;
+
+    /// <summary>Runs once a field's changes are saved.</summary>
+    [Parameter]
+    public EventCallback OnEdited { get; set; }
+
+    /// <summary>Runs with the place the person moves a field to, by dragging or with the arrow keys on its handle.</summary>
+    [Parameter]
+    public EventCallback<FieldMove> OnMove { get; set; }
+
+    /// <summary>What else can be done with a field, after its edit button.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TField> RowAction { get; set; } = null!;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+
+        GC.SuppressFinalize(this);
+    }
+
+    protected override void OnParametersSet()
+    {
+        foreach (TField field in Fields)
+            FillEdit(field);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _dragging = await Dragging.EnableAsync(_root, DropAsync);
+    }
+
+    private static string HandleId(long fieldId) => $"field-handle-{fieldId}";
+
+    private string OptionLabel(int number) => Localizer["FieldOptionNumber", number];
+
+    /// <summary>Shows a field's edit dialog as the field now is, leaving what is being typed.</summary>
+    private void FillEdit(TField field)
+    {
+        TEdit form = EditOf(field.Id);
+        List<FieldOptionAnswer> options = field.Options.Select(option => new FieldOptionAnswer(option.Id, option.Name)).ToList();
+        if (!_guards[field.Id].ShouldFill(Print(field.Name, options), Print(form.Name, form.Options)))
+            return;
+
+        form.Name = field.Name;
+        form.Options = options;
+    }
+
+    private static string Print(string name, IEnumerable<FieldOptionAnswer> options) => JsonSerializer.Serialize(new { name, options });
+
+    private void Abandon(TField field)
+    {
+        _guards[field.Id].Forget();
+        FillEdit(field);
+    }
+
+    private Task EditedAsync(long fieldId)
+    {
+        _guards[fieldId].Forget();
+        return OnEdited.InvokeAsync();
+    }
+
+    /// <summary>The answers of the dialog that edits the field with <paramref name="fieldId" />.</summary>
+    private TEdit EditOf(long fieldId)
+    {
+        if (!_edits.TryGetValue(fieldId, out TEdit? form))
+            _edits[fieldId] = form = new TEdit { FieldId = fieldId };
+
+        return form;
+    }
+
+    private int IndexOf(long fieldId) => Fields.ToList().FindIndex(field => field.Id == fieldId);
+
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => OnMove.InvokeAsync(new FieldMove(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId))));
+
+    /// <summary>Moves a field one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
+    private async Task NudgeAsync(long fieldId, KeyboardEventArgs args)
+    {
+        if (args.Key is not (KeyNames.ARROW_UP or KeyNames.ARROW_DOWN))
+            return;
+
+        int places = args.Key == KeyNames.ARROW_UP ? -1 : 1;
+        int place = IndexOf(fieldId) + places;
+        if (place < 0 || place == Fields.Count)
+            return;
+
+        await OnMove.InvokeAsync(new FieldMove(fieldId, places));
+        await Elements.FocusAsync(HandleId(fieldId));
+    }
+}

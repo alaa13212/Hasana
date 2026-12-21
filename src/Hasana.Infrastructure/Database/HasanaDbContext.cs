@@ -99,6 +99,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<PortfolioItem> PortfolioItems => Set<PortfolioItem>();
 
+    public DbSet<PortfolioField> PortfolioFields => Set<PortfolioField>();
+
+    public DbSet<PortfolioFieldOption> PortfolioFieldOptions => Set<PortfolioFieldOption>();
+
+    public DbSet<PortfolioFieldValue> PortfolioFieldValues => Set<PortfolioFieldValue>();
+
     public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
 
     public DbSet<StatusUpdate> StatusUpdates => Set<StatusUpdate>();

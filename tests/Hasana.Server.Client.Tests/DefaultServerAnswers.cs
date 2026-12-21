@@ -40,6 +40,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -119,11 +120,15 @@ internal static class DefaultServerAnswers
         new PortfolioSummary(52, "Hiring", ItemVisibility.Private, ENGINEERING, "Engineering"),
     ];
 
-    public static readonly PortfolioDetail ROADMAP_DETAIL = new(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art", true, true, [], [],
-    [
-        new PortfolioProjectRow(LAUNCH, "Launch", ItemVisibility.Public, "الشخصيات", LAUNCH_HEADLINE),
-        new PortfolioProjectRow(IDEAS, "أفكار", ItemVisibility.Public, "Art", IDEAS_HEADLINE),
-    ], 0);
+    public static readonly PortfolioProjectFacts LAUNCH_FACTS = new(SAAD, new MilestoneProgress(3, 1, new MilestoneView(41, "Beta", new DateOnly(2027, 2, 1), false, false)), 2,
+        new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero), new DateOnly(2026, 6, 1), 4);
+    public static readonly PortfolioProjectFacts IDEAS_FACTS = new(null, null, 0, null, null, 0);
+
+    public static readonly PortfolioProjectRow LAUNCH_ROW = new(100 + LAUNCH, LAUNCH, "Launch", ItemVisibility.Public, "الشخصيات", LAUNCH_HEADLINE, LAUNCH_FACTS, []);
+    public static readonly PortfolioProjectRow IDEAS_ROW = new(100 + IDEAS, IDEAS, "أفكار", ItemVisibility.Public, "Art", IDEAS_HEADLINE, IDEAS_FACTS, []);
+
+    public static readonly PortfolioDetail ROADMAP_DETAIL = new(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art", true, true, [], [], [LAUNCH_ROW, IDEAS_ROW], 0,
+        [PortfolioColumn.OwningTeam, PortfolioColumn.ProjectOwner, PortfolioColumn.MilestoneProgress, PortfolioColumn.LateTasks, PortfolioColumn.LastStatusUpdate], []);
 
     public static readonly StatusUpdateList NO_STATUS_UPDATES = new(true, null, []);
 
@@ -370,6 +375,12 @@ internal static class DefaultServerAnswers
         server.Answer<IPortfolioService, long>(service => service.CreatePortfolioAsync(default!, default), ROADMAP);
         server.Answer<IPortfolioService>(service => service.ChangeItemsAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.RenameAsync(default!, default));
+        server.Answer<IPortfolioService>(service => service.ShowColumnAsync(default!, default));
+        server.Answer<IPortfolioFieldService, long>(service => service.CreateFieldAsync(default!, default), 1);
+        server.Answer<IPortfolioFieldService>(service => service.EditFieldAsync(default!, default));
+        server.Answer<IPortfolioFieldService>(service => service.MoveFieldAsync(default!, default));
+        server.Answer<IPortfolioFieldService>(service => service.DeleteFieldAsync(0, default));
+        server.Answer<IPortfolioFieldService>(service => service.SetValueAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.SetVisibilityAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.RemoveMemberAsync(default!, default));

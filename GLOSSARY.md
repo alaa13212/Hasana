@@ -230,8 +230,12 @@ A person added to a portfolio by whoever may change it, so that while it is Priv
 _Avoid_: Portfolio viewer, collaborator
 
 **Portfolio field**:
-A Text, Number or Dropdown field that belongs to one portfolio, with a value per project or portfolio in it set by whoever may change the portfolio; the same project may hold different values in different portfolios.
+A Text, Number or Dropdown field that belongs to one portfolio, with a value per project or portfolio in it set by whoever may change the portfolio, who also creates, renames, reorders and deletes the fields; the same project may hold different values in different portfolios. It is a column of the portfolio's table after its Portfolio columns, two fields of one portfolio cannot share a name, case ignored, and taking an item out of the portfolio drops its values there.
 _Avoid_: Custom field (that belongs to a project and is valued per task)
+
+**Portfolio column**:
+A column of a portfolio's table beside each item's name and summary, shown or hidden for every reader by whoever may change the portfolio: owning team, Project owner, milestones reached, late tasks and last Status update to begin with; start date, next milestone and tasks Waiting in Intake when turned on. It counts only what the reader may read.
+_Avoid_: Portfolio field (that holds a value people set)
 
 **Project headline**:
 The one line that sums up a project in a portfolio's row and heads its Overview: a Delivery project's task progress, latest Status update and Target finish, red when late, which the Overview shows as its editable dates; a Backlog's Backlog health: its open tasks, tasks completed in the Backlog completion window and its oldest open task's age, with its name to a reader who may read it. A portfolio hides completed Delivery projects behind Show completed.

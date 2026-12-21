@@ -295,6 +295,42 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
         Assert.False(Assert.Single(await Requests(_omar).GetHiddenItemsAsync(_launches, Ct)).IsRequested);
     }
 
+    [Fact]
+    public async Task Requesting_and_answering_access_to_a_nested_portfolio_reaches_the_portfolio_the_requester_watches()
+    {
+        long board = await NestBoardAsync();
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Portfolio, _launches), signal.SignalAsync);
+
+        await RequestPortfolioAsync(board);
+
+        await signal.WaitAsync();
+        Assert.True(await IsRequestedAsync(board));
+        await signal.DrainAsync();
+
+        await Requests(_lina).DeclineAsync(new AccessDeclineForm { RequestId = (await AccessItemOfAsync(_lina)).AccessRequest!.Id }, Ct);
+
+        await signal.WaitAsync();
+        Assert.False(await IsRequestedAsync(board));
+    }
+
+    [Fact]
+    public async Task Granting_access_to_a_portfolio_makes_the_requester_a_Portfolio_member_who_reads_it_and_tells_them_in_Activity()
+    {
+        long board = await NestBoardAsync();
+        await RequestPortfolioAsync(board);
+
+        await Requests(_lina).GrantAsync((await AccessItemOfAsync(_lina)).AccessRequest!.Id, Ct);
+
+        PortfolioDetail read = await Portfolios(_omar).GetPortfolioAsync(board, Ct);
+        Assert.Equal(("Board only", "Omar Haddad", false), (read.Name, Assert.Single(read.Members).Name, read.CanEdit));
+        Assert.Equal([board], (await Portfolios(_omar).GetPortfolioAsync(_launches, Ct)).Portfolios.Select(row => row.PortfolioId));
+        InboxItemView told = Assert.Single(await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct));
+        Assert.Equal((NoticeKind.AccessGranted, "Lina Haddad gave you access to the portfolio Board only"), (told.Kind, Plain(told.Text)));
+        InboxItemView others = await AccessItemOfAsync(_dina);
+        Assert.Equal((AccessRequestState.Granted, "Lina Haddad", false), (others.AccessRequest!.State, others.AccessRequest.AnsweredBy!.Name, others.IsNew));
+    }
+
     private static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
 
     private async Task<int> TeamIntakeNewCountAsync(TestWorkspace.Member recipient) =>
@@ -307,6 +343,20 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
         HttpResponseMessage answer = await browser.PostAsJsonAsync("/api/v1/AccessRequestService/Request", new AccessRequestForm { Kind = kind, ItemId = itemId }, Ct);
         return $"{(int)answer.StatusCode} {await answer.Content.ReadAsStringAsync(Ct)}";
     }
+
+    /// <summary>Nests Board only, a Private portfolio of Art, in Launches and answers its id.</summary>
+    private async Task<long> NestBoardAsync()
+    {
+        long board = await Portfolios(_lina).CreatePortfolioAsync(new NewPortfolioForm { Name = "Board only", TeamId = _art, Visibility = ItemVisibility.Private }, Ct);
+        await Portfolios(_lina).ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = _launches, AddedPortfolioIds = [board] }, Ct);
+        return board;
+    }
+
+    private Task RequestPortfolioAsync(long portfolioId) =>
+        Requests(_omar).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Portfolio, ItemId = portfolioId }, Ct);
+
+    private async Task<bool> IsRequestedAsync(long portfolioId) =>
+        (await Requests(_omar).GetHiddenItemsAsync(_launches, Ct)).Single(item => item.Item == new AccessItem(AccessItemKind.Portfolio, portfolioId)).IsRequested;
 
     private Task RequestZeppelinAsync(TestWorkspace.Member requester) =>
         Requests(requester).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Project, ItemId = _zeppelin }, Ct);

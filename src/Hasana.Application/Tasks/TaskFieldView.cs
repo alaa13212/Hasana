@@ -1,3 +1,4 @@
+using Hasana.Domain;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
@@ -14,8 +15,10 @@ public sealed record TaskFieldView(
     decimal? Number,
     long? OptionId,
     string? ProjectName = null,
-    long ProjectId = 0)
+    long ProjectId = 0) : IFieldSummary, IFieldAnswer
 {
+    long INamed.Id => FieldId;
+
     /// <summary>The view of <paramref name="field" />, which needs its options loaded in order, with what <paramref name="readout" /> read beside it.</summary>
     public static TaskFieldView From(CustomField field, TaskFieldReadout readout) =>
         new(field.Id, field.Name, field.Kind, field.Options.Select(CustomFieldOptionSummary.From).ToList(),

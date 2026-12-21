@@ -10,6 +10,9 @@ namespace Hasana.Domain.Portfolios;
 [Index(nameof(TeamId))]
 public sealed class Portfolio : INamed
 {
+    private static readonly PortfolioColumn[] DEFAULT_COLUMNS =
+        [PortfolioColumn.OwningTeam, PortfolioColumn.ProjectOwner, PortfolioColumn.MilestoneProgress, PortfolioColumn.LateTasks, PortfolioColumn.LastStatusUpdate];
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -22,6 +25,9 @@ public sealed class Portfolio : INamed
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>The columns the portfolio's table shows, in the order of <see cref="PortfolioColumn" />.</summary>
+    public PortfolioColumn[] Columns { get; private set; } = DEFAULT_COLUMNS;
+
     public Team Team { get; set; } = null!;
 
     /// <summary>The people added to the portfolio, who may read it.</summary>
@@ -32,4 +38,14 @@ public sealed class Portfolio : INamed
 
     /// <summary>The items listing this portfolio inside other portfolios.</summary>
     public List<PortfolioItem> Listings { get; set; } = new();
+
+    /// <summary>The Portfolio fields, whose values the portfolio gives its items.</summary>
+    public List<PortfolioField> Fields { get; set; } = new();
+
+    /// <summary>Shows <paramref name="column" /> in the portfolio's table, or hides it when not <paramref name="isShown" />.</summary>
+    public void ShowColumn(PortfolioColumn column, bool isShown)
+    {
+        IEnumerable<PortfolioColumn> others = Columns.Where(shown => shown != column);
+        Columns = (isShown ? others.Append(column) : others).Order().ToArray();
+    }
 }
