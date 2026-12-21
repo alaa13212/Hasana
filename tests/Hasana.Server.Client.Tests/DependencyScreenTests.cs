@@ -50,7 +50,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_task_still_waiting_on_open_tasks_says_how_many_and_one_with_no_dependencies_says_so()
+    public void A_task_still_waiting_on_open_tasks_says_how_many_and_one_with_no_dependencies_only_offers_one()
     {
         UseLanguage("en");
         Answer(Detail(new TaskDependencies([SKETCH, PRIVATE_BLOCKING], [], 2)));
@@ -58,8 +58,8 @@ public sealed class DependencyScreenTests : LocalisedContextBase
 
         Answer(Detail(TaskDependencies.None));
         IRenderedComponent<TaskPane> empty = ShowPane();
-        Assert.Equal("This task has no dependencies.", empty.Find("#task-no-dependencies").TextContent.Trim());
-        Assert.Empty(empty.FindAll("#task-waiting-note"));
+        Assert.Empty(empty.FindAll("#task-dependencies-section, #task-waiting-note"));
+        Assert.Single(empty.FindAll("#task-addable #add-dependency-open"));
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     private IRenderedComponent<TaskPane> ShowPane()
     {
         IRenderedComponent<TaskPane> pane = WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)));
-        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#task-dependencies-section")));
+        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#task-dependencies-section, #add-dependency-open")));
         return pane;
     }
 

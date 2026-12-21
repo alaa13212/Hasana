@@ -11,6 +11,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -87,6 +88,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.EditDescription();
         _clock.Advance(PAUSE);
         Assert.Empty(Saves);
 
@@ -107,6 +109,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.EditDescription();
 
         for (int second = 1; second <= 10; second++)
         {
@@ -135,6 +138,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
         IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.EditDescription();
         pane.Find(DESCRIPTION).Input("Done");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Done" });
 
@@ -324,19 +328,20 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
     }
 
-    [Theory]
-    [InlineData(COMMENT)]
-    [InlineData(DESCRIPTION)]
-    public void An_editor_takes_no_typing_until_the_stored_draft_is_in(string editor)
+    [Fact]
+    public void An_editor_takes_no_typing_until_the_stored_draft_is_in()
     {
         UseLanguage("en");
         TaskCompletionSource<FoundDraft> slow = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default));
 
         IRenderedComponent<TaskPane> pane = ShowPane();
-        Assert.True(IsLocked(pane, editor));
+        Assert.True(IsLocked(pane, COMMENT));
+        Assert.True(pane.Find("#edit-description").HasAttribute("disabled"));
         slow.SetResult(new FoundDraft(null));
 
-        pane.WaitForAssertion(() => Assert.False(IsLocked(pane, editor)));
+        pane.WaitForAssertion(() => Assert.False(IsLocked(pane, COMMENT)));
+        pane.EditDescription();
+        Assert.False(IsLocked(pane, DESCRIPTION));
     }
 
     [Theory]
@@ -384,6 +389,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
         IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.EditDescription();
         pane.Find(DESCRIPTION).Input("Done");
         TaskCompletionSource<TaskDetail> failing = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
         failing.SetException(new HttpRequestException());

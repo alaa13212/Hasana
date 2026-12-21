@@ -11,7 +11,7 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="@Id" Title="@Localizer["RecordADecision"]" Model="_form" Send="SendAsync" ButtonClass="@ButtonClass" OnOpening="OpenAsync" OnAccepted="RecordedAsync">
+<FormDialog Id="@Id" Title="@Localizer["RecordADecision"]" Model="_form" Send="SendAsync" ButtonClass="@ButtonClass" ButtonContent="ButtonContent" OnOpening="OpenAsync" OnAccepted="RecordedAsync">
     <RefusalAlert Refusal="Refusal"/>
     @if (Projects.Count > 1)
     {
@@ -45,6 +45,10 @@
     /// <summary>The classes of the button that opens the dialog.</summary>
     [Parameter]
     public string ButtonClass { get; set; } = "btn-ghost btn-sm";
+
+    /// <summary>What the button that opens the dialog shows in place of its icon and title; null for those.</summary>
+    [Parameter]
+    public RenderFragment? ButtonContent { get; set; }
 
     /// <summary>Runs once a decision was recorded.</summary>
     [Parameter]

@@ -1329,9 +1329,6 @@
   <data name="RemoveDependency" xml:space="preserve">
     <value>إزالة الاعتماد</value>
   </data>
-  <data name="NoDependencies" xml:space="preserve">
-    <value>لا اعتماديات لهذه المهمة.</value>
-  </data>
   <data name="WaitsOnOpenTasks" xml:space="preserve">
     <value>مهام معترضة ما زالت مفتوحة: {0}</value>
   </data>
@@ -1562,9 +1559,6 @@
   </data>
   <data name="NoTeam" xml:space="preserve">
     <value>دون فريق</value>
-  </data>
-  <data name="PersonOfTeam" xml:space="preserve">
-    <value>{0} · {1}</value>
   </data>
   <data name="RequestedBy" xml:space="preserve">
     <value>طالب المهمة: {0}</value>
@@ -2162,6 +2156,9 @@
   </data>
   <data name="DecisionOutcomeDeclined" xml:space="preserve">
     <value>رفض المقترح</value>
+  </data>
+  <data name="DecisionCommentLabel" xml:space="preserve">
+    <value>تعليق على قرارك</value>
   </data>
   <data name="DecisionAnswerLabel" xml:space="preserve">
     <value>إجابتك</value>
@@ -4593,9 +4590,6 @@
   <data name="NoStartDate" xml:space="preserve">
     <value>لا يوجد تاريخ بدء</value>
   </data>
-  <data name="NoRequestedDate" xml:space="preserve">
-    <value>لا يوجد تاريخ مطلوب</value>
-  </data>
   <data name="AddNew" xml:space="preserve">
     <value>إضافة جديد</value>
   </data>
@@ -5589,9 +5583,6 @@
   <data name="DecisionsShowMoreWithdrawn" xml:space="preserve">
     <value>عرض المزيد من المسحوبة</value>
   </data>
-  <data name="NoRecordedDecisions" xml:space="preserve">
-    <value>لا توجد قرارات مسجَّلة مرتبطة بهذه المهمة.</value>
-  </data>
   <data name="DecisionTagRecorded" xml:space="preserve">
     <value>مسجَّل</value>
   </data>
@@ -6200,5 +6191,71 @@
   </data>
   <data name="UnreadableFieldNumber" xml:space="preserve">
     <value>لا يمكن حفظ هذا الرقم، فبقيت القيمة المحفوظة كما هي. استخدم رقمًا مثل 1250.5.</value>
+  </data>
+  <data name="Dependency" xml:space="preserve">
+    <value>اعتماد</value>
+  </data>
+  <data name="RelatedTask" xml:space="preserve">
+    <value>مهمة مرتبطة</value>
+  </data>
+  <data name="AddProperty" xml:space="preserve">
+    <value>إضافة</value>
+  </data>
+  <data name="EditDescription" xml:space="preserve">
+    <value>تعديل الوصف</value>
+  </data>
+  <data name="AssignToMe" xml:space="preserve">
+    <value>أسندها إليّ</value>
+  </data>
+  <data name="PersonYou" xml:space="preserve">
+    <value>{0} (أنت)</value>
+  </data>
+  <data name="FindAssignee" xml:space="preserve">
+    <value>ابحث عن شخص أو فريق</value>
+  </data>
+  <data name="FindTeam" xml:space="preserve">
+    <value>ابحث عن فريق</value>
+  </data>
+  <data name="FollowersCount" xml:space="preserve">
+    <value>المتابعون: {0}</value>
+  </data>
+  <data name="TriageNoPeople" xml:space="preserve">
+    <value>لا يوجد من تُسنَد إليه المهمة في هذا الفريق، فحوّلها إلى فريق آخر.</value>
+  </data>
+  <data name="InDaysZero" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="InDaysOne" xml:space="preserve">
+    <value>بعد يوم</value>
+  </data>
+  <data name="InDaysTwo" xml:space="preserve">
+    <value>بعد يومين</value>
+  </data>
+  <data name="InDaysFew" xml:space="preserve">
+    <value>بعد {0} أيام</value>
+  </data>
+  <data name="InDaysMany" xml:space="preserve">
+    <value>بعد {0} يومًا</value>
+  </data>
+  <data name="InDaysOther" xml:space="preserve">
+    <value>بعد {0} يوم</value>
+  </data>
+  <data name="PastDaysZero" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="PastDaysOne" xml:space="preserve">
+    <value>قبل يوم</value>
+  </data>
+  <data name="PastDaysTwo" xml:space="preserve">
+    <value>قبل يومين</value>
+  </data>
+  <data name="PastDaysFew" xml:space="preserve">
+    <value>قبل {0} أيام</value>
+  </data>
+  <data name="PastDaysMany" xml:space="preserve">
+    <value>قبل {0} يومًا</value>
+  </data>
+  <data name="PastDaysOther" xml:space="preserve">
+    <value>قبل {0} يوم</value>
   </data>
 </root>

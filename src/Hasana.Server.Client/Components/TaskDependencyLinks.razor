@@ -7,40 +7,41 @@
 @inject IDateUndoOffers UndoOffers
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-dependencies">
-    <Actions>
-        @if (Detail.CanEdit)
-        {
-            <FormDialog Id="add-dependency" Title="@Localizer["AddDependency"]" Model="_form" Send="SetAsync" OnAccepted="AddedAsync" IsIconOnly="true" ButtonClass="btn-ghost btn-xs btn-square">
+@if (IsAdding)
+{
+    @if (Detail.CanEdit)
+    {
+        <FormDialog Id="add-dependency" Title="@Localizer["AddDependency"]" Model="_form" Send="SetAsync" OnAccepted="AddedAsync">
+            <ButtonContent>@Localizer["Dependency"]</ButtonContent>
+            <ChildContent>
                 <EnumField TEnum="DependencyDirection" Id="dependency-direction" Label="@Localizer["DependencyDirection"]" @bind-Value="_form.Direction"/>
                 <TaskPickerField Id="dependency-task" Label="@Localizer["DependencyTask"]" TaskId="Detail.Id" Value="_form.OtherTaskId" ValueChanged="Picked" ValueExpression="() => _form.OtherTaskId"/>
                 <EnumField TEnum="DependencyType" Id="dependency-type" Label="@Localizer["DependencyType"]" @bind-Value="_form.Type"/>
-            </FormDialog>
+            </ChildContent>
+        </FormDialog>
+    }
+}
+else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
+{
+    <PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-dependencies">
+        <RefusalAlert Refusal="Refusal"/>
+        @if (Links.OpenBlockingCount > 0)
+        {
+            <p id="task-waiting-note" class="alert alert-warning alert-soft text-sm" role="note">@Localizer["WaitsOnOpenTasks", Links.OpenBlockingCount]</p>
         }
-    </Actions>
-    <ChildContent>
-    <RefusalAlert Refusal="Refusal"/>
-    @if (Links.OpenBlockingCount > 0)
-    {
-        <p id="task-waiting-note" class="alert alert-warning alert-soft text-sm" role="note">@Localizer["WaitsOnOpenTasks", Links.OpenBlockingCount]</p>
-    }
-    @if (Links.BlockingTasks.Count + Links.BlockedTasks.Count == 0)
-    {
-        <p id="task-no-dependencies" class="text-muted text-sm">@Localizer["NoDependencies"]</p>
-    }
-    @foreach (DependencyGroup group in Groups.Where(group => group.Views.Count > 0))
-    {
-        <div @key="group.Direction" id="@($"task-{group.IdPrefix}")" class="dependency-group">
-            <h4 class="dependency-heading">@Localizer.Name(group.Direction)</h4>
-            @foreach (DependencyView view in group.Views)
-            {
-                <DependencyRow @key="@($"{group.Direction}-{view.TaskId}-{view.Name}-{view.IsOpen}")" View="view" IdPrefix="@group.IdPrefix" OnOpen="OnOpen"
-                               OnRetype="type => ChangeTypeAsync(group.Direction, view, type)" OnRemove="() => RemoveAsync(group.Direction, view)"/>
-            }
-        </div>
-    }
-    </ChildContent>
-</PageSection>
+        @foreach (DependencyGroup group in Groups.Where(group => group.Views.Count > 0))
+        {
+            <div @key="group.Direction" id="@($"task-{group.IdPrefix}")" class="dependency-group">
+                <h4 class="dependency-heading">@Localizer.Name(group.Direction)</h4>
+                @foreach (DependencyView view in group.Views)
+                {
+                    <DependencyRow @key="@($"{group.Direction}-{view.TaskId}-{view.Name}-{view.IsOpen}")" View="view" IdPrefix="@group.IdPrefix" OnOpen="OnOpen"
+                                   OnRetype="type => ChangeTypeAsync(group.Direction, view, type)" OnRemove="() => RemoveAsync(group.Direction, view)"/>
+                }
+            </div>
+        }
+    </PageSection>
+}
 
 @code {
     private DependencyForm _form = new();
@@ -52,6 +53,10 @@
     /// <summary>Runs with the id of the other task when the person opens it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Whether only the button that adds a dependency shows, in place of the list.</summary>
+    [Parameter]
+    public bool IsAdding { get; set; }
 
     private TaskDependencies Links => Detail.Dependencies;
 

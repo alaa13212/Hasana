@@ -10,11 +10,17 @@ public interface IBrowserElements
     /// <summary>Makes Enter in the text box with <paramref name="elementId" /> send its form instead of starting a new line.</summary>
     Task SubmitOnEnterAsync(string elementId);
 
-    /// <summary>Sends each form marked autosave inside the element with <paramref name="elementId" /> once focus leaves it with a changed answer.</summary>
+    /// <summary>
+    ///     Sends each form marked autosave inside the element with <paramref name="elementId" /> once focus leaves it with a changed answer, or
+    ///     with any answer when marked <c>data-send-on-leave</c>, and presses the button named by the <c>data-edit-by</c> of a text that is clicked.
+    /// </summary>
     Task AutoSaveAsync(string elementId);
 
     /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
     Task FocusAsync(string elementId);
+
+    /// <summary>Moves focus to the element with <paramref name="elementId" /> unless another element has it.</summary>
+    Task FocusIfLostAsync(string elementId);
 
     /// <summary>Scrolls as little as shows the whole element with <paramref name="elementId" />.</summary>
     Task ScrollIntoViewAsync(string elementId);

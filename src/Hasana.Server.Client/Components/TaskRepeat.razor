@@ -5,42 +5,30 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Detail.CanEditRepeat || Detail.Repeat is not null)
+@if (IsAdding)
+{
+    @if (Detail is { CanEditRepeat: true, Repeat: null })
+    {
+        @Editor
+    }
+}
+else if (Detail.Repeat is not null)
 {
     <PageSection Heading="@Localizer["Repeat"]" HeadingLevel="3" Class="task-property">
         @if (Detail.CanEditRepeat)
         {
-            <FormDialog Id="change-repeat" Title="@Localizer["ChangeRepeat"]" ButtonClass="btn-ghost btn-sm property-button" Model="_form"
-                        Send="form => TaskService.ChangeRepeatAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
-                <ButtonContent>
-                    <Icon Name="IconName.Repeat" Class="size-4 shrink-0 opacity-70"/>
-                    <span id="task-repeat" class="@($"truncate {(Detail.Repeat is null ? "text-muted font-normal" : null)}")">@Summary</span>
-                </ButtonContent>
-                <ChildContent>
-                    <OptionField TValue="RepeatKind?" Id="repeat-kind" Label="@Localizer["RepeatPattern"]" Items="_kinds" ItemText="KindText" @bind-Value="_form.Kind"/>
-                    @if (_form.Kind == RepeatKind.Custom)
-                    {
-                        <EnumField TEnum="RepeatUnit" Id="repeat-unit" Label="@Localizer["RepeatUnit"]" @bind-Value="_form.Unit"/>
-                    }
-                    @if (_form.HasInterval)
-                    {
-                        <NumberField TValue="int" Id="repeat-interval" Label="@Localizer["RepeatInterval"]" InputClass="w-24" @bind-Value="_form.Interval"/>
-                    }
-                    @if (_form.ShouldHaveWeekdays)
-                    {
-                        <DaysOfWeekField Id="repeat-weekdays" Legend="@Localizer["RepeatWeekdays"]" @bind-Value="_form.Weekdays"/>
-                    }
-                </ChildContent>
-            </FormDialog>
+            @Editor
         }
-        else if (Detail.Repeat is not null)
+        else
         {
-            <p id="task-repeat" class="text-sm">@Summary</p>
+            <p id="@REPEAT_ID" class="text-sm">@Summary</p>
         }
     </PageSection>
 }
 
 @code {
+    private const string REPEAT_ID = "task-repeat";
+
     private static readonly IReadOnlyList<RepeatKind?> KINDS = [null, .. Enum.GetValues<RepeatKind>().Cast<RepeatKind?>()];
 
     private readonly RepeatForm _form = new();
@@ -51,7 +39,38 @@
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
-    private string Summary => Detail.Repeat is { } repeat ? Localizer.Describe(repeat.Pattern) : Localizer["NoRepeat"];
+    /// <summary>Whether only the button that makes a task repeat shows, and only while the task does not.</summary>
+    [Parameter]
+    public bool IsAdding { get; set; }
+
+    private string Summary => Detail.Repeat is { } repeat ? Localizer.Describe(repeat.Pattern) : Localizer["Repeat"];
+
+    private RenderFragment Editor =>
+        @<FormDialog Id="change-repeat" Title="@Localizer["ChangeRepeat"]" ButtonClass="@($"btn-ghost btn-sm {(IsAdding ? null : "property-button")}")" Model="_form"
+                     Send="form => TaskService.ChangeRepeatAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+            <ButtonContent>
+                @if (!IsAdding)
+                {
+                    <Icon Name="IconName.Repeat" Class="property-icon size-4"/>
+                }
+                <span id="@REPEAT_ID" class="truncate">@Summary</span>
+            </ButtonContent>
+            <ChildContent>
+                <OptionField TValue="RepeatKind?" Id="repeat-kind" Label="@Localizer["RepeatPattern"]" Items="_kinds" ItemText="KindText" @bind-Value="_form.Kind"/>
+                @if (_form.Kind == RepeatKind.Custom)
+                {
+                    <EnumField TEnum="RepeatUnit" Id="repeat-unit" Label="@Localizer["RepeatUnit"]" @bind-Value="_form.Unit"/>
+                }
+                @if (_form.HasInterval)
+                {
+                    <NumberField TValue="int" Id="repeat-interval" Label="@Localizer["RepeatInterval"]" InputClass="w-24" @bind-Value="_form.Interval"/>
+                }
+                @if (_form.ShouldHaveWeekdays)
+                {
+                    <DaysOfWeekField Id="repeat-weekdays" Legend="@Localizer["RepeatWeekdays"]" @bind-Value="_form.Weekdays"/>
+                }
+            </ChildContent>
+        </FormDialog>;
 
     protected override void OnParametersSet()
     {

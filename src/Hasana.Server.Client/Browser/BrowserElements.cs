@@ -11,6 +11,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string SUBMIT_ON_ENTER = "submitOnEnter";
     private const string AUTO_SAVE = "autoSave";
     private const string FOCUS = "focus";
+    private const string FOCUS_IF_LOST = "focusIfLost";
     private const string CLOSE_DIALOG = "closeDialog";
     private const string SCROLL_INTO_VIEW = "scrollIntoView";
     private const string ENABLE_RESIZING = "enableResizing";
@@ -22,6 +23,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task AutoSaveAsync(string elementId) => CallAsync(AUTO_SAVE, elementId);
 
     public Task FocusAsync(string elementId) => CallAsync(FOCUS, elementId);
+
+    public Task FocusIfLostAsync(string elementId) => CallAsync(FOCUS_IF_LOST, elementId);
 
     public Task ScrollIntoViewAsync(string elementId) => CallAsync(SCROLL_INTO_VIEW, elementId);
 

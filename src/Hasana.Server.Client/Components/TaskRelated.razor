@@ -6,7 +6,7 @@
 @inject IRelatedTaskService RelatedService
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Detail.CanEdit || Related.Items.Count > 0)
+@if (Related.Items.Count > 0 || (IsAdding && Detail.CanEdit))
 {
     <PageSection Id="related-tasks-section" Heading="@Localizer["RelatedTasks"]" HeadingLevel="3">
         <Actions>
@@ -50,13 +50,18 @@
             }
             @if (Detail.CanEdit)
             {
-                <TaskPicker Id="related-picker" Label="@Localizer["AddRelatedTask"]" Placeholder="@Localizer["AddRelatedTaskPlaceholder"]" Find="FindAsync" OnPick="RelateAsync"/>
+                <TaskPicker Id="@PICKER_ID" Label="@Localizer["AddRelatedTask"]" Placeholder="@Localizer["AddRelatedTaskPlaceholder"]" Find="FindAsync" OnPick="RelateAsync"/>
             }
         </ChildContent>
     </PageSection>
 }
 
 @code {
+    /// <summary>The element id of the box the person types the name of a task to relate in.</summary>
+    public const string INPUT_ID = $"{PICKER_ID}-text";
+
+    private const string PICKER_ID = "related-picker";
+
     private const string RELATED_DONE = "task-done";
 
     /// <summary>The task whose related tasks are listed.</summary>
@@ -66,6 +71,10 @@
     /// <summary>Runs with the id of the related task the person opens.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Whether the person asked to relate a task, which shows the section even while it is empty.</summary>
+    [Parameter]
+    public bool IsAdding { get; set; }
 
     private RelatedTasksView Related => Detail.RelatedTasks ?? RelatedTasksView.None;
 

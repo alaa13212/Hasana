@@ -7,12 +7,12 @@
 
 <div id="@Id" class="flex flex-col gap-1">
     <div class="flex flex-wrap items-center gap-2">
-        <label class="btn btn-ghost btn-sm attach-file">
+        <label class="@($"btn btn-ghost btn-sm attach-file {(IsCompact ? "btn-square" : null)}")" title="@(IsCompact ? Localizer["AttachFile"].Value : null)">
             <Icon Name="IconName.Paperclip" Class="size-4"/>
-            <span>@Localizer["AttachFile"]</span>
+            <span class="@(IsCompact ? "sr-only" : null)">@Localizer["AttachFile"]</span>
             <input @ref="_input" id="@($"{Id}-file")" type="file" multiple class="sr-only" disabled="@_isSending" @onchange="SendAsync"/>
         </label>
-        <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" Model="_link" Send="SendLinkAsync" OnAccepted="LinkedAsync">
+        <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" Send="SendLinkAsync" OnAccepted="LinkedAsync">
             <TextField Id="@($"{Id}-link-url")" Label="@Localizer["LinkAddress"]" MaxLength="Attachment.MAX_URL_LENGTH" @bind-Value="_link.Url"/>
             <TextField Id="@($"{Id}-link-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="_link.Name"/>
         </FormDialog>
@@ -38,6 +38,10 @@
     /// <summary>Where the files and links go.</summary>
     [Parameter, EditorRequired]
     public AttachmentPlace Place { get; set; } = null!;
+
+    /// <summary>Whether the buttons show their icons alone, their words naming them for a screen reader and on hover.</summary>
+    [Parameter]
+    public bool IsCompact { get; set; }
 
     /// <summary>Takes a link that passes its rules; null to attach it to <see cref="Place" /> straight away.</summary>
     [Parameter]

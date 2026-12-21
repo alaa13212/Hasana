@@ -14,6 +14,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -141,6 +142,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         UseLanguage(code);
         Previews(Blocked(ScanState.Scanning));
         IRenderedComponent<TaskPane> pane = Show();
+        pane.EditDescription();
         pane.Find("#task-description").Input("![hero.png](hasana:attachment/31)");
         pane.Find("#task-description-preview").Click();
         TaskCompletionSource<string> reread = Server.HoldNext<ITaskService, string>(service => service.PreviewDescriptionAsync(default!, default));
@@ -207,6 +209,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         UseLanguage(code);
         Previews(Blocked(ScanState.Scanning));
         IRenderedComponent<TaskPane> pane = Show();
+        pane.EditDescription();
         pane.Find(editor).Input("![hero.png](hasana:attachment/31)");
         pane.Find($"{editor}-preview").Click();
 
@@ -289,6 +292,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         UseLanguage("en");
         _files.Answer.Add(new SentFile("image[1].png", 5, 31));
         IRenderedComponent<TaskPane> pane = Show();
+        pane.EditDescription();
         Assert.Equal(2, _textAreas.Pastes.Count);
 
         foreach (Func<Task> paste in _textAreas.Pastes.ToList())

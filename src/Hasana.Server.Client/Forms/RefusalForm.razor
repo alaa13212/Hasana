@@ -5,7 +5,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate>
+<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="Attributes">
     @ChildContent
     <FieldMessages Field="WholeForm"/>
     <button type="submit" class="@ButtonClass" disabled="@_isSending"
@@ -45,6 +45,10 @@
     /// <summary>Classes added to a form that is not inline, such as <c>composer</c>; null for none.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>Further attributes of the form, such as <c>data-send-on-leave</c>; null for none.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
 
     /// <summary>Runs once the server accepts the answers.</summary>
     [Parameter]

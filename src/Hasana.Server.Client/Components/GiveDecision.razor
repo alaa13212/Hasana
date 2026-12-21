@@ -9,15 +9,19 @@
                  ItemText="OutcomeText" IsPicked="outcome => outcome == _answer.Outcome" ValueChanged="outcome => _answer.Outcome = outcome"/>
     @if (_answer.IsPick)
     {
-        <ChoiceChips TValue="long" Id="@($"decide-option-{Decision.Id}")" Label="@Localizer["Options"]" Items="OptionIds" ItemText="OptionName"
-                     IsPicked="id => id == _answer.OptionId" ValueChanged="id => _answer.OptionId = id"/>
+        <DescribedChoice TValue="long?" Id="@($"decide-option-{Decision.Id}")" Label="@Localizer["Options"]" Items="OptionIds" ItemText="id => OptionOf(id).Name"
+                         ItemDescription="id => OptionOf(id).TradeOff" @bind-Value="_answer.OptionId"/>
         <FieldMessages Id="@($"decide-option-{Decision.Id}-refusal")" Field="FieldIdentifier.Create(() => _answer.OptionId)"/>
+    }
+    else
+    {
+        <DecisionOptions Options="Options"/>
     }
     <TextField Id="@($"decide-answer-{Decision.Id}")" Label="@Localizer[AnswerLabel]" IsMultiline="true" MaxLength="DecisionRound.MAX_ANSWER_LENGTH" @bind-Value="_answer.Answer"/>
 </RefusalForm>
 
 @code {
-    private readonly DecideForm _answer = new() { Outcome = DecisionOutcome.Answered };
+    private readonly DecideForm _answer = new();
 
     /// <summary>The id of the task asked about.</summary>
     [Parameter, EditorRequired]
@@ -31,15 +35,19 @@
     [Parameter]
     public EventCallback OnAccepted { get; set; }
 
-    private IReadOnlyList<long> OptionIds => Decision.Rounds[^1].Options.Select(option => option.Id).ToList();
+    private IReadOnlyList<DecisionOptionView> Options => Decision.Rounds[^1].Options;
+
+    private IReadOnlyList<long?> OptionIds => Options.Select(option => (long?)option.Id).ToList();
 
     private IReadOnlyList<DecisionOutcome> Outcomes => Enum.GetValues<DecisionOutcome>()
         .Where(outcome => (outcome != DecisionOutcome.OptionPicked || OptionIds.Count > 0) && (outcome != DecisionOutcome.Declined || Decision.Rounds[^1].Names?.IsDeclineHidden != true))
         .ToList();
 
-    private string AnswerLabel => _answer.Outcome == DecisionOutcome.Answered ? "DecisionAnswerLabel" : "VerdictCommentLabel";
+    private string AnswerLabel => _answer.Outcome == DecisionOutcome.Answered ? "DecisionAnswerLabel" : "DecisionCommentLabel";
 
     private string OutcomeText(DecisionOutcome outcome) => Localizer.Name(outcome, Decision.Rounds[^1].Names?.Of(outcome));
+
+    protected override void OnInitialized() => _answer.Outcome = OptionIds.Count > 0 ? DecisionOutcome.OptionPicked : DecisionOutcome.Answered;
 
     protected override void OnParametersSet()
     {
@@ -47,7 +55,7 @@
             _answer.Outcome = DecisionOutcome.Answered;
     }
 
-    private string OptionName(long optionId) => Decision.Rounds[^1].Options.First(option => option.Id == optionId).Name;
+    private DecisionOptionView OptionOf(long? optionId) => Options.First(option => option.Id == optionId);
 
     private Task SendAsync(DecideForm answer)
     {
