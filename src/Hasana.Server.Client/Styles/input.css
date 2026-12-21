@@ -2200,6 +2200,17 @@
         margin-block: calc(-1 * var(--workload-lane-padding));
     }
 
+    /* A team's dated Intake tasks wait above its members on dashed bars. */
+    .workload-intake-name {
+        font-size: 0.82rem;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+    }
+
+    .workload-lane.is-intake .workload-task {
+        border-style: dashed;
+        border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+    }
+
     .workload-grid > .workload-lane-gap {
         padding: 0;
     }
@@ -2290,14 +2301,17 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /* A bar is tinted with its kind's colour and marked at its start the way the legend draws the kind. */
+    /* A bar is tinted with its kind's colour and marked at its start the way the legend draws the kind. A short bar grows past its days to show the
+       start of its name, as the lane keeps its row clear for; its title holds the whole name. */
     .workload-task {
         position: relative;
         grid-column: var(--from) / var(--to);
         grid-row: var(--row);
+        justify-self: start;
         display: flex;
         gap: 0.25rem;
-        min-inline-size: 0;
+        inline-size: calc(100% - 4px);
+        min-inline-size: 5rem;
         margin-inline: 2px;
         padding-block: 0.2rem;
         padding-inline: 0.65rem 0.4rem;
@@ -2358,7 +2372,7 @@
         z-index: 1;
         justify-self: start;
         inline-size: max-content;
-        min-inline-size: calc(100% - 4px);
+        min-inline-size: max(5rem, calc(100% - 4px));
         max-inline-size: 16rem;
         flex-wrap: wrap;
         box-shadow: 0 2px 6px color-mix(in oklab, var(--color-base-content) 18%, transparent);

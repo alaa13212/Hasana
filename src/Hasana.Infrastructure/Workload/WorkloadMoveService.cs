@@ -73,10 +73,16 @@ internal sealed class WorkloadMoveService(
         IsNoticeHeld = true,
     };
 
-    /// <summary>The task, when a project of the Workload's view lists it; refuses with <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.OtherWorkNotMoved" />.</summary>
+    /// <summary>
+    ///     The task, when a project of the Workload's view lists it or it waits in the Intake of a team the Workload shows; refuses with
+    ///     <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.OtherWorkNotMoved" />.
+    /// </summary>
     private async Task<TaskItem> RequireInViewAsync(TeamSubtree shown, long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        if (task.IsInIntake && shown.Ids.Contains(task.AssigneeTeamId!.Value))
+            return task;
+
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<long> viewed = access.ViewProjectIds(scope, shown.Ids);
         if (!await db.TaskListings().AnyAsync(listing => listing.TaskId == taskId && viewed.Contains(listing.ProjectId), cancellationToken))

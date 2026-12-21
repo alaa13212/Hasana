@@ -1,5 +1,6 @@
 @attribute [Route(WorkloadPage.ROUTE)]
 @inherits ActingComponentBase
+@using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Workload
 @using Hasana.Domain.Capacity
@@ -10,6 +11,7 @@
 @using Hasana.Server.Client.Rebalancing
 @inject IWorkloadService Workloads
 @inject IWorkloadMoveService Moves
+@inject IIntakeService Intake
 @inject IDateUndoOffers UndoOffers
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -56,12 +58,16 @@ else
                     @Localizer.WithUserText("WorkloadSentToIntake", suggested.TaskName, suggested.TeamName, suggested.PersonName)
                 </p>
             }
-            <WorkloadGrid Workload="workload" Picked="_picked" OnWeekPicked="Pick" OnMove="MoveAsync"/>
+            <WorkloadGrid Workload="workload" Picked="_picked" OnWeekPicked="Pick" OnIntakePicked="PickIntake" OnMove="MoveAsync"/>
         </ChildContent>
         <Pane>
             @if (_picked is { } picked)
             {
                 <WorkloadWeekPane Workload="workload" Pick="picked" OnClose="ClosePane" OnMove="MoveAsync"/>
+            }
+            else if (_intakePicked is { } intake)
+            {
+                <WorkloadIntakePane Workload="workload" Pick="intake" OnClose="ClosePane" OnMove="MoveAsync" OnClaim="ClaimAsync"/>
             }
         </Pane>
     </PaneLayout>
@@ -77,6 +83,7 @@ else
 
     private TeamWorkload? _workload;
     private WorkloadWeekPick? _picked;
+    private WorkloadIntakePick? _intakePicked;
     private SuggestedMove? _suggested;
     private (long TeamId, string? Week, string? Field)? _loaded;
 
@@ -116,9 +123,15 @@ else
         await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _workload = await Workloads.GetTeamAsync(new TeamWorkloadQuery { TeamId = TeamId, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)),
-            cancellationToken);
+    /// <summary>Reads the Workload, closing the Intake pane when its task no longer waits on the row.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        TeamWorkload workload = await Workloads.GetTeamAsync(
+            new TeamWorkloadQuery { TeamId = TeamId, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)), cancellationToken);
+        _workload = workload;
+        if (_intakePicked is { } intake && workload.GroupOf(intake.TeamId)?.Intake.Any(task => task.TaskId == intake.TaskId) != true)
+            _intakePicked = null;
+    }
 
     private DateOnly? FromAddress() =>
         Week.TryParseIsoDate(out DateOnly day) ? day : null;
@@ -127,9 +140,34 @@ else
     private string AddressOf(WeeklyCapacityMeasure measure) =>
         Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.AddressName());
 
-    private void Pick(WorkloadWeekPick? pick) => _picked = pick;
+    /// <summary>Shows the pane of <paramref name="pick" /> in place of any other, or closes it when null.</summary>
+    private void Pick(WorkloadWeekPick? pick)
+    {
+        if (pick is not null)
+            _intakePicked = null;
 
-    private void ClosePane() => _picked = null;
+        _picked = pick;
+    }
+
+    /// <summary>Shows the Intake pane of <paramref name="pick" /> in place of any other.</summary>
+    private void PickIntake(WorkloadIntakePick pick)
+    {
+        _picked = null;
+        _intakePicked = pick;
+    }
+
+    private void ClosePane()
+    {
+        _picked = null;
+        _intakePicked = null;
+    }
+
+    /// <summary>Claims <paramref name="task" /> from its Intake for the reader and closes its pane.</summary>
+    private Task ClaimAsync(WorkloadTask task) => ActAsync(async () =>
+    {
+        await Intake.ClaimAsync(task.TaskId!.Value, CancellationToken.None);
+        _intakePicked = null;
+    });
 
     /// <summary>
     ///     Makes <paramref name="move" />, offering to undo the dates it moved, which leaves a reassignment made with them, and saying when it sent the task

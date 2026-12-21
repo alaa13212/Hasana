@@ -37,6 +37,74 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     }
 
     [Fact]
+    public async Task Each_team_group_shows_its_own_dated_Intake_tasks_in_the_weeks_shown_above_its_members()
+    {
+        long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
+        long art = await IntakeTaskOfAsync(Cast.ArtId, new Work("Poster", Cast.Week.AddDays(2)));
+        long handed = await IntakeTaskOfAsync(Cast.ArtId, new Work("Banner", Cast.Week.AddDays(9), Project: campaign, By: Cast.Dina));
+        long characters = await IntakeTaskOfAsync(Cast.CharactersId, new Work("Hero", Cast.Week.AddDays(3)));
+        await IntakeTaskOfAsync(Cast.ArtId, new Work("Later", Cast.Week.AddDays(7 * TeamWorkloadQuery.DEFAULT_WEEKS)));
+        long undated = await Cast.Lead.QuickAddAsync(Cast.SpringId, "Undated");
+        await Cast.Lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = undated, TeamId = Cast.ArtId }, Ct);
+        await TaskOfAsync(Cast.Mona, new Work("Assigned", Cast.Week.AddDays(2)));
+
+        TeamWorkload workload = await ReadAsync(Cast.Mona);
+
+        Assert.Equal([(art, "Poster", Cast.Week.AddDays(2)), (handed, "Banner", Cast.Week.AddDays(9))],
+            workload.Groups[0].Intake.Select(task => (task.TaskId!.Value, task.Name!, task.DueDate)));
+        Assert.Equal([(characters, "Hero")], workload.Groups[1].Intake.Select(task => (task.TaskId!.Value, task.Name!)));
+        Assert.Equal([WorkloadTaskKind.InView, WorkloadTaskKind.Other], workload.Groups[0].Intake.Select(task => task.Kind));
+    }
+
+    [Fact]
+    public async Task An_Intake_task_the_reader_may_not_read_stays_off_the_row()
+    {
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ProjectVisibility.Private));
+        long task = await Cast.Dina.QuickAddAsync(secret, "Hidden");
+        await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, Cast.Week.AddDays(2)), Ct);
+        await Cast.Dina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = Cast.ArtId }, Ct);
+
+        TeamWorkload byMona = await ReadAsync(Cast.Mona);
+        TeamWorkload byLead = await ReadAsync(Cast.Lead);
+
+        Assert.Empty(byMona.Groups[0].Intake);
+        Assert.Equal([task], byLead.Groups[0].Intake.Select(shown => shown.TaskId!.Value));
+    }
+
+    [Fact]
+    public async Task A_member_of_a_team_with_claiming_off_claims_nothing_from_its_Intake()
+    {
+        TeamWorkload byMona = await ReadAsync(Cast.Mona);
+
+        Assert.False(byMona.Groups[0].Triage.CanClaim);
+    }
+
+    [Fact]
+    public async Task Each_group_says_whether_the_reader_triages_its_Intake_or_claims_from_it()
+    {
+        await Cast.Lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsClaimingAllowed = true }, Ct);
+
+        TeamWorkload byLead = await ReadAsync(Cast.Lead);
+        TeamWorkload byMona = await ReadAsync(Cast.Mona);
+        TeamWorkload bySara = await Workloads(Cast.Sara).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.CharactersId }, Ct);
+
+        Assert.Equal([new TriageRights(true, false), new TriageRights(true, false)], byLead.Groups.Select(group => group.Triage));
+        Assert.Equal([new TriageRights(false, true), new TriageRights(false, false)], byMona.Groups.Select(group => group.Triage));
+        Assert.Equal([new TriageRights(false, false)], bySara.Groups.Select(group => group.Triage));
+    }
+
+    [Fact]
+    public async Task A_watched_Workload_hears_of_a_task_landing_in_the_Intake_of_a_team_below()
+    {
+        long task = await Cast.Lead.QuickAddAsync(Cast.SpringId, "Hero");
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Workload, Cast.ArtId), signal.SignalAsync);
+
+        await Cast.Lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, TeamId = Cast.CharactersId }, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
     public async Task Another_week_moves_the_range_by_the_week_the_asked_day_falls_in()
     {
         TeamWorkload workload = await Workloads(Cast.Lead).GetTeamAsync(new TeamWorkloadQuery { TeamId = Cast.ArtId, From = Cast.Week.AddDays(-4), Weeks = 2 }, Ct);
