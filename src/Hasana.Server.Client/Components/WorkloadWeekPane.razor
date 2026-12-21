@@ -68,7 +68,7 @@
 
     /// <summary>The Workload the week is on.</summary>
     [Parameter, EditorRequired]
-    public TeamWorkload Workload { get; set; } = null!;
+    public WorkloadDetail Workload { get; set; } = null!;
 
     /// <summary>The member's week shown.</summary>
     [Parameter, EditorRequired]
@@ -91,7 +91,7 @@
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        string wanted = string.Join(' ', Movable().Select(task => task.TaskId!.Value.ToInvariantString()).Prepend(Workload.TeamId.ToInvariantString()));
+        string wanted = string.Join(' ', Movable().Select(task => task.TaskId!.Value.ToInvariantString()).Prepend(Workload.Scope.ToString()));
         if (wanted == _loaded)
             return;
 
@@ -101,7 +101,7 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        WorkloadTaskQuery[] queries = Movable().Select(task => new WorkloadTaskQuery { TeamId = Workload.TeamId, TaskId = task.TaskId!.Value }).ToArray();
+        WorkloadTaskQuery[] queries = Movable().Select(task => new WorkloadTaskQuery { Scope = Workload.Scope, TaskId = task.TaskId!.Value }).ToArray();
         Dictionary<long, WorkloadMoveChoices> choices = new();
         Dictionary<long, Refusal> refusals = new();
         foreach (WorkloadTaskQuery query in queries)

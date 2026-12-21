@@ -1,22 +1,14 @@
 using Hasana.Application.Refusals;
-using Hasana.Application.Tasks;
-using Hasana.Domain.Visibility;
-using Hasana.Infrastructure.Extensions;
+using Hasana.Application.Workload;
 
 namespace Hasana.Infrastructure.Workload;
 
-/// <summary>Who may open a team's Workload, and the projects in its view.</summary>
+/// <summary>Who may open a team's or a portfolio's Workload.</summary>
 internal interface IWorkloadAccess
 {
     /// <summary>
-    ///     The team with <paramref name="teamId" /> and every team below it, when the caller may open its Workload; refuses with
-    ///     <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.WorkloadNotAllowed" />.
+    ///     The Workload of <paramref name="scope" />: a team's for its members, those of a team above and workspace admins; a portfolio's for its readers.
+    ///     Refuses with <see cref="Refusal.UnknownWorkloadScope" />, <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.WorkloadNotAllowed" /> or <see cref="Refusal.UnknownPortfolio" />.
     /// </summary>
-    Task<TeamSubtree> RequireTeamsAsync(long teamId, CancellationToken cancellationToken);
-
-    /// <summary>The ids of the projects in the view of a Workload over the teams with <paramref name="teamIds" />: theirs that <paramref name="scope" /> reads.</summary>
-    IQueryable<long> ViewProjectIds(ReadScope scope, long[] teamIds);
-
-    /// <summary>Whether the caller triages the Intake of each team in <paramref name="shown" />, or claims from it, by team id.</summary>
-    Task<IReadOnlyDictionary<long, TriageRights>> ReadTriageAsync(TeamSubtree shown, CancellationToken cancellationToken);
+    Task<WorkloadOpeningBase> RequireOpenAsync(WorkloadScope scope, CancellationToken cancellationToken);
 }

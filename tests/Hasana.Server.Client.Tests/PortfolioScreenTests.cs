@@ -358,6 +358,20 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#portfolio-members-section"));
     }
 
+    [Theory]
+    [InlineData("en", "Workload")]
+    [InlineData("ar", "عبء العمل")]
+    public void A_reader_opens_the_portfolios_Workload_from_its_page(string code, string label)
+    {
+        UseLanguage(code);
+        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { CanEdit = false });
+
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        page.WaitForAssertion(() => Assert.Equal(label, page.Find("#portfolio-workload").TextContent.Trim()));
+        Assert.Equal(WorkloadPage.PortfolioPathOf(DefaultServerAnswers.ROADMAP), page.Find("#portfolio-workload").GetAttribute("href"));
+    }
+
     private void AnswerNested()
     {
         NestedPortfolioRow launches = new(LAUNCHES, "Launches", ItemVisibility.Public, "Art", new PortfolioRollup(2, 1, 0, new DateOnly(2027, 3, 1)));

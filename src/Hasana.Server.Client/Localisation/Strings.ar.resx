@@ -6126,4 +6126,10 @@
   <data name="HiddenPortfolioItemsOther" xml:space="preserve">
     <value>تدرج هذه المحفظة {0} عنصر لا يمكنك رؤيتها.</value>
   </data>
+  <data name="WorkloadPortfolioEmpty" xml:space="preserve">
+    <value>لا توجد مهام مفتوحة لها تاريخ استحقاق ومسندة إلى أشخاص نشطين في مشاريع هذه المحفظة التي يمكنك رؤيتها.</value>
+  </data>
+  <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
+    <value>هذا ليس فريقًا ولا محفظة، فليس له عبء عمل.</value>
+  </data>
 </root>

@@ -23,6 +23,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     private const long CHARACTERS = 2;
     private const long RIG = 11;
     private const long POSTER = 21;
+    private const long PROGRAMME = 30;
 
     private const string MONAS_ROW = "1-4";
 
@@ -52,15 +53,30 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
         Server.Answer<ITaskDateService>(service => service.CloseDateChangeAsync(default, default));
-        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload());
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload());
         Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), false));
         Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), new WorkloadMoveChoices(null,
         [
-            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), false),
-            new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), false),
-            new WorkloadReassignChoice(new WorkloadSeat(ART, HALA.Id), false, Refusal.AssignmentNotAllowed),
-            new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), true),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, HALA.Id), HALA, false, Refusal.AssignmentNotAllowed),
+            new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), SARA, true),
         ]));
+    }
+
+    [Fact]
+    public void A_team_with_no_one_to_reassign_to_shows_no_heading_in_the_Reassign_list()
+    {
+        UseLanguage("en");
+        Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default),
+            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false), new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), SARA, false)]));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForElement("#reassign-11");
+        page.Find("#reassign-11").Click();
+
+        Assert.Equal(["Characters"], page.FindAll("#reassign-list-11 .workload-seats-team").Select(team => team.TextContent.Trim()));
     }
 
     [Theory]
@@ -75,7 +91,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         IReadOnlyList<DateUndoOffer> offers = OffersDuring(() => Drop(page, new SlotDrop(RIG, MONAS_ROW, 3, MONAS_ROW, 5, null)));
 
         WorkloadMoveForm sent = Assert.Single(SentMoves());
-        Assert.Equal((ART, RIG, 2, null), (sent.TeamId, sent.TaskId, sent.Days, sent.Seat));
+        Assert.Equal((WorkloadScope.OfTeam(ART), RIG, 2, null), (sent.Scope, sent.TaskId, sent.Days, sent.Seat));
         Assert.Equal("Rig", Assert.Single(offers).TaskName);
     }
 
@@ -119,6 +135,30 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.Equal(14, page.FindAll("#workload-tasks-1-4 [data-drop-day]").Count);
         Assert.Equal(MONAS_ROW, page.Find("#workload-member-1-4").GetAttribute("data-drop-slot"));
         Assert.Equal("1", page.Find("#workload-cell-1-4-2026-12-13").GetAttribute("data-drop-week"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_portfolios_Reassign_list_offers_a_teammate_with_no_row_at_no_load(string code)
+    {
+        UseLanguage(code);
+        WorkloadDetail team = Workload();
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default),
+            team with { Scope = WorkloadScope.OfPortfolio(PROGRAMME), Groups = [team.Groups[0] with { Members = [team.Groups[0].Members[1]], Intake = null }] });
+        Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default),
+            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false), new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false)]));
+        IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.PortfolioId, PROGRAMME));
+        page.WaitForElement("#workload-member-1-4");
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForElement("#reassign-11");
+        page.Find("#reassign-11").Click();
+
+        Assert.Equal(["Lina Al-Harbi"], page.FindAll("#reassign-list-11 .workload-seat").Select(seat => seat.QuerySelector(".wrap-anywhere")!.TextContent.Trim()));
+        Assert.Equal("0", page.Find("#reassign-11-1-3 .workload-seat-load").TextContent);
+        Assert.False(page.Find("#reassign-11-1-3").HasAttribute("disabled"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]
@@ -292,7 +332,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     public void A_lead_sees_each_groups_dated_Intake_tasks_above_its_members_and_drags_one_onto_a_member_to_assign_it(string code, string row, string pane)
     {
         UseLanguage(code);
-        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload(new TriageRights(true, false)));
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(true, false)));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
         Drop(page, new SlotDrop(POSTER, "intake-1", 2, MONAS_ROW, 9, null));
@@ -317,7 +357,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     public void A_member_takes_an_Intake_task_only_by_a_Claim_from_its_pane(string code, string claim)
     {
         UseLanguage(code);
-        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload(new TriageRights(false, true)));
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(false, true)));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
         page.Find("#workload-intake-tasks-1 .workload-task").Click();
@@ -334,7 +374,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     public void Dropping_an_Intake_bar_on_another_day_of_its_own_row_moves_only_its_dates_and_on_a_member_of_another_group_assigns_them()
     {
         UseLanguage("en");
-        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload(new TriageRights(true, false)));
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(true, false)));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
         Drop(page, new SlotDrop(POSTER, "intake-1", 2, "intake-1", 4, null));
@@ -350,7 +390,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     public void Dropping_an_Intake_bar_on_a_member_of_another_group_the_person_may_not_assign_hands_it_off_to_their_Intake(string code, string sent)
     {
         UseLanguage(code);
-        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload(new TriageRights(true, false)));
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(true, false)));
         Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(new DateChangeResult(), true));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
@@ -381,7 +421,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         _document.IsNarrow = true;
-        Server.Answer<IWorkloadService, TeamWorkload>(service => service.GetTeamAsync(default!, default), Workload(new TriageRights(true, false)));
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(true, false)));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
         page.Find("#workload-intake-tasks-1 .workload-task").Click();
@@ -407,6 +447,20 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.NotNull(page.Find("#workload-intake-pane"));
     }
 
+    [Fact]
+    public void A_drop_on_a_portfolios_Workload_moves_the_task_on_that_portfolios_Workload()
+    {
+        UseLanguage("en");
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload() with { Scope = WorkloadScope.OfPortfolio(PROGRAMME), Name = "Programme" });
+        IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.PortfolioId, PROGRAMME));
+        page.WaitForElement("#workload-member-1-4");
+
+        Drop(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", 3, null));
+
+        WorkloadMoveForm sent = Assert.Single(SentMoves());
+        Assert.Equal((WorkloadScope.OfPortfolio(PROGRAMME), RIG, new WorkloadSeat(CHARACTERS, SARA.Id)), (sent.Scope, sent.TaskId, sent.Seat));
+    }
+
     /// <summary>Asserts the week pane rises from the bottom of a narrow screen, leaving the page above it in view, instead of covering the page.</summary>
     private static void AssertIsSheet(IRenderedComponent<WorkloadPage> page)
     {
@@ -418,16 +472,16 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     private static DateChangeResult Moved() =>
         new() { UndoToken = Guid.NewGuid(), Due = new DateMove(WEEK.AddDays(8), WEEK.AddDays(10)), Start = new DateMove(WEEK.AddDays(1), WEEK.AddDays(3)) };
 
-    private static TeamWorkload Workload(TriageRights triage = default)
+    private static WorkloadDetail Workload(TriageRights triage = default)
     {
         WorkloadWeek[] weeks = [new(WEEK, 1, 1, 1), new(WEEK.AddDays(7), 1, 0, 0)];
         WorkloadWeek[] idle = [new(WEEK, 1, 0, 0), new(WEEK.AddDays(7), 0, 0, 0)];
-        return new TeamWorkload(ART, "Art", WeeklyCapacityMeasure.TASK_COUNT, weeks.Select(week => week.Start).ToList(), WEEK,
+        return new WorkloadDetail(WorkloadScope.OfTeam(ART), "Art", WeeklyCapacityMeasure.TASK_COUNT, weeks.Select(week => week.Start).ToList(), WEEK,
             [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday],
             [
                 new WorkloadGroup(ART, "Art", [new WorkloadMember(LINA, 6, idle, []), new WorkloadMember(MONA, 6, weeks, TASKS), new WorkloadMember(HALA, 6, idle, [])],
-                    [new WorkloadTask(POSTER, "Poster", "Spring release", WEEK.AddDays(2), WEEK.AddDays(2), WorkloadTaskKind.InView)], triage),
-                new WorkloadGroup(CHARACTERS, "Characters", [new WorkloadMember(SARA, 6, idle, [])], [], triage),
+                    new WorkloadIntake([new WorkloadTask(POSTER, "Poster", "Spring release", WEEK.AddDays(2), WEEK.AddDays(2), WorkloadTaskKind.InView)], triage)),
+                new WorkloadGroup(CHARACTERS, "Characters", [new WorkloadMember(SARA, 6, idle, [])], new WorkloadIntake([], triage)),
             ]);
     }
 

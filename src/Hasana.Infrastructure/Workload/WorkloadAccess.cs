@@ -1,36 +1,45 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
-using Hasana.Application.Tasks;
-using Hasana.Domain.Tasks;
+using Hasana.Application.Visibility;
+using Hasana.Application.Workload;
+using Hasana.Domain.Portfolios;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Portfolios;
 
 namespace Hasana.Infrastructure.Workload;
 
-internal sealed class WorkloadAccess(HasanaDbContext db, ICurrentSession session) : IWorkloadAccess
+internal sealed class WorkloadAccess(HasanaDbContext db, ICurrentSession session, IVisibility visibility, IPortfolioAccess portfolios, IPortfolioTree tree) : IWorkloadAccess
 {
-    public async Task<TeamSubtree> RequireTeamsAsync(long teamId, CancellationToken cancellationToken)
+    public async Task<WorkloadOpeningBase> RequireOpenAsync(WorkloadScope scope, CancellationToken cancellationToken) => scope.Kind switch
     {
-        TeamSubtree shown = await db.ReadTeamSubtreeAsync(teamId, cancellationToken);
+        WorkloadScopeKind.Team => await RequireTeamAsync(scope, cancellationToken),
+        WorkloadScopeKind.Portfolio => await RequirePortfolioAsync(scope, cancellationToken),
+        _ => throw new RefusedException(Refusal.UnknownWorkloadScope),
+    };
+
+    /// <summary>The team's Workload, when the caller may open it.</summary>
+    private async Task<WorkloadOpeningBase> RequireTeamAsync(WorkloadScope scope, CancellationToken cancellationToken)
+    {
+        TeamSubtree shown = await db.ReadTeamSubtreeAsync(scope.Id, cancellationToken);
         WorkspaceStanding standing = await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken);
-        if (!shown.Tree.RightsIn(teamId, standing).Has(TeamRight.SeeWorkload))
+        if (!shown.Tree.RightsIn(scope.Id, standing).Has(TeamRight.SeeWorkload))
             throw new RefusedException(Refusal.WorkloadNotAllowed);
 
-        return shown;
+        ReadScope reader = await visibility.GetScopeAsync(cancellationToken);
+        long[] teamIds = shown.Ids;
+        IQueryable<long> viewed = db.Projects.Where(reader.Projects).Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
+        return new TeamWorkloadOpening(db, scope, viewed, shown, standing);
     }
 
-    public IQueryable<long> ViewProjectIds(ReadScope scope, long[] teamIds) =>
-        db.Projects.Where(scope.Projects).Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
-
-    public async Task<IReadOnlyDictionary<long, TriageRights>> ReadTriageAsync(TeamSubtree shown, CancellationToken cancellationToken)
+    /// <summary>The portfolio's Workload, when the caller may read the portfolio.</summary>
+    private async Task<WorkloadOpeningBase> RequirePortfolioAsync(WorkloadScope scope, CancellationToken cancellationToken)
     {
-        WorkspaceStanding standing = await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken);
-        return shown.Teams.ToDictionary(team => team.Id, team =>
-        {
-            TeamRights rights = shown.Tree.RightsIn(team.Id, standing);
-            return new TriageRights(TriageRule.MayTriage(rights), TriageRule.MayClaim(rights, team.IsClaimingAllowed));
-        });
+        Portfolio portfolio = await portfolios.RequireReadAsync(scope.Id, cancellationToken);
+        IQueryable<Project> under = await tree.ReadReadableProjectsUnderAsync(scope.Id, cancellationToken);
+        return new PortfolioWorkloadOpening(db, scope, portfolio.Name, under.Select(project => project.Id));
     }
 }

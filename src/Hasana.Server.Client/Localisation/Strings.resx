@@ -6126,4 +6126,10 @@
   <data name="HiddenPortfolioItemsOther" xml:space="preserve">
     <value>This portfolio lists {0} items you can't see.</value>
   </data>
+  <data name="WorkloadPortfolioEmpty" xml:space="preserve">
+    <value>No open tasks with a Due date assigned to active people in the projects of this portfolio you can see.</value>
+  </data>
+  <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
+    <value>That is not a team or a portfolio, so it has no Workload.</value>
+  </data>
 </root>

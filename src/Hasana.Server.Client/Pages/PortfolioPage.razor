@@ -34,6 +34,10 @@
                                     <TextField Id="portfolio-new-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
                                 </FormDialog>
                             }
+                            <a id="portfolio-workload" class="btn btn-ghost btn-sm" href="@WorkloadPage.PortfolioPathOf(PortfolioId)">
+                                <Icon Name="IconName.Calendar" Class="size-4"/>
+                                @Localizer["Workload"]
+                            </a>
                             <a id="portfolio-settings" class="btn btn-ghost btn-sm btn-square" href="@PortfolioSettingsPage.RouteOf(PortfolioId)"
                                title="@Localizer["PortfolioSettings"]" aria-label="@Localizer["PortfolioSettings"]">
                                 <Icon Name="IconName.Settings" Class="size-4"/>
