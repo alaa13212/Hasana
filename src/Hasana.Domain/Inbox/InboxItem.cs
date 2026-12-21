@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
@@ -59,11 +60,14 @@ public sealed class InboxItem
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; set; }
 
-    /// <summary>The id of the project the recipient was named owner or added a member of, or whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of, was given access to, or whose description mentions the recipient; null for any other kind.</summary>
     public long? ProjectId { get; set; }
 
-    /// <summary>The id of the portfolio the recipient was added a member of; null for any other kind.</summary>
+    /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
+
+    /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
+    public long? AccessRequestId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -95,6 +99,10 @@ public sealed class InboxItem
     /// <summary>The portfolio the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public Portfolio? Portfolio { get; set; }
+
+    /// <summary>The Access request the notice is about, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public AccessRequest? AccessRequest { get; set; }
 
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
@@ -142,7 +150,7 @@ public sealed class InboxItem
     {
         NoticeKind.Assigned or NoticeKind.StatusUpdateDue => (InboxQueue.AssignedToMe, NoticeStake.None),
         NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed or NoticeKind.TeamReviewRequested or NoticeKind.TeamDecisionRequested
-            or NoticeKind.TeamReviewDueSoon or NoticeKind.TeamReviewLate or NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamDecisionLate => (InboxQueue.TeamIntake, NoticeStake.None),
+            or NoticeKind.TeamReviewDueSoon or NoticeKind.TeamReviewLate or NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamDecisionLate or NoticeKind.AccessRequested => (InboxQueue.TeamIntake, NoticeStake.None),
         NoticeKind.ReviewRequested or NoticeKind.DecisionRequested or NoticeKind.ReviewDueSoon or NoticeKind.ReviewLate or NoticeKind.DecisionDueSoon
             or NoticeKind.DecisionLate => (InboxQueue.ReviewsForMe, NoticeStake.None),
         NoticeKind.ReviewApproved or NoticeKind.ReviewChangesRequested or NoticeKind.ReviewRejected or NoticeKind.ReviewCommented or NoticeKind.ReviewHanded

@@ -1015,4 +1015,19 @@ public enum Refusal
 
     /// <summary>A Milestone has a plain date and no Start date.</summary>
     StartDateNotOnMilestone,
+
+    /// <summary>An Access request names neither a project nor a portfolio.</summary>
+    UnknownAccessItemKind,
+
+    /// <summary>The caller may read the item already.</summary>
+    AccessNotNeeded,
+
+    /// <summary>The caller's earlier Access request for the item is still open.</summary>
+    AccessRequestAlreadyOpen,
+
+    /// <summary>No Access request the caller is asked to answer has this id.</summary>
+    UnknownAccessRequest,
+
+    /// <summary>The Access request was answered already or closed by itself.</summary>
+    AccessRequestClosed,
 }

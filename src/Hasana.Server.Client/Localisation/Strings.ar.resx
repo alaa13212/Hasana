@@ -1380,6 +1380,12 @@
   <data name="PrivatePortfolio" xml:space="preserve">
     <value>محفظة خاصة</value>
   </data>
+  <data name="AccessItemKindProject" xml:space="preserve">
+    <value>مشروع خاص</value>
+  </data>
+  <data name="AccessItemKindPortfolio" xml:space="preserve">
+    <value>محفظة خاصة</value>
+  </data>
   <data name="TaskFilterIncomplete" xml:space="preserve">
     <value>المهام غير المكتملة</value>
   </data>
@@ -6008,5 +6014,74 @@
   </data>
   <data name="PortfolioOwnedBy" xml:space="preserve">
     <value>يملكها {0}</value>
+  </data>
+  <data name="NoAccessToItemsOne" xml:space="preserve">
+    <value>لا تملك صلاحية الوصول إلى عنصر واحد</value>
+  </data>
+  <data name="NoAccessToItemsTwo" xml:space="preserve">
+    <value>لا تملك صلاحية الوصول إلى عنصرين</value>
+  </data>
+  <data name="NoAccessToItemsFew" xml:space="preserve">
+    <value>لا تملك صلاحية الوصول إلى {0} عناصر</value>
+  </data>
+  <data name="NoAccessToItemsMany" xml:space="preserve">
+    <value>لا تملك صلاحية الوصول إلى {0} عنصرًا</value>
+  </data>
+  <data name="NoAccessToItemsOther" xml:space="preserve">
+    <value>لا تملك صلاحية الوصول إلى {0} عنصر</value>
+  </data>
+  <data name="ShowPrivateItems" xml:space="preserve">
+    <value>عرض</value>
+  </data>
+  <data name="HidePrivateItems" xml:space="preserve">
+    <value>إخفاء</value>
+  </data>
+  <data name="RequestAccess" xml:space="preserve">
+    <value>طلب الوصول</value>
+  </data>
+  <data name="AccessAsked" xml:space="preserve">
+    <value>تم الطلب</value>
+  </data>
+  <data name="NoReadablePortfolioProjects" xml:space="preserve">
+    <value>لا يمكنك الاطلاع على أي من مشاريع هذه المحفظة.</value>
+  </data>
+  <data name="GrantAccess" xml:space="preserve">
+    <value>منح الوصول</value>
+  </data>
+  <data name="DeclineAccess" xml:space="preserve">
+    <value>رفض</value>
+  </data>
+  <data name="DeclineAccessTitle" xml:space="preserve">
+    <value>رفض طلب الوصول</value>
+  </data>
+  <data name="DeclineAccessReason" xml:space="preserve">
+    <value>لماذا ترفض الطلب؟ (اختياري)</value>
+  </data>
+  <data name="AccessGrantedBy" xml:space="preserve">
+    <value>منحه {0}</value>
+  </data>
+  <data name="AccessDeclinedBy" xml:space="preserve">
+    <value>رفضه {0}</value>
+  </data>
+  <data name="AccessNoLongerNeeded" xml:space="preserve">
+    <value>لم يعد مطلوبًا</value>
+  </data>
+  <data name="AccessDeclineReasonShown" xml:space="preserve">
+    <value>السبب: {0}</value>
+  </data>
+  <data name="RefusalUnknownAccessItemKind" xml:space="preserve">
+    <value>اطلب الوصول إلى مشروع أو محفظة.</value>
+  </data>
+  <data name="RefusalAccessNotNeeded" xml:space="preserve">
+    <value>يمكنك فتح هذا العنصر بالفعل.</value>
+  </data>
+  <data name="RefusalAccessRequestAlreadyOpen" xml:space="preserve">
+    <value>سبق أن طلبت الوصول إلى هذا العنصر؛ انتظر الرد.</value>
+  </data>
+  <data name="RefusalUnknownAccessRequest" xml:space="preserve">
+    <value>طلب الوصول هذا ليس مما يمكنك الرد عليه.</value>
+  </data>
+  <data name="RefusalAccessRequestClosed" xml:space="preserve">
+    <value>سبق الرد على طلب الوصول هذا أو لم يعد مطلوبًا.</value>
   </data>
 </root>

@@ -46,11 +46,14 @@ public sealed record Notice
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; init; }
 
-    /// <summary>The id of the project the recipient was named owner or added a member of, whose description mentions the recipients, whose Status update is due or late, or which passed its Target finish; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of or given access to, whose description mentions the recipients, whose Status update is due or late, or which passed its Target finish; null for any other kind.</summary>
     public long? ProjectId { get; init; }
 
-    /// <summary>The id of the portfolio the recipient was added a member of; null for any other kind.</summary>
+    /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; init; }
+
+    /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
+    public long? AccessRequestId { get; init; }
 
     /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>
     public NoticeStake StakeOf(long personId) =>

@@ -1,9 +1,11 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -30,6 +32,7 @@ internal sealed class DeletionService(
     IActivityLog activity,
     IRelatedTaskLinks relatedTasks,
     ILiveReach reach,
+    IAccessRequestSettling accessRequests,
     ICurrentSession session,
     TimeProvider clock) : IDeletionService
 {
@@ -63,6 +66,7 @@ internal sealed class DeletionService(
             if (!await rights.MayDeleteOwnedByAsync(project.TeamId, cancellationToken))
                 throw new RefusedException(Refusal.ProjectDeleteNotAllowed);
 
+            await accessRequests.SettleItemAsync(AccessItem.OfProject(projectId), cancellationToken);
             long me = session.RequirePersonId();
             DateTimeOffset now = clock.GetUtcNow();
             long[] ownedIds = await db.Tasks.IgnoreQueryFilters().Where(task => task.ProjectId == projectId && task.ParentId == null).Select(task => task.Id).ToArrayAsync(cancellationToken);

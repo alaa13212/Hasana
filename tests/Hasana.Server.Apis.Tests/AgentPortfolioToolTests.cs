@@ -49,7 +49,7 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
     }
 
     [Fact]
-    public async Task A_read_only_connection_and_a_person_who_may_not_change_the_portfolio_are_refused_and_no_tool_creates_or_sets_one_up()
+    public async Task A_read_only_connection_and_a_person_who_may_not_change_the_portfolio_are_refused_and_no_tool_sets_one_up_or_asks_for_or_grants_access()
     {
         await using McpClient reader = await OpenAsync(_mona, AgentAccess.ReadOnly);
         await using McpClient outsider = await OpenAsync(_omar);
@@ -61,6 +61,7 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
         Assert.Equal(("Refused: AgentIsReadOnly.", "Refused: PortfolioChangeNotAllowed."), (TextOf(readOnly), TextOf(notAllowed)));
         IList<McpClientTool> tools = await outsider.ListToolsAsync(cancellationToken: Ct);
         Assert.Equal(["get_portfolio", "list_portfolios", "update_portfolio"], tools.Select(tool => tool.Name).Where(name => name.Contains("portfolio")).Order());
+        Assert.DoesNotContain(tools, tool => tool.Name.Contains("access") || tool.Name.Contains("grant"));
     }
 
     [Fact]

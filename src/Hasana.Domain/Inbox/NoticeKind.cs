@@ -227,4 +227,13 @@ public enum NoticeKind
 
     /// <summary>A Milestone of a project the recipient owns, or whose owning team they lead or dispatch for with no Project owner, passed its date while open.</summary>
     MilestoneLate,
+
+    /// <summary>Someone asked for access to a project or portfolio of a team the recipient leads or dispatches, or is asked to answer for.</summary>
+    AccessRequested,
+
+    /// <summary>The recipient's Access request was granted.</summary>
+    AccessGranted,
+
+    /// <summary>The recipient's Access request was declined.</summary>
+    AccessDeclined,
 }

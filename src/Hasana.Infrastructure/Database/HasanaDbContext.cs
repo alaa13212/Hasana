@@ -1,3 +1,4 @@
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
@@ -97,6 +98,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<PortfolioMember> PortfolioMembers => Set<PortfolioMember>();
 
     public DbSet<PortfolioItem> PortfolioItems => Set<PortfolioItem>();
+
+    public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
 
     public DbSet<StatusUpdate> StatusUpdates => Set<StatusUpdate>();
 

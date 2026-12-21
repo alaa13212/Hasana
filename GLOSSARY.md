@@ -218,7 +218,7 @@ A named collection of projects and other portfolios, created for one team by its
 _Avoid_: Program, folder
 
 **Access request**:
-A reader's request, from a portfolio's banner of items they may not read, to be added as a Project member or Portfolio member of one of them; the banner names each such item only as a private project or portfolio of its owning team. The request goes to that team's own lead and Dispatchers, the first of whom grants or declines it with an optional reason, and the requester is told either way.
+A reader's request, from a portfolio's banner of items they may not read, to be added as a Project member or Portfolio member of one of them; the banner names each such item only as a private project or portfolio of its owning team. The request goes to that team's own lead and Dispatchers in Team intake, or while the team has no lead to the leads of the nearest team above with one; the first of them grants or declines it with an optional reason, the requester is told either way, and the others' items show who answered and stop being new. One request per item is open at a time. An open request closes by itself, untold to the requester, once they may read the item another way or it is deleted. Agents neither ask for nor answer one.
 _Avoid_: Share request, permission request
 
 **Portfolio member**:

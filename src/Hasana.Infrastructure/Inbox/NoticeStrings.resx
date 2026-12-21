@@ -243,4 +243,25 @@
   <data name="MilestoneLate" xml:space="preserve">
     <value>The milestone {1} passed its date</value>
   </data>
+  <data name="AccessRequested" xml:space="preserve">
+    <value>{0} asks for access to {7}</value>
+  </data>
+  <data name="AccessGranted" xml:space="preserve">
+    <value>{0} gave you access to {7}</value>
+  </data>
+  <data name="AccessDeclined" xml:space="preserve">
+    <value>{0} declined your request for access to {7}</value>
+  </data>
+  <data name="ProjectNamed" xml:space="preserve">
+    <value>the project {0}</value>
+  </data>
+  <data name="ProjectPrivate" xml:space="preserve">
+    <value>a private project of {0}</value>
+  </data>
+  <data name="PortfolioNamed" xml:space="preserve">
+    <value>the portfolio {0}</value>
+  </data>
+  <data name="PortfolioPrivate" xml:space="preserve">
+    <value>a private portfolio of {0}</value>
+  </data>
 </root>

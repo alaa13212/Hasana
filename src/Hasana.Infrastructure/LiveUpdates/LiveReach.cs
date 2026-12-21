@@ -1,4 +1,5 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Import;
@@ -308,6 +309,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 reach.Items.Add(LiveItem.PortfolioList);
                 reach.Items.Add(new LiveItem(LiveItemKind.Portfolio, member.PortfolioId));
                 reach.ListingPortfolioIds.Add(member.PortfolioId);
+                break;
+            case AccessRequest { ProjectId: { } askedFor }:
+                reach.ListedProjectIds.Add(askedFor);
                 break;
             case PortfolioItem listing:
                 reach.Items.Add(new LiveItem(LiveItemKind.Portfolio, listing.PortfolioId));
