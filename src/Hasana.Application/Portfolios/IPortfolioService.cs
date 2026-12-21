@@ -5,7 +5,8 @@ namespace Hasana.Application.Portfolios;
 
 /// <summary>
 ///     Portfolios: a team's lead or a lead above creates one for the team, whoever works on the team's projects changes it, and whoever may read it reads
-///     the projects in it they may read. Listing a project grants nothing on it and changes nothing of it, and nothing of a portfolio is recorded in any activity.
+///     the projects and nested portfolios in it they may read. Listing a project or portfolio grants nothing on it and changes nothing of it, and nothing of a
+///     portfolio is recorded in any activity.
 /// </summary>
 [RemoteService]
 public interface IPortfolioService
@@ -19,13 +20,19 @@ public interface IPortfolioService
     /// </summary>
     Task<long> CreatePortfolioAsync(NewPortfolioForm form, CancellationToken cancellationToken);
 
-    /// <summary>A portfolio with the projects in it the caller may read, in the order they were added; refuses with <see cref="Refusal.UnknownPortfolio" />.</summary>
+    /// <summary>
+    ///     A portfolio with the portfolios nested in it and the projects in it the caller may read, each in the order they were added, each nested portfolio
+    ///     with its rollup, and how many items the caller may not read; refuses with <see cref="Refusal.UnknownPortfolio" />.
+    /// </summary>
     Task<PortfolioDetail> GetPortfolioAsync(long portfolioId, CancellationToken cancellationToken);
 
+    /// <summary>A portfolio as a list of portfolios shows it; refuses with <see cref="Refusal.UnknownPortfolio" />.</summary>
+    Task<PortfolioSummary> GetPortfolioSummaryAsync(long portfolioId, CancellationToken cancellationToken);
+
     /// <summary>
-    ///     Adds and removes projects, each one the caller may read; refuses with <see cref="Refusal.UnknownPortfolio" />, with <see cref="Refusal.PortfolioChangeNotAllowed" />
-    ///     unless the caller works on the owning team's projects, and with <see cref="Refusal.UnknownProject" />. Adding a project listed already, or removing one
-    ///     not listed, changes nothing.
+    ///     Adds and removes projects and nested portfolios the caller may read; refuses with <see cref="Refusal.UnknownPortfolio" />, with <see cref="Refusal.UnknownProject" />,
+    ///     with <see cref="Refusal.PortfolioChangeNotAllowed" /> unless the caller works on the owning team's projects, and with <see cref="Refusal.PortfolioCycle" />
+    ///     for a portfolio that is this one or lists it at any depth. Adding an item listed already, or removing one not listed, changes nothing.
     /// </summary>
     Task ChangeItemsAsync(PortfolioItemsForm form, CancellationToken cancellationToken);
 

@@ -5970,9 +5970,6 @@
   <data name="ShowCompletedProjects" xml:space="preserve">
     <value>إظهار المكتملة ({0})</value>
   </data>
-  <data name="NoPortfolioProjects" xml:space="preserve">
-    <value>لا توجد مشاريع في هذه المحفظة بعد.</value>
-  </data>
   <data name="RemoveFromPortfolio" xml:space="preserve">
     <value>إزالة {0} من المحفظة</value>
   </data>
@@ -6042,9 +6039,6 @@
   <data name="AccessAsked" xml:space="preserve">
     <value>تم الطلب</value>
   </data>
-  <data name="NoReadablePortfolioProjects" xml:space="preserve">
-    <value>لا يمكنك الاطلاع على أي من مشاريع هذه المحفظة.</value>
-  </data>
   <data name="GrantAccess" xml:space="preserve">
     <value>منح الوصول</value>
   </data>
@@ -6083,5 +6077,53 @@
   </data>
   <data name="RefusalAccessRequestClosed" xml:space="preserve">
     <value>سبق الرد على طلب الوصول هذا أو لم يعد مطلوبًا.</value>
+  </data>
+  <data name="NoPortfolioItems" xml:space="preserve">
+    <value>لا توجد مشاريع أو محافظ في هذه المحفظة بعد.</value>
+  </data>
+  <data name="AddPortfolioToPortfolio" xml:space="preserve">
+    <value>إضافة محفظة</value>
+  </data>
+  <data name="Portfolio" xml:space="preserve">
+    <value>المحفظة</value>
+  </data>
+  <data name="ChoosePortfolio" xml:space="preserve">
+    <value>اختر محفظة</value>
+  </data>
+  <data name="NestedPortfolios" xml:space="preserve">
+    <value>المحافظ الفرعية</value>
+  </data>
+  <data name="ShowNestedPortfolio" xml:space="preserve">
+    <value>إظهار ما تدرجه {0}</value>
+  </data>
+  <data name="LatestFinish" xml:space="preserve">
+    <value>آخر موعد انتهاء</value>
+  </data>
+  <data name="RefusalPortfolioCycle" xml:space="preserve">
+    <value>لا يمكن أن تدرج المحفظة نفسها، مباشرة أو عبر المحافظ التي فيها.</value>
+  </data>
+  <data name="BackToPortfolio" xml:space="preserve">
+    <value>العودة إلى {0}</value>
+  </data>
+  <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
+    <value>كل المشاريع في هذه المحفظة مكتملة.</value>
+  </data>
+  <data name="HiddenPortfolioItemsZero" xml:space="preserve">
+    <value>لا تدرج هذه المحفظة شيئًا يمكنك رؤيته.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOne" xml:space="preserve">
+    <value>تدرج هذه المحفظة عنصرًا واحدًا لا يمكنك رؤيته.</value>
+  </data>
+  <data name="HiddenPortfolioItemsTwo" xml:space="preserve">
+    <value>تدرج هذه المحفظة عنصرين لا يمكنك رؤيتهما.</value>
+  </data>
+  <data name="HiddenPortfolioItemsFew" xml:space="preserve">
+    <value>تدرج هذه المحفظة {0} عناصر لا يمكنك رؤيتها.</value>
+  </data>
+  <data name="HiddenPortfolioItemsMany" xml:space="preserve">
+    <value>تدرج هذه المحفظة {0} عنصرًا لا يمكنك رؤيتها.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOther" xml:space="preserve">
+    <value>تدرج هذه المحفظة {0} عنصر لا يمكنك رؤيتها.</value>
   </data>
 </root>

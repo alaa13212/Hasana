@@ -53,10 +53,6 @@
     [Parameter, EditorRequired]
     public object Source { get; set; } = null!;
 
-    /// <summary>Tells the page how many items the banner shows after each read.</summary>
-    [Parameter]
-    public EventCallback<int> OnCounted { get; set; }
-
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
@@ -66,7 +62,6 @@
     /// <summary>Reads the unreadable items, showing none when the read fails, so the page around the banner still shows.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        int shown = _items.Count;
         try
         {
             _items = await AccessRequests.GetHiddenItemsAsync(PortfolioId, cancellationToken);
@@ -75,9 +70,6 @@
         {
             _items = [];
         }
-
-        if (_items.Count != shown)
-            await OnCounted.InvokeAsync(_items.Count);
     }
 
     private void Toggle() => _isShown = !_isShown;

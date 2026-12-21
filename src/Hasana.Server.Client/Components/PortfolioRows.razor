@@ -1,0 +1,99 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Detail.Portfolios.Count == 0 && Shown.Count == 0)
+{
+    <p id="@($"{IdPrefix}-empty")" class="text-muted">@EmptyText</p>
+}
+else
+{
+    <div class="flex flex-col gap-3">
+        @if (Detail.Portfolios.Count > 0)
+        {
+            <ItemList TItem="NestedPortfolioRow" Id="@($"{IdPrefix}-portfolios")" Label="@Localizer["NestedPortfolios"]" Items="Detail.Portfolios" EmptyText=""
+                      ItemClass="@(_ => "row-linked")" ItemId="@(row => $"{IdPrefix}-portfolio-{row.PortfolioId}")" ItemKey="@(row => row.PortfolioId)">
+                <ItemTemplate Context="row">
+                    <PortfolioItemRow ItemId="row.PortfolioId" Name="@row.Name" Href="@PortfolioLink.NestedPathOf(row.PortfolioId, Detail.Id)" TeamName="@row.TeamName"
+                                      Visibility="row.Visibility" RemoveId="@($"remove-portfolio-portfolio-{row.PortfolioId}")" CanEdit="CanEdit"
+                                      OnRemove="() => OnRemovePortfolio.InvokeAsync(row.PortfolioId)">
+                        <Lead>
+                            <ExpandButton Id="@($"{IdPrefix}-open-{row.PortfolioId}")" Class="portfolio-open" IsExpanded="_opened.Contains(row.PortfolioId)"
+                                          AriaLabel="@Localizer["ShowNestedPortfolio", row.Name]" OnClick="() => Toggle(row.PortfolioId)"/>
+                        </Lead>
+                        <Line>
+                            <PortfolioRollupLine Rollup="row.Rollup"/>
+                        </Line>
+                        <Below>
+                            @if (_opened.Contains(row.PortfolioId))
+                            {
+                                <div class="list-col-wrap nested-portfolio">
+                                    <NestedPortfolioRows PortfolioId="row.PortfolioId" IsCompletedShown="IsCompletedShown"/>
+                                </div>
+                            }
+                        </Below>
+                    </PortfolioItemRow>
+                </ItemTemplate>
+            </ItemList>
+        }
+        @if (Shown.Count > 0)
+        {
+            <ItemList TItem="PortfolioProjectRow" Id="@($"{IdPrefix}-projects")" Items="Shown" EmptyText="" ItemClass="@(_ => "row-linked")"
+                      ItemId="@(row => $"{IdPrefix}-project-{row.ProjectId}")">
+                <ItemTemplate Context="row">
+                    <PortfolioItemRow ItemId="row.ProjectId" Name="@row.Name" Href="@ProjectLink.OverviewPathOf(row.ProjectId)" TeamName="@row.TeamName"
+                                      Visibility="row.Visibility" RemoveId="@($"remove-portfolio-project-{row.ProjectId}")" CanEdit="CanEdit"
+                                      OnRemove="() => OnRemoveProject.InvokeAsync(row.ProjectId)">
+                        <Line>
+                            <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
+                        </Line>
+                    </PortfolioItemRow>
+                </ItemTemplate>
+            </ItemList>
+        }
+    </div>
+}
+
+@code {
+    private readonly HashSet<long> _opened = new();
+
+    /// <summary>The portfolio whose nested portfolios and projects are listed.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioDetail Detail { get; set; } = null!;
+
+    /// <summary>What the element ids of the lists and rows start with.</summary>
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>Whether completed Delivery projects are listed.</summary>
+    [Parameter]
+    public bool IsCompletedShown { get; set; }
+
+    /// <summary>Whether each row offers to take it out of the portfolio.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Runs with the id of a project the person takes out of the portfolio.</summary>
+    [Parameter]
+    public EventCallback<long> OnRemoveProject { get; set; }
+
+    /// <summary>Runs with the id of a nested portfolio the person takes out of the portfolio.</summary>
+    [Parameter]
+    public EventCallback<long> OnRemovePortfolio { get; set; }
+
+    /// <summary>The project rows shown: every readable project, less completed Delivery projects unless they are shown.</summary>
+    private IReadOnlyList<PortfolioProjectRow> Shown => Detail.Projects.Where(row => IsCompletedShown || !row.IsCompletedDelivery).ToList();
+
+    /// <summary>What shows when no row does: that every project is completed, that every item is hidden from the reader, or that there is none.</summary>
+    private string EmptyText =>
+        Detail.Projects.Count > 0 ? Localizer["OnlyCompletedPortfolioProjects"]
+        : Detail.HiddenItemCount > 0 ? Localizer["HiddenPortfolioItems".PluralKey(Detail.HiddenItemCount), Detail.HiddenItemCount]
+        : Localizer["NoPortfolioItems"];
+
+    private void Toggle(long portfolioId)
+    {
+        if (!_opened.Remove(portfolioId))
+            _opened.Add(portfolioId);
+    }
+}

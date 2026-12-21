@@ -49,6 +49,23 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
     }
 
     [Fact]
+    public async Task An_agent_nests_a_portfolio_and_reads_its_row_with_its_rollup_and_the_count_of_hidden_items()
+    {
+        IPortfolioService portfolios = _workspace.Server.Api<IPortfolioService>(_lina.Browser);
+        long programme = await portfolios.CreatePortfolioAsync(new NewPortfolioForm { Name = "Programme", TeamId = _art }, Ct);
+        long hidden = await portfolios.CreatePortfolioAsync(new NewPortfolioForm { Name = "Board only", TeamId = _art, Visibility = ItemVisibility.Private }, Ct);
+        await portfolios.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = _portfolio, AddedProjectIds = [_project] }, Ct);
+        await using McpClient member = await OpenAsync(_mona);
+        await using McpClient outsider = await OpenAsync(_omar);
+
+        await member.CallOkAsync("update_portfolio", new { change = new { portfolioId = programme, addedPortfolioIds = new[] { _portfolio, hidden } } });
+        PortfolioDetail read = await outsider.ReadAsync<PortfolioDetail>("get_portfolio", new { portfolioId = programme });
+
+        NestedPortfolioRow row = Assert.Single(read.Portfolios);
+        Assert.Equal(("Launches", new PortfolioRollup(0, 0, 0, null), 1), (row.Name, row.Rollup, read.HiddenItemCount));
+    }
+
+    [Fact]
     public async Task A_read_only_connection_and_a_person_who_may_not_change_the_portfolio_are_refused_and_no_tool_sets_one_up_or_asks_for_or_grants_access()
     {
         await using McpClient reader = await OpenAsync(_mona, AgentAccess.ReadOnly);

@@ -5970,9 +5970,6 @@
   <data name="ShowCompletedProjects" xml:space="preserve">
     <value>Show completed ({0})</value>
   </data>
-  <data name="NoPortfolioProjects" xml:space="preserve">
-    <value>No projects in this portfolio yet.</value>
-  </data>
   <data name="RemoveFromPortfolio" xml:space="preserve">
     <value>Remove {0} from the portfolio</value>
   </data>
@@ -6042,9 +6039,6 @@
   <data name="AccessAsked" xml:space="preserve">
     <value>Requested</value>
   </data>
-  <data name="NoReadablePortfolioProjects" xml:space="preserve">
-    <value>None of this portfolio's projects are open to you.</value>
-  </data>
   <data name="GrantAccess" xml:space="preserve">
     <value>Grant</value>
   </data>
@@ -6083,5 +6077,53 @@
   </data>
   <data name="RefusalAccessRequestClosed" xml:space="preserve">
     <value>This access request was already answered or is no longer needed.</value>
+  </data>
+  <data name="NoPortfolioItems" xml:space="preserve">
+    <value>No projects or portfolios in this portfolio yet.</value>
+  </data>
+  <data name="AddPortfolioToPortfolio" xml:space="preserve">
+    <value>Add portfolio</value>
+  </data>
+  <data name="Portfolio" xml:space="preserve">
+    <value>Portfolio</value>
+  </data>
+  <data name="ChoosePortfolio" xml:space="preserve">
+    <value>Choose a portfolio</value>
+  </data>
+  <data name="NestedPortfolios" xml:space="preserve">
+    <value>Nested portfolios</value>
+  </data>
+  <data name="ShowNestedPortfolio" xml:space="preserve">
+    <value>Show what {0} lists</value>
+  </data>
+  <data name="LatestFinish" xml:space="preserve">
+    <value>Latest finish</value>
+  </data>
+  <data name="RefusalPortfolioCycle" xml:space="preserve">
+    <value>A portfolio cannot list itself, directly or through the portfolios in it.</value>
+  </data>
+  <data name="BackToPortfolio" xml:space="preserve">
+    <value>Back to {0}</value>
+  </data>
+  <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
+    <value>Every project in this portfolio is completed.</value>
+  </data>
+  <data name="HiddenPortfolioItemsZero" xml:space="preserve">
+    <value>This portfolio lists nothing you can see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOne" xml:space="preserve">
+    <value>This portfolio lists 1 item you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsTwo" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsFew" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsMany" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
+  </data>
+  <data name="HiddenPortfolioItemsOther" xml:space="preserve">
+    <value>This portfolio lists {0} items you can't see.</value>
   </data>
 </root>

@@ -1030,4 +1030,7 @@ public enum Refusal
 
     /// <summary>The Access request was answered already or closed by itself.</summary>
     AccessRequestClosed,
+
+    /// <summary>A portfolio would list itself, directly or through the portfolios nested in it.</summary>
+    PortfolioCycle,
 }

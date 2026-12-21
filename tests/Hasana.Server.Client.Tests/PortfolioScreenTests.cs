@@ -17,6 +17,9 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class PortfolioScreenTests : LocalisedContextBase
 {
+    private const long LAUNCHES = 70;
+    private const long SPRING = 71;
+
     private readonly StubChangeFeed _feed = new();
 
     public PortfolioScreenTests()
@@ -156,6 +159,135 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Equal([DefaultServerAnswers.IDEAS], sent[1].RemovedProjectIds);
     }
 
+    [Theory]
+    [InlineData("en", "On track", "At risk", "Off track", "Latest finish")]
+    [InlineData("ar", "على المسار", "معرّض للخطر", "خارج المسار", "آخر موعد انتهاء")]
+    public void A_nested_row_shows_its_rollup_and_opens_in_place_with_what_it_lists(string code, string onTrack, string atRisk, string offTrack, string latest)
+    {
+        UseLanguage(code);
+        AnswerNested();
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        string row = $"#portfolio-portfolio-{LAUNCHES}";
+        Assert.Equal([onTrack, atRisk, offTrack], page.FindAll($"{row} .rollup-count .status-badge").Select(badge => badge.TextContent));
+        Assert.Equal(["2", "1", "0"], page.FindAll($"{row} .rollup-count .rollup-value").Select(value => value.TextContent));
+        Assert.Contains(latest, page.Find($"{row} .rollup-finish").TextContent, StringComparison.Ordinal);
+        Assert.Equal(PortfolioLink.NestedPathOf(LAUNCHES, DefaultServerAnswers.ROADMAP), page.Find($"{row} a.row-link").GetAttribute("href"));
+        Assert.Contains("portfolio-open", page.Find($"#portfolio-open-{LAUNCHES}").ClassList);
+        page.Find($"#portfolio-open-{LAUNCHES}").Click();
+
+        Assert.Equal("true", page.Find($"#portfolio-open-{LAUNCHES}").GetAttribute("aria-expanded"));
+        Assert.Equal("Spring", page.Find($"{row} #nested-{LAUNCHES}-project-{SPRING} a.row-link bdi").TextContent);
+        Assert.Contains(new LiveItem(LiveItemKind.Portfolio, LAUNCHES), _feed.Watching);
+        Assert.Empty(page.FindAll($"{row} [id^=remove-portfolio-project-]"));
+        page.Find($"#portfolio-open-{LAUNCHES}").Click();
+        Assert.Empty(page.FindAll($"#nested-{LAUNCHES}-projects"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void An_editor_nests_a_portfolio_that_is_neither_this_one_nor_listed_and_removes_one()
+    {
+        UseLanguage("en");
+        AnswerNested();
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        page.Find("#add-portfolio-portfolio-open").Click();
+        Assert.Equal(["Choose a portfolio", "Hiring"], page.FindAll("#portfolio-portfolio option").Select(option => option.TextContent));
+        page.Find("#portfolio-portfolio").Change("1");
+        page.Find("#add-portfolio-portfolio-form").Submit();
+        page.Find($"#remove-portfolio-portfolio-{LAUNCHES}").Click();
+
+        IReadOnlyList<PortfolioItemsForm> sent = Server.Sent<IPortfolioService, PortfolioItemsForm>(service => service.ChangeItemsAsync(default!, default));
+        Assert.Equal([52L], sent[0].AddedPortfolioIds);
+        Assert.Equal([LAUNCHES], sent[1].RemovedPortfolioIds);
+    }
+
+    [Theory]
+    [InlineData("en", "A portfolio cannot list itself")]
+    [InlineData("ar", "لا يمكن أن تدرج المحفظة نفسها")]
+    public void Nesting_a_portfolio_that_lists_this_one_shows_why_it_is_refused(string code, string reason)
+    {
+        UseLanguage(code);
+        Server.Refuse<IPortfolioService>(service => service.ChangeItemsAsync(default!, default), Refusal.PortfolioCycle);
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        page.Find("#add-portfolio-portfolio-open").Click();
+        page.Find("#portfolio-portfolio").Change("1");
+        page.Find("#add-portfolio-portfolio-form").Submit();
+
+        Assert.StartsWith(reason, page.Find("#add-portfolio-portfolio-form [role=alert]").TextContent.Trim(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "No projects or portfolios in this portfolio yet.")]
+    [InlineData("ar", "لا توجد مشاريع أو محافظ في هذه المحفظة بعد.")]
+    public void An_empty_portfolio_says_it_lists_nothing_yet(string code, string empty)
+    {
+        UseLanguage(code);
+        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [] });
+
+        Assert.Equal(empty, Show().Find("#portfolio-empty").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "This portfolio lists 3 items you can't see.")]
+    [InlineData("ar", "تدرج هذه المحفظة 3 عناصر لا يمكنك رؤيتها.")]
+    public void A_portfolio_whose_items_are_all_hidden_says_so_rather_than_that_it_is_empty(string code, string hidden)
+    {
+        UseLanguage(code);
+        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [], HiddenItemCount = 3 });
+
+        Assert.Equal(hidden, Show().Find("#portfolio-empty").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Every project in this portfolio is completed.")]
+    [InlineData("ar", "كل المشاريع في هذه المحفظة مكتملة.")]
+    public void A_portfolio_listing_only_completed_projects_says_so_until_they_are_shown(string code, string completed)
+    {
+        UseLanguage(code);
+        PortfolioProjectRow done = new(9, "Pilot", ItemVisibility.Public, "Art", DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, IsLate = false });
+        AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [done], HiddenItemCount = 1 });
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        Assert.Equal(completed, page.Find("#portfolio-empty").TextContent);
+        page.Find("#show-completed-projects").Change(true);
+        Assert.Empty(page.FindAll("#portfolio-empty"));
+        Assert.Single(page.FindAll("#portfolio-projects li"));
+    }
+
+    [Theory]
+    [InlineData("en", "Back to Roadmap")]
+    [InlineData("ar", "العودة إلى Roadmap")]
+    public void A_nested_portfolio_opened_from_its_parent_leads_back_to_it(string code, string back)
+    {
+        UseLanguage(code);
+        AnswerNested();
+        Server.Answer<IPortfolioService, long, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default),
+            id => new PortfolioSummary(id, "Roadmap", ItemVisibility.Public, DefaultServerAnswers.ART, "Art"));
+
+        IRenderedComponent<PortfolioPage> page = ShowOpenedFromRoadmap();
+
+        Assert.Equal(PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP), page.Find("#portfolio-back").GetAttribute("href"));
+        Assert.Equal(back, page.Find("#portfolio-back").GetAttribute("aria-label"));
+        Assert.Equal([PortfoliosPage.ROUTE, PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP)], page.FindAll(".breadcrumbs a").Select(crumb => crumb.GetAttribute("href")));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_portfolio_opened_from_one_the_reader_may_not_read_leads_back_only_to_the_list()
+    {
+        UseLanguage("en");
+        AnswerNested();
+        Server.Refuse<IPortfolioService>(service => service.GetPortfolioSummaryAsync(0, default), Refusal.UnknownPortfolio);
+
+        IRenderedComponent<PortfolioPage> page = ShowOpenedFromRoadmap();
+
+        Assert.Empty(page.FindAll("#portfolio-back"));
+        Assert.Equal([PortfoliosPage.ROUTE], page.FindAll(".breadcrumbs a").Select(crumb => crumb.GetAttribute("href")));
+    }
+
     [Fact]
     public void A_reader_who_may_not_change_the_portfolio_gets_no_editing_controls()
     {
@@ -226,6 +358,19 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#portfolio-members-section"));
     }
 
+    private void AnswerNested()
+    {
+        NestedPortfolioRow launches = new(LAUNCHES, "Launches", ItemVisibility.Public, "Art", new PortfolioRollup(2, 1, 0, new DateOnly(2027, 3, 1)));
+        PortfolioDetail top = DefaultServerAnswers.ROADMAP_DETAIL with { Portfolios = [launches] };
+        PortfolioDetail inside = DefaultServerAnswers.ROADMAP_DETAIL with
+        {
+            Id = LAUNCHES,
+            Name = "Launches",
+            Projects = [new PortfolioProjectRow(SPRING, "Spring", ItemVisibility.Public, "Art", DefaultServerAnswers.LAUNCH_HEADLINE)],
+        };
+        Server.Answer<IPortfolioService, long, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), id => id == LAUNCHES ? inside : top);
+    }
+
     private void LeadArt() =>
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TEAM_LIST with
         {
@@ -237,6 +382,12 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
     private IRenderedComponent<PortfolioPage> Show() =>
         Render<PortfolioPage>(parameters => parameters.Add(page => page.PortfolioId, DefaultServerAnswers.ROADMAP));
+
+    private IRenderedComponent<PortfolioPage> ShowOpenedFromRoadmap()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(PortfolioLink.NestedPathOf(LAUNCHES, DefaultServerAnswers.ROADMAP));
+        return Render<PortfolioPage>(parameters => parameters.Add(page => page.PortfolioId, LAUNCHES));
+    }
 
     private IRenderedComponent<PortfolioSettingsPage> ShowSettings() =>
         Render<PortfolioSettingsPage>(parameters => parameters.Add(page => page.PortfolioId, DefaultServerAnswers.ROADMAP));

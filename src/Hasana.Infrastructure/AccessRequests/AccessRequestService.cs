@@ -5,7 +5,6 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Portfolios;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -29,13 +28,13 @@ internal sealed class AccessRequestService(
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await portfolios.RequireReadAsync(portfolioId, cancellationToken);
-        IQueryable<Project> readable = db.Projects.Where(scope.Projects);
-        IQueryable<PortfolioItem> listed = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId);
-        List<PortfolioItem> hidden = await listed.AsNoTracking().Include(item => item.Project.Team)
-            .Where(item => !readable.Any(project => project.Id == item.ProjectId)).OrderBy(item => item.Id).ToListAsync(cancellationToken);
-        List<long?> requested = await OpenOf(scope.PersonId).Where(request => listed.Any(item => item.ProjectId == request.ProjectId))
-            .Select(request => request.ProjectId).ToListAsync(cancellationToken);
-        return hidden.Select(item => HiddenItemRow.OfProject(item.Project, requested.Contains(item.ProjectId))).ToList();
+        IQueryable<PortfolioItem> listed = portfolios.HiddenItemsOf(portfolioId, scope);
+        List<PortfolioItem> hidden = await listed.AsNoTracking().Include(item => item.Project!.Team).Include(item => item.NestedPortfolio!.Team)
+            .OrderBy(item => item.Id).ToListAsync(cancellationToken);
+        List<AccessRequest> requested = await OpenOf(scope.PersonId).AsNoTracking()
+            .Where(request => listed.Any(item => item.ProjectId == request.ProjectId && item.NestedPortfolioId == request.PortfolioId)).ToListAsync(cancellationToken);
+        HashSet<AccessItem> requestedItems = requested.Select(request => request.Item).ToHashSet();
+        return hidden.Select(item => HiddenItemRow.From(item, requestedItems)).ToList();
     }
 
     public async Task RequestAsync(AccessRequestForm form, CancellationToken cancellationToken)
@@ -82,16 +81,14 @@ internal sealed class AccessRequestService(
     /// <summary>The refusal for an item that does not exist or that no portfolio the caller may read lists, which are told apart from neither.</summary>
     private static Refusal UnknownOf(AccessItem item) => item.Kind == AccessItemKind.Project ? Refusal.UnknownProject : Refusal.UnknownPortfolio;
 
-    /// <summary>
-    ///     Whether a portfolio the reader with <paramref name="scope" /> may read lists <paramref name="item" />, the one place an item they may not read shows;
-    ///     a portfolio lists only projects.
-    /// </summary>
+    /// <summary>Whether a portfolio the reader with <paramref name="scope" /> may read lists <paramref name="item" />, the one place an item they may not read shows.</summary>
     private Task<bool> IsListedToAsync(ReadScope scope, AccessItem item, CancellationToken cancellationToken)
     {
         IQueryable<Portfolio> readable = db.Portfolios.Where(scope.Portfolios);
-        return item.ProjectId is { } projectId
-            ? db.PortfolioItems.AnyAsync(listing => listing.ProjectId == projectId && readable.Any(portfolio => portfolio.Id == listing.PortfolioId), cancellationToken)
-            : Task.FromResult(false);
+        long? projectId = item.ProjectId;
+        long? nestedPortfolioId = item.PortfolioId;
+        return db.PortfolioItems.AnyAsync(listing => listing.ProjectId == projectId && listing.NestedPortfolioId == nestedPortfolioId
+                                                     && readable.Any(portfolio => portfolio.Id == listing.PortfolioId), cancellationToken);
     }
 
     /// <summary>The open requests of the person with <paramref name="requesterId" />.</summary>

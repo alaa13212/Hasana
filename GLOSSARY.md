@@ -217,6 +217,10 @@ _Avoid_: Collaborator, guest (a guest is a team role)
 A named collection of projects and other portfolios, created for one team by its lead or a lead above and changed by whoever works on that team's projects; Public or Private as a project is, and workspace admins read every one. A project or portfolio may sit in many portfolios, at any depth but never inside itself, and being listed in one grants nothing on it. Only that team's lead, a lead above or a workspace admin deletes one, which leaves what it lists untouched. Items a reader may not read are left out of its rows and totals and named only in its Access request banner.
 _Avoid_: Program, folder
 
+**Portfolio rollup**:
+What a nested portfolio's row in its parent sums up for a reader: how many of the projects they may read in it, and in the portfolios they may read below it at any depth, last said On track, At risk and Off track in a Status update, each project counted once, and the latest Target finish among them. On desktop the row opens in place to list what the nested portfolio lists.
+_Avoid_: Aggregate, totals
+
 **Access request**:
 A reader's request, from a portfolio's banner of items they may not read, to be added as a Project member or Portfolio member of one of them; the banner names each such item only as a private project or portfolio of its owning team. The request goes to that team's own lead and Dispatchers in Team intake, or while the team has no lead to the leads of the nearest team above with one; the first of them grants or declines it with an optional reason, the requester is told either way, and the others' items show who answered and stop being new. One request per item is open at a time. An open request closes by itself, untold to the requester, once they may read the item another way or it is deleted. Agents neither ask for nor answer one.
 _Avoid_: Share request, permission request

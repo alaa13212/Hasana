@@ -55,18 +55,18 @@ public sealed class AccessRequestScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "None of this portfolio's projects are open to you.")]
-    [InlineData("ar", "لا يمكنك الاطلاع على أي من مشاريع هذه المحفظة.")]
-    public void A_portfolio_whose_projects_are_all_hidden_does_not_claim_to_list_none(string code, string empty)
+    [InlineData("en", "This portfolio lists 1 item you can't see.")]
+    [InlineData("ar", "تدرج هذه المحفظة عنصرًا واحدًا لا يمكنك رؤيته.")]
+    public void A_portfolio_whose_items_are_all_hidden_shows_the_banner_and_does_not_claim_to_list_none(string code, string empty)
     {
         UseLanguage(code);
-        Server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [] });
+        Server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), DefaultServerAnswers.ROADMAP_DETAIL with { Projects = [], HiddenItemCount = 1 });
         AnswerHidden(new HiddenItemRow(new AccessItem(AccessItemKind.Project, ZEPPELIN), "Art", IsRequested: false));
 
         IRenderedComponent<PortfolioPage> page = Show();
 
-        Assert.Contains(empty, page.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain(code == "en" ? "No projects in this portfolio yet." : "لا توجد مشاريع في هذه المحفظة بعد.", page.Markup, StringComparison.Ordinal);
+        Assert.Single(page.FindAll("#private-items"));
+        Assert.Equal(empty, page.Find("#portfolio-empty").TextContent);
     }
 
     [Fact]

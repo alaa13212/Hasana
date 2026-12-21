@@ -77,6 +77,21 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task The_banner_names_an_unreadable_nested_portfolio_beside_a_project_and_lets_its_reader_ask_for_it()
+    {
+        long board = await Portfolios(_lina).CreatePortfolioAsync(new NewPortfolioForm { Name = "Board", TeamId = _art, Visibility = ItemVisibility.Private }, Ct);
+        await Portfolios(_lina).ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = _launches, AddedPortfolioIds = [board] }, Ct);
+
+        await Requests(_omar).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Portfolio, ItemId = board }, Ct);
+
+        Assert.Equal([new HiddenItemRow(AccessItem.OfProject(_zeppelin), "Art", IsRequested: false), new HiddenItemRow(AccessItem.OfPortfolio(board), "Art", IsRequested: true)],
+            await Requests(_omar).GetHiddenItemsAsync(_launches, Ct));
+        Assert.Equal(2, (await Portfolios(_omar).GetPortfolioAsync(_launches, Ct)).HiddenItemCount);
+        Assert.Equal("Omar Haddad asks for access to the portfolio Board", Plain((await AccessItemOfAsync(_lina)).Text));
+        Assert.Empty(await Requests(_mona).GetHiddenItemsAsync(_launches, Ct));
+    }
+
+    [Fact]
     public async Task A_request_for_an_item_of_a_team_with_no_lead_goes_to_the_nearest_lead_above()
     {
         long chairs = await _workspace.CreateTeamAsync("Chairs", _props);

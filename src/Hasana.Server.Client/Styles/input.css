@@ -1172,9 +1172,22 @@
         border-radius: var(--radius-field);
     }
 
-    .row-linked :is(.btn, .dropdown, .drag-handle, .expand-button, .project-headline a) {
+    .row-linked :is(.btn, .dropdown, .drag-handle, .expand-button, .project-headline a, .nested-portfolio) {
         position: relative;
         z-index: 1;
+    }
+
+    .list-row .nested-portfolio {
+        grid-column: 1 / -1;
+        padding-inline-start: 2.5rem;
+    }
+
+    /* On a phone a nested portfolio opens as its own page. */
+    @media (width < 48rem) {
+        .expand-button.portfolio-open,
+        .list-row .nested-portfolio {
+            display: none;
+        }
     }
 
     .row-linked .dropdown.dropdown-open {
