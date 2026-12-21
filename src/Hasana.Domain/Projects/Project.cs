@@ -10,6 +10,7 @@ using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Domain.Projects;
 
@@ -51,7 +52,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public ProjectKind Kind { get; set; }
 
     /// <summary>Who may read the project and its tasks.</summary>
-    public ProjectVisibility Visibility { get; set; }
+    public ItemVisibility Visibility { get; set; }
 
     /// <summary>The id of the team that owns the project.</summary>
     public long TeamId { get; set; }
@@ -204,7 +205,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     ///     member or not as <paramref name="standing" /> says.
     /// </summary>
     public bool IsReadableBy(TeamRights rights, ReaderStanding standing) =>
-        IS_READABLE(new ReaderFacts(standing.IsWorkspaceAdmin, Visibility == ProjectVisibility.Public, rights.Has(TeamRight.WorkOnProjects), standing.IsMember));
+        IS_READABLE(new ReaderFacts(standing.IsWorkspaceAdmin, Visibility == ItemVisibility.Public, rights.Has(TeamRight.WorkOnProjects), standing.IsMember));
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);

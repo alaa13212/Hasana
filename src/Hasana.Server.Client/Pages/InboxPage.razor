@@ -3,6 +3,7 @@
 @using Hasana.Application.Import
 @using Hasana.Application.Inbox
 @using Hasana.Application.Intake
+@using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Teams
@@ -339,6 +340,7 @@
         { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject or NoticeKind.MentionedInStatusUpdate or NoticeKind.MentionedYourTeamInStatusUpdate or NoticeKind.CommentedOnStatusUpdate
             or NoticeKind.MentionedInStatusUpdateComment or NoticeKind.MentionedYourTeamInStatusUpdateComment or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject or NoticeKind.StatusUpdateDue or NoticeKind.StatusLate or NoticeKind.PastTargetFinish, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
         { Kind: NoticeKind.MentionedInRecordedDecision or NoticeKind.MentionedYourTeamInRecordedDecision, ProjectId: { } decisionsOf } => ProjectLink.DecisionsPathOf(decisionsOf),
+        { Kind: NoticeKind.AddedToPortfolio, PortfolioId: { } portfolioId } => PortfolioLink.PathOf(portfolioId),
         { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
         _ => ConnectedAgentsPage.ROUTE,
     };

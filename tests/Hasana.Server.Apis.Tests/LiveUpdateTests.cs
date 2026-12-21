@@ -10,13 +10,13 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -484,14 +484,14 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         ITeamService adminTeams = _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser);
 
         await AssertLostSightAsync(new LostSightCase(_project, outsider, () =>
-            _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Private }, Ct)));
+            _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct)));
 
         await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct);
         await AssertLostSightAsync(new LostSightCase(_project, outsider, () =>
             _mona.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct)));
 
         TestWorkspace.Member subLead = await _workspace.AddPersonToAsync("Tariq Nassar", (subTeam, TeamRole.Lead));
-        long teamPrivate = await subLead.Projects.CreateProjectAsync(new NewProjectForm { Name = "Roadmap", TeamId = subTeam, Visibility = ProjectVisibility.Private }, Ct);
+        long teamPrivate = await subLead.Projects.CreateProjectAsync(new NewProjectForm { Name = "Roadmap", TeamId = subTeam, Visibility = ItemVisibility.Private }, Ct);
         await adminTeams.SetMemberAsync(new MembershipForm { TeamId = parentTeam, PersonId = outsider.Id, Role = TeamRole.Lead }, Ct);
         await AssertLostSightAsync(new LostSightCase(teamPrivate, outsider, () =>
             adminTeams.RemoveMemberAsync(parentTeam, outsider.Id, Ct)));
@@ -508,7 +508,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         await using IAsyncDisposable listWatch = await feed.WatchAsync(LiveItem.ProjectList, listSignal.SignalAsync);
         await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), projectSignal.SignalAsync);
 
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Private }, Ct);
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct);
         await listSignal.WaitAsync();
         await projectSignal.WaitAsync();
 
@@ -528,7 +528,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         long subTeam = await _workspace.CreateTeamAsync("Mobile", parentTeam);
         TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Tariq Nassar", (subTeam, TeamRole.Lead));
         TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("NadiaMansour", (_art, TeamRole.Member));
-        long privateProject = await lead.Projects.CreateProjectAsync(new NewProjectForm { Name = "Roadmap", TeamId = subTeam, Visibility = ProjectVisibility.Private }, Ct);
+        long privateProject = await lead.Projects.CreateProjectAsync(new NewProjectForm { Name = "Roadmap", TeamId = subTeam, Visibility = ItemVisibility.Private }, Ct);
         ChangeSignal listSignal = new();
         ChangeSignal projectSignal = new();
         IChangeFeed feed = _workspace.Server.ChangeFeed(lead.Browser);
@@ -615,7 +615,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         long otherTeam = await _workspace.CreateTeamAsync("Other");
         TestWorkspace.Member subLead = await _workspace.AddPersonToAsync("Sub Lead", (subTeam, TeamRole.Lead));
         TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Outsider", (otherTeam, TeamRole.Member));
-        long privateProject = await subLead.Projects.CreateProjectAsync(new NewProjectForm { Name = "Secret", TeamId = subTeam, Visibility = ProjectVisibility.Private }, Ct);
+        long privateProject = await subLead.Projects.CreateProjectAsync(new NewProjectForm { Name = "Secret", TeamId = subTeam, Visibility = ItemVisibility.Private }, Ct);
         long intakeTeam = await _workspace.CreateTeamAsync("Intake");
 
         ChangeCase testCase = await DescribeAsync(new ChangeSetup(kind, secondProject, task, subtask, parentTeam, subTeam, subLead, outsider, privateProject, intakeTeam));
@@ -678,7 +678,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
                 return new(_omar, [LiveItem.ProjectList], () => _mona.CreateProjectAsync("Third", _art));
             case ChangeKind.ProjectVisibilityChanged:
                 return new(_omar, [LiveItem.ProjectList, new(LiveItemKind.Project, _project)],
-                    () => _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Private }, Ct));
+                    () => _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct));
             case ChangeKind.ProjectMemberAdded:
                 return new(_omar, [LiveItem.ProjectList, new(LiveItemKind.Project, _project)],
                     () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = setup.Outsider.Id }, Ct));

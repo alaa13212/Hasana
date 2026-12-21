@@ -4,6 +4,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -61,6 +62,9 @@ public sealed class InboxItem
     /// <summary>The id of the project the recipient was named owner or added a member of, or whose description mentions the recipient; null for any other kind.</summary>
     public long? ProjectId { get; set; }
 
+    /// <summary>The id of the portfolio the recipient was added a member of; null for any other kind.</summary>
+    public long? PortfolioId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When the recipient saw the item; null while it is new.</summary>
@@ -87,6 +91,10 @@ public sealed class InboxItem
     public AsanaProject? AsanaProject { get; set; }
 
     public Project? Project { get; set; }
+
+    /// <summary>The portfolio the notice is about, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public Portfolio? Portfolio { get; set; }
 
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;

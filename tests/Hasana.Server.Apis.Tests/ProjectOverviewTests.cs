@@ -10,6 +10,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -101,7 +102,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     {
         await DescribeAsync(_mona, "Open");
         long revision = (await _overviews.GetOverviewAsync(_project, Ct)).Activity.Single().RevisionId!.Value;
-        long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDescriptionChange, () => _overviews.GetDescriptionChangesAsync(secret, revision, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Overviews(_omar).GetOverviewAsync(secret, Ct));
@@ -139,7 +140,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task A_mention_of_a_person_who_may_not_read_the_project_tells_them_nothing_they_can_see()
     {
-        long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
 
         await Overviews(_mona).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = secret, Description = $"Ask [@x](hasana:person/{_omar.Id})" }, Ct);
 
@@ -162,15 +163,15 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task Visibility_and_review_rule_changes_are_recorded_and_a_change_to_nothing_is_not()
     {
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Public }, Ct);
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Private }, Ct);
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Public }, Ct);
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct);
         await _lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project }, Ct);
         await _lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, ShouldCompleteOnApproval = false, RequiredReviewerIds = [_mona.Id] }, Ct);
 
         IReadOnlyList<ProjectActivityView> activity = (await _overviews.GetOverviewAsync(_project, Ct)).Activity;
 
         Assert.Equal([ProjectActivityKind.ReviewRulesChanged, ProjectActivityKind.VisibilityChanged], activity.Select(entry => entry.Kind));
-        Assert.Equal((ProjectVisibility.Public, ProjectVisibility.Private), (activity[1].FromVisibility, activity[1].ToVisibility));
+        Assert.Equal((ItemVisibility.Public, ItemVisibility.Private), (activity[1].FromVisibility, activity[1].ToVisibility));
         Assert.Equal("Lina Farouk", activity[0].Actor.Name);
     }
 
@@ -179,7 +180,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     {
         for (int index = 0; index < 12; index++)
         {
-            await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = index % 2 == 0 ? ProjectVisibility.Private : ProjectVisibility.Public }, Ct);
+            await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = index % 2 == 0 ? ItemVisibility.Private : ItemVisibility.Public }, Ct);
             _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
         }
 
@@ -194,7 +195,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task A_project_with_ten_entries_or_fewer_has_no_more()
     {
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ProjectVisibility.Private }, Ct);
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct);
 
         Assert.False((await _overviews.GetOverviewAsync(_project, Ct)).HasMoreActivity);
     }
@@ -202,7 +203,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task Project_members_show_for_a_Private_project_only()
     {
-        long secret = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
         await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _omar.Id }, Ct);
 
         Assert.Null((await _overviews.GetOverviewAsync(_project, Ct)).Members);

@@ -1,0 +1,29 @@
+@using Hasana.Application.Portfolios
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing)
+{
+    <PageHeading Text="@Localizer["PortfolioNotFound"]"/>
+}
+else if (Detail is { } detail)
+{
+    @ChildContent(detail)
+}
+else
+{
+    <p>@Localizer["Loading"]</p>
+}
+
+@code {
+    /// <summary>Whether the portfolio cannot be read, which shows that it does not exist.</summary>
+    [Parameter, EditorRequired]
+    public bool IsMissing { get; set; }
+
+    /// <summary>The portfolio once it is read; null while it loads.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioDetail? Detail { get; set; }
+
+    /// <summary>What the page shows of the portfolio once it is read.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<PortfolioDetail> ChildContent { get; set; } = null!;
+}

@@ -49,6 +49,9 @@ public sealed record Notice
     /// <summary>The id of the project the recipient was named owner or added a member of, whose description mentions the recipients, whose Status update is due or late, or which passed its Target finish; null for any other kind.</summary>
     public long? ProjectId { get; init; }
 
+    /// <summary>The id of the portfolio the recipient was added a member of; null for any other kind.</summary>
+    public long? PortfolioId { get; init; }
+
     /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>
     public NoticeStake StakeOf(long personId) =>
         (RequesterId == personId ? NoticeStake.Requester : NoticeStake.None) | (AssigneeId == personId ? NoticeStake.Assignee : NoticeStake.None);

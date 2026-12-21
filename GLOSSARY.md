@@ -214,7 +214,7 @@ A person added to a Private project, as it is created or later, by someone who w
 _Avoid_: Collaborator, guest (a guest is a team role)
 
 **Portfolio**:
-A named collection of projects and other portfolios, created for one team by its lead or a lead above and changed by whoever works on that team's projects; Public or Private as a project is, and workspace admins read every one. A project or portfolio may sit in many portfolios, at any depth but never inside itself, and being listed in one grants nothing on it. Items a reader may not read are left out of its rows and totals and named only in its Access request banner.
+A named collection of projects and other portfolios, created for one team by its lead or a lead above and changed by whoever works on that team's projects; Public or Private as a project is, and workspace admins read every one. A project or portfolio may sit in many portfolios, at any depth but never inside itself, and being listed in one grants nothing on it. Only that team's lead, a lead above or a workspace admin deletes one, which leaves what it lists untouched. Items a reader may not read are left out of its rows and totals and named only in its Access request banner.
 _Avoid_: Program, folder
 
 **Access request**:
@@ -222,12 +222,16 @@ A reader's request, from a portfolio's banner of items they may not read, to be 
 _Avoid_: Share request, permission request
 
 **Portfolio member**:
-A person added to a Private portfolio by whoever may change it, so that people outside its owning team may read it; a portfolio member may read but not change it, and reads none of the projects in it by that alone.
+A person added to a portfolio by whoever may change it, so that while it is Private people outside its owning team may read it, as a Project member reads a Private project; a portfolio member may read but not change it, and reads none of the projects in it by that alone.
 _Avoid_: Portfolio viewer, collaborator
 
 **Portfolio field**:
 A Text, Number or Dropdown field that belongs to one portfolio, with a value per project or portfolio in it set by whoever may change the portfolio; the same project may hold different values in different portfolios.
 _Avoid_: Custom field (that belongs to a project and is valued per task)
+
+**Project headline**:
+The one line that sums up a project in a portfolio's row and heads its Overview: a Delivery project's task progress, latest Status update and Target finish, red when late, which the Overview shows as its editable dates; a Backlog's Backlog health: its open tasks, tasks completed in the Backlog completion window and its oldest open task's age, with its name to a reader who may read it. A portfolio hides completed Delivery projects behind Show completed.
+_Avoid_: Project summary, project card
 
 **Project owner**:
 The one person a project may name as answerable for its Status updates, its creator by default; whoever works on the owning team's projects names them from among those people, and a Departure that takes them out of that group clears it. A Delivery project with no owner sends its Status update reminders to those its Status late notice goes to.
@@ -247,7 +251,7 @@ A Delivery project whose Status update is past its due day: its last status stil
 What a Backlog shows in place of a Status update, counted live as plain numbers with no threshold or colour: its open tasks, subtasks not counted; the age of its oldest open task, counted from creation; and how many tasks it completed within the Backlog completion window. It counts every one of the Backlog's tasks whatever the reader may read, so everyone sees the same numbers, and an oldest task the reader may not read shows its age without its name or a link.
 
 **Overview**:
-A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its counts of tasks Waiting in Intake (open ones in a team's Intake), In review (a review status other than Awaiting decision) and Awaiting decision, each only of tasks the reader may read and linking to the project's List with that filter, its latest Decisions and its Project activity; a Delivery project adds its dates, Milestones and Status updates, a Backlog its Backlog health. Whoever may save the project's default view may make Overview the tab the project opens on.
+A project's tab that says what the project is and how it stands, read by whoever may read the project: its Project description, Project roles, Key resources, Project members when Private, the portfolios it sits in that the reader may read, its counts of tasks Waiting in Intake (open ones in a team's Intake), In review (a review status other than Awaiting decision) and Awaiting decision, each only of tasks the reader may read and linking to the project's List with that filter, its latest Decisions and its Project activity; it is headed by its Project headline, and a Delivery project adds its Milestones and Status updates. Whoever may save the project's default view may make Overview the tab the project opens on.
 _Avoid_: Project home, project brief
 
 **Project activity**:
@@ -314,7 +318,7 @@ Text with formatting, such as a task's description, stored as CommonMark Markdow
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A saved description or Comment that holds a Mention of a person new to it makes that person a Follower, and one of a task new to it relates that task (see Related task). Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`) and shows as a private portfolio until portfolios exist.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A saved description or Comment that holds a Mention of a person new to it makes that person a Follower, and one of a task new to it relates that task (see Related task). Names are never stored: the text holds only the address, and opening an editor writes each current name, or "Private task" and the like, into the brackets. A portfolio is a target too (`hasana:portfolio/2`).
 _Avoid_: Tag, @-name
 
 **Comment**:

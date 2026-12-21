@@ -8,9 +8,9 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -143,7 +143,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_history_of_a_merge_does_not_name_a_task_the_reader_may_not_read()
     {
-        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long original = await _cast.Mona.QuickAddAsync(secret, "Merge teams");
         await _cast.Mona.AssignTeamAsync(original, _cast.EngineeringId);
 
@@ -156,7 +156,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_duplicate_is_merged_into_another_readable_task_that_is_not_Rejected()
     {
-        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ProjectVisibility.Private));
+        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long hidden = await _cast.Mona.QuickAddAsync(secret, "Merge teams");
         long rejected = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Draw the hero");
         await _cast.Workspace.SetStatusDirectlyAsync(rejected, WorkStatus.Rejected);

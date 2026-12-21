@@ -69,11 +69,11 @@ public sealed class BacklogHealthTests(PostgresContainer postgres) : IAsyncLifet
         await sara.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = await sara.QuickAddAsync(backlog, "Done"), Status = WorkStatus.Done }, Ct);
         isolated.Server.Clock.Advance(TimeSpan.FromDays(30));
 
-        Assert.Equal(new BacklogHealth(0, null, 1, 30), (await isolated.Server.Api<IProjectOverviewService>(sara.Browser).GetOverviewAsync(backlog, Ct)).BacklogHealth);
+        Assert.Equal(new BacklogHealth(0, null, 1, 30), (await isolated.Server.Api<IProjectOverviewService>(sara.Browser).GetOverviewAsync(backlog, Ct)).Headline?.Backlog);
 
         isolated.Server.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        Assert.Equal(new BacklogHealth(0, null, 0, 30), (await isolated.Server.Api<IProjectOverviewService>(sara.Browser).GetOverviewAsync(backlog, Ct)).BacklogHealth);
+        Assert.Equal(new BacklogHealth(0, null, 0, 30), (await isolated.Server.Api<IProjectOverviewService>(sara.Browser).GetOverviewAsync(backlog, Ct)).Headline?.Backlog);
     }
 
     [Fact]
@@ -100,5 +100,5 @@ public sealed class BacklogHealthTests(PostgresContainer postgres) : IAsyncLifet
     private async Task CompleteAsync(long taskId) => await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = WorkStatus.Done }, Ct);
 
     private async Task<BacklogHealth?> HealthAsync(TestWorkspace.Member member, long projectId) =>
-        (await _workspace.Server.Api<IProjectOverviewService>(member.Browser).GetOverviewAsync(projectId, Ct)).BacklogHealth;
+        (await _workspace.Server.Api<IProjectOverviewService>(member.Browser).GetOverviewAsync(projectId, Ct)).Headline?.Backlog;
 }

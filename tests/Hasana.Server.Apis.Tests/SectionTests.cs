@@ -4,13 +4,13 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -138,7 +138,7 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_assignee_who_cannot_read_the_project_changes_the_sections_of_their_task_s_subtasks()
     {
-        long secret = await _mona.CreateProjectAsync("Reorg", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorg", (_art, ItemVisibility.Private));
         long writing = await _workspace.CreateTeamAsync("Writing");
         TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (writing, TeamRole.Member));
         TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Karim", (writing, TeamRole.Lead));
@@ -158,7 +158,7 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long section = await AddSubtaskSectionAsync("Ink");
         long subtask = await AddSubtaskAsync("Outline");
-        long secret = await _mona.CreateProjectAsync("Reorg", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorg", (_art, ItemVisibility.Private));
         long hidden = await _mona.QuickAddAsync(secret, "Plan the reorg");
         long hiddenSection = await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = hidden, Name = "Draft" }, Ct);
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");

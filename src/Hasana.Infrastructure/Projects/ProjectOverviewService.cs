@@ -19,12 +19,13 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering, IBacklogHealthReader health, IProjectDecisionsReader decisions) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering, IProjectDecisionsReader decisions, IProjectHeadlines headlines, IPortfolioAccess portfolios) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -32,7 +33,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
     {
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
         bool canEdit = await access.CanWorkAsync(project.TeamId, cancellationToken);
-        IReadOnlyList<ProjectMemberSummary>? members = project.Visibility == ProjectVisibility.Private ? await ReadMembersAsync(projectId, cancellationToken) : null;
+        IReadOnlyList<ProjectMemberSummary>? members = project.Visibility == ItemVisibility.Private ? await ReadMembersAsync(projectId, cancellationToken) : null;
         IReadOnlyList<ProjectActivityView> latest = await ReadActivityAsync(projectId, LATEST_ACTIVITY + 1, cancellationToken);
         Person? owner = await db.People.AsNoTracking().SingleOrDefaultAsync(person => person.Id == project.OwnerId, cancellationToken);
         (string description, string descriptionHtml) = await richText.ShowAsync(project.Description, canEdit, cancellationToken);
@@ -40,11 +41,12 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner))
         {
             Decisions = await decisions.ReadAsync(new ProjectDecisionsQuery { ProjectId = projectId }, ProjectOverview.LATEST_DECISIONS, cancellationToken),
-            BacklogHealth = project.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
             Roles = await ReadRolesAsync(project, cancellationToken),
             KeyResources = AttachmentView.ListOf(
                 await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId && attachment.RecordedDecisionId == null).ToListAsync(cancellationToken),
                 _ => canEdit),
+            Headline = (await headlines.ReadAsync(db.Projects.Where(item => item.Id == projectId), cancellationToken)).Single().Headline,
+            Portfolios = await portfolios.ReadListingAsync(projectId, cancellationToken),
         };
     }
 

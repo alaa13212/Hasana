@@ -36,7 +36,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
                 throw new RefusedException(Refusal.UnknownDeletedItem);
 
             await changes.UpdateInBulkAsync(new BulkUpdate<Project>(db.Projects.IgnoreQueryFilters().Where(project => project.Id == id),
-                setters => setters.SetProperty(project => project.DeletedAt, (DateTimeOffset?)null).SetProperty(project => project.DeletedById, (long?)null), reach.ProjectAccess(id)), cancellationToken);
+                setters => setters.SetProperty(project => project.DeletedAt, (DateTimeOffset?)null).SetProperty(project => project.DeletedById, (long?)null), await reach.ProjectAccessAsync(db, id, cancellationToken)), cancellationToken);
             IQueryable<TaskHome> homes = db.TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == id);
             long[] listedIds = await homes.Where(home => home.Task.ParentId == null).Select(home => home.TaskId).ToArrayAsync(cancellationToken);
             await BringBackAsync(id, listedIds, cancellationToken);

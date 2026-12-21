@@ -2,9 +2,9 @@ using Hasana.Application.Activity;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -130,7 +130,7 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_reader_sees_only_the_tags_that_a_home_they_can_read_lists()
     {
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ItemVisibility.Private));
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = secret }, Ct);
         string falcon = Tag("Falcon");
         string urgent = Tag("Urgent");
@@ -146,7 +146,7 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_assignee_who_reads_none_of_the_task_s_projects_sees_and_changes_none_of_its_tags()
     {
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ItemVisibility.Private));
         long hidden = await _mona.QuickAddAsync(secret, "Storyboard");
         string falconName = Tag("Falcon");
         await AddNewAsync(hidden, falconName);

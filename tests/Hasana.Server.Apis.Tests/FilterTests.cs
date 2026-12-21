@@ -7,12 +7,12 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -120,7 +120,7 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_private_projects_fields_are_not_offered_or_matched_for_someone_who_cannot_read_it()
     {
-        long secret = await _lead.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
         long outsiderTeam = await _workspace.CreateTeamAsync("Audio");
         TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Aziz", (outsiderTeam, TeamRole.Member));
         long field = await DropdownAsync((secret, "Mood"), "Dark");

@@ -2,9 +2,9 @@ using Hasana.Application.Activity;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -135,7 +135,7 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_field_of_a_project_the_caller_cannot_read_is_answered_as_unknown()
     {
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ItemVisibility.Private));
         long budget = await CreateAsync((secret, "Budget"), CustomFieldKind.Number);
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
 
@@ -247,7 +247,7 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Member));
         long tools = await lina.CreateProjectAsync("Tools", engineering);
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ItemVisibility.Private));
         long budget = await CreateAsync((secret, "Budget"), CustomFieldKind.Number);
 
         Assert.DoesNotContain(await lina.Fields.GetCloneableFieldsAsync(tools, Ct), field => field.Id == budget);
@@ -270,7 +270,7 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_task_in_several_projects_offers_the_fields_of_each_it_can_be_read_through_and_names_them()
     {
         long ideas = await _mona.CreateProjectAsync("Ideas", _art);
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ItemVisibility.Private));
         long size = await CreateAsync((_spring, "Size"), CustomFieldKind.Text);
         long theme = await CreateAsync((ideas, "Theme"), CustomFieldKind.Text);
         long budget = await CreateAsync((secret, "Budget"), CustomFieldKind.Text);
@@ -368,7 +368,7 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task An_assignee_who_reads_none_of_the_task_s_projects_learns_nothing_of_its_fields()
     {
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ItemVisibility.Private));
         long hidden = await _mona.QuickAddAsync(secret, "Storyboard");
         long size = await CreateDropdownAsync((secret, "Codename"), "Falcon");
         long falcon = (await FieldsOf(secret))[0].Options[0].Id;

@@ -594,12 +594,6 @@
   <data name="ProjectKindBacklog" xml:space="preserve">
     <value>Backlog</value>
   </data>
-  <data name="ProjectVisibilityPublic" xml:space="preserve">
-    <value>Public to the workspace</value>
-  </data>
-  <data name="ProjectVisibilityPrivate" xml:space="preserve">
-    <value>Private</value>
-  </data>
   <data name="ProjectVisibility" xml:space="preserve">
     <value>Visibility</value>
   </data>
@@ -611,9 +605,6 @@
   </data>
   <data name="AddToProject" xml:space="preserve">
     <value>Add to project</value>
-  </data>
-  <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
-    <value>Choose public to the workspace or private.</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
     <value>Choose weekly, every 2 weeks, monthly or off.</value>
@@ -5840,5 +5831,101 @@
   </data>
   <data name="SearchOperatorOwner" xml:space="preserve">
     <value>owner</value>
+  </data>
+  <data name="ItemVisibilityPublic" xml:space="preserve">
+    <value>Public to the workspace</value>
+  </data>
+  <data name="ItemVisibilityPrivate" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="RefusalUnknownVisibility" xml:space="preserve">
+    <value>Choose public to the workspace or private.</value>
+  </data>
+  <data name="Portfolios" xml:space="preserve">
+    <value>Portfolios</value>
+  </data>
+  <data name="CreatePortfolio" xml:space="preserve">
+    <value>Create portfolio</value>
+  </data>
+  <data name="PortfolioName" xml:space="preserve">
+    <value>Portfolio name</value>
+  </data>
+  <data name="PortfolioTeamHint" xml:space="preserve">
+    <value>You can pick a team you lead or a team beneath it. Everyone who works on its projects can change the portfolio.</value>
+  </data>
+  <data name="PortfolioVisibility" xml:space="preserve">
+    <value>Who can see this portfolio</value>
+  </data>
+  <data name="PortfolioVisibilityIntro" xml:space="preserve">
+    <value>Seeing a portfolio never shows a project the person can't already read.</value>
+  </data>
+  <data name="PortfolioSharedWithTeam" xml:space="preserve">
+    <value>People who work on the owning team's projects and workspace admins can already read it.</value>
+  </data>
+  <data name="NoPortfolios" xml:space="preserve">
+    <value>No portfolios yet.</value>
+  </data>
+  <data name="PortfolioNotFound" xml:space="preserve">
+    <value>This portfolio does not exist.</value>
+  </data>
+  <data name="AddProjectToPortfolio" xml:space="preserve">
+    <value>Add project</value>
+  </data>
+  <data name="AddToPortfolio" xml:space="preserve">
+    <value>Add to portfolio</value>
+  </data>
+  <data name="RenamePortfolio" xml:space="preserve">
+    <value>Rename portfolio</value>
+  </data>
+  <data name="PortfolioSettings" xml:space="preserve">
+    <value>Portfolio settings</value>
+  </data>
+  <data name="ShowCompletedProjects" xml:space="preserve">
+    <value>Show completed ({0})</value>
+  </data>
+  <data name="NoPortfolioProjects" xml:space="preserve">
+    <value>No projects in this portfolio yet.</value>
+  </data>
+  <data name="RemoveFromPortfolio" xml:space="preserve">
+    <value>Remove {0} from the portfolio</value>
+  </data>
+  <data name="PortfolioMembers" xml:space="preserve">
+    <value>Portfolio members</value>
+  </data>
+  <data name="PortfolioMembersIntro" xml:space="preserve">
+    <value>Portfolio members can read the portfolio but not change it. They see only the projects they can already read.</value>
+  </data>
+  <data name="NoPortfolioMembers" xml:space="preserve">
+    <value>No Portfolio members yet.</value>
+  </data>
+  <data name="DeletePortfolio" xml:space="preserve">
+    <value>Delete portfolio</value>
+  </data>
+  <data name="DeletePortfolioIntro" xml:space="preserve">
+    <value>The portfolio {0} is deleted for good. The projects it lists stay as they are.</value>
+  </data>
+  <data name="DeletePortfolioChangeNote" xml:space="preserve">
+    <value>Only the leads of {0}, the leads of a team above it and workspace admins can delete this portfolio.</value>
+  </data>
+  <data name="RefusalMissingPortfolioName" xml:space="preserve">
+    <value>Give the portfolio a name.</value>
+  </data>
+  <data name="RefusalUnknownPortfolio" xml:space="preserve">
+    <value>This portfolio no longer exists. Reload the page.</value>
+  </data>
+  <data name="RefusalPortfolioCreationNotAllowed" xml:space="preserve">
+    <value>Only the leads of a team, or of a team above it, can create a portfolio for it.</value>
+  </data>
+  <data name="RefusalPortfolioChangeNotAllowed" xml:space="preserve">
+    <value>Only people who work on the owning team's projects can change this portfolio.</value>
+  </data>
+  <data name="RefusalPortfolioDeleteNotAllowed" xml:space="preserve">
+    <value>Only the owning team's leads, the leads of a team above it and workspace admins can delete this portfolio.</value>
+  </data>
+  <data name="NoProjectPortfolios" xml:space="preserve">
+    <value>This project is in no portfolio you can see.</value>
+  </data>
+  <data name="PortfolioOwnedBy" xml:space="preserve">
+    <value>Owned by {0}</value>
   </data>
 </root>

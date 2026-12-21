@@ -6,9 +6,9 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -194,7 +194,7 @@ public sealed class ReassignmentTests(PostgresContainer postgres) : IAsyncLifeti
     [Fact]
     public async Task Readers_and_their_rights_stay_as_they_were_and_nobody_sees_a_flagged_task_they_cannot_read()
     {
-        long secret = await _lina.CreateProjectAsync("Restructure", (_engineering, ProjectVisibility.Private));
+        long secret = await _lina.CreateProjectAsync("Restructure", (_engineering, ItemVisibility.Private));
         long hidden = await _lina.QuickAddAsync(secret, "Plan it");
         await _lina.AssignAsync(hidden, _omar.Id);
 

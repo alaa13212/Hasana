@@ -594,12 +594,6 @@
   <data name="ProjectKindBacklog" xml:space="preserve">
     <value>قائمة الأعمال المؤجلة</value>
   </data>
-  <data name="ProjectVisibilityPublic" xml:space="preserve">
-    <value>عام لمساحة العمل</value>
-  </data>
-  <data name="ProjectVisibilityPrivate" xml:space="preserve">
-    <value>خاص</value>
-  </data>
   <data name="ProjectVisibility" xml:space="preserve">
     <value>الرؤية</value>
   </data>
@@ -611,9 +605,6 @@
   </data>
   <data name="AddToProject" xml:space="preserve">
     <value>إضافة إلى المشروع</value>
-  </data>
-  <data name="RefusalUnknownProjectVisibility" xml:space="preserve">
-    <value>اختر عامًا لمساحة العمل أو خاصًا.</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
     <value>اختر أسبوعيًا أو كل أسبوعين أو شهريًا أو متوقفًا.</value>
@@ -5840,5 +5831,101 @@
   </data>
   <data name="SearchOperatorOwner" xml:space="preserve">
     <value>المالك</value>
+  </data>
+  <data name="ItemVisibilityPublic" xml:space="preserve">
+    <value>عام لمساحة العمل</value>
+  </data>
+  <data name="ItemVisibilityPrivate" xml:space="preserve">
+    <value>خاص</value>
+  </data>
+  <data name="RefusalUnknownVisibility" xml:space="preserve">
+    <value>اختر عامًا لمساحة العمل أو خاصًا.</value>
+  </data>
+  <data name="Portfolios" xml:space="preserve">
+    <value>المحافظ</value>
+  </data>
+  <data name="CreatePortfolio" xml:space="preserve">
+    <value>إنشاء محفظة</value>
+  </data>
+  <data name="PortfolioName" xml:space="preserve">
+    <value>اسم المحفظة</value>
+  </data>
+  <data name="PortfolioTeamHint" xml:space="preserve">
+    <value>يمكنك اختيار فريق تقوده أو فريق تحته. ويستطيع كل من يعمل على مشاريعه تغيير المحفظة.</value>
+  </data>
+  <data name="PortfolioVisibility" xml:space="preserve">
+    <value>من يستطيع رؤية هذه المحفظة</value>
+  </data>
+  <data name="PortfolioVisibilityIntro" xml:space="preserve">
+    <value>رؤية المحفظة لا تكشف أبدًا مشروعًا لا يستطيع الشخص قراءته أصلًا.</value>
+  </data>
+  <data name="PortfolioSharedWithTeam" xml:space="preserve">
+    <value>من يعملون على مشاريع الفريق المالك ومديرو مساحة العمل يمكنهم قراءتها بالفعل.</value>
+  </data>
+  <data name="NoPortfolios" xml:space="preserve">
+    <value>لا توجد محافظ بعد.</value>
+  </data>
+  <data name="PortfolioNotFound" xml:space="preserve">
+    <value>هذه المحفظة غير موجودة.</value>
+  </data>
+  <data name="AddProjectToPortfolio" xml:space="preserve">
+    <value>إضافة مشروع</value>
+  </data>
+  <data name="AddToPortfolio" xml:space="preserve">
+    <value>إضافة إلى المحفظة</value>
+  </data>
+  <data name="RenamePortfolio" xml:space="preserve">
+    <value>إعادة تسمية المحفظة</value>
+  </data>
+  <data name="PortfolioSettings" xml:space="preserve">
+    <value>إعدادات المحفظة</value>
+  </data>
+  <data name="ShowCompletedProjects" xml:space="preserve">
+    <value>إظهار المكتملة ({0})</value>
+  </data>
+  <data name="NoPortfolioProjects" xml:space="preserve">
+    <value>لا توجد مشاريع في هذه المحفظة بعد.</value>
+  </data>
+  <data name="RemoveFromPortfolio" xml:space="preserve">
+    <value>إزالة {0} من المحفظة</value>
+  </data>
+  <data name="PortfolioMembers" xml:space="preserve">
+    <value>أعضاء المحفظة</value>
+  </data>
+  <data name="PortfolioMembersIntro" xml:space="preserve">
+    <value>يستطيع أعضاء المحفظة قراءتها دون تغييرها. ولا يرون إلا المشاريع التي يستطيعون قراءتها أصلًا.</value>
+  </data>
+  <data name="NoPortfolioMembers" xml:space="preserve">
+    <value>لا يوجد أعضاء في المحفظة بعد.</value>
+  </data>
+  <data name="DeletePortfolio" xml:space="preserve">
+    <value>حذف المحفظة</value>
+  </data>
+  <data name="DeletePortfolioIntro" xml:space="preserve">
+    <value>تُحذف المحفظة {0} نهائيًا. وتبقى المشاريع التي تدرجها كما هي.</value>
+  </data>
+  <data name="DeletePortfolioChangeNote" xml:space="preserve">
+    <value>يستطيع حذف هذه المحفظة قادة {0} وقادة أي فريق أعلى منه ومديرو مساحة العمل فقط.</value>
+  </data>
+  <data name="RefusalMissingPortfolioName" xml:space="preserve">
+    <value>أعطِ المحفظة اسمًا.</value>
+  </data>
+  <data name="RefusalUnknownPortfolio" xml:space="preserve">
+    <value>هذه المحفظة لم تعد موجودة. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalPortfolioCreationNotAllowed" xml:space="preserve">
+    <value>لا يستطيع إنشاء محفظة لفريق إلا قادته أو قادة فريق أعلى منه.</value>
+  </data>
+  <data name="RefusalPortfolioChangeNotAllowed" xml:space="preserve">
+    <value>لا يستطيع تغيير هذه المحفظة إلا من يعملون على مشاريع الفريق المالك.</value>
+  </data>
+  <data name="RefusalPortfolioDeleteNotAllowed" xml:space="preserve">
+    <value>لا يستطيع حذف هذه المحفظة إلا قادة الفريق المالك وقادة أي فريق أعلى منه ومديرو مساحة العمل.</value>
+  </data>
+  <data name="NoProjectPortfolios" xml:space="preserve">
+    <value>هذا المشروع ليس في أي محفظة تستطيع رؤيتها.</value>
+  </data>
+  <data name="PortfolioOwnedBy" xml:space="preserve">
+    <value>يملكها {0}</value>
   </data>
 </root>

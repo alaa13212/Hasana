@@ -6,6 +6,7 @@
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Visibility
 @inject IProjectService ProjectService
 @inject IDeletionService Deletion
 @inject NavigationManager Navigation
@@ -34,16 +35,18 @@ else
         <ProjectTags @key="@($"tags-{ProjectId}")" ProjectId="ProjectId" Settings="settings"/>
         <StatusCadenceSection @key="@($"cadence-{ProjectId}")" ProjectId="ProjectId" TeamName="@settings.TeamName"/>
 
-        <SettingPicker TValue="ProjectVisibility" Id="project-visibility" Heading="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
+        <SettingPicker TValue="ItemVisibility" Id="project-visibility" Heading="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
                        Value="settings.Visibility" ValueChanged="VisibilityAsync" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"/>
 
         <SettingPicker TValue="ShiftMode" Id="project-shift-mode" Heading="@Localizer["ShiftMode"]" Intro="@Localizer["ShiftModeIntro"]" Items="SHIFT_MODES"
                        ItemText="Localizer.Name" Value="settings.ShiftMode" ValueChanged="ShiftModeAsync" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"
                        PickerClass="w-full sm:w-md"/>
 
-        @if (settings.Visibility == ProjectVisibility.Private)
+        @if (settings.Visibility == ItemVisibility.Private)
         {
-            <ProjectMembers ProjectId="ProjectId" CanEdit="settings.CanEdit"/>
+            <MemberSection TMember="ProjectMemberSummary" TForm="ProjectMemberForm" Kind="project" Heading="@Localizer["ProjectMembers"]" EmptyText="@Localizer["NoProjectMembers"]"
+                           SubmitText="@Localizer["AddToProject"]" CanEdit="settings.CanEdit" Read="ReadMembersAsync" PersonIdOf="PersonIdOf" NameOf="NameOf"
+                           NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
         }
 
         <PageSection Id="delete-project-section" Heading="@Localizer["DeleteProject"]">
@@ -67,7 +70,7 @@ else
     /// <summary>Where a project's settings page lives.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.SETTINGS_SEGMENT;
 
-    private static readonly IReadOnlyList<ProjectVisibility> VISIBILITIES = Enum.GetValues<ProjectVisibility>();
+    private static readonly IReadOnlyList<ItemVisibility> VISIBILITIES = Enum.GetValues<ItemVisibility>();
     private static readonly IReadOnlyList<ShiftMode> SHIFT_MODES = Enum.GetValues<ShiftMode>();
 
     private ProjectSettings? _settings;
@@ -106,8 +109,20 @@ else
         new(ProjectLink.PathOf(settings.Id), settings.Name, IsTyped: true),
     ];
 
-    private Task VisibilityAsync(ProjectVisibility visibility) =>
+    private Task VisibilityAsync(ItemVisibility visibility) =>
         ActAsync(() => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None));
+
+    private static long PersonIdOf(ProjectMemberSummary member) => member.PersonId;
+
+    private static string NameOf(ProjectMemberSummary member) => member.Name;
+
+    private Task<IReadOnlyList<ProjectMemberSummary>> ReadMembersAsync(CancellationToken cancellationToken) => ProjectService.GetMembersAsync(ProjectId, cancellationToken);
+
+    private ProjectMemberForm NewMemberForm() => new() { ProjectId = ProjectId };
+
+    private Task AddMemberAsync(ProjectMemberForm form) => ProjectService.AddMemberAsync(form, CancellationToken.None);
+
+    private Task RemoveMemberAsync(ProjectMemberForm form) => ProjectService.RemoveMemberAsync(form, CancellationToken.None);
 
     private Task ShiftModeAsync(ShiftMode mode) =>
         ActAsync(() => ProjectService.SetShiftModeAsync(new ShiftModeForm { ProjectId = ProjectId, ShiftMode = mode }, CancellationToken.None));

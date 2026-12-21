@@ -207,6 +207,9 @@
   <data name="AddedToProject" xml:space="preserve">
     <value>أضافك {0} إلى المشروع {7}</value>
   </data>
+  <data name="AddedToPortfolio" xml:space="preserve">
+    <value>أضافك {0} إلى المحفظة {7}</value>
+  </data>
   <data name="CommentedOnStatusUpdate" xml:space="preserve">
     <value>علّق {0} على تحديث الحالة الذي نشرته لمشروع {7}</value>
   </data>

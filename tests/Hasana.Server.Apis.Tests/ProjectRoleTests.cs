@@ -7,6 +7,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -34,7 +35,7 @@ public sealed class ProjectRoleTests(PostgresContainer postgres) : IAsyncLifetim
         _guest = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Guest));
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
         _public = await _mona.CreateProjectAsync("Spring release", _art);
-        _private = await _mona.CreateProjectAsync("Secret", (_art, ProjectVisibility.Private));
+        _private = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -119,7 +120,7 @@ public sealed class ProjectRoleTests(PostgresContainer postgres) : IAsyncLifetim
         await GiveAsync(_mona, (_public, _omar.Id, "Designer"));
         await GiveAsync(_mona, (_public, _mona.Id, "Producer"));
 
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _public, Visibility = ProjectVisibility.Private }, Ct);
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _public, Visibility = ItemVisibility.Private }, Ct);
 
         await AssertDroppedAsync(_public, _omar);
         Assert.Equal(_mona.Id, Assert.Single((await OverviewAsync(_mona, _public)).Roles).Person.Id);

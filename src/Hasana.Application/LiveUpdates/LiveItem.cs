@@ -6,8 +6,14 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
     /// <summary>The id of <see cref="ProjectList" />.</summary>
     private const long PROJECT_LIST_ID = 0;
 
+    /// <summary>The id of <see cref="PortfolioList" />.</summary>
+    private const long PORTFOLIO_LIST_ID = 0;
+
     /// <summary>The workspace's list of projects.</summary>
     public static LiveItem ProjectList => new(LiveItemKind.ProjectList, PROJECT_LIST_ID);
+
+    /// <summary>The workspace's list of portfolios.</summary>
+    public static LiveItem PortfolioList => new(LiveItemKind.PortfolioList, PORTFOLIO_LIST_ID);
 
     /// <summary>The workspace's import from Asana.</summary>
     public static LiveItem Import => new(LiveItemKind.Import, 0);

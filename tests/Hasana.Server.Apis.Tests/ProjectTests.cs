@@ -4,6 +4,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -56,13 +57,13 @@ public sealed class ProjectTests(PostgresContainer postgres)
 
         ProjectSettings asLead = await lead.Projects.GetProjectSettingsAsync(project, Ct);
 
-        Assert.Equal((project, "Spring release", art, "Art", ProjectVisibility.Public), (asLead.Id, asLead.Name, asLead.TeamId, asLead.TeamName, asLead.Visibility));
+        Assert.Equal((project, "Spring release", art, "Art", ItemVisibility.Public), (asLead.Id, asLead.Name, asLead.TeamId, asLead.TeamName, asLead.Visibility));
         Assert.Equal([(true, true), (true, false), (false, false), (false, false), (false, true)], new[]
         {
             await RightsAsync(lead, project), await RightsAsync(mona, project), await RightsAsync(guest, project), await RightsAsync(outsider, project), await RightsAsync(workspace.Admin, project),
         });
 
-        await mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Private }, Ct);
+        await mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ItemVisibility.Private }, Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => outsider.Projects.GetProjectSettingsAsync(project, Ct));
     }
@@ -84,7 +85,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
             [
                 () => person.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = project, Name = $"Field of {person.Id}" }, Ct),
                 () => person.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = project, Name = $"Tag of {person.Id}" }, Ct),
-                () => person.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ProjectVisibility.Public }, Ct),
+                () => person.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ItemVisibility.Public }, Ct),
             ];
             foreach (Func<Task> change in changes)
             {

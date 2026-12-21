@@ -16,6 +16,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -1191,9 +1192,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
     private void MakeLaunchPrivate(bool canEdit = true)
     {
-        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Visibility = ProjectVisibility.Private, CanEdit = canEdit });
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Visibility = ItemVisibility.Private, CanEdit = canEdit });
         Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default),
-            DefaultServerAnswers.LAUNCH_SETTINGS with { Visibility = ProjectVisibility.Private, CanEdit = canEdit });
+            DefaultServerAnswers.LAUNCH_SETTINGS with { Visibility = ItemVisibility.Private, CanEdit = canEdit });
     }
 
     private static void Open(IRenderedComponent<ProjectPage> page, long taskId) => page.Find($"#task-{taskId}").Click();

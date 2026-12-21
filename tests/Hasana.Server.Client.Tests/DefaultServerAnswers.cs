@@ -19,6 +19,7 @@ using Hasana.Application.Localisation;
 using Hasana.Application.MyWork;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -41,6 +42,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -60,6 +62,8 @@ internal static class DefaultServerAnswers
     public const long CHARACTERS = 2;
     public const long RIGGING = 3;
     public const long ENGINEERING = 4;
+
+    public const long ROADMAP = 51;
 
     public const long SIZE_LIMIT = 10 * 1024 * 1024;
     public const string MCP_ADDRESS = "https://hasana.alnoor.example/mcp";
@@ -92,12 +96,12 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<ProjectSummary> PROJECTS =
     [
-        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, ProjectVisibility.Public, ART, "Art"),
-        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, CHARACTERS, "الشخصيات"),
+        new ProjectSummary(IDEAS, "أفكار", ProjectKind.Backlog, ItemVisibility.Public, ART, "Art"),
+        new ProjectSummary(LAUNCH, "Launch", ProjectKind.Delivery, ItemVisibility.Public, CHARACTERS, "الشخصيات"),
     ];
 
     public static readonly ProjectDetail LAUNCH_DETAIL = new(
-        LAUNCH, "Launch", ProjectKind.Delivery, ProjectVisibility.Public, CHARACTERS, "الشخصيات", true, TaskFilter.All, 14, null,
+        LAUNCH, "Launch", ProjectKind.Delivery, ItemVisibility.Public, CHARACTERS, "الشخصيات", true, TaskFilter.All, 14, null,
         [
             new SectionView(null, null, [new TaskRow(SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 2)]),
             new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
@@ -105,9 +109,24 @@ internal static class DefaultServerAnswers
 
     public static readonly ProjectOverview LAUNCH_OVERVIEW = new(true, "Ship **launch**", "<p>Ship <strong>launch</strong></p>", null, new OverviewCounts(2, 3, 1), [], false);
 
+    public static readonly ProjectHeadline LAUNCH_HEADLINE = new(ProjectKind.Delivery, false, 10, 4, StatusUpdateValue.AtRisk, new DateOnly(2026, 12, 1), true, null);
+    public static readonly ProjectHeadline IDEAS_HEADLINE = new(ProjectKind.Backlog, false, 9, 2, null, null, false, new BacklogHealth(7, new OldestOpenTask(40, 31, "Fix the roof"), 3, 14));
+
+    public static readonly IReadOnlyList<PortfolioSummary> PORTFOLIOS =
+    [
+        new PortfolioSummary(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art"),
+        new PortfolioSummary(52, "Hiring", ItemVisibility.Private, ENGINEERING, "Engineering"),
+    ];
+
+    public static readonly PortfolioDetail ROADMAP_DETAIL = new(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art", true, true, [],
+    [
+        new PortfolioProjectRow(LAUNCH, "Launch", ItemVisibility.Public, "الشخصيات", LAUNCH_HEADLINE),
+        new PortfolioProjectRow(IDEAS, "أفكار", ItemVisibility.Public, "Art", IDEAS_HEADLINE),
+    ]);
+
     public static readonly StatusUpdateList NO_STATUS_UPDATES = new(true, null, []);
 
-    public static readonly ProjectSettings LAUNCH_SETTINGS = new(LAUNCH, "Launch", CHARACTERS, "الشخصيات", ProjectVisibility.Public, true, false);
+    public static readonly ProjectSettings LAUNCH_SETTINGS = new(LAUNCH, "Launch", CHARACTERS, "الشخصيات", ItemVisibility.Public, true, false);
 
     public static readonly ProjectDetail LAUNCH_WITH_CLOSED_TASKS = LAUNCH_DETAIL with
     {
@@ -344,6 +363,15 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
+        server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default), PORTFOLIOS);
+        server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), ROADMAP_DETAIL);
+        server.Answer<IPortfolioService, long>(service => service.CreatePortfolioAsync(default!, default), ROADMAP);
+        server.Answer<IPortfolioService>(service => service.ChangeItemsAsync(default!, default));
+        server.Answer<IPortfolioService>(service => service.RenameAsync(default!, default));
+        server.Answer<IPortfolioService>(service => service.SetVisibilityAsync(default!, default));
+        server.Answer<IPortfolioService>(service => service.AddMemberAsync(default!, default));
+        server.Answer<IPortfolioService>(service => service.RemoveMemberAsync(default!, default));
+        server.Answer<IPortfolioService>(service => service.DeletePortfolioAsync(0, default));
         server.Answer<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), new ProjectDecisions([], [], false, false, new FoldedPage<ProjectDecisionEntry>([], 0, false), new FoldedPage<RecordedDecisionSummary>([], 0, false)));
         server.Answer<IRecordedDecisionService, IReadOnlyList<RecordedDecisionSummary>>(service => service.GetForTaskAsync(0, default), Array.Empty<RecordedDecisionSummary>());
         server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), LAUNCH_OVERVIEW);

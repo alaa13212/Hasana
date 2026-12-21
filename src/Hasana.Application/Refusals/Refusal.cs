@@ -150,8 +150,8 @@ public enum Refusal
     /// <summary>The project kind is not Delivery or Backlog.</summary>
     UnknownProjectKind,
 
-    /// <summary>The project visibility is not Public or Private.</summary>
-    UnknownProjectVisibility,
+    /// <summary>The visibility of a project or portfolio is not Public or Private.</summary>
+    UnknownVisibility,
 
     /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
     UnknownStatusCadence,
@@ -994,4 +994,19 @@ public enum Refusal
 
     /// <summary>Only a Delivery project has a start date and Target finish.</summary>
     ProjectDatesNeedDeliveryProject,
+
+    /// <summary>The portfolio name is empty, longer than the limit or holds a control character.</summary>
+    MissingPortfolioName,
+
+    /// <summary>No portfolio the caller may read has this id.</summary>
+    UnknownPortfolio,
+
+    /// <summary>Only a team's lead, or the lead of a team above it, creates portfolios for the team.</summary>
+    PortfolioCreationNotAllowed,
+
+    /// <summary>Only people who work on the owning team's projects change its portfolios.</summary>
+    PortfolioChangeNotAllowed,
+
+    /// <summary>Only the owning team's lead, the lead of a team above it, or a workspace admin deletes a portfolio.</summary>
+    PortfolioDeleteNotAllowed,
 }

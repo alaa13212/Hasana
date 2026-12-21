@@ -85,7 +85,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     /// <summary>The items of <paramref name="items" />, in its order, worded in the caller's page language, else their saved one.</summary>
     private async Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
-        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project)
+        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Portfolio)
             .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
             .ToDictionary(task => task.Id, task => task.PageProjectId);
@@ -97,7 +97,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     {
         InboxItem item = placed.Item;
         string text = writer.Write(new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
-            item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name), language);
+            item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name), language);
         return InboxItemView.From(item, new InboxItemReadout(text, placed.ProjectId));
     }
 
@@ -108,7 +108,8 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         db.InboxItems.Where(item => item.RecipientId == scope.PersonId
                                     && (item.Comment == null || item.Comment.DeletedAt == null)
                                     && (item.TaskId == null || db.Tasks.Where(scope.Tasks).Any(task => task.Id == item.TaskId))
-                                    && (item.ProjectId == null || db.Projects.Where(scope.Projects).Any(project => project.Id == item.ProjectId)));
+                                    && (item.ProjectId == null || db.Projects.Where(scope.Projects).Any(project => project.Id == item.ProjectId))
+                                    && (item.PortfolioId == null || db.Portfolios.Where(scope.Portfolios).Any(portfolio => portfolio.Id == item.PortfolioId)));
 
     private IQueryable<InboxItem> ListedIn(IQueryable<InboxItem> own)
     {

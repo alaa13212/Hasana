@@ -1,0 +1,37 @@
+@using Hasana.Application.People
+@using Hasana.Application.Visibility
+@using Hasana.Domain.Visibility
+@inject IStringLocalizer<Strings> Localizer
+
+<EnumField TEnum="ItemVisibility" Id="@($"{Kind}-visibility")" Label="@Label" @bind-Value="Form.Visibility"/>
+@if (Form.Visibility == ItemVisibility.Private)
+{
+    <PeopleField Id="@($"{Kind}-members")" Label="@Localizer["SharedWith"]" People="People" @bind-Value="Form.MemberIds"/>
+    <p class="field-hint">@TeamHint</p>
+}
+else
+{
+    <p id="@($"{Kind}-shared-with-everyone")" class="field-hint"><strong>@Localizer["SharedWith"]</strong> @Localizer["SharedWithEveryone"]</p>
+}
+
+@code {
+    /// <summary>What is being created, such as <c>project</c>, which names the fields.</summary>
+    [Parameter, EditorRequired]
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>The words that name the visibility field.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What a Private item's hint says of the owning team, who read it without being added.</summary>
+    [Parameter, EditorRequired]
+    public string TeamHint { get; set; } = string.Empty;
+
+    /// <summary>The form whose visibility and members the fields fill.</summary>
+    [Parameter, EditorRequired]
+    public NewItemFormBase Form { get; set; } = null!;
+
+    /// <summary>The people a Private item may be shared with.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+}

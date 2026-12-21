@@ -83,6 +83,10 @@ internal static class DbContextExtensions
             await transaction.CommitAsync();
         });
 
+    /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the portfolio with <paramref name="portfolioId" />.</summary>
+    public static Task ChangeHoldingPortfolioAsync(this DbContext db, long portfolioId, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT 1 FROM portfolios WHERE id = {portfolioId} FOR NO KEY UPDATE", change);
+
     /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the person with <paramref name="personId" />.</summary>
     public static Task ChangeHoldingPersonAsync(this DbContext db, long personId, Func<Task> change) =>
         db.ChangeHoldingAsync(PersonHold(personId), change);

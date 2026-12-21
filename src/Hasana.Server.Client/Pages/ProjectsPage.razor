@@ -7,6 +7,7 @@
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Visibility
 @inject IProjectService ProjectService
 @inject ITeamService TeamService
 @inject NavigationManager Navigation
@@ -19,16 +20,7 @@
             <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
                          @bind-Value="_newProject.TeamId"/>
             <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
-            <EnumField TEnum="ProjectVisibility" Id="project-visibility" Label="@Localizer["ProjectVisibility"]" @bind-Value="_newProject.Visibility"/>
-            @if (_newProject.Visibility == ProjectVisibility.Private)
-            {
-                <PeopleField Id="project-members" Label="@Localizer["SharedWith"]" People="_people" @bind-Value="_newProject.MemberIds"/>
-                <p class="field-hint">@Localizer["SharedWithTeam"]</p>
-            }
-            else
-            {
-                <p id="shared-with-everyone" class="field-hint"><strong>@Localizer["SharedWith"]</strong> @Localizer["SharedWithEveryone"]</p>
-            }
+            <VisibilityFields Kind="project" Label="@Localizer["ProjectVisibility"]" TeamHint="@Localizer["SharedWithTeam"]" Form="_newProject" People="_people"/>
         </FormDialog>
     </Actions>
 </PageHeading>
@@ -102,7 +94,7 @@
 
     private async Task CreateAsync(NewProjectForm form)
     {
-        if (form.Visibility == ProjectVisibility.Public)
+        if (form.Visibility == ItemVisibility.Public)
             form.MemberIds = [];
 
         _createdId = await ProjectService.CreateProjectAsync(form, CancellationToken.None);

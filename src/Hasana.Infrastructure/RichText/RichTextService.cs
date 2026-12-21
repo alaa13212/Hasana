@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Resources;
 using Hasana.Application.Attachments;
+using Hasana.Application.Portfolios;
 using Hasana.Application.SignIn;
 using Hasana.Application.Projects;
 using Hasana.Application.Teams;
@@ -11,6 +12,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.People;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -84,6 +86,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, IdsOf(mentions, MentionKind.Person), _ => null), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, IdsOf(mentions, MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, IdsOf(mentions, MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
+        await AddNamedAsync(new MentionSource<Portfolio>(db.Portfolios.Where(scope.Portfolios), MentionKind.Portfolio, IdsOf(mentions, MentionKind.Portfolio), PortfolioLink.PathOf), items, cancellationToken);
         await AddTasksAsync(new TaskMentions(IdsOf(mentions, MentionKind.Task), scope), items, cancellationToken);
         await AddAttachmentsAsync(new TaskMentions(documents.SelectMany(document => document.AttachmentIds()).Distinct().ToArray(), scope), items, cancellationToken);
         return items;

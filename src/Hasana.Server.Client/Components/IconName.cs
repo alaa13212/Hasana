@@ -104,4 +104,6 @@ public enum IconName
     Image,
 
     PullRequest,
+
+    Portfolio,
 }

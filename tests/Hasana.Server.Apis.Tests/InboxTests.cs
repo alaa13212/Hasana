@@ -8,12 +8,12 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -342,7 +342,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_item_about_a_task_its_recipient_may_not_read_is_neither_listed_nor_counted_nor_changed_until_they_may_read_it()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.AssignAsync(secretTask, _huda.Id);
         long itemId = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
@@ -361,7 +361,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_item_links_to_the_project_the_recipient_reads_the_task_in()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long open = await _mona.CreateProjectAsync("Public board", _art);
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = secretTask, ProjectId = open }, Ct);
@@ -377,7 +377,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_item_about_a_task_that_no_project_page_shows_is_still_listed_and_counted_and_marked_seen_without_a_project()
     {
-        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         await _mona.AssignAsync(secretTask, _huda.Id);
         await using (HasanaDbContext db = _workspace.OpenDatabase())

@@ -16,6 +16,7 @@ using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -54,7 +55,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
 
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        long secretProject = await _mona.CreateProjectAsync("Zeppelin programme", (_air, ProjectVisibility.Private));
+        long secretProject = await _mona.CreateProjectAsync("Zeppelin programme", (_air, ItemVisibility.Private));
         _secretTask = await _mona.QuickAddAsync(secretProject, SECRET_TASK);
     }
 
@@ -227,7 +228,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         AgentProject read = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
         CallToolResult stale = await agent.CallToolAsync("update_project", Args(new { update = new { projectId = _project, description = "Again", previousDescription = first.Description } }), cancellationToken: Ct);
 
-        Assert.Equal(("Spring release", "Art", ProjectVisibility.Public, string.Empty, true), (first.Name, first.TeamName, first.Visibility, first.Description, first.CanEdit));
+        Assert.Equal(("Spring release", "Art", ItemVisibility.Public, string.Empty, true), (first.Name, first.TeamName, first.Visibility, first.Description, first.CanEdit));
         Assert.Equal((StatusCadence.EveryTwoWeeks, false), (first.StatusCadence, first.IsStatusLate));
         Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
         Assert.True(stale.IsError);

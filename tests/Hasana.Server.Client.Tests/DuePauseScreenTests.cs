@@ -14,6 +14,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -68,7 +69,7 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
         UseLanguage(code);
         TaskRow row = new(1, "Task", WorkStatus.InReview, 0, DueDate: DUE, IsPaused: true);
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
-            new ProjectDetail(1, "Release", ProjectKind.Delivery, ProjectVisibility.Public, 1, "Team", true,
+            new ProjectDetail(1, "Release", ProjectKind.Delivery, ItemVisibility.Public, 1, "Team", true,
                 TaskFilter.All, 14, null, [new SectionView(null, null, [row])]));
 
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(component => component.ProjectId, 1));

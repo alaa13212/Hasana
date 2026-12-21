@@ -16,6 +16,7 @@ using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using ModelContextProtocol.Client;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -158,7 +159,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long legal = await _workspace.CreateTeamAsync("Legal");
         TestWorkspace.Member rana = await _workspace.AddPersonToAsync("Rana Aziz", (legal, TeamRole.Member));
-        long plan = await ArtTaskAsync((await _mona.CreateProjectAsync("Surprise", (_art, ProjectVisibility.Private)), "Plan the surprise"), MONDAY);
+        long plan = await ArtTaskAsync((await _mona.CreateProjectAsync("Surprise", (_art, ItemVisibility.Private)), "Plan the surprise"), MONDAY);
         long ink = await ArtTaskAsync((_project, "Ink the hero"), TUESDAY);
         long colour = await ArtTaskAsync((_project, "Colour the hero"), WEDNESDAY);
         await BlocksAsync((plan, ink), _mona);
@@ -217,7 +218,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         long closed = await EngineeringTaskAsync((_project, "Ink the hero"), (TUESDAY, WEDNESDAY));
         long paused = await EngineeringTaskAsync((_project, "Colour the hero"), (TUESDAY, WEDNESDAY));
         long others = await ArtTaskAsync((_project, "Letter the title"), WEDNESDAY);
-        long secret = await ArtTaskAsync((await _mona.CreateProjectAsync("Surprise", (_art, ProjectVisibility.Private)), "Hide the easter egg"), WEDNESDAY);
+        long secret = await ArtTaskAsync((await _mona.CreateProjectAsync("Surprise", (_art, ItemVisibility.Private)), "Hide the easter egg"), WEDNESDAY);
         foreach (long dependent in new[] { closed, paused, others, secret })
             await BlocksAsync((_sketch, dependent), _mona);
         await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = closed, Status = WorkStatus.Done }, Ct);
@@ -253,7 +254,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long legal = await _workspace.CreateTeamAsync("Legal");
         TestWorkspace.Member rana = await _workspace.AddPersonToAsync("Rana Aziz", (legal, TeamRole.Member));
-        long plan = await ArtTaskAsync((await _mona.CreateProjectAsync("Surprise", (_art, ProjectVisibility.Private)), "Plan the surprise"), MONDAY);
+        long plan = await ArtTaskAsync((await _mona.CreateProjectAsync("Surprise", (_art, ItemVisibility.Private)), "Plan the surprise"), MONDAY);
         long ink = await ArtTaskAsync((_project, "Ink the hero"), WEDNESDAY);
         await BlocksAsync((plan, ink), _mona);
 

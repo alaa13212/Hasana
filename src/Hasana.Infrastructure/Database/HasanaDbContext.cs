@@ -13,6 +13,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.SavedSearches;
@@ -90,6 +91,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
+
+    public DbSet<Portfolio> Portfolios => Set<Portfolio>();
+
+    public DbSet<PortfolioMember> PortfolioMembers => Set<PortfolioMember>();
+
+    public DbSet<PortfolioItem> PortfolioItems => Set<PortfolioItem>();
 
     public DbSet<StatusUpdate> StatusUpdates => Set<StatusUpdate>();
 

@@ -7,12 +7,12 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -43,7 +43,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         _engLead = await _workspace.AddPersonToAsync("Tariq Mansour", (_engineering, TeamRole.Lead));
         _admin = await _workspace.AddAdminAsync("Amal Admin");
         _public = await _mona.CreateProjectAsync("Spring release", _art);
-        _private = await _mona.CreateProjectAsync("Secret plans", (_art, ProjectVisibility.Private));
+        _private = await _mona.CreateProjectAsync("Secret plans", (_art, ItemVisibility.Private));
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();

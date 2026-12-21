@@ -1,9 +1,8 @@
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Deletion;
 
-/// <summary>Who may delete a task or a project.</summary>
+/// <summary>Who may delete a task, a project or a portfolio.</summary>
 internal interface IDeletionRights
 {
     /// <summary>
@@ -12,6 +11,6 @@ internal interface IDeletionRights
     /// </summary>
     Task<bool> MayDeleteTaskAsync(TaskItem task, CancellationToken cancellationToken);
 
-    /// <summary>Whether the caller may delete <paramref name="project" />: the lead of its owning team or of a team above, or a workspace admin.</summary>
-    Task<bool> MayDeleteProjectAsync(Project project, CancellationToken cancellationToken);
+    /// <summary>Whether the caller may delete a project or portfolio that the team with <paramref name="teamId" /> owns: the lead of that team or of a team above, or a workspace admin.</summary>
+    Task<bool> MayDeleteOwnedByAsync(long teamId, CancellationToken cancellationToken);
 }

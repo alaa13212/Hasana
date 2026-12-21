@@ -4,10 +4,10 @@ using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Search;
 using Hasana.Domain.Agents;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -33,7 +33,7 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
         _omar = await _workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
         _admin = await _workspace.AddAdminAsync("Amal Admin");
         _public = await _mona.CreateProjectAsync("Spring release", _art);
-        _private = await _mona.CreateProjectAsync("Secret plans", (_art, ProjectVisibility.Private));
+        _private = await _mona.CreateProjectAsync("Secret plans", (_art, ItemVisibility.Private));
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();

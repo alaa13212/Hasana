@@ -1,6 +1,7 @@
 using Hasana.Application.Import;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -12,7 +13,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace Hasana.Server.Apis.LiveUpdates;
 
 /// <summary>The hub a signed-in browser joins to hear that items it shows changed; it names the item and nothing more.</summary>
-internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks, IIntakeService intake, ICustomFieldService fields, ITagService tags, IAsanaImportService import, IAsanaMappingService mapping, IWorkloadService workload, ICurrentSession session) : Hub
+internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks, IIntakeService intake, ICustomFieldService fields, ITagService tags, IAsanaImportService import, IAsanaMappingService mapping, IWorkloadService workload, IPortfolioService portfolios, ICurrentSession session) : Hub
 {
     private const string WATCH_REFUSED = "This item cannot be watched.";
 
@@ -51,6 +52,8 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
         LiveItemKind.Task => tasks.GetTaskAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.Intake => intake.GetIntakeAsync(new IntakeQuery { TeamId = item.Id }, Context.ConnectionAborted),
         LiveItemKind.Workload => workload.GetTeamAsync(new TeamWorkloadQuery { TeamId = item.Id, Weeks = 1 }, Context.ConnectionAborted),
+        LiveItemKind.PortfolioList => portfolios.GetPortfoliosAsync(Context.ConnectionAborted),
+        LiveItemKind.Portfolio => portfolios.GetPortfolioAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.ProjectFields => fields.GetProjectFieldsAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.ProjectTags => tags.GetProjectTagsAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.Import => import.GetAsync(Context.ConnectionAborted),

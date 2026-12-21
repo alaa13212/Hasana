@@ -1,5 +1,4 @@
 using Hasana.Domain.People;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Inbox;
@@ -7,6 +6,7 @@ using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Infrastructure.Teams;
 
@@ -55,7 +55,7 @@ internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<I
             await roles().DropAsync(role => reached.Contains(role.PersonId), cancellationToken);
 
         if (db.ChangeTracker.Entries<Team>().Any(entry => entry.State == EntityState.Modified && entry.Property(team => team.ParentId).IsModified))
-            await roles().DropAsync(role => role.Project.Visibility == ProjectVisibility.Private, cancellationToken);
+            await roles().DropAsync(role => role.Project.Visibility == ItemVisibility.Private, cancellationToken);
 
         return result;
     }

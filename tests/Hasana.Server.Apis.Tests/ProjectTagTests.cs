@@ -1,9 +1,9 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -86,7 +86,7 @@ public sealed class ProjectTagTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_list_names_the_other_projects_of_a_tag_that_the_reader_can_read_and_says_when_there_are_others()
     {
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ItemVisibility.Private));
         string urgent = Tag("Urgent");
         await CreateAsync(_mona, (_spring, urgent));
 
@@ -107,7 +107,7 @@ public sealed class ProjectTagTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_deleted_project_that_lists_a_tag_is_not_reported_as_one_the_reader_cannot_read_and_is_named_again_once_restored()
     {
-        long gone = await _mona.CreateProjectAsync("Gone", (_art, ProjectVisibility.Public));
+        long gone = await _mona.CreateProjectAsync("Gone", (_art, ItemVisibility.Public));
         string urgent = Tag("Urgent");
         await CreateAsync(_lina, (_tools, urgent));
         await CreateAsync(_mona, (gone, urgent));
@@ -148,7 +148,7 @@ public sealed class ProjectTagTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_tag_listed_only_in_projects_the_caller_cannot_read_is_answered_as_unknown()
     {
-        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ProjectVisibility.Private));
+        long secret = await _mona.CreateProjectAsync("Secret sequel", (_art, ItemVisibility.Private));
         await CreateAsync(_mona, (secret, Tag("Falcon")));
         long falcon = Assert.Single(await TagsOf(_mona, secret)).Id;
 

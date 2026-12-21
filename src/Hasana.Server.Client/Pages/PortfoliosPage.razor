@@ -1,0 +1,79 @@
+@inherits ActingComponentBase
+@attribute [Route(PortfoliosPage.ROUTE)]
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Teams
+@using Hasana.Domain.Names
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Visibility
+@inject IPortfolioService PortfolioService
+@inject ITeamService TeamService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["Portfolios"]">
+    <Actions>
+        @if (Teams.Count > 1)
+        {
+            <FormDialog Id="create-portfolio" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadPeopleAsync"
+                        OnAccepted="OpenCreated">
+                <TextField Id="portfolio-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newPortfolio.Name"/>
+                <OptionField TValue="long?" Id="portfolio-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_newPortfolio.TeamId"/>
+                <p class="field-hint">@Localizer["PortfolioTeamHint"]</p>
+                <VisibilityFields Kind="portfolio" Label="@Localizer["PortfolioVisibility"]" TeamHint="@Localizer["PortfolioSharedWithTeam"]" Form="_newPortfolio" People="_people"/>
+            </FormDialog>
+        }
+    </Actions>
+</PageHeading>
+
+<RefusalAlert Refusal="Refusal"/>
+
+<ItemList TItem="PortfolioSummary" Id="portfolios" Items="_portfolios" EmptyText="@Localizer["NoPortfolios"]" ItemClass="@(_ => "row-linked")">
+    <ItemTemplate Context="portfolio">
+        <NameTile ItemId="portfolio.Id" Name="@portfolio.Name" IsSmall="true"/>
+        <div class="list-col-grow flex min-w-0 flex-col">
+            <a class="row-link font-medium" href="@PortfolioLink.PathOf(portfolio.Id)"><UserText Text="@portfolio.Name"/></a>
+            <span class="portfolio-owner text-muted text-sm">@Localizer.WithUserText("PortfolioOwnedBy", portfolio.TeamName)</span>
+        </div>
+        <VisibilityBadge Visibility="portfolio.Visibility"/>
+    </ItemTemplate>
+</ItemList>
+
+@code {
+    /// <summary>Where the list of portfolios lives.</summary>
+    public const string ROUTE = PortfolioLink.ROOT;
+
+    private readonly NewPortfolioForm _newPortfolio = new();
+    private IReadOnlyList<PortfolioSummary>? _portfolios;
+    private IReadOnlyList<PersonSummary> _people = [];
+    private TeamList? _teams;
+    private long _createdId;
+
+    /// <summary>No team yet, then the teams the person leads, directly or from a team above.</summary>
+    private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Where(team => team.Rights.Has(TeamRight.Lead)).Select(team => (long?)team.Id) ?? []];
+
+    protected override IEnumerable<LiveItem> Watching => [LiveItem.PortfolioList];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _portfolios = await PortfolioService.GetPortfoliosAsync(cancellationToken);
+
+    private async Task ReadPeopleAsync() => _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+
+    private async Task CreateAsync(NewPortfolioForm form)
+    {
+        form.MemberIds = form.Visibility == ItemVisibility.Private ? form.MemberIds : [];
+        _createdId = await PortfolioService.CreatePortfolioAsync(form, CancellationToken.None);
+    }
+
+    private void OpenCreated() => Navigation.NavigateTo(PortfolioLink.PathOf(_createdId));
+
+    private string TeamText(long? teamId) => _teams?.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
+}
