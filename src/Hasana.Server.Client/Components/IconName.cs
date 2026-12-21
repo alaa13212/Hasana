@@ -106,4 +106,6 @@ public enum IconName
     PullRequest,
 
     Portfolio,
+
+    Milestone,
 }

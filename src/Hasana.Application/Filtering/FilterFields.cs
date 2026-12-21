@@ -43,7 +43,7 @@ public static class FilterFields
         FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.PushCount or FilterField.ShiftPushCount => NUMBER,
         FilterField.DueDate or FilterField.StartDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => DATE,
         FilterField.ProjectStartDate or FilterField.TargetFinish => DATE,
-        FilterField.Late or FilterField.StaleApprovals or FilterField.Repeats or FilterField.Blocked or FilterField.Blocking => FLAG,
+        FilterField.Late or FilterField.StaleApprovals or FilterField.Repeats or FilterField.Blocked or FilterField.Blocking or FilterField.Milestone => FLAG,
         FilterField.ProjectLate or FilterField.ProjectCompleted => FLAG,
         FilterField.ProjectKind => new(FilterFieldKind.Fixed, FilterValueType.ProjectKind),
         FilterField.ProjectTeam => new(FilterFieldKind.Fixed, FilterValueType.Team),

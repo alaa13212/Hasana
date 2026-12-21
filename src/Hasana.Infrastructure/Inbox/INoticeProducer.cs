@@ -142,6 +142,13 @@ internal interface INoticeProducer
     /// </summary>
     Task ProducePastTargetFinishAsync(Project project, long? changedById, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells the Project owner of the Milestone's owning project, which <paramref name="milestone" /> has loaded, or with none the owning team's own lead
+    ///     and Dispatchers or the nearest ancestor lead, that the Milestone passed its date, all but the person with <paramref name="changedById" /> whose
+    ///     change made it passed; null when time did.
+    /// </summary>
+    Task ProduceMilestoneLateAsync(TaskItem milestone, long? changedById, CancellationToken cancellationToken);
+
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Work review awaits routing.</summary>
     Task ProduceTeamReviewRequestedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 

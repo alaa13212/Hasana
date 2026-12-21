@@ -12,18 +12,22 @@ internal static class ConditionExpressions
     ///     The test of <paramref name="group" />, each condition still asking something tested by <paramref name="positive" /> and a negated comparison as the opposite of the
     ///     one it negates; null when nothing in it asks anything.
     /// </summary>
-    public static async Task<Expression<Func<TRow, bool>>?> GroupAsync<TRow>(FilterGroup group, Func<FilterCondition, Task<Expression<Func<TRow, bool>>?>> positive)
+    public static Task<Expression<Func<TRow, bool>>?> GroupAsync<TRow>(FilterGroup group, Func<FilterCondition, Task<Expression<Func<TRow, bool>>?>> positive) =>
+        GroupAsync(group, new RowTests<TRow>(positive, _ => null));
+
+    /// <summary>Like the other overload, but a condition on a field, negated or not, matches only the rows <see cref="RowTests{TRow}.Askable" /> gives for that field.</summary>
+    public static async Task<Expression<Func<TRow, bool>>?> GroupAsync<TRow>(FilterGroup group, RowTests<TRow> tests)
     {
         List<Expression<Func<TRow, bool>>> parts = new();
         foreach (FilterCondition condition in group.Conditions)
         {
-            if (await ConditionAsync(condition, positive) is { } part)
-                parts.Add(part);
+            if (await ConditionAsync(condition, tests.Positive) is { } part)
+                parts.Add(tests.Askable(condition.Field) is { } asked ? part.And(asked) : part);
         }
 
         foreach (FilterGroup inner in group.Groups)
         {
-            if (await GroupAsync(inner, positive) is { } part)
+            if (await GroupAsync(inner, tests) is { } part)
                 parts.Add(part);
         }
 

@@ -104,6 +104,9 @@
         ActivityKind.RecordedDecisionLinked => Localizer.WithUserText("ActivityRecordedDecisionLinked", Entry.To!),
         ActivityKind.DueDateShifted => Shift("ActivityDueDateShifted"),
         ActivityKind.DueDateShiftedByLink => Shift("ActivityDueDateShiftedByLink"),
+        ActivityKind.MilestoneMarked => Words(Localizer["ActivityMilestoneMarked"]),
+        ActivityKind.MilestoneUnmarked => Words(Localizer["ActivityMilestoneUnmarked"]),
+        ActivityKind.MilestoneDateChanged => DateChange("MilestoneDate"),
         ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", FormatDate(Entry.From!), FormatDate(Entry.To!)]),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };

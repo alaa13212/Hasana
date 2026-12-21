@@ -20,7 +20,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health, IPortfolioAccess portfolios, IWorkingCalendarService calendars, TimeProvider clock) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health, IMilestoneReader milestones, IPortfolioAccess portfolios, IWorkingCalendarService calendars, TimeProvider clock) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -50,7 +50,8 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             (detail.Review?.Deliverables ?? []).Select(ToDeliverable).ToList(),
             await ReadCommentsAsync(detail, cancellationToken),
             AgentRelatedTasks.From(detail.RelatedTasks ?? RelatedTasksView.None),
-            AgentRepeat.From(detail.Repeat));
+            AgentRepeat.From(detail.Repeat),
+            detail.IsMilestone);
     }
 
     public async Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken)
@@ -67,6 +68,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             ShiftMode = settings.ShiftMode,
             BacklogHealth = stored.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
             Dates = stored.Kind == ProjectKind.Delivery ? ProjectDates.From(stored, (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today) : null,
+            Milestones = stored.Kind == ProjectKind.Delivery ? await milestones.ReadAsync(projectId, cancellationToken) : null,
             StatusCadence = stored.Kind == ProjectKind.Delivery ? stored.StatusCadence : null,
             IsStatusLate = updates.IsStatusLate,
             LatestStatusUpdate = updates.Latest is null ? null : await ShowAsync(updates.Latest, cancellationToken),

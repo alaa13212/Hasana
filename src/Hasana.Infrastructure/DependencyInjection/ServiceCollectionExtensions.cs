@@ -192,6 +192,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
         services.AddScoped<IProjectCompletion, ProjectCompletion>();
         services.AddScoped<IPastTargetFinishes, PastTargetFinishes>();
+        services.AddScoped<IMilestoneNews, MilestoneNews>();
+        services.AddScoped<IMilestoneReader, MilestoneReader>();
         services.AddScoped<IStatusOwings, StatusOwings>();
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
@@ -282,6 +284,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<StatusCadenceWorker>();
         services.AddHostedService<PastTargetFinishWorker>();
+        services.AddHostedService<LateMilestoneWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;

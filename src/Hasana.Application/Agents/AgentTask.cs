@@ -33,4 +33,5 @@ public sealed record AgentTask(
     IReadOnlyList<AgentDeliverable> Review,
     IReadOnlyList<AgentComment> Comments,
     AgentRelatedTasks RelatedTasks,
-    AgentRepeat? Repeat = null);
+    AgentRepeat? Repeat = null,
+    bool IsMilestone = false);

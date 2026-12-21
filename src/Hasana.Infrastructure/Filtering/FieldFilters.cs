@@ -27,7 +27,7 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
             case FilterField.Reviewer:
                 return task => task.Review != null && task.Review.Deliverables.Any(deliverable => deliverable.Reviewers.Any(reviewer => isAny || ids.Contains(reviewer.PersonId)));
             case FilterField.Intake:
-                return task => task.ClosedAt == null && task.AssigneeId == null && task.AssigneeTeamId != null && (isAny || ids.Contains(task.AssigneeTeamId.Value));
+                return task => task.ClosedAt == null && task.AssigneeId == null && task.AssigneeTeamId != null && !task.IsMilestone && (isAny || ids.Contains(task.AssigneeTeamId.Value));
             case FilterField.Project:
                 return Listed(Homes(run).Where(home => isAny || ids.Contains(home.ProjectId)));
             case FilterField.Section:

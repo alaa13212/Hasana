@@ -52,12 +52,14 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
         bool isPurged = false;
         await changes.ChangeProjectsAsync(held, async () =>
         {
-            isPurged = await db.Projects.IgnoreQueryFilters().AnyAsync(project => project.Id == id && project.DeletedAt != null && (target.OlderThan == null || project.DeletedAt <= target.OlderThan), cancellationToken);
+            List<long?> deleters = await db.Projects.IgnoreQueryFilters().Where(project => project.Id == id && project.DeletedAt != null && (target.OlderThan == null || project.DeletedAt <= target.OlderThan))
+                .Select(project => project.DeletedById).ToListAsync(cancellationToken);
+            isPurged = deleters.Count > 0;
             if (!isPurged)
                 return;
 
             long[] ownedIds = await db.Tasks.IgnoreQueryFilters().Where(task => task.ProjectId == id && task.ParentId == null).Select(task => task.Id).ToArrayAsync(cancellationToken);
-            await ownership.PassOnAsync(new PassOn(id, ownedIds, false), cancellationToken);
+            await ownership.PassOnAsync(new PassOn(id, ownedIds, false, target.OlderThan is null ? null : deleters[0]), cancellationToken);
             long[] taskIds = await db.Tasks.IgnoreQueryFilters().Where(task => task.ProjectId == id).Select(task => task.Id).ToArrayAsync(cancellationToken);
             await removal.RemoveAsync(taskIds, cancellationToken);
             await removal.ReleaseAsync(await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.ProjectId == id && attachment.StorageKey != null)

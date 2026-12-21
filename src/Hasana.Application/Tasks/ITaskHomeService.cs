@@ -15,7 +15,8 @@ public interface ITaskHomeService
 
     /// <summary>
     ///     Takes a task out of a project it was added to, under the same rule as <see cref="AddHomeAsync" />; refuses with
-    ///     <see cref="Refusal.TaskNotInProject" />, or <see cref="Refusal.TaskNeedsAHome" /> for the last one of a task that is no subtask.
+    ///     <see cref="Refusal.TaskNotInProject" />, <see cref="Refusal.TaskNeedsAHome" /> for the last one of a task that is no subtask, or
+    ///     <see cref="Refusal.MilestoneNeedsDeliveryProject" /> when a Backlog would come to own a Milestone.
     /// </summary>
     Task RemoveHomeAsync(RemoveHomeForm form, CancellationToken cancellationToken);
 

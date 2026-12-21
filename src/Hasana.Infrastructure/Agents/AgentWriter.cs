@@ -27,6 +27,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             if (!string.IsNullOrWhiteSpace(task.Description))
                 await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description }, cancellationToken);
 
+            if (task.IsMilestone)
+                await tasks.SetMilestoneAsync(new MilestoneForm { TaskId = id, IsMilestone = true }, cancellationToken);
+
             bool isDatedFirst = task.RequestToTeamId is null || (await tasks.GetTaskAsync(id, cancellationToken)).CanEditDueDate;
             if (isDatedFirst)
                 await SetDueDateAndRepeatAsync(id, task, cancellationToken);
@@ -94,6 +97,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         List<SetFieldValueForm> values = (update.Fields ?? []).Select(change => ValueOf(task, change)).ToList();
         await changes.ChangeTogetherAsync(async () =>
         {
+            if (update.IsMilestone is { } isMilestone)
+                await tasks.SetMilestoneAsync(new MilestoneForm { TaskId = task.Id, IsMilestone = isMilestone }, cancellationToken);
+
             if (update.Name is not null)
                 await tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task.Id, Name = update.Name }, cancellationToken);
 

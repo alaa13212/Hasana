@@ -21,6 +21,9 @@ public static class SearchOperators
     /// <summary>The value of <see cref="SearchOperator.Is" /> for Blocking tasks.</summary>
     public const string BLOCKING = "blocking";
 
+    /// <summary>The value of <see cref="SearchOperator.Is" /> for Milestones.</summary>
+    public const string MILESTONE = "milestone";
+
     /// <summary>The value of <see cref="SearchOperator.Is" /> for late projects.</summary>
     public const string LATE = "late";
 

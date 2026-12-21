@@ -31,7 +31,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await places.ForgetBackAsync(task, cancellationToken);
 
         DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
-        bool isPaused = transition.IsAwaited && !task.IsClosed;
+        bool isPaused = transition.IsAwaited && !task.IsClosed && !task.IsMilestone;
         if (pause is null && isPaused)
             db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
         else if (pause is not null && !isPaused)

@@ -224,4 +224,7 @@ public enum NoticeKind
 
     /// <summary>The recipient was added as a Portfolio member.</summary>
     AddedToPortfolio,
+
+    /// <summary>A Milestone of a project the recipient owns, or whose owning team they lead or dispatch for with no Project owner, passed its date while open.</summary>
+    MilestoneLate,
 }

@@ -240,4 +240,7 @@
   <data name="DecisionStandsAgain" xml:space="preserve">
     <value>The Decision on {1} stands again: {0} changed the recorded decision that superseded it</value>
   </data>
+  <data name="MilestoneLate" xml:space="preserve">
+    <value>The milestone {1} passed its date</value>
+  </data>
 </root>

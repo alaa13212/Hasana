@@ -203,4 +203,13 @@ public enum ActivityKind
 
     /// <summary>A shift moved the Due date because the task now waits on a blocking task, from and to ISO dates, with that task as in <see cref="DueDateShifted" />.</summary>
     DueDateShiftedByLink,
+
+    /// <summary>The task was marked a Milestone.</summary>
+    MilestoneMarked,
+
+    /// <summary>The task stopped being a Milestone.</summary>
+    MilestoneUnmarked,
+
+    /// <summary>The Milestone's plain date was set, moved or cleared, from and to ISO dates.</summary>
+    MilestoneDateChanged,
 }

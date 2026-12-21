@@ -1009,4 +1009,10 @@ public enum Refusal
 
     /// <summary>Only the owning team's lead, the lead of a team above it, or a workspace admin deletes a portfolio.</summary>
     PortfolioDeleteNotAllowed,
+
+    /// <summary>Only a Delivery project owns Milestones: a task owned by a Backlog cannot be marked one, nor a Milestone come to be owned by one.</summary>
+    MilestoneNeedsDeliveryProject,
+
+    /// <summary>A Milestone has a plain date and no Start date.</summary>
+    StartDateNotOnMilestone,
 }

@@ -240,4 +240,7 @@
   <data name="DecisionStandsAgain" xml:space="preserve">
     <value>عاد القرار المتّخذ بشأن {1} نافذًا: غيّر {0} القرار المسجَّل الذي حلّ محلّه</value>
   </data>
+  <data name="MilestoneLate" xml:space="preserve">
+    <value>تجاوز المعلم {1} موعده</value>
+  </data>
 </root>

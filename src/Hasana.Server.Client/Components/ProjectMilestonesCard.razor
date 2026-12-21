@@ -1,0 +1,55 @@
+@using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-milestones-card" Heading="@Localizer["Milestones"]" Class="@Class">
+    @if (Milestones.Progress is { Count: > 0 } progress)
+    {
+        <div class="flex flex-col gap-1">
+            <p id="milestone-progress" class="text-sm">@Localizer["ProgressMilestones", progress.ReachedCount, progress.Count]</p>
+            <progress class="progress w-full" value="@progress.ReachedCount" max="@progress.Count" aria-labelledby="milestone-progress"></progress>
+        </div>
+    }
+    <ItemList TItem="MilestoneView" Id="overview-milestones" Items="Milestones.Listed" IsPlain="true" EmptyText="@Localizer["NoMilestones"]" ItemKey="@(milestone => milestone.TaskId)"
+              ItemId="@(milestone => $"overview-milestone-{milestone.TaskId}")">
+        <ItemTemplate Context="milestone">
+            <MilestoneBadge IsReached="milestone.IsReached" IsLate="milestone.IsLate" IsIconOnly="true"/>
+            <button type="button" class="list-col-grow link link-hover min-w-0 text-start font-medium wrap-break-word" @onclick="() => OnOpen.InvokeAsync(milestone.TaskId)">
+                <UserText Text="@milestone.Name"/>
+            </button>
+            <span class="@($"text-sm whitespace-nowrap {(milestone.IsLate ? "text-error font-medium" : "text-muted")}")">
+                @(milestone.Date is { } date ? date.ToShortDate() : Localizer["NoMilestoneDate"])
+            </span>
+            @if (milestone.IsReached)
+            {
+                <span class="badge badge-success badge-sm">@Localizer["MilestoneReached"]</span>
+            }
+            else if (milestone.IsLate)
+            {
+                <LateBadge/>
+            }
+        </ItemTemplate>
+    </ItemList>
+    @if (Milestones.Progress.Count > 0)
+    {
+        <a id="project-milestones-all" class="btn btn-ghost btn-sm self-start" href="@AllHref">@Localizer["AllMilestones"]</a>
+    }
+</PageSection>
+
+@code {
+    /// <summary>The project's Milestones as its Overview shows them.</summary>
+    [Parameter, EditorRequired]
+    public ProjectMilestones Milestones { get; set; } = null!;
+
+    /// <summary>The address of the project's List filtered to its Milestones.</summary>
+    [Parameter, EditorRequired]
+    public string AllHref { get; set; } = string.Empty;
+
+    /// <summary>Runs with the id of a Milestone to open.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

@@ -79,9 +79,16 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
     private async Task<string> ProjectNameAsync(long projectId, CancellationToken cancellationToken) =>
         await db.Projects.Where(project => project.Id == projectId).Select(project => project.Name).SingleAsync(cancellationToken);
 
-    /// <summary>Makes <paramref name="projectId" /> the project that owns <paramref name="task" /> and its subtasks at any depth, deleted ones too.</summary>
+    /// <summary>
+    ///     Makes <paramref name="projectId" /> the project that owns <paramref name="task" /> and its subtasks at any depth, deleted ones too; refuses with
+    ///     <see cref="Refusal.MilestoneNeedsDeliveryProject" /> a Backlog that would come to own a Milestone among them.
+    /// </summary>
     private async Task HandOverAsync(TaskItem task, long projectId, CancellationToken cancellationToken)
     {
+        bool isToBacklog = await db.Projects.AnyAsync(project => project.Id == projectId && project.Kind == ProjectKind.Backlog, cancellationToken);
+        if (isToBacklog && await db.Tasks.IgnoreQueryFilters().AnyAsync(item => item.IsMilestone && (item.Id == task.Id || item.Ancestors.Any(above => above.AncestorId == task.Id)), cancellationToken))
+            throw new RefusedException(Refusal.MilestoneNeedsDeliveryProject);
+
         await ownership.HandOverAsync(new HandOver(task.ProjectId, projectId, [task.Id]), cancellationToken);
         task.ProjectId = projectId;
     }

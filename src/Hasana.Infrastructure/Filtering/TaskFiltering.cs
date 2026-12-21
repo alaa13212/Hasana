@@ -17,8 +17,12 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             return null;
 
         FilterRun run = await runs.StartAsync(request, cancellationToken);
-        return await ConditionExpressions.GroupAsync<TaskItem>(request.Filter, condition => CompileConditionAsync(condition, run, cancellationToken));
+        return await ConditionExpressions.GroupAsync(request.Filter, new RowTests<TaskItem>(condition => CompileConditionAsync(condition, run, cancellationToken), Askable));
     }
+
+    /// <summary>The tasks a condition on <paramref name="field" /> can match: never a Milestone when it asks of an Original due date or pushes.</summary>
+    private static Expression<Func<TaskItem, bool>>? Askable(FilterField field) =>
+        field is FilterField.OriginalDueDate or FilterField.PushCount or FilterField.ShiftPushCount ? task => !task.IsMilestone : null;
 
     /// <summary>The test of one condition that asks something, compared positively.</summary>
     private async Task<Expression<Func<TaskItem, bool>>?> CompileConditionAsync(FilterCondition condition, FilterRun run, CancellationToken cancellationToken)
@@ -46,6 +50,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             FilterField.Repeats => ConditionExpressions.Flag<TaskItem>(condition, task => task.Repeat != null),
             FilterField.Blocked => ConditionExpressions.Flag(condition, TaskWaits.IS_BLOCKED),
             FilterField.Blocking => ConditionExpressions.Flag(condition, TaskWaits.IS_BLOCKING),
+            FilterField.Milestone => ConditionExpressions.Flag<TaskItem>(condition, task => task.IsMilestone),
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };

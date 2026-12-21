@@ -21,7 +21,8 @@ public sealed record TaskRow(
     bool IsPaused = false,
     string? StatusName = null,
     DateOnly? StartDate = null,
-    int OpenBlockingCount = 0)
+    int OpenBlockingCount = 0,
+    bool IsMilestone = false)
 {
     /// <summary>The row of each task, as the database reads it with <paramref name="queries" />.</summary>
     public static Expression<Func<TaskItem, TaskRow>> ReadWith(TaskRowQueries queries)
@@ -36,7 +37,7 @@ public sealed record TaskRow(
             toReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             late.Any(item => item.Id == task.Id),
             task.ClosedAt == null && openPauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
-            holding.Count(dependency => dependency.BlockedTaskId == task.Id));
+            holding.Count(dependency => dependency.BlockedTaskId == task.Id), task.IsMilestone);
         ParameterExpression row = Expression.Parameter(typeof(TaskItem), "row");
         Expression assignee = Expression.Invoke(PersonSummary.FROM_PERSON_OR_NONE, Expression.Property(row, nameof(TaskItem.Assignee)));
         return Expression.Lambda<Func<TaskItem, TaskRow>>(Expression.Invoke(rowOf, row, assignee), row);

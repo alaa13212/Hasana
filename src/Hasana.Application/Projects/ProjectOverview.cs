@@ -23,6 +23,9 @@ public sealed record ProjectOverview(
     /// <summary>The newest Decisions of the project on tasks the caller may read and its standing Recorded decisions, at most <see cref="LATEST_DECISIONS" />.</summary>
     public IReadOnlyList<ProjectDecisionEntry> Decisions { get; init; } = [];
 
+    /// <summary>The Milestones of a Delivery project; null for a Backlog.</summary>
+    public ProjectMilestones? Milestones { get; init; }
+
     /// <summary>The Project roles, the Project owner's first when they hold one, the rest by name.</summary>
     public IReadOnlyList<ProjectRoleView> Roles { get; init; } = [];
 

@@ -68,4 +68,16 @@ public enum ProjectActivityKind
 
     /// <summary>The Delivery project's Target finish was set, moved or cleared, from and to a date.</summary>
     TargetFinishMoved,
+
+    /// <summary>A task of the project was marked a Milestone, with its name and id.</summary>
+    MilestoneMarked,
+
+    /// <summary>A Milestone of the project became an ordinary task, with its name and id.</summary>
+    MilestoneUnmarked,
+
+    /// <summary>A Milestone's date was set, moved or cleared, from and to a date, with its name and id.</summary>
+    MilestoneMoved,
+
+    /// <summary>A Milestone was reached by completing it, with its name and id.</summary>
+    MilestoneReached,
 }

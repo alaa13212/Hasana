@@ -21,7 +21,7 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
 
         long callerId = session.RequirePersonId();
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
-        if (!task.MayChangeDueDate(callerId, teamRights))
+        if (!task.MayChangeDates(new TaskChanger(callerId, task.IsMilestone && await CanChangeAsync(task, cancellationToken)), teamRights))
             throw new RefusedException(Refusal.DueDateNotAllowed);
     }
 

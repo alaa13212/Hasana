@@ -99,6 +99,9 @@ public enum FilterField
     /// <summary>A Custom field, named by its name and kind.</summary>
     CustomField,
 
+    /// <summary>Whether the task is a Milestone.</summary>
+    Milestone,
+
     /// <summary>A project's kind: Delivery project or Backlog.</summary>
     ProjectKind,
 

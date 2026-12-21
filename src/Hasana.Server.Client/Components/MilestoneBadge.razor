@@ -1,0 +1,33 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<span id="@Id" class="@($"inline-flex items-center gap-1 text-sm font-medium {ColourClass}")" title="@Localizer["Milestone"]">
+    <Icon Name="IconName.Milestone" Class="size-4 shrink-0"/>
+    @if (!IsIconOnly)
+    {
+        <span>@Localizer["Milestone"]</span>
+    }
+    else
+    {
+        <span class="sr-only">@Localizer["Milestone"]</span>
+    }
+</span>
+
+@code {
+    /// <summary>The badge's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>Whether the Milestone is reached, which shows it green.</summary>
+    [Parameter]
+    public bool IsReached { get; set; }
+
+    /// <summary>Whether the Milestone is open past its date, which shows it red.</summary>
+    [Parameter]
+    public bool IsLate { get; set; }
+
+    /// <summary>Whether the badge shows its diamond alone, its words left to screen readers.</summary>
+    [Parameter]
+    public bool IsIconOnly { get; set; }
+
+    private string ColourClass => IsReached ? "text-success" : IsLate ? "text-error" : "text-base-content";
+}

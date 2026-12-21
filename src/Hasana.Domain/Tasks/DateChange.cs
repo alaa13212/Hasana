@@ -46,6 +46,9 @@ public sealed class DateChange : ITaskScoped, IDueDateConcern
     /// <summary>The ids of the activity entries the change recorded.</summary>
     public long[] ActivityIds { get; set; } = [];
 
+    /// <summary>The id of the Project activity entry recording a Milestone's date moving; null for any other task.</summary>
+    public long? MilestoneActivityId { get; set; }
+
     public bool ShouldTellRequester { get; set; }
 
     public bool DidPassRequested { get; set; }
