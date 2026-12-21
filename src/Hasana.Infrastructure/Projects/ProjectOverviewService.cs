@@ -92,7 +92,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             .Where(member => member.ProjectId == projectId)
             .OrderBy(member => member.Person.Name)
             .ThenBy(member => member.PersonId)
-            .Select(member => new ProjectMemberSummary(member.PersonId, member.Person.Name))
+            .Select(ProjectMemberSummary.FROM_MEMBER)
             .ToListAsync(cancellationToken);
 
     private async Task<IReadOnlyList<ProjectRoleView>> ReadRolesAsync(Project project, CancellationToken cancellationToken)

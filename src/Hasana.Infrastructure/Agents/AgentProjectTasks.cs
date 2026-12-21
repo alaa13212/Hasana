@@ -43,7 +43,7 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
         List<SectionedTaskRow> read = await taskRows.ReadPageAsync(source, new TaskRowsWindow(offset, AgentPage<AgentTaskRow>.SIZE + 1), cancellationToken);
         List<AgentTaskRow> rows = read
             .Take(AgentPage<AgentTaskRow>.SIZE)
-            .Select(row => AgentTaskRow.From(row.Row, project.Name) with { Section = row.SectionId is { } id ? sections[id] : null })
+            .Select(row => AgentTaskRow.From(row.Row, AgentTaskPlaceReadout.OnPage(project.Name, row.SectionId is { } id ? sections[id] : null)))
             .ToList();
         return new AgentPage<AgentTaskRow>(rows, read.Count > rows.Count ? (offset + rows.Count).ToString(CultureInfo.InvariantCulture) : null);
     }
@@ -61,11 +61,13 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
             .Where(home => ids.Contains(home.TaskId) && home.SectionId != null)
             .Select(home => new Placement(home.TaskId, home.ProjectId, home.Section!.Name))
             .ToListAsync(cancellationToken);
-        return found.Select(task => Show(task, facts.GetValueOrDefault(task.Id)) with { Section = placements.FirstOrDefault(place => place.TaskId == task.Id && place.ProjectId == task.ProjectId)?.SectionName }).ToList();
+        return found.Select(task =>
+        {
+            Facts? fact = facts.GetValueOrDefault(task.Id);
+            string? section = placements.FirstOrDefault(place => place.TaskId == task.Id && place.ProjectId == task.ProjectId)?.SectionName;
+            return AgentTaskRow.From(task, new AgentTaskReadout(fact?.AssigneeName, fact?.DueDate, fact?.StartDate, section));
+        }).ToList();
     }
-
-    private static AgentTaskRow Show(TaskResult task, Facts? facts) =>
-        AgentTaskRow.From(task) with { Assignee = facts?.AssigneeName, DueDate = facts?.DueDate, StartDate = facts?.StartDate };
 
     private sealed record Facts(long TaskId, string? AssigneeName, DateOnly? DueDate, DateOnly? StartDate);
 

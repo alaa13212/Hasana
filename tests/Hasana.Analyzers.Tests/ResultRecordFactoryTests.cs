@@ -1,7 +1,7 @@
 namespace Hasana.Analyzers.Tests;
 
-/// <summary>View records built outside their own file.</summary>
-public sealed class ViewFactoryTests
+/// <summary>View, row and summary records built outside their own file.</summary>
+public sealed class ResultRecordFactoryTests
 {
     private const string VIEW = """
         namespace Sample;
@@ -51,6 +51,33 @@ public sealed class ViewFactoryTests
         string[] ids = await AnalyzerRun.IdsAsync(("Sample/Views.cs", view), ("Sample/Reader.cs", service));
 
         Assert.Contains(ID, ids);
+    }
+
+    [Theory]
+    [InlineData("public sealed record TaskRow(long Id, string Section) { public static TaskRow From(long id) => new(id, \"\"); }", "static TaskRow Read() => new(1, \"Done\");")]
+    [InlineData("public sealed record TaskRow(long Id, string Section) { public static TaskRow From(long id) => new(id, \"\"); }", "static TaskRow Place(long id) => TaskRow.From(id) with { Section = \"Done\" };")]
+    [InlineData("public sealed record WorkloadSummary(int Open);", "static WorkloadSummary Read() => new(3);")]
+    [InlineData("public readonly record struct WorkloadSummary(int Open);", "static WorkloadSummary Add(WorkloadSummary summary) => summary with { Open = 4 };")]
+    public async Task A_row_or_summary_built_outside_its_file_raises_HSN0023(string record, string member)
+    {
+        string service = $"namespace Sample; static class Reader {{ {member} }}";
+
+        string[] ids = await AnalyzerRun.IdsAsync(("Sample/Records.cs", $"namespace Sample; {record}"), ("Sample/Reader.cs", service));
+
+        Assert.Contains(ID, ids);
+    }
+
+    [Theory]
+    [InlineData("public sealed record TaskRow(long Id, string Section) { public static TaskRow From(long id) => new(id, \"\"); }", "static TaskRow Read() => TaskRow.From(1);")]
+    [InlineData("public sealed class TaskRow { }", "static TaskRow Read() => new();")]
+    [InlineData("public sealed record Rowing(int Count);", "static Rowing Read() => new(1);")]
+    public async Task A_row_built_through_its_factory_or_a_class_named_like_one_raises_nothing(string record, string member)
+    {
+        string service = $"namespace Sample; static class Reader {{ {member} }}";
+
+        string[] ids = await AnalyzerRun.IdsAsync(("Sample/Records.cs", $"namespace Sample; {record}"), ("Sample/Reader.cs", service));
+
+        Assert.DoesNotContain(ID, ids);
     }
 
     [Theory]

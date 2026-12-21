@@ -75,7 +75,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
         TaskItem task = await tasks.FindForChangeAsync(query.TaskId, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
         List<TagSummary> offered = await InNameOrder(db.TagsListedBy(homes.Select(home => home.ProjectId).ToList()))
-            .Select(tag => new TagSummary(tag.Id, tag.Name, tag.Colour))
+            .Select(TagSummary.FROM_TAG)
             .ToListAsync(cancellationToken);
         TaskHomeView? target = NewTagHome(homes, [query.OpenedFromProjectId, task.ProjectId]);
         return new TaskTagChoices(offered, target is null ? null : new TagProject(target.ProjectId, target.ProjectName));

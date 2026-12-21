@@ -1,0 +1,9 @@
+namespace Hasana.Application.Agents;
+
+/// <summary>What is read beside a task a search found to list it for an agent; each part is null where the task has none, or where it was not read.</summary>
+/// <param name="Section">The section the task sits in on its project's page.</param>
+public sealed record AgentTaskReadout(string? Assignee, DateOnly? DueDate, DateOnly? StartDate, string? Section)
+{
+    /// <summary>Nothing read beside the task.</summary>
+    public static readonly AgentTaskReadout NONE = new(Assignee: null, DueDate: null, StartDate: null, Section: null);
+}

@@ -21,7 +21,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         Dictionary<InboxQueue, int> counts = await listed.Where(item => item.SeenAt == null).GroupBy(item => item.Queue)
             .Select(group => new { Queue = group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Queue, group => group.Count, cancellationToken);
-        return Enum.GetValues<InboxQueue>().Select(queue => new InboxQueueSummary(queue, counts.GetValueOrDefault(queue))).ToList();
+        return InboxQueueSummary.ListOf(counts);
     }
 
     public async Task<IReadOnlyList<InboxItemView>> GetItemsAsync(InboxQueue queue, CancellationToken cancellationToken)

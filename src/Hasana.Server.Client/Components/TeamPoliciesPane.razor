@@ -121,7 +121,7 @@
     public EventCallback OnClose { get; set; }
 
     private IReadOnlyList<PersonSummary> DispatcherPeople =>
-        _policies!.Dispatchers.Select(dispatcher => new PersonSummary(dispatcher.PersonId, dispatcher.Name, string.Empty)).ToList();
+        _policies!.Dispatchers.Select(PersonSummary.From).ToList();
 
     private IReadOnlyList<PersonSummary> DispatcherCandidates =>
         _people.Where(person => _members.All(member => member.PersonId != person.Id || member.Role != TeamRole.Lead)).ToList();

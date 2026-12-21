@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using Hasana.Application.People;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -39,17 +38,12 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
     private Expression<Func<TItem, SectionedTaskRow>> SectionedRowOf<TItem>(TaskRowsSource<TItem> source)
     {
         Expression<Func<TaskItem, TaskRow>> rowOf = RowOf(source.Reader.Today);
-        Expression<Func<long?, TaskRow, SectionedTaskRow>> sectionedRowOf = (sectionId, row) => new SectionedTaskRow(sectionId, row);
         ParameterExpression item = source.Task.Parameters[0];
         Expression section = Expression.Invoke(source.SectionId, item);
         Expression row = Expression.Invoke(rowOf, source.Task.Body);
-        return Expression.Lambda<Func<TItem, SectionedTaskRow>>(Expression.Invoke(sectionedRowOf, section, row), item);
+        return Expression.Lambda<Func<TItem, SectionedTaskRow>>(Expression.Invoke(SectionedTaskRow.IN_SECTION, section, row), item);
     }
 
-    private Expression<Func<TaskItem, TaskRow>> RowOf(DateOnly today) => task => new TaskRow(task.Id, task.Name, task.Status, db.Tasks.Count(subtask => subtask.ParentId == task.Id),
-            task.Assignee == null ? null : new PersonSummary(task.Assignee.Id, task.Assignee.Name, task.Assignee.Email), task.Review != null,
-            db.TasksToReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
-            db.TasksLateOn(today).Any(late => late.Id == task.Id),
-            task.ClosedAt == null && db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
-            db.Dependencies.Where(Dependency.IS_HOLDING).Count(dependency => dependency.BlockedTaskId == task.Id));
+    private Expression<Func<TaskItem, TaskRow>> RowOf(DateOnly today) =>
+        TaskRow.ReadWith(new TaskRowQueries(db.Tasks, db.TasksToReassign, db.TasksLateOn(today), db.OpenDueDatePauses, db.Dependencies.Where(Dependency.IS_HOLDING)));
 }
