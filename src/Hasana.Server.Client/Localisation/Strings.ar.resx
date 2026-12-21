@@ -2595,6 +2595,15 @@
   <data name="RefusalUndoDatesChangedSince" xml:space="preserve">
     <value>تغيّرت هذه التواريخ منذ ذلك الحين، فلا يمكن التراجع عن التغيير.</value>
   </data>
+  <data name="RefusalUndoExpired" xml:space="preserve">
+    <value>لم يعد بالإمكان التراجع عن هذا التغيير.</value>
+  </data>
+  <data name="RefusalUndoNotYours" xml:space="preserve">
+    <value>لا يمكن التراجع عن هذا التغيير إلا لمن أجراه.</value>
+  </data>
+  <data name="RefusalUndoChangedSince" xml:space="preserve">
+    <value>تغيّرت المهمة منذ ذلك الحين، فلا يمكن التراجع عن التغيير.</value>
+  </data>
   <data name="RefusalDueDateNotAllowed" xml:space="preserve">
     <value>المسنَد إليه أو قائد الفريق أو المنسق وحدهم يستطيعون تغيير تاريخ الاستحقاق.</value>
   </data>
@@ -5460,11 +5469,11 @@
   <data name="WorkloadHandOffByDragging" xml:space="preserve">
     <value>لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق {0}.</value>
   </data>
-  <data name="UndoKeepsAssignee" xml:space="preserve">
-    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة مع {0}.</value>
+  <data name="SentToTeamIntake" xml:space="preserve">
+    <value>أُرسلت إلى طلبات فريق {0}</value>
   </data>
-  <data name="UndoKeepsIntake" xml:space="preserve">
-    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة في طلبات فريق {0}، و{1} مُسنَدًا إليه مقترحًا.</value>
+  <data name="SentToTeamIntakeWithSuggested" xml:space="preserve">
+    <value>أُرسلت إلى طلبات فريق {0}، باقتراح {1}</value>
   </data>
   <data name="WorkloadSentToIntake" xml:space="preserve">
     <value>تنتظر {0} الآن في طلبات فريق {1}، و{2} المُسنَد إليه المقترح.</value>

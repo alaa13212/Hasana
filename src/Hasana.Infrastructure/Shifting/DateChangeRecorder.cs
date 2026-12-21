@@ -28,7 +28,6 @@ internal sealed class DateChangeRecorder(HasanaDbContext db, IWorkChanges change
         }
 
         await changes.SaveSoFarAsync(cancellationToken);
-        foreach (MadeDateChange item in made)
-            await jobs.EnqueueAtAsync(new DateChangeExpiry(item.Change.Id), item.Change.ExpiresAt, cancellationToken);
+        await jobs.EnqueueAtAsync(new TaskUndoExpiry(made[0].Change.Token), made[0].Change.ExpiresAt, cancellationToken);
     }
 }

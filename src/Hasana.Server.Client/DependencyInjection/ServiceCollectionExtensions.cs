@@ -2,10 +2,10 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Server.Client.Formatting;
 using Hasana.Server.Client.Branding;
 using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.Dates;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Navigation;
+using Hasana.Server.Client.Undo;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -36,7 +36,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBrandingState, BrandingState>();
         services.AddSingleton<IPendingAgentRequest, PendingAgentRequest>();
         services.AddSingleton<LanguageSelection>();
-        services.AddScoped<IDateUndoOffers, DateUndoOffers>();
+        services.AddScoped<IUndoOffers, UndoOffers>();
         services.AddSingleton<IChangeFeed>(provider =>
         {
             Uri hubUrl = provider.GetRequiredService<NavigationManager>().ToAbsoluteUri(LiveUpdateMessages.PATH);

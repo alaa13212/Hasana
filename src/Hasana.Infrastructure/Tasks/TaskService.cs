@@ -232,8 +232,8 @@ internal sealed class TaskService(
         }, cancellationToken);
     }
 
-    public Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken) =>
-        hands.ChangeAsync(new TaskHandIntentionBase.Assign(form), cancellationToken);
+    public Task<AssignmentChangeResult> AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken) =>
+        hands.AssignAsync(form, sharedTicket: null, cancellationToken);
 
     public Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken) =>
         hands.ChangeAsync(new TaskHandIntentionBase.HandOff(form), cancellationToken);

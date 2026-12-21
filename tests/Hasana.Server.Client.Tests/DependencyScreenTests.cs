@@ -8,7 +8,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.Dates;
+using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,7 +20,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     private static readonly DependencyView PRIVATE_BLOCKING = new(null, null, DependencyType.FinishToStart, false, false);
     private static readonly DependencyView COLOUR = new(9, "Colour the hero", DependencyType.StartToStart, true, true);
 
-    private readonly List<DateUndoOffer> _offers = [];
+    private readonly List<UndoOffer> _offers = [];
 
     public DependencyScreenTests()
     {
@@ -142,9 +142,9 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     {
         DateChangeResult shifted = new() { UndoToken = Guid.NewGuid(), Shifted = [new ShiftedTask(1, "Ship feature", new DateMove(new DateOnly(2026, 12, 21), new DateOnly(2026, 12, 22)), default)] };
 
-        DateUndoOffer offer = AddDependency(code, shifted);
+        UndoOffer offer = AddDependency(code, shifted);
 
-        Assert.Equal(shifted.UndoToken, offer.Change.UndoToken);
+        Assert.Equal(shifted.UndoToken, offer.UndoToken);
         Assert.True(Assert.Single(Server.Sent<IDependencyService, DependencyForm>(service => service.SetDependencyAsync(default!, default))).IsNoticeHeld);
     }
 
@@ -155,10 +155,10 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     {
         DateChangeResult kept = new() { Kept = [new KeptTask(1, "Ship feature", ShiftKeptReason.Closed)] };
 
-        DateUndoOffer offer = AddDependency(code, kept);
+        UndoOffer offer = AddDependency(code, kept);
 
-        Assert.Null(offer.Change.UndoToken);
-        Assert.Single(offer.Change.Kept);
+        Assert.Null(offer.UndoToken);
+        Assert.Single(offer.Dates!.Kept);
     }
 
     [Fact]
@@ -245,17 +245,17 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Assert.Contains(words, System.Text.RegularExpressions.Regex.Replace(sentence.Markup, "<[^>]+>", string.Empty));
     }
 
-    private void RecordOffer(object? sender, DateUndoOffer offer) => _offers.Add(offer);
+    private void RecordOffer(object? sender, UndoOffer offer) => _offers.Add(offer);
 
     /// <summary>Adds a dependency on Sketch the hero in the pane, the server answering <paramref name="answer" />, and returns what the pane offered.</summary>
-    private DateUndoOffer AddDependency(string code, DateChangeResult answer)
+    private UndoOffer AddDependency(string code, DateChangeResult answer)
     {
         UseLanguage(code);
         Answer(Detail(TaskDependencies.None));
         Server.Answer<IDependencyService, IReadOnlyList<SearchSuggestion>>(service => service.FindLinkableAsync(default!, default), [new SearchSuggestion(7, "Sketch the hero", "Release")]);
         Server.Answer<IDependencyService, DateChangeResult>(service => service.SetDependencyAsync(default!, default), answer);
         _offers.Clear();
-        Services.GetRequiredService<IDateUndoOffers>().Offered += RecordOffer;
+        Services.GetRequiredService<IUndoOffers>().Offered += RecordOffer;
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         pane.Find("input#dependency-task-text").Focus();
@@ -264,7 +264,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         pane.Find("#add-dependency-form").Submit();
 
         pane.WaitForAssertion(() => Assert.Single(_offers));
-        Services.GetRequiredService<IDateUndoOffers>().Offered -= RecordOffer;
+        Services.GetRequiredService<IUndoOffers>().Offered -= RecordOffer;
         return _offers[0];
     }
 

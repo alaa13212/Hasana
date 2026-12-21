@@ -1,0 +1,242 @@
+using Hasana.Application.Activity;
+using Hasana.Application.Comments;
+using Hasana.Application.Intake;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.Client;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static readonly DateOnly START = new(2026, 12, 16);
+    private static readonly DateOnly REQUESTED = new(2026, 12, 18);
+    private static readonly DateOnly DUE = new(2026, 12, 22);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _lina = null!;
+    private TestWorkspace.Member _omar = null!;
+    private TestWorkspace.Member _tariq = null!;
+    private long _art;
+    private long _engineering;
+    private long _project;
+    private long _task;
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        _art = await _workspace.CreateTeamAsync("Art");
+        _engineering = await _workspace.CreateTeamAsync("Engineering");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_engineering, TeamRole.Lead));
+        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
+        _tariq = await _workspace.AddPersonToAsync("Tariq Nassar", (_art, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+        _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task Direct_assignment_offers_Undo_that_restores_assignee_followers_and_erases_activity()
+    {
+        await _mona.Followers.FollowTaskAsync(_task, Ct);
+        int entriesBefore = (await ActivityAsync(_mona, _task)).Count;
+
+        AssignmentChangeResult assigned = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, IsNoticeHeld = true }, Ct);
+
+        Assert.NotNull(assigned.UndoToken);
+        Assert.Equal(_workspace.Server.Clock.GetUtcNow().AddMinutes(5), assigned.UndoExpiresAt);
+        Assert.Equal("Tariq Nassar", assigned.AssigneeName);
+        Assert.False(assigned.IsInIntake);
+        Assert.Equal(0, await _workspace.ToldAsync(_tariq, NoticeKind.Assigned));
+
+        await _mona.Undo.UndoAsync(assigned.UndoToken!.Value, Ct);
+        await _workspace.ExpireDateChangesAsync();
+
+        TaskDetail undone = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Null(undone.Assignee);
+        Assert.Null(undone.AssigneeTeam);
+        Assert.Contains(undone.Followers, follower => follower.Id == _mona.Id);
+        Assert.DoesNotContain(undone.Followers, follower => follower.Id == _tariq.Id);
+        Assert.Equal(entriesBefore, (await ActivityAsync(_mona, _task)).Count);
+        Assert.Equal(0, await _workspace.ToldAsync(_tariq, NoticeKind.Assigned));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoExpired, () => _mona.Undo.UndoAsync(assigned.UndoToken.Value, Ct));
+    }
+
+    [Fact]
+    public async Task Accepting_from_Intake_with_dates_and_shifted_dependent_undoes_everything_including_Intake_waiting_time()
+    {
+        await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = _task, Date = REQUESTED }, Ct);
+        await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id }, Ct);
+        long blocked = await _mona.QuickAddAsync(_project, "Ink the hero");
+        await _mona.AssignTeamAsync(blocked, _engineering);
+        await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = blocked, PersonId = _omar.Id, DueDate = REQUESTED.AddDays(1) }, Ct);
+        await _workspace.Server.Api<IDependencyService>(_mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = blocked, OtherTaskId = _task, Direction = DependencyDirection.BlockedBy }, Ct);
+
+        DateTimeOffset intakeEnteredAt;
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            intakeEnteredAt = (await db.Tasks.SingleAsync(item => item.Id == _task, Ct)).IntakeEnteredAt!.Value;
+
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(6));
+        int taskEntriesBefore = (await ActivityAsync(_lina, _task)).Count;
+        int blockedEntriesBefore = (await ActivityAsync(_mona, blocked)).Count;
+        int assignedBefore = await _workspace.ToldAsync(_omar, NoticeKind.Assigned);
+        int dueBefore = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
+
+        AssignmentChangeResult accepted = await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, DueDate = DUE, IsNoticeHeld = true }, Ct);
+
+        Assert.NotNull(accepted.UndoToken);
+        Assert.Equal(accepted.UndoToken, accepted.Dates!.UndoToken);
+        Assert.Single(accepted.Dates.Shifted);
+        Assert.Equal(assignedBefore, await _workspace.ToldAsync(_omar, NoticeKind.Assigned));
+        Assert.Equal(dueBefore, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+
+        await _lina.Undo.UndoAsync(accepted.UndoToken.Value, Ct);
+        await _workspace.ExpireDateChangesAsync();
+
+        TaskDetail undone = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        TaskDetail undoneBlocked = await _mona.Tasks.GetTaskAsync(blocked, Ct);
+        Assert.Null(undone.Assignee);
+        Assert.Equal(_engineering, undone.AssigneeTeam!.Id);
+        Assert.Equal(_omar.Id, undone.SuggestedAssignee!.Id);
+        Assert.Null(undone.DueDate);
+        Assert.Null(undone.OriginalDueDate);
+        Assert.Equal(REQUESTED.AddDays(1), undoneBlocked.DueDate);
+        Assert.Equal(0, undoneBlocked.ShiftPushCount);
+        Assert.Equal(taskEntriesBefore, (await ActivityAsync(_lina, _task)).Count);
+        Assert.Equal(blockedEntriesBefore, (await ActivityAsync(_mona, blocked)).Count);
+        Assert.Equal(assignedBefore, await _workspace.ToldAsync(_omar, NoticeKind.Assigned));
+        Assert.Equal(dueBefore, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            Assert.Equal(intakeEnteredAt, (await db.Tasks.SingleAsync(item => item.Id == _task, Ct)).IntakeEnteredAt);
+    }
+
+    [Fact]
+    public async Task Assigning_as_a_hand_off_restores_request_chain_requester_dropped_start_date_and_holds_Intake_notice()
+    {
+        await _mona.AssignAsync(_task, _mona.Id);
+        await _mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(DUE), Start = new DateUpdate(START) }, Ct);
+        int entriesBefore = (await ActivityAsync(_mona, _task)).Count;
+
+        AssignmentChangeResult sent = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, TeamId = _engineering, IsNoticeHeld = true }, Ct);
+
+        Assert.NotNull(sent.UndoToken);
+        Assert.True(sent.IsInIntake);
+        Assert.Equal("Engineering", sent.TeamName);
+        Assert.Equal(0, await _workspace.ToldAsync(_lina, NoticeKind.LandedInIntake));
+        TaskDetail after = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Null(after.StartDate);
+        Assert.Equal(_mona.Id, after.Requester!.Id);
+        Assert.NotNull(after.RequestChain);
+
+        await _mona.Undo.UndoAsync(sent.UndoToken.Value, Ct);
+        await _workspace.ExpireDateChangesAsync();
+
+        TaskDetail undone = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal(_mona.Id, undone.Assignee!.Id);
+        Assert.Equal(_art, undone.AssigneeTeam!.Id);
+        Assert.Null(undone.Requester);
+        Assert.Null(undone.RequestChain);
+        Assert.Equal(START, undone.StartDate);
+        Assert.Equal(entriesBefore, (await ActivityAsync(_mona, _task)).Count);
+        Assert.Equal(0, await _workspace.ToldAsync(_lina, NoticeKind.LandedInIntake));
+    }
+
+    [Fact]
+    public async Task Held_assignment_notices_go_out_once_on_close_and_when_expired()
+    {
+        AssignmentChangeResult first = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, IsNoticeHeld = true }, Ct);
+        Assert.Equal(0, await _workspace.ToldAsync(_tariq, NoticeKind.Assigned));
+
+        await Task.WhenAll(_mona.Undo.CloseAsync(first.UndoToken!.Value, Ct), _mona.Undo.CloseAsync(first.UndoToken.Value, Ct));
+        await _workspace.ExpireDateChangesAsync();
+
+        Assert.Equal(1, await _workspace.ToldAsync(_tariq, NoticeKind.Assigned));
+
+        long secondTask = await _mona.QuickAddAsync(_project, "Colour the hero");
+        AssignmentChangeResult second = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = secondTask, TeamId = _engineering, IsNoticeHeld = true }, Ct);
+        Assert.Equal(0, await _workspace.ToldAsync(_lina, NoticeKind.LandedInIntake));
+
+        await _workspace.ExpireDateChangesAsync();
+
+        Assert.Equal(1, await _workspace.ToldAsync(_lina, NoticeKind.LandedInIntake));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoExpired, () => _mona.Undo.UndoAsync(second.UndoToken!.Value, Ct));
+    }
+
+    [Fact]
+    public async Task Undo_is_refused_to_another_person_or_when_assignment_changed_since_but_unrelated_edits_do_not_block_it()
+    {
+        AssignmentChangeResult assigned = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, IsNoticeHeld = true }, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoNotYours, () => _tariq.Undo.UndoAsync(assigned.UndoToken!.Value, Ct));
+
+        await _tariq.RenameAsync(_task, "Sketch the hero (revised)");
+        await _workspace.Server.Api<ICommentService>(_tariq.Browser).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = "On it" }, Ct);
+
+        await _mona.Undo.UndoAsync(assigned.UndoToken!.Value, Ct);
+        Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee);
+
+        AssignmentChangeResult second = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, IsNoticeHeld = true }, Ct);
+        await _tariq.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _mona.Id }, Ct);
+        await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoChangedSince, () => _mona.Undo.UndoAsync(second.UndoToken!.Value, Ct));
+    }
+
+    [Fact]
+    public async Task Assigning_a_task_with_an_unanswered_question_to_its_Requester_restores_the_question_on_Undo()
+    {
+        await _mona.AssignTeamAsync(_task, _art);
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).SetMemberAsync(new MembershipForm { TeamId = _art, PersonId = _tariq.Id, Role = TeamRole.Lead }, Ct);
+        await _workspace.Server.Api<IIntakeService>(_tariq.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = _task, Question = "Which aspect ratio?" }, Ct);
+
+        AssignmentChangeResult accepted = await _tariq.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _mona.Id, IsNoticeHeld = true }, Ct);
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            Assert.Null((await db.Tasks.SingleAsync(item => item.Id == _task, Ct)).QuestionAskedById);
+
+        await _tariq.Undo.UndoAsync(accepted.UndoToken!.Value, Ct);
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            Assert.Equal(_tariq.Id, (await db.Tasks.SingleAsync(item => item.Id == _task, Ct)).QuestionAskedById);
+    }
+
+    [Fact]
+    public async Task An_agent_assignment_notifies_at_once_and_offers_no_Undo()
+    {
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser)).AccessToken);
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, assigneeId = _tariq.Id } });
+
+        Assert.Equal(1, await _workspace.ToldAsync(_tariq, NoticeKind.Assigned));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Empty(await db.AssignmentChanges.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Undoing_an_assignment_publishes_live_updates_to_watchers()
+    {
+        AssignmentChangeResult assigned = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, IsNoticeHeld = true }, Ct);
+        ChangeSignal taskSignal = new();
+        ChangeSignal projectSignal = new();
+        ChangeSignal myWorkSignal = new();
+        await using IAsyncDisposable watchTask = await _workspace.Server.ChangeFeed(_tariq.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, _task), taskSignal.SignalAsync);
+        await using IAsyncDisposable watchProject = await _workspace.Server.ChangeFeed(_tariq.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), projectSignal.SignalAsync);
+        await using IAsyncDisposable watchMyWork = await _workspace.Server.ChangeFeed(_tariq.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _tariq.Id), myWorkSignal.SignalAsync);
+
+        await _mona.Undo.UndoAsync(assigned.UndoToken!.Value, Ct);
+
+        await Task.WhenAll(taskSignal.WaitAsync(), projectSignal.WaitAsync(), myWorkSignal.WaitAsync());
+    }
+
+    private Task<IReadOnlyList<ActivityView>> ActivityAsync(TestWorkspace.Member member, long taskId) =>
+        _workspace.Server.Api<ITaskActivityService>(member.Browser).GetActivityAsync(taskId, Ct);
+}

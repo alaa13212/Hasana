@@ -26,21 +26,22 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     }
 
     [Fact]
-    public async Task Dropping_on_another_members_row_on_another_day_reassigns_and_moves_the_dates_as_one_change_and_Undo_puts_back_only_the_dates()
+    public async Task Dropping_on_another_members_row_on_another_day_reassigns_and_moves_the_dates_as_one_change_and_Undo_puts_back_both()
     {
-        long task = await TaskOfAsync(Cast.Mona, new Work("Rig", Cast.Week.AddDays(2)));
+        long task = await TaskOfAsync(Cast.Mona, new Work("Rig", Cast.Week.AddDays(2), Cast.Week.AddDays(1)));
 
         WorkloadMoveResult moved = await Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
-        await Cast.Lead.Dates.UndoDateChangeAsync(moved.Dates.UndoToken!.Value, Ct);
+        Assert.Equal(moved.Dates.UndoToken, moved.Assignment!.UndoToken);
+        await Cast.Lead.Undo.UndoAsync(moved.UndoToken!.Value, Ct);
         TaskDetail undone = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
-        Assert.Equal((Cast.Sara.Id, "Characters", Cast.Week.AddDays(9), false), (after.Assignee!.Id, after.AssigneeTeam!.Name, after.DueDate, moved.IsSuggested));
-        Assert.Equal((Cast.Sara.Id, "Characters", Cast.Week.AddDays(2)), (undone.Assignee!.Id, undone.AssigneeTeam!.Name, undone.DueDate));
+        Assert.Equal((Cast.Sara.Id, "Characters", Cast.Week.AddDays(8), Cast.Week.AddDays(9), false), (after.Assignee!.Id, after.AssigneeTeam!.Name, after.StartDate, after.DueDate, moved.IsSuggested));
+        Assert.Equal((Cast.Mona.Id, "Art", Cast.Week.AddDays(1), Cast.Week.AddDays(2)), (undone.Assignee!.Id, undone.AssigneeTeam!.Name, undone.StartDate, undone.DueDate));
     }
 
     [Fact]
-    public async Task Dropping_on_another_person_on_the_same_day_only_reassigns()
+    public async Task Dropping_on_another_person_on_the_same_day_only_reassigns_and_offers_Undo()
     {
         long task = await TaskOfAsync(Cast.Mona, new Work("Rig", Cast.Week.AddDays(2)));
 
@@ -49,6 +50,10 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
 
         Assert.Equal((Cast.Lead.Id, Cast.Week.AddDays(2)), (after.Assignee!.Id, after.DueDate));
         Assert.Null(moved.Dates.UndoToken);
+        Assert.NotNull(moved.UndoToken);
+
+        await Cast.Lead.Undo.UndoAsync(moved.UndoToken!.Value, Ct);
+        Assert.Equal(Cast.Mona.Id, (await Cast.Lead.Tasks.GetTaskAsync(task, Ct)).Assignee!.Id);
     }
 
     [Fact]
@@ -77,15 +82,19 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
     }
 
     [Fact]
-    public async Task Dropping_on_a_member_of_a_team_the_dropper_may_not_assign_sends_the_task_to_its_Intake_with_them_suggested()
+    public async Task Dropping_on_a_member_of_a_team_the_dropper_may_not_assign_sends_the_task_to_its_Intake_with_them_suggested_and_Undo_puts_back_both()
     {
-        long task = await TaskOfAsync(Cast.Mona, new Work("Mona's own", Cast.Week.AddDays(2)));
+        long task = await TaskOfAsync(Cast.Mona, new Work("Mona's own", Cast.Week.AddDays(2), Cast.Week.AddDays(1)));
 
         WorkloadMoveResult moved = await Moves(Cast.Mona).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Days = 7, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) }, Ct);
         TaskDetail after = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
 
         Assert.True(moved.IsSuggested);
-        Assert.Equal((null, "Characters", Cast.Sara.Id), (after.Assignee?.Id, after.AssigneeTeam!.Name, after.SuggestedAssignee!.Id));
+        Assert.Equal((null, "Characters", Cast.Sara.Id, null, Cast.Week.AddDays(9)), (after.Assignee?.Id, after.AssigneeTeam!.Name, after.SuggestedAssignee!.Id, after.StartDate, after.DueDate));
+
+        await Cast.Mona.Undo.UndoAsync(moved.UndoToken!.Value, Ct);
+        TaskDetail undone = await Cast.Lead.Tasks.GetTaskAsync(task, Ct);
+        Assert.Equal((Cast.Mona.Id, "Art", null, Cast.Week.AddDays(1), Cast.Week.AddDays(2)), (undone.Assignee!.Id, undone.AssigneeTeam!.Name, undone.SuggestedAssignee?.Id, undone.StartDate, undone.DueDate));
     }
 
     [Fact]

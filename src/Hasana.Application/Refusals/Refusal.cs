@@ -940,6 +940,15 @@ public enum Refusal
     /// <summary>Someone else made the Date change under this token.</summary>
     DateUndoNotYours,
 
+    /// <summary>No change can still be undone under this token.</summary>
+    UndoExpired,
+
+    /// <summary>Someone else made the change under this token.</summary>
+    UndoNotYours,
+
+    /// <summary>Something the change would put back has changed since, so it cannot be undone.</summary>
+    UndoChangedSince,
+
     /// <summary>Only members of the team or a team above and workspace admins may open a team's Workload.</summary>
     WorkloadNotAllowed,
 

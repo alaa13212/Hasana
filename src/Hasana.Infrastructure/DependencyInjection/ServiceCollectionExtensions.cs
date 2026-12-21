@@ -224,7 +224,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDescriptionHistory, DescriptionHistory>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskDateService, TaskDateService>();
-        services.AddJob<DateChangeExpiry, DateChangeExpiryHandler>();
+        services.AddScoped<ITaskUndoPart, AssignmentChangeUndoPart>();
+        services.AddScoped<ITaskUndoPart, DateChangeUndoPart>();
+        services.AddScoped<ITaskUndoService, TaskUndoService>();
+        services.AddScoped<ITaskUndoCoordinator, TaskUndoService>();
+        services.AddJob<TaskUndoExpiry, TaskUndoExpiryHandler>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
         services.AddScoped<IDependencyService, DependencyService>();
         services.AddScoped<IDependencyLinks, DependencyLinks>();

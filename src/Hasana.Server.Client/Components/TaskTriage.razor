@@ -7,8 +7,10 @@
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject IIntakeService Intake
 @inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
@@ -25,7 +27,7 @@
             @if (Detail.Triage.CanTriage && _calendar is { } calendar && _assignable.Count > 0)
             {
                 <FormDialog Id="accept-task" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
-                            Send="form => TaskService.AssignTaskAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
+                            Send="AcceptAsync" OnAccepted="OnChanged">
                     <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
                                  @bind-Value="_accept.PersonId"/>
                     <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" HasShortcuts="true" @bind-Value="_accept.DueDate"/>
@@ -111,6 +113,14 @@
     private string AssignableText(long? personId) => _assignable.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["Unassigned"];
 
     private string OriginalText(long? taskId) => _originals.FirstOrDefault(original => original.Id == taskId)?.Name ?? Localizer["PickTask"];
+
+    private async Task AcceptAsync(AssignTaskForm form)
+    {
+        form.IsNoticeHeld = true;
+        AssignmentChangeResult accepted = await TaskService.AssignTaskAsync(form, CancellationToken.None);
+        if (accepted.UndoToken is not null)
+            UndoOffers.Offer(UndoOffer.OfAssignment(Detail.Name, accepted));
+    }
 
     private Task ClaimAsync() => ActAsync(() => Intake.ClaimAsync(Detail.Id, CancellationToken.None));
 

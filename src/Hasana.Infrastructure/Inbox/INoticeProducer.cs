@@ -104,6 +104,9 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceHeldAsync(DateChange change, CancellationToken cancellationToken);
 
+    /// <summary>Sends the notices <paramref name="change" /> holds, within an open change holding its task.</summary>
+    Task ProduceHeldAsync(AssignmentChange change, CancellationToken cancellationToken);
+
     /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
     Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
 
