@@ -116,6 +116,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAboutService, AboutService>();
         services.AddScoped<IPasswordHasher<Person>, PasswordHasher<Person>>();
         services.TryAddScoped<ICurrentSession, NoSession>();
+        services.TryAddScoped<IPageLanguage, NoPageLanguage>();
         services.AddScoped<ILiveReach, LiveReach>();
         services.AddSingleton<IChangePublisher, NoChangePublisher>();
         services.AddSingleton(UploadCeiling.Read(configuration));

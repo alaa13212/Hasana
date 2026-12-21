@@ -7,6 +7,8 @@ namespace Hasana.Domain.Localisation;
 [JsonConverter(typeof(LanguageJsonConverter))]
 public sealed class Language
 {
+    private const char TAG_SEPARATOR = '-';
+
     public static readonly Language ENGLISH = new("en", "d MMM yyyy");
     public static readonly Language ARABIC = new("ar");
 
@@ -17,7 +19,7 @@ public sealed class Language
     public static readonly IReadOnlyList<Language> LISTED = [ENGLISH, ARABIC];
 
     /// <summary>The language of the current UI culture.</summary>
-    public static Language Current => Find(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? WORKSPACE_DEFAULT;
+    public static Language Current => FromTag(CultureInfo.CurrentUICulture.Name) ?? WORKSPACE_DEFAULT;
 
     private readonly string? _shortDatePattern;
 
@@ -41,9 +43,12 @@ public sealed class Language
     /// <summary>The listed language with this code, or null.</summary>
     public static Language? Find(string? code) => LISTED.FirstOrDefault(language => language.Code == code);
 
+    /// <summary>The listed language a language tag such as ar-SA names, or null.</summary>
+    public static Language? FromTag(string? tag) => Find(tag?.Split(TAG_SEPARATOR)[0].ToLowerInvariant());
+
     /// <summary>The member's pick, else the browser's language, else the workspace default.</summary>
     public static Language Resolve(string? picked, CultureInfo browser) =>
-        Find(picked) ?? Find(browser.TwoLetterISOLanguageName) ?? WORKSPACE_DEFAULT;
+        Find(picked) ?? FromTag(browser.Name) ?? WORKSPACE_DEFAULT;
 
     /// <summary>
     /// The culture this language formats with: the Gregorian calendar, and Western digits with a point for
