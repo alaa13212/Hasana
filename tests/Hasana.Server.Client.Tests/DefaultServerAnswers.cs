@@ -468,7 +468,9 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskService, IReadOnlyList<RecentAssignee>>(service => service.GetRecentAssigneesAsync(0, false, default), Array.Empty<RecentAssignee>());
         server.Answer<ITaskService, string, string>(service => service.PreviewDescriptionAsync(default!, default), markdown => $"<p>preview of {markdown}</p>");
         server.Answer<ITaskService, long>(service => service.AddSubtaskAsync(default!, default), 401L);
-        server.Answer<ITaskService>(service => service.AssignTaskAsync(default!, default));
+        server.Answer<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), new AssignmentChangeResult());
+        server.Answer<ITaskUndoService>(service => service.UndoAsync(default, default));
+        server.Answer<ITaskUndoService>(service => service.CloseAsync(default, default));
         server.Answer<ITaskService>(service => service.ReturnTaskAsync(default!, default));
         server.Answer<ITaskService>(service => service.HandOffAsync(default!, default));
         server.Answer<ITaskService>(service => service.RenameTaskAsync(default!, default));

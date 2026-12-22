@@ -1,6 +1,7 @@
 using Hasana.Application.People;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Shifting;
 
 namespace Hasana.Infrastructure.Tasks;
 
@@ -27,6 +28,9 @@ internal interface ITaskHands
     ///     assignee; refuses as assigning does.
     /// </summary>
     Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>Assigns the task as <paramref name="form" /> asks, optionally sharing <paramref name="sharedTicket" /> with a Date change made in the same move.</summary>
+    Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken);
 
     /// <summary>Executes <paramref name="intention" />, checking rights, closed-task rules, Intake, Request chain, Followers, Activity history and Notices.</summary>
     Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken);

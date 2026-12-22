@@ -8,13 +8,13 @@
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
-@using Hasana.Server.Client.Dates
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Rebalancing
+@using Hasana.Server.Client.Undo
 @inject IWorkloadService Workloads
 @inject IWorkloadMoveService Moves
 @inject IIntakeService Intake
-@inject IDateUndoOffers UndoOffers
+@inject IUndoOffers UndoOffers
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -203,8 +203,7 @@ else
     });
 
     /// <summary>
-    ///     Makes <paramref name="move" />, offering to undo the dates it moved, which leaves a reassignment made with them, and saying when it sent the task
-    ///     to an Intake instead of assigning it.
+    ///     Makes <paramref name="move" />, offering to undo what it changed, and saying when it sent the task to an Intake instead of assigning it.
     /// </summary>
     private Task MoveAsync(WorkloadMove move) => ActAsync(async () =>
     {
@@ -213,16 +212,12 @@ else
         WorkloadSeat? seat = move.Form.Seat;
         WorkloadGroup? team = seat is null ? null : _workload?.GroupOf(seat.TeamId);
         WorkloadMember? member = seat is null ? null : _workload?.MemberAt(seat);
-        if (result.Dates.UndoToken is not null)
-            UndoOffers.Offer(new DateUndoOffer(move.TaskName, result.Dates, KeptOf(result, team, member)));
+        if (result.UndoToken is not null || result.Dates.Shifted.Count + result.Dates.Kept.Count > 0)
+            UndoOffers.Offer(UndoOffer.OfWorkloadMove(move.TaskName, result));
 
         if (result.IsSuggested && team is not null && member is not null)
             _suggested = new SuggestedMove(move.TaskName, team.TeamName, member.Person.Name);
     });
-
-    /// <summary>Who the move gave the task to, which Undo of its dates leaves; null when it kept its assignee.</summary>
-    private static KeptReassignment? KeptOf(WorkloadMoveResult result, WorkloadGroup? team, WorkloadMember? member) =>
-        member is null ? null : new KeptReassignment(member.Person.Name, result.IsSuggested ? team?.TeamName : null);
 
     /// <summary>Shows the weeks starting <paramref name="weeks" /> weeks from the first one shown.</summary>
     private Task Move(int weeks)

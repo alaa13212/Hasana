@@ -137,6 +137,19 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await ProduceLeftInConflictAsync(held, cancellationToken);
     }
 
+    public async Task ProduceHeldAsync(AssignmentChange change, CancellationToken cancellationToken)
+    {
+        change.IsNoticeHeld = false;
+        if (await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == change.TaskId, cancellationToken) is not { } task)
+            return;
+
+        if (change.HeldAssignedToPersonId is { } assigneeId)
+            await ProduceAssignedAsync(task, assigneeId, cancellationToken);
+
+        if (change.HeldLandedInTeamId is { } teamId)
+            await ProduceLandedAsync(task, teamId, cancellationToken);
+    }
+
     public Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(task, kind, task.RequesterId), cancellationToken);
 

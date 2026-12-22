@@ -17,8 +17,10 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.Undo
 @using Microsoft.Extensions.Logging
 @inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
 @inject TimeProvider Clock
@@ -825,10 +827,21 @@
     private string TeamText(long? teamId) => _destinations.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["NoTeam"];
 
     private Task AssignAsync(AssigneeChoice? choice) =>
-        choice is not { } picked ? Task.CompletedTask : ChangeAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, PersonId = picked.PersonId, TeamId = picked.TeamId }, CancellationToken.None));
+        choice is not { } picked ? Task.CompletedTask : AssignAndOfferAsync(new AssignTaskForm { TaskId = TaskId, PersonId = picked.PersonId, TeamId = picked.TeamId, IsNoticeHeld = true });
 
     private Task AssignTeamAsync(long? teamId) =>
-        teamId is not { } destination ? Task.CompletedTask : ChangeAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination }, CancellationToken.None));
+        teamId is not { } destination ? Task.CompletedTask : AssignAndOfferAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination, IsNoticeHeld = true });
+
+    private Task AssignAndOfferAsync(AssignTaskForm form)
+    {
+        string taskName = _task!.Name;
+        return ChangeAsync(async () =>
+        {
+            AssignmentChangeResult assigned = await TaskService.AssignTaskAsync(form, CancellationToken.None);
+            if (assigned.UndoToken is not null)
+                UndoOffers.Offer(UndoOffer.OfAssignment(taskName, assigned));
+        });
+    }
 
     private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
 
