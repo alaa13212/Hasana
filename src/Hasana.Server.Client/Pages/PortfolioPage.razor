@@ -91,7 +91,7 @@
 
     private long[] OpenedFrom => FromPortfolioIds ?? [];
 
-    private long? ParentId => OpenedFrom is [.., long parentId] ? parentId : null;
+    private long? ParentId => OpenedFrom.Length > 0 ? OpenedFrom[^1] : null;
 
     private int CompletedCount => Detail?.Projects.Count(row => row.IsCompletedDelivery) ?? 0;
 
