@@ -340,7 +340,8 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
         UseLanguage(code);
         ProjectDependencies outside = Links(new DependencyLine(ENGINE, SKETCH, DependencyType.FinishToStart, IsInConflict: false)) with
         {
-            OutsideTasks = [ENGINE_ROW], ChangeableTaskIds = new HashSet<long> { SKETCH, ENGINE },
+            OutsideTasks = [ENGINE_ROW],
+            ChangeableTaskIds = new HashSet<long> { SKETCH, ENGINE },
         };
 
         IRenderedComponent<ProjectPage> page = ShowWith(outside);
