@@ -1,4 +1,4 @@
-/** A screen narrower than this shows panes over the page, the Workload's week pane as a sheet from the bottom, and drags no Workload bars; input.css uses the same width. */
+/** A screen narrower than this shows panes over the page, the Workload's week pane as a sheet from the bottom, and drags no Workload or Timeline bars; input.css uses the same width. */
 export const NARROW = "(width < 64rem)";
 
 /** Whether the screen is narrower than where panes sit beside the page. */

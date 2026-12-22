@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Server.Client.Extensions;
@@ -18,11 +19,12 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView S
     /// <summary>The style that puts the row in its place.</summary>
     public string Place => $"--top: {Top.ToPixels()}";
 
-    /// <summary>The rows of <paramref name="sections" /> in order: each section's band, then its tasks that have a date. What sits in no section has a band only while it has a dated task.</summary>
-    public static IReadOnlyList<TimelineRow> ListOf(IEnumerable<SectionView> sections)
+    /// <summary>The rows of the sections of <paramref name="detail" /> in order: each section's band, then its tasks that have a date. What sits in no section has a band only while it has a dated task.</summary>
+    public static IReadOnlyList<TimelineRow> ListOf(ProjectDetail detail)
     {
+        Dictionary<long, TaskDateRights> rights = detail.DateRights.ToDictionary(right => right.TaskId);
         List<TimelineRow> rows = new();
-        foreach (SectionView section in sections)
+        foreach (SectionView section in detail.Sections)
         {
             List<TaskRow> dated = section.Tasks.Where(task => task.DueDate is not null).ToList();
             if (section.Id is null && dated.Count == 0)
@@ -30,7 +32,7 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView S
 
             rows.Add(new TimelineRow(TimelineRowKind.Section, $"section-{SectionKeys.Of(section.Id)}", section, null, rows.Count * HEIGHT));
             foreach (TaskRow task in dated)
-                rows.Add(new TimelineRow(TimelineRowKind.Task, $"task-{task.Id}", section, new TimelineTask(task), rows.Count * HEIGHT));
+                rows.Add(new TimelineRow(TimelineRowKind.Task, $"task-{task.Id}", section, new TimelineTask(task, rights.GetValueOrDefault(task.Id)), rows.Count * HEIGHT));
         }
 
         return rows;

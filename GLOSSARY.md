@@ -312,7 +312,7 @@ A project's view beside the List with each section a column of task cards; a car
 _Avoid_: Kanban
 
 **Timeline**:
-A Delivery project's view of its dated tasks on a calendar that runs left to right in every language: each a bar from its start date to its Due date, or on its Due date alone, under its section, and each Milestone a diamond, with lines for today, the project's start date, the Target finish and, once that moved, the first Target finish. It shows days, weeks or months, shades the organisation's non-working days and ignores the view's sort; a task with no Due date is not on it. On an extra-wide screen a grid beside it lists the same tasks.
+A Delivery project's view of its dated tasks on a calendar that runs left to right in every language: each a bar from its start date to its Due date, or on its Due date alone, under its section, and each Milestone a diamond, with lines for today, the project's start date, the Target finish and, once that moved, the first Target finish. It shows days, weeks or months, shades the organisation's non-working days and ignores the view's sort; a task with no Due date is not on it. Whoever may change a task's dates drags its bar to move them by whole days, or an edge to change its Start date or Due date alone, each drop a Date change; other bars stay still and say who may change them. On an extra-wide screen a grid beside it lists the same tasks.
 _Avoid_: Gantt, roadmap, calendar view
 
 **Named view**:

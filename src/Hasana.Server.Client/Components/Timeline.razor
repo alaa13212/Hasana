@@ -1,15 +1,22 @@
+@inherits ActingComponentBase
 @using Hasana.Application.Calendar
 @using Hasana.Application.Projects
+@using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
+@using Hasana.Server.Client.Undo
 @inject IWorkingCalendarService CalendarService
+@inject ITaskDateService DateService
+@inject IUndoOffers UndoOffers
 @inject IBrowserElements Elements
+@inject IBrowserDragging Dragging
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
+<RefusalAlert Refusal="Refusal"/>
 @if (_scale is { } scale)
 {
     <div id="timeline" class="timeline">
@@ -21,10 +28,10 @@
         {
             <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
         }
-        <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0"
+        <div @ref="_scroll" id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0"
              style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}")">
             <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName"/>
-            <div class="timeline-canvas">
+            <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
                 <TimelineHeader Scale="scale" Lines="_lines"/>
                 <div class="timeline-body">
                     @foreach (int day in scale.DaysOff)
@@ -36,7 +43,7 @@
                         <div @key="row.Key" class="@row.Class" style="@row.Place">
                             @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
                             {
-                                <TimelineBar Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
+                                <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
                             }
                             else
                             {
@@ -52,6 +59,7 @@
                 </div>
             </div>
         </div>
+        <TimelineNote @ref="_note"/>
     </div>
 }
 else
@@ -64,12 +72,17 @@ else
 
     private static readonly IReadOnlyList<TimelineZoom> ZOOMS = Enum.GetValues<TimelineZoom>();
 
+    private readonly Dictionary<long, TimelineBar> _bars = new();
+
     private WorkingCalendar? _calendar;
     private TimelineZoom _zoom;
     private TimelineScale? _scale;
     private TimelineScale? _shownScale;
     private IReadOnlyList<TimelineRow> _rows = [];
     private IReadOnlyList<TimelineLine> _lines = [];
+    private TimelineNote? _note;
+    private ElementReference _scroll;
+    private bool _isDragging;
 
     /// <summary>The Delivery project whose tasks and dates the Timeline lays out.</summary>
     [Parameter, EditorRequired]
@@ -93,11 +106,21 @@ else
         LayOut();
     }
 
-    protected override void OnParametersSet() => LayOut();
+    protected override async Task OnParametersSetAsync()
+    {
+        LayOut();
+        await base.OnParametersSetAsync();
+    }
 
     /// <summary>Opens the chart a few days before today, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_scale is not null && !_isDragging)
+        {
+            _isDragging = true;
+            DisposeWithComponent(await Dragging.EnableTimelineAsync(_scroll, DragAsync));
+        }
+
         TimelineScale? shown = _shownScale;
         if (_scale is not { } scale || scale == shown)
             return;
@@ -107,6 +130,35 @@ else
             await ShowTodayAsync();
         else if (shown.First != scale.First)
             await Elements.ScrollSidewaysByAsync(SCROLL_ID, scale.ShiftFrom(shown));
+    }
+
+    /// <summary>Draws a dragged bar on the days it comes to, saves them once it is dropped, and says why a bar stays still.</summary>
+    private async Task DragAsync(TimelineDrag drag)
+    {
+        if (_scale is not { } scale || !_bars.TryGetValue(drag.TaskId, out TimelineBar? bar))
+            return;
+
+        if (drag.Stage == TimelineDragStage.Refused)
+        {
+            _note?.Show(bar.Task, drag);
+            return;
+        }
+
+        _note?.Hide();
+        TimelineTask? moved = drag.Stage != TimelineDragStage.Cancelled && bar.Task.CanMoveOn(scale) ? bar.Task.MovedBy(drag, scale) : null;
+        bar.ShowMoved(moved);
+        if (drag.Stage != TimelineDragStage.Dropped)
+            return;
+
+        try
+        {
+            if (moved?.Change is { } change)
+                await ActAsync(() => DateService.ChangeWithUndoAsync(change, changed => UndoOffers.Offer(UndoOffer.OfDates(moved.Row.Name, changed))));
+        }
+        finally
+        {
+            bar.ShowMoved(null);
+        }
     }
 
     private void ZoomTo(TimelineZoom zoom)
@@ -123,7 +175,7 @@ else
         if (_calendar is not { } calendar)
             return;
 
-        _rows = TimelineRow.ListOf(Detail.Sections);
+        _rows = TimelineRow.ListOf(Detail);
         _lines = TimelineLine.ListOf(Detail.Dates);
         IEnumerable<DateOnly> tasks = _rows.Select(row => row.Task).OfType<TimelineTask>().SelectMany(task => new[] { task.Start, task.Due });
         _scale = new TimelineScale(calendar, _zoom, _lines.Select(line => line.Date).Concat(tasks));

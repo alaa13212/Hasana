@@ -3,9 +3,23 @@
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")" aria-current="@(IsOpen ? "true" : null)"
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(_moved is null ? null : "is-moving")}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
+        aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-timeline-fixed="@(!CanMove)"
         @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
-    <span class="timeline-bar" aria-hidden="true"></span>
+    <span class="timeline-bar" aria-hidden="true">
+        @if (CanMove && Task.CanMoveStart)
+        {
+            <i class="timeline-edge is-start" data-timeline-grip="@TimelineGrip.Start"></i>
+            @if (Task.StartDate is not null)
+            {
+                <i class="timeline-edge is-end" data-timeline-grip="@TimelineGrip.Due"></i>
+            }
+        }
+    </span>
+    @if (_moved is { } moved)
+    {
+        <span class="timeline-moving" aria-hidden="true"><bdi class="timeline-moving-dates">@moved.Dates</bdi></span>
+    }
     <span class="timeline-label">
         <span class="timeline-task-name" @onclick="() => OnOpenName.InvokeAsync(Task.Row.Id)" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
         <bdi class="@(IsBeyond ? "text-muted" : "sr-only")">@Task.Dates</bdi>
@@ -46,6 +60,8 @@
 </button>
 
 @code {
+    private TimelineTask? _moved;
+
     /// <summary>The dated task the bar, or the diamond of a milestone, stands for.</summary>
     [Parameter, EditorRequired]
     public TimelineTask Task { get; set; } = null!;
@@ -66,6 +82,15 @@
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
+    /// <summary>Draws the bar where <paramref name="moved" /> has it, its dates written over it, or where its task has it when null.</summary>
+    public void ShowMoved(TimelineTask? moved)
+    {
+        _moved = moved;
+        StateHasChanged();
+    }
+
+    private bool CanMove => Task.CanMoveOn(Scale);
+
     private bool IsBeyond => Task.IsBeyond(Scale);
 
     /// <summary>Where the bar starts and how wide it is.</summary>
@@ -73,7 +98,7 @@
     {
         get
         {
-            TimelineEdges edges = Task.EdgesOn(Scale);
+            TimelineEdges edges = (_moved ?? Task).EdgesOn(Scale);
             return $"--x: {edges.Left.ToPixels()}; --w: {edges.Width.ToPixels()}";
         }
     }

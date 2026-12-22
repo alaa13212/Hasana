@@ -41,6 +41,12 @@ public sealed class TimelineScale
     /// <summary>The first day shown, on which a week starts.</summary>
     public DateOnly First { get; }
 
+    /// <summary>The first day a bar may be dragged to: the first shown that is in reach.</summary>
+    public DateOnly FirstInReach => Within(First);
+
+    /// <summary>The last day a bar may be dragged to: the last shown that is in reach.</summary>
+    public DateOnly LastInReach => Within(_last);
+
     /// <summary>The width of every day shown.</summary>
     public int Width => OffsetOf(_last.AddDays(1));
 

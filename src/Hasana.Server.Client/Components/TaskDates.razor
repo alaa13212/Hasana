@@ -125,16 +125,10 @@ else
     private Task SetRequestedDateAsync(DateOnly? date) =>
         ActAsync(() => TaskService.SetRequestedDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));
 
-    /// <summary>Saves a change at once, holding its notices while the person is offered to undo it.</summary>
+    /// <summary>Saves a change at once and offers to undo it.</summary>
     private Task ChangeAsync(ChangeDatesForm form)
     {
-        form.IsNoticeHeld = true;
         string taskName = Detail.Name;
-        return ActAsync(async () =>
-        {
-            DateChangeResult changed = await DateService.ChangeDatesAsync(form, CancellationToken.None);
-            if (changed.UndoToken is not null)
-                UndoOffers.Offer(UndoOffer.OfDates(taskName, changed));
-        });
+        return ActAsync(() => DateService.ChangeWithUndoAsync(form, changed => UndoOffers.Offer(UndoOffer.OfDates(taskName, changed))));
     }
 }

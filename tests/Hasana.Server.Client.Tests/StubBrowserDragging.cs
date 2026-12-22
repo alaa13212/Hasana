@@ -1,4 +1,5 @@
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Timelines;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Tests;
@@ -9,12 +10,16 @@ internal sealed class StubBrowserDragging : IBrowserDragging
     private Func<ItemDrop, Task>? _onDropped;
     private Func<ItemDrop, Task>? _onFirstDropped;
     private Func<SlotDrop, Task>? _onSlotDropped;
+    private Func<TimelineDrag, Task>? _onTimelineDragged;
 
     /// <summary>How many times dragging was switched on.</summary>
     public int Enabled { get; private set; }
 
     /// <summary>How many times dragging onto slots was switched on.</summary>
     public int SlotsEnabled { get; private set; }
+
+    /// <summary>How many times dragging on a Timeline was switched on.</summary>
+    public int TimelinesEnabled { get; private set; }
 
     /// <summary>Whether dragging is on now.</summary>
     public bool IsDragging => _onDropped is not null;
@@ -33,6 +38,16 @@ internal sealed class StubBrowserDragging : IBrowserDragging
         _onSlotDropped = onDropped;
         return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onSlotDropped = _onSlotDropped == onDropped ? null : _onSlotDropped));
     }
+
+    public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference scroll, Func<TimelineDrag, Task> onDragged)
+    {
+        TimelinesEnabled++;
+        _onTimelineDragged = onDragged;
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onTimelineDragged = _onTimelineDragged == onDragged ? null : _onTimelineDragged));
+    }
+
+    /// <summary>Drags a bar on the Timeline as the browser would.</summary>
+    public Task DragOnTimelineAsync(TimelineDrag drag) => _onTimelineDragged!(drag);
 
     /// <summary>Drops an item on a slot as the browser would.</summary>
     public Task DropOnSlotAsync(SlotDrop drop) => _onSlotDropped!(drop);

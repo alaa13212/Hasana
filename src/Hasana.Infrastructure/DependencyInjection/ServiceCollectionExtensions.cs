@@ -207,6 +207,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStatusOwings, StatusOwings>();
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
+        services.AddScoped<ITaskDateRightsReader, TaskDateRightsReader>();
         services.AddScoped<IWorkChanges, WorkChanges>();
         services.AddScoped<ICommentWriter, CommentWriter>();
         services.AddScoped<IDraftClearing, DraftClearing>();

@@ -1,8 +1,9 @@
+using Hasana.Server.Client.Timelines;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>Items in lists or columns that the browser lets people drag, by mouse or touch.</summary>
+/// <summary>Items in lists or columns, and bars on a Timeline, that the browser lets people drag, by mouse or touch.</summary>
 public interface IBrowserDragging
 {
     /// <summary>
@@ -16,4 +17,10 @@ public interface IBrowserDragging
     ///     is disposed, passing each drop to <paramref name="onDropped" /> and leaving the items where the page drew them.
     /// </summary>
     Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped);
+
+    /// <summary>
+    ///     Lets the bars of the Timeline that <paramref name="scroll" /> scrolls be dragged by whole days until the returned handle is disposed, passing each
+    ///     day a drag comes to and how it ends to <paramref name="onDragged" /> and leaving the bars where the page draws them.
+    /// </summary>
+    Task<IAsyncDisposable> EnableTimelineAsync(ElementReference scroll, Func<TimelineDrag, Task> onDragged);
 }
