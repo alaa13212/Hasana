@@ -16,13 +16,16 @@ public sealed class TimelineTasks(ProjectDetail detail)
     /// <summary>Those with no Due date, in the project's order, which wait in the Unscheduled panel or list.</summary>
     public IEnumerable<TimelineTask> Unscheduled => All.Where(task => !task.IsDated);
 
+    /// <summary>The tasks of other projects that block one shown.</summary>
+    public IEnumerable<TimelineTask> Outside => detail.Dependencies.OutsideTasks.Select(row => new TimelineTask(row) { IsOutside = true });
+
     private IEnumerable<TimelineTask> All => detail.Sections.SelectMany(In);
 
     /// <summary>The tasks of <paramref name="section" /> in order, dated or not.</summary>
     public IEnumerable<TimelineTask> In(SectionView section) => section.Tasks.SelectMany(WithSubtasks);
 
     /// <summary><paramref name="row" />, which has no subtasks to expand.</summary>
-    public TimelineTask Of(TaskRow row) => new(row, _rights.GetValueOrDefault(row.Id));
+    private TimelineTask Of(TaskRow row) => new(row, _rights.GetValueOrDefault(row.Id));
 
     private IEnumerable<TimelineTask> WithSubtasks(TaskRow row)
     {

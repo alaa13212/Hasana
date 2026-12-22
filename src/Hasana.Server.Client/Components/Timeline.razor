@@ -56,7 +56,7 @@
                             <div @key="row.Key" class="@row.Class" style="@row.Place">
                                 @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
                                 {
-                                    <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" IsOutside="row.IsOutside"
+                                    <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId"
                                                  IsWaitingOnPrivate="Detail.Dependencies.TaskIdsWaitingOnPrivate.Contains(task.Row.Id)" CanChange="Detail.Dependencies.ChangeableTaskIds.Contains(task.Row.Id)"
                                                  CanDraw="CanDrawFrom(row)" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
                                 }

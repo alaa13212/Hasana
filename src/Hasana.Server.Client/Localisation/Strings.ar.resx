@@ -6390,6 +6390,9 @@
   <data name="TimelineDatesNotSaved" xml:space="preserve">
     <value>لم تُحفظ التواريخ. حاول مرة أخرى.</value>
   </data>
+  <data name="TimelineOtherProject" xml:space="preserve">
+    <value>هذه المهمة تابعة لمشروع آخر. افتحها لتغيير تواريخها.</value>
+  </data>
   <data name="TimelineTooFar" xml:space="preserve">
     <value>يمتد هذا الشريط بعيدًا عن اليوم فلا يمكن سحبه. افتح المهمة لتغيير تواريخها.</value>
   </data>

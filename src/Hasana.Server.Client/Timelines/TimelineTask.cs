@@ -28,6 +28,9 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>Whether the task has a Due date, without which it has no place on the calendar.</summary>
     public bool IsDated => Row.DueDate is not null;
 
+    /// <summary>Whether the task is in other projects only, where its dates are changed.</summary>
+    public bool IsOutside { get; init; }
+
     /// <summary>The start date; null when the task has a Due date alone.</summary>
     public DateOnly? StartDate { get; private init; } = Row.StartDate;
 
@@ -102,8 +105,8 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
         };
     }
 
-    /// <summary>What saves the task on the days it is on here when it stands as <paramref name="current" /> says; null when it is on them already.</summary>
-    public ChangeDatesForm? ChangeFrom(TaskRow current) => StartDate == current.StartDate && Due == current.DueDate
+    /// <summary>What saves the task on the days a drag brought it to when it stands as <paramref name="current" /> says; null when it is on them already, or on those the drag took it from.</summary>
+    public ChangeDatesForm? ChangeFrom(TaskRow current) => IsOnDatesOf(current) || IsOnDatesOf(Row)
         ? null
         : new ChangeDatesForm
         {
@@ -111,6 +114,8 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
             Start = StartDate == current.StartDate ? null : new DateUpdate(StartDate),
             Due = Due == current.DueDate ? null : new DateUpdate(Due),
         };
+
+    private bool IsOnDatesOf(TaskRow row) => StartDate == row.StartDate && Due == row.DueDate;
 
     private TimelineTask WithStartMoved(int days) => days == 0 ? this : this with { StartDate = Start.AddDays(days) };
 

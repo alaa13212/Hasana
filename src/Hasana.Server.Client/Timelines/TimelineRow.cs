@@ -16,7 +16,7 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
     private const string OUTSIDE_KEY = "section-outside";
 
     /// <summary>Whether the row's task is in other projects only.</summary>
-    public bool IsOutside => Task is not null && Section is null;
+    public bool IsOutside => Task is { IsOutside: true };
 
     /// <summary>The classes that draw the row.</summary>
     public string Class => Kind == TimelineRowKind.Band ? "timeline-row is-section" : Task?.ParentName is null ? "timeline-row" : "timeline-row is-subtask";
@@ -42,7 +42,7 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
         }
 
         if (detail.Dependencies.OutsideTasks.Count > 0)
-            Add(null, detail.Dependencies.OutsideTasks.Select(tasks.Of));
+            Add(null, tasks.Outside);
 
         return rows;
 

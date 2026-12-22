@@ -33,7 +33,7 @@ public sealed record ProjectDetail(
     /// <summary>The start date and Target finish of a Delivery project.</summary>
     public ProjectDates Dates { get; init; } = ProjectDates.None;
 
-    /// <summary>What the caller may do to the dates of the open tasks shown, expanded subtasks and tasks outside the project among them; empty unless the query asks.</summary>
+    /// <summary>What the caller may do to the dates of the open tasks of the project shown, expanded subtasks among them; empty unless the query asks.</summary>
     public IReadOnlyList<TaskDateRights> DateRights { get; init; } = [];
 
     /// <summary>The tasks shown that have subtasks to expand, with the subtasks of those expanded; empty unless the query asks.</summary>

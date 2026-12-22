@@ -98,7 +98,7 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public async Task A_task_dropped_on_a_day_gets_that_Due_date_alone_andOffers_undo(string code)
+    public async Task A_task_dropped_on_a_day_gets_that_Due_date_alone_and_offers_undo(string code)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
