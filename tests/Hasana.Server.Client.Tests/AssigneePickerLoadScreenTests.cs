@@ -147,7 +147,6 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
 
         pane.Find("#task-assignee-option-1").Click();
 
-        AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
-        Assert.Equal(huda.Id, sent.PersonId);
+        pane.WaitForAssertion(() => Assert.Equal(huda.Id, Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))).PersonId));
     }
 }

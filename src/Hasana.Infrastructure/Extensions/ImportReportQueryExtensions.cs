@@ -6,7 +6,7 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Helpers for queries of the entries of an Import report.</summary>
 internal static class ImportReportQueryExtensions
 {
-    /// <summary>The entries project by project, then by kind and day, those without a day last.</summary>
+    /// <summary>The entries by the project or portfolio they are about, then by kind and day, those without a day last.</summary>
     public static IQueryable<ImportReportEntry> InReportOrder(this IQueryable<ImportReportEntry> entries) =>
         entries.OrderBy(entry => entry.SourceName).ThenBy(entry => entry.SourceGid).ThenBy(entry => entry.Kind).ThenBy(entry => entry.Date ?? DateOnly.MaxValue).ThenBy(entry => entry.Id);
 

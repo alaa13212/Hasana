@@ -39,7 +39,7 @@ internal sealed class BuildScope
     /// <summary>The files copied for the attachments about to be built, by the Asana ids of the attachments.</summary>
     public IReadOnlyDictionary<string, StoredFile> Files { get; set; } = new Dictionary<string, StoredFile>();
 
-    /// <summary>The Asana ids of the milestones the Import report of the load lists already as made tasks.</summary>
+    /// <summary>The Asana ids of the milestones the Import report of the load lists as made tasks.</summary>
     public HashSet<string> ReportedMilestones { get; } = new();
 
     /// <summary>The next place among the tasks of the section with <paramref name="sectionId" /> (none for no section), counting from 1.</summary>

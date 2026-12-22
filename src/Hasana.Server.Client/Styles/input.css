@@ -1416,7 +1416,8 @@
         white-space: nowrap;
     }
 
-    .badge.owed-mark {
+    .badge.owed-mark,
+    .badge.name-badge {
         white-space: normal;
     }
 

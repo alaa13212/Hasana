@@ -56,7 +56,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         Assert.Null(row.CompletedAt);
         Assert.False(row.IsArchived);
         TaskItem milestone = await db.Tasks.SingleAsync(Ct);
-        Assert.Equal((new DateOnly(2026, 12, 20), new DateOnly(2026, 12, 20)), (milestone.DueDate, milestone.OriginalDueDate));
+        Assert.Equal((true, new DateOnly(2026, 12, 20), null), (milestone.IsMilestone, milestone.DueDate, milestone.OriginalDueDate));
         Assert.Empty((await ReportAsync()).Entries);
     }
 

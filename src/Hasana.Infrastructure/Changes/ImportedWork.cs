@@ -27,6 +27,7 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
 
         db.AddRange(addition.Rows);
         db.AddRange(addition.Report);
+        db.UpdateRange(addition.Dependencies);
         await db.SaveChangesAsync(cancellationToken);
         foreach (string key in addition.Rows.OfType<Attachment>().Where(attachment => attachment.Scan == ScanState.Scanning && attachment.StorageKey != null).Select(attachment => attachment.StorageKey!))
             await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
@@ -54,7 +55,7 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
     {
         db.ChangeTracker.Clear();
         long loadId = removal.LoadId;
-        string? gid = removal.AsanaProjectGid;
+        string? gid = removal.AsanaGid;
         IQueryable<Project> projects = db.Projects.IgnoreQueryFilters().Where(project => project.ImportLoadId == loadId && (gid == null || project.AsanaGid == gid));
         IQueryable<long> projectIds = projects.Select(project => project.Id);
         IQueryable<TaskItem> tasks = db.Tasks.IgnoreQueryFilters().Where(task => task.ImportLoadId == loadId && (gid == null || projectIds.Contains(task.ProjectId)));
@@ -67,7 +68,9 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
             {
             }
 
+            await db.Portfolios.Where(portfolio => portfolio.ImportLoadId == loadId && (gid == null || portfolio.AsanaGid == gid)).ExecuteDeleteAsync(cancellationToken);
             await projects.ExecuteDeleteAsync(cancellationToken);
+            await db.ImportedDependencies.Where(dependency => dependency.LoadId == loadId && (gid == null || dependency.SourceGid == gid)).ExecuteDeleteAsync(cancellationToken);
             await db.ImportReportEntries.Where(entry => entry.LoadId == loadId && (gid == null || entry.SourceGid == gid)).ExecuteDeleteAsync(cancellationToken);
             if (gid is null)
                 await db.Tags.Where(tag => tag.ImportLoadId == loadId).ExecuteDeleteAsync(cancellationToken);

@@ -20,13 +20,13 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
     {
         AsanaProject asana = await db.AsanaProjects.AsNoTracking().SingleAsync(project => project.Id == load.AsanaProjectId, cancellationToken);
         await imported.RemoveAsync(new ImportRemoval(load.LoadId, asana.Gid), cancellationToken);
-        RawProjectItems items = crawl.ItemsOf(asana.Id);
+        StoredRawItems items = crawl.ItemsOf(asana.Id);
         JsonObject record = await items.ReadAsync(RawItemKind.Project, asana.Gid, cancellationToken) as JsonObject ?? throw new InvalidOperationException($"The crawl holds no record of the project {asana.Gid}.");
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ProjectFacts facts = new(asana, record, await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken), load.LoadId)
         {
-            Sections = await items.ReadAsync(RawItemKind.Sections, asana.Gid, cancellationToken) as JsonArray,
-            StatusUpdates = await items.ReadAsync(RawItemKind.StatusUpdates, asana.Gid, cancellationToken) as JsonArray,
+            Sections = await items.ReadListAsync(RawItemKind.Sections, asana.Gid, cancellationToken),
+            StatusUpdates = await items.ReadListAsync(RawItemKind.StatusUpdates, asana.Gid, cancellationToken),
             Now = clock.GetUtcNow(),
             Calendar = calendar,
         };
@@ -44,7 +44,7 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
             SectionIds = structure.SectionIds,
             Fields = structure.Fields,
         };
-        JsonArray listed = await items.ReadAsync(RawItemKind.Tasks, asana.Gid, cancellationToken) as JsonArray ?? [];
+        JsonArray listed = await items.ReadListAsync(RawItemKind.Tasks, asana.Gid, cancellationToken) ?? [];
         foreach (JsonObject[] chunk in listed.OfType<JsonObject>().Chunk(TASKS_PER_BATCH))
             await tasks.AddAsync(new ImportBatch(scope, items, chunk), cancellationToken);
     }

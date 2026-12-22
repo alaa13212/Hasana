@@ -604,17 +604,17 @@ _Avoid_: Show more, view all
 ## Migration
 
 **Bulk import**:
-The one-time move of every crawled project into a workspace that has no tasks yet (deleted tasks do not count), usually right after an announced Asana freeze. It refuses while a trial remains or any crawled project has no team.
+The one-time move of every crawled project into a workspace that has no tasks yet (deleted tasks do not count), usually right after an announced Asana freeze. It brings in every crawled portfolio too, empty ones included and those archived or not shared by Asana left out, and refuses while a trial remains or any crawled project, or any of those portfolios, has no team.
 
 **Load**:
-One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, and closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project in, removes everything it added; a link step that fails is tried again later, the load running meanwhile, and once it has failed every try the load fails but keeps what it added, its page listing up to 20 of the links it could not make between tasks the reader may read; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions, comments or status updates it brings in.
+One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, then joins the projects: a Milestone also listed in a Delivery project of the load goes to that project, and the Dependencies between the tasks the load brought in are made. It goes on with one portfolio at a time and closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project or portfolio in or to join the projects, removes everything it added; joining the projects and the link step are each tried again later when they fail, the load running meanwhile, and once the link step has failed every try the load fails but keeps what it added, its page listing up to 20 of the links it could not make between tasks the reader may read; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions, comments or status updates it brings in.
 
 **Trial import**:
-Any crawled projects with a team, imported into the live workspace to check the mapping before the bulk import, then removed with everything they added. One trial stands at a time; a second waits until the first is removed.
+Any crawled projects with a team, imported into the live workspace to check the mapping before the bulk import, with the portfolios that hold one of them, directly or in a portfolio inside them that comes along too, then removed with everything they added. One trial stands at a time; a second waits until the first is removed.
 _Avoid_: Test import, sample import
 
 **Later import**:
-The load of one crawled project not yet in Hasana, run on its own after the bulk import: a skipped project is ticked, crawled, then imported, fresh. A task already imported through another project only gains this project as another home, its content unchanged. A stopped later import, or one that failed to bring its project in, removes what it added; one that finished, or failed only in its link step, stays, with no Remove.
+The load of one crawled project not yet in Hasana, run on its own after the bulk import: a skipped project is ticked, crawled, then imported, fresh. A task already imported through another project only gains this project as another home, its content unchanged. It brings in no portfolio and adds the project to none. A stopped later import, or one that failed to bring its project in or to join it, removes what it added; one that finished, or failed only in its link step, stays, with no Remove.
 _Avoid_: Re-import, partial import
 
 **Imported approval**:
@@ -624,7 +624,7 @@ An Asana approval subtask whose approver arrives as a person (a pending one need
 The import after a workspace admin closed it, which needs no crawl or load running and no trial standing, and works also before any bulk import. It deletes the token and takes the Inbox notices of the mapping away. Afterwards the import can never be opened again: the page is read only but for downloading and deleting the Raw crawl.
 
 **Import report**:
-The list a Trial import, the Bulk import or a Later import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, status updates cut or left without their author, comments on status updates, and who lost editing on a portfolio. Each load has its own, read on the import page project by project, what holds for the whole load first, also once the import is closed; it goes with its load, when a trial is removed or a load that stopped or failed removes what it added.
+The list a Trial import, the Bulk import or a Later import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, status updates cut or left without their author, comments on status updates, portfolios left out because Asana archived or did not share them, items of a portfolio left out, and who lost editing on a portfolio or, as an Asana team, reading it. It also lists the start dates and Dependencies Hasana could not keep. Each load has its own, read on the import page project by project and portfolio by portfolio, what holds for the whole load first, also once the import is closed; it goes with its load, when a trial is removed or a load that stopped or failed removes what it added.
 _Avoid_: Import log
 
 **Skipped project**:
@@ -632,10 +632,10 @@ An Asana project a workspace admin unticked before the crawl, so it is neither c
 _Avoid_: Ignored project
 
 **Import stamp**:
-The load and the Asana id kept on each imported project, task and tag, so a load is removed exactly and a later load can tell what an earlier one brought in.
+The load and the Asana id kept on each imported project, portfolio, task and tag, so a load is removed exactly and a later load can tell what an earlier one brought in.
 
 **Imported plan**:
-What an imported project keeps of its Asana planning. A Delivery project keeps its start date, its due date as Target finish and its completion with Asana's date. A Backlog keeps none of these nor its status updates, its milestones arrive as ordinary tasks with their Due dates, and one completed in Asana arrives archived; the Import report lists each loss. A project archived in Asana arrives archived whichever its kind.
+What an imported project keeps of its Asana planning. A Delivery project keeps its start date, its due date as Target finish, its completion with Asana's date, and its Milestones with their assignment, dated or not; nobody is told of one whose date passed before the import. A Backlog keeps none of these nor its status updates, its milestones arrive as ordinary tasks with their Due dates, and one completed in Asana arrives archived; the Import report lists each loss. Tasks keep their Start dates in either kind. A Dependency arrives with Asana's type, finish to start where Asana gave none, only between two tasks of the same load; one whose other end is missing or deleted or that Hasana's rules refuse is dropped, and no Later import restores it. A project archived in Asana arrives archived whichever its kind.
 _Avoid_: Imported schedule
 
 **Imported status update**:
@@ -652,6 +652,9 @@ _Avoid_: Import history
 
 **Project row**:
 A crawled Asana project's row of the mapping: the Hasana team it goes to, prefilled with the best match of its Asana team's name, the kind it arrives as, prefilled Delivery project when Asana gave the project a date, a milestone or a status update and Backlog otherwise, completed or not, and where its sign-off stands. Every crawled project has one; a later crawl adds rows for new projects and keeps the rest, their kind too.
+
+**Portfolio row**:
+A crawled Asana portfolio's row of the mapping: the Hasana team it goes to, which is the one given most of the projects the portfolio lists itself, as the Project rows stand, until a workspace admin chooses another. It has none while teams tie or none of those projects goes to a team, and an import that would bring the portfolio in then refuses. A portfolio Asana did not share with the latest crawl keeps its row and team, though an import leaves it out; one archived in Asana has none. Only workspace admins see it, until the Bulk import is kept, nobody signs it off, and its team stays while a load runs.
 
 **Sign-off**:
 A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. Only a workspace admin changes a row's team, which clears its sign-off. A workspace admin or a signer of the row changes its kind, which clears its sign-off too unless a signer of the row made the change. It is advisory: it never blocks a trial or bulk import, though a project with no team does. Each signer has one Inbox notice that counts the rows awaiting them and goes when none do; a row sent back is told to the workspace admins until it is signed or a change of its team or kind clears the sign-off.

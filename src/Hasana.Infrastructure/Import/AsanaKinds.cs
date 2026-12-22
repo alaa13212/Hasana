@@ -11,21 +11,26 @@ internal static class AsanaKinds
 {
     public const string WORKSPACES = "workspaces";
 
+    /// <summary>The values of the custom fields of a task, a project or a portfolio.</summary>
+    private const string FIELD_VALUES = "custom_fields,custom_fields.name,custom_fields.display_value,custom_fields.text_value,custom_fields.number_value,custom_fields.date_value,"
+                                        + "custom_fields.enum_value.name,custom_fields.multi_enum_values.name";
+
     private const string TASK_FIELDS = "name,resource_subtype,approval_status,notes,html_notes,assignee.name,completed,completed_at,completed_by.name,created_at,created_by,created_by.name,"
-                                       + "modified_at,due_on,due_at,start_on,likes.user.name,num_likes,num_subtasks,parent.name,memberships.project.name,memberships.section.name,"
-                                       + "tags.name,followers.name,"
-                                       + "custom_fields,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.text_value,custom_fields.number_value,"
-                                       + "custom_fields.date_value,custom_fields.enum_value.name,custom_fields.multi_enum_values.name,custom_fields.people_value.name,permalink_url,dependencies";
+                                       + "modified_at,due_on,due_at,start_on,start_at,likes.user.name,num_likes,num_subtasks,parent.name,memberships.project.name,memberships.section.name,"
+                                       + "tags.name,followers.name," + FIELD_VALUES + ",custom_fields.resource_subtype,custom_fields.people_value.name,permalink_url,dependencies,dependents";
 
     private const string PROJECT_FIELDS = "name,notes,html_notes,archived,color,created_at,modified_at,due_on,start_on,completed,completed_at,owner,owner.name,team.name,members.name,"
-                                          + "custom_field_settings.custom_field.name,privacy_setting";
+                                          + "custom_field_settings.custom_field.name,privacy_setting," + FIELD_VALUES;
+
+    private const string DEPENDENCY_FIELDS = "name,dependency_type";
 
     private const string STORY_FIELDS = "type,resource_subtype,text,html_text,created_at,created_by.name,likes.user.name,num_likes,is_pinned";
 
     private const string ATTACHMENT_FIELDS = "name,host,size,resource_subtype,created_at,download_url,view_url,permanent_url,parent.name";
 
     private const string PORTFOLIO_FIELDS = "name,archived,color,owner.name,members.name,privacy_setting,public,start_on,due_on,permalink_url,created_at,created_by.name,"
-                                            + "custom_field_settings.custom_field.name";
+                                            + "custom_field_settings.custom_field.name,custom_field_settings.custom_field.type,custom_field_settings.custom_field.resource_subtype,"
+                                            + "custom_field_settings.custom_field.enum_options.name," + FIELD_VALUES;
 
     private const string STATUS_UPDATE_FIELDS = "status_type,title,text,html_text,author.name,created_by.name,created_at,modified_at,parent,resource_subtype";
 
@@ -92,6 +97,8 @@ internal static class AsanaKinds
             ZipPath = _ => "status_updates.json",
             HasPlan = updates => updates.RecordsOf().Any(),
         },
+        new(RawItemKind.Dependencies, AsanaScope.Found, AsanaReading.List, gid => Fields($"tasks/{gid}/dependencies", DEPENDENCY_FIELDS)) { ZipPath = gid => $"tasks/{gid}/dependencies.json" },
+        new(RawItemKind.Dependents, AsanaScope.Found, AsanaReading.List, gid => Fields($"tasks/{gid}/dependents", DEPENDENCY_FIELDS)) { ZipPath = gid => $"tasks/{gid}/dependents.json" },
     ];
 
     public static AsanaKind Of(RawItemKind kind) => ALL.Single(candidate => candidate.Kind == kind);
@@ -107,9 +114,16 @@ internal static class AsanaKinds
     private static IEnumerable<FoundItem> FoundInTasks(IEnumerable<JsonObject> tasks) => tasks.SelectMany(task =>
     {
         string gid = task["gid"]!.GetValue<string>();
-        RawItemKind[] kinds = task["num_subtasks"]?.GetValue<int>() > 0
-            ? [RawItemKind.Subtasks, RawItemKind.Stories, RawItemKind.Attachments]
-            : [RawItemKind.Stories, RawItemKind.Attachments];
+        List<RawItemKind> kinds = [RawItemKind.Stories, RawItemKind.Attachments];
+        if (task["num_subtasks"]?.GetValue<int>() > 0)
+            kinds.Add(RawItemKind.Subtasks);
+
+        if (task["dependencies"].RecordsOf().Any())
+            kinds.Add(RawItemKind.Dependencies);
+
+        if (task["dependents"].RecordsOf().Any())
+            kinds.Add(RawItemKind.Dependents);
+
         return kinds.Select(kind => Of(kind).ItemOf(gid));
     });
 
