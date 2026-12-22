@@ -363,13 +363,13 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
     [InlineData("ar", "المشروع Payments", "المشروع المدفوعات")]
     public void A_task_of_another_project_names_that_project_on_the_chart_and_in_the_grid_unless_the_reader_may_read_none(string code, string payments, string arabic)
     {
-        const long FREEZE = 51;
-        const long CONTRACT = 52;
+        const long freeze = 51;
+        const long contract = 52;
         UseLanguage(code);
         ProjectDependencies outside = Links() with
         {
-            OutsideTasks = [ENGINE_ROW, ENGINE_ROW with { Id = FREEZE, Name = "Checkout freeze" }, ENGINE_ROW with { Id = CONTRACT, Name = "Contract" }],
-            OutsideProjectNames = new Dictionary<long, string> { [ENGINE] = "Payments", [FREEZE] = "المدفوعات" },
+            OutsideTasks = [ENGINE_ROW, ENGINE_ROW with { Id = freeze, Name = "Checkout freeze" }, ENGINE_ROW with { Id = contract, Name = "Contract" }],
+            OutsideProjectNames = new Dictionary<long, string> { [ENGINE] = "Payments", [freeze] = "المدفوعات" },
         };
 
         IRenderedComponent<ProjectPage> page = ShowWith(outside);
