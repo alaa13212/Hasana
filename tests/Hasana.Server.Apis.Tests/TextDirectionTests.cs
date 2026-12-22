@@ -6,7 +6,6 @@ using Hasana.Application.Localisation;
 using Hasana.Application.Projects;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Agents;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
@@ -97,7 +96,7 @@ public sealed class TextDirectionTests(PostgresContainer postgres) : IAsyncLifet
 
         TaskDetail edited = await _mona.Tasks.GetTaskAsync(_task, Ct);
         SearchResults found = await _workspace.Server.Api<ISearchService>(_mona.Browser).SearchAsync(new SearchForm { Text = "مراجعة login" }, Ct);
-        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser, AgentAccess.ReadAndChange)).AccessToken);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser)).AccessToken);
         AgentTask read = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
         AgentSearchResults searched = await agent.ReadAsync<AgentSearchResults>("search", new { search = new { query = "login" } });
 
