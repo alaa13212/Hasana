@@ -12,8 +12,10 @@
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject IMyWorkService MyWork
 @inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
@@ -319,7 +321,7 @@
     private string EmptyText(string unfiltered) => Localizer[IsFiltered ? "NothingMatchesFilter" : unfiltered];
 
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
+        ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
 
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() =>
     {

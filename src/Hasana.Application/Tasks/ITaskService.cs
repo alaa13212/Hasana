@@ -32,12 +32,12 @@ public interface ITaskService
     /// </summary>
     Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
 
-    /// <summary>Sets a task to To do, In progress or Done by hand, under the rule of <see cref="AddSubtaskAsync" />, while it has no open review or Decision request; Done is also set while only requests that are not Required are open, and withdraws them.</summary>
+    /// <summary>Sets a task to To do, In progress or Done by hand, under the rule of <see cref="AddSubtaskAsync" />, while it has no open review or Decision request; Done is also set while only requests that are not Required are open, and withdraws them. Answers what undoes completing an open task or taking a Done one back to To do; nothing for an agent or when completing makes the next copy.</summary>
     /// <remarks>
     ///     A Review rejected task may also go back to In progress or close as Rejected. Refuses with <see cref="Refusal.StatusNotSetByHand" />, <see cref="Refusal.ClosedByReviewNotReopened" />, <see cref="Refusal.ReviewOrDecisionOpen" />,
     ///     <see cref="Refusal.RequiredDecisionOpen" /> or <see cref="Refusal.RejectedWorkNotCompleted" />.
     /// </remarks>
-    Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
+    Task<StatusChangeResult> SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team, and answers what changed with the token that undoes it.
