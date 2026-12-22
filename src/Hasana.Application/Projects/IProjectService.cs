@@ -89,6 +89,12 @@ public interface IProjectService
     /// </summary>
     Task SetDatesAsync(ProjectDatesForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Expands or folds the subtasks of a task on the project's Timeline for every reader, under the same rule as <see cref="CreateProjectAsync" />; asking for
+    ///     what it already is changes nothing. Refuses a task the project does not list itself with <see cref="Refusal.UnknownTask" />.
+    /// </summary>
+    Task ExpandSubtasksAsync(ExpandSubtasksForm form, CancellationToken cancellationToken);
+
     /// <summary>Pins a project to the caller's side navigation; pinning it again changes nothing. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task PinProjectAsync(long projectId, CancellationToken cancellationToken);
 

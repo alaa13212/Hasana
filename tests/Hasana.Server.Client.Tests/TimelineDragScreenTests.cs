@@ -11,7 +11,6 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Undo;
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -74,7 +73,6 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     private readonly StubBrowserDragging _dragging = new();
     private readonly StubChangeFeed _feed = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
-    private readonly List<UndoOffer> _offers = [];
 
     public TimelineDragScreenTests()
     {
@@ -98,16 +96,16 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     public async Task A_drop_sends_the_dates_the_bar_was_drawn_on_and_offers_undo(long taskId, TimelineGrip grip, int days, string? start, string? due)
     {
         UseLanguage("en");
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
 
-        await DragAsync(page, new TimelineDrag(taskId, grip, TimelineDragStage.Moved, days, 0, 0));
+        await DragAsync(page, new TimelineDrag(taskId, grip, TimelineDragStage.Moved, days, default));
         Assert.Empty(Sent());
-        await DragAsync(page, new TimelineDrag(taskId, grip, TimelineDragStage.Dropped, days, 0, 0));
+        await DragAsync(page, new TimelineDrag(taskId, grip, TimelineDragStage.Dropped, days, default));
 
         ChangeDatesForm form = Assert.Single(Sent());
         Assert.Equal((taskId, Day(start), Day(due), true), (form.TaskId, form.Start?.Date, form.Due?.Date, form.IsNoticeHeld));
         Assert.Equal((start is null, due is null), (form.Start is null, form.Due is null));
-        UndoOffer offer = Assert.Single(_offers);
+        UndoOffer offer = Assert.Single(Offers);
         Assert.Equal((WORK.Tasks.Single(task => task.Id == taskId).Name, TOKEN), (offer.TaskName, offer.UndoToken));
     }
 
@@ -117,19 +115,19 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     {
         UseLanguage(code);
         DefaultServerAnswers.AnswerProject(Server, SPAN_ALONE);
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
         (int left, int width) = PlaceOf(page, SPAN);
 
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 3, 0, 0));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 3, default));
 
         Assert.Equal((left + 3 * 34, width), PlaceOf(page, SPAN));
         Assert.Equal($"{new DateOnly(2026, 12, 9):d} – {new DateOnly(2026, 12, 13):d}", page.Find("#timeline-task-20 .timeline-moving").TextContent.Trim());
 
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Start, TimelineDragStage.Moved, -1, 0, 0));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Start, TimelineDragStage.Moved, -1, default));
         Assert.Equal((left - 34, width + 34), PlaceOf(page, SPAN));
 
         TaskCompletionSource<DateChangeResult> saving = Server.HoldNext<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default));
-        Task drop = DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Start, TimelineDragStage.Dropped, -1, 0, 0));
+        Task drop = DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Start, TimelineDragStage.Dropped, -1, default));
         Assert.Equal((left - 34, width + 34), PlaceOf(page, SPAN));
 
         DefaultServerAnswers.AnswerProject(Server, SPAN_ALONE with { Sections = [WORK with { Tasks = [WORK.Tasks[0] with { StartDate = START.AddDays(-1) }] }] });
@@ -144,21 +142,21 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     public async Task A_drag_given_up_or_let_go_where_it_began_changes_nothing()
     {
         UseLanguage("en");
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
         (int, int) place = PlaceOf(page, SPAN);
 
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 5, 0, 0));
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Cancelled, 5, 0, 0));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 5, default));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Cancelled, 5, default));
         Assert.Equal(place, PlaceOf(page, SPAN));
 
-        await DragAsync(page, new TimelineDrag(DUE_ONLY, TimelineGrip.Start, TimelineDragStage.Moved, 2, 0, 0));
-        await DragAsync(page, new TimelineDrag(DUE_ONLY, TimelineGrip.Start, TimelineDragStage.Dropped, 2, 0, 0));
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 0, 0, 0));
+        await DragAsync(page, new TimelineDrag(DUE_ONLY, TimelineGrip.Start, TimelineDragStage.Moved, 2, default));
+        await DragAsync(page, new TimelineDrag(DUE_ONLY, TimelineGrip.Start, TimelineDragStage.Dropped, 2, default));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 0, default));
 
         Assert.Equal(place, PlaceOf(page, SPAN));
         Assert.Empty(page.FindAll(".is-moving"));
         Assert.Empty(Sent());
-        Assert.Empty(_offers);
+        Assert.Empty(Offers);
     }
 
     [Fact]
@@ -166,14 +164,14 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     {
         UseLanguage("en");
         DefaultServerAnswers.AnswerProject(Server, SPAN_ALONE);
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
         int width = int.Parse(page.Find("#timeline-scroll").GetAttribute("style")!.Split("--timeline-width: ")[1].Split("px")[0]);
 
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 100_000, 0, 0));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 100_000, default));
         (int left, int length) = PlaceOf(page, SPAN);
         Assert.Equal((width, 5 * 34), (left + length, length));
 
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, -100_000, 0, 0));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, -100_000, default));
         Assert.Equal((0, 5 * 34), PlaceOf(page, SPAN));
     }
 
@@ -182,14 +180,14 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     {
         UseLanguage("en");
         Server.Refuse<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), Refusal.DueDateNotAllowed);
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
         (int, int) place = PlaceOf(page, SPAN);
 
-        await DropAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 5, 0, 0));
+        await DropAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 5, default));
 
         Assert.Contains("Only the assignee, or a lead or Dispatcher of the task's team, can change the Due date.", page.Find("[role=alert]").TextContent);
         Assert.Equal(place, PlaceOf(page, SPAN));
-        Assert.Empty(_offers);
+        Assert.Empty(Offers);
     }
 
     [Theory]
@@ -198,22 +196,22 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     public async Task A_drop_the_server_never_took_puts_the_bar_back_and_says_the_dates_were_not_saved(string code, string words)
     {
         UseLanguage(code);
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
         (int, int) place = PlaceOf(page, SPAN);
 
         foreach (Exception failure in new Exception[] { new HttpRequestException("offline"), new RemoteServiceException("fault", 500), new RemoteServiceException("signed out", 401) })
         {
             Server.Fault<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), failure);
-            await DropAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 5, 400, 300));
+            await DropAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 5, new TimelinePoint(400, 300)));
 
             Assert.Equal(words, page.Find("#timeline-note").TextContent.Trim());
             Assert.Equal(place, PlaceOf(page, SPAN));
-            await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 1, 0, 0));
+            await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 1, default));
             Assert.Empty(page.FindAll("#timeline-note"));
-            await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Cancelled, 1, 0, 0));
+            await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Cancelled, 1, default));
         }
 
-        Assert.Empty(_offers);
+        Assert.Empty(Offers);
     }
 
     [Theory]
@@ -223,11 +221,11 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     public async Task A_drop_saves_the_dates_as_drawn_when_someone_else_changed_them_during_the_drag(TimelineGrip grip, string start, string due)
     {
         UseLanguage("en");
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
-        await DragAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Moved, 2, 0, 0));
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
+        await DragAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Moved, 2, default));
 
         await ChangeMeanwhileAsync(page, WORK.Tasks[0] with { StartDate = START.AddDays(14), DueDate = DUE.AddDays(20) });
-        await DropAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Dropped, 3, 0, 0));
+        await DropAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Dropped, 3, default));
 
         ChangeDatesForm form = Assert.Single(Sent());
         Assert.Equal((Day(start), Day(due)), (form.Start?.Date, form.Due?.Date));
@@ -240,14 +238,14 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     public async Task A_bar_brought_back_to_where_its_drag_began_leaves_the_dates_someone_else_saved_meanwhile(TimelineGrip grip)
     {
         UseLanguage("en");
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
-        await DragAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Moved, 2, 0, 0));
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
+        await DragAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Moved, 2, default));
         await ChangeMeanwhileAsync(page, WORK.Tasks[0] with { StartDate = START.AddDays(14), DueDate = DUE.AddDays(20) });
 
-        await DropAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Dropped, 0, 0, 0));
+        await DropAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Dropped, 0, default));
 
         Assert.Empty(Sent());
-        Assert.Empty(_offers);
+        Assert.Empty(Offers);
         Assert.Empty(page.FindAll(".is-moving"));
     }
 
@@ -255,12 +253,12 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     public async Task A_bar_that_may_no_longer_move_during_its_drag_goes_back_to_the_dates_it_has()
     {
         UseLanguage("en");
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
         (int, int) place = PlaceOf(page, SPAN);
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 2, 0, 0));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 2, default));
         await ChangeMeanwhileAsync(page, WORK.Tasks[0] with { Status = WorkStatus.Done });
 
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Refused, 3, 0, 0));
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Refused, 3, default));
 
         Assert.Equal(place, PlaceOf(page, SPAN));
         Assert.Empty(page.FindAll(".is-moving"));
@@ -279,9 +277,9 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
         {
             Dependencies = new ProjectDependencies { OutsideTasks = [new TaskRow(engine, "Engine upgrade", status, 0, MONA, StartDate: START, DueDate: DUE)] },
         });
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
 
-        await DragAsync(page, new TimelineDrag(engine, TimelineGrip.Bar, TimelineDragStage.Refused, 1, 400, 300));
+        await DragAsync(page, new TimelineDrag(engine, TimelineGrip.Bar, TimelineDragStage.Refused, 1, new TimelinePoint(400, 300)));
 
         Assert.True(page.Find("#timeline-task-50").HasAttribute("data-timeline-fixed"));
         Assert.Empty(Grips(page, engine));
@@ -294,7 +292,7 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
 
         Assert.Equal(1, _dragging.TimelinesEnabled);
         Assert.Equal(["Start", "Due"], Grips(page, SPAN));
@@ -320,10 +318,10 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     public async Task Trying_to_drag_a_bar_that_stays_still_says_who_may_change_its_dates_or_why_for_a_few_seconds(string code, long taskId, string words)
     {
         string direction = UseLanguage(code).HtmlDirection;
-        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
         (int, int) place = PlaceOf(page, taskId);
 
-        await DragAsync(page, new TimelineDrag(taskId, TimelineGrip.Bar, TimelineDragStage.Refused, 1, 400, 300));
+        await DragAsync(page, new TimelineDrag(taskId, TimelineGrip.Bar, TimelineDragStage.Refused, 1, new TimelinePoint(400, 300)));
 
         Assert.Equal(words, page.Find("#timeline-note").TextContent.Trim());
         Assert.Equal(direction, page.Find("#timeline-note p").GetAttribute("dir"));
@@ -364,13 +362,4 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     }
 
     private IReadOnlyList<ChangeDatesForm> Sent() => Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default));
-
-    private IRenderedComponent<ProjectPage> ShowTimeline()
-    {
-        Services.GetRequiredService<IUndoOffers>().Offered += KeepOffer;
-        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH));
-        return Show();
-    }
-
-    private void KeepOffer(object? sender, UndoOffer offer) => _offers.Add(offer);
 }

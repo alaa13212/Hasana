@@ -1,8 +1,11 @@
 using Bunit;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Undo;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -13,6 +16,9 @@ public abstract class ProjectPageContextBase : LocalisedContextBase
 {
     /// <summary>The person the project's activity names.</summary>
     private protected static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
+
+    /// <summary>The offers to undo a change made since <see cref="ShowTimelineKeepingOffers" /> opened the page.</summary>
+    private protected List<UndoOffer> Offers { get; } = [];
 
     protected ProjectPageContextBase()
     {
@@ -25,4 +31,14 @@ public abstract class ProjectPageContextBase : LocalisedContextBase
 
     private protected IRenderedComponent<ProjectPage> Show() =>
         Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+
+    /// <summary>Opens the project's Timeline and keeps each offer to undo a change made there.</summary>
+    private protected IRenderedComponent<ProjectPage> ShowTimelineKeepingOffers()
+    {
+        Services.GetRequiredService<IUndoOffers>().Offered += KeepOffer;
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH));
+        return Show();
+    }
+
+    private void KeepOffer(object? sender, UndoOffer offer) => Offers.Add(offer);
 }

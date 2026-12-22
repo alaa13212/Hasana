@@ -89,7 +89,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
             [null, "timeline-task-20", "timeline-task-21", null, "timeline-task-23", "timeline-task-24", "timeline-task-30", "timeline-task-31", "timeline-task-32", "timeline-task-33", null],
             page.FindAll(".timeline-canvas .timeline-row").Select(row => row.QuerySelector(".timeline-task")?.Id));
         Assert.Equal(["--top: 0px", "--top: 36px", "--top: 72px", "--top: 108px"], page.FindAll(".timeline-canvas .timeline-row").Take(4).Select(row => row.GetAttribute("style")));
-        Assert.DoesNotContain("Someday", page.Find("#timeline").TextContent);
+        Assert.DoesNotContain("Someday", page.Find("#timeline-scroll").TextContent);
         AssertFitsAPhone(page);
     }
 
@@ -180,13 +180,13 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
 
         page.Find("#timeline-zoom-Weeks").Change(true);
 
-        Assert.Equal("--x: 588px; --w: 70px", page.Find("#timeline-task-20").GetAttribute("style"));
+        Assert.Equal("--x: 686px; --w: 70px", page.Find("#timeline-task-20").GetAttribute("style"));
         Assert.Contains("6", page.FindAll(".timeline-lower").Select(mark => mark.TextContent.Trim()));
 
         page.Find("#timeline-zoom-Months").Change(true);
 
-        Assert.Equal("--x: 280px; --w: 25px", page.Find("#timeline-task-20").GetAttribute("style"));
-        Assert.Equal("--x: 110px", page.Find("#timeline-start").GetAttribute("style"));
+        Assert.Equal("--x: 350px; --w: 25px", page.Find("#timeline-task-20").GetAttribute("style"));
+        Assert.Equal("--x: 180px", page.Find("#timeline-start").GetAttribute("style"));
         Assert.Contains("2026", page.FindAll(".timeline-upper").Select(mark => mark.TextContent.Trim()));
     }
 

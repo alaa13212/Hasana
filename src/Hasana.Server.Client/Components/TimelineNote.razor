@@ -10,7 +10,7 @@
 <div role="status" dir="ltr">
     @if (_words is { } words)
     {
-        <div id="timeline-note" class="timeline-note" style="@($"--x: {_drag.X.ToPixels()}; --y: {_drag.Y.ToPixels()}")">
+        <div id="timeline-note" class="timeline-note" style="@($"--x: {_at.X.ToPixels()}; --y: {_at.Y.ToPixels()}")">
             <p dir="@Language.Current.HtmlDirection">@words</p>
         </div>
     }
@@ -20,18 +20,21 @@
     private static readonly TimeSpan SHOWN_FOR = TimeSpan.FromSeconds(8);
 
     private RenderFragment? _words;
-    private TimelineDrag _drag;
+    private TimelinePoint _at;
     private Countdown _countdown = null!;
 
     public void Dispose() => _countdown.Dispose();
 
     protected override void OnInitialized() => _countdown = new Countdown(Clock, SHOWN_FOR, () => InvokeAsync(Hide));
 
-    /// <summary>Says for a few seconds, where <paramref name="drag" /> was tried, why the bar of <paramref name="task" /> stays still.</summary>
-    public void ShowWhyStill(TimelineTask task, TimelineDrag drag) => Show(WordsOf(task), drag);
+    /// <summary>Says for a few seconds, under <paramref name="at" />, why <paramref name="task" /> stays still.</summary>
+    public void ShowWhyStill(TimelineTask task, TimelinePoint at) => Show(WordsOf(task), at);
 
-    /// <summary>Says for a few seconds, where <paramref name="drag" /> ended, that its dates were not saved.</summary>
-    public void ShowNotSaved(TimelineDrag drag) => Show(Plain(Localizer["TimelineDatesNotSaved"]), drag);
+    /// <summary>Says for a few seconds, under <paramref name="at" />, why one of the project's dates stays still: it is too far away for a reader who <paramref name="canChange" /> it, and otherwise who may.</summary>
+    public void ShowWhyDateStill(bool canChange, TimelinePoint at) => Show(Plain(canChange ? Localizer["TimelineFlagTooFar"] : Localizer.Name(Refusal.ProjectChangeNotAllowed)), at);
+
+    /// <summary>Says for a few seconds, under <paramref name="at" />, that the dates dropped there were not saved.</summary>
+    public void ShowNotSaved(TimelinePoint at) => Show(Plain(Localizer["TimelineDatesNotSaved"]), at);
 
     /// <summary>Takes the note away.</summary>
     public void Hide()
@@ -44,10 +47,10 @@
         StateHasChanged();
     }
 
-    private void Show(RenderFragment words, TimelineDrag drag)
+    private void Show(RenderFragment words, TimelinePoint at)
     {
         _words = words;
-        _drag = drag;
+        _at = at;
         _countdown.Restart();
         StateHasChanged();
     }
@@ -56,6 +59,7 @@
     private RenderFragment WordsOf(TimelineTask task) => task switch
     {
         { Row.Status: var status } when status.IsClosed() => Plain(Localizer.Name(Refusal.ClosedTaskDatesNotChanged)),
+        { IsDated: false, Row.IsInIntake: true } => Plain(Localizer["DatedOnceCommitted"]),
         { IsOutside: true } => Plain(Localizer["TimelineOtherProject"]),
         { Rights.CanChange: true } => Plain(Localizer["TimelineTooFar"]),
         { Row.IsMilestone: true } => Plain(Localizer["TimelineMilestoneHeld"]),

@@ -6,15 +6,15 @@ namespace Hasana.Server.Client.Browser;
 [JsonConverter(typeof(JsonStringEnumConverter<TimelineDragStage>))]
 public enum TimelineDragStage
 {
-    /// <summary>The pointer came to another day.</summary>
+    /// <summary>The pointer came to another day, or left the days it was over.</summary>
     Moved,
 
-    /// <summary>The bar was let go.</summary>
+    /// <summary>What was dragged was let go.</summary>
     Dropped,
 
     /// <summary>The drag was given up, such as with Escape.</summary>
     Cancelled,
 
-    /// <summary>Someone tried to drag a bar that stays still.</summary>
+    /// <summary>Someone tried to drag what stays still.</summary>
     Refused,
 }

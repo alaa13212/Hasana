@@ -1,3 +1,4 @@
+@using Hasana.Application.Projects
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
@@ -17,10 +18,19 @@
                 @if (row is { Kind: TimelineRowKind.Task, Task.Row: { } task })
                 {
                     <div @key="row.Key" id="@($"timeline-grid-task-{task.Id}")" class="@($"{row.Class} {(task.Status.IsClosed() ? "is-completed" : null)}")" role="row" style="@row.Place">
-                        <span role="cell">
+                        <span role="cell" class="timeline-grid-name">
                             <button type="button" class="timeline-task-name" title="@task.Name" aria-current="@(task.Id == OpenTaskId ? "true" : null)" @onclick="() => OnOpenName.InvokeAsync(task.Id)">
                                 <UserText Text="@task.Name"/>
+                                @if (row.Task.ParentName is { } parentName)
+                                {
+                                    <span class="@(row.Task.IsUnderParent ? "sr-only" : "timeline-parent text-muted")">@Localizer.WithUserText("SubtaskOf", parentName)</span>
+                                }
+                                <TimelineProjectName Name="@row.Task.ProjectName"/>
                             </button>
+                            @if (row.Task.Parent is { } parent)
+                            {
+                                <ExpandButton Id="@($"timeline-grid-fold-{task.Id}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
+                            }
                         </span>
                         <span role="cell"><UserText Text="@(task.Assignee?.Name ?? string.Empty)"/></span>
                         <span role="cell">@task.StartDate?.ToShortDate()</span>
@@ -50,4 +60,8 @@
     /// <summary>Runs with the id of the task whose name is clicked.</summary>
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
+
+    /// <summary>Runs with the subtasks to expand or fold.</summary>
+    [Parameter]
+    public EventCallback<ParentTask> OnToggle { get; set; }
 }

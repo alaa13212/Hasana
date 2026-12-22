@@ -159,7 +159,7 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync"/>
+                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsBoard)
             {
@@ -189,6 +189,9 @@ else
 
     /// <summary>The completion filters the Timeline offers.</summary>
     private static readonly IReadOnlyList<TaskFilter> TIMELINE_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
+
+    private readonly HashSet<long> _expandedHere = [];
+    private readonly HashSet<long> _foldedHere = [];
 
     private ProjectDetail? _detail;
     private ProjectOverview? _overview;
@@ -238,6 +241,9 @@ else
             await OpenAsync(taskId, false);
 
         _namedTaskId = OpenTask;
+        if (!IsTimeline)
+            ForgetExpandedHere();
+
         await LoadAsync();
     }
 
@@ -273,6 +279,9 @@ else
         IsHeaderOnly = IsOverview || IsDecisions,
         ShouldReadDateRights = isTimeline,
         ShouldReadDependencies = isTimeline,
+        ShouldReadSubtasks = isTimeline,
+        ExpandedTaskIds = _expandedHere.ToList(),
+        FoldedTaskIds = _foldedHere.ToList(),
     };
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
@@ -290,6 +299,14 @@ else
         _since = null;
         ApplySort(TaskSort.Position, false);
         _isDoneGrouped = false;
+        ForgetExpandedHere();
+    }
+
+    /// <summary>Shows subtasks as everyone else has them again.</summary>
+    private void ForgetExpandedHere()
+    {
+        _expandedHere.Clear();
+        _foldedHere.Clear();
     }
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Project, ProjectId = ProjectId };
@@ -353,6 +370,15 @@ else
     {
         _isMenuOpen = false;
         return ActAsync(() => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None));
+    }
+
+    /// <summary>Expands or folds a task's subtasks on this screen alone, until the reader leaves the Timeline.</summary>
+    private Task ExpandHereAsync(ExpandSubtasksForm form)
+    {
+        (HashSet<long> chosen, HashSet<long> other) = form.IsExpanded ? (_expandedHere, _foldedHere) : (_foldedHere, _expandedHere);
+        chosen.Add(form.TaskId);
+        other.Remove(form.TaskId);
+        return LoadAsync();
     }
 
     private Task FilterAsync(TaskFilter filter)

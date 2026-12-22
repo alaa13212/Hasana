@@ -23,7 +23,7 @@ internal interface ITaskAccess
     Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     What the caller may do to the dates of each open task with a Due date among <paramref name="tasks" />, which they may read, by the rule of
+    ///     What the caller may do to the dates of each open task among <paramref name="tasks" />, which they may read, by the rule of
     ///     <see cref="RequireMayChangeDatesAsync" />, as shown in the project with <paramref name="projectId" />, or in none.
     /// </summary>
     Task<IReadOnlyList<TaskDateRights>> ReadDateRightsAsync(IQueryable<TaskItem> tasks, long? projectId, CancellationToken cancellationToken);

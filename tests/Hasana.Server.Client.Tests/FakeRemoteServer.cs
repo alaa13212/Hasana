@@ -39,6 +39,10 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     public void Refuse<TService, TResult>(Expression<Func<TService, Task<TResult>>> call, Refusal refusal) =>
         SetHandler(RouteOf<TService>(call), _ => throw new RefusedException(refusal));
 
+    /// <summary>Configures a call to fault with <paramref name="exception" />, as a server fault reaches the browser.</summary>
+    public void Fault<TService>(Expression<Func<TService, Task>> call, Exception exception) =>
+        SetHandler(RouteOf<TService>(call), _ => throw exception);
+
     /// <summary>Configures a call that returns a result to fault with <paramref name="exception" />, as a server fault reaches the browser.</summary>
     public void Fault<TService, TResult>(Expression<Func<TService, Task<TResult>>> call, Exception exception) =>
         SetHandler(RouteOf<TService>(call), _ => throw exception);

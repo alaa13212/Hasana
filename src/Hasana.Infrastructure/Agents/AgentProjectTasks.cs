@@ -40,10 +40,10 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
             .ThenBy(home => home.Position)
             .ThenBy(home => home.TaskId);
         TaskRowsSource<TaskHome> source = new(new TaskRowsReader(scope, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), ordered, home => home.Task, home => home.SectionId);
-        List<SectionedTaskRow> read = await taskRows.ReadPageAsync(source, new TaskRowsWindow(offset, AgentPage<AgentTaskRow>.SIZE + 1), cancellationToken);
+        List<GroupedTaskRow> read = await taskRows.ReadPageAsync(source, new TaskRowsWindow(offset, AgentPage<AgentTaskRow>.SIZE + 1), cancellationToken);
         List<AgentTaskRow> rows = read
             .Take(AgentPage<AgentTaskRow>.SIZE)
-            .Select(row => AgentTaskRow.From(row.Row, AgentTaskPlaceReadout.OnPage(project.Name, row.SectionId is { } id ? sections[id] : null)))
+            .Select(row => AgentTaskRow.From(row.Row, AgentTaskPlaceReadout.OnPage(project.Name, row.GroupId is { } id ? sections[id] : null)))
             .ToList();
         return new AgentPage<AgentTaskRow>(rows, read.Count > rows.Count ? (offset + rows.Count).ToString(CultureInfo.InvariantCulture) : null);
     }

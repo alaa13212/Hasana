@@ -87,9 +87,9 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Only_the_projects_own_open_dated_tasks_the_view_lists_are_read_and_only_when_asked()
+    public async Task Only_the_projects_own_open_tasks_the_view_lists_are_read_and_only_when_asked()
     {
-        await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Someday");
+        long someday = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Someday");
         long done = await DatedAsync("Rig", THURSDAY);
         await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done }, Ct);
         long engine = await _cast.Mona.QuickAddAsync(await _cast.Mona.CreateProjectAsync("Engine", _cast.ArtId), "Engine upgrade");
@@ -97,7 +97,7 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
         await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(engine, TUESDAY), Ct);
         await _cast.Workspace.Server.Api<IDependencyService>(_cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = engine, Direction = DependencyDirection.BlockedBy }, Ct);
 
-        Assert.Equal([_sketch], (await RightsAsync(_cast.Mona)).Select(right => right.TaskId));
+        Assert.Equal([_sketch, someday], (await RightsAsync(_cast.Mona)).Select(right => right.TaskId).Order());
         Assert.Empty((await _cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId }, Ct)).DateRights);
     }
 

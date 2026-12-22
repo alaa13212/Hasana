@@ -6543,6 +6543,9 @@
   <data name="TimelineTooFar" xml:space="preserve">
     <value>يمتد هذا الشريط بعيدًا عن اليوم فلا يمكن سحبه. افتح المهمة لتغيير تواريخها.</value>
   </data>
+  <data name="TimelineFlagTooFar" xml:space="preserve">
+    <value>هذا التاريخ بعيد عن اليوم فلا يمكن سحبه. غيّره من تواريخ المشروع.</value>
+  </data>
   <data name="Unscheduled" xml:space="preserve">
     <value>غير مجدولة</value>
   </data>

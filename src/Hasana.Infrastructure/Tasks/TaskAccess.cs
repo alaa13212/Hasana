@@ -28,18 +28,18 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
 
     public async Task<IReadOnlyList<TaskDateRights>> ReadDateRightsAsync(IQueryable<TaskItem> tasks, long? projectId, CancellationToken cancellationToken)
     {
-        IQueryable<TaskItem> open = tasks.Where(task => task.DueDate != null && task.ClosedAt == null);
+        IQueryable<TaskItem> open = tasks.Where(task => task.ClosedAt == null);
         IQueryable<TaskItem> waiting = db.Tasks.Where(TaskItem.IS_IN_INTAKE);
-        List<OwnedTask> dated = await open.Select(task => new OwnedTask(
-            new DatedTask(task.Id, new TaskDateStanding(task.AssigneeId, false, task.IsMilestone, waiting.Any(item => item.Id == task.Id), true),
+        List<OwnedTask> owned = await open.Select(task => new OwnedTask(
+            new OpenTask(task.Id, new TaskDateStanding(task.AssigneeId, false, task.IsMilestone, waiting.Any(item => item.Id == task.Id), task.DueDate != null),
                 task.AssigneeTeamId ?? task.Project.TeamId, task.AssigneeTeam != null ? task.AssigneeTeam.Name : task.ProjectId == projectId ? task.Project.Team.Name : null),
             task.Project.TeamId)).ToListAsync(cancellationToken);
         long callerId = session.RequirePersonId();
-        IReadOnlyDictionary<long, TeamRights> teamRights = await rights.GetEachAsync(callerId, dated.SelectMany(task => new[] { task.Dated.TeamId, task.OwningTeamId }), cancellationToken);
-        IReadOnlySet<long> changeable = dated.Exists(task => task.Dated.Standing.IsMilestone)
+        IReadOnlyDictionary<long, TeamRights> teamRights = await rights.GetEachAsync(callerId, owned.SelectMany(task => new[] { task.Task.TeamId, task.OwningTeamId }), cancellationToken);
+        IReadOnlySet<long> changeable = owned.Exists(task => task.Task.Standing.IsMilestone)
             ? await FindChangeableAsync(open.Where(task => task.IsMilestone), teamRights, cancellationToken)
             : new HashSet<long>();
-        return dated.Select(task => TaskDateRights.From(task.Dated, new TaskDateReadout(new TaskChanger(callerId, changeable.Contains(task.Dated.Id)), teamRights[task.Dated.TeamId]))).ToList();
+        return owned.Select(task => TaskDateRights.From(task.Task, new TaskDateReadout(new TaskChanger(callerId, changeable.Contains(task.Task.Id)), teamRights[task.Task.TeamId]))).ToList();
     }
 
     public async Task<TaskItem> RequireReadAsync(long taskId, CancellationToken cancellationToken)
@@ -86,6 +86,6 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
         return (await tasks.Where(task => workableTeams.Contains(task.Project.TeamId) || held.Any(mine => mine.Id == task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
-    /// <summary>A task with a Due date, and the team whose project owns it.</summary>
-    private sealed record OwnedTask(DatedTask Dated, long OwningTeamId);
+    /// <summary>An open task, and the team whose project owns it.</summary>
+    private sealed record OwnedTask(OpenTask Task, long OwningTeamId);
 }

@@ -13,11 +13,20 @@ public sealed class ProjectQuery
     /// <summary>Whether to read only what the page header shows, leaving the tasks out: the Overview lists none.</summary>
     public bool IsHeaderOnly { get; set; }
 
-    /// <summary>Whether to read what the caller may do to the dates of the project's tasks shown, as the Timeline does.</summary>
+    /// <summary>Whether to read what the caller may do to the dates of the project's open tasks shown, as the Timeline does.</summary>
     public bool ShouldReadDateRights { get; set; }
 
     /// <summary>Whether to also read what the tasks wait on.</summary>
     public bool ShouldReadDependencies { get; set; }
+
+    /// <summary>Whether to also read which of the tasks shown have subtasks to expand and the subtasks of those expanded.</summary>
+    public bool ShouldReadSubtasks { get; set; }
+
+    /// <summary>The ids of the tasks whose subtasks the caller expanded on their own screen; left aside for a caller who expands them for everyone.</summary>
+    public List<long> ExpandedTaskIds { get; set; } = [];
+
+    /// <summary>The ids of the tasks whose subtasks the caller folded on their own screen; left aside for a caller who folds them for everyone.</summary>
+    public List<long> FoldedTaskIds { get; set; } = [];
 
     public TaskFilter? Filter { get; set; }
 

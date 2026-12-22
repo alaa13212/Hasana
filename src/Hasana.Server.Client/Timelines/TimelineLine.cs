@@ -1,4 +1,5 @@
 using Hasana.Application.Projects;
+using Hasana.Server.Client.Browser;
 
 namespace Hasana.Server.Client.Timelines;
 
@@ -7,18 +8,24 @@ namespace Hasana.Server.Client.Timelines;
 /// <param name="IsNamedBefore">Whether its name stands to its left rather than to its right while the chart reaches its date.</param>
 public sealed record TimelineLine(string Id, DateOnly Date, string TextKey, string Class, bool IsAtDayEnd, bool IsNamedBefore)
 {
-    /// <summary>The start date, the first Target finish once it has moved and the Target finish of <paramref name="dates" />, those set.</summary>
-    public static IReadOnlyList<TimelineLine> ListOf(ProjectDates dates)
+    /// <summary>The date a drag of the line's name moves; null for the first Target finish, which never moves.</summary>
+    public TimelineFlag? Flag { get; private init; }
+
+    /// <summary>Whether the date is being dragged.</summary>
+    public bool IsMoving { get; private init; }
+
+    /// <summary>The start date, the first Target finish once it has moved and the Target finish of <paramref name="dates" />, those set; <paramref name="moving" /> is the one being dragged, null for none.</summary>
+    public static IReadOnlyList<TimelineLine> ListOf(ProjectDates dates, TimelineFlag? moving = null)
     {
         List<TimelineLine> lines = new();
         if (dates.Start is { } start)
-            lines.Add(new TimelineLine("timeline-start", start, "StartDate", "is-start", IsAtDayEnd: false, IsNamedBefore: true));
+            lines.Add(new TimelineLine("timeline-start", start, "StartDate", "is-start", IsAtDayEnd: false, IsNamedBefore: true) { Flag = TimelineFlag.Start, IsMoving = moving == TimelineFlag.Start });
 
         if (dates is { IsMoved: true, FirstTargetFinish: { } first })
             lines.Add(new TimelineLine("timeline-first-target-finish", first, "FirstTargetFinish", "is-first", IsAtDayEnd: true, first < dates.TargetFinish));
 
         if (dates.TargetFinish is { } finish)
-            lines.Add(new TimelineLine("timeline-target-finish", finish, "TargetFinish", dates.IsLate ? "is-finish is-late" : "is-finish", IsAtDayEnd: true, dates.IsMoved && finish < dates.FirstTargetFinish));
+            lines.Add(new TimelineLine("timeline-target-finish", finish, "TargetFinish", dates.IsLate ? "is-finish is-late" : "is-finish", IsAtDayEnd: true, dates.IsMoved && finish < dates.FirstTargetFinish) { Flag = TimelineFlag.TargetFinish, IsMoving = moving == TimelineFlag.TargetFinish });
 
         return lines;
     }

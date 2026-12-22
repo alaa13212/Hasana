@@ -1,0 +1,12 @@
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Name is { } name)
+{
+    <span class="timeline-project text-muted"><span class="sr-only">@Localizer["TaskProject"]</span> <UserText Text="@name"/></span>
+}
+
+@code {
+    /// <summary>The name of the other project the task is in; null shows nothing.</summary>
+    [Parameter, EditorRequired]
+    public string? Name { get; set; }
+}
