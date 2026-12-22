@@ -1,7 +1,13 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Import;
+using Hasana.Application.Jobs;
 using Hasana.Domain.Import;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Import;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -60,6 +66,65 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
         return view;
     }
 
+    /// <summary>
+    ///     Crawls, then starts a load of <paramref name="kind" />, a trial taking Spring release, and brings its projects in with the workers stopped, leaving the step after them for the
+    ///     test to run; the load's id.
+    /// </summary>
+    public async Task<long> LoadProjectsAsync(ImportLoadKind kind = ImportLoadKind.Bulk)
+    {
+        await CrawlAsync();
+        return await LoadCrawledProjectsAsync(kind);
+    }
+
+    /// <summary>As <see cref="LoadProjectsAsync" />, of what is crawled already.</summary>
+    public async Task<long> LoadCrawledProjectsAsync(ImportLoadKind kind = ImportLoadKind.Bulk)
+    {
+        await workspace.Server.StopWorkersAsync();
+        await StartAsync(kind, kind == ImportLoadKind.Trial ? ["Spring release"] : []);
+        long load;
+        await using (HasanaDbContext db = workspace.Server.OpenDatabase())
+            load = await db.ImportLoads.Select(row => row.Id).SingleAsync(Ct);
+
+        while (await HasProjectLeftAsync(load))
+            await RunSliceAsync(load);
+
+        return load;
+    }
+
+    /// <summary>Runs the slice the load is at, as its queued job would, until <paramref name="kill" /> breaks it off.</summary>
+    public async Task RunSliceAsync(long load, CancellationToken? kill = null)
+    {
+        int slice;
+        await using (HasanaDbContext db = workspace.Server.OpenDatabase())
+            slice = await db.ImportLoads.Where(row => row.Id == load).Select(row => row.Slice).SingleAsync(Ct);
+
+        await using AsyncServiceScope scope = workspace.Server.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(new ImportSlice(load, slice), kill ?? Ct);
+    }
+
+    /// <summary>Starts a load of <paramref name="kind" /> with the crawled projects <paramref name="names" />.</summary>
+    public async Task StartAsync(ImportLoadKind kind, params string[] names)
+    {
+        List<long> picked = new();
+        foreach (string name in names)
+            picked.Add(await ProjectIdAsync(name));
+
+        await Load.StartAsync(new ImportLoadForm { Kind = kind, ProjectIds = picked }, Ct);
+    }
+
+    /// <summary>The id of the Asana project <paramref name="name" />.</summary>
+    public async Task<long> ProjectIdAsync(string name) => (await Import.GetAsync(Ct)).Projects.Single(project => project.Name == name).Id;
+
+    /// <summary>Has the crawled project <paramref name="name" /> arrive as <paramref name="kind" />.</summary>
+    public async Task ChooseKindAsync(string name, ProjectKind kind) => await workspace.Server.Api<IAsanaMappingService>(workspace.Admin.Browser)
+        .ChangeKindAsync(new ProjectKindChoice { ProjectId = await ProjectIdAsync(name), Kind = kind }, Ct);
+
+    /// <summary>The report of the latest load.</summary>
+    public Task<ImportReportView> ReportAsync() => Load.GetReportAsync(new ImportReportQuery(), Ct);
+
+    /// <summary>Has Asana list <paramref name="tasks" />, a JSON array, as the tasks of the project <paramref name="gid" />.</summary>
+    public void Fill(string gid, string tasks) => Asana.Changed[$"projects/{gid}/tasks"] = $$"""{"data":{{tasks}}}""";
+
     /// <summary>Adds the members of the JSON object <paramref name="facts" /> to Asana's record of an offered project.</summary>
     public void Describe(string gid, string facts)
     {
@@ -107,6 +172,12 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 
         Assert.Fail(failure);
         return null!;
+    }
+
+    private async Task<bool> HasProjectLeftAsync(long load)
+    {
+        await using HasanaDbContext db = workspace.Server.OpenDatabase();
+        return await db.ImportLoadProjects.AnyAsync(project => project.LoadId == load && !project.IsDone, Ct);
     }
 
     private static string Data(IEnumerable<JsonObject> records) => new JsonObject { ["data"] = new JsonArray(records.Cast<JsonNode>().ToArray()) }.ToJsonString();

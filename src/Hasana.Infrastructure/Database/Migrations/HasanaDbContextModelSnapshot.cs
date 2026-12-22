@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222103725_AddImportReport";
+    public override string LastMigrationId => "20261222113935_AddImportedDependencies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1264,6 +1264,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("subject");
 
+                b.Property<string>("SubjectGid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("subject_gid");
+
+                b.Property<string>("WaitsOn")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("waits_on");
+
                 b.HasKey("Id")
                     .HasName("pk_import_report_entries");
 
@@ -1271,6 +1281,69 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_import_report_entries_load_id");
 
                 b.ToTable("import_report_entries");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportedDependency", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("BlockedGid")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("blocked_gid");
+
+                b.Property<string>("BlockedName")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("blocked_name");
+
+                b.Property<string>("BlockingGid")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("blocking_gid");
+
+                b.Property<string>("BlockingName")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("blocking_name");
+
+                b.Property<long>("LoadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("load_id");
+
+                b.Property<string>("SourceGid")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("source_gid");
+
+                b.Property<string>("SourceName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("source_name");
+
+                b.Property<int>("Type")
+                    .HasColumnType("integer")
+                    .HasColumnName("type");
+
+                b.HasKey("Id")
+                    .HasName("pk_imported_dependencies");
+
+                b.HasIndex("LoadId", "BlockingGid", "BlockedGid")
+                    .IsUnique()
+                    .HasDatabaseName("ix_imported_dependencies_load_id_blocking_gid_blocked_gid");
+
+                b.ToTable("imported_dependencies");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.ProjectMapping", b =>
@@ -5589,6 +5662,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_import_report_entries_import_loads_load_id");
+
+                b.Navigation("Load");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportedDependency", b =>
+            {
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "Load")
+                    .WithMany()
+                    .HasForeignKey("LoadId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_imported_dependencies_import_loads_load_id");
 
                 b.Navigation("Load");
             });

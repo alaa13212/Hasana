@@ -8,4 +8,7 @@ internal sealed record ImportAddition(long LoadId, IReadOnlyList<IWorkRecord> Ro
 {
     /// <summary>What the load's Import report says of the rows.</summary>
     public IReadOnlyList<ImportReportEntry> Report { get; init; } = [];
+
+    /// <summary>The dependencies of the rows' tasks, to be made once the load has brought in all its projects.</summary>
+    public IReadOnlyList<ImportedDependency> Dependencies { get; init; } = [];
 }

@@ -44,4 +44,10 @@ public enum RawItemKind
 
     /// <summary>A project's status updates.</summary>
     StatusUpdates,
+
+    /// <summary>The tasks a task waits on, each with the type of its dependency.</summary>
+    Dependencies,
+
+    /// <summary>The tasks that wait on a task, each with the type of its dependency.</summary>
+    Dependents,
 }

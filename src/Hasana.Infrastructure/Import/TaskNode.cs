@@ -13,6 +13,9 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<TaskNode> Childre
 
     private const string COMMENT_STORY = "comment";
 
+    /// <summary>The dependencies of the task on others and of others on it.</summary>
+    public IReadOnlyList<AsanaDependency> Dependencies { get; init; } = [];
+
     /// <summary>The Asana id of the task.</summary>
     public string Gid => Task["gid"]!.GetValue<string>();
 

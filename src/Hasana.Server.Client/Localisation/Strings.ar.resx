@@ -6364,7 +6364,7 @@
     <value>تقرير الاستيراد</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>ما حذفه الاستيراد أو غيّره ليناسب نوع كل مشروع وفريقه.</value>
+    <value>ما حذفه الاستيراد أو غيّره في طريقه إلى Hasana.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>لم يحذف هذا الاستيراد شيئًا ولم يغيّر شيئًا.</value>
@@ -6395,5 +6395,20 @@
   </data>
   <data name="ImportReportKindMilestoneMadeTask" xml:space="preserve">
     <value>أصبح المعلم مهمة</value>
+  </data>
+  <data name="ImportReportKindTaskStartDateDropped" xml:space="preserve">
+    <value>حُذف تاريخ بدء مهمة</value>
+  </data>
+  <data name="ImportReportKindDependencyEndMissing" xml:space="preserve">
+    <value>حُذف اعتماد لم يجلب هذا الاستيراد مهمتيه كلتيهما</value>
+  </data>
+  <data name="ImportReportKindDependencyCircleDropped" xml:space="preserve">
+    <value>حُذف اعتماد يجعل مهمة تنتظر نفسها</value>
+  </data>
+  <data name="ImportReportKindDependencyPastLimitDropped" xml:space="preserve">
+    <value>حُذف اعتماد لأن لإحدى مهمتيه 30 رابطًا بالفعل</value>
+  </data>
+  <data name="ImportReportWaitsOn" xml:space="preserve">
+    <value>تنتظر</value>
   </data>
 </root>

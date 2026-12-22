@@ -30,6 +30,11 @@
                             {
                                 <span class="min-w-0"><UserText Text="@subject"/></span>
                             }
+                            @if (entry.WaitsOn is { } blocking)
+                            {
+                                <span>@Localizer["ImportReportWaitsOn"]</span>
+                                <span class="min-w-0"><UserText Text="@blocking"/></span>
+                            }
                             @if (entry.Date is { } date)
                             {
                                 <span>@date.ToShortDate()</span>

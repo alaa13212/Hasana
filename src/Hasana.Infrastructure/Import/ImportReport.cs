@@ -17,6 +17,8 @@ internal sealed class ImportReport(ImportSource source)
         SourceName = source.Name,
         Kind = loss.Kind,
         Subject = loss.Subject.AsPlainName(ImportReportEntry.MAX_SUBJECT_LENGTH).NullIfBlank(),
+        SubjectGid = loss.Gid,
+        WaitsOn = loss.WaitsOn.AsPlainName(ImportReportEntry.MAX_SUBJECT_LENGTH).NullIfBlank(),
         Date = loss.Date,
     });
 }

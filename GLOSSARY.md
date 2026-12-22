@@ -607,7 +607,7 @@ _Avoid_: Show more, view all
 The one-time move of every crawled project into a workspace that has no tasks yet (deleted tasks do not count), usually right after an announced Asana freeze. It refuses while a trial remains or any crawled project has no team.
 
 **Load**:
-One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, and closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project in, removes everything it added; a link step that fails is tried again later, the load running meanwhile, and once it has failed every try the load fails but keeps what it added, its page listing up to 20 of the links it could not make between tasks the reader may read; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions or comments it brings in.
+One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, then joins them: a Milestone also listed in a Delivery project of the load goes to that project, and the Dependencies between the tasks the load brought in are made. It closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project in or to join them, removes everything it added; a link step that fails is tried again later, the load running meanwhile, and once it has failed every try the load fails but keeps what it added, its page listing up to 20 of the links it could not make between tasks the reader may read; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions or comments it brings in.
 
 **Trial import**:
 Any crawled projects with a team, imported into the live workspace to check the mapping before the bulk import, then removed with everything they added. One trial stands at a time; a second waits until the first is removed.
@@ -624,7 +624,7 @@ An Asana approval subtask whose approver arrives as a person (a pending one need
 The import after a workspace admin closed it, which needs no crawl or load running and no trial standing, and works also before any bulk import. It deletes the token and takes the Inbox notices of the mapping away. Afterwards the import can never be opened again: the page is read only but for downloading and deleting the Raw crawl.
 
 **Import report**:
-The list a Trial import, the Bulk import or a Later import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, and who lost editing on a portfolio. Each load has its own, read on the import page project by project, also once the import is closed; it goes with its load, when a trial is removed or a load that stopped or failed removes what it added.
+The list a Trial import, the Bulk import or a Later import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, and who lost editing on a portfolio. It also lists the start dates and Dependencies Hasana could not keep. Each load has its own, read on the import page project by project, also once the import is closed; it goes with its load, when a trial is removed or a load that stopped or failed removes what it added.
 _Avoid_: Import log
 
 **Skipped project**:
@@ -635,7 +635,7 @@ _Avoid_: Ignored project
 The load and the Asana id kept on each imported project, task and tag, so a load is removed exactly and a later load can tell what an earlier one brought in.
 
 **Imported plan**:
-What an imported project keeps of its Asana planning. A Delivery project keeps its start date, its due date as Target finish and its completion with Asana's date. A Backlog keeps none of these nor its status updates, its milestones arrive as ordinary tasks with their Due dates, and one completed in Asana arrives archived; the Import report lists each loss. A project archived in Asana arrives archived whichever its kind.
+What an imported project keeps of its Asana planning. A Delivery project keeps its start date, its due date as Target finish, its completion with Asana's date, and its Milestones with their assignment, dated or not; nobody is told of one whose date passed before the import. A Backlog keeps none of these nor its status updates, its milestones arrive as ordinary tasks with their Due dates, and one completed in Asana arrives archived; the Import report lists each loss. Tasks keep their Start dates in either kind. A Dependency arrives with Asana's type, finish to start where Asana gave none, only between two tasks of the same load; one whose other end is missing or that Hasana's rules refuse is dropped, and no Later import restores it. A project archived in Asana arrives archived whichever its kind.
 _Avoid_: Imported schedule
 
 **Imported from Asana**:

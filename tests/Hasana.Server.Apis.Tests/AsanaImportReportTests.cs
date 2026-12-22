@@ -44,7 +44,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
     public async Task The_report_of_a_trial_goes_with_the_trial()
     {
         await CrawlAsBacklogsAsync("Spring release", "Old site");
-        await StartAsync(ImportLoadKind.Trial, "Spring release");
+        await _crawl.StartAsync(ImportLoadKind.Trial, "Spring release");
         await _crawl.UntilLoadedAsync();
 
         ImportReportView report = await ReportAsync();
@@ -62,7 +62,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
     {
         await CrawlAsBacklogsAsync("Spring release", "Old site");
         _workspace.Server.Files.IsFailing = true;
-        await StartAsync(ImportLoadKind.Trial, "Spring release");
+        await _crawl.StartAsync(ImportLoadKind.Trial, "Spring release");
         Assert.Equal(ImportLoadState.Failed, (await _crawl.UntilLoadedAsync()).Load!.State);
         Assert.Null((await ReportAsync()).Load);
         await AssertNoEntriesAsync();
@@ -86,13 +86,13 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         await _crawl.Import.ChooseWorkspaceAsync(new AsanaWorkspaceChoice { Gid = "100" }, Ct);
         await IncludeOldSiteAsync(isIncluded: false);
         await _crawl.CrawlAgainAsync();
-        await ChooseBacklogAsync("Spring release");
+        await _crawl.ChooseKindAsync("Spring release", ProjectKind.Backlog);
         await _crawl.LoadEverythingAsync();
         long bulk = (await ReportAsync()).Load!.Id;
         await IncludeOldSiteAsync(isIncluded: true);
         await _crawl.CrawlAgainAsync();
-        await ChooseBacklogAsync("Old site");
-        await StartAsync(ImportLoadKind.Project, "Old site");
+        await _crawl.ChooseKindAsync("Old site", ProjectKind.Backlog);
+        await _crawl.StartAsync(ImportLoadKind.Project, "Old site");
         await _crawl.UntilLoadedAsync();
         await _crawl.Import.CloseImportAsync(Ct);
 
@@ -156,7 +156,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         long games = await _workspace.CreateTeamAsync("Games");
         await _crawl.CrawlAsync();
         ImportSlice slice = await BreakOffTrialAsync("Spring release");
-        long asanaProject = await ProjectIdAsync("Spring release");
+        long asanaProject = await _crawl.ProjectIdAsync("Spring release");
         await using HasanaDbContext rival = _workspace.Server.OpenDatabase();
         Task loading = Task.CompletedTask;
 
@@ -204,23 +204,18 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
     {
         await _crawl.CrawlAsync();
         foreach (string name in names)
-            await ChooseBacklogAsync(name);
+            await _crawl.ChooseKindAsync(name, ProjectKind.Backlog);
     }
 
-    private async Task ChooseBacklogAsync(string name) => await _workspace.Server.Api<IAsanaMappingService>(_workspace.Admin.Browser)
-        .ChangeKindAsync(new ProjectKindChoice { ProjectId = await ProjectIdAsync(name), Kind = ProjectKind.Backlog }, Ct);
-
     private async Task IncludeOldSiteAsync(bool isIncluded) =>
-        await _crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = await ProjectIdAsync("Old site"), IsIncluded = isIncluded }, Ct);
-
-    private async Task StartAsync(ImportLoadKind kind, string name) => await _crawl.Load.StartAsync(new ImportLoadForm { Kind = kind, ProjectIds = [await ProjectIdAsync(name)] }, Ct);
+        await _crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = await _crawl.ProjectIdAsync("Old site"), IsIncluded = isIncluded }, Ct);
 
     private Task<ImportReportView> ReportAsync(long? load = null) => _crawl.Load.GetReportAsync(new ImportReportQuery { LoadId = load }, Ct);
 
     /// <summary>Loads the project <paramref name="name" /> as a trial, puts the trial back to running with the project still to load, and returns the slice that loads it.</summary>
     private async Task<ImportSlice> BreakOffTrialAsync(string name)
     {
-        await StartAsync(ImportLoadKind.Trial, name);
+        await _crawl.StartAsync(ImportLoadKind.Trial, name);
         await _crawl.UntilLoadedAsync();
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         await db.ImportLoads.ExecuteUpdateAsync(set => set.SetProperty(load => load.State, ImportLoadState.Running), Ct);
@@ -255,6 +250,4 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.False(await db.ImportReportEntries.AnyAsync(Ct));
     }
-
-    private async Task<long> ProjectIdAsync(string name) => (await _crawl.Import.GetAsync(Ct)).Projects.Single(project => project.Name == name).Id;
 }

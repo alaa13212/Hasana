@@ -20,4 +20,16 @@ public enum ImportReportKind
 
     /// <summary>A milestone arrived in a Backlog as an ordinary task, its date as the Due date.</summary>
     MilestoneMadeTask,
+
+    /// <summary>A task arrived without the start date Asana gave it, which Hasana's rules for a Start date refuse.</summary>
+    TaskStartDateDropped,
+
+    /// <summary>A dependency was dropped: the load did not bring in both of its tasks.</summary>
+    DependencyEndMissing,
+
+    /// <summary>A dependency was dropped: it would have made a task wait on itself, directly or through others.</summary>
+    DependencyCircleDropped,
+
+    /// <summary>A dependency was dropped: one of its tasks has the most links a task may have.</summary>
+    DependencyPastLimitDropped,
 }

@@ -2,13 +2,14 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Web;
 
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>
 ///     Asana answering Hasana's HTTP calls in-process with recorded replies, among them its rate-limit reply: the workspace, its
-///     two projects, their tasks and the files attached to them.
+///     two projects, their tasks and the files attached to them. A record holds only the fields a call asks for, as Asana leaves out the rest.
 /// </summary>
 internal sealed class FakeAsana : HttpMessageHandler
 {
@@ -140,12 +141,34 @@ internal sealed class FakeAsana : HttpMessageHandler
         if (Errors.TryGetValue(asked, out HttpStatusCode error))
             return Reply(error, """{"errors":[]}""");
         if (Changed.TryGetValue(page, out string? changed))
-            return Reply(HttpStatusCode.OK, changed);
+            return Reply(HttpStatusCode.OK, OnlyAsked(changed, query["opt_fields"]));
         if (asked.EndsWith("/custom_fields", StringComparison.Ordinal))
             return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
 
         string json = Recorded(NameOf(asked.Split('/'), query["offset"])) ?? """{"data":[]}""";
-        return Reply(HttpStatusCode.OK, json);
+        return Reply(HttpStatusCode.OK, OnlyAsked(json, query["opt_fields"]));
+    }
+
+    /// <summary>The reply <paramref name="json" /> with each record cut to its id, its type and the fields <paramref name="asked" /> names; whole when none are named or it is no list or record.</summary>
+    private static string OnlyAsked(string json, string? asked)
+    {
+        if (asked is null || JsonNode.Parse(json) is not JsonObject reply)
+            return json;
+
+        HashSet<string> fields = asked.Split(',').Select(field => field.Split('.')[0]).Concat(["gid", "resource_type"]).ToHashSet();
+        IEnumerable<JsonObject> records = reply["data"] switch
+        {
+            JsonArray list => list.OfType<JsonObject>(),
+            JsonObject record => [record],
+            _ => [],
+        };
+        foreach (JsonObject record in records)
+        {
+            foreach (string left in record.Select(field => field.Key).Where(field => !fields.Contains(field)).ToList())
+                record.Remove(left);
+        }
+
+        return reply.ToJsonString();
     }
 
     /// <summary>The name of the recording of what <paramref name="path" /> asks for.</summary>

@@ -4,7 +4,7 @@ namespace Hasana.Infrastructure.Changes;
 internal interface IImportedWork
 {
     /// <summary>
-    ///     Saves the new rows of <paramref name="addition" /> with everything attached to them and what the Import report says of them, queues the malware scan of each file still to be scanned in the same
+    ///     Saves the new rows of <paramref name="addition" /> with everything attached to them, what the Import report says of them and their dependencies still to be made, queues the malware scan of each file still to be scanned in the same
     ///     transaction, then forgets what the context tracked; throws <see cref="Import.ImportEndedException" /> unless the load is running.
     /// </summary>
     Task AddAsync(ImportAddition addition, CancellationToken cancellationToken);
@@ -22,7 +22,7 @@ internal interface IImportedWork
     Task HoldTasksAsync(long[] taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Removes the projects, tasks, tags and Import report entries of <paramref name="removal" /> with all that belongs to them and queues the release of their files in the same transaction, in pages.
+    ///     Removes the projects, tasks, tags, dependencies still to be made and Import report entries of <paramref name="removal" /> with all that belongs to them and queues the release of their files in the same transaction, in pages.
     ///     The context forgets everything it tracked, so a caller reads again what it still needs.
     /// </summary>
     Task RemoveAsync(ImportRemoval removal, CancellationToken cancellationToken);

@@ -6364,7 +6364,7 @@
     <value>Import report</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>What the import dropped or changed to fit each project's kind and team.</value>
+    <value>What the import dropped or changed on its way into Hasana.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>This import dropped and changed nothing.</value>
@@ -6395,5 +6395,20 @@
   </data>
   <data name="ImportReportKindMilestoneMadeTask" xml:space="preserve">
     <value>Milestone became a task</value>
+  </data>
+  <data name="ImportReportKindTaskStartDateDropped" xml:space="preserve">
+    <value>Start date of a task dropped</value>
+  </data>
+  <data name="ImportReportKindDependencyEndMissing" xml:space="preserve">
+    <value>Dependency dropped, this import did not bring in both tasks</value>
+  </data>
+  <data name="ImportReportKindDependencyCircleDropped" xml:space="preserve">
+    <value>Dependency dropped, a task would wait on itself</value>
+  </data>
+  <data name="ImportReportKindDependencyPastLimitDropped" xml:space="preserve">
+    <value>Dependency dropped, a task already has 30 links</value>
+  </data>
+  <data name="ImportReportWaitsOn" xml:space="preserve">
+    <value>waits on</value>
   </data>
 </root>

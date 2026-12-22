@@ -19,6 +19,9 @@ internal sealed class RawProjectItems(HasanaDbContext db, IAttachmentStorage sto
         return content is null ? null : await JsonNode.ParseAsync(content, cancellationToken: cancellationToken);
     }
 
+    /// <summary>The list the item of <paramref name="kind" /> about <paramref name="gid" /> holds; null when none is stored.</summary>
+    public async Task<JsonArray?> ReadListAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) => await ReadAsync(kind, gid, cancellationToken) as JsonArray;
+
     /// <summary>The key the content of the attached file <paramref name="gid" /> is stored under; null when it is not.</summary>
     public Task<string?> FileKeyOfAsync(string gid, CancellationToken cancellationToken) => KeyOfAsync(RawItemKind.File, gid, cancellationToken);
 
