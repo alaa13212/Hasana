@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. For "Home prototype" (alaa13212/Hasana#378).
+     Three looks of the Home page with its widgets, switched by #a, #b, #c or the black bar:
+       A  cards in rows, arranged directly on the page
+       B  open page without frames, arranged from a side panel
+       C  compact tiles in packed columns, arranged in an edit mode
+     Invented data, in memory only: every change resets on reload. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home prototype</title>
+<style>
+:root{color-scheme:light dark;
+--b1:light-dark(oklch(100% 0 0),oklch(21.5% .006 250));--b2:light-dark(oklch(97.2% .003 160),oklch(18.5% .006 250));--b3:light-dark(oklch(91.5% .004 160),oklch(30% .008 250));
+--fg:light-dark(oklch(24% .012 250),oklch(93% .006 250));--mut:light-dark(oklch(48% .01 250),oklch(71% .01 250));
+--pri:light-dark(oklch(47% .085 172),oklch(70% .1 172));--pric:light-dark(oklch(98.5% .01 172),oklch(18% .03 172));--pris:light-dark(oklch(94% .03 172),oklch(28% .04 172));
+--err:light-dark(oklch(54% .19 25),oklch(72% .16 25));--warn:light-dark(oklch(74% .15 70),oklch(80% .14 75));--ok:light-dark(oklch(58% .12 155),oklch(72% .13 155));--info:light-dark(oklch(58% .14 250),oklch(72% .12 250));
+--g0:light-dark(oklch(94% .004 160),oklch(27% .007 250));--g1:light-dark(oklch(86% .06 165),oklch(36% .05 170));--g2:light-dark(oklch(73% .09 168),oklch(47% .075 171));--g3:light-dark(oklch(58% .095 170),oklch(61% .095 172));--g4:light-dark(oklch(41% .08 172),oklch(80% .11 172))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--b1);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.stage{display:flex;justify-content:center;padding-bottom:120px}
+.app{display:flex;width:100%;min-height:calc(100vh - 120px);background:var(--b1);position:relative}
+.side{width:220px;flex:none;background:var(--b2);border-inline-end:1px solid var(--b3);padding:16px 10px}
+.side b{display:flex;gap:8px;align-items:center;padding:2px 8px 16px;font-size:17px}.side b i{width:22px;height:22px;border-radius:6px;background:var(--pri);color:var(--pric);display:grid;place-items:center;font-size:13px;font-style:normal}
+.side span{display:block;padding:6px 10px;border-radius:6px;color:var(--mut)}.side small{display:block;padding:18px 10px 4px;color:var(--mut);font-weight:600}
+.side .on{background:var(--pris);color:var(--fg);font-weight:600}
+.main{flex:1;padding:22px 32px 60px}
+.in{max-width:1180px;margin-inline:auto}
+.top{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.top p{margin:0;color:var(--mut)}.top h1{font-size:30px;letter-spacing:-.025em;line-height:1.2;margin:2px 0 0;font-weight:650}.top .sp{margin-inline-start:auto}
+[lang=ar] h1{letter-spacing:0!important}
+.btn{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:4px 12px;min-height:34px}.btn:hover{background:var(--b2)}
+.btn.p{background:var(--pri);border-color:var(--pri);color:var(--pric)}.btn.on{background:var(--pris);font-weight:600}
+.lnk{border:0;background:none;padding:2px 0;color:inherit;text-align:start}.lnk:hover{text-decoration:underline}
+.mut{color:var(--mut)}.sm{font-size:13px}.err{color:var(--err)}
+/* the grid of widgets */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.w{position:relative;display:flex;flex-direction:column}
+.w.full{grid-column:1/-1}.one .grid{grid-template-columns:1fr}.one .w{grid-column:1/-1}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin-bottom:16px}.cols>div{display:flex;flex-direction:column;gap:16px}.cols+.w,.w+.cols{margin-top:0}
+.wh{display:flex;align-items:center;gap:6px;min-height:34px}
+.wh h2{font-size:16px;margin:0;font-weight:650}.wh .sp{margin-inline-start:auto}
+.wh .tm{border:0;background:none;color:var(--mut);font-size:13px;border-radius:6px;padding:3px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wh .tm:hover{background:var(--b2);color:var(--fg)}
+.ic{border:0;background:none;border-radius:6px;min-width:30px;min-height:30px;padding:0;color:var(--mut);display:inline-grid;place-items:center;flex:none}.ic:hover,.ic[aria-expanded=true]{background:var(--b3);color:var(--fg)}
+.grab{cursor:grab;touch-action:none}
+.A .w{border:1px solid var(--b3);border-radius:10px;padding:10px 16px 14px;background:var(--b1)}
+.grab.hov{opacity:0;position:absolute;inset-inline-start:-1px;top:12px;min-width:17px;min-height:28px;font-size:12px}.w:hover .grab.hov,.grab.hov:focus-visible{opacity:1}.B .grab.hov{inset-inline-start:-20px;top:2px}
+.B .grid{gap:34px 48px}.B .wh{border-bottom:1px solid var(--b3);padding-bottom:4px;margin-bottom:4px}.B .wh h2{font-size:17px}
+.C .main{background:var(--b2)}.C .side{background:var(--b1)}.C .w{background:var(--b1);border-radius:12px;padding:10px 14px 12px;box-shadow:0 0 0 1px color-mix(in oklab,var(--b3) 60%,transparent),0 1px 3px #0000000d}
+.C>.app>.main .w.full{margin-bottom:16px}.C .grid{gap:16px}.C .grid .w.full{margin-bottom:0!important}
+.flash{animation:fl 2.4s}@keyframes fl{0%,45%{box-shadow:0 0 0 3px var(--pri)}}
+/* rows */
+.row{display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 0;border-bottom:1px solid color-mix(in oklab,var(--b3) 65%,transparent)}
+.row:last-child{border:0}.row .bd{flex:1}
+.row .nm{border:0;background:none;padding:0;text-align:start;font-weight:500;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .nm:hover{text-decoration:underline}
+.row .mt{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.C .row{min-height:36px;padding:2px 0}.C .row .bd{display:flex;gap:10px;align-items:baseline}.C .row .nm{flex:0 1 auto}.C .row .mt{flex:1 1 40px}
+.ck{width:19px;height:19px;border:1.5px solid var(--mut);border-radius:50%;background:none;flex:none;padding:0;color:var(--pric);font-size:12px;line-height:1}.ck.x{background:var(--pri);border-color:var(--pri)}.row.x .nm{color:var(--mut);text-decoration:line-through}
+.gl{width:19px;text-align:center;flex:none;color:var(--mut);font-size:13px}
+.dt{font-size:13px;white-space:nowrap}.dt.late{color:var(--err);font-weight:600}.dt.now{color:var(--pri);font-weight:600}
+.foot{display:flex;gap:14px;flex-wrap:wrap;padding-top:8px;font-size:13px;color:var(--mut)}.foot .lnk{color:var(--pri);font-weight:600}
+.empty{color:var(--mut);padding:8px 0 6px}
+.lateline{border:0;background:none;padding:6px 0;color:var(--err);font-weight:600;text-align:start;font-size:14px}
+.av{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:600;color:#fff;flex:none}
+/* numbers */
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:6px}.w.full .nums{grid-template-columns:repeat(var(--n),1fr)}
+.num{border:0;background:var(--b2);border-radius:8px;padding:10px 12px;text-align:start;display:flex;flex-direction:column;gap:2px}
+.num b{font-size:24px;line-height:1.1;font-weight:650;order:-1}.num span{font-size:13px;color:var(--mut)}.num:hover{background:var(--pris)}
+.B .nums{gap:6px 24px}.B .num{background:none;padding:6px 0;flex:0 1 auto;border-radius:4px}.B .num b{font-size:30px}.B .num:hover b{text-decoration:underline;text-underline-offset:4px}
+.C .nums{gap:0 24px;padding:0}.C .w.full .nums{grid-template-columns:repeat(3,1fr)}.C .num{background:none;flex-direction:row;justify-content:space-between;align-items:baseline;border-radius:0;padding:7px 0;border-bottom:1px solid color-mix(in oklab,var(--b3) 65%,transparent)}.C .num b{font-size:17px;order:1}
+.num.bad b{color:var(--err)}
+table.nt{width:100%;border-collapse:collapse;margin-top:4px}.nt th{font-weight:500;color:var(--mut);font-size:13px;text-align:start;padding:4px 8px 6px 0;vertical-align:bottom}[dir=rtl] .nt th{padding:4px 0 6px 8px}.nt td{border-top:1px solid var(--b3);padding:7px 0}.nt .lnk{font-weight:600}.scx{overflow-x:auto}
+/* projects */
+.pr{border-bottom:1px solid color-mix(in oklab,var(--b3) 65%,transparent);padding:9px 0}.pr:last-child{border:0}
+.pf{display:grid;grid-template-columns:minmax(150px,1.5fr) minmax(170px,2fr) minmax(90px,.9fr) minmax(120px,1.1fr) 104px 26px;gap:16px;align-items:center}
+.ph{display:grid;gap:3px}.ph .l{display:flex;gap:8px;align-items:center}.ph .l .nm{flex:0 1 auto}
+.pr .nm{border:0;background:none;padding:0;font-weight:600;text-align:start;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pr .nm:hover{text-decoration:underline}
+.el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;max-width:100%}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}.st::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--c)}
+.bar{height:6px;border-radius:9px;background:var(--b3);overflow:hidden}.bar i{display:block;height:100%;background:var(--pri)}
+/* activity grid */
+.ag{overflow-x:auto;padding:4px 0 2px;direction:ltr}.ag .gr{display:grid;grid-template-rows:16px repeat(7,1fr);grid-auto-flow:column;gap:3px;min-width:760px}
+.ag .d{aspect-ratio:1;border-radius:3px;border:0;padding:0;background:var(--g0);min-width:10px}.ag .d.off{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--mut) 35%,transparent)}
+.ag .d:hover,.ag .d.sel{outline:2px solid var(--fg);outline-offset:0}
+.ag .m,.ag .dl{font-size:11px;color:var(--mut);white-space:nowrap;line-height:1.2}.ag .m{overflow:visible;width:0}.ag .dl{align-self:center;padding-inline-end:5px}
+.l1{background:var(--g1)!important}.l2{background:var(--g2)!important}.l3{background:var(--g3)!important}.l4{background:var(--g4)!important}
+.leg{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--mut);direction:ltr}.leg i{width:12px;height:12px;border-radius:3px;background:var(--g0)}
+.tip{position:fixed;z-index:95;background:#1b1f23;color:#fff;font-size:12.5px;padding:7px 10px;border-radius:7px;pointer-events:none;white-space:pre-line;box-shadow:0 0 0 1px #555}
+/* notes */
+.nt-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:4px 0 8px}.nt-tabs button{border:1px solid var(--b3);background:none;border-radius:6px;padding:3px 10px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nt-tabs .on{background:var(--pris);font-weight:600}
+.nb{min-height:70px;border-radius:6px;padding:2px 4px;outline-offset:3px}.nb p{margin:0 0 8px}.nb ul{margin:0 0 8px;padding-inline-start:20px}
+.nti{border:0;background:none;font-weight:650;width:100%;padding:2px 4px;font-size:15px}
+.nfile{display:inline-flex;gap:6px;border:1px solid var(--b3);border-radius:6px;padding:2px 9px;font-size:13px}
+/* pane, drawer, menu */
+.pane{width:420px;flex:none;border-inline-start:1px solid var(--b3);background:var(--b1);padding:16px 20px;position:sticky;top:0;height:calc(100vh - 70px);overflow:auto}
+.pane h2{font-size:20px;margin:8px 0 12px}.pane .hd{display:flex;align-items:center}.pane .hd .ic{margin-inline-start:auto}
+.pane dl{display:grid;grid-template-columns:110px 1fr;gap:9px;margin:0 0 16px}.pane dt{color:var(--mut)}.pane dd{margin:0}
+.menu{position:fixed;z-index:50;background:var(--b1);border:1px solid var(--b3);border-radius:10px;box-shadow:0 10px 30px #0004;padding:6px;width:268px;max-height:62vh;overflow:auto}
+.menu button,.menu label{display:flex;gap:9px;align-items:center;width:100%;border:0;background:none;text-align:start;padding:7px 10px;border-radius:6px}.menu button:hover,.menu label:hover{background:var(--b2)}.menu p{margin:6px 10px 2px;font-size:12.5px;color:var(--mut)}.menu .on::after{content:"✓";margin-inline-start:auto}.menu button:disabled{opacity:.4}.menu hr{border:0;border-top:1px solid var(--b3);margin:5px 0}
+.menu input[type=search]{width:calc(100% - 12px);margin:4px 6px;border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:5px 9px}
+.menu input[type=checkbox],.pl input{accent-color:var(--pri);width:16px;height:16px}
+.addc{display:flex;gap:10px;align-items:center;border:1px solid var(--b3);border-radius:10px;padding:10px 12px;margin-bottom:8px}.addc .bd{flex:1}
+.pl{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--b3);min-height:42px}.pl .bd{flex:1}
+.seg{display:inline-flex;border:1px solid var(--b3);border-radius:6px;overflow:hidden}.seg button{border:0;background:var(--b1);padding:3px 10px;font-size:13px;min-height:28px}.seg .on{background:var(--pris);font-weight:600}
+/* edit mode */
+.editing .w{border:1.5px dashed var(--mut)!important;box-shadow:none!important;border-radius:10px;padding:12px 14px!important;background:var(--b1);cursor:grab;min-height:70px;justify-content:center;touch-action:none}
+.editing .grid{gap:12px!important}.tray{border:1.5px dashed var(--b3);border-radius:10px;padding:12px 14px;margin-top:20px}
+.dragging{opacity:.35}.dropb{position:absolute;background:var(--pri);border-radius:4px;z-index:20;pointer-events:none}
+.ghost{position:fixed;z-index:90;pointer-events:none;background:var(--pri);color:var(--pric);border-radius:8px;padding:6px 14px;font-weight:600;box-shadow:0 8px 20px #0005}
+/* phone */
+.phone .side,.phone .grab,.phone .arr{display:none!important}
+.phone .main{padding:14px 14px 60px}.phone .top h1{font-size:25px}.phone .pane{position:absolute;inset:0;width:auto;height:auto;z-index:30}
+.framed .app{width:390px;height:790px;min-height:0;margin-top:14px;border:8px solid #222;border-radius:30px;overflow:hidden}.framed .main{overflow-y:auto}
+.phone .row{min-height:48px}.phone .ck{width:24px;height:24px}.phone .A .w,.phone.A .w{padding:8px 12px 12px}.phone .w .nums{grid-template-columns:repeat(3,1fr)}.phone.C .w .nums{grid-template-columns:1fr 1fr}.phone .num{padding:9px 10px}.phone .ic{min-width:40px;min-height:40px}
+.phone .chips{display:flex;gap:6px;overflow-x:auto;position:sticky;top:-14px;background:var(--b1);padding:8px 0;margin:0 0 10px;z-index:9;scrollbar-width:none}.phone.C .chips{background:var(--b2)}.phone .chips .btn{flex:none}
+.phone .menu{inset:auto 0 0 0!important;width:auto;border-radius:16px 16px 0 0;padding-bottom:20px}.framed .menu{position:absolute}
+.phone .w{scroll-margin-top:56px}.phone .gl{width:24px}
+.toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:#222;color:#fff;border-radius:8px;padding:9px 14px;z-index:92;max-width:92vw;font-size:14px;box-shadow:0 0 0 1px #555}.toast button{border:0;background:none;color:#8fe0c8;font-weight:600}
+.sw{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:80;background:#111;color:#fff;border-radius:16px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 8px;justify-content:center;align-items:center;font:13px system-ui;width:max-content;max-width:97vw;box-shadow:0 0 0 1px #555,0 8px 24px #0008}
+.sw button,.sw select{background:#333;color:#fff;border:0;border-radius:8px;padding:5px 9px;font:inherit}.sw .l{font-weight:700;min-width:180px;text-align:center}.sw i{width:1px;height:18px;background:#555}.sw label{display:flex;gap:5px;align-items:center;color:#bbb}.sw .br{flex-basis:100%;height:0}
+@media(max-width:640px){.sw{max-height:30vh;overflow:auto;justify-content:flex-start}.sw .br{display:none}.stage{padding-bottom:250px}.toast{bottom:34vh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div><div id="tip"></div><div id="toast" role="status"></div><div class="sw" id="sw"></div>
+<script>
+{
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
+const NAMES={a:'Cards in rows',b:'Open page',c:'Compact tiles'},ARR={a:'direct',b:'panel',c:'mode'};
+const ui={v:'a',ar:0,phone:0,theme:'',who:'busy',arr:'auto',start:'day',gap:'stay',empty:'say',teams:'total',notes:'place',nav:'plain',menu:null,pane:null,edit:0,add:0,flash:null,q:'',note:0,ask:0,year:'12',more:20,open:{}};
+/* a link can set any choice: #a?who=member&ar=1&phone=1 */
+const [h0,hq]=location.hash.slice(1).split('?');if(NAMES[h0])ui.v=h0;for(const [k,v] of new URLSearchParams(hq||''))if(k in ui)ui[k]=/^\d$/.test(v)?+v:v;
+const _=(e,a)=>ui.ar?a:e,n_=x=>x[ui.ar],esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const loc=()=>ui.ar?'ar-u-nu-latn':'en-GB',narrow=()=>innerWidth<=640,isPhone=()=>!!(ui.phone||narrow()),arr=()=>ui.arr=='auto'?ARR[ui.v]:ui.arr;
+const TODAY=new Date(2026,11,23,12),day=n=>new Date(2026,11,23+n,12),fmt=(d,o)=>new Intl.DateTimeFormat(loc(),o).format(d);
+const short=n=>n==0?_('Today','اليوم'):n==1?_('Tomorrow','غداً'):n==-1?_('Yesterday','أمس'):fmt(day(n),n>1&&n<7?{weekday:'long'}:{day:'numeric',month:'short'});
+/* ---------- invented data ---------- */
+const TEAMS={design:['Design','التصميم'],brand:['Brand studio','استوديو الهوية'],web:['Web','الويب'],mobile:['Mobile','الجوال'],qa:['QA','الجودة'],market:['Marketing','التسويق'],support:['Support','الدعم']};
+const MYT={busy:['design','brand'],member:['design'],noteam:[],first:['design']};
+const P={sara:['Sara','سارة','#8a5a9e'],omar:['Omar','عمر','#2f7f6d'],maha:['Maha','مها','#b0563f'],khalid:['Khalid','خالد','#3f6fa8'],lina:['Lina','لينا','#a04a78'],you:['You','أنت','#2f6f5e'],yusuf:['Yusuf','يوسف','#8b6b2d']};
+const av=p=>`<span class="av" style="background:${P[p][2]}" title="${n_(P[p])}">${p=='you'?_('N','ن'):n_(P[p]).slice(0,1)}</span>`;
+const PJ={store:['Store revamp','تجديد المتجر'],autumn:['Autumn campaign','حملة الخريف'],icons:['Icon library','مكتبة الأيقونات'],pay:['Payments upgrade','ترقية المدفوعات'],app:['Mobile app','تطبيق الجوال'],reqs:['Design requests','طلبات التصميم'],kit:['Brand kit','دليل الهوية'],help:['Help centre','مركز المساعدة']};
+const TASK=(id,e,a,p,due,x={})=>({id,n:[e,a],p,due,...x});
+const D0=()=>({
+ today:[TASK(1,'Final homepage copy','النص النهائي للصفحة الرئيسية','store',-1,{k:'task'}),TASK(2,'Pick the checkout banner','اختيار لافتة الدفع','store',0,{k:'dec'}),TASK(3,'Fix the broken returns link','إصلاح رابط الإرجاع المعطّل','help',0,{k:'task'}),TASK(4,'Login screens, round 2','شاشات تسجيل الدخول، الجولة 2','app',0,{k:'rev'}),TASK(5,'Status update for Store revamp','تحديث حالة تجديد المتجر','store',0,{k:'upd'}),TASK(6,'New banner for the help centre','لافتة جديدة لمركز المساعدة','reqs',-2,{k:'int',t:'design'})],
+ next:[TASK(11,'Prepare the size guide','إعداد دليل المقاسات','store',2,{k:'task'}),TASK(12,'Campaign price list','قائمة أسعار الحملة','autumn',3,{k:'rev'}),TASK(13,'Test push notices on Android','اختبار الإشعارات على أندرويد','app',4,{k:'task'}),TASK(14,'Icon for saved searches','أيقونة عمليات البحث المحفوظة','reqs',4,{k:'int',t:'design'}),TASK(15,'Lobby poster, second draft','ملصق البهو، المسودة الثانية','autumn',6,{k:'task'}),TASK(16,'Rewrite the delivery FAQ','إعادة كتابة أسئلة التوصيل','help',9,{k:'task'}),TASK(17,'Card layout for tablets','تخطيط البطاقات للأجهزة اللوحية','app',12,{k:'dec'}),TASK(18,'Tidy the icon library','ترتيب مكتبة الأيقونات','icons',null,{k:'task'}),TASK(19,'Compare two search tools','مقارنة أداتي بحث','help',null,{k:'task'}),TASK(20,'Alt text for product photos','نص بديل لصور المنتجات','autumn',null,{k:'task'}),TASK(21,'Clean up old mockups','تنظيف النماذج القديمة','icons',null,{k:'task'}),TASK(22,'Empty state pictures','صور الحالات الفارغة','app',null,{k:'task'})],
+ wait:[TASK(31,'Icons for the new menu','أيقونات القائمة الجديدة','icons',-1,{on:'khalid',w:'rev',d:9}),TASK(32,'Which payment page to keep','أي صفحة دفع نُبقي','pay',5,{on:'omar',w:'dec',d:6}),TASK(33,'Photo rights for the poster','حقوق صور الملصق','autumn',8,{on:'maha',w:'ask',d:4}),TASK(34,'Delivery page wording','صياغة صفحة التوصيل','help',10,{on:'lina',w:'rev',d:2}),TASK(35,'Banner on the store page','اللافتة في صفحة المتجر','store',12,{on:'sara',w:'blk',d:1}),TASK(36,'Colours for charts','ألوان الرسوم البيانية','icons',null,{on:'yusuf',w:'ask',d:0})],
+ drafts:[{id:11,n:['Prepare the size guide','إعداد دليل المقاسات'],k:['Comment','تعليق'],x:['I measured the first six products and the numbers do not match','قست أول ستة منتجات والأرقام لا تطابق'],a:['2 hours ago','قبل ساعتين']},{id:16,n:['Rewrite the delivery FAQ','إعادة كتابة أسئلة التوصيل'],k:['Description','الوصف'],x:['Start with returns, then late parcels','نبدأ بالإرجاع ثم الطرود المتأخرة'],a:['Yesterday','أمس']},{id:0,n:['Ask Web for a page','طلب صفحة من الويب'],k:['Form, half filled','نموذج لم يكتمل'],x:['3 of 7 answers','3 من 7 إجابات'],a:['3 days ago','قبل 3 أيام']}],
+ notes:[{t:['This week','هذا الأسبوع'],b:['<p>Things to raise on Thursday:</p><ul><li>Who owns the size guide after launch?</li><li>Ask Omar about the <b>payment page</b> once more</li></ul>','<p>مواضيع اجتماع الخميس:</p><ul><li>من يملك دليل المقاسات بعد الإطلاق؟</li><li>سؤال عمر عن <b>صفحة الدفع</b> مرة أخرى</li></ul>'],f:'sketch-size-guide.png'},{t:['Names for the campaign','أسماء للحملة'],b:['<p>Warm days. First rain. Back to the table.</p>','<p>أيام دافئة. أول المطر. عودة إلى المائدة.</p>']}]});
+const PRJ=[
+ {k:'pay',t:'web',s:'off',sd:-3,u:['Provider moved the test date','المزود أجّل موعد الاختبار'],x:9,y:31,m:['Test with real cards','اختبار ببطاقات حقيقية'],md:6,f:-4,o:'omar',pin:1},
+ {k:'store',t:'design',s:'risk',sd:-8,late:1,u:['Copy is two days behind','النصوص متأخرة يومين'],x:22,y:40,m:['Content freeze','تجميد المحتوى'],md:5,f:29,o:'you'},
+ {k:'autumn',t:'brand',s:'on',sd:-2,u:['Posters approved, printing next','اعتُمدت الملصقات والطباعة تالية'],x:17,y:24,m:['Files to the printer','تسليم الملفات للمطبعة'],md:8,f:13,o:'maha'},
+ {k:'icons',t:'design',s:'on',sd:-5,u:['60 of 90 icons redrawn','أعيد رسم 60 من 90 أيقونة'],x:31,y:46,m:['Second set ready','المجموعة الثانية جاهزة'],md:19,f:48,o:'lina'},
+ {k:'kit',t:'brand',s:'hold',sd:-20,u:['Waiting for the new logo','بانتظار الشعار الجديد'],x:3,y:18,m:null,f:80,o:'maha'},
+ {k:'app',t:'mobile',s:'on',sd:-1,u:['Login round 2 in review','الجولة 2 من تسجيل الدخول قيد المراجعة'],x:44,y:71,m:['Beta to staff','نسخة تجريبية للموظفين'],md:11,f:60,o:'khalid'},
+ {k:'help',t:'support',s:'on',sd:-6,u:['Half of the articles moved','نُقل نصف المقالات'],x:20,y:41,m:['Old site closed','إغلاق الموقع القديم'],md:33,f:40,o:'yusuf'},
+ {k:'reqs',t:'design',log:[17,41,23],o:'you'}];
+const STAT={on:[['On track','على المسار'],'var(--ok)'],risk:[['At risk','معرّض للخطر'],'var(--warn)'],off:[['Off track','خارج المسار'],'var(--err)'],hold:[['On hold','متوقف مؤقتاً'],'var(--mut)']};
+const DL=[[1,'task','Crop the team photos','قص صور الفريق','brand','lina','autumn'],[2,'task','Prepare the size guide','إعداد دليل المقاسات','design','you','store'],[2,'upd','Status update: Icon library','تحديث حالة: مكتبة الأيقونات','design','lina'],[3,'task','Campaign price list','قائمة أسعار الحملة','brand','maha','autumn'],[5,'mile','Content freeze','تجميد المحتوى','design','you','store'],[6,'mile','Test with real cards','اختبار ببطاقات حقيقية','web','omar','pay'],[6,'task','Lobby poster, second draft','ملصق البهو، المسودة الثانية','brand','you','autumn'],[8,'goal','Goal period ends: Faster design answers','نهاية فترة هدف: ردود تصميم أسرع','design','you'],[8,'mile','Files to the printer','تسليم الملفات للمطبعة','brand','maha','autumn'],[9,'task','Rewrite the delivery FAQ','إعادة كتابة أسئلة التوصيل','support','you','help'],[10,'task','Menu icons, last six','أيقونات القائمة، آخر ستة','design','khalid','icons'],[11,'mile','Beta to staff','نسخة تجريبية للموظفين','mobile','khalid','app'],[12,'task','Print test of the poster','تجربة طباعة الملصق','brand','lina','autumn'],[13,'fin','Target finish: Autumn campaign','الإنهاء المستهدف: حملة الخريف','brand','maha'],[13,'task','Dark mode for icons','أيقونات الوضع الداكن','design','lina','icons']];
+const LATE={design:3,brand:1,web:4,mobile:2,qa:0,market:1,support:2},DPRIV={design:1,brand:1,web:3},PPRIV={design:1,market:2};
+const TN={design:[34,3,51,4,6,3],brand:[19,1,28,2,3,2],web:[58,4,77,7,9,4],mobile:[41,2,40,1,5,2],qa:[12,0,63,3,2,0],market:[27,1,22,5,4,3],support:[36,2,95,9,1,1]};
+const ACT=[['design','lina','completed 6 tasks in Icon library','أكملت 6 مهام في مكتبة الأيقونات',0,'10:42',['Arrow set','Bell','Calendar','Folder','Search','Star']],['brand','maha','posted On track for Autumn campaign','نشرت «على المسار» لحملة الخريف',0,'09:15'],['design','khalid','completed Navigation icons','أكمل أيقونات التنقل',0,'08:50'],['brand','sara','reached Posters approved','بلغت معلم اعتماد الملصقات',-1,'16:20'],['design','you','moved Content freeze to 28 Dec','نقلت تجميد المحتوى إلى 28 ديسمبر',-1,'14:02'],['design','lina','updated the goal Faster design answers','حدّثت هدف ردود تصميم أسرع',-1,'11:30'],['web','omar','posted Off track for Payments upgrade','نشر «خارج المسار» لترقية المدفوعات',-3,'13:00'],['brand','maha','completed 3 tasks in Autumn campaign','أكملت 3 مهام في حملة الخريف',-3,'10:10',['Poster sizes','Street banner','Radio text']],['design','sara','created the project Icon library, part 2','أنشأت مشروع مكتبة الأيقونات، الجزء 2',-4,'09:00'],['design','khalid','completed Size guide sketch','أكمل مخطط دليل المقاسات',-5,'15:45'],['brand','lina','moved the Target finish of Brand kit','نقلت الإنهاء المستهدف لدليل الهوية',-6,'12:12'],['design','yusuf','completed Alt text rules','أكمل قواعد النص البديل',-7,'10:05']];
+/* finished work per day, Sep 2025 on (the import), Sunday to Thursday busier */
+const CNT={};{let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let d=new Date(2025,8,7,12);d<=TODAY;d=new Date(+d+864e5)){const w=d.getDay(),off=w>4,m=(+d-+new Date(2025,8,7))/864e5/470;CNT[key(d)]=off?(r()<.16?1+Math.floor(r()*3):0):Math.max(0,Math.round((3+16*m)*(.25+r()*1.2)-(r()<.08?20:0)))}}
+function key(d){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+/* ---------- widgets ---------- */
+const W={
+ today:[['Today','اليوم'],['Late work, answers due today and requests past their target','المتأخر والردود المستحقة اليوم والطلبات التي تجاوزت مهلتها']],
+ next:[['Up next','التالي'],['What else is yours to do, by date','ما عليك أيضاً، حسب التاريخ']],
+ mine:[['My numbers','أرقامي'],['Your open, late and completed tasks, and what you owe','مهامك المفتوحة والمتأخرة والمكتملة وما عليك']],
+ team:[['Team numbers','أرقام الفريق'],['The same counts for your teams or any others','الأرقام نفسها لفرقك أو لأي فرق أخرى'],1],
+ projects:[['Projects','المشاريع'],['Progress and latest update, those in trouble first','التقدم وآخر تحديث، والمتعثرة أولاً'],1],
+ deadlines:[['Upcoming deadlines','المواعيد القادمة'],['What your teams must deliver in the next 14 days','ما على فرقك تسليمه خلال 14 يوماً'],1],
+ wait:[['Waiting on others','بانتظار الآخرين'],['Your tasks that wait on someone, longest first','مهامك التي تنتظر غيرك، الأطول انتظاراً أولاً']],
+ grid:[['Finished work','العمل المنجز'],['A year of finished work in the whole organisation','عام من العمل المنجز في المؤسسة كلها']],
+ notes:[['Private notes','ملاحظات خاصة'],['Only you can read them','لا يقرؤها غيرك']],
+ drafts:[['Drafts','المسودات'],['What you typed and have not posted yet','ما كتبته ولم تنشره بعد']],
+ recent:[['Recent activity','آخر النشاط'],['What your teams finished and announced','ما أنجزته فرقك وأعلنته'],1]};
+const STARTS={day:'today,next,mine,team,projects!,deadlines,wait,grid!,notes,drafts',num:'mine!,today,next,team!,deadlines,wait,projects!,notes,drafts,grid!',mix:'today,mine,next,wait,team,deadlines,projects!,grid!,notes,drafts'};
+const startL=()=>STARTS[ui.start].split(',').map(x=>({k:x.replace('!',''),full:x.endsWith('!'),teams:null}));
+let S,undo=null,DATA;
+const fresh=()=>{S=startL();DATA=D0();if(ui.who!='busy'){DATA.today=[];DATA.next=[];DATA.wait=[];DATA.drafts=[];DATA.notes=[]}ui.note=0;ui.menu=null};fresh();
+const w=k=>S.find(x=>x.k==k),tmOf=x=>x.teams||MYT[ui.who],busy=()=>ui.who=='busy';
+const nothing=(plain,more)=>`<div class="empty">${ui.empty=='say'?plain:more}</div>`;
+const KIND={task:n=>n<0?_('Your task, late','مهمتك، متأخرة'):n===0?_('Your task, due today','مهمتك، مستحقة اليوم'):_('Your task','مهمتك'),dec:()=>_('Your decision','قرارك'),rev:()=>_('Your review','مراجعتك'),upd:()=>_('Your status update','تحديث الحالة عليك'),int:(n,x)=>_('To triage in ','للفرز في ')+n_(TEAMS[x.t])};
+const dt=n=>n==null?`<span class="dt mut">${_('No date','بلا تاريخ')}</span>`:`<span class="dt ${n<0?'late':n==0?'now':''}">${short(n)}</span>`;
+const ck=x=>`<button class="ck ${x.x?'x':''}" data-a="done:${x.id}" aria-label="${_('Complete','إكمال')} ${esc(n_(x.n))}">${x.x?'✓':''}</button>`;
+const gl=g=>`<span class="gl" aria-hidden="true">${g}</span>`;
+const row=(lead,name,act,meta,end,cls='')=>`<div class="row ${cls}">${lead}<div class="bd"><button class="nm" data-a="${act}">${esc(name)}</button><div class="mt">${meta}</div></div>${end}</div>`;
+const more=(shown,all,to,extra='')=>all>shown||extra?`<div class="foot">${all>shown?`<button class="lnk" data-a="go:${to}">${_('Show all','عرض الكل')} ${all}</button>`:''}${extra}</div>`:'';
+const lim=x=>x.full&&!oneCol?10:5;let oneCol=false;
+const pickTeams=x=>`<div class="empty">${_('You are in no team yet. Pick a team to follow.','لست في أي فريق بعد. اختر فريقاً لمتابعته.')}<br><button class="btn" style="margin-top:8px" data-m="teams:${x.k}">${_('Pick teams','اختيار الفرق')}</button></div>`;
+const BODY={
+ today(x){const r=DATA.today;return r.length?r.slice(0,lim(x)).map(t=>row(t.k=='task'?ck(t):gl({dec:'⚖',rev:'◎',upd:'✎',int:'⇥'}[t.k]),n_(t.n),(t.k=='upd'?'page:':'task:')+t.id,KIND[t.k](t.due,t)+(t.k=='int'?'':' · '+n_(PJ[t.p])),dt(t.due),t.x?'x':'')).join('')+more(lim(x),r.length,'today'):nothing(_('Nothing needs you today.','لا شيء يحتاج إليك اليوم.'),_('Nothing needs you today. Late work and answers due today show here.','لا شيء يحتاج إليك اليوم. هنا يظهر المتأخر والردود المستحقة اليوم.'))},
+ next(x){const r=DATA.next;return r.length?r.slice(0,lim(x)).map(t=>row(t.k=='task'?ck(t):gl({dec:'⚖',rev:'◎',int:'⇥'}[t.k]),n_(t.n),'task:'+t.id,KIND[t.k](null,t)+(t.k=='int'?'':' · '+n_(PJ[t.p])),dt(t.due),t.x?'x':'')).join('')+more(lim(x),r.length,'mytasks'):nothing(_('Nothing else is waiting for you.','لا شيء آخر بانتظارك.'),_('Nothing yet. Tasks given to you show here, soonest first.','لا شيء بعد. تظهر هنا المهام المسندة إليك، الأقرب أولاً.'))},
+ mine(){const on=busy(),N=[[_('Open tasks','مهام مفتوحة'),on?18:0,'mytasks'],[_('Late','متأخرة'),on?2:0,'search',1],[_('Completed, 30 days','مكتملة، 30 يوماً'),on?23:0,'search'],[_('Reviews and decisions owed','مراجعات وقرارات عليك'),on?4:0,'search'],[_('Waiting on others','بانتظار الآخرين'),on?6:0,'search']];return nums(N)},
+ team(x){const T=tmOf(x);if(!T.length)return pickTeams(x);const L=[_('Open tasks','مهام مفتوحة'),_('Late','متأخرة'),_('Completed, 30 days','مكتملة، 30 يوماً'),_('In Intake','في طلبات الفريق'),_('In review or awaiting a decision','قيد المراجعة أو بانتظار قرار'),_('Active projects','مشاريع نشطة')],z=ui.who=='first';
+  if(ui.teams=='lines'&&T.length>1)return `<div class="scx"><table class="nt"><tr><th></th>${L.map(l=>`<th>${l}</th>`).join('')}</tr>${T.map(t=>`<tr><td>${n_(TEAMS[t])}</td>${TN[t].map((v,i)=>`<td><button class="lnk ${i==1&&v?'err':''}" data-a="go:search">${v}</button></td>`).join('')}</tr>`).join('')}</table></div>`;
+  return nums(L.map((l,i)=>[l,z?0:T.reduce((n,t)=>n+TN[t][i],0),'search',i==1]))},
+ projects(x){const T=tmOf(x);if(!T.length)return pickTeams(x);if(ui.who=='first')return nothing(_('No projects yet.','لا مشاريع بعد.'),_('No projects yet. Your teams\' projects show here, those in trouble first.','لا مشاريع بعد. تظهر هنا مشاريع فرقك، والمتعثرة أولاً.'));
+  const all=PRJ.filter(p=>T.includes(p.t)||busy()&&p.pin),r=all.slice(0,lim(x)),wide=x.full&&!oneCol&&!ui.pane,pv=T.reduce((n,t)=>n+(PPRIV[t]||0),0),tm=p=>T.length>1||!T.includes(p.t)?n_(TEAMS[p.t]):'';
+  return (wide?`<div class="pf mut sm" style="padding-top:4px"><span>${_('Project','المشروع')}</span><span>${_('Latest update','آخر تحديث')}</span><span>${_('Tasks completed','المهام المكتملة')}</span><span>${_('Next milestone','المعلم التالي')}</span><span>${_('Target finish','الإنهاء المستهدف')}</span><span></span></div>`:'')+r.map(p=>{const nm=`<button class="nm" data-a="page:p">${esc(n_(PJ[p.k]))}</button>`,pin=p.pin?`<span title="${_('Pinned','مثبت')}" class="mut">⚲</span>`:'';
+   if(p.log){const hl=_(`${p.log[0]} open · oldest ${p.log[1]} days · ${p.log[2]} completed in 30 days`,`${p.log[0]} مفتوحة · أقدمها ${p.log[1]} يوماً · ${p.log[2]} مكتملة في 30 يوماً`);
+    return wide?`<div class="pr pf"><div>${nm}<span class="mut sm">${[_('Backlog','قائمة أعمال'),tm(p)].filter(Boolean).join(' · ')}</span></div><div class="sm" style="grid-column:2/6">${hl}</div>${av(p.o)}</div>`:`<div class="pr ph"><div class="l">${nm}<span class="mut sm">${[_('Backlog','قائمة أعمال'),tm(p)].filter(Boolean).join(' · ')}</span><span style="margin-inline-start:auto">${av(p.o)}</span></div><div class="sm mut">${hl}</div></div>`}
+   const st=`<span class="st" style="--c:${STAT[p.s][1]}">${n_(STAT[p.s][0])}</span>`,sd=`<span class="sm ${p.late?'err':'mut'}">${p.late?_('Update late','التحديث متأخر'):short(p.sd)}</span>`,up=`<button class="lnk sm el" data-a="page:u">${esc(n_(p.u))}</button>`,bar=`<div class="sm mut">${p.x} / ${p.y}</div><div class="bar" role="img" aria-label="${p.x} / ${p.y}"><i style="width:${p.x/p.y*100}%"></i></div>`,ms=p.m?`${esc(n_(p.m))}`:_('No milestone left','لا معالم متبقية'),fin=`<span class="sm ${p.f<0?'err':''}">${fmt(day(p.f),{day:'numeric',month:'short'})}${p.f<0?_(', late','، متأخر'):''}</span>`;
+   return wide?`<div class="pr pf"><div>${nm}<span class="mut sm">${tm(p)} ${pin}</span></div><div>${st} ${sd}${up}</div><div>${bar}</div><div class="sm"><span class="el">◆ ${ms}</span><span class="mut">${p.m?short(p.md):''}</span></div><div>${fin}</div>${av(p.o)}</div>`
+   :`<div class="pr ph"><div class="l">${nm}${pin}<span style="margin-inline-start:auto">${st}</span></div><div class="l">${up}<span style="margin-inline-start:auto;flex:none">${sd}</span></div><div class="l"><div style="flex:0 0 74px">${bar}</div><span class="sm mut el" style="flex:1">◆ ${ms}${p.m?' · '+short(p.md):''}</span><span class="sm mut">${_('Finish','الإنهاء')}</span>${fin}${av(p.o)}</div>${tm(p)?`<span class="mut sm">${tm(p)}</span>`:''}</div>`}).join('')
+   +more(lim(x),all.length,'search',pv?`<span>${_(`${pv} private project${pv>1?'s':''}`,pv==1?'مشروع خاص واحد':`${pv} مشاريع خاصة`)}</span>`:'')},
+ deadlines(x){const T=tmOf(x);if(!T.length)return pickTeams(x);if(ui.who=='first')return nothing(_('No deadlines in the next 14 days.','لا مواعيد خلال 14 يوماً.'),_('No deadlines in the next 14 days. Due dates and milestones of your teams show here.','لا مواعيد خلال 14 يوماً. تظهر هنا تواريخ الاستحقاق والمعالم لفرقك.'));
+  const r=DL.filter(d=>T.includes(d[4])),l=T.reduce((n,t)=>n+LATE[t],0),pv=T.reduce((n,t)=>n+(DPRIV[t]||0),0),G={task:['○','Task','مهمة'],mile:['◆','Milestone','معلم'],fin:['⚑','Target finish','الإنهاء المستهدف'],goal:['◉','Goal','هدف'],upd:['✎','Status update','تحديث حالة']};
+  return (l?`<button class="lateline" data-a="go:search">${_(l+' late',l+' متأخرة')}</button>`:'')+(r.slice(0,lim(x)).map((d,i)=>row(d[1]=='task'?ck({id:'dl'+i,n:[d[2],d[3]]}):gl(G[d[1]][0]),_(d[2],d[3]),d[1]=='task'?'task:2':'page:p',[_(G[d[1]][1],G[d[1]][2]),d[6]?n_(PJ[d[6]]):'',T.length>1?n_(TEAMS[d[4]]):''].filter(Boolean).join(' · '),av(d[5])+dt(d[0]))).join('')||nothing(_('No deadlines in the next 14 days.','لا مواعيد خلال 14 يوماً.'),_('No deadlines in the next 14 days.','لا مواعيد خلال 14 يوماً.')))+more(lim(x),r.length,'search',pv?`<span>${_(`${pv} private deadline${pv>1?'s':''}`,pv==1?'موعد خاص واحد':pv==2?'موعدان خاصان':`${pv} مواعيد خاصة`)}</span>`:'')},
+ wait(x){const r=DATA.wait,K={rev:['Review','مراجعة'],dec:['Decision','قرار'],ask:['Answer','إجابة'],blk:['Blocking task','مهمة مانعة']};return r.length?r.slice(0,lim(x)).map(t=>row(av(t.on),n_(t.n),'task:'+t.id,n_(K[t.w])+_(' from ',' من ')+n_(P[t.on])+' · '+n_(PJ[t.p]),`<span class="dt ${t.d>6?'':'mut'}">${t.d==0?_('since today','منذ اليوم'):t.d==1?_('1 day','يوم واحد'):t.d==2?_('2 days','يومان'):_(t.d+' days',t.d+' أيام')}</span>`)).join('')+more(lim(x),r.length,'mytasks'):nothing(_('Nothing of yours waits on others.','لا شيء من مهامك ينتظر غيرك.'),_('Nothing waits on others. When you send a task for review, it shows here until the answer comes.','لا شيء ينتظر غيرك. حين ترسل مهمة للمراجعة تظهر هنا حتى يصل الرد.'))},
+ drafts(){const r=DATA.drafts;return r.length?r.map(d=>row(gl('✎'),n_(d.n),'task:'+(d.id||11),`${n_(d.k)} · ${esc(n_(d.x))}`,`<span class="dt mut">${n_(d.a)}</span>`)).join(''):nothing(_('No drafts.','لا مسودات.'),_('No drafts. What you type and have not saved or posted stays here.','لا مسودات. ما تكتبه ولم تحفظه أو تنشره بعد يبقى هنا.'))},
+ recent(x){const T=tmOf(x);if(!T.length)return pickTeams(x);const r=ui.who=='first'?[]:ACT.filter(a=>T.includes(a[0])),n=lim(x);return r.length?r.slice(0,ui.open.rec?99:n).map((a,i)=>`<div class="row">${av(a[1])}<div class="bd"><div style="flex:1"><b style="font-weight:600">${n_(P[a[1]])}</b> ${_(a[2],a[3])} ${a[6]?`<button class="lnk mut" data-a="fold:r${i}" aria-expanded="${!!ui.open['r'+i]}">${ui.open['r'+i]?'▴':'▾'}</button>`:''}${a[6]&&ui.open['r'+i]?`<div class="sm mut">${a[6].join(' · ')}</div>`:''}</div></div><span class="dt mut">${a[4]==0?a[5]:short(a[4])}</span></div>`).join('')+(r.length>n&&!ui.open.rec?`<div class="foot"><button class="lnk" data-a="fold:rec">${_('Show more','عرض المزيد')}</button></div>`:''):nothing(_('Nothing has happened yet.','لم يحدث شيء بعد.'),_('Nothing has happened yet. Tasks your teams complete show here.','لم يحدث شيء بعد. تظهر هنا المهام التي تكملها فرقك.'))},
+ grid(){const y=ui.year,none=ui.who=='first',from0=y=='12'?new Date(2025,11,24,12):new Date(+y,0,1,12),to=y=='12'||y=='2026'?TODAY:new Date(+y,11,31,12),from=new Date(+from0-from0.getDay()*864e5);
+  const vals=[];for(let d=from0;d<=to;d=new Date(+d+864e5)){const c=CNT[key(d)]||0;if(c&&!none)vals.push(c)}const u=vals.sort((a,b)=>a-b),q=[.25,.5,.75].map(f=>u[Math.floor(u.length*f)]||0),lv=c=>!c?0:c<=q[0]?1:c<=q[1]?2:c<=q[2]?3:4;
+  let h='<span></span>'+[0,1,2,3,4,5,6].map(i=>`<span class="dl">${i%2?fmt(new Date(2026,11,20+i,12),{weekday:ui.ar?'long':'short'}):''}</span>`).join(''),lm=-1,tot=0,wk=0;
+  for(let s=from;s<=to;s=new Date(+s+7*864e5)){const m=s.getMonth(),show=m!=lm&&s.getDate()<=14;h+=`<span class="m">${show?fmt(s,{month:ui.ar?'long':'short'}):''}</span>`;if(show)lm=m;
+   for(let i=0;i<7;i++){const d=new Date(+s+i*864e5);if(d<from0||d>to){h+='<span></span>';continue}const c=none?0:CNT[key(d)]||0;tot+=c;h+=`<button class="d l${lv(c)} ${i>4?'off':''} ${ui.pane?.day==key(d)?'sel':''}" tabindex="${key(d)==key(TODAY)||y=='2025'&&d.getMonth()==11&&d.getDate()==31?0:-1}" data-d="${key(d)}" ${isPhone()?'':`data-a="day:${key(d)}"`} aria-label="${fmt(d,{day:'numeric',month:'long',year:'numeric'})}, ${c}"></button>`}wk++}
+  return `<div class="ag"><div class="gr" style="grid-template-columns:${ui.ar?50:30}px repeat(${wk},1fr)">${h}</div></div><div class="foot" style="align-items:center"><span>${none?_('Finished work will fill this in, day by day.','سيمتلئ هذا بالعمل المنجز يوماً بعد يوم.'):_(`${tot.toLocaleString('en')} pieces of work finished in the whole organisation`,`${tot.toLocaleString('en')} عملاً منجزاً في المؤسسة كلها`)}</span><span class="leg" style="margin-inline-start:auto">${_('Less','أقل')} <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> ${_('More','أكثر')}</span></div>`},
+ notes(x){const N=DATA.notes;if(!N.length)return nothing(_('No notes. Only you can read what you write here.','لا ملاحظات. ما تكتبه هنا لا يقرؤه غيرك.'),_('No notes yet. Write anything you want to keep at hand: only you can read it, not even admins.','لا ملاحظات بعد. اكتب ما تريده قريباً منك: لا يقرؤه غيرك، ولا حتى المشرفون.'));
+  if(ui.notes=='pane')return N.map((o,i)=>row(gl('▤'),n_(o.t),'note:'+i,n_(o.b).replace(/<[^>]+>/g,' '),'')).join('');
+  return `<div class="nt-tabs">${N.map((o,i)=>`<button class="${i==ui.note?'on':''}" data-a="ntab:${i}">${esc(n_(o.t))}</button>`).join('')}</div>${noteEd(ui.note)}`}};
+const noteEd=i=>{const o=DATA.notes[i];if(!o)return'';return `<input class="nti" data-nt="${i}" value="${esc(n_(o.t))}" aria-label="${_('Title','العنوان')}"><div class="nb" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${_('Note','الملاحظة')}" data-nb="${i}">${n_(o.b)}</div>${o.f?`<div><span class="nfile" dir="ltr">📎 ${o.f}</span></div>`:''}<div class="foot">${ui.ask?`<span>${_('Delete this note for good?','حذف هذه الملاحظة نهائياً؟')}</span><button class="lnk err" data-a="ndel2:${i}">${_('Delete','حذف')}</button><button class="lnk" data-a="nask:0">${_('Keep','إبقاء')}</button>`:`<span>${_('Saved as you type','تُحفظ أثناء الكتابة')}</span><button class="lnk" data-a="nfile:${i}">${_('Attach file','إرفاق ملف')}</button><button class="lnk" data-a="nask:1">${_('Delete note','حذف الملاحظة')}</button>`}</div>`};
+const nums=N=>`<div class="nums" style="--n:${N.length}">${N.map(([l,v,to,bad])=>`<button class="num ${bad&&v?'bad':''}" data-a="go:${to}"><span>${l}</span><b>${v}</b></button>`).join('')}</div>`;
+/* ---------- widget frame ---------- */
+const teamLbl=x=>x.teams?x.teams.length==1?n_(TEAMS[x.teams[0]]):x.teams.length?_(x.teams.length+' teams',x.teams.length+' فرق'):_('No team','بلا فريق'):_('All my teams','كل فرقي');
+function widget(x){const [t,,tm]=W[x.k],p=isPhone(),ed=ui.edit&&!p,a=arr(),i=S.indexOf(x);
+ if(ed)return `<section class="w ${x.full?'full':''} ${ui.flash==x.k?'flash':''}" data-w="${x.k}" data-dragw="${x.k}"><div class="wh"><button class="ic grab" data-key="${x.k}" aria-label="${_('Move','نقل')} ${n_(t)}">⠿</button><h2>${n_(t)}</h2><span class="sp"></span>${x.k=='grid'?`<span class="mut sm">${_('Always full','عرض كامل دائماً')}</span>`:seg(x)}<button class="ic" data-a="rm:${x.k}" aria-label="${_('Remove','إزالة')} ${n_(t)}">✕</button></div></section>`;
+ const noT=tm&&!tmOf(x).length;
+ return `<section class="w ${x.full?'full':''} ${ui.flash==x.k?'flash':''}" data-w="${x.k}" ${!x.full&&ui.gap=='fill'&&x.lone?'style="grid-column:1/-1"':''}><div class="wh">${a=='direct'&&!p?`<button class="ic grab hov" data-key="${x.k}" data-dragw="${x.k}" aria-label="${_('Move','نقل')} ${n_(t)}">⠿</button>`:''}<h2>${n_(t)}</h2>${tm&&!noT?`<button class="tm" data-m="teams:${x.k}">${esc(teamLbl(x))} ▾</button>`:''}<span class="sp"></span>
+ ${x.k=='grid'?`<select class="btn sm" id="year" aria-label="${_('Period','الفترة')}">${[['12',_('Last 12 months','آخر 12 شهراً')],['2026','2026'],['2025','2025']].map(o=>`<option value="${o[0]}" ${ui.year==o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`:''}${x.k=='notes'?`<button class="btn sm" data-a="nadd">+ ${_('Note','ملاحظة')}</button>`:''}
+ ${a=='direct'&&!p?`<button class="ic" data-m="w:${x.k}" aria-label="${_('More','المزيد')}: ${n_(t)}">⋯</button>`:''}</div>${BODY[x.k](x)}</section>`}
+const seg=x=>`<span class="seg"><button class="${x.full?'':'on'}" data-a="size:${x.k}:0">${_('Half','نصف')}</button><button class="${x.full?'on':''}" data-a="size:${x.k}:1">${_('Full','كامل')}</button></span>`;
+const missing=()=>Object.keys(W).filter(k=>!w(k));
+const addList=()=>missing().map(k=>`<div class="addc"><div class="bd"><b>${n_(W[k][0])}</b><div class="mut sm">${n_(W[k][1])}</div></div><button class="btn" data-a="addw:${k}">${_('Add','إضافة')}</button></div>`).join('')||`<p class="mut">${_('Every widget is already on your Home.','كل الأدوات موجودة في صفحتك الرئيسية.')}</p>`;
+function grid(){if(!S.length)return `<p class="mut">${_('Your Home is empty.','صفحتك الرئيسية فارغة.')} ${isPhone()?'':`<button class="btn" data-a="reset">${_('Reset','إعادة الضبط')}</button>`}</p>`;
+ let c=0;S.forEach(x=>x.lone=0);S.forEach((x,i)=>{if(x.full){if(c)S[i-1].lone=1;c=0}else c^=1});if(c)S.at(-1).lone=1;
+ if(ui.v=='c'&&!oneCol&&!ui.edit){let h='',b=[];const fl=()=>{if(b.length)h+=b.length==1&&ui.gap=='fill'?widget(Object.assign(b[0],{lone:1})):`<div class="cols"><div>${b.filter((_,i)=>i%2==0).map(widget).join('')}</div><div>${b.filter((_,i)=>i%2).map(widget).join('')}</div></div>`;b=[]};S.forEach(x=>{if(x.full){fl();h+=widget(x)}else b.push(x)});fl();return h}
+ return `<div class="grid">${S.map(widget).join('')}</div>`}
+/* ---------- side pane ---------- */
+function pane(){if(ui.add)return `<aside class="pane"><div class="hd"><b>${arr()=='panel'?_('Customise Home','تخصيص الرئيسية'):_('Add widget','إضافة أداة')}</b><button class="ic" data-a="close" aria-label="${_('Close','إغلاق')}">✕</button></div>${arr()=='panel'?`<p class="mut sm">${_('Tick what you want to see, drag to order.','اختر ما تريد رؤيته، واسحب للترتيب.')}</p><div id="plist">${S.map(x=>`<div class="pl" data-w="${x.k}" data-dragw2="1"><button class="ic grab" data-dragw="${x.k}" data-key="${x.k}" aria-label="${_('Move','نقل')} ${n_(W[x.k][0])}">⠿</button><input type="checkbox" checked data-c="rm:${x.k}" id="c${x.k}"><label class="bd" for="c${x.k}">${n_(W[x.k][0])}</label>${x.k=='grid'?`<span class="mut sm">${_('Always full','كامل دائماً')}</span>`:seg(x)}</div>`).join('')}${missing().map(k=>`<div class="pl"><span class="ic"></span><input type="checkbox" data-c="addw:${k}" id="c${k}"><label class="bd mut" for="c${k}">${n_(W[k][0])}<br><span class="sm">${n_(W[k][1])}</span></label></div>`).join('')}</div><div class="foot"><button class="btn" data-a="reset">${_('Reset','إعادة الضبط')}</button><button class="btn p" data-a="close">${_('Done','تم')}</button></div>`:`<div style="margin-top:12px">${addList()}</div>`}</aside>`;
+ const p=ui.pane;if(!p)return'';const hd=t=>`<div class="hd"><span class="mut">${t}</span><button class="ic" data-a="close" aria-label="${_('Close','إغلاق')}">✕</button></div>`;
+ if(p.day){const [y,m,d]=p.day.split('-').map(Number),D=new Date(y,m-1,d,12),c=ui.who=='first'?0:CNT[p.day]||0,pv=Math.floor(c/6),E=[['task:2','Arrow icons','أيقونات الأسهم','lina'],['task:2','Return policy text','نص سياسة الإرجاع','sara'],['page:u','Status update for Mobile app','تحديث حالة تطبيق الجوال','khalid'],['task:2','Login error messages','رسائل خطأ الدخول','omar'],['task:2','Printer quotes','عروض أسعار الطباعة','maha'],['page:p','Milestone reached: Posters approved','بلوغ معلم: اعتماد الملصقات','maha'],['task:2','Tracking number field','حقل رقم التتبع','yusuf'],['task:2','Store photos, set 3','صور المتجر، المجموعة 3','lina'],['task:2','Refund button','زر الاسترداد','omar'],['task:2','Beta sign-up page','صفحة التسجيل التجريبي','khalid']];
+  const n=Math.min(10,c-pv);return `<aside class="pane">${hd(n_(W.grid[0]))}<h2>${fmt(D,{weekday:'long',day:'numeric',month:'long'})}</h2><p class="mut">${_(`${c} finished`,`${c} منجزة`)}</p>${E.slice(0,n).map(e=>row(av(e[3]),_(e[1],e[2]),e[0],n_(P[e[3]]),'')).join('')}<div class="foot">${c-pv>10?`<button class="lnk" data-a="go:all">${_('Show all','عرض الكل')} ${c-pv}</button>`:''}${pv?`<span>${_(pv+' private',pv+' خاصة')}</span>`:''}</div></aside>`}
+ if(p.note!=null)return `<aside class="pane">${hd(_('Private note','ملاحظة خاصة'))}<div style="margin-top:12px">${noteEd(p.note)}</div></aside>`;
+ const t=[...DATA.today,...DATA.next,...DATA.wait].find(x=>x.id==p.task)||D0().next[0];
+ return `<aside class="pane">${hd(_('Task','مهمة'))}<h2>${esc(n_(t.n))}</h2><dl><dt>${_('Assignee','المُسنَد إليه')}</dt><dd>${n_(P.you)}</dd><dt>${_('Due date','تاريخ الاستحقاق')}</dt><dd>${dt(t.due)}</dd><dt>${_('Project','المشروع')}</dt><dd>${n_(PJ[t.p])}</dd></dl><p class="mut sm">${_('The task pane as it is today. Not part of this prototype.','لوحة المهمة كما هي اليوم، وليست جزءاً من هذا النموذج.')}</p></aside>`}
+function menu(){const m=ui.menu;if(!m)return'';const x=w(m.k);if(!x)return'';const b=(a,l,o='')=>`<button data-a="${a}" ${o}>${l}</button>`,i=S.indexOf(x);
+ if(m.t=='teams'){const my=MYT[ui.who],on=x.teams||my,q=ui.q.toLowerCase(),f=k=>!q||TEAMS[k].some(s=>s.toLowerCase().includes(q)),it=k=>`<label><input type="checkbox" data-c="tick:${x.k}:${k}" ${on.includes(k)?'checked':''}>${n_(TEAMS[k])}</label>`,o=Object.keys(TEAMS).filter(k=>!my.includes(k)&&f(k)),mm=my.filter(f);
+  return `<div class="menu"><input type="search" id="tq" placeholder="${_('Find a team','ابحث عن فريق')}" value="${esc(ui.q)}">${my.length?b('allmine:'+x.k,_('All my teams','كل فرقي'),x.teams?'':'class="on"')+'<hr>':''}${mm.length?`<p>${_('My teams','فرقي')}</p>${mm.map(it).join('')}`:''}${o.length?`<p>${_('Other teams','فرق أخرى')}</p>${o.map(it).join('')}`:''}</div>`}
+ return `<div class="menu" role="menu">${x.k=='grid'?'':b(`size:${x.k}:0`,_('Half width','نصف العرض'),x.full?'':'class="on"')+b(`size:${x.k}:1`,_('Full width','العرض الكامل'),x.full?'class="on"':'')+'<hr>'}${b('up:'+x.k,_('Move up','نقل لأعلى'),i?'':'disabled')}${b('dn:'+x.k,_('Move down','نقل لأسفل'),i<S.length-1?'':'disabled')}<hr>${b('rm:'+x.k,_('Remove from Home','إزالة من الرئيسية'))}</div>`}
+/* ---------- render ---------- */
+const opt=(v,c,l)=>`<option value="${v}" ${v==c?'selected':''}>${l}</option>`,sel=(k,l,o)=>`<label>${l} <select data-r="${k}">${o.map(([v,t])=>opt(v,ui[k],t)).join('')}</select></label>`;
+function render(){const mk=$('.main')?.scrollTop||0,wy=scrollY,sw_=$('.pane')?.scrollTop||0,p=isPhone(),a=arr();
+ document.documentElement.lang=ui.ar?'ar':'en';if(ui.theme)document.documentElement.dataset.theme=ui.theme;else delete document.documentElement.dataset.theme;
+ const hasPane=ui.pane||ui.add,av_=innerWidth-(p?0:220)-(hasPane&&!p?420:0)-64;oneCol=p||av_<720;
+ $('#stage').className='stage '+ui.v.toUpperCase()+(p?' phone':'')+(ui.phone&&!narrow()?' framed':'')+(oneCol?' one':'')+(ui.edit&&!p?' editing':'');
+ const nm=ui.who=='busy'?_('Noor','نور'):_('Sami','سامي'),ctl=p?'':a=='direct'?`<button class="btn" data-a="add">+ ${_('Add widget','إضافة أداة')}</button><button class="ic" data-m="home:" aria-label="${_('More','المزيد')}">⋯</button>`:a=='panel'?`<button class="btn ${ui.add?'on':''}" data-a="add">${_('Customise','تخصيص')}</button>`:ui.edit?`<button class="btn" data-a="reset">${_('Reset','إعادة الضبط')}</button><button class="btn p" data-a="edit:0">${_('Done','تم')}</button>`:`<button class="btn" data-a="edit:1">${_('Edit Home','تعديل الرئيسية')}</button>`;
+ $('#stage').innerHTML=`<div class="app" dir="${ui.ar?'rtl':'ltr'}"><nav class="side"><b><i>✓</i>${_('Hasana','حسنة')}</b><span class="on">${_('Home','الرئيسية')}</span><span>${_('My tasks','مهامي')}</span><span>${_('Inbox','الوارد')}</span><small>${_('Work','العمل')}</small><span>${_('Projects','المشاريع')}</span><span>${_('Teams','الفرق')}</span></nav>
+ <main class="main"><div class="in"><div class="top"><div><p>${fmt(TODAY,{weekday:'long',day:'numeric',month:'long'})}</p><h1>${_('Good morning, ','صباح الخير، ')}${nm}</h1></div><span class="sp"></span>${ctl}</div>
+ ${p&&ui.nav=='chips'?`<div class="chips">${S.map(x=>`<button class="btn" data-a="jump:${x.k}">${n_(W[x.k][0])}</button>`).join('')}</div>`:''}${ui.edit&&!p?`<p class="mut sm">${_('Drag widgets into the order you want. What is inside comes back when you are done.','اسحب الأدوات إلى الترتيب الذي تريده. يعود محتواها عند الانتهاء.')}</p>`:''}${grid()}${ui.edit&&!p?`<div class="tray"><b>${_('Not on your Home','ليست في صفحتك')}</b><div style="margin-top:8px">${addList()}</div></div>`:''}</div></main>${pane()}${ui.menu?.t=='home'?`<div class="menu" role="menu"><button data-a="reset">${_('Reset Home','إعادة ضبط الرئيسية')}</button></div>`:menu()}</div>`;
+ $('#sw').innerHTML=`<button data-a="var:-1" aria-label="Previous">◀</button><span class="l">${ui.v.toUpperCase()}: ${NAMES[ui.v]}</span><button data-a="var:1" aria-label="Next">▶</button><i></i>${sel('who','Person',[['busy','busy lead, two teams'],['member','new member of a team'],['noteam','new, in no team'],['first','first day of the organisation']])}<button data-a="lang">${ui.ar?'English':'العربية'}</button>${narrow()?'':`<button data-a="phone">${ui.phone?'Desktop':'Phone'}</button>`}<button data-a="theme">${ui.theme=='dark'?'Light':'Dark'}</button><button data-a="fresh">Start over</button><span class="br"></span>
+ ${sel('start','Start order',[['day','1 day first'],['num','2 numbers first'],['mix','3 all about me, then teams']])}${sel('arr','Arranging',[['auto','as in this look'],['direct','1 on the page'],['panel','2 side panel'],['mode','3 edit mode']])}${sel('gap','Lone half',[['stay','stays half'],['fill','fills the row']])}${sel('teams','Team numbers',[['total','one total'],['lines','a line per team']])}${sel('empty','Empty text',[['say','short'],['tell','explains']])}${sel('notes','Notes',[['place','written in place'],['pane','open in the pane']])}${sel('nav','Phone',[['plain','plain page'],['chips','with chips']])}`;
+ toastDraw();
+ if($('.main'))$('.main').scrollTop=mk;scrollTo(0,wy);if($('.pane'))$('.pane').scrollTop=sw_;if($('.ag'))$('.ag').scrollLeft=1e5;
+ const m=$('.menu');if(m&&!p){const r=m.getBoundingClientRect(),k=ui.menu;m.style.top=Math.max(8,Math.min(k.y,innerHeight-r.height-110))+'px';m.style.left=Math.max(8,Math.min(ui.ar?k.l:k.r-268,innerWidth-276))+'px'}
+ if(ui.menu?.t=='teams'&&document.activeElement==document.body&&!p){const q=$('#tq');q?.focus();q?.setSelectionRange(99,99)}}
+let msg='',timer;function toastDraw(){$('#toast').innerHTML=msg?`<div class="toast" dir="auto">${esc(msg)}${undo?` <button data-a="undo">${_('Undo','تراجع')}</button>`:''}</div>`:''}
+function say(m,u){msg=m;undo=u||null;clearTimeout(timer);timer=setTimeout(()=>{msg='';undo=null;toastDraw()},6000)}
+const snap=()=>JSON.stringify(S);
+function move(k,to){const x=w(k),i=S.indexOf(x);if(to<0||to>=S.length)return;S.splice(i,1);S.splice(to,0,x);ui.flash=k}
+/* ---------- actions ---------- */
+const ACTS={
+ var(d){const k=Object.keys(NAMES);ui.v=k[(k.indexOf(ui.v)+ +d+3)%3];history.replaceState(null,'','#'+ui.v);ui.edit=0;ui.add=0;ui.menu=null},
+ lang(){ui.ar^=1},phone(){ui.phone^=1;ui.edit=0;ui.add=0},theme(){const d=ui.theme?ui.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;ui.theme=d?'light':'dark'},fresh(){fresh();ui.pane=null;ui.edit=0;ui.add=0},
+ add(){ui.add^=1;ui.pane=null},close(){ui.add=0;ui.pane=null;ui.ask=0},edit(v){ui.edit=+v;ui.pane=null;scrollTo(0,0)},
+ addw(k){S.push({k,full:k=='grid',teams:null});ui.flash=k;later(k)},
+ rm(k){const o=snap();S=S.filter(x=>x.k!=k);say(_(`${W[k][0][0]} removed from your Home`,`أُزيلت «${W[k][0][1]}» من صفحتك`),o)},
+ reset(){const o=snap();S=startL();say(_('Home is back as it began. Your private notes are kept.','عادت الرئيسية كما بدأت. ملاحظاتك الخاصة محفوظة.'),o)},
+ undo(){if(undo?.done){const x=[...DATA.today,...DATA.next].find(t=>t.id==undo.done);if(x)x.x=0}else if(undo)S=JSON.parse(undo);msg='';undo=null},
+ size(k,f){w(k).full=!!+f;ui.flash=k},up(k){move(k,S.indexOf(w(k))-1);later(k)},dn(k){move(k,S.indexOf(w(k))+1);later(k)},
+ done(id){const x=[...DATA.today,...DATA.next].find(t=>t.id==id);if(x){x.x=!x.x;if(x.x)say(_('Task completed','اكتملت المهمة'),{done:id})}else say(_('Task completed','اكتملت المهمة'))},
+ task(id){ui.pane={task:id};ui.add=0},note(i){ui.pane={note:+i};ui.add=0},day(d){ui.pane={day:d};ui.add=0},
+ page(){say(_('Opens the page of that project, goal or update.','يفتح صفحة المشروع أو الهدف أو التحديث.'))},
+ go(to){say(to=='mytasks'?_('Opens My tasks.','يفتح مهامي.'):to=='search'?_('Opens Search with the nearest Filter.','يفتح البحث بأقرب عامل تصفية.'):_('Shows the rest of the list here.','يعرض بقية القائمة هنا.'))},
+ fold(k){ui.open[k]=!ui.open[k]},ntab(i){ui.note=+i;ui.ask=0},nask(v){ui.ask=+v},
+ nadd(){const t=_('New note','ملاحظة جديدة');DATA.notes.unshift({t:[t,t],b:['','']});ui.note=0;if(ui.notes=='pane')ui.pane={note:0};setTimeout(()=>{const e=$('.nti');e?.focus();e?.select()})},
+ ndel2(i){DATA.notes.splice(i,1);ui.note=0;ui.ask=0;if(ui.pane?.note!=null)ui.pane=null},nfile(i){DATA.notes[i].f='photo.jpg'},
+ allmine(k){w(k).teams=null},tick(k,t){const x=w(k),on=[...(x.teams||MYT[ui.who])],i=on.indexOf(t);i<0?on.push(t):on.splice(i,1);x.teams=on.length||!MYT[ui.who].length?on:null;if(!on.length)x.teams=null;return 1},
+ jump(k){later(k)}};
+function later(k){setTimeout(()=>$(`.main [data-w="${k}"]`)?.scrollIntoView({block:isPhone()?'start':'nearest',behavior:'smooth'}),30)}
+function run(s){const [a,...r]=s.split(':');ui.flash=null;const keep=ACTS[a](...r);if(!keep&&a!='undo')ui.menu=null;render()}
+document.addEventListener('click',e=>{const m=e.target.closest('[data-m]'),a=e.target.closest('button[data-a]');
+ if(m){const [t,k]=m.dataset.m.split(':'),r=m.getBoundingClientRect();ui.menu=ui.menu?.t==t&&ui.menu.k==k?null:{t,k,y:r.bottom+4,l:r.left,r:r.right};if(t=='teams'&&ui.menu)ui.menu.r=r.left+268;if(t=='teams'&&ui.ar&&ui.menu)ui.menu.l=r.right-268;ui.q='';document.activeElement.blur();return render()}
+ if(a)return run(a.dataset.a);if(ui.menu&&!e.target.closest('.menu')){ui.menu=null;render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.r){ui[t.dataset.r]=t.value;if(t.dataset.r=='who'||t.dataset.r=='start')fresh();ui.pane=null;ui.edit=0;ui.add=0;render()}else if(t.id=='year'){ui.year=t.value;render()}else if(t.dataset.c)run(t.dataset.c)});
+document.addEventListener('input',e=>{const t=e.target;if(t.id=='tq'){ui.q=t.value;const c=t.selectionStart;document.activeElement.blur();render();$('#tq').focus();$('#tq').setSelectionRange(c,c)}if(t.dataset.nt)DATA.notes[t.dataset.nt].t=[t.value,t.value];if(t.dataset.nb)DATA.notes[t.dataset.nb].b=[t.innerHTML,t.innerHTML];});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key=='Escape'&&(ui.menu||ui.pane||ui.add||ui.edit)){ui.menu=ui.menu?null:(ui.pane=null,ui.add=0,ui.edit=0,null);return render()}
+ const k=t.dataset?.key,dir={ArrowUp:-1,ArrowDown:1,ArrowLeft:ui.ar?1:-1,ArrowRight:ui.ar?-1:1}[e.key];
+ if(k&&dir){e.preventDefault();move(k,S.indexOf(w(k))+dir);const inP=!!t.closest('.pane');render();const f=$(`${inP?'.pane':'.main'} [data-key="${k}"]`);f?.focus();f?.scrollIntoView({block:'nearest'});return}
+ if(t.classList?.contains('d')&&dir){e.preventDefault();const [y,m,d]=t.dataset.d.split('-').map(Number),s={ArrowUp:-1,ArrowDown:1,ArrowLeft:-7,ArrowRight:7}[e.key],n=$(`.d[data-d="${key(new Date(y,m-1,d+s,12))}"]`);if(n){t.tabIndex=-1;n.tabIndex=0;n.focus()}return}
+ if((e.key=='ArrowLeft'||e.key=='ArrowRight')&&!t.closest?.('input,select,[contenteditable],.menu,.pane'))run('var:'+(e.key=='ArrowLeft'?-1:1))});
+const tip=e=>{const d=e.target.closest?.('.d');if(!d)return $('#tip').innerHTML='';const c=ui.who=='first'?0:CNT[d.dataset.d]||0,[y,m,x]=d.dataset.d.split('-').map(Number),r=d.getBoundingClientRect(),tk=Math.round(c*.85),su=Math.min(c-tk,2),mi=c-tk-su;
+ $('#tip').innerHTML=`<div class="tip" dir="${ui.ar?'rtl':'ltr'}" style="top:${r.bottom+8}px;left:${Math.min(Math.max(8,r.left-70),innerWidth-230)}px">${fmt(new Date(y,m-1,x,12),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}\n${c?_(`${c} finished: ${[tk+' tasks',su?su+' status updates':'',mi?mi+' milestones':''].filter(Boolean).join(', ')}`,`${c} منجزة: ${[tk+' مهمة',su?su+' تحديث حالة':'',mi?mi+' معلم':''].filter(Boolean).join('، ')}`):_('Nothing finished','لا شيء منجز')}</div>`};
+document.addEventListener('mouseover',tip);document.addEventListener('focusin',tip);document.addEventListener('focusout',()=>$('#tip').innerHTML='');
+/* ---------- dragging ---------- */
+let drag=null;
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-dragw]');if(!g||e.button||e.target.closest('.seg')||e.target.closest('button:not(.grab)'))return;drag={k:g.dataset.dragw,x:e.clientX,y:e.clientY,root:g.closest('.pane')?'.pane':'.main'};});
+document.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.on=1;document.body.style.userSelect='none';$(`${drag.root} [data-w="${drag.k}"]`).classList.add('dragging');const g=document.createElement('div');g.className='ghost';g.textContent=n_(W[drag.k][0]);document.body.append(g);drag.g=g;const b=document.createElement('div');b.className='dropb';b.style.position='fixed';document.body.append(b);drag.b=b}
+ drag.g.style.left=e.clientX+12+'px';drag.g.style.top=e.clientY+10+'px';if(e.clientY<70)scrollBy(0,-14);if(e.clientY>innerHeight-150)scrollBy(0,14);
+ let best=null,bd=1e9;for(const el of $$(`${drag.root} [data-w]`)){const r=el.getBoundingClientRect(),dx=Math.max(r.left-e.clientX,0,e.clientX-r.right),dy=Math.max(r.top-e.clientY,0,e.clientY-r.bottom),d=dx+dy;if(d<bd){bd=d;best=[el,r]}}
+ if(!best)return;const [el,r]=best,x=w(el.dataset.w),side=!x.full&&!oneCol&&drag.root=='.main'&&ui.v!='c'||ui.edit&&!x.full,half=side?(e.clientX<r.left+r.width/2)!=!!ui.ar:e.clientY<r.top+r.height/2;drag.t=el.dataset.w;drag.before=half;
+ Object.assign(drag.b.style,side?{left:((half!=!!ui.ar)?r.left-10:r.right+6)+'px',top:r.top+'px',width:'4px',height:r.height+'px'}:{left:r.left+'px',top:(half?r.top-9:r.bottom+5)+'px',width:r.width+'px',height:'4px'})});
+document.addEventListener('pointerup',()=>{if(!drag)return;const d=drag;drag=null;if(!d.on)return;d.g.remove();d.b.remove();document.body.style.userSelect='';if(d.t&&d.t!=d.k){const x=w(d.k);S=S.filter(y=>y!=x);S.splice(S.indexOf(w(d.t))+(d.before?0:1),0,x);ui.flash=d.k}const eat=e=>e.stopPropagation();addEventListener('click',eat,{capture:true,once:true});setTimeout(()=>{removeEventListener('click',eat,{capture:true});render()},0)});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,120)});
+window.PROTO={ui,render,run};render();
+}
+</script>
+</body>
+</html>
