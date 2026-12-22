@@ -44,9 +44,9 @@ Done when everything is in one commit.
 
 ## 5. Finish
 
-1. Merge `origin/<base>` in if it moved, then run `sh scripts/check.sh` with a 10 minute timeout. It checks whitespace, builds and tests the projects your changes can break; a ticket pull request runs no CI, so that is the only check it gets. A pull request into `development` also gets CI, which runs inspectcode too. Fix what it reports, amend, and run it again. A test that fails and then passes is flaky: follow [Flaky tests](../../../CODE_STANDARDS.md#flaky-tests).
-2. Push.
-3. Open a pull request into the base branch. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then the tickets it depends on, if any. The owner merges it.
+1. Merge `origin/<base>` in if it moved, then run `sh scripts/check.sh` in the background and wait for it, because it can take over 10 minutes. It checks whitespace, runs inspectcode on the files you changed, and builds and tests the projects your changes can break; a ticket pull request runs no CI, so that is the only check it gets. A pull request into `development` also gets CI, which inspects every file. Fix what it reports, amend, and run it again. A test that fails and then passes is flaky: follow [Flaky tests](../../../CODE_STANDARDS.md#flaky-tests).
+2. Push with `git push -u origin HEAD`, or `HEAD:<branch>` as in step 1 for a fix round, before you open the pull request: T3 Code's `pull_request_create` stops for the owner's approval when it has to push the branch itself.
+3. Open the pull request with `gh pr create --base <base>`. It stays outside a GitHub stack that way; `pull_request_create` adds it to one, and every pull request in a stack runs CI. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then the tickets it depends on, if any. The owner merges it.
 
 A fix round pushes to the ticket's branch and leaves its pull request open as it is.
 
