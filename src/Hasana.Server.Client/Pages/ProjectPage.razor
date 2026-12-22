@@ -34,7 +34,7 @@ else
                         <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
                     </div>
                     <div class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
-                        <p id="owned-by" dir="auto">@Localizer["OwnedBy", detail.TeamName]</p>
+                        <p id="owned-by">@Localizer.WithUserText("OwnedBy", detail.TeamName)</p>
                         <span aria-hidden="true">·</span>
                         <span>@Localizer.Name(detail.Kind)</span>
                         <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
@@ -120,9 +120,8 @@ else
                     }
                     @if (IsList || IsBoard || IsTimeline)
                     {
-                        string completion = CompletionFilters.SummaryOf(detail, Localizer);
                         <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                       Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
+                                       Summary="@CompletionFilters.SummaryOf(detail, Localizer)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer)]">
                             @if (IsTimeline)
                             {
                                 <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>

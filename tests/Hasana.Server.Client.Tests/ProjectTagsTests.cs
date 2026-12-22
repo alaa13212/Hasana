@@ -31,8 +31,8 @@ public sealed class ProjectTagsTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Tags", "New tag", "Take Urgent off the list", "Edit Urgent", "Purple")]
-    [InlineData("ar", "الوسوم", "وسم جديد", "إزالة Urgent من القائمة", "تعديل Urgent", "بنفسجي")]
+    [InlineData("en", "Tags", "New tag", "Take \u2068Urgent\u2069 off the list", "Edit \u2068Urgent\u2069", "Purple")]
+    [InlineData("ar", "الوسوم", "وسم جديد", "إزالة \u2068Urgent\u2069 من القائمة", "تعديل \u2068Urgent\u2069", "بنفسجي")]
     public void The_list_speaks_its_language_shows_each_tag_in_its_colour_and_fits_a_phone(string code, string heading, string create, string takeOff, string edit, string purple)
     {
         UseLanguage(code);
@@ -50,9 +50,9 @@ public sealed class ProjectTagsTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Also used by Ideas, Quiet. Changes show there too.", "Also used by Tools and other projects. Changes show there too.",
+    [InlineData("en", "Also used by \u2068Ideas\u2069, \u2068Quiet\u2069. Changes show there too.", "Also used by \u2068Tools\u2069 and other projects. Changes show there too.",
         "Also used by other projects. Changes show there too.")]
-    [InlineData("ar", "يُستخدم أيضًا في Ideas، Quiet. تظهر التغييرات هناك كذلك.", "يُستخدم أيضًا في Tools وفي مشاريع أخرى. تظهر التغييرات هناك كذلك.",
+    [InlineData("ar", "يُستخدم أيضًا في \u2068Ideas\u2069، \u2068Quiet\u2069. تظهر التغييرات هناك كذلك.", "يُستخدم أيضًا في \u2068Tools\u2069 وفي مشاريع أخرى. تظهر التغييرات هناك كذلك.",
         "يُستخدم أيضًا في مشاريع أخرى. تظهر التغييرات هناك كذلك.")]
     public void Editing_a_tag_says_when_other_projects_use_it(string code, string named, string namedAndOthers, string others)
     {

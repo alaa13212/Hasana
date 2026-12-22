@@ -215,7 +215,7 @@
 
         MemberLoad member = group.Members!.First(load => load.Member.Id == personId);
         int room = group.MemberCapacity - member.OpenTasks;
-        return room <= 0 ? Localizer["PersonFull", member.Member.Name] : Localizer["PersonRoomFor", member.Member.Name, room];
+        return room <= 0 ? Localizer.OptionText("PersonFull", member.Member.Name) : Localizer.OptionText("PersonRoomFor", member.Member.Name, room);
     }
 
     private AskRequesterForm AskFor(long taskId)

@@ -75,7 +75,7 @@
             </ul>
             @if (Matches.Count == 0)
             {
-                <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@Localizer["NoSearchResults", _search]</p>
+                <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@Localizer.WithUserText("NoSearchResults", _search)</p>
             }
         </div>
     }

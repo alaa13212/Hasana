@@ -1,10 +1,11 @@
 @inherits ActingComponentBase
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Navigation
 @inject IPinnedProjects Pins
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@($"pin-{ProjectId}")" type="button" class="btn btn-ghost btn-sm btn-square pin-button" aria-pressed="@(IsPinned ? "true" : "false")"
-        aria-label="@Localizer["PinProject", Name]" title="@Localizer[IsPinned ? "Unpin" : "Pin"]" @onclick="() => ActAsync(() => Pins.SetAsync(ProjectId, !IsPinned))" @onclick:stopPropagation>
+        aria-label="@Localizer["PinProject", Name.Isolated()]" title="@Localizer[IsPinned ? "Unpin" : "Pin"]" @onclick="() => ActAsync(() => Pins.SetAsync(ProjectId, !IsPinned))" @onclick:stopPropagation>
     <Icon Name="IconName.Pin" Class="size-4"/>
 </button>
 

@@ -1,6 +1,7 @@
+@using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@Id" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", Name]" title="@Localizer["DragToMove"]"
+<button id="@Id" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", Name.Isolated()]" title="@Localizer["DragToMove"]"
         @onkeydown="OnKeyDown">
     <Icon Name="IconName.GripVertical" Class="size-4"/>
 </button>

@@ -1,4 +1,5 @@
 using Hasana.Application.Decisions;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -17,5 +18,5 @@ public sealed class EarlierDecisionPicker : SearchPickerBase<SupersededDecisionV
 
     protected override string? DetailOf(SupersededDecisionView item) => item.TaskName;
 
-    protected override string NoMatch(string text) => Localizer["SupersedePickerNoMatch", text];
+    protected override RenderFragment NoMatch(string text) => Localizer.WithUserText("SupersedePickerNoMatch", text);
 }

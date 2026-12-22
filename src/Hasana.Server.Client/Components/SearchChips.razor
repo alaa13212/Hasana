@@ -1,6 +1,7 @@
 @using System.Globalization
 @using Hasana.Application.Filtering
 @using Hasana.Application.Search
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
@@ -11,16 +12,15 @@
 {
     string key = $"SearchScopeKind{scope.Kind}";
     string place = NameOf(scope.ValueType, scope.Id);
-    <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", Localizer[key, place]]" OnRemove="OnRemoveScope">
+    <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", Localizer[key, place.Isolated()]]" OnRemove="OnRemoveScope">
         <span id="search-chip-scope">@Localizer.WithUserText(key, place)</span>
     </SearchChip>
 }
 
 @if (Where is { Of: FilterOf.Projects })
 {
-    string projects = Localizer.Name(FilterOf.Projects);
-    <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", projects]" OnRemove="OnClearSwitch">
-        <span id="search-chip-switch">@projects</span>
+    <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", Localizer.Name(FilterOf.Projects)]" OnRemove="OnClearSwitch">
+        <span id="search-chip-switch">@Localizer.Name(FilterOf.Projects)</span>
     </SearchChip>
 }
 
@@ -32,14 +32,14 @@
         {
             int at = index;
             string text = TextOf(filter.Conditions[at]);
-            <SearchChip Class="badge-neutral badge-soft" RemoveLabel="@Localizer["SearchChipRemove", text]" OnRemove="() => OnRemoveCondition.InvokeAsync(at)">
-                <span class="search-chip-filter"><UserText Text="@text"/></span>
+            <SearchChip Class="badge-neutral badge-soft" RemoveLabel="@Localizer["SearchChipRemove", text.Isolated()]" OnRemove="() => OnRemoveCondition.InvokeAsync(at)">
+                <span class="search-chip-filter">@text</span>
             </SearchChip>
         }
     }
     else
     {
-        string text = Localizer["SearchChipGroup", filter.AllConditions().Count()];
+        LocalizedString text = Localizer["SearchChipGroup", filter.AllConditions().Count()];
         <SearchChip Class="badge-neutral badge-soft" RemoveLabel="@Localizer["SearchChipRemove", text]" OnRemove="OnClearFilter">
             <span id="search-chip-group">@text</span>
         </SearchChip>
@@ -81,7 +81,7 @@
 
     private string TextOf(FilterCondition condition)
     {
-        string field = condition.Field == FilterField.CustomField ? condition.CustomName ?? string.Empty : Localizer.Name(condition.Field);
+        string field = condition.Field == FilterField.CustomField ? condition.CustomName.Isolated() : Localizer.Name(condition.Field);
         TypedValue? typed = TypedConditions.ValueOf(condition);
         bool isFlag = FilterFields.KindOf(condition) == FilterFieldKind.Flag;
         if (isFlag && typed is not null)
@@ -112,9 +112,9 @@
             FilterValueType.DueVersusRequested => Enums<DueVersusRequested>(condition),
             FilterValueType.ProjectKind => Enums<ProjectKind>(condition),
             FilterValueType.StatusUpdateValue => Enums<StatusUpdateValue>(condition),
-            FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => string.Join(", ", condition.Values.Select(value => NamedValue(condition, value))),
+            FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => Localizer.ListOf(condition.Values.Select(value => NamedValue(condition, value))),
             FilterValueType.Flag => Localizer[condition.IsNo ? "FilterNo" : "FilterYes"],
-            _ => string.Join(", ", condition.Values),
+            _ => Localizer.ListOf(condition.Values),
         };
     }
 

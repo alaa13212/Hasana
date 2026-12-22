@@ -98,7 +98,7 @@
                         }
                         @if (task.SubtaskCount > 0)
                         {
-                            <ExpandButton Id="@($"task-expand-{task.Id}")" IsExpanded="_expanded.Contains(task.Id)" AriaLabel="@Localizer["SubtasksOf", task.Name]" OnClick="() => Toggle(task)"/>
+                            <ExpandButton Id="@($"task-expand-{task.Id}")" IsExpanded="_expanded.Contains(task.Id)" AriaLabel="@Localizer["SubtasksOf", task.Name.Isolated()]" OnClick="() => Toggle(task)"/>
                         }
                     </span>
                     <CompletionCheck Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))"/>

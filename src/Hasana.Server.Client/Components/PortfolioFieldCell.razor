@@ -59,7 +59,7 @@ else
 
     private string Id => $"portfolio-value-{ItemId}-{Field.Id}";
 
-    private string Label => Localizer["PortfolioFieldValueOf", Field.Name, ItemName];
+    private string Label => Localizer["PortfolioFieldValueOf", Field.Name.Isolated(), ItemName.Isolated()];
 
     private IReadOnlyList<long?> OptionIds => [null, .. Field.Options.Select(option => (long?)option.Id)];
 

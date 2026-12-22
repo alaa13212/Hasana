@@ -201,7 +201,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         IRenderedComponent<TaskFeed> list = ShowComments();
 
-        Assert.Equal($"<p>See <span class=\"mention mention-private\">{expected}</span></p>", list.FindAll("#task-feed li.feed-comment")[1].QuerySelector(".rich-text")!.InnerHtml);
+        Assert.Equal($"<p>See <span class=\"mention mention-private\" dir=\"auto\">{expected}</span></p>", list.FindAll("#task-feed li.feed-comment")[1].QuerySelector(".rich-text")!.InnerHtml);
     }
 
     [Theory]

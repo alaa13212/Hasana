@@ -25,7 +25,7 @@
     }
     @if (Decided is not null && GitHubObjectors is { Count: > 0 } objectors)
     {
-        <span> · <bdi>@string.Join(Localizer["ListSeparator"], objectors)</bdi></span>
+        <span> · @Localizer.ListOf(objectors)</span>
     }
     @if (IsWaitingShown && Outcome != ReviewOutcome.Approved && Waiting.Any())
     {
@@ -119,15 +119,15 @@
     {
         List<(Named Who, string Deliverables)> names = answering
             .GroupBy(pair => pair.Who, pair => Only is null ? pair.Deliverable.Name : string.Empty)
-            .Select(group => (group.Key, string.Join(Localizer["ListSeparator"], group.Where(name => name.Length > 0).Distinct())))
+            .Select(group => (group.Key, Localizer.ListOf(group.Where(name => name.Length > 0).Distinct())))
             .ToList();
 
         if (names.All(name => name.Deliverables.Length == 0))
         {
             IReadOnlyList<PersonSummary> people = names.Select(name => name.Who.Person).OfType<PersonSummary>().ToList();
             IReadOnlyList<TeamSummary> teams = names.Select(name => name.Who.Team).OfType<TeamSummary>().ToList();
-            string onGitHub = string.Join(Localizer["ListSeparator"], names.Select(name => name.Who.GitHubName).OfType<string>());
-            return @<text><NameList People="people" Teams="teams"/> <bdi>@onGitHub</bdi></text>;
+            string onGitHub = Localizer.ListOf(names.Select(name => name.Who.GitHubName).OfType<string>());
+            return @<text><NameList People="people" Teams="teams"/> @onGitHub</text>;
         }
 
         return @<text>
@@ -137,7 +137,7 @@
                 {
                     @Localizer["ListSeparator"]
                 }
-                <span><UserText Text="@who.Name"/> (<UserText Text="@deliverables"/>)</span>
+                <span><UserText Text="@who.Name"/> (@deliverables)</span>
             }
         </text>;
     }

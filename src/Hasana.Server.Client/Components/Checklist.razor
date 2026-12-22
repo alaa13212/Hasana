@@ -1,3 +1,4 @@
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <DropdownMenu ButtonId="@($"{Id}-button")" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.Filter" ButtonText="@Summary" IsTextShown="true" ButtonClass="btn-outline max-w-60 truncate"
@@ -40,7 +41,7 @@
     {
         get
         {
-            string picked = string.Join(", ", Items.Where(item => Value.Contains(item.Key)).Select(item => item.Text));
+            string picked = Localizer.ListOf(Items.Where(item => Value.Contains(item.Key)).Select(item => item.Text));
             return picked.Length == 0 ? Localizer["PickValues"] : picked;
         }
     }

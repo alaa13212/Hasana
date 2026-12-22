@@ -48,7 +48,7 @@
 
             @foreach (string unpicked in UnpickedOperators)
             {
-                <p class="search-operator-hint text-muted text-sm">@Localizer["SearchOperatorNotPicked", unpicked]</p>
+                <p class="search-operator-hint text-muted text-sm">@Localizer.WithUserText("SearchOperatorNotPicked", unpicked)</p>
             }
 
             @if (_results is null)

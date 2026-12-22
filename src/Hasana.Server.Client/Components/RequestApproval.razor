@@ -131,7 +131,7 @@
         if (_options.Types.FirstOrDefault(type => type.Id == choice.TypeId) is not { } offered)
             return Localizer.Name(choice.Kind);
 
-        return offered.TeamName is null ? offered.Name : Localizer["ReviewTypeOfTeam", offered.Name, offered.TeamName];
+        return offered.TeamName is null ? offered.Name : Localizer.OptionText("ReviewTypeOfTeam", offered.Name, offered.TeamName);
     }
 
     private static string KeyOf(Choice choice) => choice.TypeId is { } typeId ? $"type-{typeId}" : choice.Kind.ToString();

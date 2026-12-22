@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -8,6 +9,8 @@ namespace Hasana.Server.Client.Extensions;
 /// <summary>Interface words with text a person typed set into them.</summary>
 public static class UserTextExtensions
 {
+    private const string FIRST_PLACEHOLDER = "{0}";
+
     private static readonly Regex PLACEHOLDER = new(@"\{([0-9]+)\}");
 
     /// <summary>
@@ -54,4 +57,19 @@ public static class UserTextExtensions
             builder.CloseComponent();
         }
     };
+
+    /// <summary>
+    ///     The words of <paramref name="key" /> as plain text for an option of a list: the name they start with, the first of
+    ///     <paramref name="arguments" />, as it is typed, any other text among them isolated.
+    /// </summary>
+    public static string OptionText(this IStringLocalizer<Strings> localizer, string key, params object[] arguments)
+    {
+        string words = localizer[key, arguments.Skip(1).Select(argument => argument is string text ? text.Isolated() : argument).Prepend(FIRST_PLACEHOLDER).ToArray()];
+        int start = words.IndexOf(FIRST_PLACEHOLDER, StringComparison.Ordinal);
+        return words.Remove(start, FIRST_PLACEHOLDER.Length).Insert(start, (string)arguments[0]);
+    }
+
+    /// <summary><paramref name="names" /> as one line of plain text, each isolated.</summary>
+    public static string ListOf(this IStringLocalizer<Strings> localizer, IEnumerable<string> names) =>
+        string.Join(localizer["ListSeparator"], names.Select(name => name.Isolated()));
 }

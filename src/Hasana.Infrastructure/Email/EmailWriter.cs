@@ -5,6 +5,7 @@ using System.Text;
 using Hasana.Application.Email;
 using Hasana.Application.Invites;
 using Hasana.Application.PasswordResets;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 
@@ -25,8 +26,8 @@ internal sealed class EmailWriter(EmailSettings settings) : IEmailWriter
         string link = Link(InviteLink.PathOf(email.Token));
         return Write(new Draft(
             email.To.Email,
-            string.Format(culture, Template(culture, "InviteSubject"), email.Brand.OrganisationName),
-            string.Format(culture, Template(culture, "InviteBody"), email.To.Name, email.Brand.OrganisationName, link, InviteLink.LIFETIME.Days),
+            string.Format(culture, Template(culture, "InviteSubject"), email.Brand.OrganisationName.Isolated()),
+            string.Format(culture, Template(culture, "InviteBody"), email.To.Name.Isolated(), email.Brand.OrganisationName.Isolated(), link, InviteLink.LIFETIME.Days),
             link,
             Template(culture, "InviteButton"),
             email.Brand), culture);
@@ -41,7 +42,7 @@ internal sealed class EmailWriter(EmailSettings settings) : IEmailWriter
         return Write(new Draft(
             to.Email,
             Template(culture, "PasswordResetSubject"),
-            string.Format(culture, Template(culture, "PasswordResetBody"), to.Name, link, PasswordResetLink.LIFETIME.TotalMinutes, email.Brand.OrganisationName),
+            string.Format(culture, Template(culture, "PasswordResetBody"), to.Name.Isolated(), link, PasswordResetLink.LIFETIME.TotalMinutes, email.Brand.OrganisationName.Isolated()),
             link,
             Template(culture, "PasswordResetButton"),
             email.Brand), culture);
@@ -49,7 +50,7 @@ internal sealed class EmailWriter(EmailSettings settings) : IEmailWriter
 
     private static EmailMessage Write(Draft draft, CultureInfo culture) => new(draft.To, draft.Subject, draft.Body)
     {
-        SenderName = string.Format(culture, Template(culture, "SenderName"), draft.Brand.OrganisationName),
+        SenderName = string.Format(culture, Template(culture, "SenderName"), draft.Brand.OrganisationName.Isolated()),
         Html = Html(draft, culture),
         Logo = draft.Brand.Logo,
     };
@@ -64,7 +65,7 @@ internal sealed class EmailWriter(EmailSettings settings) : IEmailWriter
         if (brand.Logo is not null)
             html.Append($"<p><img src=\"cid:{EmailMessage.LOGO_CONTENT_ID}\" alt=\"\" style=\"max-height:48px;max-width:240px\"></p>");
 
-        html.Append($"<p style=\"font-size:1.25rem;font-weight:bold\">{name}</p>");
+        html.Append($"<p style=\"font-size:1.25rem;font-weight:bold\"><bdi>{name}</bdi></p>");
         foreach (string paragraph in draft.Body.ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
             html.Append(paragraph.Trim() == draft.Link ? Button(draft, brand.Colour) : $"<p>{WebUtility.HtmlEncode(paragraph.Trim())}</p>");
 

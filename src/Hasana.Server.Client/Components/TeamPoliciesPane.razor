@@ -165,6 +165,6 @@
                 : [];
         return names.Count == 0
             ? @<text>@Localizer["PreviewDispatchersNone"]</text>
-            : Localizer.WithUserText("PreviewDispatchersSome", string.Join(", ", names));
+            : @<text>@Localizer["PreviewDispatchersSome", Localizer.ListOf(names)]</text>;
     }
 }

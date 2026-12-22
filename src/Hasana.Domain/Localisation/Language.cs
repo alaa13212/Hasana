@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Hasana.Domain.Extensions;
 
 namespace Hasana.Domain.Localisation;
 
@@ -32,7 +33,7 @@ public sealed class Language
     public TextDirection Direction => CultureInfo.GetCultureInfo(Code).TextInfo.IsRightToLeft ? TextDirection.Rtl : TextDirection.Ltr;
 
     /// <summary>The HTML <c>dir</c> value of <see cref="Direction" />.</summary>
-    public string HtmlDirection => Direction.ToString().ToLowerInvariant();
+    public string HtmlDirection => Direction.ToHtml();
 
     private Language(string code, string? shortDatePattern = null)
     {

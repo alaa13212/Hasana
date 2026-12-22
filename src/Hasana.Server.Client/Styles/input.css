@@ -226,6 +226,12 @@
         padding: 0.25rem 0.5rem;
     }
 
+    /* Every cell on the side its table starts at, whatever its own direction. */
+    .rich-text td {
+        text-align: -webkit-match-parent;
+        text-align: match-parent;
+    }
+
     .attachments {
         display: flex;
         flex-direction: column;

@@ -30,6 +30,7 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor WORK_SAVE = CreateCompilationEnd("HSN0021", "Change tasks and projects through IWorkChanges: '{0}' saves a change to one itself");
     public static readonly DiagnosticDescriptor WORK_BULK_CHANGE = Create("HSN0022", "Change tasks and projects in bulk through IWorkChanges");
     public static readonly DiagnosticDescriptor RESULT_BUILT_INLINE = Create("HSN0023", "Build or copy '{0}' only in its own file, through one of its factories");
+    public static readonly DiagnosticDescriptor NAME_NOT_ISOLATED = Create("HSN0024", "Isolate the text '{0}': show it with WithUserText, or call Isolated() on it in plain text");
 
     private static DiagnosticDescriptor Create(string id, string message) =>
         new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true);

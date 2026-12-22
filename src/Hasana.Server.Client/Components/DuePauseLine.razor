@@ -1,4 +1,3 @@
-@using System.Globalization
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -15,7 +14,7 @@
         <span><NameList People="Pause.People" Teams="Pause.Teams"/></span>
         @if (Pause.GitHubNames.Count > 0)
         {
-            <bdi>@string.Join(Localizer["ListSeparator"], Pause.GitHubNames)</bdi>
+            <span>@Localizer.ListOf(Pause.GitHubNames)</span>
         }
         else if (Pause is { People.Count: 0, Teams.Count: 0 })
         {
@@ -26,7 +25,7 @@
     {
         <span>@Localizer[Lateness is null ? "PauseWaitingOnMergeFirst" : "PauseWaitingOnMerge"]</span>
     }
-    <span>@Localizer["WaitedDays".PluralKey(Pause.WaitedDays), Number(Pause.WaitedDays)]</span>
+    <span>@Localizer["WaitedDays".PluralKey(Pause.WaitedDays), Pause.WaitedDays]</span>
 </p>
 
 @code {
@@ -39,8 +38,6 @@
     {
         null => null,
         0 => Pause.IsSubmitted ? Localizer["SubmittedOnTime"].Value : null,
-        { } late => Localizer[(Pause.IsSubmitted ? "SubmittedLateDays" : "AskedLateDays").PluralKey(late), Number(late)].Value,
+        { } late => Localizer[(Pause.IsSubmitted ? "SubmittedLateDays" : "AskedLateDays").PluralKey(late), late].Value,
     };
-
-    private static string Number(int days) => days.ToString(CultureInfo.CurrentCulture);
 }

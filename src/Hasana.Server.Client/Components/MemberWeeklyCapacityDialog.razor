@@ -1,13 +1,14 @@
 @using Hasana.Application.Capacity
 @using Hasana.Domain.Capacity
+@using Hasana.Domain.Extensions
 @inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"{Id}-open")" type="button" class="btn btn-ghost btn-sm whitespace-nowrap px-2" commandfor="@Id" command="show-modal" aria-label="@Localizer["WeeklyCapacityOf", Name]"
-        title="@Localizer["WeeklyCapacityOf", Name]">
+<button id="@($"{Id}-open")" type="button" class="btn btn-ghost btn-sm whitespace-nowrap px-2" commandfor="@Id" command="show-modal" aria-label="@Localizer["WeeklyCapacityOf", Name.Isolated()]"
+        title="@Localizer["WeeklyCapacityOf", Name.Isolated()]">
     @Localizer["WeeklyCapacityButton", Tasks]
 </button>
-<Modal Id="@Id" Title="@Localizer["WeeklyCapacityOf", Name]">
+<Modal Id="@Id" Title="@Localizer["WeeklyCapacityOf", Name.Isolated()]">
     <WeeklyCapacityRows Id="@($"{Id}-rows")" Lines="Capacities.Lines" IsOverride="true" Save="SaveAsync" OnChanged="OnChanged"/>
 </Modal>
 

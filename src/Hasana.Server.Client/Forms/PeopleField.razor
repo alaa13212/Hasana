@@ -1,3 +1,4 @@
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.People
 @inject IStringLocalizer<Strings> Localizer
@@ -18,7 +19,7 @@
                     }
                     else
                     {
-                        <button id="@($"{Id}-remove-{person.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveMember", person.Name]"
+                        <button id="@($"{Id}-remove-{person.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveMember", person.Name.Isolated()]"
                                 @onclick="() => ValueChanged.InvokeAsync(Value.Where(id => id != person.Id).ToList())">
                             <Icon Name="IconName.Close" Class="size-3"/>
                         </button>

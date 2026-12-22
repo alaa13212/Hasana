@@ -88,7 +88,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal("Launch", page.Find("h1 bdi[dir=auto]").TextContent);
-        Assert.Equal("Owned by الشخصيات", page.Find("#owned-by[dir=auto]").TextContent);
+        Assert.Equal("Owned by الشخصيات", page.Find("#owned-by:not([dir])").TextContent);
+        Assert.Equal("الشخصيات", page.Find("#owned-by bdi[dir=auto]").TextContent);
         Assert.Equal("Set up the rig", page.Find("#task-name-21").TextContent.Trim());
         Assert.Equal("In progress", page.Find("#task-21 .badge").TextContent);
         Assert.Equal("2 subtasks", page.Find("#task-21 .text-sm").TextContent);
@@ -134,11 +135,11 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", WorkStatus.ToDo, WorkStatus.Done, "Set up the rig: To do. Mark done")]
-    [InlineData("en", WorkStatus.InProgress, WorkStatus.Done, "Set up the rig: In progress. Mark done")]
-    [InlineData("en", WorkStatus.Done, WorkStatus.ToDo, "Set up the rig: Done. Mark as to do")]
-    [InlineData("ar", WorkStatus.ToDo, WorkStatus.Done, "Set up the rig: للتنفيذ. تعليمها كمنجزة")]
-    [InlineData("ar", WorkStatus.Done, WorkStatus.ToDo, "Set up the rig: تم. إعادتها إلى التنفيذ")]
+    [InlineData("en", WorkStatus.ToDo, WorkStatus.Done, "\u2068Set up the rig\u2069: To do. Mark done")]
+    [InlineData("en", WorkStatus.InProgress, WorkStatus.Done, "\u2068Set up the rig\u2069: In progress. Mark done")]
+    [InlineData("en", WorkStatus.Done, WorkStatus.ToDo, "\u2068Set up the rig\u2069: Done. Mark as to do")]
+    [InlineData("ar", WorkStatus.ToDo, WorkStatus.Done, "\u2068Set up the rig\u2069: للتنفيذ. تعليمها كمنجزة")]
+    [InlineData("ar", WorkStatus.Done, WorkStatus.ToDo, "\u2068Set up the rig\u2069: تم. إعادتها إلى التنفيذ")]
     public void The_checkbox_of_a_simple_task_names_its_status_and_one_click_marks_it_done_or_to_do(string code, WorkStatus status, WorkStatus next, string name)
     {
         UseLanguage(code);
@@ -155,13 +156,13 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", WorkStatus.InReview, "Set up the rig: In review")]
-    [InlineData("en", WorkStatus.AwaitingDecision, "Set up the rig: Awaiting decision")]
-    [InlineData("en", WorkStatus.ChangesRequested, "Set up the rig: Changes requested")]
-    [InlineData("en", WorkStatus.ReviewRejected, "Set up the rig: Review rejected")]
-    [InlineData("en", WorkStatus.Approved, "Set up the rig: Approved")]
-    [InlineData("en", WorkStatus.Rejected, "Set up the rig: Rejected")]
-    [InlineData("ar", WorkStatus.Approved, "Set up the rig: معتمدة")]
+    [InlineData("en", WorkStatus.InReview, "\u2068Set up the rig\u2069: In review")]
+    [InlineData("en", WorkStatus.AwaitingDecision, "\u2068Set up the rig\u2069: Awaiting decision")]
+    [InlineData("en", WorkStatus.ChangesRequested, "\u2068Set up the rig\u2069: Changes requested")]
+    [InlineData("en", WorkStatus.ReviewRejected, "\u2068Set up the rig\u2069: Review rejected")]
+    [InlineData("en", WorkStatus.Approved, "\u2068Set up the rig\u2069: Approved")]
+    [InlineData("en", WorkStatus.Rejected, "\u2068Set up the rig\u2069: Rejected")]
+    [InlineData("ar", WorkStatus.Approved, "\u2068Set up the rig\u2069: معتمدة")]
     public void The_checkbox_of_a_task_on_the_review_path_only_shows_its_status_and_cannot_be_clicked(string code, WorkStatus status, string name)
     {
         UseLanguage(code);
@@ -763,7 +764,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
 
         Assert.Equal(["Skeleton", "Skin weights"], page.FindAll("#subtasks li .subtask-name").Select(name => name.TextContent.Trim()));
-        Assert.Equal("Move Skeleton. Drag it, or press the up and down arrow keys.", page.Find("#subtask-handle-41").GetAttribute("aria-label"));
+        Assert.Equal("Move \u2068Skeleton\u2069. Drag it, or press the up and down arrow keys.", page.Find("#subtask-handle-41").GetAttribute("aria-label"));
         await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(41, null, 2)));
         page.Find("#subtask-handle-41").KeyDown(Key.Down);
         page.Find("#subtask-handle-42").KeyDown(Key.Up);
@@ -803,8 +804,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Subtasks of Set up the rig")]
-    [InlineData("ar", "المهام الفرعية لـ Set up the rig")]
+    [InlineData("en", "Subtasks of \u2068Set up the rig\u2069")]
+    [InlineData("ar", "المهام الفرعية لـ \u2068Set up the rig\u2069")]
     public void A_task_with_subtasks_unfolds_them_one_level_in_the_list(string code, string name)
     {
         UseLanguage(code);
@@ -886,6 +887,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.Equal("Skeleton", page.Find("#task-name").GetAttribute("value"));
         Assert.Equal("Subtask of Set up the rig", page.Find("#subtask-of").TextContent.Trim());
+        Assert.Equal("Set up the rig", page.Find("#subtask-of bdi[dir=auto]").TextContent);
     }
 
     [Fact]

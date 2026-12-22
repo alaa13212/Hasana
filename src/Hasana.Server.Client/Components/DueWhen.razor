@@ -2,7 +2,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="@($"due-when text-sm {Tone}")" title="@Day.ToShortDate()">@Localizer[IsRequested ? "NeedsItBy" : "DueWhen", When]</span>
+<span class="@($"due-when text-sm {Tone}")" title="@Day.ToShortDate()">@Localizer.WithUserText(IsRequested ? "NeedsItBy" : "DueWhen", When)</span>
 
 @code {
     /// <summary>The day it is wanted by.</summary>

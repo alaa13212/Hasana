@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Import
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IImportLoadService Loads
 @inject IStringLocalizer<Strings> Localizer
@@ -91,10 +92,10 @@
 
     private string LoadText(ImportReportLoad load)
     {
-        string day = DateOnly.FromDateTime(load.EndedAt.LocalDateTime).ToShortDate();
+        DateOnly day = DateOnly.FromDateTime(load.EndedAt.LocalDateTime);
         return load.ProjectName is { } project
-            ? Localizer["ImportReportLoadOfProject", Localizer.Name(load.Kind), day, project]
-            : Localizer["ImportReportLoadOn", Localizer.Name(load.Kind), day];
+            ? Localizer["ImportReportLoadOfProject", Localizer.Name(load.Kind), day.ToShortDate(), project.Isolated()]
+            : Localizer["ImportReportLoadOn", Localizer.Name(load.Kind), day.ToShortDate()];
     }
 
     private Task ShowLoadAsync(ImportReportLoad load)

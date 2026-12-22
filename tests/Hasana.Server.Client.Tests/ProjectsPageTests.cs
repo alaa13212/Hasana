@@ -145,8 +145,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Pin أفكار to the menu", "Pin to the menu", "Unpin from the menu")]
-    [InlineData("ar", "تثبيت أفكار في القائمة", "تثبيت في القائمة", "إلغاء التثبيت")]
+    [InlineData("en", "Pin \u2068أفكار\u2069 to the menu", "Pin to the menu", "Unpin from the menu")]
+    [InlineData("ar", "تثبيت \u2068أفكار\u2069 في القائمة", "تثبيت في القائمة", "إلغاء التثبيت")]
     public void A_project_is_pinned_and_unpinned_from_its_row(string code, string name, string pin, string unpin)
     {
         UseLanguage(code);

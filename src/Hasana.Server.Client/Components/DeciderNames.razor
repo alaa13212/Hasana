@@ -1,6 +1,7 @@
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<UserText Text="@string.Join(Localizer["ListSeparator"], Names)"/>
+@Localizer.ListOf(Names)
 
 @code {
     /// <summary>The names of who decided, in the order shown.</summary>

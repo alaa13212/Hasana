@@ -62,7 +62,7 @@ public sealed class InviteTests(PostgresContainer postgres)
         Assert.True(sent.IsEmailed);
         EmailMessage email = Assert.Single(outbox.SentTo(emailAddress));
         Assert.Equal(emailAddress, email.To);
-        Assert.Equal("دعتك Al-Noor Studio إلى Hasana", email.Subject);
+        Assert.Equal("دعتك \u2068Al-Noor Studio\u2069 إلى Hasana", email.Subject);
         Assert.Contains($"{Outbox.PUBLIC_URL}{InviteLink.PathOf(sent.Token)}", email.Body);
         Assert.Equal(sent.Token, outbox.LastTokenTo(emailAddress));
     }

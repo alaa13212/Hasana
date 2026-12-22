@@ -1,8 +1,9 @@
 @using Hasana.Application.About
+@using Hasana.Domain.Extensions
 @inject IAboutService AboutService
 @inject IStringLocalizer<Strings> Localizer
 
-<p id="release" class="text-muted text-sm">@(_about is null ? Localizer["Loading"] : Localizer["VersionAndSchema", _about.Version, _about.Schema])</p>
+<p id="release" class="text-muted text-sm">@(_about is null ? Localizer["Loading"] : Localizer["VersionAndSchema", _about.Version.Isolated(), _about.Schema.Isolated()])</p>
 
 @code {
     private AboutInfo? _about;

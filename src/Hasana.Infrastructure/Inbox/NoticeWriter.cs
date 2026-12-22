@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 
@@ -12,8 +13,6 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string PROJECT_SUFFIX = "OnProject";
     private const string NAMED_SUFFIX = "Named";
     private const string PRIVATE_SUFFIX = "Private";
-    private const char ISOLATE_START = '\u2068';
-    private const char ISOLATE_END = '\u2069';
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
 
@@ -27,20 +26,18 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 
-        return string.Format(culture, TemplateOf(key, culture), Isolate(wording.Actor), Isolate(wording.Task), Isolate(wording.Team), Isolate(wording.Client), Isolate(wording.File), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
+        return string.Format(culture, TemplateOf(key, culture), wording.Actor.Isolated(), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
     }
 
     /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team; otherwise the isolated project name.</summary>
     private static string ItemOf(NoticeWording wording, CultureInfo culture)
     {
         if (wording.AccessKind is not { } kind)
-            return Isolate(wording.Project);
+            return wording.Project.Isolated();
 
         string key = kind + (wording.Project is null ? PRIVATE_SUFFIX : NAMED_SUFFIX);
-        return string.Format(culture, TemplateOf(key, culture), Isolate(wording.Project ?? wording.Team));
+        return string.Format(culture, TemplateOf(key, culture), (wording.Project ?? wording.Team).Isolated());
     }
 
     private static string TemplateOf(string key, CultureInfo culture) => STRINGS.GetString(key, culture) ?? throw new InvalidOperationException($"NoticeStrings has no {key}.");
-
-    private static string Isolate(string? name) => name is null ? string.Empty : $"{ISOLATE_START}{name}{ISOLATE_END}";
 }

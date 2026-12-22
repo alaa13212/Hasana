@@ -13,7 +13,7 @@
                 <TimelineAgendaTask Id="@($"timeline-unscheduled-task-{taskId}")" Task="task" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
                 @if (task.Parent is { } parent)
                 {
-                    <ExpandButton Id="@($"timeline-unscheduled-fold-{taskId}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Row.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
+                    <ExpandButton Id="@($"timeline-unscheduled-fold-{taskId}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Row.Name.Isolated()]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
                 }
             </li>
         }

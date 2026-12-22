@@ -1,8 +1,9 @@
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Inbox
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu ButtonId="@($"snooze-{ItemId}")" ContentId="@($"snooze-menu-{ItemId}")" ButtonIcon="IconName.Clock" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText]"
+<DropdownMenu ButtonId="@($"snooze-{ItemId}")" ContentId="@($"snooze-menu-{ItemId}")" ButtonIcon="IconName.Clock" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText.Isolated()]"
               ContentClass="w-48 p-2" @bind-IsOpen="_isOpen">
     @foreach (SnoozePeriod period in PERIODS)
     {

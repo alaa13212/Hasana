@@ -2,6 +2,7 @@
 @using Hasana.Application.Calendar
 @using Hasana.Application.Filtering
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject ITaskFilterService Filters
 @inject IWorkingCalendarService CalendarService
@@ -140,7 +141,7 @@
             if (Summary is null)
                 return count == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", count];
 
-            return count == 0 ? Summary : Localizer["FilterSummaryCount", Summary, count];
+            return count == 0 ? Summary : Localizer["FilterSummaryCount", Summary.Isolated(), count];
         }
     }
 

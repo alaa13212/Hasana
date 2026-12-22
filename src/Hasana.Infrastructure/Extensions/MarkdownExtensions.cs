@@ -22,6 +22,7 @@ internal static class MarkdownExtensions
         .UseTaskLists()
         .UsePreciseSourceLocation()
         .Use<MentionExtension>()
+        .Use<IsolationExtension>()
         .Build();
 
     /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables, strikethrough and task lists, with raw HTML read as text.</summary>
@@ -108,7 +109,7 @@ internal static class MarkdownExtensions
     /// <summary>
     ///     The document as HTML. A mention in <paramref name="items" /> shows that item, any other shows an empty private element of its
     ///     kind, never its bracket text. A link with another address that is not https, http or mailto
-    ///     shows only its bracket text. An image from another site shows as a link.
+    ///     shows only its bracket text. An image from another site shows as a link. Every block has the direction <see cref="DocumentDirections" /> gives it.
     /// </summary>
     public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items)
     {
@@ -119,6 +120,7 @@ internal static class MarkdownExtensions
         foreach (AutolinkInline autolink in document.Descendants<AutolinkInline>().Where(autolink => !autolink.IsEmail && !HasAllowedScheme(autolink.Url)).ToList())
             autolink.ReplaceBy(new LiteralInline(autolink.Url));
 
+        DocumentDirections.Write(document);
         return Markdown.ToHtml(document, PIPELINE);
     }
 

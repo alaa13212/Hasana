@@ -1,15 +1,16 @@
 @using Hasana.Application.MyWork
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @inject IMyWorkService MyWork
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="section-tools">
-    <FormDialog Id="@($"my-section-edit-{SectionId}")" Title="@Localizer["EditNamed", Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
+    <FormDialog Id="@($"my-section-edit-{SectionId}")" Title="@Localizer["EditNamed", Name.Isolated()]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
                 Model="_rename" Send="RenameAsync" OnAccepted="OnChanged" OnClosed="Fill">
         <TextField Id="@($"my-section-edit-{SectionId}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
     </FormDialog>
     <ActionButton Id="@($"my-section-remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
-                  AriaLabel="@Localizer["RemoveSection", Name]" OnClick="RemoveAsync"/>
+                  AriaLabel="@Localizer["RemoveSection", Name.Isolated()]" OnClick="RemoveAsync"/>
 </span>
 
 @code {

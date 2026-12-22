@@ -58,9 +58,9 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
 
         IReadOnlyList<EmailMessage> englishSent = outbox.SentTo(englishEmail);
         IReadOnlyList<EmailMessage> arabicSent = outbox.SentTo(arabicEmail);
-        Assert.Equal("دعتك Al-Noor Studio إلى Hasana", englishSent[0].Subject);
+        Assert.Equal("دعتك \u2068Al-Noor Studio\u2069 إلى Hasana", englishSent[0].Subject);
         Assert.Equal("Reset your Hasana password", englishSent[1].Subject);
-        Assert.Contains("Hello Omar Haddad,", englishSent[1].Body);
+        Assert.Contains("Hello \u2068Omar Haddad\u2069,", englishSent[1].Body);
         Assert.Equal("إعادة تعيين كلمة مرور Hasana", arabicSent[1].Subject);
     }
 

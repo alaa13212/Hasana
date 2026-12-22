@@ -72,7 +72,7 @@
                     WorkloadWeekPick pick = new(seat, week.Start);
                     <div @key="@($"cell-{group.TeamId}-{member.Person.Id}-{week.Start}")" id="@($"workload-cell-{group.TeamId}-{member.Person.Id}-{week.Start.ToIsoDate()}")"
                          class="@($"workload-cell {(pick == Picked ? "is-picked" : null)}")" data-drop-slot="@row" data-drop-week="@index">
-                        <button type="button" class="workload-cell-open" aria-label="@Localizer["WorkloadOpenWeek", member.Person.Name, week.Start.ToShortDate()]"
+                        <button type="button" class="workload-cell-open" aria-label="@Localizer["WorkloadOpenWeek", member.Person.Name.Isolated(), week.Start.ToShortDate()]"
                                 aria-pressed="@(pick == Picked ? "true" : "false")" @onclick="() => PickAsync(pick, isClosedByRepeat: true)">
                             <WorkloadBar Week="week" Measure="Workload.Measure" Capacity="member.Capacity" Peak="_peak"/>
                         </button>

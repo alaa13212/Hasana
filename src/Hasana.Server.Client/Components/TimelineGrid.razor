@@ -29,7 +29,7 @@
                             </button>
                             @if (row.Task.Parent is { } parent)
                             {
-                                <ExpandButton Id="@($"timeline-grid-fold-{task.Id}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
+                                <ExpandButton Id="@($"timeline-grid-fold-{task.Id}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Name.Isolated()]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
                             }
                         </span>
                         <span role="cell"><UserText Text="@(task.Assignee?.Name ?? string.Empty)"/></span>

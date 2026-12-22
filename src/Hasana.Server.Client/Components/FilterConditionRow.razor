@@ -64,7 +64,7 @@
             return Localizer.Name(option.Field);
 
         bool isShared = Setup.Choices.Fields.Count(field => string.Equals(field.Name, option.CustomName, StringComparison.OrdinalIgnoreCase)) > 1;
-        return isShared && option.CustomKind is { } kind ? Localizer["FilterFieldOfKind", option.CustomName ?? string.Empty, Localizer.Name(kind)] : option.CustomName ?? string.Empty;
+        return isShared && option.CustomKind is { } kind ? Localizer.OptionText("FilterFieldOfKind", option.CustomName ?? string.Empty, Localizer.Name(kind)) : option.CustomName ?? string.Empty;
     }
 
     private Task PickFieldAsync(FilterFieldOption option)
