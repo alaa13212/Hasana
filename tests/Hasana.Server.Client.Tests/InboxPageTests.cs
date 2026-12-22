@@ -441,6 +441,8 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#inbox-item-1 .item-settled"));
         Assert.Equal("هل نطلق الميزة الآن؟", page.Find("#inbox-item-2 .item-asked").TextContent);
         Assert.Contains("line-clamp-2", page.Find("#inbox-item-2 .item-asked").ClassList);
+        Assert.Equal("auto", page.Find("#inbox-item-2 .item-asked").GetAttribute("dir"));
+        Assert.Empty(page.Find("#inbox-item-2 .item-asked").Children);
         Assert.Equal(settled, page.Find("#inbox-item-2 .item-settled").TextContent);
         Assert.Empty(page.FindAll("#inbox-item-2 .item-more"));
         Assert.Empty(page.FindAll("#inbox-item-3 .item-asked, #inbox-item-3 .item-settled, #inbox-item-3 .due-when, #inbox-item-3 .item-more"));

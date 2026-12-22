@@ -21,38 +21,3 @@ internal readonly record struct InboxItemConcern(InboxSubject Subject, InboxAnsw
         _ => default,
     };
 }
-
-/// <summary>What an Inbox item is about, as far as its standing goes.</summary>
-internal enum InboxSubject
-{
-    /// <summary>Nothing that waits for an answer.</summary>
-    None,
-
-    /// <summary>Review rounds.</summary>
-    Review,
-
-    /// <summary>Decision rounds.</summary>
-    Decision,
-
-    /// <summary>The assignment of the task.</summary>
-    Assignment,
-
-    /// <summary>The task's place in an Intake.</summary>
-    Intake,
-}
-
-/// <summary>Whose answer an Inbox item waits for.</summary>
-internal enum InboxAnswerer
-{
-    /// <summary>Nobody's: it tells of an answer.</summary>
-    Nobody,
-
-    /// <summary>The reader's own.</summary>
-    Reader,
-
-    /// <summary>That of a team the reader triages and routes for.</summary>
-    Team,
-
-    /// <summary>That of whoever the reader asked.</summary>
-    Others,
-}

@@ -90,7 +90,7 @@
                            aria-current="@(item.Id == Item ? "true" : null)">@item.Text</a>
                         @if (!string.IsNullOrEmpty(item.Asked))
                         {
-                            <p class="item-asked text-sm text-muted line-clamp-2"><UserText Text="@item.Asked"/></p>
+                            <p class="item-asked text-sm text-muted line-clamp-2" dir="auto">@item.Asked</p>
                         }
                         @if (item.AccessRequest is { } request)
                         {
