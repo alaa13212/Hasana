@@ -1,7 +1,7 @@
 @using Hasana.Application.Teams
 @inject IStringLocalizer<Strings> Localizer
 
-<OptionPicker TValue="long?" Id="@Id" Class="select-sm w-44" Label="@Localizer["Team"]" IsLabelHidden="true" Items="Choices" ItemText="TextOf" Value="TeamId" IsDisabled="IsDisabled" ValueChanged="OnChoose"/>
+<OptionPicker TValue="long?" Id="@Id" Class="select-sm select-wrap w-44" Label="@Localizer["Team"]" IsLabelHidden="true" Items="Choices" ItemText="TextOf" Value="TeamId" IsDisabled="IsDisabled" ValueChanged="OnChoose"/>
 
 @code {
     /// <summary>The picker's element id.</summary>
