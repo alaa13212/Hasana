@@ -4,7 +4,7 @@ using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary><see cref="IBrowserDragging" /> over SortableJS, through <c>js/dragging.js</c>, and over <c>js/timeline.js</c>.</summary>
+/// <summary><see cref="IBrowserDragging" /> through <c>js/dragging.js</c>, which drags items with SortableJS and draws lines itself, and <c>js/timeline.js</c>.</summary>
 internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 {
     private const string IMPORT = "import";
@@ -13,6 +13,7 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     private const string ENABLE_DRAGGING = "enableDragging";
     private const string ENABLE_SLOT_DRAGGING = "enableSlotDragging";
     private const string ENABLE_TIMELINE_DRAGGING = "enableTimelineDragging";
+    private const string ENABLE_DRAWING = "enableDrawing";
 
     public Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<ItemDrop, Task> onDropped) =>
         EnableWithAsync(new Enabling(LISTS, ENABLE_DRAGGING, root), new DropReceiver(onDropped));
@@ -22,6 +23,9 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 
     public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference scroll, Func<TimelineDrag, Task> onDragged) =>
         EnableWithAsync(new Enabling(TIMELINE, ENABLE_TIMELINE_DRAGGING, scroll), new TimelineDragReceiver(onDragged));
+
+    public Task<IAsyncDisposable> EnableDrawingAsync(ElementReference root, Func<DrawnLine, Task> onDrawn) =>
+        EnableWithAsync(new Enabling(LISTS, ENABLE_DRAWING, root), new DrawnLineReceiver(onDrawn));
 
     /// <summary>Switches dragging on as <paramref name="enabling" /> says, passing the drops to <paramref name="receiving" />.</summary>
     private async Task<IAsyncDisposable> EnableWithAsync<TReceiver>(Enabling enabling, TReceiver receiving)
@@ -65,6 +69,13 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
             {
             }
         }
+    }
+
+    /// <summary>Takes the lines the script reports.</summary>
+    private sealed class DrawnLineReceiver(Func<DrawnLine, Task> onDrawn)
+    {
+        [JSInvokable]
+        public Task OnLineDrawn(DrawnLine line) => onDrawn(line);
     }
 
     /// <summary>Takes the drops the script reports.</summary>

@@ -16,6 +16,9 @@ public sealed class ProjectQuery
     /// <summary>Whether to read what the caller may do to the dates of the tasks shown, as the Timeline does.</summary>
     public bool ShouldReadDateRights { get; set; }
 
+    /// <summary>Whether to also read what the tasks wait on.</summary>
+    public bool ShouldReadDependencies { get; set; }
+
     public TaskFilter? Filter { get; set; }
 
     /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>

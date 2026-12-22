@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>Items in lists or columns, and bars on a Timeline, that the browser lets people drag, by mouse or touch.</summary>
+/// <summary>What the browser lets people drag, by mouse or touch: items in lists, columns or slots, bars on a Timeline, and lines from one bar to another.</summary>
 public interface IBrowserDragging
 {
     /// <summary>
@@ -23,4 +23,10 @@ public interface IBrowserDragging
     ///     day a drag comes to and how it ends to <paramref name="onDragged" /> and leaving the bars where the page draws them.
     /// </summary>
     Task<IAsyncDisposable> EnableTimelineAsync(ElementReference scroll, Func<TimelineDrag, Task> onDragged);
+
+    /// <summary>
+    ///     Lets a line be drawn from the dot of a bar under <paramref name="root" />, which scrolls at its edges meanwhile, onto another bar until the returned
+    ///     handle is disposed, passing each to <paramref name="onDrawn" />, and lets Enter and Space click the line that has focus.
+    /// </summary>
+    Task<IAsyncDisposable> EnableDrawingAsync(ElementReference root, Func<DrawnLine, Task> onDrawn);
 }

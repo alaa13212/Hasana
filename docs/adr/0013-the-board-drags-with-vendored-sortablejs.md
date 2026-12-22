@@ -8,6 +8,6 @@ The Timeline does not drag with SortableJS, which moves items between places in 
 
 ## Considered Options
 
-- **Pointer events in Hasana's own interop script**: rejected for moving cards and rows; it means writing and testing touch, scrolling, auto-scroll and drop targets ourselves, which SortableJS already does.
+- **Pointer events in Hasana's own interop script**: rejected for moving cards and rows; it means writing and testing touch, scrolling, auto-scroll and drop targets ourselves, which SortableJS already does. The Timeline's dependency lines are drawn with pointer events too, in `js/dragging.js`: a line drawn from one bar to another moves no item, so SortableJS has nothing to drag.
 - **Blazor's HTML5 drag events**: rejected; they don't fire on most touch phones.
 - **A CDN script tag**: rejected; Hasana needs only PostgreSQL to run (ADR 0008), and an install should not call out to a third party to open a page.

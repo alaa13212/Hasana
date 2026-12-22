@@ -4,16 +4,28 @@ using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Timelines;
 
-/// <summary>A task with a Due date as a Timeline shows it: the days it covers, how they are written, the classes that draw its state and how it may be dragged.</summary>
-/// <param name="Row">The task, whose Due date is set.</param>
+/// <summary>A task as a Timeline shows it: the classes that draw its state and, for one with a Due date, the days it covers, how they are written and how it may be dragged.</summary>
 /// <param name="Rights">What the reader may do to its dates; null when nobody may change them, or when they were not read.</param>
-public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights)
+public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
 {
+    /// <summary>The width of the shortest bar, in pixels.</summary>
+    public const int LEAST_BAR_WIDTH = 8;
+
+    /// <summary>How far apart a diamond's left and right corners stand, in pixels.</summary>
+    public const int DIAMOND_WIDTH = 18;
+
+    /// <summary>The Due date a drag moved the task to; null while none has.</summary>
+    private readonly DateOnly? _movedDue;
+
     /// <summary>The start date; null when the task has a Due date alone.</summary>
     public DateOnly? StartDate { get; private init; } = Row.StartDate;
 
     /// <summary>The last day covered.</summary>
-    public DateOnly Due { get; private init; } = Row.DueDate!.Value;
+    public DateOnly Due
+    {
+        get => _movedDue ?? Row.DueDate!.Value;
+        private init => _movedDue = value;
+    }
 
     /// <summary>The first day covered: the start date, or the Due date when there is none.</summary>
     public DateOnly Start => StartDate ?? Due;
@@ -33,6 +45,9 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights)
             Start = StartDate == Row.StartDate ? null : new DateUpdate(StartDate),
             Due = Due == Row.DueDate ? null : new DateUpdate(Due),
         };
+
+    /// <summary>Whether the task runs for longer than <see cref="TimelineScale.MAX_YEARS" />.</summary>
+    public bool IsTooLong => Start.Year + TimelineScale.MAX_YEARS <= DateOnly.MaxValue.Year && Start.AddYears(TimelineScale.MAX_YEARS) < Due;
 
     /// <summary>The classes that draw a milestone, reached or not, and a late, paused or completed task.</summary>
     public string Class
@@ -55,6 +70,13 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights)
     /// <summary>The edges of the bar on <paramref name="scale" />, or the middle of the Due date for a milestone.</summary>
     public TimelineEdges EdgesOn(TimelineScale scale) =>
         Row.IsMilestone ? new TimelineEdges(scale.MiddleOf(Due), scale.MiddleOf(Due)) : new TimelineEdges(scale.StartOf(Start), scale.EndOf(Due));
+
+    /// <summary>The outermost points of the bar or diamond as drawn on <paramref name="scale" />, where dependency lines end.</summary>
+    public TimelineEdges EndsOn(TimelineScale scale)
+    {
+        TimelineEdges edges = EdgesOn(scale);
+        return Row.IsMilestone ? new TimelineEdges(edges.Left - DIAMOND_WIDTH / 2, edges.Right + DIAMOND_WIDTH / 2) : edges with { Right = Math.Max(edges.Right, edges.Left + LEAST_BAR_WIDTH) };
+    }
 
     /// <summary>Whether the task starts or is due too far from today for <paramref name="scale" /> to reach.</summary>
     public bool IsBeyond(TimelineScale scale) => !scale.IsInReach(Start) || !scale.IsInReach(Due);

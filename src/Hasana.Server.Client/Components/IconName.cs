@@ -110,4 +110,6 @@ public enum IconName
     Portfolio,
 
     Milestone,
+
+    Lock,
 }

@@ -22,7 +22,7 @@ internal sealed class TaskDateRightsReader(ITaskAccess access, ITeamRights right
         foreach (long teamId in dated.Select(task => task.AssigningTeamId).Distinct())
             byTeam[teamId] = await rights.GetAsync(callerId, teamId, cancellationToken);
 
-        IReadOnlySet<long> changeable = await access.FindChangeableAsync(dated.Where(task => task.IsMilestone).ToList(), cancellationToken);
+        IReadOnlySet<long> changeable = await access.FindChangeableAsync(tasks.Where(task => task.IsMilestone && task.DueDate != null && task.ClosedAt == null), cancellationToken);
         return dated.Select(task => TaskDateRights.From(task, new TaskDateReadout(new TaskChanger(callerId, changeable.Contains(task.Id)), byTeam[task.AssigningTeamId], projectId))).ToList();
     }
 }

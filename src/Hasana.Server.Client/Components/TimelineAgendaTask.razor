@@ -1,0 +1,59 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@Id" type="button" class="@($"agenda-task {Task.Class}")" aria-current="@(IsOpen ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
+    <span class="agenda-line">
+        <span class="agenda-label">
+            @if (Task.Row.IsMilestone)
+            {
+                <MilestoneBadge IsReached="Task.Row.Status.IsReached()" IsLate="Task.Row.IsLate" IsIconOnly="true"/>
+            }
+            <span class="timeline-task-name"><UserText Text="@Task.Row.Name"/></span>
+            <TimelineBadges Task="Task.Row"/>
+        </span>
+        @if (Task.Row.Assignee is { } assignee)
+        {
+            <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+        }
+    </span>
+    @if (Span is { } span)
+    {
+        <bdi class="@($"agenda-dates {(Task.Row.IsLate ? "text-error" : "text-muted")}")">@Task.Dates</bdi>
+        @if (IsInConflict)
+        {
+            <span class="agenda-conflict text-error"><Icon Name="IconName.ExclamationMark" Class="size-3.5"/>@Localizer["DatesBreakDependency"]</span>
+        }
+        <span class="agenda-track" dir="ltr" aria-hidden="true"><span class="timeline-bar" style="@span.Place"></span></span>
+    }
+    else
+    {
+        <span class="agenda-dates text-muted">@Localizer[Task.Row.IsInIntake ? "DatedOnceCommitted" : Task.Row.IsMilestone ? "NoMilestoneDate" : "NoDueDate"]</span>
+    }
+</button>
+
+@code {
+    /// <summary>The element id of the task in its week.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The task shown.</summary>
+    [Parameter, EditorRequired]
+    public TimelineTask Task { get; set; } = null!;
+
+    /// <summary>The days of the week the task runs; null for a task with no date.</summary>
+    [Parameter]
+    public AgendaSpan? Span { get; set; }
+
+    /// <summary>Whether the task's dates break a dependency on a task it waits on.</summary>
+    [Parameter]
+    public bool IsInConflict { get; set; }
+
+    /// <summary>Whether the task's pane is open.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Runs with the task's id when it is tapped.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+}

@@ -1,0 +1,51 @@
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<svg class="timeline-links" role="group" aria-label="@Localizer["Dependencies"]">
+    @foreach (TimelineLink link in Links)
+    {
+        <g @key="link.Id" id="@link.Id" class="@ClassOf(link)" role="button" tabindex="0" data-line @onclick="args => OnPick.InvokeAsync(new TimelineLinkPick(link.Id, args.ClientX, args.ClientY))">
+            <title>@TextOf(link)</title>
+            <path class="timeline-link-reach" d="@link.Route.Line"/>
+            <path class="timeline-link-line" d="@link.Route.Line"/>
+            <path class="timeline-link-arrow" d="@link.Route.Arrow"/>
+        </g>
+    }
+    @foreach (TimelineLink link in Links.Where(IsHighlighted))
+    {
+        <g @key="@($"{link.Id}-raised")" class="@($"{ClassOf(link)} is-raised")" aria-hidden="true">
+            <path class="timeline-link-line" d="@link.Route.Line"/>
+            <path class="timeline-link-arrow" d="@link.Route.Arrow"/>
+        </g>
+    }
+</svg>
+
+@code {
+    /// <summary>The links between the bars of the chart.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TimelineLink> Links { get; set; } = [];
+
+    /// <summary>The id of the task whose links stand out; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>The element id of the link picked, which stands out too; null for none.</summary>
+    [Parameter]
+    public string? PickedId { get; set; }
+
+    /// <summary>Runs with the link a person clicks.</summary>
+    [Parameter]
+    public EventCallback<TimelineLinkPick> OnPick { get; set; }
+
+    private bool IsHighlighted(TimelineLink link) => link.Id == PickedId || link.Touches(OpenTaskId);
+
+    private string ClassOf(TimelineLink link) => $"timeline-link {(link.Dependency.IsInConflict ? "is-broken" : null)} {(IsHighlighted(link) ? "is-highlighted" : null)}";
+
+    /// <summary>Which task blocks which, how, and whether their dates break it.</summary>
+    private string TextOf(TimelineLink link)
+    {
+        string text = $"{Localizer["TaskBlocksTask", link.Blocking.Name, link.Blocked.Name]} · {Localizer.Name(link.Dependency.Type)}";
+        return link.Dependency.IsInConflict ? $"{text} · {Localizer["DependencyInConflict"]}" : text;
+    }
+}

@@ -157,8 +157,7 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
-                          OnChanged="ReloadAsync"/>
+                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)
             {
@@ -271,6 +270,7 @@ else
         Where = Filter,
         IsHeaderOnly = IsOverview || IsDecisions,
         ShouldReadDateRights = isTimeline,
+        ShouldReadDependencies = isTimeline,
     };
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>

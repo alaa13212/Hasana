@@ -36,6 +36,9 @@ public sealed record ProjectDetail(
     /// <summary>What the caller may do to the dates of the open tasks shown that have a Due date; empty unless the query asks.</summary>
     public IReadOnlyList<TaskDateRights> DateRights { get; init; } = [];
 
+    /// <summary>What the tasks shown wait on; none unless the query asks for it.</summary>
+    public ProjectDependencies Dependencies { get; init; } = ProjectDependencies.None;
+
     /// <summary>The view of <paramref name="project" />, whose team is loaded, as <paramref name="facts" /> shape it on the day they hold.</summary>
     public static ProjectDetail From(Project project, ProjectViewFacts facts) =>
         new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, facts.CanEdit, facts.Filter, facts.WindowDays, facts.Query.Since, facts.Sections,
@@ -45,5 +48,6 @@ public sealed record ProjectDetail(
             IsArchived = project.IsArchived,
             Dates = ProjectDates.From(project, facts.Today),
             DateRights = facts.DateRights,
+            Dependencies = facts.Dependencies,
         };
 }

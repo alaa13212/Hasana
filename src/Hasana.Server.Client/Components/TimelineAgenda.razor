@@ -1,0 +1,64 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@AGENDA_ID" class="agenda" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-on="@OpeningId">
+    @if (_weeks.Count == 0)
+    {
+        <p id="agenda-empty" class="agenda-empty text-muted">@Localizer["TimelineEmpty"]</p>
+    }
+    @foreach (AgendaWeek week in _weeks)
+    {
+        <TimelineAgendaSection @key="week.Id" Id="@week.Id" Heading="@Localizer["WorkloadWeekOf", week.First.ToShortDate()]" IsThisWeek="week.FromThisWeek == 0" Entries="week.Entries"
+                               TaskIdsInConflict="_taskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+    }
+    @if (_unscheduled.Count > 0)
+    {
+        <TimelineAgendaSection Id="agenda-unscheduled" Heading="@Localizer["Unscheduled"]" Entries="_unscheduled" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+    }
+</div>
+
+@code {
+    private const string AGENDA_ID = "timeline-agenda";
+
+    private IReadOnlyList<AgendaWeek> _weeks = [];
+    private IReadOnlyList<AgendaEntry> _unscheduled = [];
+    private IReadOnlySet<long> _taskIdsInConflict = new HashSet<long>();
+
+    /// <summary>The element id of the week the agenda opens on: this week or the next one with a task, or the last when all are over; null for none.</summary>
+    private string? OpeningId => (_weeks.FirstOrDefault(week => week.FromThisWeek >= 0) ?? _weeks.LastOrDefault())?.Id;
+
+    /// <summary>The Delivery project whose tasks the agenda lists.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>The organisation's calendar, which says when a week starts and which one is now.</summary>
+    [Parameter, EditorRequired]
+    public WorkingCalendar Calendar { get; set; } = null!;
+
+    /// <summary>The id of the task whose pane is open; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Runs with the id of the task that is tapped.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        ILookup<bool, TimelineTask> byDated = Detail.Sections.SelectMany(section => section.Tasks).ToLookup(task => task.DueDate is not null, task => new TimelineTask(task));
+        _weeks = AgendaWeek.ListOf(byDated[true], Calendar);
+        _unscheduled = byDated[false].Select(task => new AgendaEntry(task, null)).ToList();
+        _taskIdsInConflict = Detail.Dependencies.FindTaskIdsInConflict();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Elements.ScrollToOpeningAsync(AGENDA_ID);
+    }
+}

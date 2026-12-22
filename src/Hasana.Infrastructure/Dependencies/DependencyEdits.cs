@@ -62,7 +62,7 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
         if (blocking.IsClosed || blocked.IsClosed)
             return;
 
-        bool isInConflict = await conflicts.OverlapsAsync(set, cancellationToken);
+        bool isInConflict = await conflicts.IsInConflictAsync(set, cancellationToken);
         await notices.ProduceBlockingTaskAddedAsync(blocked, isInConflict, cancellationToken);
     }
 

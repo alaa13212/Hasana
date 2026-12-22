@@ -5,8 +5,8 @@ namespace Hasana.Server.Client.Timelines;
 /// <summary>Which days a Timeline shows and where each stands, in pixels from the chart's left edge.</summary>
 public sealed class TimelineScale
 {
-    /// <summary>How many years from today the chart reaches at most, either way.</summary>
-    private const int MAX_YEARS = 3;
+    /// <summary>How many years from today a Timeline reaches at most, either way, and the longest a task runs before its dates count as mistyped.</summary>
+    public const int MAX_YEARS = 3;
 
     /// <summary>The fewest days shown before the first date and before today.</summary>
     private const int DAYS_BEFORE = 7;

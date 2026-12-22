@@ -3,8 +3,8 @@
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(_moved is null ? null : "is-moving")}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
-        aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-timeline-fixed="@(!CanMove)"
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(_moved is null ? null : "is-moving")} {(IsOutside ? "is-outside" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
+        aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-draw-onto="@Task.Row.Id" data-changeable="@CanChange" data-timeline-fixed="@(!CanMove)"
         @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="timeline-bar" aria-hidden="true">
         @if (CanMove && Task.CanMoveStart)
@@ -28,36 +28,22 @@
             <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
         }
         <span class="timeline-badges" dir="@Language.Current.HtmlDirection">
-            @if (Task.Row.IsToReassign)
-            {
-                <ReassignmentFlag/>
-            }
-            @if (Task.Row.IsPaused)
-            {
-                <span class="timeline-pause badge badge-ghost badge-sm" title="@Localizer["DueDatePaused"]">
-                    <Icon Name="IconName.Pause" Class="size-3.5"/>
-                    <span class="sr-only">@Localizer["DueDatePaused"]</span>
-                </span>
-            }
             @if (Task.Row.IsMilestone)
             {
                 <span class="sr-only">@Localizer["Milestone"]</span>
             }
-            else
+            @if (IsWaitingOnPrivate)
             {
-                <PushCountBadges PushCount="Task.Row.PushCount" ShiftPushCount="Task.Row.ShiftPushCount"/>
+                <TimelineIconBadge Class="timeline-lock" Icon="IconName.Lock" Text="@Localizer["WaitsOnPrivateTask"]"/>
             }
-            @if (Task.Row.IsLate)
-            {
-                <span class="sr-only">@Localizer["Late"]</span>
-            }
-            @if (Task.Row.Status.IsClosed())
-            {
-                <span class="sr-only">@Localizer.Name(Task.Row.Status)</span>
-            }
+            <TimelineBadges Task="Task.Row"/>
         </span>
     </span>
 </button>
+@if (CanDraw)
+{
+    <span class="timeline-dot" aria-hidden="true" data-draw-from="@Task.Row.Id" title="@Localizer["DrawDependency"]" style="@($"--x: {Task.EndsOn(Scale).Right.ToPixels()}")" @onpointerdown="OnDrawing"></span>
+}
 
 @code {
     private TimelineTask? _moved;
@@ -73,6 +59,26 @@
     /// <summary>Whether the task's pane is open.</summary>
     [Parameter]
     public bool IsOpen { get; set; }
+
+    /// <summary>Whether the task is in other projects only.</summary>
+    [Parameter]
+    public bool IsOutside { get; set; }
+
+    /// <summary>Whether the task waits on an open one the person may not read.</summary>
+    [Parameter]
+    public bool IsWaitingOnPrivate { get; set; }
+
+    /// <summary>Whether the person may change the task, and so link it to any other.</summary>
+    [Parameter]
+    public bool CanChange { get; set; }
+
+    /// <summary>Whether the bar has a dot at its end to draw a dependency from.</summary>
+    [Parameter]
+    public bool CanDraw { get; set; }
+
+    /// <summary>Runs when the person starts to draw from the dot.</summary>
+    [Parameter]
+    public EventCallback OnDrawing { get; set; }
 
     /// <summary>Runs with the task's id when its bar is clicked.</summary>
     [Parameter]

@@ -4,6 +4,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
@@ -11,25 +12,26 @@
 @inject IWorkingCalendarService CalendarService
 @inject ITaskDateService DateService
 @inject IUndoOffers UndoOffers
+@inject IDependencyService Dependencies
+@inject IUndoableDependencies UndoableDependencies
 @inject IBrowserElements Elements
 @inject IBrowserDragging Dragging
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalAlert Refusal="Refusal"/>
-@if (_scale is { } scale)
+@if (_calendar is { } calendar && _scale is { } scale)
 {
     <div id="timeline" class="timeline">
         <div class="timeline-tools">
             <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
             <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
         </div>
-        @if (_rows.All(row => row.Kind == TimelineRowKind.Section))
+        @if (_rows.All(row => row.Kind == TimelineRowKind.Band))
         {
             <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
         }
-        <div @ref="_scroll" id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0"
-             style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}")">
+        <div @ref="_chart" id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
+             style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
             <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName"/>
             <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
                 <TimelineHeader Scale="scale" Lines="_lines"/>
@@ -43,7 +45,9 @@
                         <div @key="row.Key" class="@row.Class" style="@row.Place">
                             @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
                             {
-                                <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
+                                <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" IsOutside="row.IsOutside"
+                                             IsWaitingOnPrivate="Detail.Dependencies.TaskIdsWaitingOnPrivate.Contains(task.Row.Id)" CanChange="Detail.Dependencies.ChangeableTaskIds.Contains(task.Row.Id)"
+                                             CanDraw="CanDrawFrom(row)" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
                             }
                             else
                             {
@@ -51,16 +55,28 @@
                             }
                         </div>
                     }
+                    <TimelineLinks Links="_links" OpenTaskId="OpenTaskId" PickedId="@_picked?.LinkId" OnPick="OpenCard"/>
                     <i id="timeline-today-line" class="timeline-line is-today" aria-hidden="true" style="@($"--x: {scale.Today.ToPixels()}")"></i>
                     @foreach (TimelineLine line in _lines)
                     {
                         <i @key="line.Id" id="@line.Id" class="@($"timeline-line {line.Class}")" aria-hidden="true" style="@($"--x: {line.XOn(scale).ToPixels()}")"></i>
                     }
+                    <svg class="timeline-drawing" aria-hidden="true"><path/></svg>
                 </div>
             </div>
         </div>
         <TimelineNote @ref="_note"/>
+        @if (Refusal is not null)
+        {
+            <div class="timeline-refusal"><RefusalAlert Refusal="Refusal" OnClose="CloseRefusalAsync"/></div>
+        }
+        @if (_picked is { } pick && _links.FirstOrDefault(link => link.Id == pick.LinkId) is { } picked)
+        {
+            <TimelineLinkCard @key="pick" Link="picked" Pick="pick" CanChange="Detail.Dependencies.CanLink(picked.Blocking.Id, picked.Blocked.Id)" OnRetype="type => RetypeAsync(picked, type)"
+                              OnRemove="() => RemoveAsync(picked)" OnClose="() => _picked = null"/>
+        }
     </div>
+    <TimelineAgenda Detail="Detail" Calendar="calendar" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
 }
 else
 {
@@ -81,10 +97,13 @@ else
     private IReadOnlyList<TimelineRow> _rows = [];
     private IReadOnlyList<TimelineLine> _lines = [];
     private TimelineNote? _note;
-    private ElementReference _scroll;
     private bool _isDragging;
+    private IReadOnlyList<TimelineLink> _links = [];
+    private TimelineLinkPick? _picked;
+    private bool _hasCardGone;
+    private ElementReference _chart;
 
-    /// <summary>The Delivery project whose tasks and dates the Timeline lays out.</summary>
+    /// <summary>The Delivery project whose tasks and dates the Timeline lays out, as a chart or, on a phone, as an agenda.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
 
@@ -92,7 +111,7 @@ else
     [Parameter]
     public long? OpenTaskId { get; set; }
 
-    /// <summary>Runs with the id of the task whose bar is clicked.</summary>
+    /// <summary>Runs with the id of the task whose bar is clicked or that is tapped in the agenda.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
@@ -112,13 +131,19 @@ else
         await base.OnParametersSetAsync();
     }
 
-    /// <summary>Opens the chart a few days before today, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
+    /// <summary>Gives the chart the focus of a card that went with its line, lets dependencies be drawn on the chart, opens it a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_scale is not null && !_isDragging)
         {
             _isDragging = true;
-            DisposeWithComponent(await Dragging.EnableTimelineAsync(_scroll, DragAsync));
+            DisposeWithComponent(await Dragging.EnableTimelineAsync(_chart, DragAsync));
+        }
+
+        if (_hasCardGone)
+        {
+            _hasCardGone = false;
+            await Elements.FocusIfLostAsync(SCROLL_ID);
         }
 
         TimelineScale? shown = _shownScale;
@@ -126,7 +151,12 @@ else
             return;
 
         _shownScale = scale;
-        if (shown?.Zoom != scale.Zoom)
+        if (shown is null)
+        {
+            await Elements.ScrollToOpeningAsync(SCROLL_ID);
+            DisposeWithComponent(await Dragging.EnableDrawingAsync(_chart, DrawAsync));
+        }
+        else if (shown.Zoom != scale.Zoom)
             await ShowTodayAsync();
         else if (shown.First != scale.First)
             await Elements.ScrollSidewaysByAsync(SCROLL_ID, scale.ShiftFrom(shown));
@@ -169,7 +199,58 @@ else
 
     private Task ShowTodayAsync() => Elements.ScrollSidewaysToAsync(SCROLL_ID, _scale!.Opening);
 
-    /// <summary>Puts the project's tasks on rows, and its dates and theirs on a scale.</summary>
+    /// <summary>Makes the task a line was drawn onto wait on the one it was drawn from, finish to start, or shows the dependency that already joins the two that way.</summary>
+    private Task DrawAsync(DrawnLine line)
+    {
+        TimelineLink? drawn = _links.FirstOrDefault(link => (link.Blocking.Id, link.Blocked.Id) == (line.FromTaskId, line.ToTaskId));
+        if (drawn is null)
+            return SetAsync(new DependencyForm { TaskId = line.FromTaskId, OtherTaskId = line.ToTaskId, Direction = DependencyDirection.Blocking, Type = DependencyType.FinishToStart });
+
+        OpenCard(new TimelineLinkPick(drawn.Id, line.X, line.Y));
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task RetypeAsync(TimelineLink link, DependencyType type)
+    {
+        await SetAsync(new DependencyForm { TaskId = link.Blocking.Id, OtherTaskId = link.Blocked.Id, Direction = DependencyDirection.Blocking, Type = type });
+        await Elements.FocusIfLostAsync(link.Id);
+    }
+
+    /// <summary>Adds or retypes the dependency <paramref name="form" /> says of its blocking task.</summary>
+    private Task SetAsync(DependencyForm form)
+    {
+        _picked = null;
+        string blocking = _rows.FirstOrDefault(row => row.Task?.Row.Id == form.TaskId)?.Task?.Row.Name ?? string.Empty;
+        return ActAsync(() => UndoableDependencies.SetAsync(blocking, form));
+    }
+
+    private async Task RemoveAsync(TimelineLink link)
+    {
+        _picked = null;
+        DependencyLinkForm form = new() { TaskId = link.Blocking.Id, OtherTaskId = link.Blocked.Id, Direction = DependencyDirection.Blocking };
+        await ActAsync(() => Dependencies.RemoveDependencyAsync(form, CancellationToken.None));
+        await Elements.FocusIfLostAsync(SCROLL_ID);
+    }
+
+    private void OpenCard(TimelineLinkPick pick)
+    {
+        ForgetRefusal();
+        _picked = pick;
+    }
+
+    private async Task CloseRefusalAsync()
+    {
+        ForgetRefusal();
+        await Elements.FocusIfLostAsync(SCROLL_ID);
+    }
+
+    /// <summary>Whether the person may link the project's task on <paramref name="row" /> to another one on the chart.</summary>
+    private bool CanDrawFrom(TimelineRow row) =>
+        row is { IsOutside: false, Task.Row.Id: var taskId }
+        && (Detail.Dependencies.ChangeableTaskIds.Contains(taskId) ? _rows.Where(other => other.Task is not null).Skip(1).Any() : Detail.Dependencies.ChangeableTaskIds.Count > 0);
+
+    /// <summary>Puts the project's tasks and those of others that block them on rows, and its dates and theirs on a scale, and closes the card of a dependency that is gone.</summary>
     private void LayOut()
     {
         if (_calendar is not { } calendar)
@@ -179,5 +260,11 @@ else
         _lines = TimelineLine.ListOf(Detail.Dates);
         IEnumerable<DateOnly> tasks = _rows.Select(row => row.Task).OfType<TimelineTask>().SelectMany(task => new[] { task.Start, task.Due });
         _scale = new TimelineScale(calendar, _zoom, _lines.Select(line => line.Date).Concat(tasks));
+        _links = TimelineLink.ListOf(Detail.Dependencies.Lines, new TimelineChart(_rows, _scale));
+        if (_picked is not { } pick || _links.Any(link => link.Id == pick.LinkId))
+            return;
+
+        _picked = null;
+        _hasCardGone = true;
     }
 }

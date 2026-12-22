@@ -1,7 +1,11 @@
 @using Hasana.Application.Sections
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Section.Name is { } name)
+@if (Section is null)
+{
+    <bdi>@Localizer["OutsideThisProject"]</bdi>
+}
+else if (Section.Name is { } name)
 {
     <UserText Text="@name"/>
 }
@@ -11,7 +15,7 @@ else
 }
 
 @code {
-    /// <summary>The section named, or no section.</summary>
+    /// <summary>The section named, or no section; null for the tasks of other projects.</summary>
     [Parameter, EditorRequired]
-    public SectionView Section { get; set; } = null!;
+    public SectionView? Section { get; set; }
 }
