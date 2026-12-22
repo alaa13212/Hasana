@@ -6400,7 +6400,7 @@
     <value>المحافظ والفرق</value>
   </data>
   <data name="AsanaMappingPortfoliosHint" xml:space="preserve">
-    <value>تذهب كل محفظة إلى الفريق الذي يملك معظم مشاريعها ما لم تختر غيره. اختر فريقًا حين تتعادل الفرق أو لا يذهب أي من مشاريعها إلى فريق، فلا يبدأ الاستيراد بدونه. أما المحافظ المؤرشفة في Asana فلا تُستورد.</value>
+    <value>تذهب كل محفظة إلى الفريق الذي يملك معظم مشاريعها ما لم تختر غيره. اختر فريقًا حين تتعادل الفرق أو لا يذهب أي من مشاريعها إلى فريق، فلا يبدأ الاستيراد بدونه. أما المحافظ المؤرشفة في Asana أو التي لا تعرضها Asana فلا تُستورد.</value>
   </data>
   <data name="AsanaImportPortfoliosNoTeam" xml:space="preserve">
     <value>هذه المحافظ بلا فريق بعد:</value>
@@ -6437,5 +6437,26 @@
   </data>
   <data name="AsanaImportAddedPortfoliosOther" xml:space="preserve">
     <value>{0} محفظة</value>
+  </data>
+  <data name="ImportReportKindPortfolioUnavailable" xml:space="preserve">
+    <value>لم تُستورد لأن Asana لم تعرضها</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressZero" xml:space="preserve">
+    <value>استُورد {0} من {1} محفظة</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressOne" xml:space="preserve">
+    <value>استُورد {0} من محفظة واحدة</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressTwo" xml:space="preserve">
+    <value>استُورد {0} من محفظتين</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressFew" xml:space="preserve">
+    <value>استُورد {0} من {1} محافظ</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressMany" xml:space="preserve">
+    <value>استُورد {0} من {1} محفظة</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressOther" xml:space="preserve">
+    <value>استُورد {0} من {1} محفظة</value>
   </data>
 </root>

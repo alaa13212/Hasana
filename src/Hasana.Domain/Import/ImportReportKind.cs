@@ -24,6 +24,9 @@ public enum ImportReportKind
     /// <summary>The portfolio is archived in Asana and was left out.</summary>
     PortfolioArchived,
 
+    /// <summary>Asana did not share the portfolio, or what it lists, with the crawl, and it was left out.</summary>
+    PortfolioUnavailable,
+
     /// <summary>The portfolio listed a project or portfolio in Asana that the load did not bring in.</summary>
     PortfolioItemDropped,
 

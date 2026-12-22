@@ -289,6 +289,22 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", 5, "2 of 5 portfolios imported")]
+    [InlineData("en", 2, "2 of 2 portfolios imported")]
+    [InlineData("ar", 5, "استُورد 2 من 5 محافظ")]
+    [InlineData("ar", 12, "استُورد 2 من 12 محفظة")]
+    public void The_progress_of_a_load_counts_its_portfolios_after_its_projects(string code, int portfolios, string progress)
+    {
+        ImportLoadView load = LOAD with { State = ImportLoadState.Running, DoneProjects = 2, PortfolioCount = portfolios, DonePortfolios = 2 };
+
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
+
+        Assert.Equal(progress, Plain(page.Find("#import-portfolio-count").TextContent).Trim());
+        Assert.Equal(("4", $"{portfolios + 2}"), (page.Find("#import-progress").GetAttribute("value"), page.Find("#import-progress").GetAttribute("max")));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void A_finished_trial_offers_to_be_removed_and_nothing_else(string code)
     {

@@ -18,24 +18,12 @@
     <RefusalAlert Refusal="Refusal"/>
     @if (Refusal == Application.Refusals.Refusal.ImportProjectsHaveNoTeam && WithoutTeam.Count > 0)
     {
-        <p id="import-no-team" class="flex flex-wrap items-center gap-2 text-sm">
-            <span>@Localizer["AsanaImportNoTeam"]</span>
-            @foreach (AsanaProjectView project in WithoutTeam)
-            {
-                <span class="badge badge-soft badge-warning h-auto whitespace-normal"><UserText Text="@project.Name"/></span>
-            }
-        </p>
+        <NameBadges Id="import-no-team" Names="WithoutTeam.Select(project => project.Name)">@Localizer["AsanaImportNoTeam"]</NameBadges>
     }
 
     @if (Refusal == Application.Refusals.Refusal.ImportPortfoliosHaveNoTeam && _portfoliosWithoutTeam.Count > 0)
     {
-        <p id="import-portfolios-no-team" class="flex flex-wrap items-center gap-2 text-sm">
-            <span>@Localizer["AsanaImportPortfoliosNoTeam"]</span>
-            @foreach (string portfolio in _portfoliosWithoutTeam)
-            {
-                <span class="badge badge-soft badge-warning h-auto whitespace-normal"><UserText Text="@portfolio"/></span>
-            }
-        </p>
+        <NameBadges Id="import-portfolios-no-team" Names="_portfoliosWithoutTeam">@Localizer["AsanaImportPortfoliosNoTeam"]</NameBadges>
     }
 
     @if (View.Load is { } load)
@@ -48,8 +36,12 @@
             </p>
             @if (load.State == ImportLoadState.Running)
             {
-                <progress id="import-progress" class="progress progress-primary w-full" value="@load.DoneProjects" max="@load.ProjectCount"></progress>
+                <progress id="import-progress" class="progress progress-primary w-full" value="@(load.DoneProjects + load.DonePortfolios)" max="@(load.ProjectCount + load.PortfolioCount)"></progress>
                 <p id="import-count" class="text-sm">@Localizer["AsanaImportProgress".PluralKey(load.ProjectCount), load.DoneProjects, load.ProjectCount]</p>
+                @if (load.PortfolioCount > 0)
+                {
+                    <p id="import-portfolio-count" class="text-sm">@Localizer["AsanaImportPortfolioProgress".PluralKey(load.PortfolioCount), load.DonePortfolios, load.PortfolioCount]</p>
+                }
             }
             @if (load.State == ImportLoadState.Running || load.IsKept)
             {
@@ -82,7 +74,7 @@
     {
         <p id="import-closed-note" class="text-muted text-sm">@Localizer["AsanaImportClosedNote"]</p>
     }
-    else if (IsRunning)
+    else if (View.IsLoading)
     {
         <ConfirmButton Id="stop-import" Class="btn-outline btn-error self-start" Text="@Localizer["AsanaImportStop"]" Title="@Localizer["AsanaImportStop"]" OnConfirm="StopAsync">
             <Message>@Localizer["AsanaImportStopMessage"]</Message>
@@ -146,8 +138,6 @@
     /// <summary>The import as its page reads it.</summary>
     [Parameter, EditorRequired]
     public AsanaImportView View { get; set; } = null!;
-
-    private bool IsRunning => View.Load?.State == ImportLoadState.Running;
 
     private bool HasTrial => View.Load is { Kind: ImportLoadKind.Trial, IsKept: true };
 

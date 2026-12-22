@@ -33,6 +33,7 @@ internal partial class AddPortfolioImport : Migration
                 gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                 name = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
                 is_archived = table.Column<bool>(type: "boolean", nullable: false),
+                is_unavailable = table.Column<bool>(type: "boolean", nullable: false),
                 team_id = table.Column<long>(type: "bigint", nullable: true)
             },
             constraints: table =>

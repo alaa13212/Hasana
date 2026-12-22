@@ -19,6 +19,9 @@ internal sealed class FakeAsana : HttpMessageHandler
     private const string API_PATH = "/api/1.0/";
     private const string DOWNLOAD_HOST = "asanausercontent.example";
 
+    /// <summary>What Asana gives of each project and portfolio a portfolio lists, whatever is asked for.</summary>
+    private static readonly string[] COMPACT_FIELDS = ["name", "resource_subtype"];
+
     private static readonly Dictionary<string, bool> KNOWN_TOKENS = new() { [TOKEN] = true, [SECOND_TOKEN] = true };
     private static readonly Dictionary<string, string> KNOWN_FILES = new() { ["3001"] = "a picture", ["3003"] = "the plan" };
 
@@ -145,16 +148,21 @@ internal sealed class FakeAsana : HttpMessageHandler
             return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
 
         string json = changed ?? Recorded(NameOf(asked.Split('/'), query["offset"])) ?? """{"data":[]}""";
-        return Reply(HttpStatusCode.OK, asked.Contains("portfolios", StringComparison.Ordinal) ? OnlyAsked(json, query["opt_fields"]) : json);
+        return Reply(HttpStatusCode.OK, asked.Split('/') switch
+        {
+            ["portfolios", _, "items"] => Only(json, COMPACT_FIELDS),
+            [.., "portfolios"] or ["portfolios" or "projects", _] => Only(json, query["opt_fields"]?.Split(',') ?? []),
+            _ => json,
+        });
     }
 
-    /// <summary><paramref name="reply" /> with only the fields asked for, as Asana answers.</summary>
-    private static string OnlyAsked(string reply, string? fields)
+    /// <summary><paramref name="reply" /> with only <paramref name="fields" /> and what Asana always gives.</summary>
+    private static string Only(string reply, string[] fields)
     {
         if (JsonNode.Parse(reply) is not JsonObject answer)
             return reply;
 
-        Keep(answer["data"], fields?.Split(',') ?? []);
+        Keep(answer["data"], fields);
         return answer.ToJsonString();
     }
 

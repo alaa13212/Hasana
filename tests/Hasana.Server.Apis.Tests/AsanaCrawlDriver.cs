@@ -125,7 +125,7 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     }
 
     /// <summary>Moves the clock on until the import's view shows <paramref name="isDone" />, and returns that view.</summary>
-    private async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isDone, string failure)
+    public async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isDone, string failure)
     {
         for (int attempt = 0; attempt < MAX_TICKS; attempt++)
         {

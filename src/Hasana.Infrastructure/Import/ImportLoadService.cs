@@ -25,18 +25,17 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
             if (rows.Any(row => row.TeamId is null))
                 throw new RefusedException(Refusal.ImportProjectsHaveNoTeam);
 
-            IReadOnlyList<AsanaPortfolio> portfolios = await portfolioRows.ChooseAsync(form, cancellationToken);
-            IReadOnlyDictionary<long, long?> teams = await portfolioRows.ReadTeamsAsync(portfolios, cancellationToken);
-            if (portfolios.Any(portfolio => !portfolio.IsArchived && teams[portfolio.Id] is null))
+            IReadOnlyList<PortfolioTeam> portfolios = await portfolioRows.ChooseAsync(form, cancellationToken);
+            if (portfolios.Any(row => row.IsTeamMissing))
                 throw new RefusedException(Refusal.ImportPortfoliosHaveNoTeam);
 
             db.ImportLoads.RemoveRange(await db.ImportLoads.Where(load => !load.IsKept).ToListAsync(cancellationToken));
             ImportLoad load = new() { Kind = form.Kind, State = ImportLoadState.Running, StartedById = admin.Id, StartedAt = clock.GetUtcNow() };
             load.Projects.AddRange(rows.Select((row, index) => new ImportLoadProject { ProjectId = row.ProjectId, Position = index + 1 }));
-            load.Portfolios.AddRange(portfolios.Select((portfolio, index) => new ImportLoadPortfolio
+            load.Portfolios.AddRange(portfolios.Select((row, index) => new ImportLoadPortfolio
             {
-                PortfolioId = portfolio.Id,
-                TeamId = portfolio.IsArchived ? null : teams[portfolio.Id],
+                PortfolioId = row.Portfolio.Id,
+                TeamId = row.Portfolio.IsLeftOut ? null : row.TeamId,
                 Position = index + 1,
             }));
             db.ImportLoads.Add(load);
@@ -48,9 +47,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
     public async Task<IReadOnlyList<string>> GetPortfoliosWithoutTeamAsync(ImportLoadForm form, CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        List<AsanaPortfolio> portfolios = (await portfolioRows.ChooseAsync(form, cancellationToken)).Where(portfolio => !portfolio.IsArchived).ToList();
-        IReadOnlyDictionary<long, long?> teams = await portfolioRows.ReadTeamsAsync(portfolios, cancellationToken);
-        return portfolios.Where(portfolio => teams[portfolio.Id] is null).Select(portfolio => portfolio.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+        return (await portfolioRows.ChooseAsync(form, cancellationToken)).Where(row => row.IsTeamMissing).Select(row => row.Portfolio.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     public async Task<ImportReportView> GetReportAsync(ImportReportQuery query, CancellationToken cancellationToken)
@@ -82,9 +79,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         {
             db.ChangeTracker.Clear();
             await db.RequireOpenImportAsync(cancellationToken);
-            if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
-                throw new RefusedException(Refusal.ImportRunning);
-
+            await db.RefuseWhileLoadingAsync(cancellationToken);
             long trialId = await db.ImportLoads.AsNoTracking().Kept(ImportLoadKind.Trial).Select(load => (long?)load.Id)
                                .SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoTrial);
             await imported.RemoveAsync(new ImportRemoval(trialId), cancellationToken);
@@ -98,9 +93,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         if (import.State == CrawlState.Running)
             throw new RefusedException(Refusal.CrawlRunning);
 
-        if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
-            throw new RefusedException(Refusal.ImportRunning);
-
+        await db.RefuseWhileLoadingAsync(cancellationToken);
         if (import.State != CrawlState.Finished)
             throw new RefusedException(Refusal.CrawlNotFinished);
 

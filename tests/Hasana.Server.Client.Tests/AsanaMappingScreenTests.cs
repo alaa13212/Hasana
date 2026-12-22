@@ -29,6 +29,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     private static readonly AsanaMappingView PORTFOLIO_VIEW = ADMIN_VIEW with { Portfolios = [new PortfolioMappingRow(21, "Launches", ART, "Art"), new PortfolioMappingRow(22, "Tied", null, null)], PortfolioCount = 2 };
 
+    private AsanaImportView _import = new(new SavedAsanaToken("dddd", "Sara Nasser", DECIDED), new AsanaWorkspace("100", "Alnoor"), [], new CrawlView(CrawlState.Finished, 12, 0, null, null, null, null, true));
     private string _code = "en";
 
     [Theory]
@@ -144,6 +145,32 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void The_portfolios_keep_their_teams_while_an_import_runs_and_go_once_the_bulk_import_is_kept(string code)
+    {
+        ImportLoadView load = new(ImportLoadKind.Bulk, ImportLoadState.Running, 1, 0, DECIDED, null, default);
+
+        _import = _import with { Load = load };
+        IRenderedComponent<ImportPage> running = ShowAsAdmin(code, PORTFOLIO_VIEW);
+        Assert.All(running.FindAll("#asana-portfolios select"), picker => Assert.True(picker.HasAttribute("disabled")));
+        Assert.Equal("Art", running.Find("#portfolio-team-21 option[selected]").TextContent);
+
+        _import = _import with { HasBulkImport = true, Load = load with { State = ImportLoadState.Finished, IsKept = true } };
+        Assert.Empty(ShowAsAdmin(code, PORTFOLIO_VIEW).FindAll("#asana-portfolios"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_portfolio_Asana_does_not_show_says_so_and_not_that_it_waits_for_a_team(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW with { Portfolios = [new PortfolioMappingRow(22, "Hidden", null, null) { IsUnavailable = true }], PortfolioCount = 1 });
+
+        Assert.Equal(Localise("Asana does not show it", "لا تعرضه Asana"), page.Find("#portfolio-mapping-22 .badge-warning").TextContent);
+        Assert.False(page.Find("#portfolio-team-22").HasAttribute("disabled"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_closed_import_shows_the_mapping_as_it_stands_and_changes_nothing(string code)
     {
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code, ADMIN_VIEW with { IsClosed = true });
@@ -238,9 +265,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         view ??= ADMIN_VIEW;
         _code = code;
         UseLanguage(code);
-        AsanaImportView import = new(new SavedAsanaToken("dddd", "Sara Nasser", DECIDED), new AsanaWorkspace("100", "Alnoor"), [],
-            new CrawlView(CrawlState.Finished, 12, 0, null, null, null, null, true));
-        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), import);
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), _import);
         Server.Answer<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), [new AsanaWorkspace("100", "Alnoor")]);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeTeamAsync(default!, default), view);

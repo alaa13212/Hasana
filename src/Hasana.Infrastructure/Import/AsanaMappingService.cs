@@ -55,6 +55,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         await db.ChangeHoldingImportAsync(async () =>
         {
             await db.RequireOpenImportAsync(cancellationToken);
+            await db.RefuseWhileLoadingAsync(cancellationToken);
             AsanaPortfolio portfolio = await db.AsanaPortfolios.SingleOrDefaultAsync(row => row.Id == choice.PortfolioId && !row.IsArchived, cancellationToken)
                                        ?? throw new RefusedException(Refusal.UnknownPortfolio);
             await RequireTeamAsync(teamId, cancellationToken);
@@ -250,12 +251,11 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
 
     private async Task<IReadOnlyList<PortfolioMappingRow>> ReadPortfoliosAsync(AsanaMappingQuery query, CancellationToken cancellationToken)
     {
-        List<AsanaPortfolio> portfolios = await db.AsanaPortfolios.AsNoTracking().Where(portfolio => !portfolio.IsArchived)
-            .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).Take(PagesOf(query.PortfolioPages)).ToListAsync(cancellationToken);
-        IReadOnlyDictionary<long, long?> teamIds = await portfolioRows.ReadTeamsAsync(portfolios, cancellationToken);
-        long[] given = teamIds.Values.OfType<long>().Distinct().ToArray();
+        IReadOnlyList<PortfolioTeam> rows = await portfolioRows.ReadAsync(db.AsanaPortfolios.Where(portfolio => !portfolio.IsArchived)
+            .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).Take(PagesOf(query.PortfolioPages)), cancellationToken);
+        long[] given = rows.Select(row => row.TeamId).OfType<long>().Distinct().ToArray();
         Dictionary<long, Team> teams = await db.Teams.AsNoTracking().Where(team => given.Contains(team.Id)).ToDictionaryAsync(team => team.Id, cancellationToken);
-        return portfolios.Select(portfolio => PortfolioMappingRow.From(portfolio, teamIds[portfolio.Id] is { } teamId ? teams[teamId] : null)).ToList();
+        return rows.Select(row => PortfolioMappingRow.From(row.Portfolio, row.TeamId is { } teamId ? teams[teamId] : null)).ToList();
     }
 
     private async Task<IReadOnlyList<AsanaUserRow>> ReadUsersAsync(AsanaMappingQuery query, CancellationToken cancellationToken)

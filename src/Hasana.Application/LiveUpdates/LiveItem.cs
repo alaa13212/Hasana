@@ -18,7 +18,7 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
     /// <summary>The workspace's import from Asana.</summary>
     public static LiveItem Import => new(LiveItemKind.Import, 0);
 
-    /// <summary>The mapping of the crawled Asana projects to teams and of the Asana users to people.</summary>
+    /// <summary>The mapping of the crawled Asana projects and portfolios to teams and of the Asana users to people.</summary>
     public static LiveItem ImportMapping => new(LiveItemKind.ImportMapping, 0);
 
     /// <summary>The name of the group of connections watching this item.</summary>

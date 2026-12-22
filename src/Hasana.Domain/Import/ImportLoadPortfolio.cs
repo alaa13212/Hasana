@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Import;
 
-/// <summary>A crawled portfolio a load brings in, or an archived one it lists in the Import report as left out, and whether it already has.</summary>
+/// <summary>A crawled portfolio a load brings in, or one it lists in the Import report as left out, and whether it already has.</summary>
 [PrimaryKey(nameof(LoadId), nameof(PortfolioId))]
 public sealed class ImportLoadPortfolio
 {
@@ -12,7 +12,7 @@ public sealed class ImportLoadPortfolio
     /// <summary>The id of the crawled Asana portfolio.</summary>
     public long PortfolioId { get; set; }
 
-    /// <summary>The id of the team the portfolio goes to, as its row stood when the load started; null for an archived one, which is left out.</summary>
+    /// <summary>The id of the team the portfolio goes to, as its row stood when the load started; null for one that is left out.</summary>
     public long? TeamId { get; set; }
 
     /// <summary>Where the portfolio stands among the load's portfolios, counting from 1; one inside another comes before it.</summary>

@@ -6400,7 +6400,7 @@
     <value>Portfolios and teams</value>
   </data>
   <data name="AsanaMappingPortfoliosHint" xml:space="preserve">
-    <value>Each portfolio goes to the team that owns most of its projects, unless you choose another. Choose one where teams tie or none of its projects goes to a team: an import cannot start without it. Portfolios archived in Asana are left out.</value>
+    <value>Each portfolio goes to the team that owns most of its projects, unless you choose another. Choose one where teams tie or none of its projects goes to a team: an import cannot start without it. Portfolios archived in Asana, or that Asana does not show, are left out.</value>
   </data>
   <data name="AsanaImportPortfoliosNoTeam" xml:space="preserve">
     <value>These portfolios have no team yet:</value>
@@ -6437,5 +6437,26 @@
   </data>
   <data name="AsanaImportAddedPortfoliosOther" xml:space="preserve">
     <value>{0} portfolios</value>
+  </data>
+  <data name="ImportReportKindPortfolioUnavailable" xml:space="preserve">
+    <value>Left out: Asana did not show it</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressZero" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressOne" xml:space="preserve">
+    <value>{0} of {1} portfolio imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressTwo" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressFew" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressMany" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressOther" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
   </data>
 </root>

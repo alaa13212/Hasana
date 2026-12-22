@@ -17,9 +17,9 @@
     <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnChangeKind="ChangeKindAsync" OnSignOff="SignOffAsync"
                       OnSentBack="() => ReloadAsync()" OnShowMore="ShowMoreProjectsAsync"/>
 
-    @if (view.PortfolioCount > 0)
+    @if (view.PortfolioCount > 0 && Import is not { HasBulkImport: true })
     {
-        <AsanaPortfolioRows Rows="view.Portfolios" TotalCount="view.PortfolioCount" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangePortfolioTeamAsync" OnShowMore="ShowMorePortfoliosAsync"/>
+        <AsanaPortfolioRows Rows="view.Portfolios" TotalCount="view.PortfolioCount" IsClosed="view.IsClosed" IsLoading="Import is { IsLoading: true }" Teams="_teams" OnChangeTeam="ChangePortfolioTeamAsync" OnShowMore="ShowMorePortfoliosAsync"/>
     }
 
     @if (Person.IsWorkspaceAdmin)
@@ -36,6 +36,10 @@
     /// <summary>The person signed in, as the shell passes them down.</summary>
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
+
+    /// <summary>The import as its page reads it for a workspace admin; null for anyone else.</summary>
+    [Parameter]
+    public AsanaImportView? Import { get; set; }
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.ImportMapping];
 

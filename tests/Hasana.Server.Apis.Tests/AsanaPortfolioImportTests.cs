@@ -10,6 +10,7 @@ using Hasana.Domain.Portfolios;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Import;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -150,16 +151,15 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
                 {"gid":"3","custom_field":{"gid":"73","name":"Sponsors","type":"people"}},
                 {"gid":"4","custom_field":{"gid":"74","name":"Note","type":"text"}}]}
             """);
-        _crawl.Asana.Changed["portfolios/4001/items"] = """
-            {"data":[
-                {"gid":"1001","resource_type":"project","name":"Spring release","custom_fields":[
-                    {"gid":"71","name":"Budget","number_value":1200.5,"display_value":"1200.5"},
-                    {"gid":"72","name":"Priority","enum_value":{"gid":"722","name":"Low"},"display_value":"Low"},
-                    {"gid":"73","name":"Sponsors","people_value":[{"gid":"600","name":"Lina Haddad"}],"display_value":"Lina Haddad"},
-                    {"gid":"74","name":"Note","text_value":null,"display_value":null},
-                    {"gid":"99","name":"Elsewhere","text_value":"Not of this portfolio","display_value":"Not of this portfolio"}]},
-                {"gid":"4002","resource_type":"portfolio","name":"Web","custom_fields":[{"gid":"74","name":"Note","text_value":"Ask first","display_value":"Ask first"}]}]}
-            """;
+        _crawl.Describe("1001", """
+            {"custom_fields":[
+                {"gid":"71","name":"Budget","number_value":1200.5,"display_value":"1200.5"},
+                {"gid":"72","name":"Priority","enum_value":{"gid":"722","name":"Low"},"display_value":"Low"},
+                {"gid":"73","name":"Sponsors","people_value":[{"gid":"600","name":"Lina Haddad"}],"display_value":"Lina Haddad"},
+                {"gid":"74","name":"Note","text_value":null,"display_value":null},
+                {"gid":"99","name":"Elsewhere","text_value":"Not of this portfolio","display_value":"Not of this portfolio"}]}
+            """);
+        _crawl.DescribePortfolio("4002", """{"custom_fields":[{"gid":"74","name":"Note","text_value":"Ask first","display_value":"Ask first"}]}""");
         await _crawl.CrawlAsync();
 
         await _crawl.LoadEverythingAsync();
@@ -205,17 +205,90 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
-    public async Task A_portfolio_whose_members_Asana_does_not_share_keeps_the_readers_its_record_names()
+    public async Task A_portfolio_whose_members_Asana_does_not_share_keeps_the_readers_its_record_names_and_reports_the_owners_lost_editing()
     {
-        _crawl.OfferPortfolios(("4001", "Secret", ["1001"]));
-        _crawl.DescribePortfolio("4001", """{"privacy_setting":"members_only","members":[{"gid":"601","resource_type":"user","name":"Nour Aziz"}]}""");
+        _crawl.OfferPortfolios(("4001", "Secret", ["1001"]), ("4002", "Shared", ["1001"]));
+        const string people = """{"owner":{"gid":"602","name":"Omar Said"},"members":[{"gid":"601","name":"Nour Aziz"},{"gid":"602","name":"Omar Said"}]}""";
+        _crawl.DescribePortfolio("4001", people);
+        _crawl.DescribePortfolio("4001", """{"privacy_setting":"members_only"}""");
+        _crawl.DescribePortfolio("4002", people);
         _crawl.Asana.Errors["memberships/4001"] = HttpStatusCode.Forbidden;
+        _crawl.Asana.Errors["memberships/4002"] = HttpStatusCode.Forbidden;
         await _crawl.CrawlAsync();
 
         await _crawl.LoadEverythingAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        Assert.Equal(["Nour Aziz"], await db.PortfolioMembers.Select(member => member.Person.Name).ToListAsync(Ct));
+        Assert.Equal(["Nour Aziz", "Omar Said"], await db.PortfolioMembers.OrderBy(member => member.Person.Name).Select(member => member.Person.Name).ToListAsync(Ct));
+        Assert.Equal([("Secret", ImportReportKind.PortfolioEditingLost, "Omar Said"), ("Shared", ImportReportKind.PortfolioEditingLost, "Omar Said")],
+            (await PortfolioEntriesAsync()).Select(entry => (entry.SourceName, entry.Kind, entry.Subject)));
+    }
+
+    [Fact]
+    public async Task An_Asana_team_became_the_team_most_of_its_projects_go_to_or_with_none_crawled_the_one_its_name_matches()
+    {
+        _crawl.Offer(("1001", "Pipeline", "Sales"), ("1002", "Quotas", "Sales"), ("1003", "Brochure", "Sales"), ("1004", "Lobby", "Lobbies"));
+        _crawl.Asana.Changed["projects/1004/tasks"] = """{"data":[]}""";
+        _crawl.OfferPortfolios(("4001", "Secret", ["1003"]), ("4002", "Empty", []));
+        _crawl.DescribePortfolio("4001", """{"privacy_setting":"members_only"}""");
+        _crawl.DescribePortfolio("4002", """{"privacy_setting":"members_only"}""");
+        const string teams = """
+            {"data":[
+                {"gid":"9001","access_level":"viewer","member":{"gid":"501","resource_type":"team","name":"Sales"}},
+                {"gid":"9002","access_level":"viewer","member":{"gid":"502","resource_type":"team","name":"Art"}},
+                {"gid":"9003","access_level":"viewer","member":{"gid":"503","resource_type":"team","name":"Lobbies"}}]}
+            """;
+        _crawl.Asana.Changed["memberships/4001"] = teams;
+        _crawl.Asana.Changed["memberships/4002"] = teams;
+        long art = await TeamIdAsync("Art");
+        await _crawl.CrawlAsync();
+        foreach ((string project, long team) in new[] { ("Pipeline", _games), ("Quotas", _games), ("Brochure", art), ("Lobby", _games) })
+            await Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = await ProjectIdAsync(project), TeamId = team }, Ct);
+
+        await ChooseTeamAsync("Empty", art);
+        await _crawl.LoadEverythingAsync();
+
+        Assert.Equal([("Empty", "Lobbies"), ("Empty", "Sales"), ("Secret", "Lobbies"), ("Secret", "Sales")],
+            (await PortfolioEntriesAsync()).Where(entry => entry.Kind == ImportReportKind.PortfolioTeamDropped).Select(entry => (entry.SourceName, entry.Subject)).Order());
+    }
+
+    [Fact]
+    public async Task Someone_removed_from_the_owning_team_as_a_private_portfolio_arrives_becomes_its_member_and_is_reported()
+    {
+        _crawl.Staff([("600", "Lina Haddad", _lead.Email)]);
+        _crawl.OfferPortfolios(("4001", "Secret", ["1001"]));
+        _crawl.DescribePortfolio("4001", """{"privacy_setting":"members_only","owner":{"gid":"600","name":"Lina Haddad"}}""");
+        await _crawl.CrawlAsync();
+        await LoadTrialAsync(await TrialAsync("Spring release"));
+        ImportSlice slice = await BreakOffAsync("Secret");
+        await using HasanaDbContext rival = _workspace.Server.OpenDatabase();
+        Task loading = Task.CompletedTask;
+
+        await rival.ChangeHoldingPersonAsync(_lead.Id, async () =>
+        {
+            await rival.TeamMemberships.Where(membership => membership.PersonId == _lead.Id).ExecuteDeleteAsync(Ct);
+            loading = RunAsync(slice);
+            await _workspace.WaitForBlockedAsync(1);
+        });
+        await loading;
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(["Lina Haddad"], await db.PortfolioMembers.Select(member => member.Person.Name).ToListAsync(Ct));
+        Assert.Equal([(ImportReportKind.PortfolioEditingLost, "Lina Haddad")], (await PortfolioEntriesAsync()).Select(entry => (entry.Kind, entry.Subject)));
+    }
+
+    [Fact]
+    public async Task The_team_of_a_portfolio_stays_while_an_import_runs()
+    {
+        _crawl.OfferPortfolios(("4001", "Launches", ["1001"]));
+        await _crawl.CrawlAsync();
+        long launches = (await RowAsync("Launches")).PortfolioId;
+        await LoadTrialAsync(await TrialAsync("Spring release"));
+        await BreakOffAsync("Launches");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ImportRunning, () => Mapping.ChangePortfolioTeamAsync(new PortfolioTeamChoice { PortfolioId = launches, TeamId = _games }, Ct));
+
+        Assert.Equal("Art", (await RowAsync("Launches")).TeamName);
     }
 
     [Fact]
@@ -278,6 +351,36 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
+    public async Task A_portfolio_Asana_does_not_share_once_keeps_its_row_and_team_and_is_reported_as_left_out()
+    {
+        string longName = $"Launches {new string('x', 250)}";
+        _crawl.OfferPortfolios(("4001", longName, ["1001", "4002", "1003"]), ("4003", "Hidden", ["1002"]));
+        _crawl.Asana.Changed["portfolios/4002"] = """{"data":{"gid":"4002","resource_type":"portfolio","name":"Web"}}""";
+        _crawl.Asana.Changed["portfolios/4002/items"] = """{"data":[{"gid":"1003","resource_type":"project","name":"Lobby"}]}""";
+        _crawl.Asana.Errors["portfolios/4003/items"] = HttpStatusCode.Forbidden;
+        await _crawl.CrawlAsync();
+        await ChooseTeamAsync(longName, _games);
+        await ChooseTeamAsync("Web", await TeamIdAsync("Art"));
+        _crawl.Asana.Errors["portfolios/4001/items"] = HttpStatusCode.Forbidden;
+        await _crawl.CrawlAgainAsync();
+
+        Assert.Equal([("Hidden", null, true), (longName, "Games", true), ("Web", "Art", true)],
+            (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Portfolios.Select(row => (row.Name, row.TeamName, row.IsUnavailable)));
+        await LoadTrialAsync(await TrialAsync("Spring release"));
+        Assert.Equal([("4001", ImportReportKind.PortfolioUnavailable)], (await PortfolioEntriesAsync()).Select(entry => (entry.SourceGid, entry.Kind)));
+        await _crawl.Load.RemoveTrialAsync(Ct);
+        AsanaImportView view = await _crawl.LoadEverythingAsync();
+        Assert.Equal((0, 0), (view.Load!.Added.Portfolios, view.Load.PortfolioCount));
+        Assert.Equal([("4001", ImportReportKind.PortfolioUnavailable), ("4002", ImportReportKind.PortfolioUnavailable), ("4003", ImportReportKind.PortfolioUnavailable)],
+            (await PortfolioEntriesAsync()).Select(entry => (entry.SourceGid, entry.Kind)).Order());
+
+        _crawl.Asana.Errors.Clear();
+        await _crawl.CrawlAgainAsync();
+        Assert.Equal([("Hidden", "Art", false), (longName, "Games", false), ("Web", "Art", false)],
+            (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Portfolios.Select(row => (row.Name, row.TeamName, row.IsUnavailable)));
+    }
+
+    [Fact]
     public async Task Portfolios_holding_each_other_arrive_with_the_loop_cut()
     {
         _crawl.OfferPortfolios(("4001", "Alpha", ["1001", "4002"]), ("4002", "Beta", ["1001", "4001"]));
@@ -297,16 +400,8 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
         _crawl.OfferPortfolios(("4001", "Launches", ["1001", "1099", "4002"]), ("4002", "Web", ["1001"]));
         await _crawl.CrawlAsync();
         await LoadTrialAsync(await TrialAsync("Spring release"));
-        ImportSlice slice;
-        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
-        {
-            await db.ImportLoads.ExecuteUpdateAsync(set => set.SetProperty(load => load.State, ImportLoadState.Running), Ct);
-            await db.ImportLoadPortfolios.Where(row => row.Portfolio.Name == "Launches").ExecuteUpdateAsync(set => set.SetProperty(row => row.IsDone, false), Ct);
-            slice = await db.ImportLoads.Select(load => new ImportSlice(load.Id, load.Slice)).SingleAsync(Ct);
-        }
 
-        await using (AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope())
-            await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(slice, Ct);
+        await RunAsync(await BreakOffAsync("Launches"));
 
         await using HasanaDbContext check = _workspace.Server.OpenDatabase();
         Assert.True(await check.ImportLoadPortfolios.AllAsync(row => row.IsDone, Ct));
@@ -334,7 +429,8 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
     [Fact]
     public async Task Stopping_a_load_removes_the_portfolios_it_added()
     {
-        _crawl.OfferPortfolios(("4001", "Launches", ["1001", "4002"]), ("4002", "Web", ["1001"]));
+        _crawl.OfferPortfolios(("4001", "Launches", ["1001", "4002"]), ("4002", "Web", ["1001"]), ("4003", "Shelved", []));
+        _crawl.DescribePortfolio("4003", """{"archived":true}""");
         await _crawl.CrawlAsync();
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         _workspace.Server.Files.SilentKey = await db.RawItems.Where(item => item.Kind == RawItemKind.PortfolioItems && item.Gid == "4001").Select(item => item.StorageKey).SingleAsync(Ct);
@@ -346,6 +442,8 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
         }
 
         Assert.Equal(["Web"], await db.Portfolios.Select(portfolio => portfolio.Name).ToListAsync(Ct));
+        AsanaImportView running = await _crawl.UntilAsync(view => view.Load!.DonePortfolios == 1, "The first portfolio was not counted.");
+        Assert.Equal((3, 3, 2), (running.Load!.DoneProjects, running.Load.ProjectCount, running.Load.PortfolioCount));
 
         await _crawl.Load.StopAsync(Ct);
 
@@ -376,6 +474,27 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
     {
         await _crawl.Load.StartAsync(form, Ct);
         Assert.Equal(ImportLoadState.Finished, (await _crawl.UntilLoadedAsync()).Load!.State);
+    }
+
+    /// <summary>Makes the finished trial one that runs with only the portfolio <paramref name="name" /> left to load, and returns the slice it waits for.</summary>
+    private async Task<ImportSlice> BreakOffAsync(string name)
+    {
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        await db.ImportLoads.ExecuteUpdateAsync(set => set.SetProperty(load => load.State, ImportLoadState.Running), Ct);
+        await db.ImportLoadPortfolios.Where(row => row.Portfolio.Name == name).ExecuteUpdateAsync(set => set.SetProperty(row => row.IsDone, false), Ct);
+        return await db.ImportLoads.Select(load => new ImportSlice(load.Id, load.Slice)).SingleAsync(Ct);
+    }
+
+    private async Task RunAsync(ImportSlice slice)
+    {
+        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(slice, Ct);
+    }
+
+    private async Task<long> TeamIdAsync(string name)
+    {
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        return await db.Teams.Where(team => team.Name == name).Select(team => team.Id).SingleAsync(Ct);
     }
 
     private async Task<PortfolioMappingRow> RowAsync(string name) => (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Portfolios.Single(row => row.Name == name);

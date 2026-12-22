@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261222113912_AddPortfolioImport")]
+[Migration("20261222131513_AddPortfolioImport")]
 partial class AddPortfolioImport
 {
     /// <inheritdoc />
@@ -1075,6 +1075,10 @@ partial class AddPortfolioImport
                 b.Property<bool>("IsArchived")
                     .HasColumnType("boolean")
                     .HasColumnName("is_archived");
+
+                b.Property<bool>("IsUnavailable")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_unavailable");
 
                 b.Property<string>("Name")
                     .IsRequired()

@@ -21,7 +21,7 @@ public interface IAsanaMappingService
 
     /// <summary>
     ///     Sends a portfolio to a team, which it then goes to whatever team its projects go to; workspace admins only. Refuses with <see cref="Refusal.UnknownPortfolio" />, also for one
-    ///     archived in Asana, and <see cref="Refusal.UnknownTeam" />.
+    ///     archived in Asana, <see cref="Refusal.UnknownTeam" /> and, while a load runs, <see cref="Refusal.ImportRunning" />.
     /// </summary>
     Task<AsanaMappingView> ChangePortfolioTeamAsync(PortfolioTeamChoice choice, CancellationToken cancellationToken);
 

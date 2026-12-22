@@ -1052,6 +1052,6 @@ public enum Refusal
     /// <summary>The portfolio does not list the item, or the caller may not read it.</summary>
     PortfolioItemNotListed,
 
-    /// <summary>A portfolio the import would load has no Hasana team: two teams tie for it or none of its projects was crawled, and no workspace admin chose one.</summary>
+    /// <summary>A portfolio the import would load has no Hasana team: teams tie for it or none of its projects goes to one, and no workspace admin chose one.</summary>
     ImportPortfoliosHaveNoTeam,
 }

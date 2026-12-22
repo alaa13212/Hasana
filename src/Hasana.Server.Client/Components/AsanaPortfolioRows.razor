@@ -9,14 +9,18 @@
             <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-3">
                 <p class="flex min-w-0 grow basis-60 flex-wrap items-center gap-2">
                     <span class="min-w-0 font-medium"><UserText Text="@row.Name"/></span>
-                    @if (row.TeamId is null)
+                    @if (row.IsUnavailable)
+                    {
+                        <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
+                    }
+                    else if (row.TeamId is null)
                     {
                         <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaImportNoTeamBadge"]</span>
                     }
                 </p>
                 @if (!IsClosed && Teams is not null)
                 {
-                    <MappingTeamPicker Id="@($"portfolio-team-{row.PortfolioId}")" TeamId="row.TeamId" Teams="Teams"
+                    <MappingTeamPicker Id="@($"portfolio-team-{row.PortfolioId}")" TeamId="row.TeamId" Teams="Teams" IsDisabled="IsLoading"
                                        OnChoose="teamId => OnChangeTeam.InvokeAsync(new PortfolioTeamChoice { PortfolioId = row.PortfolioId, TeamId = teamId })"/>
                 }
                 else if (row.TeamName is { } teamName)
@@ -44,6 +48,10 @@
     /// <summary>Whether the import was closed.</summary>
     [Parameter]
     public bool IsClosed { get; set; }
+
+    /// <summary>Whether a load runs, which keeps the teams as they are.</summary>
+    [Parameter]
+    public bool IsLoading { get; set; }
 
     /// <summary>The teams to pick from; null while they load.</summary>
     [Parameter]

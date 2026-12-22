@@ -97,13 +97,7 @@
                     }
                     @if (Unavailable.Count > 0)
                     {
-                        <p id="crawl-unavailable" class="flex flex-wrap items-center gap-2 text-sm">
-                            <span>@Localizer.WithUserText("AsanaUnavailableProjects", BRAND)</span>
-                            @foreach (AsanaProjectView project in Unavailable)
-                            {
-                                <span class="badge badge-soft badge-warning h-auto whitespace-normal"><UserText Text="@project.Name"/></span>
-                            }
-                        </p>
+                        <NameBadges Id="crawl-unavailable" Names="Unavailable.Select(project => project.Name)">@Localizer.WithUserText("AsanaUnavailableProjects", BRAND)</NameBadges>
                     }
                     @if (_view.Crawl.MinutesLeft is { } minutes)
                     {
@@ -163,7 +157,7 @@
                     </ItemList>
                 </PageSection>
 
-                <AsanaMapping/>
+                <AsanaMapping Import="_view"/>
 
                 <AsanaImportLoad View="_view" OnChanged="ReloadAsync"/>
 
