@@ -60,10 +60,13 @@
                 return null;
 
             List<MyTaskRow> rows = mine.YourMove.Concat((mine.Sections ?? []).SelectMany(section => section.Tasks)).ToList();
-            List<MyTaskRow> owed = rows.Where(row => row.Owed is { } kind && !strip.Answers.Any(answer => answer.TaskId == row.Task.Id && answer.Kind == kind)).ToList();
-            HashSet<long> listed = [.. owed.Select(row => row.Task.Id), .. strip.Tasks.Select(task => task.TaskId)];
+            HashSet<(long, OwedKind)> shown = strip.Answers.Select(answer => (answer.TaskId, answer.Owed.Kind)).ToHashSet();
+            List<OwedOnTask> owed = rows.SelectMany(row => row.Owed ?? [], (row, ofKind) => new OwedOnTask(row.Task.Id, row.Task.Name, ofKind))
+                .Where(answers => !shown.Contains((answers.TaskId, answers.Owed.Kind)))
+                .ToList();
+            HashSet<long> listed = [.. owed.Select(answers => answers.TaskId), .. strip.Tasks.Select(task => task.TaskId)];
             HashSet<long> late = strip.Intake.Select(item => item.TaskId).ToHashSet();
-            return owed.Select(row => AttentionLine.OwedNext(row, Localizer))
+            return owed.Select(answers => AttentionLine.OwedNext(answers, Localizer))
                 .Concat(_intake.SelectMany(group => AttentionLine.IntakeNext(group with { Tasks = group.Tasks.Where(row => !late.Contains(row.Id)).ToList() }, Localizer)))
                 .Concat(rows.Where(row => row.IsAssigned && !listed.Contains(row.Task.Id)).Select(row => AttentionLine.AssignedNext(row, Localizer)))
                 .OrderBy(line => line.DueDate ?? DateOnly.MaxValue)

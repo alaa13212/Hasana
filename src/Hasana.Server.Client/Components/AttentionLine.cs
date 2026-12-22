@@ -33,11 +33,11 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             IsMilestone = task.IsMilestone,
         };
 
-    /// <summary>The line of a verdict or decision due today or overdue.</summary>
+    /// <summary>The line of the verdicts or the decisions owed on a task, the soonest due today or overdue.</summary>
     public static AttentionLine From(TodayAnswer answer, IStringLocalizer<Strings> localizer) =>
-        new($"today-{KeyOf(answer.Kind)}-{answer.TaskId}", answer.Name, Home.PathOf(answer.TaskId), localizer.Name(answer.Kind))
+        new($"today-{KeyOf(answer.Owed.Kind)}-{answer.TaskId}", answer.Name, Home.PathOf(answer.TaskId), localizer.Owed(answer.Owed))
         {
-            DueDate = answer.DueDate,
+            DueDate = answer.Owed.DueDate,
             IsLate = answer.IsLate,
         };
 
@@ -57,9 +57,9 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             IsLate = owed.IsLate,
         };
 
-    /// <summary>The line of a verdict or decision owed on the task of <paramref name="row" />, which has one, after today.</summary>
-    public static AttentionLine OwedNext(MyTaskRow row, IStringLocalizer<Strings> localizer) =>
-        new($"next-{KeyOf(row.Owed!.Value)}-{row.Task.Id}", row.Task.Name, Home.PathOf(row.Task.Id), localizer.Name(row.Owed.Value)) { DueDate = row.AnswerDue };
+    /// <summary>The line of the verdicts or the decisions owed on a task, the soonest after today.</summary>
+    public static AttentionLine OwedNext(OwedOnTask answers, IStringLocalizer<Strings> localizer) =>
+        new($"next-{KeyOf(answers.Owed.Kind)}-{answers.TaskId}", answers.Name, Home.PathOf(answers.TaskId), localizer.Owed(answers.Owed)) { DueDate = answers.Owed.DueDate };
 
     /// <summary>The line of a task assigned to the person that is not due yet; a paused date is left out.</summary>
     public static AttentionLine AssignedNext(MyTaskRow row, IStringLocalizer<Strings> localizer) =>

@@ -18,14 +18,14 @@ public sealed class TodayStripTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Today", "Your task, late", "Decision you owe", "Intake past target")]
-    [InlineData("ar", "اليوم", "مهمتك، متأخرة", "قرار مطلوب منك", "وارد تجاوز المهلة")]
+    [InlineData("en", "Today", "Your task, late", "3 decisions you owe", "Intake past target")]
+    [InlineData("ar", "اليوم", "مهمتك، متأخرة", "3 قرارات مطلوبة منك", "وارد تجاوز المهلة")]
     public void The_Today_strip_lists_what_to_see_to_at_the_top_of_Home(string code, string title, string late, string decision, string intake)
     {
         UseLanguage(code);
         Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(
             [new TodayTask(11, "Rig the cape", TODAY.AddDays(-1), true)],
-            [new TodayAnswer(12, "Pick a palette", OwedKind.Decision, TODAY, false)],
+            [new TodayAnswer(12, "Pick a palette", new OwedOfKind(OwedKind.Decision, 3, TODAY), false)],
             [new TodayIntakeItem(13, "A new prop", 4, "Props")],
             []));
 

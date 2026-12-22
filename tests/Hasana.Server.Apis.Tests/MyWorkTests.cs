@@ -80,7 +80,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal([reviewed], Ids(waiting.WaitingOnOthers));
         Assert.Equal([newer], Ids(waiting.YourMove));
-        Assert.Equal((reviewed, OwedKind.Review, false), (owed.Task.Id, owed.Owed, owed.IsAssigned));
+        Assert.Equal((reviewed, OwedKind.Review, false), (owed.Task.Id, Assert.Single(owed.Owed!).Kind, owed.IsAssigned));
         Assert.Equal([reviewed, newer], Ids(back.YourMove));
         Assert.True(back.YourMove[0].IsBack);
         Assert.Empty((await MineAsync(_sara)).YourMove);
@@ -113,7 +113,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         await _sara.DecisionRequests.DecideAsync(new DecideForm { TaskId = task, DecisionRequestId = request.Id, Version = request.Version, Outcome = DecisionOutcome.Answered, Answer = "Flat" }, Ct);
 
         Assert.Equal([task], Ids(waiting.WaitingOnOthers));
-        Assert.Equal(OwedKind.Decision, owed.Owed);
+        Assert.Equal(OwedKind.Decision, Assert.Single(owed.Owed!).Kind);
         Assert.True(Assert.Single((await MineAsync(_mona)).YourMove).IsBack);
         Assert.Contains(await ItemsAsync(_mona, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.DecisionMade);
     }
@@ -273,7 +273,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         TodayView today = await Work(_lead).GetTodayAsync(Ct);
 
         Assert.Equal([(late, true), (due, false)], today.Tasks.Select(task => (task.TaskId, task.IsLate)));
-        Assert.Equal([(reviewed, OwedKind.Review, true)], today.Answers.Select(answer => (answer.TaskId, answer.Kind, answer.IsLate)));
+        Assert.Equal([(reviewed, OwedKind.Review, true)], today.Answers.Select(answer => (answer.TaskId, answer.Owed.Kind, answer.IsLate)));
         Assert.Equal([waiting], today.Intake.Select(item => item.TaskId));
         TodayView member = await Work(_huda).GetTodayAsync(Ct);
         Assert.Equal((0, 0, 0), (member.Tasks.Count, member.Answers.Count, member.Intake.Count));
@@ -332,7 +332,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
         MyTasks leads = await MineAsync(copyLead);
         Assert.Empty((await MineAsync(writer)).YourMove);
-        Assert.Equal([OwedKind.Review, OwedKind.Decision], leads.YourMove.Select(row => row.Owed!.Value).Order());
+        Assert.Equal([OwedKind.Review, OwedKind.Decision], leads.YourMove.SelectMany(row => row.Owed!).Select(owed => owed.Kind).Order());
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(14));
         Assert.Equal(2, (await Work(copyLead).GetTodayAsync(Ct)).Answers.Count);
 
@@ -343,17 +343,38 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Today_lists_two_deliverables_owed_on_one_task_once()
+    public async Task What_is_owed_on_a_task_is_told_by_kind_with_its_count_and_soonest_date_and_follows_each_answer()
     {
         long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
-        await _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm
-        {
-            TaskId = task,
-            Deliverables = [new DeliverableForm { Name = "Art", ReviewerIds = [_sara.Id] }, new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] }],
-        }, Ct);
-        _workspace.Server.Clock.Advance(TimeSpan.FromDays(14));
+        await RequestTwoAsync(task, (Today.AddDays(9), Today.AddDays(5)));
+        await AskAsync(task, Today.AddDays(7));
+        await AskAsync(task, Today.AddDays(6));
+        IReadOnlyList<long> deliverables = (await _mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables.Select(deliverable => deliverable.Id).ToList();
+        OwedOfKind decisions = new(OwedKind.Decision, 2, Today.AddDays(6));
 
-        Assert.Equal([task], (await Work(_sara).GetTodayAsync(Ct)).Answers.Select(answer => answer.TaskId));
+        Assert.Equal([new OwedOfKind(OwedKind.Review, 2, Today.AddDays(5)), decisions], await OwedAsync(_sara));
+
+        ChangeSignal sara = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _sara.Id), sara.SignalAsync);
+        await GiveAsync(_sara, (task, deliverables[1], Verdict.Approve));
+        await sara.WaitAsync();
+        Assert.Equal([decisions, new OwedOfKind(OwedKind.Review, 1, Today.AddDays(9))], await OwedAsync(_sara));
+
+        await GiveAsync(_sara, (task, deliverables[0], Verdict.RequestChanges));
+        await sara.WaitAsync();
+        Assert.Equal([decisions], await OwedAsync(_sara));
+    }
+
+    [Fact]
+    public async Task Today_counts_all_that_is_owed_of_a_kind_with_one_due_and_leaves_out_the_kind_with_none()
+    {
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
+        await RequestTwoAsync(task, (Today, Today.AddDays(9)));
+        await AskAsync(task, Today.AddDays(3));
+
+        TodayAnswer answer = Assert.Single((await Work(_sara).GetTodayAsync(Ct)).Answers);
+
+        Assert.Equal((task, new OwedOfKind(OwedKind.Review, 2, Today), false), (answer.TaskId, answer.Owed, answer.IsLate));
     }
 
     [Fact]
@@ -454,6 +475,23 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task GiveAsync(TestWorkspace.Member reviewer, (long TaskId, long DeliverableId, Verdict Verdict) verdict) =>
         reviewer.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = verdict.TaskId, DeliverableId = verdict.DeliverableId, Round = 1, Verdict = verdict.Verdict, Comment = "Note" }, Ct);
+
+    /// <summary>Asks Sara for a verdict on two deliverables of the task, due on the two dates.</summary>
+    private Task RequestTwoAsync(long taskId, (DateOnly Art, DateOnly Copy) due) => _huda.Reviews.RequestApprovalAsync(new RequestApprovalForm
+    {
+        TaskId = taskId,
+        Deliverables =
+        [
+            new DeliverableForm { Name = "Art", ReviewerIds = [_sara.Id], DueDate = due.Art },
+            new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id], DueDate = due.Copy },
+        ],
+    }, Ct);
+
+    private Task AskAsync(long taskId, DateOnly answerBy) =>
+        _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = taskId, Question = "Which?", DeciderId = _sara.Id, AnswerBy = answerBy }, Ct);
+
+    /// <summary>What the member owes on the only task of their Your move.</summary>
+    private async Task<IReadOnlyList<OwedOfKind>> OwedAsync(TestWorkspace.Member member) => Assert.Single((await MineAsync(member)).YourMove).Owed!;
 
     private Task CommentAsync(TestWorkspace.Member author, (long TaskId, string Body) comment) =>
         _workspace.Server.Api<ICommentService>(author.Browser).AddCommentAsync(new NewCommentForm { TaskId = comment.TaskId, Body = comment.Body }, Ct);
