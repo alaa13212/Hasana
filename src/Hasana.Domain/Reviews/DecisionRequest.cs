@@ -173,6 +173,13 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
         Version++;
     }
 
+    /// <summary>Opens the withdrawn request again as it stood.</summary>
+    public void UndoWithdraw()
+    {
+        CurrentRound.EndedAt = null;
+        Version++;
+    }
+
     /// <summary>What <paramref name="viewer" /> may do on this Decision request.</summary>
     public DecisionRights RightsFor(ReviewViewer viewer)
     {

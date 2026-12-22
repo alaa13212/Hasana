@@ -56,6 +56,9 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Whether the review is neither decided nor waited on, after its pending rounds were ended.</summary>
     public bool IsWithdrawn => Outcome == ReviewOutcome.Pending && !IsWaiting;
 
+    /// <summary>Whether any deliverable is a pull request.</summary>
+    public bool HasPullRequest => Deliverables.Any(deliverable => deliverable.PullRequest is not null);
+
     /// <summary>Whether a deliverable that is not optional has a round nothing ended.</summary>
     public bool IsStanding => Required.Any(deliverable => !deliverable.IsOver);
 
@@ -199,7 +202,7 @@ public sealed class WorkReview : ITaskScoped
     }
 
     /// <summary>Ends every pending round at <paramref name="now" />.</summary>
-    public void Cancel(DateTimeOffset now) => End(Deliverables.Where(deliverable => deliverable.IsPending).ToList(), now);
+    public void Cancel(DateTimeOffset now) => SetEnd(Deliverables.Where(deliverable => deliverable.IsPending).ToList(), now);
 
     /// <summary>
     ///     Notes that a person set the task's status by hand: the current rounds end at <paramref name="now" />. While the task stays open,
@@ -209,8 +212,11 @@ public sealed class WorkReview : ITaskScoped
     {
         bool isOpen = !status.IsClosed();
         bool isSentBack = Required.Any(deliverable => deliverable.IsSentBack);
-        End(Deliverables.Where(deliverable => !deliverable.IsOver && !(isOpen && (isSentBack || deliverable.IsSentBack))).ToList(), now);
+        SetEnd(Deliverables.Where(deliverable => !deliverable.IsOver && !(isOpen && (isSentBack || deliverable.IsSentBack))).ToList(), now);
     }
+
+    /// <summary>Opens the ended current rounds of <paramref name="deliverables" /> again as they stood.</summary>
+    public void UndoEnd(IReadOnlyList<Deliverable> deliverables) => SetEnd(deliverables, null);
 
     /// <summary>Whether a task in <paramref name="status" /> was closed by this review: Approved, or Rejected with a rejection still open.</summary>
     public bool IsClosing(WorkStatus status) => status == WorkStatus.Approved || (status == WorkStatus.Rejected && HasOpenRejection);
@@ -263,10 +269,10 @@ public sealed class WorkReview : ITaskScoped
         HasStaleApproval = Deliverables.Any(deliverable => deliverable.HasStaleApproval);
     }
 
-    private void End(List<Deliverable> deliverables, DateTimeOffset now)
+    private void SetEnd(IReadOnlyList<Deliverable> deliverables, DateTimeOffset? end)
     {
         foreach (Deliverable deliverable in deliverables)
-            deliverable.CurrentRound.EndedAt = now;
+            deliverable.CurrentRound.EndedAt = end;
 
         if (deliverables.Count > 0)
             NoteChange();

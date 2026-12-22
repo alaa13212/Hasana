@@ -810,7 +810,7 @@
     private Task RequestStatusAsync(WorkStatus status) => _guard.RequestAsync(StatusRequest.From(_task!, status));
 
     private Task SetStatusAsync(StatusRequest request) =>
-        ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = request.Status }, CancellationToken.None));
+        ChangeAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
 
     private string AssigneeText(AssigneeChoice? choice) => choice is { } picked ? PersonName(picked) : Localizer["Unassigned"];
 
