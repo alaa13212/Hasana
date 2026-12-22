@@ -1,29 +1,27 @@
-using Hasana.Application.Tasks;
-
 namespace Hasana.Server.Client.Components;
 
-/// <summary>Reads open task counts for an assignee picker as it opens, without holding the picker back or failing it.</summary>
-internal sealed class AssigneeLoadLoader(ITaskService tasks, TimeProvider clock, ILogger logger, Action onChanged) : IDisposable
+/// <summary>Reads something extra an assignee picker shows, such as open task counts, without holding the picker back or failing it.</summary>
+internal sealed class PickerExtraLoader<TExtra>(Func<long, CancellationToken, Task<TExtra>> read, TimeProvider clock, ILogger logger, Action onChanged) : IDisposable where TExtra : class
 {
     private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
 
     private CancellationTokenSource? _pending;
     private long? _taskId;
 
-    /// <summary>The latest counts read for the current task; null until read.</summary>
-    public AssigneeLoads? Loads { get; private set; }
+    /// <summary>The latest answer read for the current task; null until read.</summary>
+    public TExtra? Latest { get; private set; }
 
     public void Dispose() => CancelPending();
 
-    /// <summary>Clears any counts and stops any in-flight read.</summary>
+    /// <summary>Clears any answer and stops any in-flight read.</summary>
     public void Clear()
     {
         _taskId = null;
         CancelPending();
-        Loads = null;
+        Latest = null;
     }
 
-    /// <summary>Clears any counts kept for an earlier task.</summary>
+    /// <summary>Clears any answer kept for an earlier task.</summary>
     public void Reset(long taskId)
     {
         if (_taskId == taskId)
@@ -31,10 +29,10 @@ internal sealed class AssigneeLoadLoader(ITaskService tasks, TimeProvider clock,
 
         _taskId = taskId;
         CancelPending();
-        Loads = null;
+        Latest = null;
     }
 
-    /// <summary>Reads the counts for <paramref name="taskId" /> without blocking the caller; ignores stale answers and logs errors or timeouts.</summary>
+    /// <summary>Reads the answer for <paramref name="taskId" /> without blocking the caller; ignores stale answers and logs errors or timeouts.</summary>
     public Task BeginLoadAsync(long taskId)
     {
         _taskId = taskId;
@@ -58,10 +56,10 @@ internal sealed class AssigneeLoadLoader(ITaskService tasks, TimeProvider clock,
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, limit.Token);
         try
         {
-            AssigneeLoads read = await tasks.GetAssigneeLoadsAsync(taskId, linked.Token).WaitAsync(linked.Token);
+            TExtra answer = await read(taskId, linked.Token).WaitAsync(linked.Token);
             if (!cancellation.IsCancellationRequested && _taskId == taskId)
             {
-                Loads = read;
+                Latest = answer;
                 onChanged();
             }
         }
@@ -70,10 +68,10 @@ internal sealed class AssigneeLoadLoader(ITaskService tasks, TimeProvider clock,
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Assignee picker load: reading open task counts failed or timed out for TaskId={TaskId}.", taskId);
+            logger.LogWarning(exception, "Assignee picker: reading {Extra} failed or timed out for TaskId={TaskId}.", typeof(TExtra), taskId);
             if (!cancellation.IsCancellationRequested && _taskId == taskId)
             {
-                Loads = null;
+                Latest = null;
                 onChanged();
             }
         }

@@ -190,12 +190,12 @@
                             {
                                 <PropertyPicker TValue="AssigneeChoice?" Id="task-assignee" Label="@Localizer["Assignee"]" Items="AssigneeChoices" ItemText="AssigneeText"
                                                 GroupText="AssigneeGroup" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Value="CurrentChoice" ValueChanged="AssignAsync"
-                                                OnOpening="() => _assigneeLoads.BeginLoadAsync(TaskId)">
+                                                Recents="Recents" OnOpening="() => _assigneeLoads.BeginLoadAsync(TaskId)">
                                     <Leading Context="choice">
                                         <PersonAvatar PersonId="choice!.Value.PersonId" Name="@PersonName(choice.Value)" IsSmall="true"/>
                                     </Leading>
                                     <Trailing Context="choice">
-                                        <AssigneeLoadBadge Loads="_assigneeLoads.Loads" PersonId="choice!.Value.PersonId"/>
+                                        <AssigneeLoadBadge Loads="_assigneeLoads.Latest" PersonId="choice!.Value.PersonId"/>
                                     </Trailing>
                                 </PropertyPicker>
                                 @if (task.Assignee is null && !task.IsTriageAwaited() && OwnChoice is { } own)
@@ -393,7 +393,8 @@
     private readonly LiveGuard<string> _descriptionGuard = new();
     private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
-    private AssigneeLoadLoader _assigneeLoads = null!;
+    private PickerExtraLoader<AssigneeLoads> _assigneeLoads = null!;
+    private PickerExtraLoader<IReadOnlyList<RecentAssignee>> _recents = null!;
     private bool _isDraftOutdated;
     private string _storedDescription = string.Empty;
     private TaskFeed? _feed;
@@ -467,6 +468,20 @@
             .Select(person => new AssigneeChoice(person.Id, team.Id))),
     ];
 
+    /// <summary>The people the signed-in person last assigned tasks to, as choices, below themselves.</summary>
+    private PickerRecents<AssigneeChoice?>? Recents =>
+        _recents.Latest is not { } recent
+            ? null
+            : new PickerRecents<AssigneeChoice?>
+            {
+                Picks = recent.Select(pick => (AssigneeChoice?)new AssigneeChoice(pick.PersonId, _people.Any(person => person.Id == pick.PersonId) ? null : pick.TeamId)).ToList(),
+                Heading = Localizer["RecentAssignees"],
+                RestHeading = Localizer["OwningTeam"],
+                PersonOf = choice => choice?.PersonId,
+                IsLeading = choice => choice is not { } offered || offered == new AssigneeChoice(Me?.Id ?? 0),
+                Note = choice => choice?.TeamId is { } teamId ? TeamText(teamId) : null,
+            };
+
     private AssigneeChoice? CurrentChoice => _task!.Assignee is { } assignee ? new AssigneeChoice(assignee.Id) : null;
 
     /// <summary>No team while the task has none, then every team.</summary>
@@ -475,6 +490,7 @@
     public override async ValueTask DisposeAsync()
     {
         _assigneeLoads.Dispose();
+        _recents.Dispose();
         await _watches.DisposeAsync();
         await _keeper.DisposeAsync();
         await base.DisposeAsync();
@@ -484,7 +500,8 @@
     {
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Description };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, ShowDraft, ResetDescription, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
-        _assigneeLoads = new AssigneeLoadLoader(TaskService, Clock, Logger, () => InvokeAsync(StateHasChanged));
+        _assigneeLoads = new PickerExtraLoader<AssigneeLoads>(TaskService.GetAssigneeLoadsAsync, Clock, Logger, () => InvokeAsync(StateHasChanged));
+        _recents = new PickerExtraLoader<IReadOnlyList<RecentAssignee>>((taskId, cancellationToken) => TaskService.GetRecentAssigneesAsync(taskId, false, cancellationToken), Clock, Logger, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
@@ -645,6 +662,7 @@
         catch (RefusedException)
         {
             _assigneeLoads.Clear();
+            _recents.Clear();
             _task = null;
             _parent = null;
             _people = [];
@@ -660,6 +678,9 @@
             _isMissing = true;
             return false;
         }
+
+        if (_task.CanAssign)
+            _ = _recents.BeginLoadAsync(TaskId);
 
         _return.TaskId = TaskId;
         _isMissing = false;

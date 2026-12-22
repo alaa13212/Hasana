@@ -34,6 +34,8 @@ internal sealed class TaskHands(
     ICurrentSession session,
     TimeProvider clock) : ITaskHands
 {
+    private const int MAX_RECENT_ASSIGNEES = 5;
+
     public async Task<bool> MayAssignAsync(long teamId, CancellationToken cancellationToken)
     {
         AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
@@ -65,6 +67,30 @@ internal sealed class TaskHands(
         return teams.Select(team => new TeamChoice(team.Id, team.Name, people[team.Id].ToList())).ToList();
     }
 
+    public async Task<IReadOnlyList<RecentAssignee>> ListRecentAssigneesAsync(long teamId, bool isTeamOnly, CancellationToken cancellationToken)
+    {
+        if (!await MayAssignAsync(teamId, cancellationToken))
+            return [];
+
+        long callerId = session.RequirePersonId();
+        long[] teamIds = isTeamOnly ? [teamId] : await ReadAssigningTeamsAsync(callerId, cancellationToken);
+        IQueryable<TeamMembership> seats = db.TeamMemberships.AsNoTracking()
+            .Where(seat => teamIds.Contains(seat.TeamId) && seat.Role != TeamRole.Guest && seat.PersonId != callerId && seat.Person.DeactivatedAt == null);
+        List<long> recent = await db.TaskActivities
+            .Where(entry => entry.ActorId == callerId && entry.Kind == ActivityKind.Assigned && seats.Any(seat => seat.PersonId == entry.TargetId))
+            .GroupBy(entry => entry.TargetId!.Value)
+            .OrderByDescending(entries => entries.Max(entry => entry.At)).ThenByDescending(entries => entries.Max(entry => entry.Id))
+            .Select(entries => entries.Key)
+            .Take(MAX_RECENT_ASSIGNEES)
+            .ToListAsync(cancellationToken);
+        List<TeamMembership> theirs = await InPlacingOrder(seats.Where(seat => recent.Contains(seat.PersonId)), teamId).ToListAsync(cancellationToken);
+        return recent
+            .Select(personId => theirs.FirstOrDefault(seat => seat.PersonId == personId))
+            .OfType<TeamMembership>()
+            .Select(seat => new RecentAssignee(seat.PersonId, seat.TeamId))
+            .ToList();
+    }
+
     public async Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken)
     {
         AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await PlaceInTeamAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
@@ -84,6 +110,19 @@ internal sealed class TaskHands(
             TaskHandIntentionBase.Claim claim => ClaimAsync(claim.TaskId, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(intention)),
         };
+
+    /// <summary>Memberships in the order a person's teams are tried for a task of <paramref name="taskTeamId" />: that team, then the others by name.</summary>
+    private static IQueryable<TeamMembership> InPlacingOrder(IQueryable<TeamMembership> memberships, long taskTeamId) =>
+        memberships.OrderByDescending(membership => membership.TeamId == taskTeamId).ThenBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId);
+
+    /// <summary>The ids of the teams the person assigns in.</summary>
+    private async Task<long[]> ReadAssigningTeamsAsync(long personId, CancellationToken cancellationToken)
+    {
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        WorkspaceStanding standing = await db.ReadStandingAsync(personId, cancellationToken);
+        List<long> leadOnly = await db.Teams.Where(team => team.IsLeadOnly).Select(team => team.Id).ToListAsync(cancellationToken);
+        return tree.TeamIds.Where(id => AssignmentRule.MayAssign(tree.RightsIn(id, standing), leadOnly.Contains(id))).ToArray();
+    }
 
     private async Task AssignAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
@@ -329,11 +368,9 @@ internal sealed class TaskHands(
         if (!await db.People.AnyAsync(person => person.Id == wanted.PersonId && person.DeactivatedAt == null, cancellationToken))
             throw new RefusedException(Refusal.UnknownPerson);
 
-        List<TeamMembership> seats = await db.TeamMemberships.AsNoTracking()
-            .Where(membership => membership.PersonId == wanted.PersonId && (wanted.NamedTeamId == null || membership.TeamId == wanted.NamedTeamId))
-            .OrderByDescending(membership => membership.TeamId == wanted.TaskTeamId)
-            .ThenBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId)
-            .ToListAsync(cancellationToken);
+        IQueryable<TeamMembership> theirs = db.TeamMemberships.AsNoTracking()
+            .Where(membership => membership.PersonId == wanted.PersonId && (wanted.NamedTeamId == null || membership.TeamId == wanted.NamedTeamId));
+        List<TeamMembership> seats = await InPlacingOrder(theirs, wanted.TaskTeamId).ToListAsync(cancellationToken);
         foreach (TeamMembership seat in seats)
         {
             AssignmentAttempt attempt = await AttemptAsync(seat.TeamId, seat.Role, cancellationToken);

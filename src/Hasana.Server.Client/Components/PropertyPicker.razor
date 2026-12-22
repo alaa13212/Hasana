@@ -33,23 +33,28 @@
                 </label>
             }
             <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" class="picker-list">
-                @{ string? group = null; }
-                @foreach (int index in Matches)
+                @{ PickerPlace above = default; }
+                @foreach (PickerPlace place in Matches)
                 {
+                    int index = place.Index;
                     TValue item = Items[index];
                     bool isCurrent = EqualityComparer<TValue>.Default.Equals(item, Value);
-                    @if (GroupText?.Invoke(item) is { } named && named != group)
+                    @if (place.Group is { } named && (named != above.Group || place.IsRecent != above.IsRecent))
                     {
-                        group = named;
-                        <li role="presentation" class="picker-group" dir="auto">@named</li>
+                        <li @key="@((named, place.IsRecent, index))" role="presentation" class="picker-group"><bdi dir="auto">@named</bdi></li>
                     }
-                    <li role="option" aria-selected="@(isCurrent ? "true" : "false")">
+                    above = place;
+                    <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")">
                         <button @ref="_options[index]" id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" @onclick="() => PickAsync(item)">
                             @if (Leading is not null && !IsEmpty(item))
                             {
                                 @Leading(item)
                             }
                             <span class="truncate">@ItemText(item)</span>
+                            @if (place.Note is { } note)
+                            {
+                                <span class="picker-option-note" dir="auto">@note</span>
+                            }
                             @if ((Trailing is not null && !IsEmpty(item)) || isCurrent)
                             {
                                 <span class="picker-option-end">
@@ -87,6 +92,7 @@
     private ElementReference _menu;
     private ElementReference _searchBox;
     private IAsyncDisposable? _keyDefaults;
+    private PickerRecents<TValue>? _shownRecents;
     private string _search = string.Empty;
     private int _reached = NO_OPTION;
     private bool _isOpen;
@@ -125,17 +131,30 @@
     [Parameter]
     public Func<TValue, string?>? GroupText { get; set; }
 
+    /// <summary>The recent picks to list first, which an open list takes in the next time it opens; null for none.</summary>
+    [Parameter]
+    public PickerRecents<TValue>? Recents { get; set; }
+
     /// <summary>Classes added to the picker.</summary>
     [Parameter]
     public string? Class { get; set; }
 
-    /// <summary>The places in <see cref="PickerBase{TValue}.Items" /> of the options the search leaves.</summary>
-    private IReadOnlyList<int> Matches => Enumerable.Range(0, Items.Count).Where(index => IsMatch(Items[index])).ToList();
+    /// <summary>The options the search leaves, in the order they are listed.</summary>
+    private IReadOnlyList<PickerPlace> Matches =>
+        _search.Trim().Length == 0 && _shownRecents is { } recents
+            ? recents.Arrange(Items, GroupText)
+            : Enumerable.Range(0, Items.Count).Where(index => IsMatch(Items[index])).Select(index => new PickerPlace(index, GroupText?.Invoke(Items[index]))).ToList();
 
     public async ValueTask DisposeAsync()
     {
         if (_keyDefaults is not null)
             await _keyDefaults.DisposeAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!_isOpen)
+            _shownRecents = Recents;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -169,6 +188,7 @@
         if (_isOpen)
             return CloseAsync();
 
+        _shownRecents = Recents;
         _search = string.Empty;
         _reached = NO_OPTION;
         _isOpen = true;
@@ -200,12 +220,12 @@
     /// <summary>Moves focus to the option at <paramref name="place" /> of those the search leaves, or to the nearest end.</summary>
     private async Task ReachAsync(int place)
     {
-        IReadOnlyList<int> matches = Matches;
+        IReadOnlyList<PickerPlace> matches = Matches;
         if (matches.Count == 0)
             return;
 
         _reached = Math.Clamp(place, 0, matches.Count - 1);
-        if (_options.TryGetValue(matches[_reached], out ElementReference option))
+        if (_options.TryGetValue(matches[_reached].Index, out ElementReference option))
             await option.FocusAsync();
     }
 
@@ -232,7 +252,7 @@
                 await _searchBox.FocusAsync();
                 break;
             case ENTER_KEY when _reached == NO_OPTION && _search.Trim().Length > 0 && Matches.Count > 0:
-                await PickAsync(Items[Matches[0]]);
+                await PickAsync(Items[Matches[0].Index]);
                 break;
         }
     }

@@ -3,6 +3,7 @@
 @using Hasana.Application.Calendar
 @using Hasana.Application.Intake
 @using Hasana.Application.People
+@using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
@@ -35,13 +36,13 @@
                             <div class="assignee-field">
                                 <span class="assignee-field-label">@choice.Label</span>
                                 <PropertyPicker TValue="long?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
-                                                SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Class="assignee-field-picker"
-                                                Value="choice.Value" ValueChanged="choice.ValueChanged" OnOpening="() => _assigneeLoads.BeginLoadAsync(Detail.Id)">
+                                                GroupText="_ => Detail.AssigneeTeam?.Name" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Class="assignee-field-picker"
+                                                Value="choice.Value" ValueChanged="choice.ValueChanged" Recents="Recents" OnOpening="() => _assigneeLoads.BeginLoadAsync(Detail.Id)">
                                     <Leading Context="personId">
                                         <PersonAvatar PersonId="personId!.Value" Name="@AssignableText(personId)" IsSmall="true"/>
                                     </Leading>
                                     <Trailing Context="personId">
-                                        <AssigneeLoadBadge Loads="_assigneeLoads.Loads" PersonId="personId!.Value"/>
+                                        <AssigneeLoadBadge Loads="_assigneeLoads.Latest" PersonId="personId!.Value"/>
                                     </Trailing>
                                 </PropertyPicker>
                             </div>
@@ -86,7 +87,8 @@
     private readonly AskRequesterForm _question = new();
     private readonly MergeDuplicateForm _merge = new();
     private readonly DeclineForm _decline = new();
-    private AssigneeLoadLoader _assigneeLoads = null!;
+    private PickerExtraLoader<AssigneeLoads> _assigneeLoads = null!;
+    private PickerExtraLoader<IReadOnlyList<RecentAssignee>> _recents = null!;
     private IReadOnlyList<PersonSummary> _assignable = [];
     private IReadOnlyList<OriginalChoice> _originals = [];
     private WorkingCalendar? _calendar;
@@ -102,18 +104,39 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<TeamChoice> Teams { get; set; } = [];
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     private IReadOnlyList<long?> OriginalIds => [null, .. _originals.Select(original => (long?)original.Id)];
 
-    private IReadOnlyList<long?> AssignableIds => _assignable.Select(person => (long?)person.Id).ToList();
+    /// <summary>The people to accept the task for, the signed-in person first.</summary>
+    private IReadOnlyList<long?> AssignableIds => _assignable.OrderBy(person => person.Id != Me?.Id).Select(person => (long?)person.Id).ToList();
+
+    /// <summary>The people of the team the signed-in person last assigned tasks to, below themselves.</summary>
+    private PickerRecents<long?>? Recents =>
+        _recents.Latest is not { } recent
+            ? null
+            : new PickerRecents<long?>
+            {
+                Picks = recent.Select(pick => (long?)pick.PersonId).ToList(),
+                Heading = Localizer["RecentAssignees"],
+                PersonOf = personId => personId,
+                IsLeading = personId => personId == Me?.Id,
+            };
 
     /// <summary>Whether the team has nobody the task could be accepted for.</summary>
     private bool IsWithoutPeople => Detail.Triage.CanTriage && _areAssignableRead && _assignable.Count == 0;
 
-    public void Dispose() => _assigneeLoads.Dispose();
+    public void Dispose()
+    {
+        _assigneeLoads.Dispose();
+        _recents.Dispose();
+    }
 
     protected override async Task OnInitializedAsync()
     {
-        _assigneeLoads = new AssigneeLoadLoader(TaskService, Clock, Logger, () => InvokeAsync(StateHasChanged));
+        _assigneeLoads = new PickerExtraLoader<AssigneeLoads>(TaskService.GetAssigneeLoadsAsync, Clock, Logger, () => InvokeAsync(StateHasChanged));
+        _recents = new PickerExtraLoader<IReadOnlyList<RecentAssignee>>((taskId, cancellationToken) => TaskService.GetRecentAssigneesAsync(taskId, true, cancellationToken), Clock, Logger, () => InvokeAsync(StateHasChanged));
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
     }
 
@@ -124,11 +147,15 @@
 
         _shown = Detail;
         _assigneeLoads.Reset(Detail.Id);
+        _recents.Reset(Detail.Id);
         _accept.TaskId = _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
         _accept.DueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopyInIntake).DueDateWhenNoneNamed;
         _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
         _assignable = Detail.Triage.CanTriage ? await TaskService.GetAssignableAsync(Detail.Id, CancellationToken.None) : [];
         _areAssignableRead = true;
+        if (_assignable.Count > 0)
+            _ = _recents.BeginLoadAsync(Detail.Id);
+
         _accept.PersonId = Detail.SuggestedAssignee is { } suggested && _assignable.Any(person => person.Id == suggested.Id)
             ? suggested.Id
             : _assignable.FirstOrDefault()?.Id;

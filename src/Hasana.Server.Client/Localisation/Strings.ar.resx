@@ -6300,4 +6300,7 @@
   <data name="AssigneeLoadFullScreenReader" xml:space="preserve">
     <value>{0} من {1} مهام مفتوحة، ممتلئ</value>
   </data>
+  <data name="RecentAssignees" xml:space="preserve">
+    <value>مؤخرًا</value>
+  </data>
 </root>

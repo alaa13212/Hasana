@@ -17,6 +17,12 @@ internal interface ITaskHands
     Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    ///     The other people the caller last assigned tasks to and may assign to a task of <paramref name="teamId" />, most recent first, a handful at most;
+    ///     only people of that team when <paramref name="isTeamOnly" />.
+    /// </summary>
+    Task<IReadOnlyList<RecentAssignee>> ListRecentAssigneesAsync(long teamId, bool isTeamOnly, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Where assigning as <paramref name="form" /> asks places <paramref name="task" />: on the person, or in their team's Intake with them as its Suggested
     ///     assignee; refuses as assigning does.
     /// </summary>

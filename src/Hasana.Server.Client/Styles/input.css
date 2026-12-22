@@ -3278,6 +3278,21 @@
         box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
     }
 
+    /* On a phone the assignee's list ends where its row does, so it stays on the screen. */
+    @media (width < 40rem) {
+        .assignee-property {
+            position: relative;
+        }
+
+        .assignee-property > .property-picker {
+            position: static;
+        }
+
+        .assignee-property > .property-picker > .picker-menu {
+            inset-inline: auto 0;
+        }
+    }
+
     .picker-list {
         display: flex;
         flex-direction: column;
@@ -3354,6 +3369,17 @@
 
     .picker-option.is-current {
         font-weight: 600;
+    }
+
+    /* Gives way to the words it follows, so a long name keeps most of the line. */
+    .picker-option-note {
+        flex: 0 3 auto;
+        min-inline-size: 0;
+        overflow: hidden;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .picker-option-end {

@@ -284,6 +284,15 @@ internal sealed class TaskService(
         return new AssigneeLoads(memberCapacity, personIds.ToDictionary(id => id, id => counts.GetValueOrDefault(id)));
     }
 
+    public async Task<IReadOnlyList<RecentAssignee>> GetRecentAssigneesAsync(long taskId, bool isTeamOnly, CancellationToken cancellationToken)
+    {
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        if (task.IsInIntake && !await triage.MayTriageAsync(task, cancellationToken))
+            return [];
+
+        return await hands.ListRecentAssigneesAsync(task.AssigningTeamId, isTeamOnly || task.IsClosed, cancellationToken);
+    }
+
     public Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken) =>
         hands.ChangeAsync(new TaskHandIntentionBase.Return(form), cancellationToken);
 

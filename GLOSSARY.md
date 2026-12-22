@@ -133,6 +133,9 @@ A team in which only its lead and Dispatchers, and those of teams above it, assi
 **Assignee team**:
 The team a task is assigned to; its rules say who assigns the task, and until a task has one the owning project's team's rules do. A closed task is given only to a person of that team, until it is reopened. Its lead and Dispatchers, and the assignee, may change the task and its subtasks, beside those who work on the owning team's projects, but not the projects it lives in.
 
+**Recent assignees**:
+Up to five other people someone last assigned tasks to, themselves or through their agent, and may assign the open task to; the assignee picker and the Accept dialog list them first, latest on top. Worked out from the Activity history, so an assignment to a team or one that only suggested a person never counts.
+
 **Intake**:
 A team's queue of open tasks assigned to the team with no person yet; anyone can read it, without the tasks they could not otherwise see, and a team's Intake page also lists every team below it. A task landing in it tells that team's own lead and Dispatchers, and its assignee may return a task to it with a note. The page also lists, apart, the tasks of those teams that need reassignment.
 
