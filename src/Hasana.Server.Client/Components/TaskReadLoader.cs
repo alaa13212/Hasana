@@ -3,7 +3,7 @@ namespace Hasana.Server.Client.Components;
 /// <summary>Holds the latest answer of a read about one task, such as its assignees' open task counts, without holding back or failing the control that shows it.</summary>
 internal sealed class TaskReadLoader<TAnswer>(Func<long, CancellationToken, Task<TAnswer>> read, TimeProvider clock, ILogger logger, Action onChanged) : IDisposable where TAnswer : class
 {
-    private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+    private const int READ_LIMIT_SECONDS = 5;
 
     private CancellationTokenSource? _pending;
     private long? _taskId;
@@ -61,7 +61,7 @@ internal sealed class TaskReadLoader<TAnswer>(Func<long, CancellationToken, Task
     private async Task ReadAsync(long taskId, CancellationTokenSource pending)
     {
         CancellationToken cancellation = pending.Token;
-        using CancellationTokenSource limit = new(READ_LIMIT, clock);
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(READ_LIMIT_SECONDS), clock);
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, limit.Token);
         try
         {
