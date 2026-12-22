@@ -250,6 +250,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMentionFollowing, MentionFollowing>();
         services.AddScoped<IMentionRelating, MentionRelating>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();

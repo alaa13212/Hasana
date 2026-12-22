@@ -2,6 +2,7 @@ using Hasana.Domain.Import;
 using Hasana.Domain.Comments;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Deletion;
@@ -199,7 +200,8 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the task may be given a Repeat: it is open and has a Due date to schedule from.</summary>
     public bool CanHaveRepeat => !IsClosed && DueDate is not null;
 
-    /// <summary>Whether completing the task makes its next copy.</summary>
+    /// <summary>Whether closing the task makes its next copy.</summary>
+    [MemberNotNullWhen(true, nameof(Repeat), nameof(DueDate))]
     public bool HasNextCopy => Repeat is not null && DueDate is not null;
 
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>

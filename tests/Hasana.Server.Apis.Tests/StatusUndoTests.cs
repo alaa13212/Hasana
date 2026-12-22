@@ -150,6 +150,77 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_answer_given_while_the_decline_could_be_undone_is_told_once_to_whoever_asked_after_the_Undo()
+    {
+        long request = await RequestedOfEngineeringAsync();
+        await Intake(_cast.Lina).AskRequesterAsync(new AskRequesterForm { TaskId = request, Question = "Which aspect ratio?" }, Ct);
+        StatusChangeResult declined = await Intake(_cast.Lina).DeclineAsync(new DeclineForm { TaskId = request, Reason = "No answer", IsNoticeHeld = true }, Ct);
+        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await CommentAsync(_cast.Mona, new NewCommentForm { TaskId = request, Body = "Wide" });
+        await CommentAsync(_cast.Mona, new NewCommentForm { TaskId = request, Body = "Or square" });
+        Assert.Equal(0, await _cast.Workspace.ToldAsync(_cast.Lina, NoticeKind.QuestionAnswered));
+
+        await _cast.Lina.Undo.UndoAsync(declined.UndoToken!.Value, Ct);
+        await _cast.Workspace.ExpireDateChangesAsync();
+
+        Assert.Equal(1, await _cast.Workspace.ToldAsync(_cast.Lina, NoticeKind.QuestionAnswered));
+    }
+
+    [Fact]
+    public async Task An_answer_given_while_the_completion_could_be_undone_is_told_once_and_brings_the_task_back_to_its_assignee()
+    {
+        long request = await QuestionedTaskOfOmarAsync();
+        StatusChangeResult completed = await CompleteAsync(_cast.Omar, request);
+        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await CommentAsync(_cast.Mona, new NewCommentForm { TaskId = request, Body = "Wide" });
+
+        await _cast.Omar.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
+
+        Assert.True(Assert.Single((await MineAsync(_cast.Omar)).YourMove).IsBack);
+        Assert.Equal((1, 1), (await _cast.Workspace.ToldAsync(_cast.Omar, NoticeKind.QuestionAnswered), await _cast.Workspace.ToldAsync(_cast.Lina, NoticeKind.QuestionAnswered)));
+    }
+
+    [Fact]
+    public async Task A_question_the_Requester_answered_and_took_back_is_open_again_after_the_Undo()
+    {
+        long request = await QuestionedTaskOfOmarAsync();
+        StatusChangeResult completed = await CompleteAsync(_cast.Omar, request);
+        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await _cast.Workspace.Server.Api<ICommentService>(_cast.Mona.Browser).DeleteCommentAsync(await CommentAsync(_cast.Mona, new NewCommentForm { TaskId = request, Body = "Wide" }), Ct);
+
+        await _cast.Omar.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
+
+        Assert.Equal([request], (await MineAsync(_cast.Omar)).WaitingOnOthers.Select(row => row.Task.Id));
+        Assert.Equal(0, await _cast.Workspace.ToldAsync(_cast.Lina, NoticeKind.QuestionAnswered));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_question_ended_by_assigning_the_completed_task_to_its_Requester_stays_ended_after_the_Undo(bool isPassedOn)
+    {
+        long request = await QuestionedTaskOfOmarAsync();
+        TestWorkspace.Member assignee = isPassedOn ? _cast.Omar : _cast.Mona;
+        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
+        {
+            db.TeamMemberships.Add(new TeamMembership { PersonId = _cast.Mona.Id, TeamId = _cast.EngineeringId, Role = TeamRole.Member });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        StatusChangeResult completed = await CompleteAsync(_cast.Mona, request);
+        await _cast.Lina.AssignAsync(request, _cast.Mona.Id);
+        if (isPassedOn)
+            await _cast.Lina.AssignAsync(request, _cast.Omar.Id);
+
+        await _cast.Mona.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
+
+        MyTasks mine = await MineAsync(assignee);
+        Assert.Contains(request, mine.YourMove.Select(row => row.Task.Id));
+        Assert.Empty(mine.WaitingOnOthers);
+        Assert.Equal(0, await _cast.Workspace.ToldAsync(_cast.Lina, NoticeKind.QuestionAnswered));
+    }
+
+    [Fact]
     public async Task Undoing_a_completion_opens_the_withdrawn_decision_and_its_Due_date_pause_runs_on()
     {
         await _cast.Mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(DUE) }, Ct);
@@ -242,6 +313,45 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Closing_as_Rejected_after_a_review_and_merging_a_duplicate_offer_no_Undo_and_tell_at_once()
+    {
+        long blocked = await BlockedBySketchAsync();
+        await _cast.Mona.RequestApprovalAsync(_task, _sara);
+        long deliverable = (await _sara.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables[0].Id;
+        await _sara.Reviews.GiveVerdictAsync(new Application.Reviews.VerdictForm { TaskId = _task, DeliverableId = deliverable, Round = 1, Verdict = Domain.Reviews.Verdict.Reject, Comment = "Start over" }, Ct);
+
+        Assert.Equal(StatusChangeResult.NONE, await SetAsync(_cast.Mona, WorkStatus.Rejected));
+
+        Assert.Equal(WorkStatus.Rejected, (await StateAsync(_task)).Status);
+        Assert.Equal(1, await _cast.Workspace.ToldAsync(_sara, NoticeKind.BlockingTaskCompleted));
+
+        long duplicate = await RequestedOfEngineeringAsync();
+        await _cast.Workspace.Server.Api<IDependencyService>(_cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = blocked, OtherTaskId = duplicate, Direction = DependencyDirection.BlockedBy }, Ct);
+        await Intake(_cast.Lina).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Rig the hero, again") }, Ct);
+
+        Assert.Equal(WorkStatus.Rejected, (await StateAsync(duplicate)).Status);
+        Assert.Equal(1, await _cast.Workspace.ToldAsync(_cast.Mona, NoticeKind.MergedAsDuplicate));
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        Assert.Empty(await db.StatusChanges.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Undoing_a_reopen_is_refused_while_the_task_repeats()
+    {
+        await _cast.Mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(DUE) }, Ct);
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+        StatusChangeResult reopened = await SetAsync(_cast.Mona, WorkStatus.ToDo);
+        await _cast.Mona.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = _task, Kind = RepeatKind.WorkingDays }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoChangedSince, () => _cast.Mona.Undo.UndoAsync(reopened.UndoToken!.Value, Ct));
+        Assert.Equal((WorkStatus.ToDo, null), await StateAsync(_task));
+
+        await _cast.Mona.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = _task, Kind = null }, Ct);
+        await _cast.Mona.Undo.UndoAsync(reopened.UndoToken!.Value, Ct);
+        Assert.Equal(WorkStatus.Done, (await StateAsync(_task)).Status);
+    }
+
+    [Fact]
     public async Task Undo_is_refused_to_another_person_and_once_the_status_moved_but_not_for_other_edits()
     {
         StatusChangeResult first = await SetAsync(_cast.Mona, WorkStatus.Done);
@@ -281,10 +391,7 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_Milestone_loses_and_keeps_its_reached_entry_with_the_Undo_and_its_late_notice_is_held()
     {
-        await _cast.Mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(new DateOnly(2026, 12, 7)) }, Ct);
-        await _cast.Mona.Projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = _cast.ProjectId, PersonId = _sara.Id }, Ct);
-        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
-        await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task, IsMilestone = true }, Ct);
+        await MakeLateMilestoneOfSaraAsync();
         int reached = await ReachedAsync();
 
         StatusChangeResult reopened = await SetAsync(_cast.Mona, WorkStatus.ToDo);
@@ -301,6 +408,40 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(reached + 1, await ReachedAsync());
         await _cast.Mona.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
         Assert.Equal((reached, 1), (await ReachedAsync(), await _cast.Workspace.ToldAsync(_sara, NoticeKind.MilestoneLate)));
+    }
+
+    [Theory]
+    [InlineData(WorkStatus.ToDo)]
+    [InlineData(WorkStatus.InProgress)]
+    public async Task A_late_Milestone_reopened_twice_within_the_offer_tells_its_owner_once(WorkStatus last)
+    {
+        await MakeLateMilestoneOfSaraAsync();
+        await SetAsync(_cast.Mona, WorkStatus.ToDo);
+        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await SetAsync(_cast.Mona, WorkStatus.Done);
+        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await SetAsync(_cast.Mona, last);
+
+        await _cast.Workspace.ExpireDateChangesAsync();
+
+        Assert.Equal(1, await _cast.Workspace.ToldAsync(_sara, NoticeKind.MilestoneLate));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_late_Milestone_reopened_tells_its_owner_once_when_work_starts_or_its_next_completion_is_undone(bool isCompletedAgain)
+    {
+        await MakeLateMilestoneOfSaraAsync();
+        await SetAsync(_cast.Mona, WorkStatus.ToDo);
+        if (isCompletedAgain)
+            await _cast.Mona.Undo.UndoAsync((await SetAsync(_cast.Mona, WorkStatus.Done)).UndoToken!.Value, Ct);
+        else
+            await SetAsync(_cast.Mona, WorkStatus.InProgress);
+
+        await _cast.Workspace.ExpireDateChangesAsync();
+
+        Assert.Equal(1, await _cast.Workspace.ToldAsync(_sara, NoticeKind.MilestoneLate));
     }
 
     [Fact]
@@ -352,6 +493,27 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     private Task<StatusChangeResult> SetAsync(TestWorkspace.Member member, WorkStatus status) =>
         member.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = status, IsNoticeHeld = true }, Ct);
 
+    private static Task<StatusChangeResult> CompleteAsync(TestWorkspace.Member member, long taskId) =>
+        member.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
+
+    /// <summary>Makes the sketch, completed, a Milestone past its date in a project Sara owns.</summary>
+    private async Task MakeLateMilestoneOfSaraAsync()
+    {
+        await _cast.Mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(new DateOnly(2026, 12, 7)) }, Ct);
+        await _cast.Mona.Projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = _cast.ProjectId, PersonId = _sara.Id }, Ct);
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+        await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task, IsMilestone = true }, Ct);
+    }
+
+    /// <summary>A task Mona asked Engineering for, given to Omar, with Lina's question to Mona unanswered.</summary>
+    private async Task<long> QuestionedTaskOfOmarAsync()
+    {
+        long request = await RequestedOfEngineeringAsync();
+        await Intake(_cast.Lina).AskRequesterAsync(new AskRequesterForm { TaskId = request, Question = "Which aspect ratio?" }, Ct);
+        await _cast.Lina.AssignAsync(request, _cast.Omar.Id);
+        return request;
+    }
+
     /// <summary>A task of Sara that waits on the sketch.</summary>
     private async Task<long> BlockedBySketchAsync()
     {
@@ -370,7 +532,7 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
 
     private IIntakeService Intake(TestWorkspace.Member member) => _cast.Workspace.Server.Api<IIntakeService>(member.Browser);
 
-    private Task CommentAsync(TestWorkspace.Member member, NewCommentForm comment) =>
+    private Task<long> CommentAsync(TestWorkspace.Member member, NewCommentForm comment) =>
         _cast.Workspace.Server.Api<ICommentService>(member.Browser).AddCommentAsync(comment, Ct);
 
     private Task<MyTasks> MineAsync(TestWorkspace.Member member) => _cast.Workspace.Server.Api<IMyWorkService>(member.Browser).GetMyTasksAsync(new MyTasksQuery(), Ct);

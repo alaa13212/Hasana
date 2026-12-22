@@ -13,7 +13,7 @@ public abstract class UndoableChangeBase : ITaskScoped
     /// <summary>The id of the person who made the change.</summary>
     public long ActorId { get; set; }
 
-    /// <summary>When the change can no longer be undone, and its held notices go out.</summary>
+    /// <summary>When the change can no longer be undone.</summary>
     public DateTimeOffset ExpiresAt { get; set; }
 
     /// <summary>The ids of the activity entries the change recorded.</summary>

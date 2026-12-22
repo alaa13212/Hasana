@@ -1,3 +1,4 @@
+using Hasana.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
@@ -89,13 +90,11 @@ public sealed class StatusChange : UndoableChangeBase
         DidDropStartDate = task.StartDate != StartDateBefore;
     }
 
-    /// <summary>Whether <paramref name="task" /> is still open or closed as the change left it.</summary>
-    public bool StandsOn(TaskItem task) => task.ClosedAt == ClosedAtAfter;
-
-    /// <summary>Whether nothing on <paramref name="task" /> itself that undoing the change would put back has changed since.</summary>
+    /// <summary>Whether nothing on <paramref name="task" /> itself that undoing the change would put back, or that a closed task cannot have, has changed since.</summary>
     public bool IsUntouchedOn(TaskItem task) =>
-        StandsOn(task)
-        && task.Status == StatusAfter
+        task.Status == StatusAfter
+        && task.ClosedAt == ClosedAtAfter
+        && !(StatusBefore.IsClosed() && task.Repeat is not null)
         && task.IsMilestone == IsMilestone
         && task.QuestionAskedById is null
         && (!DidMoveIntake || task.AssigneeId == AssigneeId && task.AssigneeTeamId == AssigneeTeamId && task.IntakeEnteredAt == IntakeEnteredAtAfter)

@@ -129,6 +129,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         triage.Find("#decline-task-form").Submit();
 
         AssertDeclineOffered(message, headline);
+        triage.WaitForAssertion(() => Assert.Equal("false", triage.Find("#triage-more-button").GetAttribute("aria-expanded")));
     }
 
     [Theory]

@@ -16,7 +16,7 @@ public sealed class MovedTaskPlace
     /// <summary>The rank the change left.</summary>
     public long RankAfter { get; set; }
 
-    /// <summary>Puts <paramref name="place" /> back as it stood, unless the person moved it since; answers whether it should go, as there was none before.</summary>
+    /// <summary>Puts <paramref name="place" /> back as it stood, unless the person moved it since; answers whether the place is to be removed.</summary>
     public bool PutBack(MyTaskPlace place)
     {
         if (place.Rank != RankAfter)

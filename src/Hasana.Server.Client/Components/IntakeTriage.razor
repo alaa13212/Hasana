@@ -125,7 +125,7 @@
                                                @bind-Value="ask.Question"/>
                                 </FormDialog>
                                 <FormDialog Id="@($"intake-decline-{row.Id}")" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm"
-                                            Model="decline" Send="form => DeclineAsync(row.Name, form)" OnAccepted="() => LeaveAsync(row.Id, ChangedAsync)">
+                                            Model="decline" Send="form => UndoOffers.DeclineAsync(Intake, new TaskDecline(row.Name, form))" OnAccepted="() => LeaveAsync(row.Id, ChangedAsync)">
                                     <TextField Id="@($"intake-decline-reason-{row.Id}")" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true"
                                                @bind-Value="decline.Reason"/>
                                 </FormDialog>
@@ -246,12 +246,6 @@
             if (assigned.UndoToken is not null)
                 UndoOffers.Offer(UndoOffer.OfAssignment(taskName, assigned));
         }));
-    }
-
-    private async Task DeclineAsync(string taskName, DeclineForm form)
-    {
-        form.IsNoticeHeld = true;
-        UndoOffers.OfferStatus(taskName, await Intake.DeclineAsync(form, CancellationToken.None));
     }
 
     /// <summary>Runs <paramref name="change" />, which takes the request <paramref name="taskId" /> off the list, and moves focus to the request after it, else the one before, else to what an empty Intake says.</summary>
