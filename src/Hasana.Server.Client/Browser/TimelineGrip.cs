@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Hasana.Server.Client.Timelines;
+namespace Hasana.Server.Client.Browser;
 
 /// <summary>The part of a bar someone drags on a Timeline.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<TimelineGrip>))]

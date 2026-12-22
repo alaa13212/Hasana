@@ -3,14 +3,12 @@ using Hasana.Application.Calendar;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
@@ -22,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Shifting;
 
-internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITeamRights rights, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
+internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
 {
     /// <summary>The walk down the dependencies from the tasks with ids <c>{0}</c>, each reached task with how many steps from them, stopping a step past <c>{1}</c>.</summary>
     private const string DOWNSTREAM = """
@@ -82,6 +80,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
             Calendar = await calendars.ReadCalendarAsync(clock, cancellationToken),
             Paused = (await db.OpenDueDatePauses.Where(pause => ids.Contains(pause.TaskId)).Select(pause => pause.TaskId).ToListAsync(cancellationToken)).ToHashSet(),
             Readable = await ReadableAsync(ids, cancellationToken),
+            Changeable = (await tasks.ReadDateRightsAsync(db.Tasks.Where(task => ids.Contains(task.Id)), null, cancellationToken)).Where(right => right.CanChange).Select(right => right.TaskId).ToHashSet(),
         };
 
         List<MadeDateChange> made = [];
@@ -90,7 +89,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
             if (cause.Moved.ContainsKey(task.Id) || TaskSpan.Of(task) is not { } span || run.PullOn(task, span) is not { } pull)
                 continue;
 
-            if (await KeptReasonAsync(task, run, cancellationToken) is { } reason)
+            if (KeptReason(task, run) is { } reason)
             {
                 if (pull.OverlapDays > 0)
                     run.Keep(pull, reason);
@@ -156,7 +155,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
     }
 
     /// <summary>Why <paramref name="task" />, which a shift would move, keeps its dates; null when it moves.</summary>
-    private async Task<ShiftKeptReason?> KeptReasonAsync(TaskItem task, ShiftRun run, CancellationToken cancellationToken)
+    private static ShiftKeptReason? KeptReason(TaskItem task, ShiftRun run)
     {
         if (!run.Readable.Contains(task.Id))
             return ShiftKeptReason.NoRight;
@@ -170,15 +169,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
         if (task.Project.ShiftMode == ShiftMode.None)
             return ShiftKeptReason.ShiftModeNone;
 
-        long actorId = run.Cause.Ticket.ActorId;
-        if (!run.Rights.TryGetValue(task.AssigningTeamId, out TeamRights? teamRights))
-        {
-            teamRights = await rights.GetAsync(actorId, task.AssigningTeamId, cancellationToken);
-            run.Rights[task.AssigningTeamId] = teamRights;
-        }
-
-        bool canChangeTask = task.IsMilestone && await tasks.CanChangeAsync(task, cancellationToken);
-        return task.MayChangeDates(new TaskChanger(actorId, canChangeTask), teamRights) ? null : ShiftKeptReason.NoRight;
+        return run.Changeable.Contains(task.Id) ? null : ShiftKeptReason.NoRight;
     }
 
     private async Task<HashSet<long>> ReadableAsync(long[] ids, CancellationToken cancellationToken)
@@ -242,14 +233,14 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
         /// <summary>The ids of the tasks the caller may read.</summary>
         public required HashSet<long> Readable { get; init; }
 
+        /// <summary>The ids of the open tasks with a Due date whose dates the caller may change.</summary>
+        public required HashSet<long> Changeable { get; init; }
+
         /// <summary>The spans before the move of the tasks moved so far, by hand or by the shift.</summary>
         public Dictionary<long, TaskSpan?> Moved { get; } = cause.Moved.ToDictionary(pair => pair.Key, pair => pair.Value.Before);
 
         /// <summary>The task moved by hand that each task moved so far moved because of, by the moved task's id.</summary>
         public Dictionary<long, TaskItem> MovedByHand { get; } = cause.Moved.Keys.Where(tasks.ContainsKey).ToDictionary(id => id, id => tasks[id]);
-
-        /// <summary>The caller's rights in each assigning team read so far.</summary>
-        public Dictionary<long, TeamRights> Rights { get; } = new();
 
         public List<KeptTask> Kept { get; } = [];
 

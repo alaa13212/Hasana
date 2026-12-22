@@ -1,16 +1,17 @@
 @implements IDisposable
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <div role="status" dir="ltr">
-    @if (_task is { } task)
+    @if (_words is { } words)
     {
         <div id="timeline-note" class="timeline-note" style="@($"--x: {_drag.X.ToPixels()}; --y: {_drag.Y.ToPixels()}")">
-            <p dir="@Language.Current.HtmlDirection">@WordsOf(task)</p>
+            <p dir="@Language.Current.HtmlDirection">@words</p>
         </div>
     }
 </div>
@@ -18,7 +19,7 @@
 @code {
     private static readonly TimeSpan SHOWN_FOR = TimeSpan.FromSeconds(8);
 
-    private TimelineTask? _task;
+    private RenderFragment? _words;
     private TimelineDrag _drag;
     private Countdown _countdown = null!;
 
@@ -27,22 +28,27 @@
     protected override void OnInitialized() => _countdown = new Countdown(Clock, SHOWN_FOR, () => InvokeAsync(Hide));
 
     /// <summary>Says for a few seconds, where <paramref name="drag" /> was tried, why the bar of <paramref name="task" /> stays still.</summary>
-    public void Show(TimelineTask task, TimelineDrag drag)
-    {
-        _task = task;
-        _drag = drag;
-        _countdown.Restart();
-        StateHasChanged();
-    }
+    public void ShowWhyStill(TimelineTask task, TimelineDrag drag) => Show(WordsOf(task), drag);
+
+    /// <summary>Says for a few seconds, where <paramref name="drag" /> ended, that its dates were not saved.</summary>
+    public void ShowNotSaved(TimelineDrag drag) => Show(Plain(Localizer["TimelineDatesNotSaved"]), drag);
 
     /// <summary>Takes the note away.</summary>
     public void Hide()
     {
-        if (_task is null)
+        if (_words is null)
             return;
 
         _countdown.Stop();
-        _task = null;
+        _words = null;
+        StateHasChanged();
+    }
+
+    private void Show(RenderFragment words, TimelineDrag drag)
+    {
+        _words = words;
+        _drag = drag;
+        _countdown.Restart();
         StateHasChanged();
     }
 

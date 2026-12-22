@@ -248,6 +248,22 @@ public sealed class ActingComponentBaseTests : BunitContext
         Assert.Empty(_feed.Watching);
     }
 
+    [Fact]
+    public async Task What_a_component_gets_to_keep_after_it_left_is_disposed_at_once()
+    {
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>();
+        ProbeComponent probe = cut.Instance;
+        bool[] isDisposed = [false, false];
+
+        probe.Keep(new StopWatching(() => isDisposed[0] = true));
+        Assert.False(isDisposed[0]);
+        await DisposeComponentsAsync();
+        Assert.True(isDisposed[0]);
+
+        probe.Keep(new StopWatching(() => isDisposed[1] = true));
+        Assert.True(isDisposed[1]);
+    }
+
     private sealed class HoldingWatchFeed : IChangeFeed
     {
         private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -297,6 +313,8 @@ public sealed class ActingComponentBaseTests : BunitContext
         public Task TriggerLoadAsync() => LoadAsync();
 
         public Task TriggerReloadAsync() => ReloadAsync();
+
+        public void Keep(IAsyncDisposable owned) => DisposeWithComponent(owned);
 
         public Task RunChangeAsync(Func<Task> change) => ActAsync(change);
 

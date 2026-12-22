@@ -1,12 +1,14 @@
 using Bunit;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
+using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
-using Hasana.Server.Client.Timelines;
 using Hasana.Server.Client.Undo;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,12 +71,14 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     };
 
     private readonly StubBrowserDragging _dragging = new();
+    private readonly StubChangeFeed _feed = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
     private readonly List<UndoOffer> _offers = [];
 
     public TimelineDragScreenTests()
     {
         Services.AddSingleton<IBrowserDragging>(_dragging);
+        Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(_clock);
         DefaultServerAnswers.AnswerProject(Server, LAUNCH);
         Server.Answer<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new DateChangeResult { UndoToken = TOKEN, Due = new DateMove(DUE, DUE.AddDays(3)) });
@@ -180,11 +184,86 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = ShowTimeline();
         (int, int) place = PlaceOf(page, SPAN);
 
-        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 5, 0, 0));
+        await DropAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 5, 0, 0));
 
         Assert.Contains("Only the assignee, or a lead or Dispatcher of the task's team, can change the Due date.", page.Find("[role=alert]").TextContent);
         Assert.Equal(place, PlaceOf(page, SPAN));
         Assert.Empty(_offers);
+    }
+
+    [Theory]
+    [InlineData("en", "The dates were not saved. Try again.")]
+    [InlineData("ar", "لم تُحفظ التواريخ. حاول مرة أخرى.")]
+    public async Task A_drop_the_server_never_took_puts_the_bar_back_and_says_the_dates_were_not_saved(string code, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        (int, int) place = PlaceOf(page, SPAN);
+
+        foreach (Exception failure in new Exception[] { new HttpRequestException("offline"), new RemoteServiceException("fault", 500), new RemoteServiceException("signed out", 401) })
+        {
+            Server.Fault<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), failure);
+            await DropAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Dropped, 5, 400, 300));
+
+            Assert.Equal(words, page.Find("#timeline-note").TextContent.Trim());
+            Assert.Equal(place, PlaceOf(page, SPAN));
+            await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 1, 0, 0));
+            Assert.Empty(page.FindAll("#timeline-note"));
+            await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Cancelled, 1, 0, 0));
+        }
+
+        Assert.Empty(_offers);
+    }
+
+    [Theory]
+    [InlineData(TimelineGrip.Bar, "2026-12-09", "2026-12-13")]
+    [InlineData(TimelineGrip.Due, "2026-12-06", "2026-12-13")]
+    [InlineData(TimelineGrip.Start, "2026-12-09", "2026-12-10")]
+    public async Task A_drop_saves_the_dates_as_drawn_when_someone_else_changed_them_during_the_drag(TimelineGrip grip, string start, string due)
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        await DragAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Moved, 2, 0, 0));
+
+        await ChangeMeanwhileAsync(page, WORK.Tasks[0] with { StartDate = START.AddDays(14), DueDate = DUE.AddDays(20) });
+        await DropAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Dropped, 3, 0, 0));
+
+        ChangeDatesForm form = Assert.Single(Sent());
+        Assert.Equal((Day(start), Day(due)), (form.Start?.Date, form.Due?.Date));
+    }
+
+    [Fact]
+    public async Task A_bar_that_may_no_longer_move_during_its_drag_goes_back_to_the_dates_it_has()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        (int, int) place = PlaceOf(page, SPAN);
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 2, 0, 0));
+        await ChangeMeanwhileAsync(page, WORK.Tasks[0] with { Status = WorkStatus.Done });
+
+        await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Refused, 3, 0, 0));
+
+        Assert.Equal(place, PlaceOf(page, SPAN));
+        Assert.Empty(page.FindAll(".is-moving"));
+        Assert.Equal("A closed task's dates cannot be changed.", page.Find("#timeline-note").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_task_outside_the_project_drags_for_whoever_may_change_its_dates()
+    {
+        UseLanguage("en");
+        const long ENGINE = 50;
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with
+        {
+            Dependencies = new ProjectDependencies { OutsideTasks = [new TaskRow(ENGINE, "Engine upgrade", WorkStatus.InProgress, 0, DueDate: DUE)] },
+            DateRights = [new TaskDateRights(ENGINE, true, true, "Engines")],
+        });
+        IRenderedComponent<ProjectPage> page = ShowTimeline();
+
+        await DropAsync(page, new TimelineDrag(ENGINE, TimelineGrip.Bar, TimelineDragStage.Dropped, 1, 0, 0));
+
+        Assert.False(page.Find("#timeline-task-50").HasAttribute("data-timeline-fixed"));
+        Assert.Equal((ENGINE, DUE.AddDays(1)), (Assert.Single(Sent()).TaskId, Sent()[0].Due!.Date));
     }
 
     [Fact]
@@ -208,8 +287,8 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     [InlineData("ar", OTHER_TEAMS, "لا يغيّر هذه التواريخ إلا Mona Al-Saud أو قائد فريق Lighting أو أحد موزّعيه.")]
     [InlineData("en", UNASSIGNED, "Only a lead or Dispatcher of Lighting can change these dates.")]
     [InlineData("ar", UNASSIGNED, "لا يغيّر هذه التواريخ إلا قائد فريق Lighting أو أحد موزّعيه.")]
-    [InlineData("en", OTHERS_MILESTONE, "Only this milestone's assignee, a lead or Dispatcher of its team, or someone who works on the owning team's projects can change its date.")]
-    [InlineData("ar", OTHERS_MILESTONE, "لا يغيّر تاريخ هذا المعلم إلا المُسنَد إليه أو قائد فريقه أو أحد موزّعيه أو من يعمل على مشاريع الفريق المالك.")]
+    [InlineData("en", OTHERS_MILESTONE, "Only someone who may change this milestone can change its date.")]
+    [InlineData("ar", OTHERS_MILESTONE, "لا يغيّر تاريخ هذا المعلم إلا من يحق له تغيير المعلم نفسه.")]
     [InlineData("en", NO_TEAM, "Only the assignee, or a lead or Dispatcher of the task's team, can change the Due date.")]
     [InlineData("en", DONE, "A closed task's dates cannot be changed.")]
     [InlineData("ar", DONE, "لا يمكن تغيير تواريخ مهمة مغلقة.")]
@@ -246,6 +325,20 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     }
 
     private Task DragAsync(IRenderedComponent<ProjectPage> page, TimelineDrag drag) => page.InvokeAsync(() => _dragging.DragOnTimelineAsync(drag));
+
+    /// <summary>Moves a bar where <paramref name="drop" /> lets it go, then lets it go.</summary>
+    private async Task DropAsync(IRenderedComponent<ProjectPage> page, TimelineDrag drop)
+    {
+        await DragAsync(page, drop with { Stage = TimelineDragStage.Moved });
+        await DragAsync(page, drop);
+    }
+
+    /// <summary>Has the page read <paramref name="task" />, which someone else changed, in place of the first one.</summary>
+    private async Task ChangeMeanwhileAsync(IRenderedComponent<ProjectPage> page, TaskRow task)
+    {
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [WORK with { Tasks = [task, .. WORK.Tasks.Skip(1)] }] });
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+    }
 
     private IReadOnlyList<ChangeDatesForm> Sent() => Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default));
 

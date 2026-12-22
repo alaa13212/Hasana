@@ -1,10 +1,9 @@
-using Hasana.Server.Client.Timelines;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary><see cref="IBrowserDragging" /> through <c>js/dragging.js</c>, which drags items with SortableJS and draws lines itself, and <c>js/timeline.js</c>.</summary>
+/// <summary><see cref="IBrowserDragging" /> through <c>js/dragging.js</c>, which drags items with SortableJS, and <c>js/timeline.js</c>.</summary>
 internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 {
     private const string IMPORT = "import";
@@ -12,8 +11,7 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     private const string TIMELINE = "./js/timeline.js";
     private const string ENABLE_DRAGGING = "enableDragging";
     private const string ENABLE_SLOT_DRAGGING = "enableSlotDragging";
-    private const string ENABLE_TIMELINE_DRAGGING = "enableTimelineDragging";
-    private const string ENABLE_DRAWING = "enableDrawing";
+    private const string ENABLE_TIMELINE = "enableTimeline";
 
     public Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<ItemDrop, Task> onDropped) =>
         EnableWithAsync(new Enabling(LISTS, ENABLE_DRAGGING, root), new DropReceiver(onDropped));
@@ -21,11 +19,8 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     public Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped) =>
         EnableWithAsync(new Enabling(LISTS, ENABLE_SLOT_DRAGGING, root), new SlotDropReceiver(onDropped));
 
-    public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference scroll, Func<TimelineDrag, Task> onDragged) =>
-        EnableWithAsync(new Enabling(TIMELINE, ENABLE_TIMELINE_DRAGGING, scroll), new TimelineDragReceiver(onDragged));
-
-    public Task<IAsyncDisposable> EnableDrawingAsync(ElementReference root, Func<DrawnLine, Task> onDrawn) =>
-        EnableWithAsync(new Enabling(LISTS, ENABLE_DRAWING, root), new DrawnLineReceiver(onDrawn));
+    public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference chart, TimelineGestures gestures) =>
+        EnableWithAsync(new Enabling(TIMELINE, ENABLE_TIMELINE, chart), new TimelineReceiver(gestures));
 
     /// <summary>Switches dragging on as <paramref name="enabling" /> says, passing the drops to <paramref name="receiving" />.</summary>
     private async Task<IAsyncDisposable> EnableWithAsync<TReceiver>(Enabling enabling, TReceiver receiving)
@@ -71,13 +66,6 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
         }
     }
 
-    /// <summary>Takes the lines the script reports.</summary>
-    private sealed class DrawnLineReceiver(Func<DrawnLine, Task> onDrawn)
-    {
-        [JSInvokable]
-        public Task OnLineDrawn(DrawnLine line) => onDrawn(line);
-    }
-
     /// <summary>Takes the drops the script reports.</summary>
     private sealed class DropReceiver(Func<ItemDrop, Task> onDropped)
     {
@@ -95,10 +83,13 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
         public Task OnSlotDropped(SlotDrop drop) => onDropped(drop);
     }
 
-    /// <summary>Takes the drags of a Timeline's bars the script reports.</summary>
-    private sealed class TimelineDragReceiver(Func<TimelineDrag, Task> onDragged)
+    /// <summary>Takes the drags of a Timeline's bars and the lines drawn between them the script reports.</summary>
+    private sealed class TimelineReceiver(TimelineGestures gestures)
     {
         [JSInvokable]
-        public Task OnDragged(TimelineDrag drag) => onDragged(drag);
+        public Task OnDragged(TimelineDrag drag) => gestures.OnDragged(drag);
+
+        [JSInvokable]
+        public Task OnLineDrawn(DrawnLine line) => gestures.OnDrawn(line);
     }
 }

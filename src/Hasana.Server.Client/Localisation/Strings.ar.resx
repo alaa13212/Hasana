@@ -6385,7 +6385,10 @@
     <value>لا يغيّر هذه التواريخ إلا قائد فريق {0} أو أحد موزّعيه.</value>
   </data>
   <data name="TimelineMilestoneHeld" xml:space="preserve">
-    <value>لا يغيّر تاريخ هذا المعلم إلا المُسنَد إليه أو قائد فريقه أو أحد موزّعيه أو من يعمل على مشاريع الفريق المالك.</value>
+    <value>لا يغيّر تاريخ هذا المعلم إلا من يحق له تغيير المعلم نفسه.</value>
+  </data>
+  <data name="TimelineDatesNotSaved" xml:space="preserve">
+    <value>لم تُحفظ التواريخ. حاول مرة أخرى.</value>
   </data>
   <data name="TimelineTooFar" xml:space="preserve">
     <value>يمتد هذا الشريط بعيدًا عن اليوم فلا يمكن سحبه. افتح المهمة لتغيير تواريخها.</value>

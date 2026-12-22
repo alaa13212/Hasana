@@ -144,9 +144,9 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
         await page.InvokeAsync(() => _dragging.DrawAsync(new DrawnLine(SKETCH, PAINT, 400, 300)));
 
         Assert.Empty(_offers);
-        Assert.True(_dragging.IsDrawing);
+        Assert.True(_dragging.IsTimelineOn);
         await DisposeComponentsAsync();
-        Assert.False(_dragging.IsDrawing);
+        Assert.False(_dragging.IsTimelineOn);
     }
 
     [Theory]
@@ -314,9 +314,9 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = ShowWith(Links() with { ChangeableTaskIds = new HashSet<long> { BETA } });
 
-        Assert.Equal(["20", "21", "23", "30"], page.FindAll(".timeline-dot").Select(dot => dot.GetAttribute("data-draw-from")));
-        Assert.Equal(["20", "21", "23", "30"], page.FindAll(".timeline-canvas .timeline-task").Select(bar => bar.GetAttribute("data-draw-onto")));
-        Assert.Equal("30", Assert.Single(page.FindAll("[data-changeable]")).GetAttribute("data-draw-onto"));
+        Assert.Equal(["20", "21", "23", "30"], page.FindAll(".timeline-row:has(.timeline-dot) [data-timeline-task]").Select(bar => bar.GetAttribute("data-timeline-task")));
+        Assert.Equal(["20", "21", "23", "30"], page.FindAll(".timeline-canvas .timeline-task").Select(bar => bar.GetAttribute("data-timeline-task")));
+        Assert.Equal("30", Assert.Single(page.FindAll("[data-changeable]")).GetAttribute("data-timeline-task"));
     }
 
     [Fact]

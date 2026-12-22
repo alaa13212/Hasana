@@ -1,4 +1,3 @@
-using Hasana.Server.Client.Timelines;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
@@ -19,14 +18,9 @@ public interface IBrowserDragging
     Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped);
 
     /// <summary>
-    ///     Lets the bars of the Timeline that <paramref name="scroll" /> scrolls be dragged by whole days until the returned handle is disposed, passing each
-    ///     day a drag comes to and how it ends to <paramref name="onDragged" /> and leaving the bars where the page draws them.
+    ///     Until the returned handle is disposed, lets the bars of the Timeline that <paramref name="chart" /> scrolls be dragged by whole days, leaving them where the
+    ///     page draws them, and lines be drawn from the dot of one bar onto another, passing each to <paramref name="gestures" />, and lets Enter and Space click the
+    ///     line that has focus.
     /// </summary>
-    Task<IAsyncDisposable> EnableTimelineAsync(ElementReference scroll, Func<TimelineDrag, Task> onDragged);
-
-    /// <summary>
-    ///     Lets a line be drawn from the dot of a bar under <paramref name="root" />, which scrolls at its edges meanwhile, onto another bar until the returned
-    ///     handle is disposed, passing each to <paramref name="onDrawn" />, and lets Enter and Space click the line that has focus.
-    /// </summary>
-    Task<IAsyncDisposable> EnableDrawingAsync(ElementReference root, Func<DrawnLine, Task> onDrawn);
+    Task<IAsyncDisposable> EnableTimelineAsync(ElementReference chart, TimelineGestures gestures);
 }

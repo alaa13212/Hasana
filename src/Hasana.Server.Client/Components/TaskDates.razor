@@ -6,9 +6,8 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
-@inject ITaskDateService DateService
+@inject IUndoableDates UndoableDates
 @inject IWorkingCalendarService CalendarService
-@inject IUndoOffers UndoOffers
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -129,6 +128,6 @@ else
     private Task ChangeAsync(ChangeDatesForm form)
     {
         string taskName = Detail.Name;
-        return ActAsync(() => DateService.ChangeWithUndoAsync(form, changed => UndoOffers.Offer(UndoOffer.OfDates(taskName, changed))));
+        return ActAsync(() => UndoableDates.ChangeAsync(taskName, form));
     }
 }

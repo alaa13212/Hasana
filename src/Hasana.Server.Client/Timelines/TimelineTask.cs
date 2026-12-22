@@ -1,5 +1,6 @@
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Timelines;
@@ -35,16 +36,6 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
 
     /// <summary>Whether the reader may give the task a start date or change the one it has.</summary>
     public bool CanMoveStart => Rights is { CanChangeStart: true };
-
-    /// <summary>What saves the days a drag moved the task to; null when it moved none.</summary>
-    public ChangeDatesForm? Change => StartDate == Row.StartDate && Due == Row.DueDate
-        ? null
-        : new ChangeDatesForm
-        {
-            TaskId = Row.Id,
-            Start = StartDate == Row.StartDate ? null : new DateUpdate(StartDate),
-            Due = Due == Row.DueDate ? null : new DateUpdate(Due),
-        };
 
     /// <summary>Whether the task runs for longer than <see cref="TimelineScale.MAX_YEARS" />.</summary>
     public bool IsTooLong => Start.Year + TimelineScale.MAX_YEARS <= DateOnly.MaxValue.Year && Start.AddYears(TimelineScale.MAX_YEARS) < Due;
@@ -87,8 +78,8 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>The task where <paramref name="drag" /> takes it on <paramref name="scale" />: on the chart, with neither edge past the other.</summary>
     public TimelineTask MovedBy(TimelineDrag drag, TimelineScale scale)
     {
-        int earliest = scale.FirstInReach.DayNumber - Start.DayNumber;
-        int latest = scale.LastInReach.DayNumber - Due.DayNumber;
+        int earliest = Math.Min(0, scale.FirstInReach.DayNumber - Start.DayNumber);
+        int latest = Math.Max(0, scale.LastInReach.DayNumber - Due.DayNumber);
         int length = Due.DayNumber - Start.DayNumber;
         return drag.Grip switch
         {
@@ -97,6 +88,16 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
             _ => MovedWhole(Math.Clamp(drag.Days, earliest, latest)),
         };
     }
+
+    /// <summary>What saves the task on the days it is on here when it stands as <paramref name="current" /> says; null when it is on them already.</summary>
+    public ChangeDatesForm? ChangeFrom(TaskRow current) => StartDate == current.StartDate && Due == current.DueDate
+        ? null
+        : new ChangeDatesForm
+        {
+            TaskId = Row.Id,
+            Start = StartDate == current.StartDate ? null : new DateUpdate(StartDate),
+            Due = Due == current.DueDate ? null : new DateUpdate(Due),
+        };
 
     private TimelineTask WithStartMoved(int days) => days == 0 ? this : this with { StartDate = Start.AddDays(days) };
 

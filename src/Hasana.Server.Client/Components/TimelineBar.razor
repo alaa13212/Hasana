@@ -1,10 +1,11 @@
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(_moved is null ? null : "is-moving")} {(IsOutside ? "is-outside" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
-        aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-draw-onto="@Task.Row.Id" data-changeable="@CanChange" data-timeline-fixed="@(!CanMove)"
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(IsOutside ? "is-outside" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
+        aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-changeable="@CanChange" data-timeline-fixed="@(!CanMove)"
         @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="timeline-bar" aria-hidden="true">
         @if (CanMove && Task.CanMoveStart)
@@ -16,7 +17,7 @@
             }
         }
     </span>
-    @if (_moved is { } moved)
+    @if (Moved is { } moved)
     {
         <span class="timeline-moving" aria-hidden="true"><bdi class="timeline-moving-dates">@moved.Dates</bdi></span>
     }
@@ -42,11 +43,11 @@
 </button>
 @if (CanDraw)
 {
-    <span class="timeline-dot" aria-hidden="true" data-draw-from="@Task.Row.Id" title="@Localizer["DrawDependency"]" style="@($"--x: {Task.EndsOn(Scale).Right.ToPixels()}")" @onpointerdown="OnDrawing"></span>
+    <span class="timeline-dot" aria-hidden="true" title="@Localizer["DrawDependency"]" style="@($"--x: {(Moved ?? Task).EndsOn(Scale).Right.ToPixels()}")" @onpointerdown="OnDrawing"></span>
 }
 
 @code {
-    private TimelineTask? _moved;
+    private TimelineTask? _held;
 
     /// <summary>The dated task the bar, or the diamond of a milestone, stands for.</summary>
     [Parameter, EditorRequired]
@@ -88,10 +89,22 @@
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
-    /// <summary>Draws the bar where <paramref name="moved" /> has it, its dates written over it, or where its task has it when null.</summary>
-    public void ShowMoved(TimelineTask? moved)
+    /// <summary>The task on the days a drag has brought it to, which the bar is drawn on; null while none has.</summary>
+    public TimelineTask? Moved { get; private set; }
+
+    /// <summary>Draws the bar where <paramref name="drag" /> takes it from the days it was on when the drag began, its dates written over it.</summary>
+    public void Follow(TimelineDrag drag)
     {
-        _moved = moved;
+        _held ??= Task;
+        Moved = _held.MovedBy(drag, Scale);
+        StateHasChanged();
+    }
+
+    /// <summary>Draws the bar where its task has it again.</summary>
+    public void LetGo()
+    {
+        _held = null;
+        Moved = null;
         StateHasChanged();
     }
 
@@ -104,7 +117,7 @@
     {
         get
         {
-            TimelineEdges edges = (_moved ?? Task).EdgesOn(Scale);
+            TimelineEdges edges = (Moved ?? Task).EdgesOn(Scale);
             return $"--x: {edges.Left.ToPixels()}; --w: {edges.Width.ToPixels()}";
         }
     }

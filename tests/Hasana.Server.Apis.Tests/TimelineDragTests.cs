@@ -14,7 +14,6 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
     private static readonly DateOnly TUESDAY = new(2026, 12, 15);
     private static readonly DateOnly THURSDAY = new(2026, 12, 17);
     private static readonly DateOnly FRIDAY = new(2026, 12, 18);
-    private static readonly DateOnly SATURDAY = new(2026, 12, 19);
     private static readonly DateOnly NEXT_SUNDAY = new(2026, 12, 20);
     private static readonly DateOnly NEXT_MONDAY = new(2026, 12, 21);
     private static readonly DateOnly NEXT_TUESDAY = new(2026, 12, 22);
@@ -43,7 +42,46 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal(new TaskDateRights(_sketch, true, true, "Art"), Assert.Single(await RightsAsync(_cast.Lina)));
         Assert.Equal(new TaskDateRights(_sketch, false, false, "Art"), Assert.Single(await RightsAsync(_huda)));
         Assert.Equal(new TaskDateRights(_sketch, false, false, "Art"), Assert.Single(await RightsAsync(_cast.Omar)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => _huda.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_sketch, SATURDAY), Ct));
+    }
+
+    [Fact]
+    public async Task Each_reader_may_change_exactly_the_dates_the_Timeline_says_they_may()
+    {
+        long beta = await DatedAsync("Beta", THURSDAY);
+        await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = beta, IsMilestone = true }, Ct);
+        long asked = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Rig the cape");
+        await _cast.Mona.AssignTeamAsync(asked, _cast.StudioId);
+        await _cast.Lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(asked, THURSDAY), Ct);
+        DateOnly day = NEXT_SUNDAY;
+        List<bool> answers = [];
+
+        foreach (TestWorkspace.Member reader in new[] { _cast.Mona, _huda, _cast.Dina, _cast.Sami, _cast.Lina, _cast.Omar })
+        {
+            foreach (TaskDateRights right in await RightsAsync(reader))
+            {
+                day = day.AddDays(1);
+                Assert.Equal(right.CanChange, await TryAsync(reader, ChangeDatesForm.ForDueDate(right.TaskId, day)));
+                if (right.CanChange)
+                    Assert.Equal(right.CanChangeStart, await TryAsync(reader, ChangeDatesForm.ForStartDate(right.TaskId, day)));
+
+                answers.Add(right.CanChange);
+            }
+        }
+
+        Assert.Equal((18, 10), (answers.Count, answers.Count(canChange => canChange)));
+    }
+
+    [Fact]
+    public async Task A_dated_task_of_another_project_that_blocks_one_shown_says_who_may_change_its_dates()
+    {
+        long other = await _cast.Mona.CreateProjectAsync("Engine", _cast.ArtId);
+        long engine = await _cast.Mona.QuickAddAsync(other, "Engine upgrade");
+        await _cast.Mona.AssignAsync(engine, _cast.Mona.Id);
+        await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(engine, TUESDAY), Ct);
+        await _cast.Workspace.Server.Api<IDependencyService>(_cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = engine, Direction = DependencyDirection.BlockedBy }, Ct);
+
+        Assert.Equal(new TaskDateRights(engine, true, true, "Art"), await RightAsync(_cast.Mona, engine));
+        Assert.Equal(new TaskDateRights(engine, false, false, "Art"), await RightAsync(_huda, engine));
     }
 
     [Fact]
@@ -116,6 +154,20 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal((TUESDAY, THURSDAY), await DatesAsync(_sketch));
     }
 
+    /// <summary>Whether <paramref name="person" /> may make <paramref name="change" />, by the rules on who changes dates and which tasks take a Start date.</summary>
+    private static async Task<bool> TryAsync(TestWorkspace.Member person, ChangeDatesForm change)
+    {
+        try
+        {
+            await person.Dates.ChangeDatesAsync(change, Ct);
+            return true;
+        }
+        catch (RefusedException refused) when (refused.Reason is Refusal.DueDateNotAllowed or Refusal.StartDateNotOnMilestone or Refusal.StartDateNotInIntake)
+        {
+            return false;
+        }
+    }
+
     private async Task<(DateOnly? Start, DateOnly? Due)> DatesAsync(long taskId)
     {
         TaskDetail detail = await _cast.Mona.Tasks.GetTaskAsync(taskId, Ct);
@@ -132,7 +184,7 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
 
     /// <summary>What a project's Timeline tells <paramref name="reader" /> of the dates they may change.</summary>
     private async Task<IReadOnlyList<TaskDateRights>> RightsAsync(TestWorkspace.Member reader) =>
-        (await reader.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId, Filter = TaskFilter.All, ShouldReadDateRights = true }, Ct)).DateRights;
+        (await reader.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId, Filter = TaskFilter.All, ShouldReadDateRights = true, ShouldReadDependencies = true }, Ct)).DateRights;
 
     private async Task<TaskDateRights> RightAsync(TestWorkspace.Member reader, long taskId) => Assert.Single(await RightsAsync(reader), right => right.TaskId == taskId);
 }

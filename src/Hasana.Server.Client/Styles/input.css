@@ -2738,7 +2738,7 @@
         z-index: 1;
         display: flex;
         align-items: center;
-        gap: 1.25rem;
+        gap: 1.5rem;
         cursor: pointer;
         white-space: nowrap;
         font-size: 0.8125rem;
@@ -2978,7 +2978,7 @@
     .timeline-dot {
         position: absolute;
         inset-block: 0;
-        inset-inline-start: calc(var(--x) + 3px);
+        inset-inline-start: calc(var(--x) + 6px);
         z-index: 2;
         display: grid;
         place-items: center;

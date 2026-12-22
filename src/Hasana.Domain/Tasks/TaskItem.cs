@@ -199,14 +199,16 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the task waits in a team's Intake, by the rule of <see cref="IS_IN_INTAKE" />.</summary>
     public bool IsInIntake => WAITS_IN_INTAKE(this);
 
-    /// <summary>Whether the task may carry a Start date: it has a committed Due date, is not waiting in Intake and is no Milestone.</summary>
-    public bool CanHaveStartDate => IsStartDateRequirementMet(DueDate);
+    /// <summary>Whether the task may carry a Start date, as <see cref="TaskDateStanding.CanHaveStartDate" /> says.</summary>
+    public bool CanHaveStartDate => DateStanding.CanHaveStartDate;
 
     /// <summary>Whether the task may be given a Repeat: it is open and has a Due date to schedule from.</summary>
     public bool CanHaveRepeat => !IsClosed && DueDate is not null;
 
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
+
+    private TaskDateStanding DateStanding => new(AssigneeId, IsClosed, IsMilestone, IsInIntake, DueDate is not null);
 
     /// <summary>Whether the task has waited in Intake longer than <paramref name="targetWorkingDays" /> working days in <paramref name="calendar" />.</summary>
     public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
@@ -290,16 +292,11 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool MayChangeRequestedDate(TaskChanger changer) =>
         !IsClosed && (RequesterId is { } requesterId ? requesterId == changer.PersonId : changer.CanChangeTask);
 
-    /// <summary>
-    ///     Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may change its dates: a Milestone's plain date anyone who
-    ///     may change it, else as <see cref="MayChangeDueDate" /> says.
-    /// </summary>
-    public bool MayChangeDates(TaskChanger changer, TeamRights teamRights) =>
-        IsMilestone ? !IsClosed && changer.CanChangeTask : MayChangeDueDate(changer.PersonId, teamRights);
+    /// <summary>Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may change its dates, as <see cref="TaskDateStanding.MayChange" /> says.</summary>
+    public bool MayChangeDates(TaskChanger changer, TeamRights teamRights) => DateStanding.MayChange(changer, teamRights);
 
-    /// <summary>Whether <paramref name="personId" /> with <paramref name="teamRights" /> in the task's team may change or clear the Due date: on an open task, its assignee or a lead or Dispatcher.</summary>
-    public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
-        !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
+    /// <summary>Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may give it a Start date or change the one it has.</summary>
+    public bool MayChangeStartDate(TaskChanger changer, TeamRights teamRights) => DateStanding.MayChangeStartDate(changer, teamRights);
 
     /// <summary>
     ///     Whether <paramref name="changer" /> may change or stop the Repeat: anyone who may change the task, and the Requester who first set it.
@@ -577,7 +574,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return due < start && from is { } was ? new DateMove(start, start.AddDays(due.DayNumber - was.DayNumber)) : new DateMove(start, start);
     }
 
-    private bool IsStartDateRequirementMet(DateOnly? due) => due is not null && !IsInIntake && !IsMilestone;
+    private bool IsStartDateRequirementMet(DateOnly? due) => (DateStanding with { HasDueDate = due is not null }).CanHaveStartDate;
 
     private bool StopRepeatWithoutDueDate()
     {

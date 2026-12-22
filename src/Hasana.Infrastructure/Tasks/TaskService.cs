@@ -118,7 +118,7 @@ internal sealed class TaskService(
             await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
             pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
             task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
-            task.CanHaveStartDate && task.MayChangeDueDate(callerId, teamRights),
+            task.MayChangeStartDate(changer, teamRights),
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
             task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(changer) && (task.Repeat is not null || task.CanHaveRepeat),
             task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),

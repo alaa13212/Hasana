@@ -10,13 +10,13 @@
 @using Hasana.Server.Client.Timelines
 @using Hasana.Server.Client.Undo
 @inject IWorkingCalendarService CalendarService
-@inject ITaskDateService DateService
-@inject IUndoOffers UndoOffers
 @inject IDependencyService Dependencies
 @inject IUndoableDependencies UndoableDependencies
+@inject IUndoableDates UndoableDates
 @inject IBrowserElements Elements
 @inject IBrowserDragging Dragging
 @inject TimeProvider Clock
+@inject ILogger<Timeline> Logger
 @inject IStringLocalizer<Strings> Localizer
 
 @if (_calendar is { } calendar && _scale is { } scale)
@@ -97,7 +97,6 @@ else
     private IReadOnlyList<TimelineRow> _rows = [];
     private IReadOnlyList<TimelineLine> _lines = [];
     private TimelineNote? _note;
-    private bool _isDragging;
     private IReadOnlyList<TimelineLink> _links = [];
     private TimelineLinkPick? _picked;
     private bool _hasCardGone;
@@ -131,15 +130,9 @@ else
         await base.OnParametersSetAsync();
     }
 
-    /// <summary>Gives the chart the focus of a card that went with its line, lets dependencies be drawn on the chart, opens it a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
+    /// <summary>Gives the chart the focus of a card that went with its line, lets bars be dragged and dependencies be drawn on the chart, opens it a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_scale is not null && !_isDragging)
-        {
-            _isDragging = true;
-            DisposeWithComponent(await Dragging.EnableTimelineAsync(_chart, DragAsync));
-        }
-
         if (_hasCardGone)
         {
             _hasCardGone = false;
@@ -154,7 +147,7 @@ else
         if (shown is null)
         {
             await Elements.ScrollToOpeningAsync(SCROLL_ID);
-            DisposeWithComponent(await Dragging.EnableDrawingAsync(_chart, DrawAsync));
+            DisposeWithComponent(await Dragging.EnableTimelineAsync(_chart, new TimelineGestures(DragAsync, DrawAsync)));
         }
         else if (shown.Zoom != scale.Zoom)
             await ShowTodayAsync();
@@ -165,29 +158,51 @@ else
     /// <summary>Draws a dragged bar on the days it comes to, saves them once it is dropped, and says why a bar stays still.</summary>
     private async Task DragAsync(TimelineDrag drag)
     {
-        if (_scale is not { } scale || !_bars.TryGetValue(drag.TaskId, out TimelineBar? bar))
+        if (!_bars.TryGetValue(drag.TaskId, out TimelineBar? bar))
             return;
-
-        if (drag.Stage == TimelineDragStage.Refused)
-        {
-            _note?.Show(bar.Task, drag);
-            return;
-        }
 
         _note?.Hide();
-        TimelineTask? moved = drag.Stage != TimelineDragStage.Cancelled && bar.Task.CanMoveOn(scale) ? bar.Task.MovedBy(drag, scale) : null;
-        bar.ShowMoved(moved);
-        if (drag.Stage != TimelineDragStage.Dropped)
-            return;
+        switch (drag.Stage)
+        {
+            case TimelineDragStage.Moved:
+                bar.Follow(drag);
+                break;
+            case TimelineDragStage.Dropped:
+                await SaveAsync(bar, drag);
+                break;
+            case TimelineDragStage.Refused:
+                bar.LetGo();
+                _note?.ShowWhyStill(bar.Task, drag);
+                break;
+            default:
+                bar.LetGo();
+                break;
+        }
+    }
 
+    /// <summary>Saves the dates <paramref name="bar" /> is drawn on and lets it go, saying so when they could not be saved.</summary>
+    private async Task SaveAsync(TimelineBar bar, TimelineDrag drag)
+    {
+        bool isSaved = false;
         try
         {
-            if (moved?.Change is { } change)
-                await ActAsync(() => DateService.ChangeWithUndoAsync(change, changed => UndoOffers.Offer(UndoOffer.OfDates(moved.Row.Name, changed))));
+            if (bar.Moved?.ChangeFrom(bar.Task.Row) is not { } change)
+                return;
+
+            await ActAsync(async () =>
+            {
+                await UndoableDates.ChangeAsync(bar.Task.Row.Name, change);
+                isSaved = true;
+            });
+        }
+        catch (Exception exception) when (!isSaved)
+        {
+            Logger.LogWarning(exception, "Timeline: saving the dates a bar was dropped on failed for TaskId={TaskId}.", drag.TaskId);
+            _note?.ShowNotSaved(drag);
         }
         finally
         {
-            bar.ShowMoved(null);
+            bar.LetGo();
         }
     }
 

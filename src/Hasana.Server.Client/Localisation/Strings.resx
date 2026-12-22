@@ -6385,7 +6385,10 @@
     <value>Only a lead or Dispatcher of {0} can change these dates.</value>
   </data>
   <data name="TimelineMilestoneHeld" xml:space="preserve">
-    <value>Only this milestone's assignee, a lead or Dispatcher of its team, or someone who works on the owning team's projects can change its date.</value>
+    <value>Only someone who may change this milestone can change its date.</value>
+  </data>
+  <data name="TimelineDatesNotSaved" xml:space="preserve">
+    <value>The dates were not saved. Try again.</value>
   </data>
   <data name="TimelineTooFar" xml:space="preserve">
     <value>This bar reaches too far from today to drag. Open the task to change its dates.</value>

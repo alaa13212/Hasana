@@ -4,10 +4,10 @@ The Board moves a card between sections by drag and drop, with SortableJS (MIT) 
 
 The List and a task's subtasks drag the same way, by a handle on each row. The handle also takes the up and down arrow keys, which is the keyboard path, and it calls the same API as a drop. The Board's cards have no second control: an earlier "Move to" menu on each card was removed because it was clutter beside dragging, and whoever does not drag moves the same tasks in the List. The vendored file is pinned to one version and listed in `THIRD-PARTY-NOTICES.md`. Any later third-party runtime JavaScript needs its own ADR.
 
-The Timeline does not drag with SortableJS, which moves items between places in lists and can neither stretch a bar nor follow a pointer along days. Its bars drag with pointer events in Hasana's own `wwwroot/js/timeline.js`, on screens wide enough for panes beside the page; a drop makes the same API call as the Task pane's date pickers, which are the keyboard path.
+The Timeline does not drag with SortableJS, which moves items between places in lists and can neither stretch a bar nor follow a pointer along days. Its bars drag, and its dependency lines are drawn, with pointer events in Hasana's own `wwwroot/js/timeline.js`. Bars drag only on screens wide enough for panes beside the page; a drop makes the same API call as the Task pane's date pickers, which are the keyboard path.
 
 ## Considered Options
 
-- **Pointer events in Hasana's own interop script**: rejected for moving cards and rows; it means writing and testing touch, scrolling, auto-scroll and drop targets ourselves, which SortableJS already does. The Timeline's dependency lines are drawn with pointer events too, in `js/dragging.js`: a line drawn from one bar to another moves no item, so SortableJS has nothing to drag.
+- **Pointer events in Hasana's own interop script**: rejected for moving cards and rows; it means writing and testing touch, scrolling, auto-scroll and drop targets ourselves, which SortableJS already does.
 - **Blazor's HTML5 drag events**: rejected; they don't fire on most touch phones.
 - **A CDN script tag**: rejected; Hasana needs only PostgreSQL to run (ADR 0008), and an install should not call out to a third party to open a page.
