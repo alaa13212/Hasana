@@ -190,7 +190,7 @@
                             {
                                 <PropertyPicker TValue="AssigneeChoice?" Id="task-assignee" Label="@Localizer["Assignee"]" Items="AssigneeChoices" ItemText="AssigneeText"
                                                 GroupText="AssigneeGroup" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Value="CurrentChoice" ValueChanged="AssignAsync"
-                                                Recents="Recents" OnOpening="() => _assigneeReads.BeginOpeningAsync(TaskId)">
+                                                Recents="Recents" IsReader="choice => choice?.PersonId == Me?.Id" OnOpening="() => _assigneeReads.BeginOpeningAsync(TaskId)">
                                     <Leading Context="choice">
                                         <PersonAvatar PersonId="choice!.Value.PersonId" Name="@PersonName(choice.Value)" IsSmall="true"/>
                                     </Leading>
@@ -675,8 +675,9 @@
             return false;
         }
 
+        _assigneeReads.Follow(_task);
         if (_task.CanAssign)
-            _ = _assigneeReads.BeginFirstLoadAsync(TaskId);
+            _ = _assigneeReads.BeginLoadIfNeededAsync(TaskId);
 
         _return.TaskId = TaskId;
         _isMissing = false;
@@ -809,14 +810,7 @@
     private Task SetStatusAsync(StatusRequest request) =>
         ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = request.Status }, CancellationToken.None));
 
-    private string AssigneeText(AssigneeChoice? choice)
-    {
-        if (choice is not { } picked)
-            return Localizer["Unassigned"];
-
-        string name = PersonName(picked);
-        return picked.PersonId == Me?.Id ? Localizer["PersonYou", name] : name;
-    }
+    private string AssigneeText(AssigneeChoice? choice) => choice is { } picked ? PersonName(picked) : Localizer["Unassigned"];
 
     /// <summary>The team <paramref name="choice" /> is offered in; null for nobody and in a task without a team.</summary>
     private string? AssigneeGroup(AssigneeChoice? choice) =>

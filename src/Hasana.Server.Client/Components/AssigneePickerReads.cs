@@ -14,6 +14,9 @@ internal sealed class AssigneePickerReads(ITaskService tasks, bool isTeamOnly, T
             IsLatestKeptOnFailure = true,
         };
 
+    private long? _assigneeId;
+    private bool _isRecentOutdated;
+
     /// <summary>The latest open task counts; null until read.</summary>
     public AssigneeLoads? Loads => _loads.Latest;
 
@@ -33,16 +36,24 @@ internal sealed class AssigneePickerReads(ITaskService tasks, bool isTeamOnly, T
         _recents.Clear();
     }
 
-    /// <summary>Clears everything read for an earlier task.</summary>
-    public void Reset(long taskId)
+    /// <summary>Takes in a fresh read of the task: clears everything read for an earlier one, and marks the Recent assignees outdated when <paramref name="task" /> has another assignee.</summary>
+    public void Follow(TaskDetail task)
     {
-        _loads.Reset(taskId);
-        _recents.Reset(taskId);
+        _loads.Reset(task.Id);
+        _recents.Reset(task.Id);
+        _isRecentOutdated |= task.Assignee?.Id != _assigneeId;
+        _assigneeId = task.Assignee?.Id;
     }
 
-    /// <summary>Reads the Recent assignees for <paramref name="taskId" /> unless they were already asked for.</summary>
-    public Task BeginFirstLoadAsync(long taskId) => _recents.HasBegun(taskId) ? Task.CompletedTask : _recents.BeginLoadAsync(taskId);
+    /// <summary>Reads the Recent assignees for <paramref name="taskId" /> unless they were already asked for and are not outdated.</summary>
+    public Task BeginLoadIfNeededAsync(long taskId) => _recents.HasBegun(taskId) && !_isRecentOutdated ? Task.CompletedTask : BeginRecentsAsync(taskId);
 
     /// <summary>Reads everything for <paramref name="taskId" /> again as the picker opens.</summary>
-    public Task BeginOpeningAsync(long taskId) => Task.WhenAll(_loads.BeginLoadAsync(taskId), _recents.BeginLoadAsync(taskId));
+    public Task BeginOpeningAsync(long taskId) => Task.WhenAll(_loads.BeginLoadAsync(taskId), BeginRecentsAsync(taskId));
+
+    private Task BeginRecentsAsync(long taskId)
+    {
+        _isRecentOutdated = false;
+        return _recents.BeginLoadAsync(taskId);
+    }
 }

@@ -36,8 +36,7 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
     {
         Services.AddSingleton<TimeProvider>(_clock);
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { CanAssign = true, Assignee = null, AssigneeTeam = new AssigneeTeam(4, "Design"), Triage = new TriageRights(CanTriage: true, CanClaim: false) });
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DesignTask(null));
         Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [AYA, MONA, SELF]);
         Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default),
             [new TeamChoice(4, "Design", [AYA, MONA, SELF]), new TeamChoice(MARKETING, "Marketing", [BADR]), new TeamChoice(RESEARCH, "Research", [BADR, DANA])]);
@@ -180,10 +179,46 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
         Server.ClearCalls();
 
-        await pane.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.Task, DefaultServerAnswers.SETUP_TASK)));
+        await RaiseTaskChangedAsync(pane);
 
         Assert.NotEmpty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)));
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.GetRecentAssigneesAsync(0, false, default)));
+    }
+
+    [Theory]
+    [InlineData("task-assignee")]
+    [InlineData("accept-assignee")]
+    public void Someone_just_assigned_in_the_pane_is_recent_the_next_time_the_picker_opens(string id)
+    {
+        Answer(new RecentAssignee(MONA.Id, 4));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find($"#{id}").Click();
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DesignTask(AYA) with { Triage = new TriageRights(CanTriage: false, CanClaim: false) });
+        Answer(new RecentAssignee(AYA.Id, 4), new RecentAssignee(MONA.Id, 4));
+
+        pane.FindAll($"#{id}-options .picker-option").Single(option => option.TextContent.Contains(AYA.Name)).Click();
+        if (id == "accept-assignee")
+            pane.Find("#accept-task-form").Submit();
+
+        pane.Find("#task-assignee").Click();
+        Assert.Equal(AYA.Name, FirstRecent(pane, "task-assignee"));
+    }
+
+    [Fact]
+    public async Task Someone_assigned_before_the_task_came_back_to_the_Intake_is_recent_in_the_Accept_dialog()
+    {
+        Answer(new RecentAssignee(MONA.Id, 4));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DesignTask(AYA) with { Triage = new TriageRights(CanTriage: false, CanClaim: false) });
+        Answer(new RecentAssignee(AYA.Id, 4), new RecentAssignee(MONA.Id, 4));
+        pane.Find("#task-assignee").Click();
+        pane.FindAll("#task-assignee-options .picker-option").Single(option => option.TextContent.Contains(AYA.Name)).Click();
+
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DesignTask(null));
+        await RaiseTaskChangedAsync(pane);
+
+        pane.Find("#accept-assignee").Click();
+        Assert.Equal(AYA.Name, FirstRecent(pane, "accept-assignee"));
     }
 
     [Theory]
@@ -235,6 +270,24 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
         Assert.Equal("auto", pane.Find("#task-assignee > .truncate").GetAttribute("dir"));
     }
 
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void You_follows_the_readers_name_in_the_direction_of_the_interface(string code)
+    {
+        UseLanguage(code);
+        foreach (string name in new[] { "Sara Adel", "سارة عادل" })
+        {
+            PersonSummary reader = SELF with { Name = name };
+            Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [AYA, MONA, reader]);
+            Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DesignTask(reader));
+            IRenderedComponent<TaskPane> pane = ShowPane();
+            pane.Find("#task-assignee").Click();
+
+            AssertYouStandsOutsideTheName(pane.Find("#task-assignee > .truncate"), name);
+            AssertYouStandsOutsideTheName(pane.Find("#task-assignee-options .picker-option.is-current > .truncate"), name);
+        }
+    }
+
     [Fact]
     public void Enter_picks_the_first_match_of_a_search_not_the_first_recent_person()
     {
@@ -247,11 +300,27 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
         Assert.Equal(DANA.Id, Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))).PersonId);
     }
 
+    private static TaskDetail DesignTask(PersonSummary? assignee) =>
+        DefaultServerAnswers.SETUP_TASK_DETAIL with { CanAssign = true, Assignee = assignee, AssigneeTeam = new AssigneeTeam(4, "Design"), Triage = new TriageRights(CanTriage: true, CanClaim: false) };
+
     /// <summary>The words of the picker's open list in order, headings in brackets, without open task counts.</summary>
     private static IReadOnlyList<string> Listed(IRenderedComponent<TaskPane> pane, string id) =>
         pane.FindAll($"#{id}-options > li").Select(line => line.ClassList.Contains("picker-group")
             ? $"[{line.TextContent.Trim()}]"
             : string.Join(' ', line.QuerySelectorAll(".picker-option > .truncate, .picker-option-note").Select(words => words.TextContent.Trim()))).ToList();
+
+    /// <summary>Checks that only <paramref name="name" /> takes its own direction, and that "(you)" comes after it.</summary>
+    private void AssertYouStandsOutsideTheName(AngleSharp.Dom.IElement words, string name)
+    {
+        AngleSharp.Dom.IElement isolated = Assert.Single(words.Children);
+        Assert.Equal((name, "auto"), (isolated.TextContent, isolated.GetAttribute("dir")));
+        Assert.False(words.HasAttribute("dir"));
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, Text("PersonYou"), name), words.TextContent);
+    }
+
+    /// <summary>Tells the pane that its task changed, as another person's change does.</summary>
+    private Task RaiseTaskChangedAsync(IRenderedComponent<TaskPane> pane) =>
+        pane.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.Task, DefaultServerAnswers.SETUP_TASK)));
 
     /// <summary>The first line under the heading of the recent people in the picker's open list.</summary>
     private string FirstRecent(IRenderedComponent<TaskPane> pane, string id) =>

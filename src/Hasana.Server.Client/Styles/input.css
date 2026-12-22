@@ -3256,6 +3256,7 @@
     }
 
     .property-button {
+        max-inline-size: 100%;
         gap: 0.5rem;
         font-weight: 500;
     }
@@ -3369,6 +3370,18 @@
 
     .picker-option.is-current {
         font-weight: 600;
+    }
+
+    /* The signed-in person's name is cut at its own end, and "(you)" stays whole after it. */
+    .picker-you {
+        display: inline-flex;
+        gap: 0.25em;
+    }
+
+    .picker-you > bdi {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     /* The words after an option's own, the first to be cut on a narrow line. */

@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @using System.Globalization
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IBrowserKeyboard Keyboard
 @inject IStringLocalizer<Strings> Localizer
 
@@ -17,7 +18,7 @@
         {
             <Icon Name="icon" Class="property-icon size-4"/>
         }
-        <UserText Text="@ItemText(Value!)" Class="@($"truncate {(IsEmpty(Value) ? "text-muted font-normal" : null)}")"/>
+        @Words(Value!)
         <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
     </button>
     @if (_isOpen)
@@ -50,7 +51,7 @@
                             {
                                 @Leading(item)
                             }
-                            <UserText Text="@ItemText(item)" Class="truncate"/>
+                            @Words(item)
                             @if (place.Note is { } note)
                             {
                                 <UserText Text="@note" Class="picker-option-note"/>
@@ -115,6 +116,10 @@
     [Parameter]
     public RenderFragment<TValue>? Trailing { get; set; }
 
+    /// <summary>Whether an option is the signed-in person, whose name "(you)" follows; null where no option is.</summary>
+    [Parameter]
+    public Func<TValue, bool>? IsReader { get; set; }
+
     /// <summary>Runs when the picker opens.</summary>
     [Parameter]
     public EventCallback OnOpening { get; set; }
@@ -169,7 +174,17 @@
     private static bool Contains(string? text, string words) =>
         text is not null && CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, words, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
-    private bool IsMatch(TValue item) => _search.Trim() is not { Length: > 0 } words || Contains(ItemText(item), words) || Contains(GroupText?.Invoke(item), words);
+    private bool IsMatch(TValue item) => _search.Trim() is not { Length: > 0 } words || Contains(PlainWords(item), words) || Contains(GroupText?.Invoke(item), words);
+
+    private bool IsYou(TValue item) => !IsEmpty(item) && IsReader?.Invoke(item) == true;
+
+    /// <summary>An option's words as one text.</summary>
+    private string PlainWords(TValue item) => IsYou(item) ? Localizer["PersonYou", ItemText(item)] : ItemText(item);
+
+    /// <summary>An option's words as they show, on one line.</summary>
+    private RenderFragment Words(TValue item) => IsYou(item)
+        ? @<span class="picker-you truncate">@Localizer.WithUserText("PersonYou", ItemText(item))</span>
+        : @<UserText Text="@ItemText(item)" Class="@($"truncate {(IsEmpty(item) ? "text-muted font-normal" : null)}")"/>;
 
     private void Search(ChangeEventArgs change)
     {
