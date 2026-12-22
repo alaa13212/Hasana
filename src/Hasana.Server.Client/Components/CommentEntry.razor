@@ -23,7 +23,7 @@
 }
 else if (Comment.IsOwn)
 {
-    <ActionButton Id="@($"delete-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeleteComment"]" OnClick="() => OnDelete.InvokeAsync(Comment.Id)"/>
+    <ActionButton Id="@($"delete-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm comment-delete" Text="@Localizer["DeleteComment"]" OnClick="() => OnDelete.InvokeAsync(Comment.Id)"/>
 }
 
 @code {

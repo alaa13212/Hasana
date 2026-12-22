@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Globalization
 @using Hasana.Application.Projects
 @using Hasana.Application.Sections
 @using Hasana.Application.Refusals
@@ -8,9 +9,13 @@
 @inject ITaskHomeService HomeService
 @inject IStringLocalizer<Strings> Localizer
 
-<section id="task-projects-section" class="task-property task-projects" aria-labelledby="task-projects-heading">
+<section id="task-projects-section" class="task-projects" aria-labelledby="task-projects-heading">
     <div class="task-projects-head">
         <h3 id="task-projects-heading">@Localizer["TaskProjects"]</h3>
+        @if (Detail.Homes.Count > 1)
+        {
+            <span class="task-projects-count">@Detail.Homes.Count.ToString(CultureInfo.CurrentCulture)</span>
+        }
         @if (Detail.CanAddToProject && _candidates.Count > 0)
         {
             <FormDialog Id="add-home" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true"
@@ -32,35 +37,37 @@
     }
     else
     {
-        <ul id="task-homes" class="task-homes">
+        <ul id="task-homes" class="@($"task-homes {(Detail.Homes.Any(HasFields) ? "has-fields" : null)}")">
             @foreach (TaskHomeView home in Detail.Homes)
             {
-                bool hasFields = Detail.Fields.Any(field => field.ProjectId == home.ProjectId);
+                bool hasFields = HasFields(home);
                 bool isOpen = hasFields && !_folded.Contains(home.ProjectId);
                 <li @key="home.ProjectId" id="@($"task-home-{home.ProjectId}")" class="task-home">
                     <div class="task-home-head">
-                        <a class="task-home-name" href="@ProjectLink.TaskPathOf(home.ProjectId, Detail.Id)">
-                            <NameTile ItemId="home.ProjectId" Name="@home.ProjectName" IsSmall="true"/>
-                            <span class="task-home-label"><UserText Text="@home.ProjectName"/></span>
-                        </a>
-                        @if (SectionsOf(home) is { } sections)
-                        {
-                            <PropertyPicker TValue="long?" Id="@($"home-section-{home.ProjectId}")" Label="@Localizer["MoveSection"]" Items="sections.Select(section => section.Id).ToList()"
-                                            ItemText="@(sectionId => sections.FirstOrDefault(section => section.Id == sectionId)?.Name ?? Localizer["NoSection"])"
-                                            Value="home.SectionId" ValueChanged="sectionId => MoveAsync(home, sectionId)"/>
-                        }
-                        else if (home.SectionName is { } section)
-                        {
-                            <span class="text-muted text-sm"><UserText Text="@section"/></span>
-                        }
-                        @if (home.IsInherited)
-                        {
-                            <span class="text-muted text-sm">@Localizer["FromParentTask"]</span>
-                        }
                         @if (hasFields)
                         {
                             <ExpandButton Id="@($"task-home-fold-{home.ProjectId}")" IsExpanded="isOpen" AriaLabel="@Localizer["ShowProjectFields", home.ProjectName.Isolated()]" OnClick="() => Fold(home.ProjectId)"/>
                         }
+                        <div class="task-home-facts">
+                            <a class="task-home-name" href="@ProjectLink.TaskPathOf(home.ProjectId, Detail.Id)">
+                                <NameTile ItemId="home.ProjectId" Name="@home.ProjectName" IsSmall="true"/>
+                                <span class="task-home-label"><UserText Text="@home.ProjectName"/></span>
+                            </a>
+                            @if (SectionsOf(home) is { } sections)
+                            {
+                                <PropertyPicker TValue="long?" Id="@($"home-section-{home.ProjectId}")" Label="@Localizer["MoveSection"]" Items="sections.Select(section => section.Id).ToList()"
+                                                ItemText="@(sectionId => sections.FirstOrDefault(section => section.Id == sectionId)?.Name ?? Localizer["NoSection"])"
+                                                Value="home.SectionId" ValueChanged="sectionId => MoveAsync(home, sectionId)"/>
+                            }
+                            else if (home.SectionName is { } section)
+                            {
+                                <span class="text-muted text-sm"><UserText Text="@section"/></span>
+                            }
+                            @if (home.IsInherited)
+                            {
+                                <span class="text-muted text-sm">@Localizer["FromParentTask"]</span>
+                            }
+                        </div>
                         @if (CanRemove(home))
                         {
                             <ActionButton Id="@($"remove-home-{home.ProjectId}")" Class="btn-ghost btn-xs btn-square task-home-remove" Text="@Localizer["Remove"]" Icon="IconName.Close"
@@ -100,6 +107,9 @@
     /// <summary>Whether the person may take the task out of a project: one it was added to itself, and for a task that is no subtask, not its last.</summary>
     private bool CanRemove(TaskHomeView home) => home is { CanEdit: true, IsInherited: false } && (Detail.ParentId is not null || Detail.Homes.Count > 1);
 
+    /// <summary>Whether the project of <paramref name="home" /> gives the task custom fields.</summary>
+    private bool HasFields(TaskHomeView home) => Detail.Fields.Any(field => field.ProjectId == home.ProjectId);
+
     protected override async Task OnParametersSetAsync()
     {
         _form.TaskId = Detail.Id;
@@ -121,14 +131,15 @@
 
     /// <summary>
     ///     The sections the task may be moved between in <paramref name="home" />, no section first, and always the one it is in; null where the
-    ///     person may not move it.
+    ///     person may not move it or there is no other section.
     /// </summary>
     private IReadOnlyList<SectionView>? SectionsOf(TaskHomeView home)
     {
         if (home is not { CanEdit: true, IsInherited: false } || !_homeSections.TryGetValue(home.ProjectId, out IReadOnlyList<SectionView>? sections))
             return null;
 
-        return sections.Any(section => section.Id == home.SectionId) ? sections : [.. sections, SectionView.From(home)];
+        IReadOnlyList<SectionView> offered = sections.Any(section => section.Id == home.SectionId) ? sections : [.. sections, SectionView.From(home)];
+        return offered.Count > 1 ? offered : null;
     }
 
     private void Fold(long projectId)

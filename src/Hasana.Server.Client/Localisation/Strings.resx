@@ -1047,11 +1047,11 @@
   <data name="Tags" xml:space="preserve">
     <value>Tags</value>
   </data>
-  <data name="NoTags" xml:space="preserve">
-    <value>No tags yet.</value>
-  </data>
   <data name="AddTag" xml:space="preserve">
     <value>Add tag</value>
+  </data>
+  <data name="Tag" xml:space="preserve">
+    <value>Tag</value>
   </data>
   <data name="TagNameLabel" xml:space="preserve">
     <value>Tag name</value>
@@ -1328,9 +1328,6 @@
   </data>
   <data name="RemoveDependency" xml:space="preserve">
     <value>Remove dependency</value>
-  </data>
-  <data name="WaitsOnOpenTasks" xml:space="preserve">
-    <value>Open blocking tasks: {0}</value>
   </data>
   <data name="StatusWhileWaiting" xml:space="preserve">
     <value>This task still waits on open blocking tasks ({0}).</value>
@@ -1626,9 +1623,6 @@
   <data name="ApprovalsAsked" xml:space="preserve">
     <value>Approvals needed</value>
   </data>
-  <data name="VerdictChoice" xml:space="preserve">
-    <value>Your verdict</value>
-  </data>
   <data name="VerdictApprove" xml:space="preserve">
     <value>Approve</value>
   </data>
@@ -1644,8 +1638,8 @@
   <data name="VerdictCommentLabel" xml:space="preserve">
     <value>Comment on your verdict</value>
   </data>
-  <data name="SendVerdict" xml:space="preserve">
-    <value>Send verdict</value>
+  <data name="VerdictCommentPlaceholder" xml:space="preserve">
+    <value>Add a comment. Needed unless you approve.</value>
   </data>
   <data name="ReviewerWaiting" xml:space="preserve">
     <value>Waiting</value>
@@ -2009,9 +2003,6 @@
   </data>
   <data name="DeliverableName" xml:space="preserve">
     <value>Deliverable name</value>
-  </data>
-  <data name="DeliverableNameHint" xml:space="preserve">
-    <value>Needed only when there are several.</value>
   </data>
   <data name="OptionalDeliverable" xml:space="preserve">
     <value>Optional</value>
@@ -2504,6 +2495,9 @@
   </data>
   <data name="ClearDate" xml:space="preserve">
     <value>Clear date</value>
+  </data>
+  <data name="ClearStartDate" xml:space="preserve">
+    <value>Clear start date</value>
   </data>
   <data name="DelayReason" xml:space="preserve">
     <value>Reason</value>
@@ -6260,6 +6254,9 @@
   </data>
   <data name="AddProperty" xml:space="preserve">
     <value>Add</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>More</value>
   </data>
   <data name="EditDescription" xml:space="preserve">
     <value>Edit description</value>

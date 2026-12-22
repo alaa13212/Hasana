@@ -23,15 +23,11 @@
 }
 else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
 {
-    <PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-dependencies">
+    <PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-property task-dependencies">
         <RefusalAlert Refusal="Refusal"/>
-        @if (Links.OpenBlockingCount > 0)
-        {
-            <p id="task-waiting-note" class="alert alert-warning alert-soft text-sm" role="note">@Localizer["WaitsOnOpenTasks", Links.OpenBlockingCount]</p>
-        }
         @foreach (DependencyGroup group in Groups.Where(group => group.Views.Count > 0))
         {
-            <div @key="group.Direction" id="@($"task-{group.IdPrefix}")" class="dependency-group">
+            <div @key="group.Direction" id="@($"task-{group.IdPrefix}")" class="@($"dependency-group {(group.Views.Any(view => view.IsOpen) && group.Direction == DependencyDirection.BlockedBy ? "is-waiting" : null)}")">
                 <h4 class="dependency-heading">@Localizer.Name(group.Direction)</h4>
                 @foreach (DependencyView view in group.Views)
                 {

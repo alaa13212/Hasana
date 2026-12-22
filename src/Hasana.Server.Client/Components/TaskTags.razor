@@ -6,55 +6,38 @@
 @inject ITagService TagService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="task-tags-section" Heading="@Localizer["Tags"]" HeadingLevel="3" Class="task-property">
+@if (IsAdding)
+{
     <RefusalAlert Refusal="Refusal"/>
-    <div id="task-tags" class="flex flex-wrap items-center gap-2">
-        @foreach (TagSummary tag in Detail.Tags)
-        {
-            <TagChip @key="tag.Id" Name="@tag.Name" Colour="tag.Colour">
-                @if (Detail.CanEdit)
-                {
-                    <button id="@($"remove-tag-{tag.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveTag", tag.Name.Isolated()]"
-                            @onclick="() => RemoveAsync(tag)">
-                        <Icon Name="IconName.Close" Class="size-3"/>
-                    </button>
-                }
-            </TagChip>
-        }
-        @if (CanPick)
-        {
-            <DropdownMenu @bind-IsOpen="_isPicking" ButtonId="add-tag-button" ContentId="tag-choices" ButtonIcon="IconName.Plus" ButtonText="@Localizer["AddTag"]"
-                          IsTextShown="true" IsStartAligned="true" AriaLabel="@Localizer["AddTag"]" ContentClass="picker-menu tag-menu">
-                @foreach (TagSummary tag in Unpicked)
-                {
-                    <button @key="tag.Id" id="@($"add-tag-{tag.Id}")" type="button" class="picker-option" @onclick="() => PickAsync(tag.Id)">
-                        <TagChip Name="@tag.Name" Colour="tag.Colour"/>
-                    </button>
-                }
-                @if (_choices!.NewTagProject is not null)
-                {
-                    @if (Unpicked.Any())
+    @if (Detail.Tags.Count == 0 && CanPick)
+    {
+        @Picker
+    }
+}
+else if (Detail.Tags.Count > 0 || Refusal is not null)
+{
+    <PageSection Id="task-tags-section" Heading="@Localizer["Tags"]" HeadingLevel="3" Class="task-property">
+        <RefusalAlert Refusal="Refusal"/>
+        <div id="task-tags" class="flex flex-wrap items-center gap-2">
+            @foreach (TagSummary tag in Detail.Tags)
+            {
+                <TagChip @key="tag.Id" Name="@tag.Name" Colour="tag.Colour">
+                    @if (Detail.CanEdit)
                     {
-                        <hr class="picker-divider"/>
+                        <button id="@($"remove-tag-{tag.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveTag", tag.Name.Isolated()]"
+                                @onclick="() => RemoveAsync(tag)">
+                            <Icon Name="IconName.Close" Class="size-3"/>
+                        </button>
                     }
-                    <FormDialog Id="new-tag" Title="@Localizer["NewTag"]" SubmitText="@Localizer["AddTag"]" ButtonClass="btn-ghost btn-sm picker-option" Model="_new" Send="AddNewAsync" OnAccepted="AddedAsync">
-                        <ButtonContent>
-                            <Icon Name="IconName.Plus" Class="size-4 shrink-0"/>
-                            <span>@Localizer["AddNew"]</span>
-                        </ButtonContent>
-                        <ChildContent>
-                            <TextField Id="new-tag-name" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
-                        </ChildContent>
-                    </FormDialog>
-                }
-            </DropdownMenu>
-        }
-        else if (Detail.Tags.Count == 0)
-        {
-            <p class="text-muted">@Localizer["NoTags"]</p>
-        }
-    </div>
-</PageSection>
+                </TagChip>
+            }
+            @if (CanPick)
+            {
+                @Picker
+            }
+        </div>
+    </PageSection>
+}
 
 @code {
     private readonly NewTaskTagForm _new = new();
@@ -69,6 +52,38 @@
     [Parameter]
     public long? OpenedFromProjectId { get; set; }
 
+    /// <summary>Whether only the button that adds a tag shows, and only while the task has none.</summary>
+    [Parameter]
+    public bool IsAdding { get; set; }
+
+    /// <summary>The button that adds a tag, with the tags it offers.</summary>
+    private RenderFragment Picker =>
+        @<DropdownMenu @bind-IsOpen="_isPicking" ButtonId="add-tag-button" ContentId="tag-choices" ButtonIcon="IconName.Plus" ButtonText="@Localizer[IsAdding ? "Tag" : "AddTag"]"
+                      IsTextShown="true" IsStartAligned="true" AriaLabel="@Localizer["AddTag"]" ContentClass="picker-menu tag-menu">
+            @foreach (TagSummary tag in Unpicked)
+            {
+                <button @key="tag.Id" id="@($"add-tag-{tag.Id}")" type="button" class="picker-option" @onclick="() => PickAsync(tag.Id)">
+                    <TagChip Name="@tag.Name" Colour="tag.Colour"/>
+                </button>
+            }
+            @if (_choices!.NewTagProject is not null)
+            {
+                @if (Unpicked.Any())
+                {
+                    <hr class="picker-divider"/>
+                }
+                <FormDialog Id="new-tag" Title="@Localizer["NewTag"]" SubmitText="@Localizer["AddTag"]" ButtonClass="btn-ghost btn-sm picker-option" Model="_new" Send="AddNewAsync" OnAccepted="AddedAsync">
+                    <ButtonContent>
+                        <Icon Name="IconName.Plus" Class="size-4 shrink-0"/>
+                        <span>@Localizer["AddNew"]</span>
+                    </ButtonContent>
+                    <ChildContent>
+                        <TextField Id="new-tag-name" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
+                    </ChildContent>
+                </FormDialog>
+            }
+        </DropdownMenu>;
+
     private IEnumerable<TagSummary> Unpicked => _choices!.Offered.Where(offered => Detail.Tags.All(tag => tag.Id != offered.Id));
 
     private bool CanPick => Detail.CanEdit && _choices is not null && (_choices.NewTagProject is not null || Unpicked.Any());
@@ -77,7 +92,7 @@
     {
         _new.TaskId = Detail.Id;
         _new.OpenedFromProjectId = OpenedFromProjectId;
-        _choices = Detail.CanEdit ? await FetchChoicesAsync() : null;
+        _choices = Detail.CanEdit && IsAdding == (Detail.Tags.Count == 0) ? await FetchChoicesAsync() : null;
     }
 
     /// <summary>The tags to pick from; null when the person may no longer change the task.</summary>

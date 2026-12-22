@@ -4,7 +4,7 @@
 
 @if (CanChange)
 {
-    <OptionPicker TValue="DependencyType" Id="@Id" Label="@Localizer["DependencyType"]" IsLabelHidden="true" Class="select-xs dependency-type"
+    <OptionPicker TValue="DependencyType" Id="@Id" Label="@Localizer["DependencyType"]" IsLabelHidden="true" Class="select-ghost select-xs dependency-type"
                   Items="TYPES" ItemText="Localizer.Name" Value="Type" ValueChanged="OnRetype"/>
 }
 else

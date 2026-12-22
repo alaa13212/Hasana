@@ -3,6 +3,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
@@ -16,7 +17,7 @@
     <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
     <div id="subtask-drag" @ref="Root" data-drag-by-handle>
         @Subtasks("subtasks", Loose)
-        @if (Detail.CanEdit && (Loose.Tasks.Count > 0 || Detail.SubtaskSections.Count == 1))
+        @if (Detail.CanEdit)
         {
             <AddSubtask TaskId="Detail.Id" OnAdded="OnChanged"/>
         }
@@ -31,10 +32,6 @@
                                         Rename="RenameSectionAsync" OnRenamed="OnChanged" OnRemove="() => RemoveSectionAsync(sectionId)"
                                         OnNudge="places => NudgeSectionAsync(sectionId, places)"/>
                         @Subtasks($"subtasks-{sectionId}", section)
-                        @if (Detail.CanEdit)
-                        {
-                            <AddSubtask TaskId="Detail.Id" SectionId="sectionId" OnAdded="OnChanged"/>
-                        }
                     </section>
                 }
             </div>
@@ -102,7 +99,7 @@
                         <DragHandle Id="@HandleIdOf(subtask)" Name="@subtask.Name" OnKeyDown="args => NudgeItemAsync(subtask, args)"/>
                     }
                     <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(subtask, CompletionCheck.StatusOf(isDone)))"/>
-                    <button id="@($"subtask-open-{subtask.Id}")" type="button" class="list-col-grow subtask-name link" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
+                    <button id="@($"subtask-open-{subtask.Id}")" type="button" class="list-col-grow subtask-name link" title="@subtask.Name" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>
                     @if (subtask.IsToReassign)
                     {
                         <ReassignmentFlag/>
@@ -111,7 +108,11 @@
                     {
                         <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
                     }
-                    <StatusBadge Status="subtask.Status" TypeName="@subtask.StatusName"/>
+                    <TaskDateFacts Task="subtask"/>
+                    @if (subtask.Status is not (WorkStatus.ToDo or WorkStatus.Done))
+                    {
+                        <StatusBadge Status="subtask.Status" TypeName="@subtask.StatusName"/>
+                    }
                 </li>
             }
         </ul>

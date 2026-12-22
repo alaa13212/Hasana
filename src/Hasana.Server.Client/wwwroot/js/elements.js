@@ -56,6 +56,47 @@ export function autoSave(elementId) {
     });
 }
 
+/**
+ * Keeps the row with this id on one line, now and as its width or content changes: items that do not fit are marked data-folded, and its
+ * overflow-more button is marked data-folded while everything fits. A row without that button shows everything.
+ */
+export function foldOverflow(elementId) {
+    const row = document.getElementById(elementId);
+    if (!row)
+        return;
+
+    new ResizeObserver(fit).observe(row);
+    new MutationObserver(fit).observe(row, { childList: true, subtree: true, characterData: true });
+
+    function fit() {
+        const more = row.querySelector(":scope > .overflow-more");
+        for (const child of row.children)
+            child.removeAttribute("data-folded");
+
+        row.dataset.fitted = "";
+        if (!more)
+            return;
+
+        const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+        const items = [...row.children].filter(child => child !== more && !child.matches("[role=alert], dialog, .sr-only") && child.offsetWidth > 0);
+        const widthOf = item => item.getBoundingClientRect().width + gap;
+        const available = row.clientWidth + gap;
+        if (items.reduce((total, item) => total + widthOf(item), 0) <= available) {
+            more.dataset.folded = "";
+            return;
+        }
+
+        let left = available - widthOf(more);
+        for (const item of items) {
+            left -= widthOf(item);
+            if (left < 0)
+                item.dataset.folded = "";
+        }
+    }
+
+    fit();
+}
+
 /** Moves focus to the element with this id unless another element has it. */
 export function focusIfLost(elementId) {
     if (!document.activeElement || document.activeElement === document.body)

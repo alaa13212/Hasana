@@ -1,0 +1,31 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="@($"overflow-row {(_isExpanded ? "is-expanded" : null)} {Class}")">
+    @ChildContent
+    @if (!_isExpanded)
+    {
+        <button id="@($"{Id}-more")" type="button" class="btn btn-ghost btn-sm overflow-more" aria-expanded="false" aria-controls="@Id" @onclick="Expand">@Localizer["More"]</button>
+    }
+</div>
+
+@code {
+    private bool _isExpanded;
+
+    /// <summary>The row's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Classes added to the row.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>What the row holds: as much as fits on one line, and the rest behind More.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Elements.FoldOverflowAsync(Id) : Task.CompletedTask;
+
+    private void Expand() => _isExpanded = true;
+}

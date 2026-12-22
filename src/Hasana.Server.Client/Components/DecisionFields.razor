@@ -35,7 +35,7 @@
 }
 @if (_calendar is { } calendar)
 {
-    <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" Calendar="calendar" @bind-Value="Form.AnswerBy"/>
+    <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" Calendar="calendar" IsIconShown="true" @bind-Value="Form.AnswerBy"/>
 }
 <ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
 

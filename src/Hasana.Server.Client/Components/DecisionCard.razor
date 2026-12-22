@@ -32,11 +32,6 @@
     </p>
     <DecisionDetails Round="Round" AreOptionsHidden="Decision is { IsWaiting: true, CanAnswer: true }"/>
     <AttachmentList Id="@($"decision-files-{Decision.Id}")" Items="Round.Attachments ?? []" OnChanged="OnChanged"/>
-    @if (Decision.CanAttach)
-    {
-        <AttachmentAdder Id="@($"decision-attach-{Decision.Id}")" OnChanged="OnChanged"
-                         Place="@(new AttachmentPlace { TaskId = TaskId, DecisionRequestId = Decision.Id, Round = Round.Number })"/>
-    }
     @if (!Decision.IsWaiting)
     {
         <DecisionAnswer Result="DecisionResult.From(Round)" IsExplained="true"/>
@@ -50,7 +45,7 @@
         <p class="text-sm font-medium">@Localizer.WithUserText(Round.Team is not null ? "WaitingForTeamToRoute" : "WaitingForDecisionOf", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</p>
     }
     <RefusalAlert Refusal="Refusal"/>
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="review-actions">
         @if (Decision.CanRoute)
         {
             <FormDialog Id="@($"route-decision-{Decision.Id}")" Title="@Localizer["RouteDecision"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="btn-primary btn-sm"
@@ -60,7 +55,7 @@
         }
         @if (Decision.CanChange)
         {
-            <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil"
+            <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm"
                         Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
                 <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill"/>
             </FormDialog>
@@ -75,6 +70,11 @@
         @if (Decision.CanWithdraw)
         {
             <ActionButton Id="@($"withdraw-decision-{Decision.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["WithdrawDecision"]" OnClick="WithdrawAsync"/>
+        }
+        @if (Decision.CanAttach)
+        {
+            <AttachmentAdder Id="@($"decision-attach-{Decision.Id}")" IsCompact="true" OnChanged="OnChanged"
+                             Place="@(new AttachmentPlace { TaskId = TaskId, DecisionRequestId = Decision.Id, Round = Round.Number })"/>
         }
     </div>
 </div>

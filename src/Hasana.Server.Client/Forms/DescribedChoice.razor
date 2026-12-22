@@ -2,7 +2,7 @@
 @inherits PickerBase<TValue>
 
 <fieldset class="flex flex-col gap-1">
-    <legend class="font-semibold">@Label</legend>
+    <legend class="@(IsLabelHidden ? "sr-only" : "font-semibold")">@Label</legend>
     @foreach (TValue item in Items)
     {
         <label @key="item" class="flex cursor-pointer items-start gap-3 rounded-box border border-base-300 bg-base-100 p-3 has-checked:border-primary">
@@ -22,6 +22,10 @@
     /// <summary>The name of the group, which each choice's element id starts with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>Whether the label is read by screen readers only, where the choices' place makes it plain.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
 
     /// <summary>What a choice means, shown under its words.</summary>
     [Parameter, EditorRequired]

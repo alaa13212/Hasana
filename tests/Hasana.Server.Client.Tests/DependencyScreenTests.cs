@@ -50,15 +50,18 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_task_still_waiting_on_open_tasks_says_how_many_and_one_with_no_dependencies_only_offers_one()
+    public void A_task_still_waiting_on_open_tasks_marks_them_and_one_with_no_dependencies_only_offers_one()
     {
         UseLanguage("en");
         Answer(Detail(new TaskDependencies([SKETCH, PRIVATE_BLOCKING], [], 2)));
-        Assert.Equal("Open blocking tasks: 2", ShowPane().Find("#task-waiting-note").TextContent.Trim());
+        Assert.Single(ShowPane().FindAll("#task-blocked-by.is-waiting"));
+
+        Answer(Detail(new TaskDependencies([SKETCH with { IsOpen = false }], [], 0)));
+        Assert.Empty(ShowPane().FindAll("#task-blocked-by.is-waiting"));
 
         Answer(Detail(TaskDependencies.None));
         IRenderedComponent<TaskPane> empty = ShowPane();
-        Assert.Empty(empty.FindAll("#task-dependencies-section, #task-waiting-note"));
+        Assert.Empty(empty.FindAll("#task-dependencies-section"));
         Assert.Single(empty.FindAll("#task-addable #add-dependency-open"));
     }
 
@@ -206,8 +209,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Answer(Detail(new TaskDependencies([SKETCH], [], 1)) with { Status = WorkStatus.ToDo });
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        pane.Find("#task-actions-button").Click();
-        pane.Find("#start-task").Click();
+        pane.Find("#task-status-line #start-task").Click();
 
         Assert.Equal("Start anyway", pane.Find("#status-anyway").TextContent.Trim());
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));

@@ -1,11 +1,15 @@
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Activity;
+using Hasana.Application.Comments;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Tasks;
@@ -41,6 +45,9 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Equal(title, pane.Find("#request-approval-open").TextContent.Trim());
         Assert.Equal(reviewers, pane.Find("label:has(> #review-reviewers-0) > span").TextContent);
         Assert.Empty(pane.FindAll("#review-reviewers-0-picked li"));
+        Assert.Empty(pane.FindAll("#review-rule-0"));
+        pane.Find("#review-reviewers-0").Change("2");
+        pane.Find("#review-reviewers-0").Change("1");
         Assert.Equal(rule, pane.Find("label:has(> #review-rule-0) > span").TextContent);
         Assert.Equal([all, any, number], pane.FindAll("#review-rule-0 option").Select(option => option.TextContent));
         Assert.Empty(pane.FindAll("#review-approvals-0"));
@@ -304,23 +311,21 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Approve", "Request changes", "Reject", "Comment", "Send verdict", "A comment says why.")]
-    [InlineData("ar", "موافقة", "طلب تعديلات", "رفض", "تعليق", "إرسال القرار", "اكتب تعليقًا يوضّح السبب.")]
-    public void A_reviewer_picks_a_verdict_and_an_objection_needs_a_comment(
-        string code, string approve, string changes, string reject, string comment, string send, string missing)
+    [InlineData("en", "Approve", "Request changes", "Reject", "Comment", "A comment says why.")]
+    [InlineData("ar", "موافقة", "طلب تعديلات", "رفض", "تعليق", "اكتب تعليقًا يوضّح السبب.")]
+    public void A_reviewer_sends_a_verdict_with_one_button_and_an_objection_needs_a_comment(
+        string code, string approve, string changes, string reject, string comment, string missing)
     {
         UseLanguage(code);
         Reviewed(Deliverable(ReviewOutcome.Pending) with { CanAnswer = true });
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal([approve, changes, reject, comment], pane.FindAll("#verdict-choice-5 input").Select(choice => choice.GetAttribute("aria-label")));
-        Assert.Equal(send, pane.Find("#verdict-form-5 button[type=submit]").TextContent);
-        pane.Find($"#verdict-choice-{DELIVERABLE}-RequestChanges").Change(true);
-        pane.Find("#verdict-form-5").Submit();
+        Assert.Equal([approve, changes, reject, comment], pane.FindAll("#verdict-form-5 button[type=submit]").Select(button => button.TextContent.Trim()));
+        pane.Find($"#verdict-{DELIVERABLE}-RequestChanges").Click();
         Assert.Equal(missing, pane.Find("#verdict-comment-5-refusal").TextContent);
         Assert.Empty(Server.CallsTo<IReviewService>(service => service.GiveVerdictAsync(default!, default)));
         pane.Find("#verdict-comment-5").Change("Darker");
-        pane.Find("#verdict-form-5").Submit();
+        pane.Find($"#verdict-{DELIVERABLE}-RequestChanges").Click();
 
         VerdictForm sent = Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default)));
         Assert.Equal((TASK, DELIVERABLE, 1, Verdict.RequestChanges, "Darker"), (sent.TaskId, sent.DeliverableId, sent.Round, sent.Verdict, sent.Comment));
@@ -338,6 +343,41 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Equal(Verdict.Approve, Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default))).Verdict);
         Reviewed(Deliverable(ReviewOutcome.Pending));
         Assert.Empty(Show().FindAll("#verdict-form-5"));
+    }
+
+    [Fact]
+    public void A_lone_reviewer_sees_the_form_without_a_row_saying_they_are_waited_on()
+    {
+        UseLanguage("en");
+        DeliverableView alone = Deliverable(ReviewOutcome.Pending) with { Reviewers = [new ReviewerView(DefaultServerAnswers.SARA)], WaitingOn = [DefaultServerAnswers.SARA], CanAnswer = true };
+        SignedInPerson sara = DefaultServerAnswers.ADMIN with { Id = DefaultServerAnswers.SARA.Id };
+        Reviewed(alone);
+
+        IRenderedComponent<TaskPane> own = Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(sara));
+
+        Assert.Empty(own.FindAll($"#reviewer-{DELIVERABLE}-{DefaultServerAnswers.SARA.Id}"));
+        Assert.Single(own.FindAll($"#verdict-form-{DELIVERABLE}"));
+        Reviewed(alone with { CanAnswer = false });
+        Assert.Single(Show().FindAll($"#reviewer-{DELIVERABLE}-{DefaultServerAnswers.SARA.Id}"));
+    }
+
+    [Theory]
+    [InlineData("en", "Round 1")]
+    [InlineData("ar", "الجولة 1")]
+    public void The_activity_leaves_out_the_round_of_a_deliverable_that_has_one_and_the_status_its_steps_give(string code, string round)
+    {
+        UseLanguage(code);
+        ActivityView submitted = DefaultServerAnswers.ACTIVITY[0] with { Kind = ActivityKind.StatusChanged, From = nameof(WorkStatus.InProgress), To = nameof(WorkStatus.InReview) };
+        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), [submitted, submitted with { From = nameof(WorkStatus.ToDo), To = nameof(WorkStatus.InProgress) }]);
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), []);
+        Reviewed(Deliverable(ReviewOutcome.Pending));
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Single(pane.FindAll("#task-feed li.feed-change"));
+        Assert.DoesNotContain(round, pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
+        pane.Find("#feed-mode-All").Change(true);
+        Assert.Equal(2, pane.FindAll("#task-feed li.feed-change").Count);
     }
 
     [Theory]

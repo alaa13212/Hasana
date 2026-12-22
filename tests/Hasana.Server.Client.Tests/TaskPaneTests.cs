@@ -39,7 +39,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.Equal(fields, pane.Find(".task-fields").GetAttribute("aria-label"));
-        Assert.Equal([projects, tags, description, subtasks, attachments, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != projects));
+        Assert.Equal([tags, projects, description, subtasks, attachments, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != tags));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
         Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
     }
@@ -229,6 +229,16 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         MoveTaskForm sent = Assert.Single(Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default)));
         Assert.Equal((21L, DefaultServerAnswers.IDEAS, (long?)31), (sent.TaskId, sent.ProjectId, sent.SectionId));
+    }
+
+    [Fact]
+    public void A_project_without_sections_offers_none_to_move_to()
+    {
+        UseLanguage("en");
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [])] });
+
+        Assert.Empty(Show(21).FindAll($"#home-section-{DefaultServerAnswers.IDEAS}"));
     }
 
     [Fact]

@@ -5,10 +5,19 @@
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm @key="_verdict" Id="@($"verdict-form-{DeliverableId}")" Model="_verdict" Send="SendAsync" SubmitText="@Localizer["SendVerdict"]" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
-    <ChoiceChips TValue="Verdict" Id="@($"verdict-choice-{DeliverableId}")" Label="@Localizer["VerdictChoice"]" Items="Offered" ItemText="VerdictText"
-                 IsPicked="verdict => verdict == _verdict.Verdict" ValueChanged="verdict => _verdict.Verdict = verdict"/>
-    <TextField Id="@($"verdict-comment-{DeliverableId}")" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
+<RefusalForm @key="_verdict" Id="@($"verdict-form-{DeliverableId}")" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
+    <ChildContent>
+        <TextField Id="@($"verdict-comment-{DeliverableId}")" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer["VerdictCommentPlaceholder"]" IsWrapping="true"
+                   MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
+    </ChildContent>
+    <Buttons Context="isSending">
+        @foreach (Verdict verdict in Offered)
+        {
+            <button @key="verdict" id="verdict-@DeliverableId-@verdict" type="submit" class="btn btn-sm @ButtonClassOf(verdict)" disabled="@isSending" @onclick="() => _verdict.Verdict = verdict">
+                <UserText Text="@VerdictText(verdict)"/>
+            </button>
+        }
+    </Buttons>
 </RefusalForm>
 
 @code {
@@ -41,6 +50,15 @@
     /// <summary>Runs once the server took the verdict, or when what was answered has changed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    /// <summary>How a verdict's button looks: approving leads, and the harder the verdict the quieter its button.</summary>
+    private static string ButtonClassOf(Verdict verdict) => verdict switch
+    {
+        Verdict.Approve => "btn-primary",
+        Verdict.RequestChanges => "btn-outline",
+        Verdict.Reject => "btn-outline text-error",
+        _ => "btn-ghost",
+    };
 
     private string VerdictText(Verdict verdict) => Localizer.Name(verdict, Names?.Of(verdict));
 

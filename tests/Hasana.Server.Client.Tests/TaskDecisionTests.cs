@@ -22,10 +22,12 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
     private static readonly DateTimeOffset ASKED = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
+    private readonly StubBrowserElements _elements = new();
+
     public TaskDecisionTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserElements>(_elements);
     }
 
     [Theory]
@@ -108,16 +110,17 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Pick an option", "Write an answer", "None of these, revise", "Decline the proposal")]
-    [InlineData("ar", "اختيار أحد الخيارات", "كتابة إجابة", "لا شيء مما سبق، راجِع", "رفض المقترح")]
-    public void The_decider_is_offered_the_four_answers(string code, string pick, string answer, string revise, string decline)
+    [InlineData("en", "Write an answer", "None of these, revise", "Decline the proposal")]
+    [InlineData("ar", "كتابة إجابة", "لا شيء مما سبق، راجِع", "رفض المقترح")]
+    public void The_decider_is_offered_the_options_and_the_three_other_answers(string code, string answer, string revise, string decline)
     {
         UseLanguage(code);
         Asked(Open());
 
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal([pick, answer, revise, decline], pane.FindAll($"#decide-outcome-{DECISION} input").Select(choice => choice.GetAttribute("aria-label")));
+        Assert.Equal([$"decide-option-{DECISION}-31", $"decide-option-{DECISION}-32"], pane.FindAll($"#decide-form-{DECISION} input.radio").Select(option => option.Id));
+        Assert.Equal([answer, revise, decline], pane.FindAll($"#decide-outcome-{DECISION} input").Select(choice => choice.GetAttribute("aria-label")));
         AssertFitsAPhone(pane);
     }
 
@@ -128,7 +131,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Asked(Open());
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find($"#decide-outcome-{DECISION}-OptionPicked").Change(true);
+        pane.Find($"#decide-outcome-{DECISION}-Declined").Change(true);
         pane.Find($"#decide-option-{DECISION}-32").Change(true);
         pane.Find($"#decide-form-{DECISION}").Submit();
 
@@ -204,7 +207,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal("Vendor B", pane.Find($"#decision-field-{DECISION}").TextContent.Trim());
+        Assert.Equal(QUESTION, pane.Find($"#decision-show-{DECISION}").TextContent.Trim());
+        Assert.Equal("Vendor B", pane.Find($"#decision-field-{DECISION} p").TextContent.Trim());
         string pinned = pane.Find($"#decision-pinned-{DECISION}").TextContent;
         Assert.Contains(heading, pinned, StringComparison.Ordinal);
         Assert.Contains(QUESTION, pinned, StringComparison.Ordinal);
@@ -215,6 +219,17 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Contains("Cheaper, slower.", pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
         Assert.Empty(pane.FindAll("#task-decisions"));
         AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public void The_question_of_an_answered_decision_leads_to_its_pinned_card()
+    {
+        UseLanguage("en");
+        Asked(Answered(DecisionOutcome.OptionPicked, string.Empty));
+
+        Show().Find($"#decision-show-{DECISION}").Click();
+
+        Assert.Equal($"decision-pinned-{DECISION}", _elements.Focused[^1]);
     }
 
     [Theory]
@@ -242,7 +257,6 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Server.Refuse<IDecisionRequestService>(service => service.DecideAsync(default!, default), Refusal.DecisionChanged);
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find($"#decide-outcome-{DECISION}-OptionPicked").Change(true);
         pane.Find($"#decide-option-{DECISION}-31").Change(true);
         pane.Find($"#decide-form-{DECISION}").Submit();
 

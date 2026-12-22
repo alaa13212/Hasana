@@ -108,10 +108,10 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
             .Add(component => component.Round, 1)
             .Add(component => component.Names, new VerdictNames { Approve = "Ship it", RequestChanges = "Again", IsRejectHidden = true }));
 
-        string?[] choices = verdict.FindAll("input[type=radio]").Select(chip => chip.GetAttribute("aria-label")).ToArray();
+        string[] choices = verdict.FindAll("button[type=submit]").Select(button => button.TextContent.Trim()).ToArray();
         Assert.Equal(3, choices.Length);
         Assert.Equal(["Ship it", "Again"], choices.Take(2));
-        Assert.Empty(verdict.FindAll("#verdict-choice-5-Reject"));
+        Assert.Empty(verdict.FindAll("#verdict-5-Reject"));
     }
 
     [Theory]

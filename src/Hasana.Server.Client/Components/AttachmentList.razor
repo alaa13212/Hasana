@@ -33,7 +33,7 @@
                         <span class="attachment-name"><UserText Text="@attachment.Name"/></span>
                         <ScanBadge Scan="attachment.Scan"/>
                     }
-                    <span class="text-muted flex flex-wrap gap-x-2 text-xs">
+                    <span class="text-muted flex flex-wrap gap-x-2 text-sm">
                         @if (attachment.Url is null)
                         {
                             <span dir="ltr">@Formatter.FileSize(attachment.Size)</span>

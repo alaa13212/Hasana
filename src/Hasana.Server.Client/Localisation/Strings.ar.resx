@@ -1047,11 +1047,11 @@
   <data name="Tags" xml:space="preserve">
     <value>الوسوم</value>
   </data>
-  <data name="NoTags" xml:space="preserve">
-    <value>لا وسوم بعد.</value>
-  </data>
   <data name="AddTag" xml:space="preserve">
     <value>إضافة وسم</value>
+  </data>
+  <data name="Tag" xml:space="preserve">
+    <value>وسم</value>
   </data>
   <data name="TagNameLabel" xml:space="preserve">
     <value>اسم الوسم</value>
@@ -1328,9 +1328,6 @@
   </data>
   <data name="RemoveDependency" xml:space="preserve">
     <value>إزالة الاعتماد</value>
-  </data>
-  <data name="WaitsOnOpenTasks" xml:space="preserve">
-    <value>مهام معترضة ما زالت مفتوحة: {0}</value>
   </data>
   <data name="StatusWhileWaiting" xml:space="preserve">
     <value>ما زالت هذه المهمة تنتظر مهام معترضة مفتوحة ({0}).</value>
@@ -1626,9 +1623,6 @@
   <data name="ApprovalsAsked" xml:space="preserve">
     <value>عدد الموافقات المطلوبة</value>
   </data>
-  <data name="VerdictChoice" xml:space="preserve">
-    <value>قرارك</value>
-  </data>
   <data name="VerdictApprove" xml:space="preserve">
     <value>موافقة</value>
   </data>
@@ -1644,8 +1638,8 @@
   <data name="VerdictCommentLabel" xml:space="preserve">
     <value>تعليق على قرارك</value>
   </data>
-  <data name="SendVerdict" xml:space="preserve">
-    <value>إرسال القرار</value>
+  <data name="VerdictCommentPlaceholder" xml:space="preserve">
+    <value>أضف تعليقًا. مطلوب ما لم توافق.</value>
   </data>
   <data name="ReviewerWaiting" xml:space="preserve">
     <value>بالانتظار</value>
@@ -2009,9 +2003,6 @@
   </data>
   <data name="DeliverableName" xml:space="preserve">
     <value>اسم المُخرَج</value>
-  </data>
-  <data name="DeliverableNameHint" xml:space="preserve">
-    <value>مطلوب فقط عند وجود أكثر من مُخرَج.</value>
   </data>
   <data name="OptionalDeliverable" xml:space="preserve">
     <value>اختياري</value>
@@ -2504,6 +2495,9 @@
   </data>
   <data name="ClearDate" xml:space="preserve">
     <value>مسح التاريخ</value>
+  </data>
+  <data name="ClearStartDate" xml:space="preserve">
+    <value>مسح تاريخ البدء</value>
   </data>
   <data name="DelayReason" xml:space="preserve">
     <value>السبب</value>
@@ -6260,6 +6254,9 @@
   </data>
   <data name="AddProperty" xml:space="preserve">
     <value>إضافة</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>المزيد</value>
   </data>
   <data name="EditDescription" xml:space="preserve">
     <value>تعديل الوصف</value>

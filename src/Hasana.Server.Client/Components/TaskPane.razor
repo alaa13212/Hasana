@@ -95,7 +95,7 @@
                         <TextField Id="return-note" Label="@Localizer["ReturnNote"]" MaxLength="ReturnTaskForm.MAX_NOTE_LENGTH" IsWrapping="true" @bind-Value="_return.Note"/>
                     </FormDialog>
                 }
-                @if (menued.CanEdit && menued.Review is null && menued.Status == WorkStatus.ToDo)
+                @if (CanStart(menued) && IsAttentionAwaited(menued))
                 {
                     <ActionButton Id="start-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MarkInProgress"]" OnClick="() => MenuStatusAsync(WorkStatus.InProgress)"/>
                 }
@@ -105,7 +105,7 @@
                 }
                 @if (menued.CanMarkMilestone)
                 {
-                    <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" Icon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
+                    <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
                                   OnClick="() => MarkMilestoneAsync(!menued.IsMilestone)"/>
                 }
                 @if (menued.CanDelete)
@@ -144,19 +144,25 @@
                 }
             </div>
             <div id="task-status-line" class="task-status-line">
-                <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
-                @if (titled.IsMilestone)
-                {
-                    <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>
-                }
-                @if (titled.Review is { } reviewed)
-                {
-                    <ReviewSummary Review="reviewed" IsWaitingShown="titled.Pause is null"/>
-                }
-                @if (titled.Pause is { } pause)
-                {
-                    <DuePauseLine Pause="pause"/>
-                }
+                <div class="task-status-facts">
+                    <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
+                    @if (CanStart(titled) && !IsAttentionAwaited(titled))
+                    {
+                        <ActionButton Id="start-task" Class="btn-ghost btn-xs" Text="@Localizer["MarkInProgress"]" OnClick="() => RequestStatusAsync(WorkStatus.InProgress)"/>
+                    }
+                    @if (titled.IsMilestone)
+                    {
+                        <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>
+                    }
+                    @if (titled.Review is { } reviewed)
+                    {
+                        <ReviewSummary Review="reviewed" IsWaitingShown="titled.Pause is null"/>
+                    }
+                    @if (titled.Pause is { } pause)
+                    {
+                        <DuePauseLine Pause="pause"/>
+                    }
+                </div>
                 <TaskFollowers Detail="titled" OnChanged="ReloadPaneAsync"/>
             </div>
         }
@@ -253,14 +259,17 @@
                     }
                     <TaskDates Detail="task" OnChanged="ReloadPaneAsync"/>
                     <TaskRepeat Detail="task" OnChanged="ReloadPaneAsync"/>
-                    <TaskProjects Detail="task" OnChanged="ReloadPaneAsync"/>
+                    <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
                     {
                         <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property">
-                            <div id="task-decision" class="flex flex-col gap-1">
+                            <div id="task-decision" class="decision-fields">
                                 @foreach (DecisionRequestView decision in decided)
                                 {
-                                    <div @key="decision.Id" id="decision-field-@decision.Id" title="@decision.Rounds[^1].Question">
+                                    <div @key="decision.Id" id="decision-field-@decision.Id" class="decision-field">
+                                        <button id="decision-show-@decision.Id" type="button" class="decision-field-question" @onclick="() => Elements.FocusAsync(TaskFeed.PinnedIdOf(decision.Id))">
+                                            <UserText Text="@decision.Rounds[^1].Question"/>
+                                        </button>
                                         <DecisionAnswer Result="DecisionResult.From(decision.Rounds[^1])"/>
                                         @if (decision.IsSuperseded)
                                         {
@@ -276,18 +285,20 @@
                     {
                         <div id="task-addable" class="task-property" role="group" aria-labelledby="task-addable-label">
                             <span id="task-addable-label" class="property-name">@Localizer["AddProperty"]</span>
-                            <div class="property-chips">
+                            <OverflowRow Id="task-add" Class="property-chips">
+                                <TaskTags Detail="task" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskDependencyLinks Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskDates Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRepeat Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskDependencyLinks Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 @if (task.CanEdit)
                                 {
                                     <button id="add-related" type="button" class="btn btn-ghost btn-sm" aria-label="@Localizer["AddRelatedTask"]" @onclick="AddRelated">@Localizer["RelatedTask"]</button>
                                 }
                                 <TaskRecordedDecisions Detail="task" ViewedProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                            </div>
+                            </OverflowRow>
                         </div>
                     }
+                    <TaskProjects Detail="task" OnChanged="ReloadPaneAsync"/>
                 </div>
 
                 @if (task.CanEdit && IsDescriptionEdited)
@@ -355,7 +366,6 @@
                     </PageSection>
                 }
 
-                <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                 <TaskRelated Detail="task" IsAdding="_isRelating" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                 <TaskRecordedDecisions Detail="task" ViewedProjectId="ProjectId" OnOpen="OnOpen"/>
                 <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
@@ -557,14 +567,16 @@
     private static bool HasAddable(TaskDetail task) =>
         task.CanEdit
         || task is { CanEditRepeat: true, Repeat: null }
-        || task is { CanEditStartDate: true, StartDate: null }
         || task is { CanEditRequestedDate: true, RequestedDate: null }
         || task.Homes.Any(home => home.CanEdit);
 
     /// <summary>Whether the menu of the pane has any action for the person.</summary>
     private static bool HasMenu(TaskDetail task) =>
         task.CanDelete || task.CanMarkMilestone || task.CanReturn
-        || (task.CanEdit && (IsAttentionAwaited(task) || (task.Review is null && task.Status is WorkStatus.ToDo or WorkStatus.InProgress)));
+        || (task.CanEdit && (IsAttentionAwaited(task) || (task.Review is null && task.Status == WorkStatus.InProgress)));
+
+    /// <summary>Whether the person may say that work on the task has begun.</summary>
+    private static bool CanStart(TaskDetail task) => task is { CanEdit: true, Review: null, Status: WorkStatus.ToDo };
 
     /// <summary>The people to offer, led by the current assignee when they are not among them.</summary>
     private static IReadOnlyList<PersonSummary> ChoicesFor(PersonSummary? assignee, IReadOnlyList<PersonSummary> assignable) =>
