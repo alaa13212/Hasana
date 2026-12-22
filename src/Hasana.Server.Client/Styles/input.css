@@ -1283,20 +1283,131 @@
         inline-size: 17rem;
     }
 
-    /* On a phone a nested portfolio opens as its own page. */
+    .portfolio-label,
+    .portfolio-kind,
+    .portfolio-table .portfolio-more {
+        display: none;
+    }
+
+    /* On a phone each item is a card: its summary, then the other columns folded; a nested portfolio opens as its own page. */
     @media (width < 48rem) {
         .portfolio-scroll {
-            --portfolio-name: 11rem;
+            overflow-x: visible;
+            border: 0;
+        }
+
+        .portfolio-table {
+            min-inline-size: 0;
+        }
+
+        .portfolio-table thead,
+        .portfolio-table .is-nested,
+        .portfolio-table .is-inapplicable,
+        .portfolio-table tr:not(.is-unfolded) > .is-more,
+        .expand-button.portfolio-open {
+            display: none;
+        }
+
+        .portfolio-table,
+        .portfolio-table tbody {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .portfolio-table tr:not(.is-nested) {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.65rem 1rem;
+            padding: 0.75rem;
+            border: 1px solid var(--color-base-300);
+            border-radius: var(--radius-box);
+            background: var(--color-base-100);
+        }
+
+        .portfolio-table tbody :is(th, td) {
+            min-inline-size: 0;
+            max-inline-size: none;
+            padding: 0;
+            border: 0;
+        }
+
+        .portfolio-table tbody .portfolio-name {
+            position: static;
+            z-index: auto;
+            inline-size: auto;
+            min-inline-size: 0;
+            max-inline-size: none;
+            border: 0;
+        }
+
+        .portfolio-table tbody .portfolio-name:hover {
+            background: transparent;
+        }
+
+        .portfolio-table .portfolio-summary {
+            inline-size: auto;
+            max-inline-size: none;
+        }
+
+        .portfolio-table .portfolio-more {
+            display: block;
+        }
+
+        .portfolio-table :is(.portfolio-name, .portfolio-summary, .portfolio-more, [colspan]) {
+            grid-column: 1 / -1;
+        }
+
+        /* Controls line their words up with the labels, their own edges a little outside. */
+        .portfolio-more .btn,
+        .portfolio-value {
+            margin-inline: -0.5rem;
+            padding-inline-start: 0.5rem;
+        }
+
+        .portfolio-more .btn,
+        input.portfolio-value {
+            padding-inline-end: 0.5rem;
+        }
+
+        .portfolio-more .btn[aria-expanded=true] .icon {
+            transform: rotate(180deg);
+        }
+
+        .portfolio-table .is-more {
+            order: 1;
+        }
+
+        /* The card opens its item wherever nothing else is; what stands above that link keeps its own taps. */
+        .portfolio-table :is(td a, .portfolio-more .btn, .is-more) {
+            position: relative;
+            z-index: 1;
+        }
+
+        .portfolio-label {
+            display: block;
+            margin-block-end: 0.15rem;
+            font-size: 0.75rem;
+            color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        }
+
+        .portfolio-kind {
+            display: block;
+        }
+
+        .portfolio-cell:not(:has(*))::after {
+            content: "–";
+            color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        }
+
+        .portfolio-value {
+            inline-size: calc(100% + 1rem);
+            outline-offset: 0;
         }
 
         .portfolio-value-refusal {
-            inline-size: 9rem;
-        }
-
-        .portfolio-table .is-nested,
-        .expand-button.portfolio-open,
-        .portfolio-name-content .name-tile {
-            display: none;
+            inline-size: auto;
         }
     }
 

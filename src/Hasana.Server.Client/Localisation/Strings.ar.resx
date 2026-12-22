@@ -6192,6 +6192,12 @@
   <data name="PortfolioMilestonesReached" xml:space="preserve">
     <value>{0} من {1}</value>
   </data>
+  <data name="PortfolioCardKind" xml:space="preserve">
+    <value>محفظة</value>
+  </data>
+  <data name="MoreFields" xml:space="preserve">
+    <value>حقول أخرى</value>
+  </data>
   <data name="PortfolioColumns" xml:space="preserve">
     <value>الأعمدة</value>
   </data>
