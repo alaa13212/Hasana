@@ -31,7 +31,7 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
         IQueryable<TaskItem> open = tasks.Where(task => task.ClosedAt == null);
         IQueryable<TaskItem> waiting = db.Tasks.Where(TaskItem.IS_IN_INTAKE);
         List<OwnedTask> owned = await open.Select(task => new OwnedTask(
-            new TaskToDate(task.Id, new TaskDateStanding(task.AssigneeId, false, task.IsMilestone, waiting.Any(item => item.Id == task.Id), task.DueDate != null),
+            new OpenTask(task.Id, new TaskDateStanding(task.AssigneeId, false, task.IsMilestone, waiting.Any(item => item.Id == task.Id), task.DueDate != null),
                 task.AssigneeTeamId ?? task.Project.TeamId, task.AssigneeTeam != null ? task.AssigneeTeam.Name : task.ProjectId == projectId ? task.Project.Team.Name : null),
             task.Project.TeamId)).ToListAsync(cancellationToken);
         long callerId = session.RequirePersonId();
@@ -87,5 +87,5 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
     }
 
     /// <summary>An open task, and the team whose project owns it.</summary>
-    private sealed record OwnedTask(TaskToDate Task, long OwningTeamId);
+    private sealed record OwnedTask(OpenTask Task, long OwningTeamId);
 }

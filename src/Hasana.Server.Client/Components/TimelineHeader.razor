@@ -1,5 +1,4 @@
 @using System.Globalization
-@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
@@ -31,16 +30,15 @@
         }
     </div>
     <div class="timeline-flags">
-        @foreach (IGrouping<(int X, bool IsBefore), TimelineLine> place in Lines.GroupBy(line => (line.XOn(Scale), line.IsNamedBeforeOn(Scale))))
+        @foreach (TimelineNamePlace place in TimelineNamePlace.ListOf(Lines, Scale))
         {
-            <div @key="place.First().Id" class="@($"timeline-flag-place {(place.Key.IsBefore ? "is-before" : null)}")" style="@($"--x: {place.Key.X.ToPixels()}")">
-                @foreach (TimelineLine line in place)
+            <div @key="place.Lines[0].Id" class="@($"timeline-flag-place {(place.IsBefore ? "is-before" : null)}")" style="@($"--x: {place.X.ToPixels()}")">
+                @foreach (TimelineLine line in place.Lines)
                 {
-                    bool isMoving = line.Flag is { } flag && flag == Moving;
-                    <span @key="line.Id" class="@($"timeline-flag {line.Class} {(isMoving ? "is-moving" : null)}")" dir="@Language.Current.HtmlDirection" title="@line.Date.ToShortDate()"
+                    <span @key="line.Id" class="@($"timeline-flag {line.Class} {(line.IsMoving ? "is-moving" : null)}")" dir="@Language.Current.HtmlDirection" title="@line.Date.ToShortDate()"
                           data-timeline-flag="@line.Flag" data-timeline-fixed="@(!CanMove || !Scale.IsInReach(line.Date))">
                         <bdi>@Localizer[line.TextKey]</bdi>
-                        @if (isMoving || !Scale.IsInReach(line.Date))
+                        @if (line.IsMoving || !Scale.IsInReach(line.Date))
                         {
                             <bdi>@line.Date.ToShortDate()</bdi>
                         }
@@ -67,10 +65,6 @@
     /// <summary>Whether the reader may drag the project's dates.</summary>
     [Parameter]
     public bool CanMove { get; set; }
-
-    /// <summary>The date being dragged; null for none.</summary>
-    [Parameter]
-    public TimelineFlag? Moving { get; set; }
 
     private static string Place(TimelineSpan span) => $"--x: {span.X.ToPixels()}; --w: {span.Width.ToPixels()}";
 }

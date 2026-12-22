@@ -22,8 +22,11 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>The subtasks the task has to expand; null when it has none.</summary>
     public ParentTask? Parent { get; init; }
 
-    /// <summary>The name of the task this one shows under as a subtask; null for a task of the project's own or of others.</summary>
+    /// <summary>The name of the task whose expanded subtask this is; null for a task of the project's own or of others.</summary>
     public string? ParentName { get; init; }
+
+    /// <summary>Whether the task's parent stands above it on the chart, which one with no Due date does not.</summary>
+    public bool IsUnderParent { get; init; }
 
     /// <summary>Whether the task has a Due date, without which it has no place on the calendar.</summary>
     public bool IsDated => Row.DueDate is not null;

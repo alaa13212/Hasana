@@ -1,5 +1,11 @@
-<button id="@Id" type="button" class="expand-button @Class" aria-expanded="@(IsExpanded ? "true" : "false")" aria-label="@AriaLabel" @onclick="OnClick">
+@using System.Globalization
+
+<button id="@Id" type="button" class="expand-button @Class" style="@Style" aria-expanded="@(IsExpanded ? "true" : "false")" aria-label="@Words" title="@(Count is null ? null : Words)" @onclick="OnClick">
     <Icon Name="IconName.ChevronRight" Class="size-4"/>
+    @if (Count is { } count)
+    {
+        <span>@count.ToString(CultureInfo.CurrentCulture)</span>
+    }
 </button>
 
 @code {
@@ -11,7 +17,11 @@
     [Parameter]
     public bool IsExpanded { get; set; }
 
-    /// <summary>The words a screen reader says for the button.</summary>
+    /// <summary>How many things the button folds, shown beside its chevron; null to leave it out.</summary>
+    [Parameter]
+    public int? Count { get; set; }
+
+    /// <summary>The words a screen reader says for the button, after the count.</summary>
     [Parameter, EditorRequired]
     public string AriaLabel { get; set; } = string.Empty;
 
@@ -19,7 +29,13 @@
     [Parameter]
     public string Class { get; set; } = string.Empty;
 
+    /// <summary>The style that puts the button in its place; null to leave it where it stands.</summary>
+    [Parameter]
+    public string? Style { get; set; }
+
     /// <summary>Runs when the person opens or folds what the button folds.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnClick { get; set; }
+
+    private string Words => Count is { } count ? $"{count.ToString(CultureInfo.CurrentCulture)} · {AriaLabel}" : AriaLabel;
 }

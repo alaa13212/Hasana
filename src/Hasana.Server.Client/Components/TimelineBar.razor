@@ -32,7 +32,7 @@
         <span class="timeline-badges" dir="@Language.Current.HtmlDirection">
             @if (Task.ParentName is { } parentName)
             {
-                <span class="sr-only">@Localizer.WithUserText("SubtaskOf", parentName)</span>
+                <span class="@(Task.IsUnderParent ? "sr-only" : "timeline-parent text-muted")">@Localizer.WithUserText("SubtaskOf", parentName)</span>
             }
             @if (Task.Row.IsMilestone)
             {
@@ -52,7 +52,7 @@
 }
 @if (Task.Parent is { } parent)
 {
-    <TimelineFoldButton Id="@($"timeline-fold-{Task.Row.Id}")" Parent="parent" Name="@Task.Row.Name" Style="@End" OnToggle="OnToggle"/>
+    <ExpandButton Id="@($"timeline-fold-{Task.Row.Id}")" Class="timeline-fold" Style="@End" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", Task.Row.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
 }
 
 @code {

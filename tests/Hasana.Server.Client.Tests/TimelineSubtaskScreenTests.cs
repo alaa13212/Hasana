@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -95,6 +96,32 @@ public sealed class TimelineSubtaskScreenTests : ProjectPageContextBase
         Assert.Empty(page.FindAll("#timeline-agenda .timeline-fold"));
     }
 
+    [Theory]
+    [InlineData("en", "2 · Subtasks of Sketch the hero", "Subtask of Sketch the hero")]
+    [InlineData("ar", "2 · المهام الفرعية لـ Sketch the hero", "مهمة فرعية من Sketch the hero")]
+    public async Task A_task_with_no_date_expands_from_the_panel_and_its_dated_subtasks_stand_in_its_place_on_the_chart_naming_it(string code, string words, string parent)
+    {
+        UseLanguage(code);
+        SectionView undated = WORK with { Tasks = [WORK.Tasks[0] with { DueDate = null }, WORK.Tasks[1]] };
+        IRenderedComponent<ProjectPage> page = ShowWith(FOLDED with { Sections = [undated] });
+        Assert.Equal(["timeline-task-23"], Bars(page));
+        Assert.Equal(("2", "false", words), CountOf(page, "#timeline-unscheduled-fold-20"));
+
+        DefaultServerAnswers.AnswerProject(Server, EXPANDED with { Sections = [undated] });
+        await page.Find("#timeline-unscheduled-fold-20").ClickAsync();
+
+        Assert.True(Assert.Single(Expanded()).IsExpanded);
+        Assert.Empty(page.FindAll("#task-pane-heading"));
+        Assert.Equal(("2", "true", words), CountOf(page, "#timeline-unscheduled-fold-20"));
+        Assert.Equal(["timeline-task-21", "timeline-task-23"], Bars(page));
+        Assert.DoesNotContain("is-subtask", page.Find("#timeline-task-21").ParentElement!.ClassList);
+        Assert.Equal(parent, page.Find("#timeline-task-21 .timeline-parent").TextContent.Trim());
+        Assert.Equal(parent, page.Find("#timeline-grid-task-21 .timeline-parent").TextContent.Trim());
+        Assert.Equal(["20", "22"], page.FindAll("[data-timeline-unscheduled]").Select(item => item.GetAttribute("data-timeline-unscheduled")));
+        Assert.Contains(parent, page.Find("#agenda-week-2026-12-06-task-21 .agenda-parent").TextContent);
+        Assert.Single(page.FindAll("#agenda-unscheduled-task-20"));
+    }
+
     [Fact]
     public async Task Someone_who_does_not_work_on_the_project_expands_and_folds_on_their_own_screen_until_they_leave_the_Timeline()
     {
@@ -135,8 +162,11 @@ public sealed class TimelineSubtaskScreenTests : ProjectPageContextBase
     private static IEnumerable<string?> Bars(IRenderedComponent<ProjectPage> page) => page.FindAll(".timeline-canvas .timeline-task").Select(bar => bar.Id);
 
     /// <summary>The count on the task with subtasks, whether it says they are expanded, and what a screen reader says for it.</summary>
-    private static (string Count, string? IsExpanded, string? Words) CountOf(IRenderedComponent<ProjectPage> page) =>
-        (page.Find("#timeline-fold-20").TextContent.Trim(), page.Find("#timeline-fold-20").GetAttribute("aria-expanded"), page.Find("#timeline-fold-20").GetAttribute("aria-label"));
+    private static (string Count, string? IsExpanded, string? Words) CountOf(IRenderedComponent<ProjectPage> page, string buttonId = "#timeline-fold-20")
+    {
+        IElement button = page.Find(buttonId);
+        return (button.TextContent.Trim(), button.GetAttribute("aria-expanded"), button.GetAttribute("aria-label"));
+    }
 
     private IReadOnlyList<ExpandSubtasksForm> Expanded() => Server.Sent<IProjectService, ExpandSubtasksForm>(service => service.ExpandSubtasksAsync(default!, default));
 

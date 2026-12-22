@@ -12,7 +12,7 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
 {
     public async Task<List<SectionView>> ReadAsync<TItem>(TaskRowsSource<TItem> source, IReadOnlyList<TaskRowsSection> sections, CancellationToken cancellationToken)
     {
-        ILookup<long?, TaskRow> bySection = await ReadBySectionAsync(source, cancellationToken);
+        ILookup<long?, TaskRow> bySection = await ReadGroupedAsync(source, cancellationToken);
         return
         [
             SectionView.From(null, bySection[null].ToList()),
@@ -20,33 +20,33 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
         ];
     }
 
-    public async Task<ILookup<long?, TaskRow>> ReadBySectionAsync<TItem>(TaskRowsSource<TItem> source, CancellationToken cancellationToken)
+    public async Task<ILookup<long?, TaskRow>> ReadGroupedAsync<TItem>(TaskRowsSource<TItem> source, CancellationToken cancellationToken)
     {
-        List<SectionedTaskRow> rows = await source.Items
+        List<GroupedTaskRow> rows = await source.Items
             .WherePart(source.Task, source.Reader.Scope.Tasks)
-            .Select(SectionedRowOf(source))
+            .Select(GroupedRowOf(source))
             .ToListAsync(cancellationToken);
-        return rows.ToLookup(row => row.SectionId, row => row.Row);
+        return rows.ToLookup(row => row.GroupId, row => row.Row);
     }
 
-    public Task<List<SectionedTaskRow>> ReadPageAsync<TItem>(TaskRowsSource<TItem> source, TaskRowsWindow window, CancellationToken cancellationToken) =>
+    public Task<List<GroupedTaskRow>> ReadPageAsync<TItem>(TaskRowsSource<TItem> source, TaskRowsWindow window, CancellationToken cancellationToken) =>
         source.Items
             .WherePart(source.Task, source.Reader.Scope.Tasks)
             .Skip(window.Offset)
             .Take(window.Count)
-            .Select(SectionedRowOf(source))
+            .Select(GroupedRowOf(source))
             .ToListAsync(cancellationToken);
 
     public Task<List<TaskRow>> ReadRowsAsync(IQueryable<TaskItem> tasks, DateOnly today, CancellationToken cancellationToken) =>
         tasks.Select(RowOf(today)).ToListAsync(cancellationToken);
 
-    private Expression<Func<TItem, SectionedTaskRow>> SectionedRowOf<TItem>(TaskRowsSource<TItem> source)
+    private Expression<Func<TItem, GroupedTaskRow>> GroupedRowOf<TItem>(TaskRowsSource<TItem> source)
     {
         Expression<Func<TaskItem, TaskRow>> rowOf = RowOf(source.Reader.Today);
         ParameterExpression item = source.Task.Parameters[0];
-        Expression section = Expression.Invoke(source.SectionId, item);
+        Expression group = Expression.Invoke(source.GroupId, item);
         Expression row = Expression.Invoke(rowOf, source.Task.Body);
-        return Expression.Lambda<Func<TItem, SectionedTaskRow>>(Expression.Invoke(SectionedTaskRow.IN_SECTION, section, row), item);
+        return Expression.Lambda<Func<TItem, GroupedTaskRow>>(Expression.Invoke(GroupedTaskRow.IN_GROUP, group, row), item);
     }
 
     private Expression<Func<TaskItem, TaskRow>> RowOf(DateOnly today) =>

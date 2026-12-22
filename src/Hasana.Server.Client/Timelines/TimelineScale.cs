@@ -12,7 +12,7 @@ public sealed class TimelineScale
     private const int DAYS_BEFORE = 7;
 
     /// <summary>The fewest pixels shown before the first date and before today.</summary>
-    private const int ROOM_BEFORE = 90;
+    private const int ROOM_BEFORE = 180;
 
     /// <summary>How many days before today the chart opens.</summary>
     private const int OPENING_DAYS_BEFORE_TODAY = 5;
@@ -91,6 +91,9 @@ public sealed class TimelineScale
 
     /// <summary>Whether the chart may reach <paramref name="day" />, which is too far from today otherwise.</summary>
     public bool IsInReach(DateOnly day) => Within(day) == day;
+
+    /// <summary>Whether <paramref name="day" /> is before today.</summary>
+    public bool HasPassed(DateOnly day) => day < _calendar.Today;
 
     /// <summary>The day numbered <paramref name="dayNumber" />, or the nearest one a date may be dragged to.</summary>
     public DateOnly NearestInReach(int dayNumber) => DateOnly.FromDayNumber(Math.Clamp(dayNumber, FirstInReach.DayNumber, LastInReach.DayNumber));

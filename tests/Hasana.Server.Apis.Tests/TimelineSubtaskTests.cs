@@ -1,4 +1,5 @@
 using Hasana.Application.Deletion;
+using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -140,13 +141,34 @@ public sealed class TimelineSubtaskTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task A_parent_with_no_date_expands_nothing()
+    public async Task A_parent_that_loses_its_date_keeps_its_subtasks_expanded_and_one_with_none_expands_too()
     {
         await ExpandAsync(_cast.Mona, _hero);
-
         await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_hero, null), Ct);
 
-        Assert.Empty((await TimelineAsync(_cast.Mona)).Parents);
+        ParentTask undated = await ParentAsync(_cast.Omar);
+        Assert.Equal((_hero, 2, true), (undated.TaskId, undated.SubtaskCount, undated.IsExpanded));
+        Assert.Equal([(_sketch, TUESDAY), (_ink, null)], undated.Subtasks.Select(task => (task.Id, task.DueDate)));
+        Assert.Contains((await TimelineAsync(_cast.Mona)).DateRights, right => right.TaskId == _sketch);
+
+        await SetAsync(_cast.Mona, new ExpandSubtasksForm { TaskId = _hero, IsExpanded = false });
+        Assert.False((await ParentAsync(_cast.Omar)).IsExpanded);
+        await ExpandAsync(_cast.Mona, _hero);
+        Assert.True((await ParentAsync(_cast.Omar)).IsExpanded);
+    }
+
+    [Fact]
+    public async Task An_expanded_parent_shows_its_subtasks_whatever_the_Filter_says_of_them()
+    {
+        await ExpandAsync(_cast.Mona, _hero);
+        await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Launch");
+        ProjectQuery query = Query();
+        query.Where = new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.Contains, Values = ["Hero"] }] };
+
+        ProjectDetail timeline = await _cast.Mona.Projects.GetProjectAsync(query, Ct);
+
+        Assert.Equal([_hero], timeline.Sections.SelectMany(section => section.Tasks).Select(task => task.Id));
+        Assert.Equal([_sketch, _ink], Assert.Single(timeline.Parents).Subtasks.Select(task => task.Id));
     }
 
     [Fact]

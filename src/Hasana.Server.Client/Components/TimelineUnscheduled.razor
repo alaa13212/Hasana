@@ -1,3 +1,4 @@
+@using Hasana.Application.Projects
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
@@ -10,6 +11,10 @@
             string taskId = task.Row.Id.ToInvariantString();
             <li @key="taskId" class="@(taskId == LandingId ? "is-landing" : null)" data-timeline-unscheduled="@taskId" data-timeline-fixed="@(!task.CanSchedule)">
                 <TimelineAgendaTask Id="@($"timeline-unscheduled-task-{taskId}")" Task="task" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
+                @if (task.Parent is { } parent)
+                {
+                    <ExpandButton Id="@($"timeline-unscheduled-fold-{taskId}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Row.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
+                }
             </li>
         }
     </ul>
@@ -39,6 +44,10 @@
     /// <summary>Runs with the id of the task whose name is clicked.</summary>
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
+
+    /// <summary>Runs with the subtasks to expand or fold.</summary>
+    [Parameter]
+    public EventCallback<ParentTask> OnToggle { get; set; }
 
     private string? LandingId => Landing?.Task.Row.Id.ToInvariantString();
 }

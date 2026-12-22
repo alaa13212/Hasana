@@ -103,18 +103,18 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
 
-        await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Moved, null, 900, 300));
+        await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Moved, null, new TimelinePoint(900, 300)));
         Assert.Equal("Someday", page.Find(".timeline-carried").TextContent.Trim());
         Assert.Empty(page.FindAll("#timeline-landing"));
 
-        await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Moved, LANDED.DayNumber, 500, 300));
+        await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Moved, LANDED.DayNumber, new TimelinePoint(500, 300)));
         Assert.Equal(LANDED.ToString("d"), page.Find(".timeline-carried-day").TextContent);
         int landing = LeftOf(page.Find("#timeline-landing").GetAttribute("style")!);
         Assert.Equal(LeftOf(page.Find("#timeline-task-20").GetAttribute("style")!) + 5 * 34, landing);
         Assert.Empty(Sent());
 
         TaskCompletionSource<DateChangeResult> saving = Server.HoldNext<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default));
-        Task drop = ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Dropped, LANDED.DayNumber, 500, 300));
+        Task drop = ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Dropped, LANDED.DayNumber, new TimelinePoint(500, 300)));
         Assert.Empty(page.FindAll(".timeline-carried"));
         Assert.Single(page.FindAll("#timeline-landing"));
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [WORK with { Tasks = [WORK.Tasks[0], WORK.Tasks[1] with { DueDate = LANDED }] }] });
@@ -135,9 +135,9 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
-        await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Moved, LANDED.DayNumber, 500, 300));
+        await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Moved, LANDED.DayNumber, new TimelinePoint(500, 300)));
 
-        await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, end, null, 900, 300));
+        await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, end, null, new TimelinePoint(900, 300)));
 
         Assert.Empty(page.FindAll(".timeline-carried, #timeline-landing"));
         Assert.Empty(Sent());
@@ -150,7 +150,7 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
         int width = int.Parse(page.Find("#timeline-scroll").GetAttribute("style")!.Split("--timeline-width: ")[1].Split("px")[0]);
 
-        await ScheduleAsync(page, new TimelineScheduling(PARTY, TimelineDragStage.Moved, DateOnly.MaxValue.DayNumber + 9, 500, 300));
+        await ScheduleAsync(page, new TimelineScheduling(PARTY, TimelineDragStage.Moved, DateOnly.MaxValue.DayNumber + 9, new TimelinePoint(500, 300)));
 
         Assert.Equal(width - 34, LeftOf(page.Find("#timeline-landing").GetAttribute("style")!));
     }
@@ -165,7 +165,7 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
 
-        await ScheduleAsync(page, new TimelineScheduling(taskId, TimelineDragStage.Refused, null, 400, 300));
+        await ScheduleAsync(page, new TimelineScheduling(taskId, TimelineDragStage.Refused, null, new TimelinePoint(400, 300)));
 
         Assert.Equal(words, page.Find("#timeline-note").TextContent.Trim());
         Assert.Equal("--x: 400px; --y: 300px", page.Find("#timeline-note").GetAttribute("style"));
@@ -177,7 +177,7 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowTimelineKeepingOffers();
-        TimelineScheduling drop = new(SOMEDAY, TimelineDragStage.Dropped, LANDED.DayNumber, 400, 300);
+        TimelineScheduling drop = new(SOMEDAY, TimelineDragStage.Dropped, LANDED.DayNumber, new TimelinePoint(400, 300));
 
         Server.Fault<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new HttpRequestException("offline"));
         await ScheduleAsync(page, drop);

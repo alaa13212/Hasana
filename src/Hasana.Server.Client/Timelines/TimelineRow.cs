@@ -19,14 +19,14 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
     public bool IsOutside => Task is { IsOutside: true };
 
     /// <summary>The classes that draw the row.</summary>
-    public string Class => Kind == TimelineRowKind.Band ? "timeline-row is-section" : Task?.ParentName is null ? "timeline-row" : "timeline-row is-subtask";
+    public string Class => Kind == TimelineRowKind.Band ? "timeline-row is-section" : Task is { IsUnderParent: true } ? "timeline-row is-subtask" : "timeline-row";
 
     /// <summary>The style that puts the row in its place.</summary>
     public string Place => $"--top: {Top.ToPixels()}";
 
     /// <summary>
-    ///     The rows of the sections of <paramref name="detail" /> in order: each section's band, then its tasks that have a date, an expanded one with its dated subtasks under it. What sits in no section has a band only while
-    ///     it has a dated task, and so do its outside tasks, all dated, which come last.
+    ///     The rows of the sections of <paramref name="detail" /> in order: each section's band, then its tasks that have a date, an expanded one followed by its dated subtasks, which stand in
+    ///     its place when it has no date itself. What sits in no section has a band only while it has a dated task, and so do its outside tasks, all dated, which come last.
     /// </summary>
     public static IReadOnlyList<TimelineRow> ListOf(ProjectDetail detail)
     {

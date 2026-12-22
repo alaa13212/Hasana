@@ -24,12 +24,12 @@
                                 <UserText Text="@task.Name"/>
                                 @if (row.Task.ParentName is { } parentName)
                                 {
-                                    <span class="sr-only">@Localizer.WithUserText("SubtaskOf", parentName)</span>
+                                    <span class="@(row.Task.IsUnderParent ? "sr-only" : "timeline-parent text-muted")">@Localizer.WithUserText("SubtaskOf", parentName)</span>
                                 }
                             </button>
                             @if (row.Task.Parent is { } parent)
                             {
-                                <TimelineFoldButton Id="@($"timeline-grid-fold-{task.Id}")" Parent="parent" Name="@task.Name" OnToggle="OnToggle"/>
+                                <ExpandButton Id="@($"timeline-grid-fold-{task.Id}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
                             }
                         </span>
                         <span role="cell"><UserText Text="@(task.Assignee?.Name ?? string.Empty)"/></span>

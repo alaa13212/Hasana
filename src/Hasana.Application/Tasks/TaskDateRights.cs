@@ -5,6 +5,6 @@ namespace Hasana.Application.Tasks;
 public sealed record TaskDateRights(long TaskId, bool CanChange, bool CanChangeStart, string? TeamName)
 {
     /// <summary>What the reader <paramref name="readout" /> names may do to the dates of <paramref name="task" />.</summary>
-    public static TaskDateRights From(TaskToDate task, TaskDateReadout readout) =>
+    public static TaskDateRights From(OpenTask task, TaskDateReadout readout) =>
         new(task.Id, task.Standing.MayChange(readout.Reader, readout.TeamRights), task.Standing.MayChangeStartDate(readout.Reader, readout.TeamRights), task.TeamName);
 }

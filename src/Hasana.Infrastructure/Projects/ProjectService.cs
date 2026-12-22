@@ -89,13 +89,21 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(reader, ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
         bool canWork = await access.CanWorkAsync(project.TeamId, cancellationToken);
         bool isOpenOnly = filter == TaskFilter.Incomplete;
-        SubtasksRequest expanding = new(project.Id, homes, isOpenOnly, reader) { OwnExpandedIds = canWork ? [] : query.ExpandedTaskIds, OwnFoldedIds = canWork ? [] : query.FoldedTaskIds };
+        List<TaskRow> listedRows = views.SelectMany(section => section.Tasks).ToList();
+        SubtasksRequest expanding = new(project.Id, homes, isOpenOnly, reader)
+        {
+            ListedIds = listedRows.Select(task => task.Id).ToHashSet(),
+            OwnExpandedIds = canWork ? [] : query.ExpandedTaskIds,
+            OwnFoldedIds = canWork ? [] : query.FoldedTaskIds,
+        };
         IReadOnlyList<ParentTask> parents = query.ShouldReadSubtasks ? await subtasks.ReadAsync(expanding, cancellationToken) : [];
         List<TaskRow> expanded = parents.SelectMany(parent => parent.Subtasks).ToList();
-        DependencyLinesRequest lines = new(project.Id, [.. views.SelectMany(section => section.Tasks), .. expanded], isOpenOnly, reader);
+        DependencyLinesRequest lines = new(project.Id, [.. listedRows, .. expanded], isOpenOnly, reader);
         ProjectDependencies dependencies = query.ShouldReadDependencies ? await dependencyLines.ReadAsync(lines, cancellationToken) : ProjectDependencies.None;
-        long[] expandedIds = expanded.Select(task => task.Id).ToArray();
-        IQueryable<TaskItem> shown = db.Tasks.Where(readScope.Tasks).Where(task => homes.Any(home => home.TaskId == task.Id) || expandedIds.Contains(task.Id));
+        IQueryable<TaskItem> shown = db.Tasks.Where(readScope.Tasks).Where(task => homes.Any(home => home.TaskId == task.Id));
+        if (query.ShouldReadSubtasks)
+            shown = shown.Union(subtasks.ExpandedOf(expanding));
+
         return ProjectDetail.From(project, new ProjectViewFacts(canWork, await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today)
         {
             DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],

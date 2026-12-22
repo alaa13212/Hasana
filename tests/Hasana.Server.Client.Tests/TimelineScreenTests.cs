@@ -179,13 +179,13 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
 
         page.Find("#timeline-zoom-Weeks").Change(true);
 
-        Assert.Equal("--x: 588px; --w: 70px", page.Find("#timeline-task-20").GetAttribute("style"));
+        Assert.Equal("--x: 686px; --w: 70px", page.Find("#timeline-task-20").GetAttribute("style"));
         Assert.Contains("6", page.FindAll(".timeline-lower").Select(mark => mark.TextContent.Trim()));
 
         page.Find("#timeline-zoom-Months").Change(true);
 
-        Assert.Equal("--x: 280px; --w: 25px", page.Find("#timeline-task-20").GetAttribute("style"));
-        Assert.Equal("--x: 110px", page.Find("#timeline-start").GetAttribute("style"));
+        Assert.Equal("--x: 350px; --w: 25px", page.Find("#timeline-task-20").GetAttribute("style"));
+        Assert.Equal("--x: 180px", page.Find("#timeline-start").GetAttribute("style"));
         Assert.Contains("2026", page.FindAll(".timeline-upper").Select(mark => mark.TextContent.Trim()));
     }
 

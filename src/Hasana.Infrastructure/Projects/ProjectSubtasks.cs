@@ -9,20 +9,32 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class ProjectSubtasks(HasanaDbContext db, ITaskRows taskRows) : IProjectSubtasks
 {
+    public IQueryable<TaskItem> ExpandedOf(SubtasksRequest request) => SubtasksOf(request, ExpandedIn(request));
+
     public async Task<IReadOnlyList<ParentTask>> ReadAsync(SubtasksRequest request, CancellationToken cancellationToken)
     {
-        IQueryable<TaskHome> dated = request.Shown.Where(home => home.Task.DueDate != null);
-        IQueryable<TaskItem> subtasks = SubtasksOf(request, dated);
-        List<Count> counts = await subtasks.GroupBy(subtask => subtask.ParentId!.Value).Select(own => new Count(own.Key, own.Count())).ToListAsync(cancellationToken);
+        IQueryable<TaskHome> expanded = ExpandedIn(request);
+        List<Count> counts = await SubtasksOf(request, request.Shown)
+            .GroupBy(subtask => subtask.ParentId!.Value)
+            .OrderBy(own => own.Key)
+            .Select(own => new Count(own.Key, own.Count(), expanded.Any(home => home.TaskId == own.Key)))
+            .ToListAsync(cancellationToken);
         if (counts.Count == 0)
             return [];
 
-        HashSet<long> expanded = (await dated.Where(home => home.IsExpanded).Select(home => home.TaskId).ToListAsync(cancellationToken)).ToHashSet();
-        expanded.UnionWith(request.OwnExpandedIds);
-        expanded.ExceptWith(request.OwnFoldedIds);
-        expanded.IntersectWith(counts.Select(count => count.ParentId));
-        ILookup<long?, TaskRow> rows = await ReadRowsAsync(subtasks.Where(subtask => expanded.Contains(subtask.ParentId!.Value)), request.Reader, cancellationToken);
-        return counts.OrderBy(count => count.ParentId).Select(count => new ParentTask(count.ParentId, count.Subtasks, expanded.Contains(count.ParentId), rows[count.ParentId].ToList())).ToList();
+        ILookup<long?, TaskRow> rows = await ReadRowsAsync(ExpandedOf(request), request.Reader, cancellationToken);
+        return counts.Select(count => ParentOf(count, rows[count.ParentId].Where(row => !request.ListedIds.Contains(row.Id)).ToList())).Where(parent => parent.SubtaskCount > 0).ToList();
+    }
+
+    /// <summary>The task of <paramref name="count" /> with <paramref name="shown" />, the subtasks that show under it, which say how many there are while it is expanded.</summary>
+    private static ParentTask ParentOf(Count count, List<TaskRow> shown) => new(count.ParentId, count.IsExpanded ? shown.Count : count.Subtasks, count.IsExpanded, shown);
+
+    /// <summary>The homes of the tasks shown whose subtasks the reader sees.</summary>
+    private static IQueryable<TaskHome> ExpandedIn(SubtasksRequest request)
+    {
+        IReadOnlyCollection<long> ownExpandedIds = request.OwnExpandedIds;
+        IReadOnlyCollection<long> ownFoldedIds = request.OwnFoldedIds;
+        return request.Shown.Where(home => (home.IsExpanded || ownExpandedIds.Contains(home.TaskId)) && !ownFoldedIds.Contains(home.TaskId));
     }
 
     /// <summary>The subtasks the reader may read of the tasks in <paramref name="parents" /> that the project does not list itself, open ones alone when it shows no others.</summary>
@@ -42,9 +54,9 @@ internal sealed class ProjectSubtasks(HasanaDbContext db, ITaskRows taskRows) : 
             .ThenBy(subtask => subtask.SectionId)
             .ThenBy(subtask => subtask.Position)
             .ThenBy(subtask => subtask.Id);
-        return await taskRows.ReadBySectionAsync(new TaskRowsSource<TaskItem>(reader, ordered, subtask => subtask, subtask => subtask.ParentId), cancellationToken);
+        return await taskRows.ReadGroupedAsync(new TaskRowsSource<TaskItem>(reader, ordered, subtask => subtask, subtask => subtask.ParentId), cancellationToken);
     }
 
-    /// <summary>How many subtasks a task has to expand.</summary>
-    private sealed record Count(long ParentId, int Subtasks);
+    /// <summary>How many subtasks a task has to expand, and whether they show.</summary>
+    private sealed record Count(long ParentId, int Subtasks, bool IsExpanded);
 }

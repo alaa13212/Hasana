@@ -20,7 +20,7 @@ internal sealed class ProjectDependencyLines(HasanaDbContext db, IDependencyConf
         long[] blockingIds = links.Select(link => link.BlockingTaskId).Distinct().ToArray();
         HashSet<long> readable = (await db.Tasks.Where(request.Reader.Scope.Tasks).Where(task => blockingIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         long[] knownIds = links.Where(link => dated.Contains(link.BlockedTaskId) && readable.Contains(link.BlockingTaskId)).Select(link => link.BlockingTaskId).Distinct().ToArray();
-        List<TaskRow> outside = await taskRows.ReadRowsAsync(OutsideOf(request, knownIds), request.Reader.Today, cancellationToken);
+        List<TaskRow> outside = await taskRows.ReadRowsAsync(OutsideOf(request, knownIds.Except(shownIds).ToArray()), request.Reader.Today, cancellationToken);
         long[] datedIds = [.. dated];
         long[] outsideIds = outside.Select(task => task.Id).ToArray();
         long[] barIds = [.. datedIds, .. outsideIds];
