@@ -40,11 +40,11 @@ public interface ITaskService
     Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team.
+    ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team, and answers what changed with the token that undoes it.
     ///     A person the caller cannot assign directly gets their team's Intake the task, as its Suggested assignee.
     ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />.
     /// </summary>
-    Task AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
+    Task<AssignmentChangeResult> AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Passes the caller's own open task to another team's Intake, adding them to its Request chain. Refuses
@@ -58,6 +58,18 @@ public interface ITaskService
 
     /// <summary>Every team <see cref="AssignTaskAsync" /> accepts for a task, by name, with its people; none when the caller neither may assign it nor is its assignee.</summary>
     Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Open task counts against the organisation's Member capacity for people in teams whose Workload the caller may open;
+    ///     none when the caller may neither assign nor triage the task.
+    /// </summary>
+    Task<AssigneeLoads> GetAssigneeLoadsAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Up to five other people the caller, or their agent, last assigned tasks to and may assign this one to, most recent first; only people of the
+    ///     task's team when <paramref name="isTeamOnly" />. None when the caller may not assign the task to anyone directly.
+    /// </summary>
+    Task<IReadOnlyList<RecentAssignee>> GetRecentAssigneesAsync(long taskId, bool isTeamOnly, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Returns the caller's own task to its team's Intake with a note; refuses with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotReturned" />,

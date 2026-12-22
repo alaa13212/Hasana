@@ -2,9 +2,10 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Settings
 @using Hasana.Application.Tasks
-@using Hasana.Server.Client.Dates
 @using Hasana.Server.Client.Extensions
-@inject IDateUndoOffers UndoOffers
+@using Hasana.Server.Client.Undo
+@inject IUndoOffers UndoOffers
+@inject ITaskUndoService UndoService
 @inject ITaskDateService DateService
 @inject IOrganisationSettingsService SettingsService
 @inject TimeProvider Clock
@@ -12,33 +13,36 @@
 
 @if (_offer is { } offer)
 {
-    <div id="date-undo" class="fixed inset-x-4 bottom-4 z-40 sm:start-auto sm:w-80">
+    <div id="undo-message" class="fixed inset-x-4 bottom-4 z-40 sm:start-auto sm:w-80">
         <div class="flex max-h-[70vh] flex-col gap-2 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
             <div class="flex items-start gap-2">
                 <div class="min-w-0 flex-1 wrap-anywhere" role="status">
-                    <p class="text-sm font-semibold">@Sentence(offer.Change)</p>
-                    <p class="text-muted text-xs"><UserText Text="@offer.TaskName"/></p>
-                    @if (offer.Kept is { } kept && offer.Change.UndoToken is not null)
+                    @if (offer.Assignment is { } assignment)
                     {
-                        <p id="date-undo-kept" class="text-xs">
-                            @(kept.IntakeTeamName is { } team
-                                ? Localizer.WithUserText("UndoKeepsIntake", team, kept.PersonName)
-                                : Localizer.WithUserText("UndoKeepsAssignee", kept.PersonName))
-                        </p>
+                        <p class="text-sm font-semibold">@AssignmentSentence(assignment)</p>
+                        @if (offer.Dates is { } dates && (dates.Due.IsMoved || dates.Start.IsMoved))
+                        {
+                            <p id="undo-dates-line" class="text-xs">@DateSentence(dates)</p>
+                        }
                     }
+                    else if (offer.Dates is { } dates)
+                    {
+                        <p class="text-sm font-semibold">@DateSentence(dates)</p>
+                    }
+                    <p class="text-muted text-xs"><UserText Text="@offer.TaskName"/></p>
                 </div>
-                <ActionButton Id="date-undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
+                <ActionButton Id="undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
             </div>
-            @if (offer.Change.Shifted.Count + offer.Change.Kept.Count > 0)
+            @if (offer.Dates is { } shifted && shifted.Shifted.Count + shifted.Kept.Count > 0)
             {
-                <ShiftedTaskList Change="offer.Change"/>
+                <ShiftedTaskList Change="shifted"/>
             }
             <RefusalAlert Refusal="_refusal" IsSmall="true"/>
             @if (_isReasonSaved)
             {
                 <p id="date-undo-reason-saved" class="text-sm" role="status">@Localizer["ReasonSaved"]</p>
             }
-            else if (offer.Change.UndoToken is not null && IsLater(offer.Change))
+            else if (offer.UndoToken is not null && offer.Dates is { } later && IsLater(later))
             {
                 <div id="date-undo-reason" @onfocusin="HoldForReason" @onfocusout="LeaveReason">
                     <RefusalForm @key="_reason" Id="date-undo-reason-form" Model="_reason" Send="GiveReasonAsync" SubmitText="@Localizer["SaveReason"]" OnAccepted="ReasonAccepted">
@@ -49,9 +53,9 @@
                     </RefusalForm>
                 </div>
             }
-            @if (offer.Change.UndoToken is not null)
+            @if (offer.UndoToken is not null)
             {
-                <ActionButton Id="date-undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
+                <ActionButton Id="undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
             }
         </div>
     </div>
@@ -60,7 +64,7 @@
 @code {
     private static readonly TimeSpan SHOWN_FOR = TimeSpan.FromSeconds(10);
 
-    private DateUndoOffer? _offer;
+    private UndoOffer? _offer;
     private DateChangeReasonForm _reason = new();
     private IReadOnlyList<string> _presets = [];
     private Refusal? _refusal;
@@ -84,13 +88,13 @@
     /// <summary>Whether the change pushed the Due date later, which a reason may explain.</summary>
     private static bool IsLater(DateChangeResult change) => !change.IsMilestone && change.Due.To > change.Due.From;
 
-    private void Show(object? sender, DateUndoOffer offer) => _ = InvokeAsync(() => ShowAsync(offer));
+    private void Show(object? sender, UndoOffer offer) => _ = InvokeAsync(() => ShowAsync(offer));
 
-    private async Task ShowAsync(DateUndoOffer offer)
+    private async Task ShowAsync(UndoOffer offer)
     {
-        Guid? replaced = _offer?.Change.UndoToken;
+        Guid? replaced = _offer?.UndoToken;
         _offer = offer;
-        _reason = new DateChangeReasonForm { UndoToken = offer.Change.UndoToken ?? Guid.Empty, ReasonPreset = string.Empty };
+        _reason = new DateChangeReasonForm { UndoToken = offer.UndoToken ?? Guid.Empty, ReasonPreset = string.Empty };
         _refusal = null;
         _isReasonFocused = false;
         _isReasonSaved = false;
@@ -99,14 +103,29 @@
         if (replaced is { } token)
             await ReportClosedAsync(token);
 
-        if (offer.Change.UndoToken is null || !IsLater(offer.Change))
+        if (offer.UndoToken is null || offer.Dates is not { } dates || !IsLater(dates))
             return;
 
         _presets = (await SettingsService.GetAsync(CancellationToken.None)).DueDateReasonPresets;
         StateHasChanged();
     }
 
-    private string Sentence(DateChangeResult change)
+    private RenderFragment AssignmentSentence(AssignmentChangeResult assignment)
+    {
+        if (assignment.AssigneeName is { } person)
+            return Localizer.WithUserText("AssignedToPerson", person);
+
+        if (assignment.IsInIntake && assignment.TeamName is { } intakeTeam)
+        {
+            return assignment.SuggestedAssigneeName is { } suggested
+                ? Localizer.WithUserText("SentToTeamIntakeWithSuggested", intakeTeam, suggested)
+                : Localizer.WithUserText("SentToTeamIntake", intakeTeam);
+        }
+
+        return Localizer.WithUserText("AssignedToPerson", assignment.TeamName ?? string.Empty);
+    }
+
+    private string DateSentence(DateChangeResult change)
     {
         if (change.Due.IsMoved && change.IsMilestone)
             return change.Due.To is { } date ? Localizer["MilestoneDateChangedTo", date.ToShortDate()] : Localizer["MilestoneDateCleared"];
@@ -145,14 +164,14 @@
 
     private async Task UndoAsync()
     {
-        if (_offer is not { } offer)
+        if (_offer is not { UndoToken: { } token } offer)
             return;
 
         StopCountdown();
         _refusal = null;
         try
         {
-            await DateService.UndoDateChangeAsync(offer.Change.UndoToken!.Value, CancellationToken.None);
+            await UndoService.UndoAsync(token, CancellationToken.None);
         }
         catch (RefusedException refused)
         {
@@ -172,7 +191,7 @@
 
         StopCountdown();
         _offer = null;
-        if (offer.Change.UndoToken is { } token)
+        if (offer.UndoToken is { } token)
             await ReportClosedAsync(token);
     }
 
@@ -181,7 +200,7 @@
     {
         try
         {
-            await DateService.CloseDateChangeAsync(token, CancellationToken.None);
+            await UndoService.CloseAsync(token, CancellationToken.None);
         }
         catch (HttpRequestException)
         {

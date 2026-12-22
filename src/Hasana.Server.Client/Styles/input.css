@@ -933,8 +933,9 @@
         font-size: 0.875rem;
     }
 
-    /* In a dialog the calendar floats over the dialog's edge instead of being cut off by it. */
-    .modal-box:has(.date-menu) {
+    /* In a dialog, open calendars and pickers float over the dialog's edge. */
+    .modal-box:has(.date-menu),
+    .modal-box:has(.picker-menu) {
         overflow: visible;
     }
 
@@ -1264,10 +1265,17 @@
         white-space: normal;
     }
 
-    /* A value lines up with its column whichever way its own words run. */
-    [dir=rtl] .portfolio-value:dir(ltr),
-    [dir=ltr] .portfolio-value:dir(rtl) {
+    /* Text lines up with its column or row whichever way its own words run. */
+    [dir=rtl] :is(.portfolio-value, .item-asked):dir(ltr),
+    [dir=ltr] :is(.portfolio-value, .item-asked):dir(rtl) {
         text-align: end;
+    }
+
+    /* The ellipsis of a cut question hangs past the row's edge, where the clamp would hide it without this room. */
+    [dir=rtl] .item-asked:dir(ltr),
+    [dir=ltr] .item-asked:dir(rtl) {
+        margin-inline-end: -1em;
+        padding-inline-end: 1em;
     }
 
     .filter-popover.portfolio-columns-panel {
@@ -1387,6 +1395,10 @@
         font-weight: 500;
         font-size: 0.8125rem;
         white-space: nowrap;
+    }
+
+    .badge.owed-mark {
+        white-space: normal;
     }
 
     .list .list-row {
@@ -3255,6 +3267,7 @@
     }
 
     .property-button {
+        max-inline-size: 100%;
         gap: 0.5rem;
         font-weight: 500;
     }
@@ -3275,6 +3288,21 @@
         border-radius: var(--radius-box);
         background: var(--color-base-100);
         box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
+    }
+
+    /* On a phone the assignee's list ends where its row does. */
+    @media (width < 40rem) {
+        .assignee-property {
+            position: relative;
+        }
+
+        .assignee-property > .property-picker {
+            position: static;
+        }
+
+        .assignee-property > .property-picker > .picker-menu {
+            inset-inline: auto 0;
+        }
     }
 
     .picker-list {
@@ -3353,6 +3381,88 @@
 
     .picker-option.is-current {
         font-weight: 600;
+    }
+
+    /* The signed-in person's name is cut at its own end, and "(you)" stays whole after it. */
+    .picker-you {
+        display: inline-flex;
+        gap: 0.25em;
+    }
+
+    .picker-you > bdi {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* The words after an option's own, the first to be cut on a narrow line. */
+    .picker-option-note {
+        flex: 0 3 auto;
+        min-inline-size: 0;
+        overflow: hidden;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .picker-option-end {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-inline-start: auto;
+        flex: none;
+    }
+
+    .assignee-load {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding-block: 0.05rem;
+        padding-inline: 0.4rem;
+        border-radius: 9999px;
+        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+        font-size: 0.75rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .assignee-load.is-full {
+        background: color-mix(in oklab, var(--color-warning) 18%, transparent);
+        color: var(--color-warning);
+        font-weight: 600;
+    }
+
+    .assignee-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .assignee-field-label {
+        font-size: 0.875rem;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+    }
+
+    .assignee-field-picker {
+        inline-size: 100%;
+    }
+
+    .assignee-field-picker > .property-button {
+        inline-size: 100%;
+        justify-content: flex-start;
+        border: 1px solid var(--color-base-300);
+    }
+
+    .assignee-field-picker > .property-button > svg:last-child {
+        margin-inline-start: auto;
+    }
+
+    .assignee-field-picker > .picker-menu {
+        inline-size: 100%;
+        max-inline-size: 100%;
     }
 
     .picker-divider {

@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.People;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Workload;
@@ -7,6 +8,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +21,8 @@ internal sealed class WorkloadMoveService(
     ITaskHands hands,
     ITaskService taskService,
     ITaskDateService dates,
-    IWorkloadAccess access) : IWorkloadMoveService
+    IWorkloadAccess access,
+    ICurrentSession session) : IWorkloadMoveService
 {
     public async Task<WorkloadMoveChoices> GetChoicesAsync(WorkloadTaskQuery query, CancellationToken cancellationToken)
     {
@@ -54,13 +57,20 @@ internal sealed class WorkloadMoveService(
             TaskItem task = await RequireInViewAsync(opening, form.TaskId, cancellationToken);
             DateChangeResult moved = form.Days == 0 || task.DueDate is null ? new DateChangeResult() : await dates.ChangeDatesAsync(MovedDates(task, form.Days), cancellationToken);
             bool isSuggested = false;
+            AssignmentChangeResult? assigned = null;
             if (form.Seat is { } seat && (seat.PersonId != task.AssigneeId || seat.TeamId != task.AssigneeTeamId))
             {
-                await taskService.AssignTaskAsync(AssignmentOf(task.Id, seat), cancellationToken);
-                isSuggested = await db.Tasks.Where(item => item.Id == form.TaskId).Select(item => item.AssigneeId == null).SingleAsync(cancellationToken);
+                DateChangeTicket? shared = moved.UndoToken is { } token && moved.UndoExpiresAt is { } expiresAt
+                    ? new DateChangeTicket(token, session.RequirePersonId(), expiresAt, IsNoticeHeld: true)
+                    : null;
+                AssignTaskForm assignment = AssignmentOf(task.Id, seat);
+                assignment.DueDate = moved.Due.To;
+                assignment.IsNoticeHeld = true;
+                assigned = await hands.AssignAsync(assignment, shared, cancellationToken);
+                isSuggested = assigned.IsInIntake;
             }
 
-            result = new WorkloadMoveResult(moved, isSuggested);
+            result = new WorkloadMoveResult(moved, isSuggested, assigned);
         }, cancellationToken);
         return result;
     }
@@ -99,7 +109,8 @@ internal sealed class WorkloadMoveService(
         return new Placing(refusal is null && placement.AssigneeId is null, refusal);
     }
 
-    private static AssignTaskForm AssignmentOf(long taskId, WorkloadSeat seat) => new() { TaskId = taskId, PersonId = seat.PersonId, TeamId = seat.TeamId };
+    private static AssignTaskForm AssignmentOf(long taskId, WorkloadSeat seat) =>
+        new() { TaskId = taskId, PersonId = seat.PersonId, TeamId = seat.TeamId };
 
     /// <summary>Why <paramref name="check" /> refuses, or null when it does not.</summary>
     private static async Task<Refusal?> RefusalOfAsync(Func<Task> check)

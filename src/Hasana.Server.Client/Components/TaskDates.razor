@@ -3,12 +3,12 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
-@using Hasana.Server.Client.Dates
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
 @inject ITaskDateService DateService
 @inject IWorkingCalendarService CalendarService
-@inject IDateUndoOffers UndoOffers
+@inject IUndoOffers UndoOffers
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -134,7 +134,7 @@ else
         {
             DateChangeResult changed = await DateService.ChangeDatesAsync(form, CancellationToken.None);
             if (changed.UndoToken is not null)
-                UndoOffers.Offer(new DateUndoOffer(taskName, changed));
+                UndoOffers.Offer(UndoOffer.OfDates(taskName, changed));
         });
     }
 }

@@ -447,6 +447,21 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return fault;
     }
 
+    /// <summary>Puts back the assignee, team, Intake place and waiting time, Requester, unanswered question and dropped Start date that <paramref name="change" /> replaced.</summary>
+    public void UndoAssignmentChange(AssignmentChange change)
+    {
+        AssigneeId = change.AssigneeIdBefore;
+        AssigneeTeamId = change.AssigneeTeamIdBefore;
+        SuggestedAssigneeId = change.SuggestedAssigneeIdBefore;
+        AssignedAt = change.AssignedAtBefore;
+        IntakeEnteredAt = change.IntakeEnteredAtBefore;
+        TriageTargetRemindedAt = change.TriageTargetRemindedAtBefore;
+        RequesterId = change.RequesterIdBefore;
+        QuestionAskedById = change.QuestionAskedByIdBefore;
+        if (change.DidDropStartDate)
+            StartDate = change.StartDateBefore;
+    }
+
     /// <summary>Puts back the dates <paramref name="change" /> changed, with the Original due date, push and Repeat it took.</summary>
     public void UndoDateChange(DateChange change)
     {

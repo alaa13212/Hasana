@@ -2595,6 +2595,15 @@
   <data name="RefusalUndoDatesChangedSince" xml:space="preserve">
     <value>تغيّرت هذه التواريخ منذ ذلك الحين، فلا يمكن التراجع عن التغيير.</value>
   </data>
+  <data name="RefusalUndoExpired" xml:space="preserve">
+    <value>لم يعد بالإمكان التراجع عن هذا التغيير.</value>
+  </data>
+  <data name="RefusalUndoNotYours" xml:space="preserve">
+    <value>لا يمكن التراجع عن هذا التغيير إلا لمن أجراه.</value>
+  </data>
+  <data name="RefusalUndoChangedSince" xml:space="preserve">
+    <value>تغيّرت المهمة منذ ذلك الحين، فلا يمكن التراجع عن التغيير.</value>
+  </data>
   <data name="RefusalDueDateNotAllowed" xml:space="preserve">
     <value>المسنَد إليه أو قائد الفريق أو المنسق وحدهم يستطيعون تغيير تاريخ الاستحقاق.</value>
   </data>
@@ -3762,11 +3771,41 @@
   <data name="TodayIntake" xml:space="preserve">
     <value>وارد تجاوز المهلة</value>
   </data>
-  <data name="OwedKindReview" xml:space="preserve">
+  <data name="OwedKindReviewZero" xml:space="preserve">
+    <value>لا مراجعات مطلوبة منك</value>
+  </data>
+  <data name="OwedKindReviewOne" xml:space="preserve">
     <value>مراجعة مطلوبة منك</value>
   </data>
-  <data name="OwedKindDecision" xml:space="preserve">
+  <data name="OwedKindReviewTwo" xml:space="preserve">
+    <value>مراجعتان مطلوبتان منك</value>
+  </data>
+  <data name="OwedKindReviewFew" xml:space="preserve">
+    <value>{0} مراجعات مطلوبة منك</value>
+  </data>
+  <data name="OwedKindReviewMany" xml:space="preserve">
+    <value>{0} مراجعةً مطلوبة منك</value>
+  </data>
+  <data name="OwedKindReviewOther" xml:space="preserve">
+    <value>{0} مراجعة مطلوبة منك</value>
+  </data>
+  <data name="OwedKindDecisionZero" xml:space="preserve">
+    <value>لا قرارات مطلوبة منك</value>
+  </data>
+  <data name="OwedKindDecisionOne" xml:space="preserve">
     <value>قرار مطلوب منك</value>
+  </data>
+  <data name="OwedKindDecisionTwo" xml:space="preserve">
+    <value>قراران مطلوبان منك</value>
+  </data>
+  <data name="OwedKindDecisionFew" xml:space="preserve">
+    <value>{0} قرارات مطلوبة منك</value>
+  </data>
+  <data name="OwedKindDecisionMany" xml:space="preserve">
+    <value>{0} قرارًا مطلوبًا منك</value>
+  </data>
+  <data name="OwedKindDecisionOther" xml:space="preserve">
+    <value>{0} قرار مطلوب منك</value>
   </data>
   <data name="InboxViewWaitingOnOthers" xml:space="preserve">
     <value>بانتظار الآخرين</value>
@@ -5460,11 +5499,11 @@
   <data name="WorkloadHandOffByDragging" xml:space="preserve">
     <value>لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق {0}.</value>
   </data>
-  <data name="UndoKeepsAssignee" xml:space="preserve">
-    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة مع {0}.</value>
+  <data name="SentToTeamIntake" xml:space="preserve">
+    <value>أُرسلت إلى طلبات فريق {0}</value>
   </data>
-  <data name="UndoKeepsIntake" xml:space="preserve">
-    <value>التراجع يعيد التواريخ فقط؛ وتبقى المهمة في طلبات فريق {0}، و{1} مُسنَدًا إليه مقترحًا.</value>
+  <data name="SentToTeamIntakeWithSuggested" xml:space="preserve">
+    <value>أُرسلت إلى طلبات فريق {0}، باقتراح {1}</value>
   </data>
   <data name="WorkloadSentToIntake" xml:space="preserve">
     <value>تنتظر {0} الآن في طلبات فريق {1}، و{2} المُسنَد إليه المقترح.</value>
@@ -6290,5 +6329,35 @@
   </data>
   <data name="NothingWaitingIn" xml:space="preserve">
     <value>لا شيء ينتظر في:</value>
+  </data>
+  <data name="AssigneeLoadCount" xml:space="preserve">
+    <value>{0}/{1}</value>
+  </data>
+  <data name="AssigneeLoadScreenReader" xml:space="preserve">
+    <value>{0} من {1} مهام مفتوحة</value>
+  </data>
+  <data name="AssigneeLoadFullScreenReader" xml:space="preserve">
+    <value>{0} من {1} مهام مفتوحة، ممتلئ</value>
+  </data>
+  <data name="RecentAssignees" xml:space="preserve">
+    <value>مؤخرًا</value>
+  </data>
+  <data name="InboxMoreWaitingZero" xml:space="preserve">
+    <value>و{0} طلب آخر</value>
+  </data>
+  <data name="InboxMoreWaitingOne" xml:space="preserve">
+    <value>وطلب آخر</value>
+  </data>
+  <data name="InboxMoreWaitingTwo" xml:space="preserve">
+    <value>وطلبان آخران</value>
+  </data>
+  <data name="InboxMoreWaitingFew" xml:space="preserve">
+    <value>و{0} طلبات أخرى</value>
+  </data>
+  <data name="InboxMoreWaitingMany" xml:space="preserve">
+    <value>و{0} طلبًا آخر</value>
+  </data>
+  <data name="InboxMoreWaitingOther" xml:space="preserve">
+    <value>و{0} طلب آخر</value>
   </data>
 </root>

@@ -166,6 +166,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkloadAccess, WorkloadAccess>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<ITriageGate, TriageGate>();
+        services.AddScoped<IMemberLoadReader, MemberLoadReader>();
         services.AddScoped<IIntakeService, IntakeService>();
         services.AddScoped<ISavedViewService, SavedViewService>();
         services.AddScoped<ISavedSearchService, SavedSearchService>();
@@ -224,7 +225,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDescriptionHistory, DescriptionHistory>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskDateService, TaskDateService>();
-        services.AddJob<DateChangeExpiry, DateChangeExpiryHandler>();
+        services.AddScoped<ITaskUndoPart, AssignmentChangeUndoPart>();
+        services.AddScoped<ITaskUndoPart, DateChangeUndoPart>();
+        services.AddScoped<ITaskUndoService, TaskUndoService>();
+        services.AddScoped<ITaskUndoCoordinator, TaskUndoService>();
+        services.AddJob<TaskUndoExpiry, TaskUndoExpiryHandler>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
         services.AddScoped<IDependencyService, DependencyService>();
         services.AddScoped<IDependencyLinks, DependencyLinks>();
@@ -247,6 +252,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeWriter, NoticeWriter>();
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
+        services.AddScoped<IInboxStandingReader, InboxStandingReader>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddJob<SnoozeEnd, SnoozeEndHandler>();

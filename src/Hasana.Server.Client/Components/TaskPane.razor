@@ -17,10 +17,14 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.Undo
+@using Microsoft.Extensions.Logging
 @inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
 @inject TimeProvider Clock
+@inject ILogger<TaskPane> Logger
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject IChangeFeed LiveFeed
@@ -187,10 +191,14 @@
                             @if (task.CanAssign)
                             {
                                 <PropertyPicker TValue="AssigneeChoice?" Id="task-assignee" Label="@Localizer["Assignee"]" Items="AssigneeChoices" ItemText="AssigneeText"
-                                                GroupText="AssigneeGroup" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Value="CurrentChoice" ValueChanged="AssignAsync">
+                                                GroupText="AssigneeGroup" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Value="CurrentChoice" ValueChanged="AssignAsync"
+                                                Recents="Recents" IsReader="choice => choice?.PersonId == Me?.Id" OnOpening="() => _assigneeReads.BeginOpeningAsync(TaskId)">
                                     <Leading Context="choice">
                                         <PersonAvatar PersonId="choice!.Value.PersonId" Name="@PersonName(choice.Value)" IsSmall="true"/>
                                     </Leading>
+                                    <Trailing Context="choice">
+                                        <AssigneeLoadBadge Loads="_assigneeReads.Loads" PersonId="choice!.Value.PersonId"/>
+                                    </Trailing>
                                 </PropertyPicker>
                                 @if (task.Assignee is null && !task.IsTriageAwaited() && OwnChoice is { } own)
                                 {
@@ -387,6 +395,7 @@
     private readonly LiveGuard<string> _descriptionGuard = new();
     private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
+    private AssigneePickerReads _assigneeReads = null!;
     private bool _isDraftOutdated;
     private string _storedDescription = string.Empty;
     private TaskFeed? _feed;
@@ -460,6 +469,20 @@
             .Select(person => new AssigneeChoice(person.Id, team.Id))),
     ];
 
+    /// <summary>The people the signed-in person last assigned tasks to, as choices, below themselves.</summary>
+    private PickerRecents<AssigneeChoice?>? Recents =>
+        _assigneeReads.Recents is not { } recent
+            ? null
+            : new PickerRecents<AssigneeChoice?>
+            {
+                Picks = recent.Select(pick => (AssigneeChoice?)new AssigneeChoice(pick.PersonId, _people.Any(person => person.Id == pick.PersonId) ? null : pick.TeamId)).ToList(),
+                Heading = Localizer["RecentAssignees"],
+                RestHeading = Localizer["OwningTeam"],
+                DuplicateKeyOf = choice => choice?.PersonId,
+                IsLeading = choice => choice is not { } offered || (offered.TeamId is null && offered.PersonId == Me?.Id),
+                Note = choice => choice?.TeamId is { } teamId ? TeamText(teamId) : null,
+            };
+
     private AssigneeChoice? CurrentChoice => _task!.Assignee is { } assignee ? new AssigneeChoice(assignee.Id) : null;
 
     /// <summary>No team while the task has none, then every team.</summary>
@@ -467,6 +490,7 @@
 
     public override async ValueTask DisposeAsync()
     {
+        _assigneeReads.Dispose();
         await _watches.DisposeAsync();
         await _keeper.DisposeAsync();
         await base.DisposeAsync();
@@ -476,6 +500,7 @@
     {
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Description };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, ShowDraft, ResetDescription, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        _assigneeReads = new AssigneePickerReads(TaskService, false, Clock, Logger, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
@@ -635,6 +660,7 @@
         }
         catch (RefusedException)
         {
+            _assigneeReads.Clear();
             _task = null;
             _parent = null;
             _people = [];
@@ -650,6 +676,10 @@
             _isMissing = true;
             return false;
         }
+
+        _assigneeReads.Follow(_task);
+        if (_task.CanAssign)
+            _ = _assigneeReads.BeginLoadIfNeededAsync(TaskId);
 
         _return.TaskId = TaskId;
         _isMissing = false;
@@ -782,14 +812,7 @@
     private Task SetStatusAsync(StatusRequest request) =>
         ChangeAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = request.Status }, CancellationToken.None));
 
-    private string AssigneeText(AssigneeChoice? choice)
-    {
-        if (choice is not { } picked)
-            return Localizer["Unassigned"];
-
-        string name = PersonName(picked);
-        return picked.PersonId == Me?.Id ? Localizer["PersonYou", name] : name;
-    }
+    private string AssigneeText(AssigneeChoice? choice) => choice is { } picked ? PersonName(picked) : Localizer["Unassigned"];
 
     /// <summary>The team <paramref name="choice" /> is offered in; null for nobody and in a task without a team.</summary>
     private string? AssigneeGroup(AssigneeChoice? choice) =>
@@ -804,10 +827,21 @@
     private string TeamText(long? teamId) => _destinations.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["NoTeam"];
 
     private Task AssignAsync(AssigneeChoice? choice) =>
-        choice is not { } picked ? Task.CompletedTask : ChangeAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, PersonId = picked.PersonId, TeamId = picked.TeamId }, CancellationToken.None));
+        choice is not { } picked ? Task.CompletedTask : AssignAndOfferAsync(new AssignTaskForm { TaskId = TaskId, PersonId = picked.PersonId, TeamId = picked.TeamId, IsNoticeHeld = true });
 
     private Task AssignTeamAsync(long? teamId) =>
-        teamId is not { } destination ? Task.CompletedTask : ChangeAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination }, CancellationToken.None));
+        teamId is not { } destination ? Task.CompletedTask : AssignAndOfferAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination, IsNoticeHeld = true });
+
+    private Task AssignAndOfferAsync(AssignTaskForm form)
+    {
+        string taskName = _task!.Name;
+        return ChangeAsync(async () =>
+        {
+            AssignmentChangeResult assigned = await TaskService.AssignTaskAsync(form, CancellationToken.None);
+            if (assigned.UndoToken is not null)
+                UndoOffers.Offer(UndoOffer.OfAssignment(taskName, assigned));
+        });
+    }
 
     private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
 

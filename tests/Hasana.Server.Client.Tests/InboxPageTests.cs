@@ -9,10 +9,8 @@ using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
-using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -425,32 +423,66 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Due tomorrow", "No longer waiting for you")]
-    [InlineData("ar", "الموعد: غدًا", "لم يعد بانتظارك")]
-    public void An_item_says_when_what_it_asks_is_due_and_when_it_no_longer_waits(string code, string due, string settled)
+    [InlineData("en", "Due tomorrow", "No longer waiting for you", "and 2 more")]
+    [InlineData("ar", "الموعد: غدًا", "لم يعد بانتظارك", "وطلبان آخران")]
+    public void An_item_shows_what_is_asked_when_it_is_due_how_many_more_and_when_it_no_longer_waits(string code, string due, string settled, string more)
     {
         UseLanguage(code);
-        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested), ItemAbout(2, NoticeKind.DecisionRequested), ItemAbout(3, NoticeKind.MentionedYou));
-        AnswerOwed(new MyTaskRow(new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0), 1, false, Owed: OwedKind.Review, AnswerDue: TOMORROW));
+        AnswerInbox(
+            ItemAbout(1, NoticeKind.ReviewRequested) with { Asked = "API spec", Standing = new InboxItemStanding(TOMORROW, MoreCount: 2) },
+            ItemAbout(2, NoticeKind.DecisionRequested) with { Asked = "هل نطلق الميزة الآن؟", Standing = new InboxItemStanding(IsSettled: true) },
+            ItemAbout(3, NoticeKind.MentionedYou));
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
+        Assert.Equal("API spec", page.Find("#inbox-item-1 .item-asked").TextContent);
         Assert.Equal(due, page.Find("#inbox-item-1 .due-when").TextContent);
+        Assert.Equal(more, page.Find("#inbox-item-1 .item-more").TextContent);
         Assert.Empty(page.FindAll("#inbox-item-1 .item-settled"));
+        Assert.Equal("هل نطلق الميزة الآن؟", page.Find("#inbox-item-2 .item-asked").TextContent);
+        Assert.Contains("line-clamp-2", page.Find("#inbox-item-2 .item-asked").ClassList);
+        Assert.Equal("auto", page.Find("#inbox-item-2 .item-asked").GetAttribute("dir"));
+        Assert.Empty(page.Find("#inbox-item-2 .item-asked").Children);
         Assert.Equal(settled, page.Find("#inbox-item-2 .item-settled").TextContent);
-        Assert.Empty(page.FindAll("#inbox-item-3 .item-settled, #inbox-item-3 .due-when"));
-        Assert.Single(Server.CallsTo<IMyWorkService>(service => service.GetMyTasksAsync(default!, default)));
+        Assert.Empty(page.FindAll("#inbox-item-2 .item-more"));
+        Assert.Empty(page.FindAll("#inbox-item-3 .item-asked, #inbox-item-3 .item-settled, #inbox-item-3 .due-when, #inbox-item-3 .item-more"));
+        Assert.Empty(Server.CallsTo<IMyWorkService>(service => service.GetMyTasksAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", 1, "and 1 more")]
+    [InlineData("en", 2, "and 2 more")]
+    [InlineData("en", 11, "and 11 more")]
+    [InlineData("ar", 1, "وطلب آخر")]
+    [InlineData("ar", 2, "وطلبان آخران")]
+    [InlineData("ar", 3, "و3 طلبات أخرى")]
+    [InlineData("ar", 10, "و10 طلبات أخرى")]
+    [InlineData("ar", 11, "و11 طلبًا آخر")]
+    [InlineData("ar", 100, "و100 طلب آخر")]
+    public void How_many_more_wait_is_worded_for_the_count(string code, int count, string more)
+    {
+        UseLanguage(code);
+        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested) with { Asked = "API spec", Standing = new InboxItemStanding(TOMORROW, MoreCount: count) });
+
+        Assert.Equal(more, Render<InboxPage>().Find("#inbox-item-1 .item-more").TextContent);
     }
 
     [Fact]
-    public void An_item_asking_for_one_answer_says_nothing_of_its_date_while_the_task_tells_of_the_other()
+    public async Task Rows_follow_live_when_their_task_changes()
     {
-        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested));
-        AnswerOwed(new MyTaskRow(new TaskRow(21, "Set up the rig", WorkStatus.InReview, 0), 1, false, Owed: OwedKind.Decision, AnswerDue: TOMORROW));
+        UseLanguage("en");
+        StubChangeFeed feed = new();
+        Services.AddSingleton<IChangeFeed>(feed);
+        InboxItemView waiting = ItemAbout(1, NoticeKind.DecisionRequested) with { Asked = "Ship today?", Standing = new InboxItemStanding(TOMORROW) };
+        AnswerInbox(waiting);
+        IRenderedComponent<InboxPage> page = RenderSignedInAt(InboxPage.PathOf(InboxView.All));
+        Assert.Equal("Due tomorrow", page.Find("#inbox-item-1 .due-when").TextContent);
 
-        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        AnswerInbox(waiting with { Standing = new InboxItemStanding(IsSettled: true) });
+        await page.InvokeAsync(() => feed.RaiseAsync(new LiveItem(LiveItemKind.Task, waiting.TaskId!.Value)));
 
-        Assert.Empty(page.FindAll("#inbox-item-1 .item-settled, #inbox-item-1 .due-when"));
+        Assert.Equal("No longer waiting for you", page.Find("#inbox-item-1 .item-settled").TextContent);
+        Assert.Empty(page.FindAll("#inbox-item-1 .due-when"));
     }
 
     [Fact]
@@ -484,7 +516,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     [Fact]
     public async Task Answering_the_open_item_offers_the_next_even_when_a_live_update_settled_it_first()
     {
-        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested), ItemAbout(2, NoticeKind.DecisionRequested));
+        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested) with { Standing = new InboxItemStanding(IsSettled: true) }, ItemAbout(2, NoticeKind.DecisionRequested));
         IRenderedComponent<InboxPage> page = Show(InboxPage.PathOf(InboxView.All, 1));
         Assert.Single(page.FindAll("#inbox-item-1 .item-settled"));
 
@@ -558,9 +590,6 @@ public sealed class InboxPageTests : LocalisedContextBase
     private static InboxItemView ItemAbout(long id, NoticeKind kind) => DefaultServerAnswers.INBOX_ITEMS[0] with { Id = id, TaskId = 20 + id, Kind = kind };
 
     private static IEnumerable<string?> RowIds(IRenderedComponent<InboxPage> page) => page.FindAll("#inbox-items > li").Select(item => item.Id);
-
-    private void AnswerOwed(MyTaskRow row) =>
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([row], [], []));
 
     private IRenderedComponent<InboxPage> RenderSignedInAt(string path)
     {

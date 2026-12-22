@@ -9,7 +9,7 @@ using Hasana.Domain.Capacity;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.Dates;
+using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,7 +52,8 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
-        Server.Answer<ITaskDateService>(service => service.CloseDateChangeAsync(default, default));
+        Server.Answer<ITaskUndoService>(service => service.CloseAsync(default, default));
+        Server.Answer<ITaskUndoService>(service => service.UndoAsync(default, default));
         Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload());
         Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), false));
         Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), new WorkloadMoveChoices(null,
@@ -88,7 +89,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
-        IReadOnlyList<DateUndoOffer> offers = OffersDuring(() => Drop(page, new SlotDrop(RIG, MONAS_ROW, 3, MONAS_ROW, 5, null)));
+        IReadOnlyList<UndoOffer> offers = OffersDuring(() => Drop(page, new SlotDrop(RIG, MONAS_ROW, 3, MONAS_ROW, 5, null)));
 
         WorkloadMoveForm sent = Assert.Single(SentMoves());
         Assert.Equal((WorkloadScope.OfTeam(ART), RIG, 2, null), (sent.Scope, sent.TaskId, sent.Days, sent.Seat));
@@ -252,37 +253,75 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Undo puts back only the dates; the task stays with Sara Al-Noor.")]
-    [InlineData("ar", "التراجع يعيد التواريخ فقط؛ وتبقى المهمة مع Sara Al-Noor.")]
-    public void Undo_after_a_drop_that_also_reassigned_says_the_task_stays_with_its_new_assignee(string code, string kept)
+    [InlineData("en", "Assigned to Sara Al-Noor", "Due date changed to")]
+    [InlineData("ar", "مسندة إلى Sara Al-Noor", "تغيّر تاريخ الاستحقاق إلى")]
+    public void Undo_after_a_drop_that_also_reassigned_shows_both_the_assignment_and_the_dates(string code, string assigned, string moved)
     {
         UseLanguage(code);
-        IRenderedComponent<DateUndoMessage> message = Render<DateUndoMessage>();
+        DateChangeResult dates = Moved();
+        AssignmentChangeResult assignment = new() { UndoToken = dates.UndoToken, AssigneeName = SARA.Name, TeamName = "Characters" };
+        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(dates, false, assignment));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
         Drop(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, 1));
 
-        message.WaitForAssertion(() => Assert.Equal(kept, message.Find("#date-undo-kept").TextContent.Trim()));
+        message.WaitForAssertion(() =>
+        {
+            Assert.Contains(assigned, message.Find("#undo-message [role=status]").TextContent);
+            Assert.Contains(moved, message.Find("#undo-dates-line").TextContent);
+        });
+    }
+
+    [Theory]
+    [InlineData("en", "Assigned to Mona Al-Saud", "Due date changed to")]
+    [InlineData("ar", "مسندة إلى Mona Al-Saud", "تغيّر تاريخ الاستحقاق إلى")]
+    public void Undo_after_assigning_an_Intake_task_on_the_same_day_shows_the_Due_date_change_and_shifted_dependents(string code, string assigned, string moved)
+    {
+        UseLanguage(code);
+        Guid token = Guid.NewGuid();
+        DateChangeResult acceptedDates = new()
+        {
+            UndoToken = token,
+            Due = new DateMove(WEEK.AddDays(2), WEEK.AddDays(4)),
+            Shifted = [new ShiftedTask(31, "Ink", new DateMove(WEEK.AddDays(5), WEEK.AddDays(7)), default)],
+        };
+        AssignmentChangeResult assignment = new() { UndoToken = token, AssigneeName = MONA.Name, TeamName = "Art", Dates = acceptedDates };
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(true, false)));
+        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(new DateChangeResult(), false, assignment));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        Drop(page, new SlotDrop(POSTER, "intake-1", 2, MONAS_ROW, 2, null));
+
+        message.WaitForAssertion(() =>
+        {
+            Assert.Contains(assigned, message.Find("#undo-message [role=status]").TextContent);
+            Assert.Contains(moved, message.Find("#undo-dates-line").TextContent);
+            Assert.Contains("Ink", message.Find("#undo-message").TextContent);
+        });
     }
 
     [Theory]
     [InlineData("en", "Rig now waits in the Intake of Characters, with Sara Al-Noor as Suggested assignee.",
-        "Undo puts back only the dates; the task stays in the Intake of Characters, with Sara Al-Noor as Suggested assignee.")]
+        "Sent to the Intake of Characters, suggesting Sara Al-Noor")]
     [InlineData("ar", "تنتظر Rig الآن في طلبات فريق Characters، وSara Al-Noor المُسنَد إليه المقترح.",
-        "التراجع يعيد التواريخ فقط؛ وتبقى المهمة في طلبات فريق Characters، وSara Al-Noor مُسنَدًا إليه مقترحًا.")]
-    public void Dropping_on_a_member_the_person_may_not_assign_hands_the_task_off_to_their_Intake_and_Undo_leaves_it_there(string code, string sent, string kept)
+        "أُرسلت إلى طلبات فريق Characters، باقتراح Sara Al-Noor")]
+    public void Dropping_on_a_member_the_person_may_not_assign_hands_the_task_off_to_their_Intake_and_offers_Undo(string code, string sent, string undoHeadline)
     {
         UseLanguage(code);
-        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), true));
-        IRenderedComponent<DateUndoMessage> message = Render<DateUndoMessage>();
+        DateChangeResult dates = Moved();
+        AssignmentChangeResult assignment = new() { UndoToken = dates.UndoToken, TeamName = "Characters", SuggestedAssigneeName = SARA.Name, IsInIntake = true };
+        Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(dates, true, assignment));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<WorkloadPage> page = RenderPage();
         page.Find("#workload-toggle-1-4").Click();
 
         Drop(page, new SlotDrop(RIG, MONAS_ROW, 3, "2-5", null, 1));
 
         page.WaitForAssertion(() => Assert.Equal(sent, page.Find("#workload-suggested").TextContent.Trim()));
-        message.WaitForAssertion(() => Assert.Equal(kept, message.Find("#date-undo-kept").TextContent.Trim()));
+        message.WaitForAssertion(() => Assert.Contains(undoHeadline, message.Find("#undo-message [role=status]").TextContent));
     }
 
     [Fact]
@@ -498,10 +537,10 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     /// <summary>The Undo offers made while <paramref name="act" /> runs.</summary>
-    private List<DateUndoOffer> OffersDuring(Action act)
+    private List<UndoOffer> OffersDuring(Action act)
     {
-        List<DateUndoOffer> offers = [];
-        IDateUndoOffers source = Services.GetRequiredService<IDateUndoOffers>();
+        List<UndoOffer> offers = [];
+        IUndoOffers source = Services.GetRequiredService<IUndoOffers>();
         source.Offered += Record;
         try
         {
@@ -514,6 +553,6 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
 
         return offers;
 
-        void Record(object? sender, DateUndoOffer offer) => offers.Add(offer);
+        void Record(object? sender, UndoOffer offer) => offers.Add(offer);
     }
 }

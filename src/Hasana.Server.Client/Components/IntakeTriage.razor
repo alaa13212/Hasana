@@ -6,8 +6,10 @@
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject IIntakeService Intake
 @inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject TimeProvider Clock
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
@@ -232,10 +234,19 @@
         return form;
     }
 
-    private Task AssignAsync(long taskId, long teamId, long? personId) =>
-        personId is not { } person
-            ? Task.CompletedTask
-            : LeaveAsync(taskId, () => ActAsync(() => TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = person, TeamId = teamId }, CancellationToken.None)));
+    private Task AssignAsync(long taskId, long teamId, long? personId)
+    {
+        if (personId is not { } person)
+            return Task.CompletedTask;
+
+        string taskName = Groups.SelectMany(group => group.Tasks).First(row => row.Id == taskId).Name;
+        return LeaveAsync(taskId, () => ActAsync(async () =>
+        {
+            AssignmentChangeResult assigned = await TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = person, TeamId = teamId, IsNoticeHeld = true }, CancellationToken.None);
+            if (assigned.UndoToken is not null)
+                UndoOffers.Offer(UndoOffer.OfAssignment(taskName, assigned));
+        }));
+    }
 
     /// <summary>Runs <paramref name="change" />, which takes the request <paramref name="taskId" /> off the list, and moves focus to the request after it, else the one before, else to what an empty Intake says.</summary>
     private async Task LeaveAsync(long taskId, Func<Task> change)

@@ -4,7 +4,6 @@
 @using Hasana.Application.Import
 @using Hasana.Application.Inbox
 @using Hasana.Application.Intake
-@using Hasana.Application.MyWork
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
@@ -19,7 +18,6 @@
 @inject IInboxService Inbox
 @inject IIntakeService IntakeService
 @inject ITeamService Teams
-@inject IMyWorkService MyWork
 @inject IWorkingCalendarService CalendarService
 @inject IBrowserElements Elements
 @inject TimeProvider Clock
@@ -79,9 +77,6 @@
             {
             <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
                 <ItemTemplate Context="item">
-                    @{
-                        InboxItemStanding standing = _waiting.StandingOf(item);
-                    }
                     @if (IconOf(item.Kind) is { } icon)
                     {
                         <span class="avatar-initials" aria-hidden="true"><Icon Name="icon" Class="size-4"/></span>
@@ -93,21 +88,30 @@
                     <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
                         <a id="@LinkIdOf(item.Id)" class="@($"row-link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@PathOf(Shown, item.Id)"
                            aria-current="@(item.Id == Item ? "true" : null)">@item.Text</a>
+                        @if (!string.IsNullOrEmpty(item.Asked))
+                        {
+                            <p class="item-asked text-sm text-muted line-clamp-2" dir="auto">@item.Asked</p>
+                        }
                         @if (item.AccessRequest is { } request)
                         {
                             <AccessRequestAnswer Kind="item.Kind" Request="request" OnChanged="ReloadAsync"/>
                         }
                         <p class="text-muted text-sm">
                             <RelativeTime At="item.At"/>
-                            @if (standing.IsSettled)
+                            @if (item.Standing.IsSettled)
                             {
                                 <span aria-hidden="true"> · </span>
                                 <span class="item-settled">@Localizer["NoLongerWaiting"]</span>
                             }
-                            else if (standing.DueDate is { } due)
+                            else if (item.Standing.DueDate is { } due)
                             {
                                 <span aria-hidden="true"> · </span>
-                                <DueWhen Day="due" Today="_calendar?.Today" IsRequested="standing.IsRequestedDate"/>
+                                <DueWhen Day="due" Today="_calendar?.Today" IsRequested="item.Standing.IsRequestedDate"/>
+                            }
+                            @if (item.Standing.MoreCount > 0)
+                            {
+                                <span aria-hidden="true"> · </span>
+                                <span class="item-more whitespace-nowrap">@Localizer["InboxMoreWaiting".PluralKey(item.Standing.MoreCount), item.Standing.MoreCount]</span>
                             }
                             @if (Shown == InboxView.Snoozed && item.SnoozedUntil is { } until)
                             {
@@ -178,7 +182,6 @@
     private IReadOnlyList<IntakeGroup>? _intake;
     private long? _shownIntakeTask;
     private bool _isQueueMenuOpen;
-    private WaitingWork _waiting = WaitingWork.NONE;
     private WorkingCalendar? _calendar;
     private IReadOnlyList<long> _openedAmong = [];
     private bool _isStepping;
@@ -227,7 +230,7 @@
     /// <summary>Whether what the opened item asks of the person is done, by them or another.</summary>
     private bool IsOpenedSettled => Shown == InboxView.Intake
         ? IntakeTask is { } taskId && !StepIds.Contains(taskId)
-        : _items!.FirstOrDefault(item => item.Id == Item) is { } opened && _waiting.StandingOf(opened).IsSettled;
+        : _items!.FirstOrDefault(item => item.Id == Item) is { Standing.IsSettled: true };
 
     private string StepFocusId => NextId is null ? TaskPane.CLOSE_ID : NEXT_ID;
 
@@ -353,11 +356,9 @@
     {
         Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
         Task<IReadOnlyList<IntakeGroup>?> intake = IntakeService.GetTriagedAsync(Teams, cancellationToken);
-        Task<MyTasks> mine = MyWork.GetMyTasksAsync(new MyTasksQuery(), cancellationToken);
-        await Task.WhenAll(queues, intake, mine);
+        await Task.WhenAll(queues, intake);
         _queues = await queues;
         _intake = await intake;
-        _waiting = new WaitingWork(await mine, _intake ?? []);
         _items = Shown switch
         {
             InboxView.Snoozed => await Inbox.GetSnoozedAsync(cancellationToken),

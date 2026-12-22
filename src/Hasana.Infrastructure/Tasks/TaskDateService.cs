@@ -9,14 +9,13 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Shifting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, IDateShifts shifts, ITaskAccess tasks, IActivityLog activity, IReviewFollowUp followUp, IDateChangeRecorder recorder, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : ITaskDateService
+internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, IDateShifts shifts, ITaskAccess tasks, IActivityLog activity, IReviewFollowUp followUp, IDateChangeRecorder recorder, ITaskUndoService undo, ITaskUndoCoordinator coordinator, ICurrentSession session, TimeProvider clock) : ITaskDateService
 {
     public async Task<DateChangeResult> ChangeDatesAsync(ChangeDatesForm form, CancellationToken cancellationToken)
     {
@@ -77,46 +76,11 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         return result;
     }
 
-    public async Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken)
-    {
-        long[] taskIds = (await RequireOwnAsync(undoToken, cancellationToken)).Select(change => change.TaskId).ToArray();
-        await changes.ChangeTasksAsync(taskIds, async () =>
-        {
-            foreach (DateChange change in await RequireOwnAsync(undoToken, cancellationToken))
-            {
-                TaskItem task = await tasks.RequireReadAsync(change.TaskId, cancellationToken);
-                await tasks.RequireMayChangeDatesAsync(task, cancellationToken);
-                await RequireUnchangedSinceAsync(task, change, cancellationToken);
+    public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) =>
+        coordinator.UndoDateChangeAsync(undoToken, cancellationToken);
 
-                task.UndoDateChange(change);
-                if (change.Due.IsMoved && change.PauseId is { } pauseId && await db.DueDatePauses.SingleOrDefaultAsync(pause => pause.Id == pauseId, cancellationToken) is { } paused)
-                    paused.DueDateChangedAt = change.PauseDueDateChangedAtBefore;
-
-                db.TaskActivities.RemoveRange(await db.TaskActivities.Where(entry => change.ActivityIds.Contains(entry.Id)).ToListAsync(cancellationToken));
-                db.ProjectActivities.RemoveRange(await db.ProjectActivities.Where(entry => entry.Id == change.MilestoneActivityId).ToListAsync(cancellationToken));
-                if (!change.IsNoticeHeld)
-                    await notices.ProduceDueDateChangeUndoneAsync(task, DueDateNotice.From(change), cancellationToken);
-
-                db.DateChanges.Remove(change);
-            }
-
-            db.HeldConflicts.RemoveRange(await db.HeldConflicts.Where(held => held.Token == undoToken).ToListAsync(cancellationToken));
-        }, cancellationToken);
-    }
-
-    public async Task CloseDateChangeAsync(Guid undoToken, CancellationToken cancellationToken)
-    {
-        long me = session.RequirePersonId();
-        long[] taskIds = await db.DateChanges.Where(change => change.Token == undoToken && change.ActorId == me).Select(change => change.TaskId).ToArrayAsync(cancellationToken);
-        if (taskIds.Length == 0)
-            return;
-
-        await changes.ChangeTasksAsync(taskIds, async () =>
-        {
-            foreach (DateChange change in await db.DateChanges.Where(item => item.Token == undoToken && item.ActorId == me && item.IsNoticeHeld).ToListAsync(cancellationToken))
-                await notices.ProduceHeldAsync(change, cancellationToken);
-        }, cancellationToken);
-    }
+    public Task CloseDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) =>
+        undo.CloseAsync(undoToken, cancellationToken);
 
     public async Task GiveDateChangeReasonAsync(DateChangeReasonForm form, CancellationToken cancellationToken)
     {
@@ -152,23 +116,6 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
             throw new RefusedException(Refusal.DateUndoExpired);
 
         return group[0].ActorId == session.RequirePersonId() ? group : throw new RefusedException(Refusal.DateUndoNotYours);
-    }
-
-    /// <summary>Refuses when a date <paramref name="change" /> changed has changed since, or the dates it would put back no longer fit the task.</summary>
-    private async Task RequireUnchangedSinceAsync(TaskItem task, DateChange change, CancellationToken cancellationToken)
-    {
-        bool hasNewValue = change.Due.IsMoved && task.DueDate != change.Due.To || change.Start.IsMoved && task.StartDate != change.Start.To;
-        bool isDueDateChanged = change.Due.IsMoved;
-        bool isStartDateChanged = change.Start.IsMoved;
-        long last = change.ActivityIds.Max();
-        bool hasLaterEntry = await db.TaskActivities.AnyAsync(entry => entry.TaskId == task.Id && entry.Id > last
-                                                                       && (isDueDateChanged && (entry.Kind == ActivityKind.DueDateChanged || entry.Kind == ActivityKind.MilestoneDateChanged || entry.Kind == ActivityKind.DueDateShifted || entry.Kind == ActivityKind.DueDateShiftedByLink)
-                                                                           || isStartDateChanged && entry.Kind == ActivityKind.StartDateChanged), cancellationToken);
-        DateOnly? due = change.Due.IsMoved ? change.Due.From : task.DueDate;
-        DateOnly? start = change.Start.IsMoved ? change.Start.From : task.StartDate;
-        bool isStartMisplaced = start is { } begins && task.CheckStartDate(begins, due) != StartDateFault.None;
-        if (hasNewValue || hasLaterEntry || isStartMisplaced)
-            throw new RefusedException(Refusal.UndoDatesChangedSince);
     }
 
     private static void Require(StartDateFault fault)

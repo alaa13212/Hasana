@@ -48,6 +48,7 @@ internal sealed class IntakeService(
     ICurrentSession session,
     ITaskFiltering filtering,
     IDependencyLinks dependencies,
+    IMemberLoadReader memberLoads,
     TimeProvider clock) : IIntakeService
 {
     private static readonly TaskSortKeys<TaskItem, DateTimeOffset> WAITING_ORDER = new(task => task, task => task.CreatedAt, task => task.Id);
@@ -213,13 +214,13 @@ internal sealed class IntakeService(
         if (triagedTeams.Count == 0)
             return new TeamLoads([], 0);
 
-        int memberCapacity = await db.Organisations.AsNoTracking().Select(organisation => organisation.MemberCapacity).SingleAsync(cancellationToken);
+        int memberCapacity = await memberLoads.ReadMemberCapacityAsync(cancellationToken);
         List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking()
             .Include(membership => membership.Person)
             .Where(membership => triagedTeams.Contains(membership.TeamId) && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
         long[] memberIds = memberships.Select(membership => membership.PersonId).Distinct().ToArray();
-        Dictionary<long, TaskLoadCounts> taskCounts = memberIds.Length == 0 ? [] : await ReadTaskCountsAsync(memberIds, calendar.LastWorkingDayOfWeek(), cancellationToken);
+        Dictionary<long, TaskLoadCounts> taskCounts = memberIds.Length == 0 ? [] : await memberLoads.ReadTaskCountsAsync(memberIds, calendar.LastWorkingDayOfWeek(), cancellationToken);
         Dictionary<long, int> waitingReviews = memberIds.Length == 0 ? [] : await ReadWaitingReviewsAsync(memberIds, cancellationToken);
         Dictionary<long, IReadOnlyList<MemberLoad>> byTeam = triagedTeams.ToDictionary(
             teamId => teamId,
@@ -235,17 +236,6 @@ internal sealed class IntakeService(
                 .ToList());
         return new TeamLoads(byTeam, memberCapacity);
     }
-
-    private async Task<Dictionary<long, TaskLoadCounts>> ReadTaskCountsAsync(long[] memberIds, DateOnly weekEnd, CancellationToken cancellationToken) =>
-        await db.Tasks.AsNoTracking()
-            .Where(task => task.ClosedAt == null && task.AssigneeId != null && memberIds.Contains(task.AssigneeId.Value))
-            .GroupBy(task => task.AssigneeId!.Value)
-            .Select(group => new TaskLoadCounts(
-                group.Key,
-                group.Count(),
-                group.Count(task => task.DueDate != null && task.DueDate <= weekEnd),
-                group.Count(task => task.Status == WorkStatus.InReview || task.Status == WorkStatus.AwaitingDecision)))
-            .ToDictionaryAsync(counts => counts.PersonId, cancellationToken);
 
     private async Task<Dictionary<long, int>> ReadWaitingReviewsAsync(long[] memberIds, CancellationToken cancellationToken)
     {
@@ -278,8 +268,6 @@ internal sealed class IntakeService(
 
         return waiting;
     }
-
-    private sealed record TaskLoadCounts(long PersonId, int OpenTasks, int DueThisWeek, int InReview);
 
     private sealed record TeamLoads(Dictionary<long, IReadOnlyList<MemberLoad>> ByTeam, int MemberCapacity);
 }

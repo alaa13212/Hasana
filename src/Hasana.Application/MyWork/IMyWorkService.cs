@@ -28,8 +28,8 @@ public interface IMyWorkService
     Task RemoveSectionAsync(long sectionId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     What the caller should see to today: their tasks late or due today, the reviews and decisions they owe that are due today or
-    ///     overdue, and the Intake items past target of the teams they lead or dispatch for.
+    ///     What the caller should see to today: their tasks late or due today, the reviews and decisions they owe on each task where one is due
+    ///     today or overdue, and the Intake items past target of the teams they lead or dispatch for.
     /// </summary>
     Task<TodayView> GetTodayAsync(CancellationToken cancellationToken);
 }

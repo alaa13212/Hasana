@@ -171,6 +171,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<DateChange> DateChanges => Set<DateChange>();
 
+    public DbSet<AssignmentChange> AssignmentChanges => Set<AssignmentChange>();
+
     public DbSet<HeldConflict> HeldConflicts => Set<HeldConflict>();
 
     public DbSet<Comment> Comments => Set<Comment>();
@@ -186,6 +188,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<DescriptionRevision> DescriptionRevisions => Set<DescriptionRevision>();
 
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
+
+    public DbSet<InboxItemReviewRound> InboxItemReviewRounds => Set<InboxItemReviewRound>();
+
+    public DbSet<InboxItemDecisionRound> InboxItemDecisionRounds => Set<InboxItemDecisionRound>();
 
     public DbSet<WorkReview> WorkReviews => Set<WorkReview>();
 

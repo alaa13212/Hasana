@@ -183,14 +183,14 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         foreach (ReviewReviewer reviewer in Reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)))
         {
             if (window.Take(reviewer))
-                reminders.Add(new Reminder(window.IsLate ? NoticeKind.ReviewLate : NoticeKind.ReviewDueSoon, round.AuthorId, reviewer.PersonId));
+                reminders.Add(new Reminder(window.IsLate ? NoticeKind.ReviewLate : NoticeKind.ReviewDueSoon, round.AuthorId, reviewer.PersonId, ReviewRound: round));
         }
 
         if (TeamId is { } teamId && window.Take(round))
-            reminders.Add(new Reminder(window.IsLate ? NoticeKind.TeamReviewLate : NoticeKind.TeamReviewDueSoon, round.AuthorId, TeamId: teamId));
+            reminders.Add(new Reminder(window.IsLate ? NoticeKind.TeamReviewLate : NoticeKind.TeamReviewDueSoon, round.AuthorId, TeamId: teamId, ReviewRound: round));
 
         if (window.TakeForAuthor(round))
-            reminders.Add(new Reminder(NoticeKind.ReviewLateForAuthor, round.AuthorId, round.AuthorId));
+            reminders.Add(new Reminder(NoticeKind.ReviewLateForAuthor, round.AuthorId, round.AuthorId, ReviewRound: round));
 
         return reminders;
     }

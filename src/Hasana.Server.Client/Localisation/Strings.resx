@@ -2595,6 +2595,15 @@
   <data name="RefusalUndoDatesChangedSince" xml:space="preserve">
     <value>Those dates have changed since, so the change cannot be undone.</value>
   </data>
+  <data name="RefusalUndoExpired" xml:space="preserve">
+    <value>This change can no longer be undone.</value>
+  </data>
+  <data name="RefusalUndoNotYours" xml:space="preserve">
+    <value>Only the person who made this change can undo it.</value>
+  </data>
+  <data name="RefusalUndoChangedSince" xml:space="preserve">
+    <value>The task has changed since, so the change cannot be undone.</value>
+  </data>
   <data name="RefusalDueDateNotAllowed" xml:space="preserve">
     <value>Only the assignee, or a lead or Dispatcher of the task's team, can change the Due date.</value>
   </data>
@@ -3762,11 +3771,41 @@
   <data name="TodayIntake" xml:space="preserve">
     <value>Intake past target</value>
   </data>
-  <data name="OwedKindReview" xml:space="preserve">
+  <data name="OwedKindReviewZero" xml:space="preserve">
+    <value>No reviews you owe</value>
+  </data>
+  <data name="OwedKindReviewOne" xml:space="preserve">
     <value>Review you owe</value>
   </data>
-  <data name="OwedKindDecision" xml:space="preserve">
+  <data name="OwedKindReviewTwo" xml:space="preserve">
+    <value>{0} reviews you owe</value>
+  </data>
+  <data name="OwedKindReviewFew" xml:space="preserve">
+    <value>{0} reviews you owe</value>
+  </data>
+  <data name="OwedKindReviewMany" xml:space="preserve">
+    <value>{0} reviews you owe</value>
+  </data>
+  <data name="OwedKindReviewOther" xml:space="preserve">
+    <value>{0} reviews you owe</value>
+  </data>
+  <data name="OwedKindDecisionZero" xml:space="preserve">
+    <value>No decisions you owe</value>
+  </data>
+  <data name="OwedKindDecisionOne" xml:space="preserve">
     <value>Decision you owe</value>
+  </data>
+  <data name="OwedKindDecisionTwo" xml:space="preserve">
+    <value>{0} decisions you owe</value>
+  </data>
+  <data name="OwedKindDecisionFew" xml:space="preserve">
+    <value>{0} decisions you owe</value>
+  </data>
+  <data name="OwedKindDecisionMany" xml:space="preserve">
+    <value>{0} decisions you owe</value>
+  </data>
+  <data name="OwedKindDecisionOther" xml:space="preserve">
+    <value>{0} decisions you owe</value>
   </data>
   <data name="InboxViewWaitingOnOthers" xml:space="preserve">
     <value>Waiting on others</value>
@@ -5460,11 +5499,11 @@
   <data name="WorkloadHandOffByDragging" xml:space="preserve">
     <value>You can't assign them directly. Drag the task onto their row to hand it off to the Intake of {0}.</value>
   </data>
-  <data name="UndoKeepsAssignee" xml:space="preserve">
-    <value>Undo puts back only the dates; the task stays with {0}.</value>
+  <data name="SentToTeamIntake" xml:space="preserve">
+    <value>Sent to the Intake of {0}</value>
   </data>
-  <data name="UndoKeepsIntake" xml:space="preserve">
-    <value>Undo puts back only the dates; the task stays in the Intake of {0}, with {1} as Suggested assignee.</value>
+  <data name="SentToTeamIntakeWithSuggested" xml:space="preserve">
+    <value>Sent to the Intake of {0}, suggesting {1}</value>
   </data>
   <data name="WorkloadSentToIntake" xml:space="preserve">
     <value>{0} now waits in the Intake of {1}, with {2} as Suggested assignee.</value>
@@ -6290,5 +6329,35 @@
   </data>
   <data name="NothingWaitingIn" xml:space="preserve">
     <value>Nothing is waiting in:</value>
+  </data>
+  <data name="AssigneeLoadCount" xml:space="preserve">
+    <value>{0}/{1}</value>
+  </data>
+  <data name="AssigneeLoadScreenReader" xml:space="preserve">
+    <value>{0} of {1} open tasks</value>
+  </data>
+  <data name="AssigneeLoadFullScreenReader" xml:space="preserve">
+    <value>{0} of {1} open tasks, full</value>
+  </data>
+  <data name="RecentAssignees" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="InboxMoreWaitingZero" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingOne" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingTwo" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingFew" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingMany" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingOther" xml:space="preserve">
+    <value>and {0} more</value>
   </data>
 </root>

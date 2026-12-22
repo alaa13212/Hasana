@@ -1,10 +1,10 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
-@using Hasana.Server.Client.Dates
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject IDependencyService Dependencies
-@inject IDateUndoOffers UndoOffers
+@inject IUndoOffers UndoOffers
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsAdding)
@@ -92,7 +92,7 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
     private void OfferUndo(DateChangeResult change)
     {
         if (change.Shifted.Count + change.Kept.Count > 0)
-            UndoOffers.Offer(new DateUndoOffer(Detail.Name, change));
+            UndoOffers.Offer(UndoOffer.OfDates(Detail.Name, change));
     }
 
     /// <summary>One side of the task's dependencies: the ids its rows start with and the dependencies.</summary>

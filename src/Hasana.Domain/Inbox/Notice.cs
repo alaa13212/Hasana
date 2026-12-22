@@ -1,5 +1,6 @@
 using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Reviews;
 
 namespace Hasana.Domain.Inbox;
 
@@ -54,6 +55,12 @@ public sealed record Notice
 
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
     public long? AccessRequestId { get; init; }
+
+    /// <summary>The Review rounds the notice is about, which may not be saved yet; empty for any other kind.</summary>
+    public IReadOnlyList<ReviewRound> ReviewRounds { get; init; } = [];
+
+    /// <summary>The Decision rounds the notice is about, which may not be saved yet; empty for any other kind.</summary>
+    public IReadOnlyList<DecisionRound> DecisionRounds { get; init; } = [];
 
     /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>
     public NoticeStake StakeOf(long personId) =>

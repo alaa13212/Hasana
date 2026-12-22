@@ -298,7 +298,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         ReviewTransition transition = reviewed.ChangeRoundAttachments(deliverable, changed);
         await followUp.ApplyAsync(reviewed.Task, transition, cancellationToken);
         if (deliverable.IsPending)
-            await notices.ProduceReviewRequestedAsync(reviewed.Task, deliverable.WaitingOn.Where(id => !waited.Contains(id)).ToList(), cancellationToken);
+            await notices.ProduceReviewRequestedAsync(reviewed.Task, [new ReviewAsk(deliverable.CurrentRound, deliverable.WaitingOn.Where(id => !waited.Contains(id)).ToList())], cancellationToken);
     }
 
     /// <summary>A change to the attachments of a deliverable's current round, and the history entry that records it.</summary>

@@ -23,7 +23,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     private static readonly MyTasks MINE = new(
         [
             new MyTaskRow(new TaskRow(11, "Rig the cape", WorkStatus.ToDo, 0), null, true, true),
-            new MyTaskRow(new TaskRow(12, "Judge the walk", WorkStatus.InProgress, 0), null, false, false, OwedKind.Review, DUE),
+            new MyTaskRow(new TaskRow(12, "Judge the walk", WorkStatus.InProgress, 0), null, false) { Owed = [new OwedOfKind(OwedKind.Review, 1, DUE), new OwedOfKind(OwedKind.Decision, 2, DUE.AddDays(4))] },
             new MyTaskRow(new TaskRow(13, "Pick a palette", WorkStatus.ToDo, 0), null, true),
         ],
         [new MyTaskRow(new TaskRow(21, "Wait for sound", WorkStatus.InProgress, 0), null, true)],
@@ -59,7 +59,23 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Assert.Equal(["my-task-31"], page.FindAll("#completed-tasks > li").Select(item => item.Id));
         Assert.Equal(back, page.Find("#my-task-11 .back-mark").TextContent);
         Assert.Single(page.FindAll(".back-mark"));
-        Assert.Single(page.FindAll("#my-task-12 .owed-mark"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "", "#my-task-12", "Review you owe, due 10 Dec 2026", "2 decisions you owe, due 14 Dec 2026")]
+    [InlineData("ar", "", "#my-task-12", "مراجعة مطلوبة منك، الموعد 10/12/2026", "قراران مطلوبان منك، الموعد 14/12/2026")]
+    [InlineData("en", "?view=board", "#my-card-12", "Review you owe, due 10 Dec 2026", "2 decisions you owe, due 14 Dec 2026")]
+    [InlineData("ar", "?view=board", "#my-card-12", "مراجعة مطلوبة منك، الموعد 10/12/2026", "قراران مطلوبان منك، الموعد 14/12/2026")]
+    public void A_task_names_the_review_and_the_decisions_owed_on_it_each_with_its_date(string code, string layout, string row, string review, string decisions)
+    {
+        UseLanguage(code);
+        Navigation.NavigateTo($"/my-tasks{layout}");
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal([review, decisions], page.FindAll($"{row} .owed-mark").Select(mark => mark.TextContent.Replace("\u200f", string.Empty, StringComparison.Ordinal)));
+        Assert.Equal(2, page.FindAll(".owed-mark").Count);
         AssertFitsAPhone(page);
     }
 

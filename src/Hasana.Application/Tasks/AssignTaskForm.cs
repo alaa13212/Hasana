@@ -13,4 +13,7 @@ public sealed class AssignTaskForm
 
     /// <summary>The Due date to set when accepting a task; null defaults to the Requested date when accepting from Intake, and keeps the Due date of a Repeat copy.</summary>
     public DateOnly? DueDate { get; set; }
+
+    /// <summary>Whether the assignment's notices wait until the person closes the offer to undo it.</summary>
+    public bool IsNoticeHeld { get; set; }
 }

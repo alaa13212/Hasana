@@ -26,9 +26,9 @@
             }
         </div>
 
-        <TodayStrip @ref="_today" Today="_calendar?.Today" OpenTaskId="OpenTask" OnRead="view => _strip = view"/>
+        <TodayStrip @ref="_today" Today="_calendar?.Today" OpenTaskId="OpenTask" OnRead="view => _strip = view" OnOpen="Keep"/>
 
-        <UpNext @ref="_next" Strip="_strip" Today="_calendar?.Today" OpenTaskId="OpenTask"/>
+        <UpNext @ref="_next" Strip="_strip" Today="_calendar?.Today" OpenTaskId="OpenTask" OnOpen="Keep"/>
 
         <DraftList @ref="_drafts"/>
     </ChildContent>
@@ -54,12 +54,18 @@
     private TodayStrip? _today;
     private TodayView? _strip;
     private UpNext? _next;
+    private OpenedLine? _opened;
+    private long? _shownTask;
+    private long? _closedTask;
 
     /// <summary>The person the page greets; null when no one is signed in.</summary>
     [CascadingParameter]
     private SignedInPerson? Person { get; set; }
 
     private DateTimeOffset Now => Clock.GetLocalNow();
+
+    /// <summary>The lines of both lists, in the order the page shows them.</summary>
+    private IReadOnlyList<AttentionLine> Lines => [.. _today?.Lines ?? [], .. _next?.Shown ?? []];
 
     /// <summary>The greeting that fits the hour on this device's clock.</summary>
     private string GreetingKey => Now.Hour switch
@@ -79,6 +85,46 @@
     protected override async Task OnInitializedAsync() =>
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
 
+    protected override void OnParametersSet()
+    {
+        if (OpenTask is null && _shownTask is not null)
+            _closedTask = _shownTask;
+
+        _shownTask = OpenTask;
+    }
+
+    /// <summary>Returns focus to the line whose task was just closed.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_closedTask is not { } taskId)
+            return;
+
+        AttentionLine? line = LineToReturnTo(taskId);
+        _closedTask = null;
+        _opened = null;
+        if (line is null)
+            return;
+
+        await Task.Yield();
+        await Elements.FocusAsync(line.LinkId);
+    }
+
+    private void Keep(AttentionLine line) => _opened = new OpenedLine(line.Id, Lines.ToList().FindIndex(shown => shown.Id == line.Id));
+
+    /// <summary>
+    ///     The line the task <paramref name="taskId" /> was opened from; without it, another line of the task, then the line opened first, then
+    ///     the one now in its place. Null when no line was opened and the task has none.
+    /// </summary>
+    private AttentionLine? LineToReturnTo(long taskId)
+    {
+        IReadOnlyList<AttentionLine> lines = Lines;
+        AttentionLine? opened = lines.FirstOrDefault(line => line.Id == _opened?.Id);
+        if (opened?.Opens(taskId) == true)
+            return opened;
+
+        return lines.FirstOrDefault(line => line.Opens(taskId)) ?? opened ?? (_opened is { } gone ? lines.ElementAtOrDefault(Math.Min(gone.Index, lines.Count - 1)) : null);
+    }
+
     private void Open(long taskId) => Navigation.NavigateTo(PathOf(taskId));
 
     private void Close() => Navigation.NavigateTo(ROUTE);
@@ -89,4 +135,6 @@
         await Task.WhenAll(_drafts?.RefreshAsync() ?? Task.CompletedTask, _today?.RefreshAsync() ?? Task.CompletedTask, _next?.RefreshAsync() ?? Task.CompletedTask);
         await Elements.FocusIfLostAsync(TaskPane.CLOSE_ID);
     }
+
+    private sealed record OpenedLine(string Id, int Index);
 }

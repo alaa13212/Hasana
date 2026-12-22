@@ -8,7 +8,7 @@ internal static class InstallSettingExtensions
     public static string? FindSetting(this IConfiguration configuration, string key)
     {
         string? value = configuration[key];
-        return string.IsNullOrWhiteSpace(value) ? null : value;
+        return value.NullIfBlank();
     }
 
     /// <summary>The value of the setting <paramref name="key" />, refused with its environment name when it is not set.</summary>

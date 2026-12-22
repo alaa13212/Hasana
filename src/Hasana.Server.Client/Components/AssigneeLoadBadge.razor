@@ -1,0 +1,25 @@
+@using Hasana.Application.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Loads is { MemberCapacity: > 0 } loads && loads.OpenTasks.TryGetValue(PersonId, out int open))
+{
+    bool isFull = open >= loads.MemberCapacity;
+    <span class="@($"assignee-load {(isFull ? "is-full" : null)}")">
+        <span aria-hidden="true" dir="ltr">@Localizer["AssigneeLoadCount", open, loads.MemberCapacity]</span>
+        @if (isFull)
+        {
+            <span aria-hidden="true" class="assignee-load-full">@Localizer["LoadFull"]</span>
+        }
+        <span class="sr-only">@Localizer[isFull ? "AssigneeLoadFullScreenReader" : "AssigneeLoadScreenReader", open, loads.MemberCapacity]</span>
+    </span>
+}
+
+@code {
+    /// <summary>The open task counts against Member capacity; nothing renders while null or when the person is absent.</summary>
+    [Parameter]
+    public AssigneeLoads? Loads { get; set; }
+
+    /// <summary>The person whose count is shown.</summary>
+    [Parameter, EditorRequired]
+    public long PersonId { get; set; }
+}
