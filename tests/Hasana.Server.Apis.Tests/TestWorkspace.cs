@@ -187,7 +187,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
     {
         Server.Clock.Advance(TimeSpan.FromMinutes(5));
         await using HasanaDbContext db = OpenDatabase();
-        for (int tries = 0; await db.DateChanges.AnyAsync(Ct) || await db.AssignmentChanges.AnyAsync(Ct); tries++)
+        for (int tries = 0; await db.DateChanges.AnyAsync(Ct) || await db.AssignmentChanges.AnyAsync(Ct) || await db.StatusChanges.AnyAsync(Ct); tries++)
         {
             Assert.True(tries < 400, "The expiry job did not run: " + string.Join("; ", await db.Jobs.Select(job => job.Type + " " + job.Attempts + " " + job.LastError).ToListAsync(Ct)));
             Server.Clock.Advance(TimeSpan.FromSeconds(1));

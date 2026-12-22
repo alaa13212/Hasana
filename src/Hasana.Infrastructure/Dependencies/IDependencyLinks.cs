@@ -10,12 +10,16 @@ internal interface IDependencyLinks
 
     /// <summary>
     ///     Tells the assignees of the open tasks that waited on <paramref name="closed" />, which has just closed, and brings back to them
-    ///     those that wait on nothing any more, within an open change holding it.
+    ///     those that wait on nothing any more, within an open change holding it. Notes the places moved on <paramref name="record" />, if any, which
+    ///     holds the notices when it holds its own.
     /// </summary>
-    Task ReleaseAsync(TaskItem closed, CancellationToken cancellationToken);
+    Task ReleaseAsync(TaskItem closed, StatusChange? record, CancellationToken cancellationToken);
 
-    /// <summary>Takes the back mark off the open tasks that wait on <paramref name="reopened" /> again, within an open change holding it.</summary>
-    Task HoldAgainAsync(TaskItem reopened, CancellationToken cancellationToken);
+    /// <summary>Tells the assignees of the tasks <paramref name="change" /> holds a notice for that still are open and waited on its task, within an open change holding it.</summary>
+    Task TellReleasedAsync(StatusChange change, CancellationToken cancellationToken);
+
+    /// <summary>Takes the back mark off the open tasks that wait on <paramref name="reopened" /> again, noting it on <paramref name="record" />, if any, within an open change holding it.</summary>
+    Task HoldAgainAsync(TaskItem reopened, StatusChange? record, CancellationToken cancellationToken);
 
     /// <summary>How many dependencies the task has, as blocked and as blocking task together.</summary>
     Task<int> CountOfAsync(long taskId, CancellationToken cancellationToken);

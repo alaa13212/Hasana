@@ -189,6 +189,27 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         return log.ToTransition(Reviews) with { IsCalledOff = true };
     }
 
+    /// <summary>
+    ///     Puts the task back as it stood before <paramref name="change" />, opening again the Review rounds it ended and the Decision requests it
+    ///     withdrew; answers whether it did, which a change to those reviews since stops.
+    /// </summary>
+    public bool Undo(StatusChange change)
+    {
+        List<Deliverable> ended = (Reviews.Work?.Deliverables ?? []).Where(deliverable => deliverable.IsOver && change.EndedRoundIds.Contains(deliverable.CurrentRound.Id)).ToList();
+        List<DecisionRequest> withdrawn = Reviews.DecisionRequests.Where(decision => decision.CurrentRound.EndedAt is not null && change.WithdrawnRequestIds.Contains(decision.Id)).ToList();
+        bool isAskedSince = change.StatusBefore.IsClosed() && (Reviews.HasOpenDecision || Reviews.Work is { Deliverables: { } asked } && asked.Any(deliverable => !deliverable.IsOver));
+        if (isAskedSince || ended.Count != change.EndedRoundIds.Length || withdrawn.Count != change.WithdrawnRequestIds.Length)
+            return false;
+
+        Reviews.Work?.UndoEnd(ended);
+        foreach (DecisionRequest decision in withdrawn)
+            decision.UndoWithdraw();
+
+        Task.UndoStatusChange(change);
+        Reviews.NoteAwaitedOn(Task);
+        return true;
+    }
+
     /// <summary>Why a person may not set the task's status to <paramref name="to" /> by hand, or null when they may.</summary>
     public ReviewActionDenial? CheckManualStatus(WorkStatus to)
     {

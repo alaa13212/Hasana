@@ -175,7 +175,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Equal([onTrack, atRisk, offTrack], page.FindAll($"{row} .rollup-count .status-badge").Select(badge => badge.TextContent));
         Assert.Equal(["2", "1", "0"], page.FindAll($"{row} .rollup-count .rollup-value").Select(value => value.TextContent));
         Assert.Contains(latest, page.Find($"{row} .rollup-finish").TextContent, StringComparison.Ordinal);
-        Assert.Equal(PortfolioLink.NestedPathOf(LAUNCHES, DefaultServerAnswers.ROADMAP), page.Find($"{row} a.row-link").GetAttribute("href"));
+        Assert.Equal(PortfolioLink.PathWithTrailOf(LAUNCHES, [DefaultServerAnswers.ROADMAP]), page.Find($"{row} a.row-link").GetAttribute("href"));
         Assert.Contains("portfolio-open", page.Find($"#portfolio-open-{LAUNCHES}").ClassList);
         page.Find($"#portfolio-open-{LAUNCHES}").Click();
 
@@ -402,7 +402,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
     private IRenderedComponent<PortfolioPage> ShowOpenedFromRoadmap()
     {
-        Services.GetRequiredService<NavigationManager>().NavigateTo(PortfolioLink.NestedPathOf(LAUNCHES, DefaultServerAnswers.ROADMAP));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(PortfolioLink.PathWithTrailOf(LAUNCHES, [DefaultServerAnswers.ROADMAP]));
         return Render<PortfolioPage>(parameters => parameters.Add(page => page.PortfolioId, LAUNCHES));
     }
 

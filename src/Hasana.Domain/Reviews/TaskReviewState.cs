@@ -68,6 +68,14 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
         return names is [{ Length: > 0 } name] ? name : null;
     }
 
+    /// <summary>Notes on <paramref name="task" />, whose reviews these are, and on every deliverable who is waited for.</summary>
+    public void NoteAwaitedOn(TaskItem task)
+    {
+        task.PendingTypeName = PendingTypeName(task.Status);
+        NoteAwaited();
+        task.IsWithReviewers = IsWithReviewers && !task.IsClosed;
+    }
+
     /// <summary>Notes on every deliverable who is waited for.</summary>
     public void NoteAwaited()
     {
