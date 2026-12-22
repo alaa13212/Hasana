@@ -1,6 +1,7 @@
 @using Hasana.Application.Import
 @using Hasana.Application.Teams
 @using Hasana.Domain.Import
+@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -51,12 +52,21 @@
                 <div class="flex flex-wrap items-center gap-2">
                     @if (IsAdmin && !IsClosed && Teams is not null)
                     {
-                        <OptionPicker TValue="long?" Id="@($"mapping-team-{row.ProjectId}")" Class="select-sm w-44" Label="@Localizer["Team"]" IsLabelHidden="true" Items="TeamChoices(row)"
-                                      ItemText="TeamText" Value="row.TeamId" ValueChanged="teamId => OnChangeTeam.InvokeAsync(new ProjectTeamChoice { ProjectId = row.ProjectId, TeamId = teamId })"/>
+                        <MappingTeamPicker Id="@($"mapping-team-{row.ProjectId}")" TeamId="row.TeamId" Teams="Teams"
+                                           OnChoose="teamId => OnChangeTeam.InvokeAsync(new ProjectTeamChoice { ProjectId = row.ProjectId, TeamId = teamId })"/>
                     }
                     else if (row.TeamName is { } teamName)
                     {
                         <span class="badge badge-ghost"><UserText Text="@teamName"/></span>
+                    }
+                    @if ((IsAdmin || row.CanSignOff) && !IsClosed)
+                    {
+                        <OptionPicker TValue="ProjectKind" Id="@($"mapping-kind-{row.ProjectId}")" Class="select-sm w-44" Label="@Localizer["ProjectKind"]" IsLabelHidden="true" Items="KINDS"
+                                      ItemText="kind => Localizer.Name(kind)" Value="row.Kind" ValueChanged="kind => OnChangeKind.InvokeAsync(new ProjectKindChoice { ProjectId = row.ProjectId, Kind = kind })"/>
+                    }
+                    else
+                    {
+                        <span id="@($"mapping-kind-name-{row.ProjectId}")" class="badge badge-ghost">@Localizer.Name(row.Kind)</span>
                     }
                     @if (row.CanSignOff && !IsClosed)
                     {
@@ -75,6 +85,7 @@
 
 @code {
     private static readonly LeftToRightText BRAND = new("Asana");
+    private static readonly IReadOnlyList<ProjectKind> KINDS = Enum.GetValues<ProjectKind>();
 
     /// <summary>The project rows of the page read so far.</summary>
     [Parameter, EditorRequired]
@@ -100,6 +111,10 @@
     [Parameter, EditorRequired]
     public EventCallback<ProjectTeamChoice> OnChangeTeam { get; set; }
 
+    /// <summary>Runs with the choice of a kind of project for a row.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<ProjectKindChoice> OnChangeKind { get; set; }
+
     /// <summary>Runs with the sign-off of a row.</summary>
     [Parameter, EditorRequired]
     public EventCallback<ProjectSignOff> OnSignOff { get; set; }
@@ -111,10 +126,6 @@
     /// <summary>Runs to read the next page of rows.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnShowMore { get; set; }
-
-    private IReadOnlyList<long?> TeamChoices(ProjectMappingRow row) => [.. row.TeamId is null ? [null] : Array.Empty<long?>(), .. Teams!.Select(team => (long?)team.Id)];
-
-    private string TeamText(long? teamId) => teamId is { } id ? Teams!.FirstOrDefault(team => team.Id == id)?.Name ?? string.Empty : Localizer["AsanaChooseTeam"];
 
     private static string StateClass(MappingSignOff signOff) => signOff switch
     {

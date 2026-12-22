@@ -83,11 +83,14 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
     /// <summary>Refuses a dependency that would make a circle or give either task more than the limit.</summary>
     private async Task RequireRoomAsync(DependencyEnds ends, CancellationToken cancellationToken)
     {
-        if (await links.WouldCircleAsync(ends.Blocking.Id, ends.Blocked.Id, cancellationToken))
-            throw new RefusedException(Refusal.DependencyCycle);
-
-        if (await links.CountOfAsync(ends.Blocking.Id, cancellationToken) >= Dependency.MAX_PER_TASK || await links.CountOfAsync(ends.Blocked.Id, cancellationToken) >= Dependency.MAX_PER_TASK)
-            throw new RefusedException(Refusal.DependencyLimitReached);
+        Refusal? refusal = await links.CheckNewAsync(ends.Blocking.Id, ends.Blocked.Id, cancellationToken) switch
+        {
+            DependencyFault.Circle => Refusal.DependencyCycle,
+            DependencyFault.PastLimit => Refusal.DependencyLimitReached,
+            _ => null,
+        };
+        if (refusal is { } reason)
+            throw new RefusedException(reason);
     }
 
     private void Record(DependencyEnds ends, DependencyChange change)

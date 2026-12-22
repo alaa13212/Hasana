@@ -27,4 +27,10 @@ internal sealed class StatusRow
 
     /// <summary>The status the latest Status update gave; null for none.</summary>
     public StatusUpdateValue? LatestValue { get; init; }
+
+    /// <summary>Whether the latest Status update came from Asana; false for none.</summary>
+    public bool IsLatestImported { get; init; }
+
+    /// <summary>Whether the project was ever reopened in Hasana.</summary>
+    public bool IsReopened { get; init; }
 }
