@@ -165,6 +165,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
         services.AddScoped<IWorkloadAccess, WorkloadAccess>();
         services.AddScoped<ITaskHands, TaskHands>();
+        services.AddScoped<ITaskStatuses, TaskStatuses>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IMemberLoadReader, MemberLoadReader>();
         services.AddScoped<IIntakeService, IntakeService>();
@@ -228,6 +229,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskDateService, TaskDateService>();
         services.AddScoped<ITaskUndoPart, AssignmentChangeUndoPart>();
         services.AddScoped<ITaskUndoPart, DateChangeUndoPart>();
+        services.AddScoped<ITaskUndoPart, StatusChangeUndoPart>();
         services.AddScoped<ITaskUndoService, TaskUndoService>();
         services.AddScoped<ITaskUndoCoordinator, TaskUndoService>();
         services.AddJob<TaskUndoExpiry, TaskUndoExpiryHandler>();
@@ -249,6 +251,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMentionFollowing, MentionFollowing>();
         services.AddScoped<IMentionRelating, MentionRelating>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();

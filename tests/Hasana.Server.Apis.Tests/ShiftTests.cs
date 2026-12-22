@@ -878,7 +878,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         await BlocksAsync((idea, ink), _mona);
         TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Aziz", (_engineering, TeamRole.Member));
 
-        Assert.Equal(new long[] { _sketch, idea, ink }.Order(), (await DependenciesAsync(_huda, _project)).ChangeableTaskIds.Order());
+        Assert.Equal(new[] { _sketch, idea, ink }.Order(), (await DependenciesAsync(_huda, _project)).ChangeableTaskIds.Order());
         ProjectDependencies omars = await DependenciesAsync(_omar, _project);
         Assert.Equal([_sketch], omars.ChangeableTaskIds);
         Assert.Equal((true, false), (omars.CanLink(ink, _sketch), omars.CanLink(ink, idea)));

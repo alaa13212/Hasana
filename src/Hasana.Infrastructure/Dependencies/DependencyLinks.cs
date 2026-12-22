@@ -13,7 +13,7 @@ namespace Hasana.Infrastructure.Dependencies;
 
 internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IMyTaskPlaces places, ILiveReach reach) : IDependencyLinks
 {
-    public async Task ReleaseAsync(TaskItem closed, CancellationToken cancellationToken)
+    public async Task ReleaseAsync(TaskItem closed, StatusChange? record, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> waiting = OpenDependentsOf(closed.Id);
         if (!await waiting.AnyAsync(cancellationToken))
@@ -23,18 +23,36 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
         await db.HoldDependenciesAsync(cancellationToken);
         List<TaskItem> dependents = await waiting.AsNoTracking().OrderBy(task => task.Id).ToListAsync(cancellationToken);
         HashSet<long> free = (await waiting.Where(TaskWaits.IS_WAITING_ON_A_PERSON.Not()).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        if (record is { IsNoticeHeld: true })
+            record.HeldReleasedTaskIds = dependents.Select(dependent => dependent.Id).ToArray();
+
         foreach (TaskItem dependent in dependents)
         {
-            await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
-            if (free.Contains(dependent.Id))
-                await places.BringBackAsync(dependent, cancellationToken);
+            if (record is not { IsNoticeHeld: true })
+                await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
+
+            if (free.Contains(dependent.Id) && await places.BringBackAsync(dependent, cancellationToken) is { } moved)
+                record?.MovedPlaces.Add(moved);
         }
     }
 
-    public async Task HoldAgainAsync(TaskItem reopened, CancellationToken cancellationToken)
+    public async Task TellReleasedAsync(StatusChange change, CancellationToken cancellationToken)
+    {
+        long[] released = change.HeldReleasedTaskIds;
+        if (released.Length == 0)
+            return;
+
+        foreach (TaskItem dependent in await OpenDependentsOf(change.TaskId).AsNoTracking().Where(task => released.Contains(task.Id)).OrderBy(task => task.Id).ToListAsync(cancellationToken))
+            await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
+    }
+
+    public async Task HoldAgainAsync(TaskItem reopened, StatusChange? record, CancellationToken cancellationToken)
     {
         foreach (TaskItem dependent in await OpenDependentsOf(reopened.Id).AsNoTracking().OrderBy(task => task.Id).ToListAsync(cancellationToken))
-            await places.ForgetBackAsync(dependent, cancellationToken);
+        {
+            if (await places.ForgetBackAsync(dependent, cancellationToken) is { } unmarked)
+                record?.MovedPlaces.Add(unmarked);
+        }
     }
 
     public async Task<bool> WouldCircleAsync(long blockingTaskId, long blockedTaskId, CancellationToken cancellationToken)

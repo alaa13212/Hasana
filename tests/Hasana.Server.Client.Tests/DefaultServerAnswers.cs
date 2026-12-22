@@ -475,7 +475,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskService>(service => service.HandOffAsync(default!, default));
         server.Answer<ITaskService>(service => service.RenameTaskAsync(default!, default));
         server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
-        server.Answer<ITaskService>(service => service.SetStatusAsync(default!, default));
+        server.Answer<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default), StatusChangeResult.NONE);
         server.Answer<ITaskService>(service => service.MoveSubtaskAsync(default!, default));
 
         server.Answer<ITaskHomeService>(service => service.AddHomeAsync(default!, default));
@@ -551,7 +551,7 @@ internal static class DefaultServerAnswers
             query => query.TeamId == ART ? INTAKE_GROUPS : throw new RefusedException(Refusal.UnknownTeam));
         server.Answer<IIntakeService, IReadOnlyList<OriginalChoice>>(service => service.GetOriginalsAsync(0, default), [new OriginalChoice(31, "Rig the hero")]);
         server.Answer<IIntakeService>(service => service.AskRequesterAsync(default!, default));
-        server.Answer<IIntakeService>(service => service.DeclineAsync(default!, default));
+        server.Answer<IIntakeService, StatusChangeResult>(service => service.DeclineAsync(default!, default), StatusChangeResult.NONE);
         server.Answer<IIntakeService>(service => service.MergeAsync(default!, default));
         server.Answer<IIntakeService>(service => service.ForwardAsync(default!, default));
         server.Answer<IIntakeService>(service => service.ClaimAsync(0, default));
