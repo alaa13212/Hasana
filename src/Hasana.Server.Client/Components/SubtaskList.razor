@@ -5,7 +5,9 @@
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject ISubtaskSectionService SectionService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -128,5 +130,5 @@
     }
 
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
+        ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
 }

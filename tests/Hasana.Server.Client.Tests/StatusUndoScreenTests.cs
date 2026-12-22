@@ -1,0 +1,200 @@
+using Bunit;
+using Hasana.Application.Intake;
+using Hasana.Application.MyWork;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Sections;
+using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class StatusUndoScreenTests : LocalisedContextBase
+{
+    private const string RIG = "Set up the rig";
+
+    private static readonly Guid TOKEN = Guid.Parse("44444444-4444-4444-4444-444444444444");
+
+    public StatusUndoScreenTests()
+    {
+        ComponentFactories.AddStub<ProjectFields>();
+        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument());
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Server.Answer<ITaskService, TaskStatusForm, StatusChangeResult>(service => service.SetStatusAsync(default!, default),
+            form => new StatusChangeResult { UndoToken = TOKEN, Status = form.Status });
+        Server.Answer<IIntakeService, StatusChangeResult>(service => service.DeclineAsync(default!, default),
+            new StatusChangeResult { UndoToken = TOKEN, Status = WorkStatus.Rejected });
+    }
+
+    [Theory]
+    [InlineData("en", WorkStatus.InProgress, WorkStatus.Done, "Marked complete")]
+    [InlineData("ar", WorkStatus.InProgress, WorkStatus.Done, "حُدّدت المهمة كمكتملة")]
+    [InlineData("en", WorkStatus.Done, WorkStatus.ToDo, "Reopened")]
+    [InlineData("ar", WorkStatus.Done, WorkStatus.ToDo, "أُعيد فتح المهمة")]
+    public void The_checkbox_of_a_project_list_offers_Undo_which_sends_the_token(string code, WorkStatus from, WorkStatus to, string headline)
+    {
+        UseLanguage(code);
+        AnswerProject(from);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        page.Find("#task-21 .check-circle").Click();
+
+        Assert.Equal(to, AssertOffered(message, headline));
+        Assert.Contains(RIG, message.Find("#undo-message [role=status]").TextContent);
+        message.Find("#undo-button").Click();
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
+        Assert.Equal(TOKEN, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default))));
+    }
+
+    [Theory]
+    [InlineData("en", "Marked complete")]
+    [InlineData("ar", "حُدّدت المهمة كمكتملة")]
+    public void The_checkbox_of_a_board_card_offers_Undo(string code, string headline)
+    {
+        UseLanguage(code);
+        AnswerProject(WorkStatus.InProgress);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.BoardPathOf(DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+
+        ShowProject().Find("#board-task-21 .check-circle").Click();
+
+        Assert.Equal(WorkStatus.Done, AssertOffered(message, headline));
+    }
+
+    [Theory]
+    [InlineData("en", "Marked complete")]
+    [InlineData("ar", "حُدّدت المهمة كمكتملة")]
+    public void The_checkbox_of_a_My_Tasks_row_offers_Undo(string code, string headline)
+    {
+        UseLanguage(code);
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
+            new MyTasks([new MyTaskRow(new TaskRow(21, RIG, WorkStatus.InProgress, 0), null, true)], [], []));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+
+        ShowMyTasks().Find("#my-task-21 .check-circle").Click();
+
+        Assert.Equal(WorkStatus.Done, AssertOffered(message, headline));
+    }
+
+    [Theory]
+    [InlineData("en", "Marked complete")]
+    [InlineData("ar", "حُدّدت المهمة كمكتملة")]
+    public void The_Task_pane_and_its_subtasks_offer_Undo(string code, string headline)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { SubtaskSections = [new SectionView(null, null, [new TaskRow(42, "Skin weights", WorkStatus.ToDo, 0)])] });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, DefaultServerAnswers.SETUP_TASK));
+
+        pane.Find("#subtask-check-42").Click();
+
+        Assert.Equal(WorkStatus.Done, AssertOffered(message, headline));
+        Assert.Contains("Skin weights", message.Find("#undo-message [role=status]").TextContent);
+
+        pane.Find("#pane-complete").Click();
+
+        message.WaitForAssertion(() => Assert.Contains(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, message.Find("#undo-message [role=status]").TextContent));
+        Assert.Contains(headline, message.Find("#undo-message [role=status]").TextContent);
+        Assert.Equal(TOKEN, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.CloseAsync(default, default))));
+    }
+
+    [Theory]
+    [InlineData("en", "Declined")]
+    [InlineData("ar", "رُفض الطلب")]
+    public void Declining_from_the_Task_pane_offers_Undo(string code, string headline)
+    {
+        UseLanguage(code);
+        TaskDetail waiting = DefaultServerAnswers.BARE_TASK_DETAIL with { Name = RIG, Triage = new TriageRights(CanTriage: true, CanClaim: false) };
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters
+            .Add(component => component.Detail, waiting)
+            .Add(component => component.Teams, []));
+
+        triage.Find("#triage-more-button").Click();
+        triage.Find("#decline-reason").Change("Out of scope");
+        triage.Find("#decline-task-form").Submit();
+
+        AssertDeclineOffered(message, headline);
+    }
+
+    [Theory]
+    [InlineData("en", "Declined")]
+    [InlineData("ar", "رُفض الطلب")]
+    public void Declining_from_an_Intake_card_offers_Undo(string code, string headline)
+    {
+        UseLanguage(code);
+        PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
+        IntakeGroup group = new(1, "Art", [new IntakeRow(21, RIG, WorkStatus.ToDo, mona, null)], [], [new MemberLoad(mona, 1, 0, 0, 0)], 6);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<IntakeTriage> triage = Render<IntakeTriage>(parameters => parameters
+            .Add(component => component.Groups, [group])
+            .Add(component => component.LinkOf, id => $"/tasks/{id}"));
+
+        triage.Find("#intake-decline-reason-21").Change("Out of scope");
+        triage.Find("#intake-decline-21-form").Submit();
+
+        AssertDeclineOffered(message, headline);
+    }
+
+    [Fact]
+    public void A_change_without_a_token_offers_nothing_and_a_refused_Undo_says_why()
+    {
+        UseLanguage("en");
+        AnswerProject(WorkStatus.InProgress);
+        Server.Answer<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default), StatusChangeResult.NONE);
+        Server.Refuse<ITaskUndoService>(service => service.UndoAsync(default, default), Refusal.UndoChangedSince);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        page.Find("#task-21 .check-circle").Click();
+        page.WaitForAssertion(() => Assert.Single(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default))));
+        Assert.Empty(message.FindAll("#undo-message"));
+
+        Server.Answer<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default), new StatusChangeResult { UndoToken = TOKEN, Status = WorkStatus.Done });
+        page.Find("#task-21 .check-circle").Click();
+        message.WaitForElement("#undo-button").Click();
+
+        message.WaitForAssertion(() => Assert.Single(message.FindAll("#undo-message [role=alert]")));
+    }
+
+    /// <summary>The status sent, once the message offers to undo it with its notices held.</summary>
+    private WorkStatus AssertOffered(IRenderedComponent<UndoMessage> message, string headline)
+    {
+        message.WaitForAssertion(() => Assert.Contains(headline, message.Find("#undo-message [role=status]").TextContent));
+        Assert.Single(message.FindAll("#undo-button"));
+        TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
+        Assert.True(sent.IsNoticeHeld);
+        return sent.Status;
+    }
+
+    private void AssertDeclineOffered(IRenderedComponent<UndoMessage> message, string headline)
+    {
+        message.WaitForAssertion(() => Assert.Contains(headline, message.Find("#undo-message [role=status]").TextContent));
+        Assert.Contains(RIG, message.Find("#undo-message [role=status]").TextContent);
+        Assert.Single(message.FindAll("#undo-button"));
+        Assert.True(Assert.Single(Server.Sent<IIntakeService, DeclineForm>(service => service.DeclineAsync(default!, default))).IsNoticeHeld);
+    }
+
+    private void AnswerProject(WorkStatus status) =>
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [new TaskRow(21, RIG, status, 0)])] });
+
+    private IRenderedComponent<ProjectPage> ShowProject() =>
+        Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+
+    private IRenderedComponent<MyTasksPage> ShowMyTasks() => RenderSignedIn<MyTasksPage>(new SignedInPerson(1, "Huda", IsWorkspaceAdmin: false));
+}

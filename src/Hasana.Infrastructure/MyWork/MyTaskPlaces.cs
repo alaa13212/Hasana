@@ -7,22 +7,25 @@ namespace Hasana.Infrastructure.MyWork;
 
 internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMyTaskPlaces
 {
-    public async Task BringBackAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<MovedTaskPlace?> BringBackAsync(TaskItem task, CancellationToken cancellationToken)
     {
         if (task.AssigneeId is not { } personId)
-            return;
+            return null;
 
         if (await HoldIfDependentAsync(task.Id, cancellationToken)
             && await db.Tasks.Where(TaskWaits.IS_BLOCKED).AnyAsync(blocked => blocked.Id == task.Id, cancellationToken))
-            return;
+            return null;
 
         await db.HoldPersonSharedAsync(personId, cancellationToken);
         MyTaskPlace? place = await db.MyTaskPlaces.FindAsync([personId, task.Id], cancellationToken);
+        MovedTaskPlace moved = new() { PersonId = personId, TaskId = task.Id, RankBefore = place?.Rank, IsBackBefore = place?.IsBack ?? false };
         if (place is null)
             db.MyTaskPlaces.Add(place = new MyTaskPlace { PersonId = personId, TaskId = task.Id });
 
         place.Rank = MyTaskPlace.RankOf(clock.GetUtcNow());
         place.IsBack = true;
+        moved.RankAfter = place.Rank;
+        return moved;
     }
 
     public async Task ArrangeAsync(Arrangement arrangement, CancellationToken cancellationToken)
@@ -42,15 +45,32 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task ForgetBackAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<MovedTaskPlace?> ForgetBackAsync(TaskItem task, CancellationToken cancellationToken)
     {
         if (task.AssigneeId is not { } personId)
-            return;
+            return null;
 
         await HoldIfDependentAsync(task.Id, cancellationToken);
         await db.HoldPersonSharedAsync(personId, cancellationToken);
-        if (await db.MyTaskPlaces.FindAsync([personId, task.Id], cancellationToken) is { } place)
-            place.IsBack = false;
+        if (await db.MyTaskPlaces.FindAsync([personId, task.Id], cancellationToken) is not { IsBack: true } place)
+            return null;
+
+        place.IsBack = false;
+        return new MovedTaskPlace { PersonId = personId, TaskId = task.Id, RankBefore = place.Rank, IsBackBefore = true, RankAfter = place.Rank };
+    }
+
+    public async Task PutBackAsync(IReadOnlyList<MovedTaskPlace> moved, CancellationToken cancellationToken)
+    {
+        if (moved.Count == 0)
+            return;
+
+        await db.HoldDependenciesAsync(cancellationToken);
+        foreach (MovedTaskPlace before in moved)
+        {
+            await db.HoldPersonSharedAsync(before.PersonId, cancellationToken);
+            if (await db.MyTaskPlaces.FindAsync([before.PersonId, before.TaskId], cancellationToken) is { } place && before.PutBack(place))
+                db.MyTaskPlaces.Remove(place);
+        }
     }
 
     /// <summary>Holds a task that has a finish to start blocking task, and answers whether it has one.</summary>

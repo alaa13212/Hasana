@@ -17,7 +17,8 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
         if (milestones.Count == 0)
             return;
 
-        foreach (EntityEntry<TaskItem> entry in milestones.Where(IsReached))
+        long[] undone = db.ChangeTracker.Entries<StatusChange>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToArray();
+        foreach (EntityEntry<TaskItem> entry in milestones.Where(entry => IsReached(entry) && !undone.Contains(entry.Entity.Id)))
             RecordReached(entry.Entity);
 
         if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
