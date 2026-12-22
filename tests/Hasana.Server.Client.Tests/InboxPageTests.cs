@@ -423,8 +423,8 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Due tomorrow", "No longer waiting for you", "+2 more")]
-    [InlineData("ar", "الموعد: غدًا", "لم يعد بانتظارك", "و2 أخرى")]
+    [InlineData("en", "Due tomorrow", "No longer waiting for you", "and 2 more")]
+    [InlineData("ar", "الموعد: غدًا", "لم يعد بانتظارك", "وطلبان آخران")]
     public void An_item_shows_what_is_asked_when_it_is_due_how_many_more_and_when_it_no_longer_waits(string code, string due, string settled, string more)
     {
         UseLanguage(code);
@@ -445,6 +445,24 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#inbox-item-2 .item-more"));
         Assert.Empty(page.FindAll("#inbox-item-3 .item-asked, #inbox-item-3 .item-settled, #inbox-item-3 .due-when, #inbox-item-3 .item-more"));
         Assert.Empty(Server.CallsTo<IMyWorkService>(service => service.GetMyTasksAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", 1, "and 1 more")]
+    [InlineData("en", 2, "and 2 more")]
+    [InlineData("en", 11, "and 11 more")]
+    [InlineData("ar", 1, "وطلب آخر")]
+    [InlineData("ar", 2, "وطلبان آخران")]
+    [InlineData("ar", 3, "و3 طلبات أخرى")]
+    [InlineData("ar", 10, "و10 طلبات أخرى")]
+    [InlineData("ar", 11, "و11 طلبًا آخر")]
+    [InlineData("ar", 100, "و100 طلب آخر")]
+    public void How_many_more_wait_is_worded_for_the_count(string code, int count, string more)
+    {
+        UseLanguage(code);
+        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested) with { Asked = "API spec", Standing = new InboxItemStanding(TOMORROW, MoreCount: count) });
+
+        Assert.Equal(more, Render<InboxPage>().Find("#inbox-item-1 .item-more").TextContent);
     }
 
     [Fact]

@@ -6291,7 +6291,22 @@
   <data name="NothingWaitingIn" xml:space="preserve">
     <value>لا شيء ينتظر في:</value>
   </data>
-  <data name="InboxMoreWaiting" xml:space="preserve">
-    <value>و{0} أخرى</value>
+  <data name="InboxMoreWaitingZero" xml:space="preserve">
+    <value>و{0} طلب آخر</value>
+  </data>
+  <data name="InboxMoreWaitingOne" xml:space="preserve">
+    <value>وطلب آخر</value>
+  </data>
+  <data name="InboxMoreWaitingTwo" xml:space="preserve">
+    <value>وطلبان آخران</value>
+  </data>
+  <data name="InboxMoreWaitingFew" xml:space="preserve">
+    <value>و{0} طلبات أخرى</value>
+  </data>
+  <data name="InboxMoreWaitingMany" xml:space="preserve">
+    <value>و{0} طلبًا آخر</value>
+  </data>
+  <data name="InboxMoreWaitingOther" xml:space="preserve">
+    <value>و{0} طلب آخر</value>
   </data>
 </root>

@@ -111,7 +111,7 @@
                             @if (item.Standing.MoreCount > 0)
                             {
                                 <span aria-hidden="true"> · </span>
-                                <span class="item-more whitespace-nowrap">@Localizer["InboxMoreWaiting", item.Standing.MoreCount]</span>
+                                <span class="item-more whitespace-nowrap">@Localizer["InboxMoreWaiting".PluralKey(item.Standing.MoreCount), item.Standing.MoreCount]</span>
                             }
                             @if (Shown == InboxView.Snoozed && item.SnoozedUntil is { } until)
                             {

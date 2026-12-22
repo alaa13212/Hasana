@@ -6291,7 +6291,22 @@
   <data name="NothingWaitingIn" xml:space="preserve">
     <value>Nothing is waiting in:</value>
   </data>
-  <data name="InboxMoreWaiting" xml:space="preserve">
-    <value>+{0} more</value>
+  <data name="InboxMoreWaitingZero" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingOne" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingTwo" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingFew" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingMany" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingOther" xml:space="preserve">
+    <value>and {0} more</value>
   </data>
 </root>
