@@ -3278,7 +3278,7 @@
         box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
     }
 
-    /* On a phone the assignee's list ends where its row does, so it stays on the screen. */
+    /* On a phone the assignee's list ends where its row does. */
     @media (width < 40rem) {
         .assignee-property {
             position: relative;
@@ -3371,7 +3371,7 @@
         font-weight: 600;
     }
 
-    /* Gives way to the words it follows, so a long name keeps most of the line. */
+    /* The words after an option's own, the first to be cut on a narrow line. */
     .picker-option-note {
         flex: 0 3 auto;
         min-inline-size: 0;

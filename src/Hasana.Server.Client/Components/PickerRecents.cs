@@ -9,8 +9,8 @@ public sealed record PickerRecents<TValue>
     /// <summary>The words above the recent picks.</summary>
     public required string Heading { get; init; }
 
-    /// <summary>The person an option names; null for nobody.</summary>
-    public required Func<TValue, long?> PersonOf { get; init; }
+    /// <summary>What options that stand for the same thing share; a recent pick is listed instead of every other option with its key.</summary>
+    public required Func<TValue, long?> DuplicateKeyOf { get; init; }
 
     /// <summary>Whether an option stays above the recent picks.</summary>
     public required Func<TValue, bool> IsLeading { get; init; }
@@ -22,7 +22,7 @@ public sealed record PickerRecents<TValue>
     public Func<TValue, string?>? Note { get; init; }
 
     /// <summary>
-    ///     The leading options, the recent picks, then the rest under <paramref name="groupText" /> without the people already listed;
+    ///     The leading options, the recent picks, then the rest under <paramref name="groupText" /> without duplicates of the picks;
     ///     every option under its group when none of the picks is offered.
     /// </summary>
     public IReadOnlyList<PickerPlace> Arrange(IReadOnlyList<TValue> items, Func<TValue, string?>? groupText)
@@ -32,8 +32,8 @@ public sealed record PickerRecents<TValue>
         if (recent.Length == 0)
             return offered.Select((item, index) => new PickerPlace(index, groupText?.Invoke(item))).ToList();
 
-        HashSet<long?> people = recent.Select(index => PersonOf(offered[index])).ToHashSet();
-        ILookup<bool, int> others = Enumerable.Range(0, offered.Count).Where(index => !people.Contains(PersonOf(offered[index]))).ToLookup(index => IsLeading(offered[index]));
+        HashSet<long?> listed = recent.Select(index => DuplicateKeyOf(offered[index])).ToHashSet();
+        ILookup<bool, int> others = Enumerable.Range(0, offered.Count).Where(index => !listed.Contains(DuplicateKeyOf(offered[index]))).ToLookup(index => IsLeading(offered[index]));
         return
         [
             .. others[true].Select(index => new PickerPlace(index, null)),

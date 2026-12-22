@@ -17,7 +17,7 @@
         {
             <Icon Name="icon" Class="property-icon size-4"/>
         }
-        <span class="@($"truncate {(IsEmpty(Value) ? "text-muted font-normal" : null)}")">@ItemText(Value!)</span>
+        <UserText Text="@ItemText(Value!)" Class="@($"truncate {(IsEmpty(Value) ? "text-muted font-normal" : null)}")"/>
         <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
     </button>
     @if (_isOpen)
@@ -41,7 +41,7 @@
                     bool isCurrent = EqualityComparer<TValue>.Default.Equals(item, Value);
                     @if (place.Group is { } named && (named != above.Group || place.IsRecent != above.IsRecent))
                     {
-                        <li @key="@((named, place.IsRecent, index))" role="presentation" class="picker-group"><bdi dir="auto">@named</bdi></li>
+                        <li @key="@((named, place.IsRecent, index))" role="presentation" class="picker-group"><UserText Text="@named"/></li>
                     }
                     above = place;
                     <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")">
@@ -50,10 +50,10 @@
                             {
                                 @Leading(item)
                             }
-                            <span class="truncate">@ItemText(item)</span>
+                            <UserText Text="@ItemText(item)" Class="truncate"/>
                             @if (place.Note is { } note)
                             {
-                                <span class="picker-option-note" dir="auto">@note</span>
+                                <UserText Text="@note" Class="picker-option-note"/>
                             }
                             @if ((Trailing is not null && !IsEmpty(item)) || isCurrent)
                             {
@@ -131,7 +131,7 @@
     [Parameter]
     public Func<TValue, string?>? GroupText { get; set; }
 
-    /// <summary>The recent picks to list first, which an open list takes in the next time it opens; null for none.</summary>
+    /// <summary>The recent picks to list below the leading options; an open list takes them in the next time it opens. Null for none.</summary>
     [Parameter]
     public PickerRecents<TValue>? Recents { get; set; }
 
@@ -149,12 +149,6 @@
     {
         if (_keyDefaults is not null)
             await _keyDefaults.DisposeAsync();
-    }
-
-    protected override void OnParametersSet()
-    {
-        if (!_isOpen)
-            _shownRecents = Recents;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

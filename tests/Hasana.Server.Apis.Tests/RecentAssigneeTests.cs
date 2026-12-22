@@ -1,4 +1,5 @@
 using Hasana.Application.Deletion;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -11,7 +12,7 @@ using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>The people someone last assigned tasks to, whom the assignee picker offers first.</summary>
+/// <summary>The people someone last assigned tasks to, whom the assignee picker offers as recent.</summary>
 public sealed class RecentAssigneeTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -55,6 +56,21 @@ public sealed class RecentAssigneeTests(PostgresContainer postgres) : IAsyncLife
 
         Assert.Equal([people[2].Id, people[5].Id, people[4].Id, people[3].Id, people[1].Id], await RecentAsync(_lead, _task));
         Assert.Equal([people[1].Id], await RecentAsync(people[0], _task));
+    }
+
+    [Fact]
+    public async Task A_deactivated_person_stays_out_and_leaves_room_for_five_others()
+    {
+        List<TestWorkspace.Member> people = [];
+        foreach (string name in new[] { "Aya Nasser", "Badr Salem", "Dana Karim", "Eyad Omar", "Farah Saad", "Ghada Amin" })
+            people.Add(await _workspace.AddPersonToAsync(name, (_art, TeamRole.Member)));
+
+        foreach (TestWorkspace.Member person in people)
+            await AssignNewAsync(_lead, person);
+
+        await _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(people[5].Id, Ct);
+
+        Assert.Equal([people[4].Id, people[3].Id, people[2].Id, people[1].Id, people[0].Id], await RecentAsync(_lead, _task));
     }
 
     [Fact]

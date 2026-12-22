@@ -1,15 +1,21 @@
 namespace Hasana.Server.Client.Components;
 
-/// <summary>Reads something extra an assignee picker shows, such as open task counts, without holding the picker back or failing it.</summary>
-internal sealed class PickerExtraLoader<TExtra>(Func<long, CancellationToken, Task<TExtra>> read, TimeProvider clock, ILogger logger, Action onChanged) : IDisposable where TExtra : class
+/// <summary>Holds the latest answer of a read about one task, such as its assignees' open task counts, without holding back or failing the control that shows it.</summary>
+internal sealed class TaskReadLoader<TAnswer>(Func<long, CancellationToken, Task<TAnswer>> read, TimeProvider clock, ILogger logger, Action onChanged) : IDisposable where TAnswer : class
 {
     private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
 
     private CancellationTokenSource? _pending;
     private long? _taskId;
 
+    /// <summary>What is read, as the log names it.</summary>
+    public required string What { get; init; }
+
+    /// <summary>Whether a failed read leaves the latest answer in place instead of clearing it.</summary>
+    public bool IsLatestKeptOnFailure { get; init; }
+
     /// <summary>The latest answer read for the current task; null until read.</summary>
-    public TExtra? Latest { get; private set; }
+    public TAnswer? Latest { get; private set; }
 
     public void Dispose() => CancelPending();
 
@@ -32,10 +38,13 @@ internal sealed class PickerExtraLoader<TExtra>(Func<long, CancellationToken, Ta
         Latest = null;
     }
 
+    /// <summary>Whether an answer for <paramref name="taskId" /> was asked for since the last clearing.</summary>
+    public bool HasBegun(long taskId) => _taskId == taskId && _pending is not null;
+
     /// <summary>Reads the answer for <paramref name="taskId" /> without blocking the caller; ignores stale answers and logs errors or timeouts.</summary>
     public Task BeginLoadAsync(long taskId)
     {
-        _taskId = taskId;
+        Reset(taskId);
         CancelPending();
         CancellationTokenSource pending = new();
         _pending = pending;
@@ -56,7 +65,7 @@ internal sealed class PickerExtraLoader<TExtra>(Func<long, CancellationToken, Ta
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, limit.Token);
         try
         {
-            TExtra answer = await read(taskId, linked.Token).WaitAsync(linked.Token);
+            TAnswer answer = await read(taskId, linked.Token).WaitAsync(linked.Token);
             if (!cancellation.IsCancellationRequested && _taskId == taskId)
             {
                 Latest = answer;
@@ -68,8 +77,8 @@ internal sealed class PickerExtraLoader<TExtra>(Func<long, CancellationToken, Ta
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Assignee picker: reading {Extra} failed or timed out for TaskId={TaskId}.", typeof(TExtra), taskId);
-            if (!cancellation.IsCancellationRequested && _taskId == taskId)
+            logger.LogWarning(exception, "Assignee picker: reading {What} failed or timed out for TaskId={TaskId}.", What, taskId);
+            if (!IsLatestKeptOnFailure && !cancellation.IsCancellationRequested && _taskId == taskId)
             {
                 Latest = null;
                 onChanged();

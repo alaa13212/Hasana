@@ -1,14 +1,17 @@
 using System.Globalization;
 using Bunit;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -17,6 +20,8 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
     private const long MARKETING = 5;
     private const long RESEARCH = 6;
 
+    private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+
     private static readonly SignedInPerson ME = new(3, "Sara Adel", false);
     private static readonly PersonSummary AYA = new(7, "Aya Nasser", "aya@alnoor.example");
     private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
@@ -24,9 +29,12 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
     private static readonly PersonSummary BADR = new(9, "Badr Salem", "badr@alnoor.example");
     private static readonly PersonSummary DANA = new(10, "Dana Karim", "dana@alnoor.example");
 
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
+
     /// <summary>The task is Design's, with Aya, Mona and the reader; Badr is in Marketing and Research, Dana in Research.</summary>
     public RecentAssigneeScreenTests()
     {
+        Services.AddSingleton<TimeProvider>(_clock);
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { CanAssign = true, Assignee = null, AssigneeTeam = new AssigneeTeam(4, "Design"), Triage = new TriageRights(CanTriage: true, CanClaim: false) });
@@ -155,6 +163,78 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#task-pane [role=alert]"));
     }
 
+    [Theory]
+    [InlineData("task-assignee")]
+    [InlineData("accept-assignee")]
+    public void Each_opening_reads_the_recent_people_again_for_the_next_one(string id)
+    {
+        Answer(new RecentAssignee(MONA.Id, 4));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        AssertAyaShowsFromTheSecondOpening(pane, id);
+    }
+
+    [Fact]
+    public async Task A_live_update_reads_nobody_again()
+    {
+        Answer(new RecentAssignee(MONA.Id, 4));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        Server.ClearCalls();
+
+        await pane.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.Task, DefaultServerAnswers.SETUP_TASK)));
+
+        Assert.NotEmpty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)));
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.GetRecentAssigneesAsync(0, false, default)));
+    }
+
+    [Theory]
+    [InlineData("task-assignee")]
+    [InlineData("accept-assignee")]
+    public async Task A_failed_or_hanging_read_keeps_the_recent_people_held_and_the_next_opening_tries_again(string id)
+    {
+        Answer(new RecentAssignee(MONA.Id, 4));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+
+        Server.Fault<ITaskService, IReadOnlyList<RecentAssignee>>(service => service.GetRecentAssigneesAsync(0, false, default), new InvalidOperationException("offline"));
+        pane.Find($"#{id}").Click();
+        pane.Find($"#{id}").Click();
+
+        Server.Hold<ITaskService, IReadOnlyList<RecentAssignee>>(service => service.GetRecentAssigneesAsync(0, false, default));
+        pane.Find($"#{id}").Click();
+        Assert.Equal(MONA.Name, FirstRecent(pane, id));
+        await pane.InvokeAsync(() => _clock.Advance(READ_LIMIT));
+        pane.Find($"#{id}").Click();
+
+        AssertAyaShowsFromTheSecondOpening(pane, id);
+    }
+
+    [Fact]
+    public void Picking_a_recent_person_in_the_Accept_dialog_accepts_the_task_for_them()
+    {
+        Answer(new RecentAssignee(MONA.Id, 4));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find("#accept-assignee").Click();
+
+        pane.FindAll("#accept-assignee-options .picker-option").Single(option => option.TextContent.Contains(MONA.Name)).Click();
+        pane.Find("#accept-task-form").Submit();
+
+        Assert.Equal(MONA.Id, Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))).PersonId);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Names_and_team_notes_are_cut_in_their_own_direction(string code)
+    {
+        UseLanguage(code);
+        Answer(new RecentAssignee(BADR.Id, RESEARCH));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find("#task-assignee").Click();
+
+        AngleSharp.Dom.IElement badr = pane.FindAll("#task-assignee-options .picker-option").First(option => option.TextContent.Contains(BADR.Name));
+        Assert.Equal((BADR.Name, "auto"), (badr.QuerySelector(".truncate")!.TextContent, badr.QuerySelector(".truncate")!.GetAttribute("dir")));
+        Assert.Equal(("Research", "auto"), (badr.QuerySelector(".picker-option-note")!.TextContent, badr.QuerySelector(".picker-option-note")!.GetAttribute("dir")));
+        Assert.Equal("auto", pane.Find("#task-assignee > .truncate").GetAttribute("dir"));
+    }
+
     [Fact]
     public void Enter_picks_the_first_match_of_a_search_not_the_first_recent_person()
     {
@@ -172,6 +252,22 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
         pane.FindAll($"#{id}-options > li").Select(line => line.ClassList.Contains("picker-group")
             ? $"[{line.TextContent.Trim()}]"
             : string.Join(' ', line.QuerySelectorAll(".picker-option > .truncate, .picker-option-note").Select(words => words.TextContent.Trim()))).ToList();
+
+    /// <summary>The first line under the heading of the recent people in the picker's open list.</summary>
+    private string FirstRecent(IRenderedComponent<TaskPane> pane, string id) =>
+        Listed(pane, id).SkipWhile(line => line != $"[{Text("RecentAssignees")}]").Skip(1).First();
+
+    /// <summary>Assigns Aya elsewhere, then opens the picker twice: first with Mona still on top, then with Aya.</summary>
+    private void AssertAyaShowsFromTheSecondOpening(IRenderedComponent<TaskPane> pane, string id)
+    {
+        Answer(new RecentAssignee(AYA.Id, 4));
+        pane.Find($"#{id}").Click();
+        Assert.Equal(MONA.Name, FirstRecent(pane, id));
+
+        pane.Find($"#{id}").Click();
+        pane.Find($"#{id}").Click();
+        Assert.Equal(AYA.Name, FirstRecent(pane, id));
+    }
 
     private void Answer(params RecentAssignee[] recent) =>
         Server.Answer<ITaskService, IReadOnlyList<RecentAssignee>>(service => service.GetRecentAssigneesAsync(0, false, default), recent);

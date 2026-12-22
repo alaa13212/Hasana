@@ -10,7 +10,7 @@ internal static class PropertyPicks
     public static IReadOnlyList<string> OptionsOf<TComponent>(this IRenderedComponent<TComponent> rendered, string id) where TComponent : IComponent
     {
         rendered.Find($"#{id}").Click();
-        List<string> words = rendered.FindAll($"#{id}-options .picker-option > span.truncate").Select(option => option.TextContent.Trim()).ToList();
+        List<string> words = rendered.FindAll($"#{id}-options .picker-option > .truncate").Select(option => option.TextContent.Trim()).ToList();
         rendered.Find($"#{id}").Click();
         return words;
     }
