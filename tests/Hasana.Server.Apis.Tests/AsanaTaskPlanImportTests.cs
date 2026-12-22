@@ -136,7 +136,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         long owner = await ProjectIdAsync(delivery);
         Dictionary<string, TaskItem> tasks = await TasksAsync();
         Assert.All(["2100", "2101", "2102"], gid => Assert.Equal(owner, tasks[gid].ProjectId));
-        Assert.Equal([("2100", true), ("2101", false), ("2102", true), ("2200", false)], tasks.OrderBy(task => task.Key).Select(task => (task.Key, task.Value.IsMilestone)));
+        Assert.Equal([("2100", true), ("2101", false), ("2102", true), ("2200", false)], tasks.OrderBy(task => task.Key, StringComparer.Ordinal).Select(task => (task.Key, task.Value.IsMilestone)));
         Assert.All(["2100", "2101"], gid => Assert.Equal((Lead.Id, games), (tasks[gid].AssigneeId, tasks[gid].AssigneeTeamId)));
         Assert.Equal((new DateOnly(2027, 2, 1), null), (tasks["2100"].DueDate, tasks["2100"].OriginalDueDate));
         Assert.Equal(new DateOnly(2027, 1, 20), tasks["2101"].OriginalDueDate);
@@ -230,20 +230,20 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
     [Fact]
     public async Task Milestones_handed_over_by_a_step_killed_half_way_and_run_again_all_belong_to_the_Delivery_project()
     {
-        const int COUNT = 101;
-        string[] gids = Enumerable.Range(2100, COUNT).Select(number => number.ToString()).ToArray();
+        const int count = 101;
+        string[] gids = Enumerable.Range(2100, count).Select(number => number.ToString()).ToArray();
         await ShareAsync((OLD, SPRING), $"[{string.Join(',', gids.Select(gid => $$"""{"gid":"{{gid}}","name":"Launch {{gid}}","resource_subtype":"milestone","due_on":"2027-02-01","num_subtasks":0}"""))}]");
         long load = await Crawl.LoadCrawledProjectsAsync();
         long delivery = await ProjectIdAsync(SPRING);
 
         await KillOnceBlockedAsync(load, gids[^1]);
 
-        Assert.InRange((await TasksAsync()).Values.Count(task => task.ProjectId == delivery), 1, COUNT - 1);
+        Assert.InRange((await TasksAsync()).Values.Count(task => task.ProjectId == delivery), 1, count - 1);
         await Crawl.RunSliceAsync(load);
         await Crawl.RunSliceAsync(load);
 
         Dictionary<string, TaskItem> tasks = await TasksAsync();
-        Assert.Equal(COUNT, tasks.Count);
+        Assert.Equal(count, tasks.Count);
         Assert.All(tasks.Values, task => Assert.Equal((true, delivery), (task.IsMilestone, task.ProjectId)));
         Assert.Empty((await Crawl.ReportAsync()).Entries);
     }

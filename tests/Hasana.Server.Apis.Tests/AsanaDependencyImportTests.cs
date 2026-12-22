@@ -197,7 +197,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
     [Fact]
     public async Task A_project_loaded_again_and_a_step_killed_between_two_pages_double_and_lose_no_dependency_and_no_report_entry()
     {
-        const int LINKS = 107;
+        const int linkCount = 107;
         string[] gids = Enumerable.Range(2300, 15).Select(number => number.ToString()).ToArray();
         Hold("1001", [.. gids.Select(gid => new Shown(gid)), new Shown("2400"), new Shown("2401")]);
         Hold("1002", new Shown("2900"));
@@ -212,19 +212,19 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         await using (HasanaDbContext db = Workspace.Server.OpenDatabase())
         {
             await db.ImportLoadProjects.Where(project => project.Project.Gid == "1001").ExecuteUpdateAsync(set => set.SetProperty(project => project.IsDone, false), Ct);
-            Assert.Equal(LINKS + 2, await db.ImportedDependencies.CountAsync(Ct));
+            Assert.Equal(linkCount + 2, await db.ImportedDependencies.CountAsync(Ct));
         }
 
         await Crawl.RunSliceAsync(load);
         await KillOnceBlockedAsync(load, "2400");
 
         int made = (await LinksAsync()).Count;
-        Assert.InRange(made, 1, LINKS - 1);
+        Assert.InRange(made, 1, linkCount - 1);
         await Crawl.RunSliceAsync(load);
         await Crawl.RunSliceAsync(load);
 
         List<(string Blocking, string Blocked, DependencyType Type)> links = await LinksAsync();
-        Assert.Equal(LINKS, links.Count);
+        Assert.Equal(linkCount, links.Count);
         Assert.Contains(("2401", "2900", DependencyType.StartToStart), links);
         Assert.Equal([ImportReportKind.DependencyEndMissing, ImportReportKind.DependencyEndMissing], (await Crawl.ReportAsync()).Entries.Select(entry => entry.Kind));
         await AssertNothingKeptAsync();
