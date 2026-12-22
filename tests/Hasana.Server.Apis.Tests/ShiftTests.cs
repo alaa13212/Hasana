@@ -1,5 +1,4 @@
 using Hasana.Application.Activity;
-using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
@@ -7,6 +6,7 @@ using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
@@ -940,7 +940,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_outside_task_asked_of_a_team_or_paused_without_a_new_status_reaches_a_reader_of_the_project_it_blocks()
+    public async Task An_outside_task_asked_of_a_team_or_paused_with_no_new_status_reaches_a_reader_of_the_project_it_blocks()
     {
         long contract = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private)), "Contract");
         await MoveDueAsync(new DueMove(_mona, contract, MONDAY));
@@ -956,17 +956,14 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         TaskRow asked = Assert.Single((await DependenciesAsync(_lina, _project)).OutsideTasks);
         Assert.Equal((contract, false), (asked.Id, asked.IsPaused));
 
+        long deliverable = await RequestDeclinedApprovalAsync(contract);
+        TaskRow declined = Assert.Single((await DependenciesAsync(_lina, _project)).OutsideTasks);
+        Assert.Equal((WorkStatus.InReview, false), (declined.Status, declined.IsPaused));
         await signal.DrainAsync();
-        await _workspace.Server.Api<IDecisionRequestService>(_mona.Browser).AskAsync(new DecisionRequestForm
-        {
-            TaskId = contract,
-            DeciderId = _huda.Id,
-            Question = "Which terms?",
-            Options = [new DecisionOptionForm { Name = "Ours" }, new DecisionOptionForm { Name = "Theirs" }],
-        }, Ct);
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = contract, Deliverables = [new DeliverableForm { Id = deliverable, TeamId = _art }] }, Ct);
         await signal.WaitAsync();
         TaskRow paused = Assert.Single((await DependenciesAsync(_lina, _project)).OutsideTasks);
-        Assert.Equal((asked.Status, true), (paused.Status, paused.IsPaused));
+        Assert.Equal((WorkStatus.InReview, true), (paused.Status, paused.IsPaused));
     }
 
     [Fact]
@@ -1044,6 +1041,15 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _mona.QuickAddAsync(made.ProjectId, made.Name);
         await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = _huda.Id, DueDate = due }, Ct);
         return task;
+    }
+
+    /// <summary>Asks Huda to approve the task, has them decline, which leaves nobody to answer, and returns the deliverable.</summary>
+    private async Task<long> RequestDeclinedApprovalAsync(long taskId)
+    {
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = taskId, Deliverables = [new DeliverableForm { ReviewerIds = [_huda.Id] }] }, Ct);
+        long deliverable = Assert.Single((await _mona.Tasks.GetTaskAsync(taskId, Ct)).Review!.Deliverables).Id;
+        await _huda.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = taskId, DeliverableId = deliverable, Comment = "Away" }, Ct);
+        return deliverable;
     }
 
     private async Task PauseAsync(long taskId)
