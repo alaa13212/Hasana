@@ -158,7 +158,7 @@ const fresh=()=>[
 {id:2,n:['Vendor price list','قائمة أسعار الموردين'],st:'Done',to:'sara',a:G(['lina','trophy'],['khalid','confetti'],['noura','highfive']),likes:0,x:'3 given, all seen'},
 {id:3,n:['Invitation email','رسالة الدعوة'],st:'Done',to:'sara',a:G(['lina','fireworks',false],['khalid','star',false],['yousef','balloons',false]),likes:1,x:'3 that Sara has not seen'},
 {id:4,n:['Volunteer schedule','جدول المتطوعين'],st:'approved',to:'sara',a:G(['lina','rocket'],['khalid','flowers'],['noura','trophy'],['yousef','confetti'],['huda','star'],['tariq','highfive'],['mona','balloons'],['faris','fireworks'],['reem','trophy'],['ziad','flowers'],['salma','confetti']),likes:9,x:'11 given'},
-{id:5,n:['Stage lighting plan','خطة إضاءة المسرح'],st:'progress',to:'sara',a:G(['lina','star']),likes:0,x:'1 given, then reopened'},
+{id:5,n:['Stage lighting plan','خطة إضاءة المسرح'],st:'progress',to:'sara',a:G(['omar','star']),likes:0,x:'1 given by Omar, then reopened'},
 {id:6,n:['Printed tote bags','الحقائب المطبوعة'],st:'rejected',to:'sara',a:[],likes:0,x:'closed as Rejected'},
 {id:7,n:['Guest list','قائمة الضيوف'],st:'Done',to:null,a:[],likes:0,x:'no assignee'}];
 let T,INB,view='tasks',open=1,picker=false,pickSel=null,all=false,toastS='';
@@ -229,7 +229,7 @@ function pickerHtml(t,mine){const s=w();const b=k=>`<button data-act="${O.v=='c'
  const h=`<h3>${mine?s.change:s.pick}</h3>`;
  if(O.v=='c')return `<div class="veil dim" data-act="shut"><div class="dlg" role="dialog" aria-label="${s.pick}">${h}<canvas id="pv" title="${s.choose}"></canvas><div class="grid">${KINDS.map(b).join('')}</div><div class="pact">${mine?`<button class="btn" data-act="takeback">${s.back}</button>`:''}<span class="sp"></span><button class="btn" data-act="shutb">${s.cancel}</button><button class="btn pri" data-act="give" data-k="${pickSel||''}" ${pickSel?'':'disabled'}>${s.give}</button></div></div></div>`;
  return `<div class="veil" data-act="shut"></div><div class="pop" role="dialog" aria-label="${s.pick}">${h}<div class="grid">${KINDS.map(b).join('')}</div>${mine?`<div class="pact"><button class="btn" data-act="takeback">${s.back}</button></div>`:''}</div>`}
-function paneHtml(){const t=task();if(!t)return'';const s=w(),mine=t.a.find(x=>x.who==O.me),can=may(t),closed=t.st!='progress',v=O.v;
+function paneHtml(){const t=task();if(!t)return'';const s=w(),mine=t.a.find(x=>x.who==O.me),can=may(t)||!!mine&&O.me!=t.to,closed=t.st!='progress',v=O.v;
  const st={approved:'ok',Done:'ok',progress:'',rejected:'bad'}[t.st];
  const party=mine?svg(mine.k,'g'):svg('confetti','g');
  return `<aside class="pane"><div class="ph"><div class="pbar">${t.st=='Done'||t.st=='progress'?`<button class="btn ${closed?'okb':''}">✓ ${closed?s.done:s.mark}</button>`:''}
