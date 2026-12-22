@@ -1,5 +1,6 @@
 @using Hasana.Application.Capacity
 @using Hasana.Domain.Capacity
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Microsoft.Extensions.Logging
 @inject IWeeklyCapacityService Capacities
@@ -8,7 +9,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" ButtonId="workload-measure" ContentId="workload-measures" ButtonIcon="IconName.ChevronDown" IsTextShown="true"
-              ButtonText="@Localizer.MeasureLabel(Measure)" AriaLabel="@Localizer["WorkloadMeasure", Localizer.MeasureLabel(Measure)]" ContentClass="picker-menu">
+              ButtonText="@Localizer.MeasureLabel(Measure)" AriaLabel="@Localizer["WorkloadMeasure", Localizer.MeasureLabel(Measure).Isolated()]" ContentClass="picker-menu">
     @foreach ((WeeklyCapacityMeasure measure, int index) in Choices.Select((measure, index) => (measure, index)))
     {
         bool isCurrent = measure.IsSameAs(Measure);

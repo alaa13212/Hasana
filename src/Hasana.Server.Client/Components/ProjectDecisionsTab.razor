@@ -75,7 +75,7 @@
                                     <td class="decision-what">
                                         <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="font-medium" OnOpen="Open"/>
                                     </td>
-                                    <td><DeciderNames Names="recorded.Deciders.Select(person => person.Name)"/></td>
+                                    <td><UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/></td>
                                     <td class="whitespace-nowrap">@recorded.DecidedOn.ToShortDate()</td>
                                     <td id="@($"recorded-decision-source-{recorded.Id}")">
                                         @if (recorded.FirstTask is { } first)

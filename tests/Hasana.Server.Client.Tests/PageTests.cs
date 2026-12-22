@@ -8,8 +8,8 @@ namespace Hasana.Server.Client.Tests;
 public sealed class PageTests : LocalisedContextBase
 {
     [Theory]
-    [InlineData("en", "Version \u20681.2.3\u2069, schema \u2068Initial\u2069")]
-    [InlineData("ar", "الإصدار \u20681.2.3\u2069، المخطط \u2068Initial\u2069")]
+    [InlineData("en", "Version 1.2.3, schema Initial")]
+    [InlineData("ar", "الإصدار 1.2.3، المخطط Initial")]
     public void The_release_shows_in_the_interface_language(string code, string expected)
     {
         UseLanguage(code);

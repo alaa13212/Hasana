@@ -22,8 +22,11 @@ internal static class DocumentDirections
     {
         foreach (LeafBlock block in document.Descendants<LeafBlock>().ToList())
         {
-            if (block.Inline is { } line)
-                IsolateAddresses(line);
+            if (block.Inline is not { } line)
+                continue;
+
+            AddressIsolation.Isolate(line);
+            MarkAddresses(line);
         }
 
         WriteBlocks(document, new Place(DirectionOf(document) ?? TextDirection.Ltr));
@@ -79,17 +82,18 @@ internal static class DocumentDirections
         return direction;
     }
 
-    private static void Mark(MarkdownObject part, TextDirection direction) => part.GetAttributes().AddProperty(DIRECTION_ATTRIBUTE, direction.ToHtml());
+    private static void Mark(MarkdownObject part, TextDirection direction) => part.GetAttributes().AddProperty(DIRECTION_ATTRIBUTE, direction.ToHtmlDirection());
 
     /// <summary>Isolates the text of a list item, without its check box and the space after it, in <paramref name="direction" />.</summary>
     private static void IsolateItem(ContainerInline line, TextDirection direction)
     {
         IsolatedInline isolated = new(direction);
-        foreach (Inline part in line.Where(part => part is not TaskList).ToList())
-        {
+        List<Inline> parts = line.ToList();
+        foreach (Inline part in parts)
             part.Remove();
-            isolated.AppendChild(part);
-        }
+
+        foreach (Inline part in parts)
+            (part is TaskList ? line : isolated).AppendChild(part);
 
         if (line.LastChild is TaskList && isolated.FirstChild is LiteralInline start)
         {
@@ -126,7 +130,7 @@ internal static class DocumentDirections
     {
         foreach (Inline part in line)
         {
-            if (TextOf(part) is { } words)
+            if (AddressIsolation.TextOf(part) is { } words)
                 text.Append(words);
             else if (part is ContainerInline inner and not IsolatedInline)
                 AppendWords(inner, text);
@@ -135,57 +139,16 @@ internal static class DocumentDirections
         }
     }
 
-    private static string? TextOf(Inline part) => part switch
+    /// <summary>Marks the code and the linked addresses of <paramref name="line" /> left to right.</summary>
+    private static void MarkAddresses(ContainerInline line)
     {
-        LiteralInline literal => literal.Content.ToString(),
-        HtmlEntityInline entity => entity.Transcoded.ToString(),
-        _ => null,
-    };
-
-    /// <summary>Marks the code and the linked addresses of <paramref name="line" /> left to right and isolates the web addresses typed into its text.</summary>
-    private static void IsolateAddresses(ContainerInline line)
-    {
-        List<Inline> run = new();
-        foreach (Inline part in line.ToList())
+        foreach (Inline part in line)
         {
-            if (TextOf(part) is not null)
-            {
-                run.Add(part);
-                continue;
-            }
-
-            IsolateAddresses(run);
-            run.Clear();
             if (part is ContainerInline inner)
-                IsolateAddresses(inner);
+                MarkAddresses(inner);
             else if (part is CodeInline or AutolinkInline)
                 Mark(part, TextDirection.Ltr);
         }
-
-        IsolateAddresses(run);
-    }
-
-    /// <summary>Replaces <paramref name="run" />, neighbouring pieces of plain text, by the same text with its web addresses isolated.</summary>
-    private static void IsolateAddresses(List<Inline> run)
-    {
-        string text = string.Concat(run.Select(TextOf));
-        IReadOnlyList<Range> addresses = text.WebAddresses();
-        if (addresses.Count == 0)
-            return;
-
-        int position = 0;
-        foreach (Range address in addresses)
-        {
-            run[0].InsertBefore(new LiteralInline(text[position..address.Start]));
-            IsolatedInline isolated = new(TextDirection.Ltr);
-            isolated.AppendChild(new LiteralInline(text[address]));
-            run[0].InsertBefore(isolated);
-            position = address.End.Value;
-        }
-
-        run[0].InsertBefore(new LiteralInline(text[position..]));
-        foreach (Inline part in run)
-            part.Remove();
     }
 
     /// <summary>Where a block stands: the direction of the block before it and, for a block of a list, that of the list.</summary>

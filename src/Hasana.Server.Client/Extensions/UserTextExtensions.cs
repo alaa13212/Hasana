@@ -15,12 +15,12 @@ public static class UserTextExtensions
 
     /// <summary>
     ///     The words of <paramref name="key" /> with each text among <paramref name="arguments" /> shown as <see cref="UserText" /> where the words place it, and
-    ///     each <see cref="LeftToRightText" /> shown isolated left to right, each <see cref="LinkedText" /> shown as a link, and any other argument, such as a date or a number, formatted for the culture, from
+    ///     each <see cref="LeftToRightText" /> shown isolated left to right, each <see cref="LinkedText" /> shown as a link, each <see cref="ListedText" /> shown as a <see cref="UserTextList" />, and any other argument, such as a date or a number, formatted for the culture, from
     ///     <c>{0}</c> on.
     /// </summary>
     public static RenderFragment WithUserText(this IStringLocalizer<Strings> localizer, string key, params object[] arguments) => builder =>
     {
-        string words = localizer[key, arguments.Select((argument, index) => argument is string or LeftToRightText or LinkedText ? $"{{{index}}}" : argument).ToArray()];
+        string words = localizer[key, arguments.Select((argument, index) => argument is string or LeftToRightText or LinkedText or ListedText ? $"{{{index}}}" : argument).ToArray()];
         string[] parts = PLACEHOLDER.Split(words);
         for (int index = 0; index < parts.Length; index++)
         {
@@ -52,6 +52,14 @@ public static class UserTextExtensions
                 continue;
             }
 
+            if (argument is ListedText listed)
+            {
+                builder.OpenComponent<UserTextList>(11);
+                builder.AddComponentParameter(12, nameof(UserTextList.Texts), listed.Texts);
+                builder.CloseComponent();
+                continue;
+            }
+
             builder.OpenComponent<UserText>(4);
             builder.AddComponentParameter(5, nameof(UserText.Text), (string)argument);
             builder.CloseComponent();
@@ -59,17 +67,24 @@ public static class UserTextExtensions
     };
 
     /// <summary>
-    ///     The words of <paramref name="key" /> as plain text for an option of a list: the name they start with, the first of
-    ///     <paramref name="arguments" />, as it is typed, any other text among them isolated.
+    ///     <paramref name="option" /> as plain text for an option of a list: its name as it is typed, and each text among <paramref name="others" />,
+    ///     which fill <c>{1}</c> on, isolated.
     /// </summary>
-    public static string OptionText(this IStringLocalizer<Strings> localizer, string key, params object[] arguments)
+    public static string OptionText(this IStringLocalizer<Strings> localizer, OptionWords option, params object[] others)
     {
-        string words = localizer[key, arguments.Skip(1).Select(argument => argument is string text ? text.Isolated() : argument).Prepend(FIRST_PLACEHOLDER).ToArray()];
+        string words = localizer[option.Key, [FIRST_PLACEHOLDER, .. others.Select(other => other is string text ? text.Isolated() : other)]];
         int start = words.IndexOf(FIRST_PLACEHOLDER, StringComparison.Ordinal);
-        return words.Remove(start, FIRST_PLACEHOLDER.Length).Insert(start, (string)arguments[0]);
+        return words.Remove(start, FIRST_PLACEHOLDER.Length).Insert(start, option.Name);
     }
 
     /// <summary><paramref name="names" /> as one line of plain text, each isolated.</summary>
     public static string ListOf(this IStringLocalizer<Strings> localizer, IEnumerable<string> names) =>
         string.Join(localizer["ListSeparator"], names.Select(name => name.Isolated()));
+
+    /// <summary><paramref name="words" />, each words of the interface, as one line.</summary>
+    public static LocalizedString ListOfWords(this IStringLocalizer<Strings> localizer, IEnumerable<string> words)
+    {
+        LocalizedString separator = localizer["ListSeparator"];
+        return new LocalizedString(separator.Name, string.Join(separator, words));
+    }
 }

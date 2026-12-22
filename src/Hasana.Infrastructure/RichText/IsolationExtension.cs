@@ -22,7 +22,7 @@ internal sealed class IsolationExtension : IMarkdownExtension
     {
         protected override void Write(HtmlRenderer renderer, IsolatedInline obj)
         {
-            renderer.Write("<bdi dir=\"").Write(obj.Direction.ToHtml()).Write("\">");
+            renderer.Write("<bdi dir=\"").Write(obj.Direction.ToHtmlDirection()).Write("\">");
             renderer.WriteChildren(obj);
             renderer.Write("</bdi>");
         }

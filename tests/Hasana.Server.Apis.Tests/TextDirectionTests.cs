@@ -36,6 +36,8 @@ public sealed class TextDirectionTests(PostgresContainer postgres) : IAsyncLifet
 
     private IStatusUpdateService Updates => _workspace.Server.Api<IStatusUpdateService>(_mona.Browser);
 
+    private IStatusUpdateCommentService UpdateComments => _workspace.Server.Api<IStatusUpdateCommentService>(_mona.Browser);
+
     private IRecordedDecisionService Decisions => _workspace.Server.Api<IRecordedDecisionService>(_mona.Browser);
 
     public async ValueTask InitializeAsync()
@@ -61,7 +63,14 @@ public sealed class TextDirectionTests(PostgresContainer postgres) : IAsyncLifet
         await Updates.PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.OnTrack, Title = "Week", CurrentProgress = MIXED, NextSteps = MIXED }, Ct);
         long decision = await Decisions.RecordAsync(new RecordDecisionForm { ProjectId = _project, What = "Ship", Why = MIXED, DeciderIds = [_mona.Id], DecidedOn = DateOnly.FromDateTime(HasanaServer.START.UtcDateTime) }, Ct);
 
+        RecordedDecisionView recorded = await Decisions.GetAsync(decision, Ct);
+        RecordedDecisionEditForm edit = RecordedDecisionEditForm.Of(recorded);
+        edit.Why = "Budget";
+        await Decisions.EditAsync(edit, Ct);
+
+        RecordedDecisionView edited = await Decisions.GetAsync(decision, Ct);
         StatusUpdateView update = (await Updates.GetStatusUpdatesAsync(_project, Ct)).Latest!;
+        await UpdateComments.AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = update.Summary.Id, Body = MIXED }, Ct);
         string[] shown =
         [
             (await _mona.Tasks.GetTaskAsync(_task, Ct)).DescriptionHtml,
@@ -69,7 +78,10 @@ public sealed class TextDirectionTests(PostgresContainer postgres) : IAsyncLifet
             Assert.Single(await Comments.GetCommentsAsync(_task, Ct)).BodyHtml,
             update.CurrentProgressHtml,
             update.NextStepsHtml,
-            (await Decisions.GetAsync(decision, Ct)).WhyHtml,
+            recorded.WhyHtml,
+            await Decisions.GetWhyBeforeAsync(edited.History.Items[0].Id, Ct),
+            Assert.Single((await UpdateComments.GetCommentsAsync([update.Summary.Id], Ct))[update.Summary.Id]).BodyHtml,
+            await UpdateComments.PreviewCommentAsync(MIXED, Ct),
             await _mona.Tasks.PreviewDescriptionAsync(MIXED, Ct),
             await Overview.PreviewDescriptionAsync(MIXED, Ct),
             await Comments.PreviewCommentAsync(MIXED, Ct),

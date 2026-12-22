@@ -26,9 +26,9 @@ else
         }
     </datalist>
 }
-@if (Hint is not null)
+@if (HasHint)
 {
-    <p id="@HintId" class="label">@Hint</p>
+    <p id="@HintId" class="label">@Hint@HintWords</p>
 }
 <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 
@@ -89,9 +89,15 @@ else
     [Parameter]
     public string? Hint { get; set; }
 
+    /// <summary>The words shown in place of <see cref="Hint" />, for a hint with a text a person typed in it.</summary>
+    [Parameter]
+    public RenderFragment? HintWords { get; set; }
+
     /// <summary>Answers the browser offers as the person types.</summary>
     [Parameter]
     public IReadOnlyCollection<string>? Suggestions { get; set; }
+
+    private bool HasHint => Hint is not null || HintWords is not null;
 
     private string HintId => $"{Id}-hint";
 
@@ -99,7 +105,7 @@ else
 
     private string? SuggestionsId => Suggestions is null ? null : $"{Id}-suggestions";
 
-    private string DescribedBy => Hint is null ? MessageId : $"{HintId} {MessageId}";
+    private string DescribedBy => HasHint ? $"{HintId} {MessageId}" : MessageId;
 
     private Task ChangeLineAsync(string? text) => ValueChanged.InvokeAsync(text?.ReplaceLineEndings(" "));
 }

@@ -33,7 +33,7 @@
         @if (CarriesOf(part) == DeliverableCarries.Link)
         {
             <TextField Id="@($"review-link-{index}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
-                       Hint="@LinkHint(part)" MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="part.Link"/>
+                       HintWords="LinkHint(part)" MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="part.Link"/>
         }
         @if (CarriesOf(part) == DeliverableCarries.File)
         {
@@ -183,7 +183,7 @@
     private IEnumerable<OfferedReviewType> WorkTypes => Options.Types.Where(type => type.Kind == ReviewKind.WorkReview && !type.IsPending);
 
     private string TypeText(long? typeId) =>
-        WorkTypes.FirstOrDefault(type => type.Id == typeId) is { } found ? found.TeamName is null ? found.Name : Localizer.OptionText("ReviewTypeOfTeam", found.Name, found.TeamName) : Localizer["PlainDeliverable"];
+        WorkTypes.FirstOrDefault(type => type.Id == typeId) is { } found ? found.TeamName is null ? found.Name : Localizer.OptionText(new OptionWords("ReviewTypeOfTeam", found.Name), found.TeamName) : Localizer["PlainDeliverable"];
 
     /// <summary>The kinds a new deliverable may be asked as, after none: those the task offers, and no pull request when a Review type names the deliverable.</summary>
     private IReadOnlyList<long?> KindIdsFor(DeliverableForm part) =>
@@ -201,11 +201,11 @@
 
         string name = Localizer.KindName(picked.Carries, picked.Name);
         bool isShared = Options.Kinds.Count(other => string.Equals(Localizer.KindName(other.Carries, other.Name), name, StringComparison.CurrentCultureIgnoreCase)) > 1;
-        return isShared ? Localizer.OptionText("ReviewTypeOfTeam", name, picked.TeamName) : name;
+        return isShared ? Localizer.OptionText(new OptionWords("ReviewTypeOfTeam", name), picked.TeamName) : name;
     }
 
-    private string? LinkHint(DeliverableForm part) =>
-        AskedOf(part) is null && KindOf(part) is { LinkHost.Length: > 0 } kind ? Localizer["DeliverableLinkOnHost", kind.LinkHost.Isolated()].Value : null;
+    private RenderFragment? LinkHint(DeliverableForm part) =>
+        AskedOf(part) is null && KindOf(part) is { LinkHost.Length: > 0 } kind ? Localizer.WithUserText("DeliverableLinkOnHost", kind.LinkHost) : null;
 
     /// <summary>The deliverable of the review the form's one stands for; null for a new one.</summary>
     private DeliverableView? AskedOf(DeliverableForm part) =>

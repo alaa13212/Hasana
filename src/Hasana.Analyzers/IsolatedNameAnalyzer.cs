@@ -12,7 +12,9 @@ public sealed class IsolatedNameAnalyzer : ProductionCodeAnalyzerBase
 {
     private const string LOCALIZER = "IStringLocalizer";
     private const string LOCALIZED = "LocalizedString";
-    private const string ISOLATE = "Isolated";
+    private const string FORMATTABLE = "IFormattable";
+
+    private static readonly string[] ISOLATING_METHODS = ["Isolated", "ListOf"];
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Descriptors.NAME_NOT_ISOLATED);
 
@@ -41,7 +43,7 @@ public sealed class IsolatedNameAnalyzer : ProductionCodeAnalyzerBase
 
     /// <summary>
     ///     Whether <paramref name="value" /> may be text a person typed: any text but a constant, interface words, isolated text and what a method of
-    ///     another type than <paramref name="writer" /> and <see cref="string" /> writes, such as a date.
+    ///     another type than <paramref name="writer" /> and <see cref="string" /> makes of numbers, dates and enum values alone.
     /// </summary>
     private static bool IsPlainText(IOperation value, INamedTypeSymbol writer)
     {
@@ -52,12 +54,32 @@ public sealed class IsolatedNameAnalyzer : ProductionCodeAnalyzerBase
         {
             IConditionalOperation { WhenTrue: var chosen, WhenFalse: { } other } => IsPlainText(Unconverted(chosen), writer) || IsPlainText(Unconverted(other), writer),
             ICoalesceOperation { Value: var first, WhenNull: var fallback } => IsPlainText(Unconverted(first), writer) || IsPlainText(Unconverted(fallback), writer),
-            IInvocationOperation { TargetMethod: var method } => method.Name != ISOLATE
-                && (method.ContainingType.SpecialType == SpecialType.System_String || SymbolEqualityComparer.Default.Equals(method.OutermostType(), writer)),
+            IInvocationOperation call => IsPlainTextFrom(call, writer),
             IPropertyReferenceOperation { Property.ContainingType.Name: LOCALIZED } => false,
             _ => true,
         };
     }
+
+    /// <summary>Whether the text <paramref name="call" /> answers may be text a person typed, as <see cref="IsPlainText" /> tells it.</summary>
+    private static bool IsPlainTextFrom(IInvocationOperation call, INamedTypeSymbol writer)
+    {
+        IMethodSymbol method = call.TargetMethod;
+        if (ISOLATING_METHODS.Contains(method.Name))
+            return false;
+
+        if (method.MethodKind == MethodKind.DelegateInvoke || method.ContainingType.SpecialType == SpecialType.System_String || SymbolEqualityComparer.Default.Equals(method.OutermostType(), writer))
+            return true;
+
+        return call.Arguments.Where(argument => argument.ArgumentKind == ArgumentKind.Explicit).Select(argument => argument.Value).Append(call.Instance)
+            .Any(source => source is not null && !IsWithoutNames(Unconverted(source)));
+    }
+
+    /// <summary>Whether <paramref name="source" /> holds no text a person typed: a number, a date, an enum value, a constant, a culture or a localizer.</summary>
+    private static bool IsWithoutNames(IOperation source) =>
+        source.ConstantValue.HasValue
+        || IsLocalizer(source.Type)
+        || source.Type is { SpecialType: not SpecialType.System_String } type
+        && (type.IsBoolean() || type.AllInterfaces.Any(contract => contract.Name is FORMATTABLE or nameof(IFormatProvider)));
 
     private static IOperation Unconverted(IOperation value) => value is IConversionOperation conversion ? conversion.Operand : value;
 }

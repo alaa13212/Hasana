@@ -162,8 +162,8 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "1 of 3 approved · waiting on Sara Nasser (\u2068video\u2069), Omar Salem (\u2068code\u2069)", "Optional")]
-    [InlineData("ar", "موافقة واحدة من 3 · بانتظار Sara Nasser (\u2068video\u2069)، Omar Salem (\u2068code\u2069)", "اختياري")]
+    [InlineData("en", "1 of 3 approved · waiting on Sara Nasser (video), Omar Salem (code)", "Optional")]
+    [InlineData("ar", "موافقة واحدة من 3 · بانتظار Sara Nasser (video)، Omar Salem (code)", "اختياري")]
     public void The_header_names_each_deliverable_waited_on_and_leaves_out_the_optional_ones(string code, string header, string optional)
     {
         UseLanguage(code);
@@ -189,7 +189,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
             Deliverable(ReviewOutcome.Pending) with { Id = 6, Name = "code", WaitingOn = [DefaultServerAnswers.OMAR] }) with
         { Outcome = ReviewOutcome.ChangesRequested });
 
-        Assert.Equal("Changes requested by Sara Nasser (\u2068video\u2069) · waiting on Omar Salem (\u2068code\u2069)", HeaderOf(Show()));
+        Assert.Equal("Changes requested by Sara Nasser (video) · waiting on Omar Salem (code)", HeaderOf(Show()));
     }
 
     [Fact]

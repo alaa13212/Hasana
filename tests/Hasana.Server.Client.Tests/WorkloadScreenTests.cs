@@ -181,6 +181,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         IRenderedComponent<WorkloadPage> page = RenderPage(field: "Story points");
 
         Assert.Equal("Story points", page.Find("#workload-measure").TextContent.Trim());
+        Assert.Contains("\u2068Story points\u2069", page.Find("#workload-measure").GetAttribute("aria-label"), StringComparison.Ordinal);
         Assert.Empty(page.FindAll("#workload-member-1-4 .workload-capacity"));
         Assert.Equal("7.5", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
         Assert.Equal(unvalued, page.Find("#workload-cell-1-4-2026-12-06 .workload-unvalued").TextContent);
@@ -202,7 +203,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.Equal("12.5 a week", page.Find("#workload-member-1-4 .workload-capacity").TextContent);
         Assert.Equal("15 / 12.5", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
         Assert.Contains("is-over", page.Find("#workload-cell-1-4-2026-12-06 .workload-load").ClassList);
-        Assert.Equal("Story points: 15 of 12.5. Work in this view: 15. Other work: 0. Private tasks: 0.", page.Find("#workload-cell-1-4-2026-12-06 svg").GetAttribute("aria-label"));
+        Assert.Equal("\u2068Story points\u2069: 15 of 12.5. Work in this view: 15. Other work: 0. Private tasks: 0.", page.Find("#workload-cell-1-4-2026-12-06 svg").GetAttribute("aria-label"));
     }
 
     [Fact]
@@ -308,9 +309,9 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.Equal("ltr", page.Find("#workload-tasks-1-4").Closest(".workload-scroll")!.GetAttribute("dir"));
         Assert.Equal(
         [
-            "is-view --from: 1; --to: 4; --row: 1|Sketch the hero|Sketch the hero · " + project,
-            "is-view --from: 2; --to: 10; --row: 2|Rig|Rig · " + project,
-            "is-other --from: 4; --to: 5; --row: 3|Brochure · Campaign|Brochure · " + other,
+            "is-view --from: 1; --to: 4; --row: 1|Sketch the hero|\u2068Sketch the hero\u2069 · \u2068" + project + "\u2069",
+            "is-view --from: 2; --to: 10; --row: 2|Rig|\u2068Rig\u2069 · \u2068" + project + "\u2069",
+            "is-other --from: 4; --to: 5; --row: 3|Brochure · Campaign|\u2068Brochure\u2069 · \u2068" + other + "\u2069",
             "is-private --from: 5; --to: 22; --row: 4|" + hidden + "|" + hidden,
         ], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar =>
             $"{bar.ClassList[^1]} {bar.GetAttribute("style")}|{string.Join(' ', bar.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}|{bar.GetAttribute("title")}"));

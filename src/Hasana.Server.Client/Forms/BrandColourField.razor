@@ -1,6 +1,7 @@
 @using System.Linq.Expressions
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Organisations
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="flex flex-col gap-1">
@@ -16,7 +17,9 @@
         BrandColour shade = colour.ReadableShadeIn(Mode);
         <div id="@($"{Id}-contrast")" class="flex flex-wrap items-center gap-2 text-sm text-error" role="alert">
             <span>@Localizer["ColourContrast", Measured(colour), BrandColour.MIN_CONTRAST]</span>
-            <ActionButton Id="@($"{Id}-use-shade")" Class="btn-sm" Text="@Localizer["UseShade", shade.Hex.Isolated()]" OnClick="() => ValueChanged.InvokeAsync(shade.Hex)"/>
+            <ActionButton Id="@($"{Id}-use-shade")" Class="btn-sm" Text="@Localizer["UseShade", shade.Hex.Isolated()]" OnClick="() => ValueChanged.InvokeAsync(shade.Hex)">
+                @Localizer.WithUserText("UseShade", new LeftToRightText(shade.Hex))
+            </ActionButton>
         </div>
     }
 </div>

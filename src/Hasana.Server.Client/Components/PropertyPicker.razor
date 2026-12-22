@@ -179,7 +179,7 @@
     private bool IsYou(TValue item) => !IsEmpty(item) && IsReader?.Invoke(item) == true;
 
     /// <summary>An option's words as one text.</summary>
-    private string PlainWords(TValue item) => IsYou(item) ? Localizer["PersonYou", ItemText(item)] : ItemText(item);
+    private string PlainWords(TValue item) => IsYou(item) ? Localizer.OptionText(new OptionWords("PersonYou", ItemText(item))) : ItemText(item);
 
     /// <summary>An option's words as they show, on one line.</summary>
     private RenderFragment Words(TValue item) => IsYou(item)

@@ -253,8 +253,8 @@ public sealed class TeamPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Only leads and Dispatchers can assign tasks inside this team.", "Members can claim open tasks from this team's Intake.", "Dispatchers who can triage Intake: \u2068منى السعود\u2069.", "Intake items waiting longer than 5 working days are past target.")]
-    [InlineData("ar", "القادة والموزّعون فقط يستطيعون إسناد المهام داخل هذا الفريق.", "يمكن للأعضاء سحب المهام المفتوحة من طلبات هذا الفريق.", "الموزّعون القادرون على فرز طلبات الفريق: \u2068منى السعود\u2069.", "العناصر المنتظرة في طلبات الفريق لأكثر من 5 أيام عمل تتجاوز الهدف.")]
+    [InlineData("en", "Only leads and Dispatchers can assign tasks inside this team.", "Members can claim open tasks from this team's Intake.", "Dispatchers who can triage Intake: منى السعود.", "Intake items waiting longer than 5 working days are past target.")]
+    [InlineData("ar", "القادة والموزّعون فقط يستطيعون إسناد المهام داخل هذا الفريق.", "يمكن للأعضاء سحب المهام المفتوحة من طلبات هذا الفريق.", "الموزّعون القادرون على فرز طلبات الفريق: منى السعود.", "العناصر المنتظرة في طلبات الفريق لأكثر من 5 أيام عمل تتجاوز الهدف.")]
     public void A_lead_previews_policy_effects_before_saving_and_saves_changes(string code, string leadOnlyPreview, string claimingPreview, string dispatchersPreview, string triagePreview)
     {
         UseLanguage(code);
@@ -313,7 +313,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.NotNull(page.Find("#policy-triage-target"));
         Assert.NotNull(page.Find("#policy-dispatchers-readonly"));
         Assert.NotNull(page.Find("#dispatchers-follow-provider"));
-        Assert.Equal("Dispatchers who can triage Intake: \u2068منى السعود\u2069.", page.Find("#preview-dispatchers").TextContent);
+        Assert.Equal("Dispatchers who can triage Intake: منى السعود.", page.Find("#preview-dispatchers").TextContent);
         Assert.Empty(page.FindAll("#policy-dispatchers"));
 
         page.Find("#policy-lead-only").Change(true);

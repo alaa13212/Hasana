@@ -137,7 +137,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.Equal("mona@alnoor.example", box.Find("#search-suggestion-0 .text-muted").TextContent));
         box.Find("#search-suggestion-0").Click();
 
-        box.WaitForAssertion(() => Assert.Equal("Assignee: \u2068Mona Al-Saud\u2069", box.Find(".search-chip-filter").TextContent));
+        box.WaitForAssertion(() => Assert.Equal("Assignee: Mona Al-Saud", box.Find(".search-chip-filter").TextContent));
         box.WaitForAssertion(() =>
         {
             Assert.Equal("fix", Address.Text);
@@ -147,8 +147,8 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "fix related:cap", "Related to: \u2068Rig the cape\u2069")]
-    [InlineData("ar", "fix مرتبطة:cap", "مرتبطة بـ: \u2068Rig the cape\u2069")]
+    [InlineData("en", "fix related:cap", "Related to: Rig the cape")]
+    [InlineData("ar", "fix مرتبطة:cap", "مرتبطة بـ: Rig the cape")]
     public void A_related_value_suggests_tasks_and_picking_one_makes_a_Related_to_chip(string code, string typed, string chip)
     {
         UseLanguage(code);
@@ -248,7 +248,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         FilterGroup filter = new() { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, MONA), TypedConditions.Tasks.ConditionOf(SearchOperator.Project, SPRING)] };
         Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter, SearchScope.Read("team:3"))));
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
-        box.WaitForAssertion(() => Assert.Equal(["Assignee: \u2068Mona Al-Saud\u2069", "Project: \u2068Spring release\u2069"], box.FindAll(".search-chip-filter").Select(chip => chip.TextContent)));
+        box.WaitForAssertion(() => Assert.Equal(["Assignee: Mona Al-Saud", "Project: Spring release"], box.FindAll(".search-chip-filter").Select(chip => chip.TextContent)));
 
         box.FindAll(".search-chip-filter")[0].ParentElement!.ParentElement!.QuerySelector("button")!.Click();
 
@@ -257,8 +257,8 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Project: \u2068Private\u2069")]
-    [InlineData("ar", "المشروع: \u2068خاص\u2069")]
+    [InlineData("en", "Project: Private")]
+    [InlineData("ar", "المشروع: خاص")]
     public void A_project_the_opener_may_not_read_shows_as_a_private_chip(string code, string chip)
     {
         UseLanguage(code);

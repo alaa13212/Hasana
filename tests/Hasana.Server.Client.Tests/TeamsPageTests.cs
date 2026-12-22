@@ -42,8 +42,8 @@ public sealed class TeamsPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Led by \u2068هدى الحربي\u2069", "Members: 4")]
-    [InlineData("ar", "يقوده \u2068هدى الحربي\u2069", "الأعضاء: 4")]
+    [InlineData("en", "Led by هدى الحربي", "Members: 4")]
+    [InlineData("ar", "يقوده هدى الحربي", "الأعضاء: 4")]
     public void Each_team_says_who_leads_it_and_how_many_belong_to_it(string code, string leads, string members)
     {
         UseLanguage(code);

@@ -3,6 +3,7 @@
 @typeparam TForm where TForm : MemberFormBase
 @using Hasana.Application.People
 @using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
@@ -29,7 +30,7 @@
                 @if (CanEdit)
                 {
                     <ActionButton Id="@($"remove-{Kind}-member-{PersonIdOf(member)}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
-                                  AriaLabel="@Localizer["RemoveMember", NameOf(member)]" OnClick="() => RemoveAsync(member)"/>
+                                  AriaLabel="@Localizer["RemoveMember", NameOf(member).Isolated()]" OnClick="() => RemoveAsync(member)"/>
                 }
             </ItemTemplate>
         </ItemList>

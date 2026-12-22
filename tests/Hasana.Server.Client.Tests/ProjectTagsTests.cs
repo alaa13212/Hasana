@@ -50,9 +50,9 @@ public sealed class ProjectTagsTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Also used by \u2068Ideas\u2069, \u2068Quiet\u2069. Changes show there too.", "Also used by \u2068Tools\u2069 and other projects. Changes show there too.",
+    [InlineData("en", "Also used by Ideas, Quiet. Changes show there too.", "Also used by Tools and other projects. Changes show there too.",
         "Also used by other projects. Changes show there too.")]
-    [InlineData("ar", "يُستخدم أيضًا في \u2068Ideas\u2069، \u2068Quiet\u2069. تظهر التغييرات هناك كذلك.", "يُستخدم أيضًا في \u2068Tools\u2069 وفي مشاريع أخرى. تظهر التغييرات هناك كذلك.",
+    [InlineData("ar", "يُستخدم أيضًا في Ideas، Quiet. تظهر التغييرات هناك كذلك.", "يُستخدم أيضًا في Tools وفي مشاريع أخرى. تظهر التغييرات هناك كذلك.",
         "يُستخدم أيضًا في مشاريع أخرى. تظهر التغييرات هناك كذلك.")]
     public void Editing_a_tag_says_when_other_projects_use_it(string code, string named, string namedAndOthers, string others)
     {

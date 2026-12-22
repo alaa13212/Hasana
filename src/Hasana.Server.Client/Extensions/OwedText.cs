@@ -9,6 +9,6 @@ namespace Hasana.Server.Client.Extensions;
 public static class OwedText
 {
     /// <summary><paramref name="owed" /> without its date, such as "Review you owe" or "2 decisions you owe".</summary>
-    public static string Owed(this IStringLocalizer<Strings> localizer, OwedOfKind owed) =>
+    public static LocalizedString Owed(this IStringLocalizer<Strings> localizer, OwedOfKind owed) =>
         localizer[EnumStringExtensions.KeyOf(owed.Kind).PluralKey(owed.Count), owed.Count.ToString(CultureInfo.CurrentCulture)];
 }

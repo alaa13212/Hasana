@@ -974,7 +974,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal((DefaultServerAnswers.LAUNCH, DefaultServerAnswers.HUDA.Id), (added.ProjectId, added.PersonId));
         ProjectMemberForm removed = Assert.Single(Server.Sent<IProjectService, ProjectMemberForm>(service => service.RemoveMemberAsync(default!, default)));
         Assert.Equal(DefaultServerAnswers.SAAD.Id, removed.PersonId);
-        Assert.Equal("Remove Saad Al-Qahtani", page.Find($"#remove-project-member-{DefaultServerAnswers.SAAD.Id}").GetAttribute("aria-label"));
+        Assert.Equal("Remove \u2068Saad Al-Qahtani\u2069", page.Find($"#remove-project-member-{DefaultServerAnswers.SAAD.Id}").GetAttribute("aria-label"));
     }
 
     [Fact]

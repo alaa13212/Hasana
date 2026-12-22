@@ -1,10 +1,9 @@
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.Teams
 @using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<TextField Id="@($"{Id}-name")" Label="@Localizer["DeliverableKindName"]" Hint="@(DefaultName is null ? null : Localizer["DeliverableKindDefaultNameHint", DefaultName.Isolated()].Value)"
+<TextField Id="@($"{Id}-name")" Label="@Localizer["DeliverableKindName"]" HintWords="@(DefaultName is null ? null : Localizer.WithUserText("DeliverableKindDefaultNameHint", DefaultName))"
            MaxLength="DeliverableKind.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
 @if (Form.Id is null)
 {

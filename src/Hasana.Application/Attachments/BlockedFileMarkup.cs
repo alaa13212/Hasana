@@ -13,13 +13,14 @@ public static class BlockedFileMarkup
     public const string SCAN_ATTRIBUTE = "data-scan";
 
     /// <summary>The tags that close the placeholder, after the file's name.</summary>
-    public const string CLOSING_TAG = NAME_CLOSING_TAG + "</span>";
+    public const string CLOSING_TAG = NAME_CLOSING_TAG + ELEMENT_CLOSING_TAG;
 
     private const string NAME_OPENING_TAG = "<bdi>";
     private const string NAME_CLOSING_TAG = "</bdi>";
+    private const string ELEMENT_CLOSING_TAG = "</span>";
 
-    /// <summary>A regular expression for a placeholder, capturing all up to the end of the file's name and then the file's scan state.</summary>
-    public const string PATTERN = $"(<span class=\"{CLASS}(?: {IMAGE_CLASS})?\" {SCAN_ATTRIBUTE}=\"([A-Za-z]+)\">{NAME_OPENING_TAG}[^<]*{NAME_CLOSING_TAG})</span>";
+    /// <summary>A regular expression for a placeholder, capturing all up to the end of the file's name, then the file's scan state, then its last tag.</summary>
+    public const string PATTERN = $"(<span class=\"{CLASS}(?: {IMAGE_CLASS})?\" {SCAN_ATTRIBUTE}=\"([A-Za-z]+)\">{NAME_OPENING_TAG}[^<]*{NAME_CLOSING_TAG})({ELEMENT_CLOSING_TAG})";
 
     /// <summary>The tags that open the placeholder, before the file's name.</summary>
     public static string OpeningTagOf(ScanState scan, bool isImage) =>

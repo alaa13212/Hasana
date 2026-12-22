@@ -14,7 +14,7 @@
         <span><NameList People="Pause.People" Teams="Pause.Teams"/></span>
         @if (Pause.GitHubNames.Count > 0)
         {
-            <span>@Localizer.ListOf(Pause.GitHubNames)</span>
+            <span><UserTextList Texts="Pause.GitHubNames"/></span>
         }
         else if (Pause is { People.Count: 0, Teams.Count: 0 })
         {

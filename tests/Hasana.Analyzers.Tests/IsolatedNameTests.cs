@@ -29,6 +29,12 @@ public sealed class IsolatedNameTests
             public static string Isolated(this string text) => text;
 
             public static string ToShortDate(this System.DateTime day) => day.ToString();
+
+            public static string ListOf(this IStringLocalizer words, string[] names) => string.Concat(names);
+
+            public static string DayName(this IStringLocalizer words, System.DayOfWeek day) => day.ToString();
+
+            public static string LabelOf(this IStringLocalizer words, Person person) => person.Name;
         }
         """;
 
@@ -38,6 +44,10 @@ public sealed class IsolatedNameTests
     [InlineData("words[\"Remove\", 3, person.Name ?? _name]")]
     [InlineData("words[\"Remove\", NameOf(person)]")]
     [InlineData("words[\"Remove\", person.Name.Trim()]")]
+    [InlineData("words[\"Remove\", _nameOf(person)]")]
+    [InlineData("words[\"Remove\", _nameOf.Invoke(person)]")]
+    [InlineData("words[\"Remove\", words.LabelOf(person)]")]
+    [InlineData("words[\"Remove\", person.ToString()]")]
     [InlineData("words[\"Remove\", words[\"Count\", person.Name]]")]
     [InlineData("words[\"Remove\", $\"#{person.Age} {person.Name}\"]")]
     public async Task A_name_set_into_words_as_it_is_raises_HSN0024(string call) => Assert.Contains(ID, await IdsOfAsync(call));
@@ -48,6 +58,10 @@ public sealed class IsolatedNameTests
     [InlineData("words[\"Remove\", NameOf(person).Isolated()]")]
     [InlineData("words[\"Remove\", person.Age]")]
     [InlineData("words[\"Remove\", System.DateTime.MinValue.ToShortDate()]")]
+    [InlineData("words[\"Remove\", words.ListOf([person.Name])]")]
+    [InlineData("words[\"Remove\", words.DayName(System.DayOfWeek.Friday)]")]
+    [InlineData("words[\"Remove\", person.Age.ToString(System.Globalization.CultureInfo.CurrentCulture)]")]
+    [InlineData("words[\"Remove\", _nameOf(person).Isolated()]")]
     [InlineData("words[person.Name]")]
     [InlineData("words[\"Remove\", person.Age > 1 ? person.Age.ToString() : \"none\"]")]
     [InlineData("words[\"Remove\", words[\"Private\"]]")]
@@ -84,6 +98,7 @@ public sealed class IsolatedNameTests
             sealed class People
             {
                 private readonly string _name = string.Empty;
+                private readonly System.Func<Person, string> _nameOf = person => person.Name;
 
                 string Write(IStringLocalizer<Person> words, Person person) => {{call}};
 

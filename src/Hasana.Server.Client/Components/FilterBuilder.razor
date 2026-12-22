@@ -2,7 +2,6 @@
 @using Hasana.Application.Calendar
 @using Hasana.Application.Filtering
 @using Hasana.Domain.Calendar
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject ITaskFilterService Filters
 @inject IWorkingCalendarService CalendarService
@@ -14,7 +13,7 @@
     <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="@($"btn btn-sm {(CountOf(_filter) > 0 || IsNarrowed || Of == FilterOf.Projects ? "btn-active filter-on" : "btn-ghost")}")"
             aria-expanded="@(_isOpen ? "true" : "false")" aria-label="@ToggleLabel" @onclick="ToggleAsync">
         <Icon Name="IconName.Filter" Class="size-4"/>
-        @ToggleText
+        @ToggleWords
     </button>
     @if (_isOpen)
     {
@@ -133,15 +132,15 @@
     /// <summary>What the filter narrows.</summary>
     private FilterOf Of => (_filter ?? _empty).Of;
 
-    private string ToggleText
+    private RenderFragment ToggleWords
     {
         get
         {
             int count = CountOf(_filter);
             if (Summary is null)
-                return count == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", count];
+                return count == 0 ? Localizer.WithUserText("FilterBuilder") : Localizer.WithUserText("FilterBuilderCount", count);
 
-            return count == 0 ? Summary : Localizer["FilterSummaryCount", Summary.Isolated(), count];
+            return count == 0 ? builder => builder.AddContent(0, Summary) : Localizer.WithUserText("FilterSummaryCount", Summary, count);
         }
     }
 

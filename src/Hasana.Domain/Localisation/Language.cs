@@ -33,7 +33,7 @@ public sealed class Language
     public TextDirection Direction => CultureInfo.GetCultureInfo(Code).TextInfo.IsRightToLeft ? TextDirection.Rtl : TextDirection.Ltr;
 
     /// <summary>The HTML <c>dir</c> value of <see cref="Direction" />.</summary>
-    public string HtmlDirection => Direction.ToHtml();
+    public string HtmlDirection => Direction.ToHtmlDirection();
 
     private Language(string code, string? shortDatePattern = null)
     {

@@ -92,7 +92,7 @@
     }
 
     private string CloneableText(long? fieldId) =>
-        _cloneable.FirstOrDefault(item => item.Id == fieldId) is { } chosen ? Localizer.OptionText("FieldOfProject", chosen.Name, chosen.ProjectName) : Localizer["ChooseField"];
+        _cloneable.FirstOrDefault(item => item.Id == fieldId) is { } chosen ? Localizer.OptionText(new OptionWords("FieldOfProject", chosen.Name), chosen.ProjectName) : Localizer["ChooseField"];
 
     private async Task CreateAsync(NewCustomFieldForm form)
     {

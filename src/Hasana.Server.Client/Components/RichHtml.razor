@@ -24,7 +24,7 @@
 
     private string FillBlocked(Match file) =>
         Enum.TryParse(file.Groups[2].Value, out ScanState scan)
-            ? $"{file.Groups[1].Value} <span class=\"{ScanBadge.ClassOf(scan)}\">{WebUtility.HtmlEncode(Localizer.Name(scan))}</span></span>"
+            ? $"{file.Groups[1].Value} <span class=\"{ScanBadge.ClassOf(scan)}\">{WebUtility.HtmlEncode(Localizer.Name(scan))}</span>{file.Groups[3].Value}"
             : file.Value;
 
     private string FillPrivate(Match mention) =>

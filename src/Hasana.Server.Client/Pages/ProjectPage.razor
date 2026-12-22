@@ -120,8 +120,9 @@ else
                     }
                     @if (IsList || IsBoard || IsTimeline)
                     {
+                        LocalizedString shown = CompletionFilters.SummaryOf(detail, Localizer);
                         <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                       Summary="@CompletionFilters.SummaryOf(detail, Localizer)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer)]">
+                                       Summary="@shown" ToggleLabel="@Localizer["FilterTasks", shown]">
                             @if (IsTimeline)
                             {
                                 <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>

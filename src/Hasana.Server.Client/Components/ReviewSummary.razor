@@ -25,7 +25,7 @@
     }
     @if (Decided is not null && GitHubObjectors is { Count: > 0 } objectors)
     {
-        <span> · @Localizer.ListOf(objectors)</span>
+        <span> · <UserTextList Texts="objectors"/></span>
     }
     @if (IsWaitingShown && Outcome != ReviewOutcome.Approved && Waiting.Any())
     {
@@ -117,27 +117,27 @@
     /// <summary>The people and teams, each with the deliverables they answer for in brackets when the line speaks of named ones.</summary>
     private RenderFragment Names(IEnumerable<(Named Who, DeliverableView Deliverable)> answering)
     {
-        List<(Named Who, string Deliverables)> names = answering
+        List<(Named Who, List<string> Deliverables)> names = answering
             .GroupBy(pair => pair.Who, pair => Only is null ? pair.Deliverable.Name : string.Empty)
-            .Select(group => (group.Key, Localizer.ListOf(group.Where(name => name.Length > 0).Distinct())))
+            .Select(group => (group.Key, group.Where(name => name.Length > 0).Distinct().ToList()))
             .ToList();
 
-        if (names.All(name => name.Deliverables.Length == 0))
+        if (names.All(name => name.Deliverables.Count == 0))
         {
             IReadOnlyList<PersonSummary> people = names.Select(name => name.Who.Person).OfType<PersonSummary>().ToList();
             IReadOnlyList<TeamSummary> teams = names.Select(name => name.Who.Team).OfType<TeamSummary>().ToList();
-            string onGitHub = Localizer.ListOf(names.Select(name => name.Who.GitHubName).OfType<string>());
-            return @<text><NameList People="people" Teams="teams"/> @onGitHub</text>;
+            IEnumerable<string> onGitHub = names.Select(name => name.Who.GitHubName).OfType<string>();
+            return @<text><NameList People="people" Teams="teams"/> <UserTextList Texts="onGitHub"/></text>;
         }
 
         return @<text>
-            @foreach ((int index, (Named who, string deliverables)) in names.Index())
+            @foreach ((int index, (Named who, List<string> deliverables)) in names.Index())
             {
                 @if (index > 0)
                 {
                     @Localizer["ListSeparator"]
                 }
-                <span><UserText Text="@who.Name"/> (@deliverables)</span>
+                <span><UserText Text="@who.Name"/> (<UserTextList Texts="deliverables"/>)</span>
             }
         </text>;
     }

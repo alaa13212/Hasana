@@ -110,7 +110,7 @@
         if (tag.OtherProjectNames.Count == 0)
             return builder => builder.AddContent(0, Localizer["TagSharedWithOthers"]);
 
-        return builder => builder.AddContent(0, Localizer[tag.IsInUnreadableProjects ? "TagSharedWithAndOthers" : "TagSharedWith", Localizer.ListOf(tag.OtherProjectNames)]);
+        return Localizer.WithUserText(tag.IsInUnreadableProjects ? "TagSharedWithAndOthers" : "TagSharedWith", new ListedText(tag.OtherProjectNames));
     }
 
     private async Task CreateAsync(NewProjectTagForm form)

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
@@ -54,14 +55,14 @@ public sealed class TextDirectionTests
     [InlineData("**أحمد** joined the *platform* team", "ltr")]
     [InlineData("[موقع المشروع](https://example.com/very/long/english/address)", "rtl")]
     public void A_sentence_takes_its_direction_from_its_words_not_its_first_letter(string markdown, string direction) =>
-        Assert.StartsWith($"<p dir=\"{direction}\">", Render(markdown, SARA));
+        Assert.StartsWith($"<p dir=\"{direction}\">", Render(markdown, SARA), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("نشر جديد on Sunday morning", "rtl")]
     [InlineData("نشر on Sunday", "ltr")]
     [InlineData("نشر جديد on Sunday morning, then rest", "ltr")]
     public void A_block_is_right_to_left_from_two_words_in_five(string markdown, string direction) =>
-        Assert.StartsWith($"<p dir=\"{direction}\">", Render(markdown));
+        Assert.StartsWith($"<p dir=\"{direction}\">", Render(markdown), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("مرحبا\n\n`x`\n\n2026", "<p dir=\"rtl\">2026</p>")]
@@ -70,14 +71,14 @@ public sealed class TextDirectionTests
     [InlineData("- مهمة جديدة\n- مهمة أخرى\n- done\n\n42", "<p dir=\"rtl\">42</p>")]
     [InlineData("مرحبا\n\n```\nlet x\n```\n\n42", "<p dir=\"rtl\">42</p>")]
     public void A_block_without_words_follows_the_block_before_it_or_else_the_whole_text(string markdown, string expected) =>
-        Assert.Contains(expected, Render(markdown, SARA));
+        Assert.Contains(expected, Render(markdown, SARA), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("2026")]
     [InlineData("`تشغيل`")]
     [InlineData("https://example.com/مرحبا")]
     [InlineData("[@Sara](hasana:person/1)")]
-    public void A_whole_text_without_words_is_left_to_right(string markdown) => Assert.StartsWith("<p dir=\"ltr\">", Render(markdown, SARA));
+    public void A_whole_text_without_words_is_left_to_right(string markdown) => Assert.StartsWith("<p dir=\"ltr\">", Render(markdown, SARA), StringComparison.Ordinal);
 
     [Fact]
     public void A_mixed_list_has_one_direction_and_isolates_the_items_of_the_other()
@@ -92,8 +93,8 @@ public sealed class TextDirectionTests
     {
         string html = Render("- إصلاح الدخول إلى النظام\n\n- Fix the login");
 
-        Assert.Contains("<ul dir=\"rtl\">", html);
-        Assert.Contains("<p dir=\"rtl\"><bdi dir=\"ltr\">Fix the login</bdi></p>", html);
+        Assert.Contains("<ul dir=\"rtl\">", html, StringComparison.Ordinal);
+        Assert.Contains("<p dir=\"rtl\"><bdi dir=\"ltr\">Fix the login</bdi></p>", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -104,17 +105,30 @@ public sealed class TextDirectionTests
         Assert.Matches("<input [^>]*type=\"checkbox\"[^>]*/?> <bdi dir=\"ltr\">Fix the login</bdi>", html);
     }
 
+    [Theory]
+    [InlineData("- [ ] Fix the login page\n- [ ] راجع التصميم https://figma.com/x", "<bdi dir=\"rtl\">راجع التصميم <bdi dir=\"ltr\">https://figma.com/x</bdi></bdi></li>")]
+    [InlineData("- [ ] Fix the login page of the client\n- [ ] راجع https://figma.com/x ثم https://figma.com/y الآن", "<bdi dir=\"rtl\">راجع <bdi dir=\"ltr\">https://figma.com/x</bdi> ثم <bdi dir=\"ltr\">https://figma.com/y</bdi> الآن</bdi></li>")]
+    [InlineData("- [ ] إصلاح الدخول إلى النظام\n- [ ] Check https://figma.com/x again", "<bdi dir=\"ltr\">Check <bdi dir=\"ltr\">https://figma.com/x</bdi> again</bdi></li>")]
+    [InlineData("- [ ] إصلاح الدخول إلى النظام\n- [ ] Fix\n- [ ] https://figma.com/x", "<bdi dir=\"ltr\"><bdi dir=\"ltr\">https://figma.com/x</bdi></bdi></li>")]
+    public void A_check_box_item_with_an_address_shows_its_text_once(string markdown, string expected)
+    {
+        string html = Render(markdown);
+
+        Assert.Matches($"<input [^>]*type=\"checkbox\"[^>]*/?> {Regex.Escape(expected)}", html);
+        Assert.Single(Regex.Matches(html, "figma\\.com/x"));
+    }
+
     [Fact]
     public void A_quote_and_a_table_take_their_direction_from_all_their_text()
     {
         string quote = Render("> Release notes\n>\n> أصلحنا مشكلة الدخول إلى النظام\n>\n> - Fix");
         string table = Render("| Task | الحالة |\n|---|---|\n| Login | منتهية تماما اليوم |");
 
-        Assert.StartsWith("<blockquote dir=\"rtl\">\n<p dir=\"ltr\">Release notes</p>\n<p dir=\"rtl\">", quote);
-        Assert.Contains("<ul dir=\"ltr\">", quote);
-        Assert.StartsWith("<table dir=\"rtl\">", table);
-        Assert.Contains("<th dir=\"ltr\">Task</th>", table);
-        Assert.Contains("<td dir=\"rtl\">منتهية تماما اليوم</td>", table);
+        Assert.StartsWith("<blockquote dir=\"rtl\">\n<p dir=\"ltr\">Release notes</p>\n<p dir=\"rtl\">", quote, StringComparison.Ordinal);
+        Assert.Contains("<ul dir=\"ltr\">", quote, StringComparison.Ordinal);
+        Assert.StartsWith("<table dir=\"rtl\">", table, StringComparison.Ordinal);
+        Assert.Contains("<th dir=\"ltr\">Task</th>", table, StringComparison.Ordinal);
+        Assert.Contains("<td dir=\"rtl\">منتهية تماما اليوم</td>", table, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -126,19 +140,58 @@ public sealed class TextDirectionTests
     [InlineData("انظر www.example.com", "<bdi dir=\"ltr\">www.example.com</bdi>")]
     [InlineData("انظر <https://example.com>", "<a href=\"https://example.com\" dir=\"ltr\">https://example.com</a>")]
     [InlineData("انظر [https://example.com](https://example.com)", "<a href=\"https://example.com\"><bdi dir=\"ltr\">https://example.com</bdi></a>")]
-    public void Code_and_addresses_are_isolated_left_to_right(string markdown, string expected) => Assert.Contains(expected, Render(markdown));
+    public void Code_and_addresses_are_isolated_left_to_right(string markdown, string expected) => Assert.Contains(expected, Render(markdown), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("نشر https://example.com/_design_/v2", "نشر <bdi dir=\"ltr\">https://example.com/_design_/v2</bdi></p>")]
+    [InlineData("نشر https://example.com/app/__init__.py الآن", "<bdi dir=\"ltr\">https://example.com/app/__init__.py</bdi> الآن")]
+    [InlineData("نشر https://example.com/__init__", "<bdi dir=\"ltr\">https://example.com/__init__</bdi></p>")]
+    [InlineData("نشر https://example.com/*a*/~~b~~/***c***?x=1&amp;y=2.", "<bdi dir=\"ltr\">https://example.com/*a*/~~b~~/***c***?x=1&amp;y=2</bdi>.")]
+    [InlineData("نشر **الآن https://example.com/_a_/b**ثم", "<strong>الآن <bdi dir=\"ltr\">https://example.com/_a_/b</bdi></strong>ثم")]
+    [InlineData("نشر https://example.com/**مهم جدا**", "<bdi dir=\"ltr\">https://example.com/</bdi><strong>مهم جدا</strong>")]
+    [InlineData("**مهم https://example.com/a** و https://example.com/b", "<strong>مهم <bdi dir=\"ltr\">https://example.com/a</bdi></strong> و <bdi dir=\"ltr\">https://example.com/b</bdi>")]
+    [InlineData("نشر https://example.com/[a](https://b.example/_x_)", "<bdi dir=\"ltr\">https://example.com/</bdi><a href=\"https://b.example/_x_\">a</a>")]
+    [InlineData("نشر https://example.com/[@Sara](hasana:person/1)", "<bdi dir=\"ltr\">https://example.com/</bdi><span class=\"mention\" dir=\"auto\">Sara Ali</span>")]
+    [InlineData("نشر [**أ** https://example.com/_a_](javascript:x) *ب*", "<strong>أ</strong> <bdi dir=\"ltr\">https://example.com/_a_</bdi> <em>ب</em>")]
+    public void An_address_with_Markdown_marks_in_it_is_one_run_left_to_right(string markdown, string expected) => Assert.Contains(expected, Render(markdown, SARA), StringComparison.Ordinal);
+
+    [Fact]
+    public void An_address_with_Markdown_marks_in_it_does_not_count_for_the_direction() =>
+        Assert.StartsWith("<p dir=\"rtl\">", Render("نشر https://example.com/_design_/_a_/_b_/_c_/v2"), StringComparison.Ordinal);
+
+    [Fact]
+    public void The_text_that_is_searched_keeps_reading_an_address_as_before() =>
+        Assert.Equal(" نشر https://example.com/design/v2", "نشر https://example.com/_design_/v2".ParseMarkdown().PlainText());
+
+    [Theory]
+    [InlineData("https://example.com/a،ثم عد", "<bdi dir=\"ltr\">https://example.com/a</bdi>،ثم عد")]
+    [InlineData("https://example.com/a؛ثم عد", "<bdi dir=\"ltr\">https://example.com/a</bdi>؛ثم عد")]
+    [InlineData("https://example.com/a؟ثم عد", "<bdi dir=\"ltr\">https://example.com/a</bdi>؟ثم عد")]
+    [InlineData("{https://example.com/a}", "{<bdi dir=\"ltr\">https://example.com/a</bdi>}")]
+    [InlineData("({[https://example.com/{id}/a]}).", "({[<bdi dir=\"ltr\">https://example.com/{id}/a</bdi>]}).")]
+    public void Arabic_punctuation_and_closing_brackets_end_an_address(string markdown, string expected) => Assert.Contains(expected, Render(markdown), StringComparison.Ordinal);
+
+    [Fact]
+    public async Task A_long_run_of_closing_brackets_after_an_address_is_left_out_of_it_without_a_long_wait()
+    {
+        string brackets = new(')', 1_000_000);
+
+        string html = await Task.Run(() => Render($"https://a.example/(b){brackets}"), TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+
+        Assert.Equal($"<p dir=\"ltr\"><bdi dir=\"ltr\">https://a.example/(b)</bdi>{brackets}</p>\n", html);
+    }
 
     [Theory]
     [InlineData("https://")]
     [InlineData("xhttps://example.com")]
     [InlineData("hasana:task/5")]
-    public void What_is_no_web_address_is_not_isolated(string markdown) => Assert.DoesNotContain("<bdi", Render(markdown));
+    public void What_is_no_web_address_is_not_isolated(string markdown) => Assert.DoesNotContain("<bdi", Render(markdown), StringComparison.Ordinal);
 
     [Theory]
     [InlineData(null, "<span class=\"mention\" dir=\"auto\">سارة &lt;علي&gt;</span>")]
     [InlineData("/teams/3", "<a href=\"/teams/3\" class=\"mention\" dir=\"auto\">سارة &lt;علي&gt;</a>")]
     public void A_mention_is_isolated_in_the_direction_of_its_name(string? address, string expected) =>
-        Assert.Contains(expected, Render("Ask [@](hasana:person/1) (2)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("سارة <علي>", address))));
+        Assert.Contains(expected, Render("Ask [@](hasana:person/1) (2)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("سارة <علي>", address))), StringComparison.Ordinal);
 
     private static string Render(string markdown, params (MentionLink Link, LinkedItem Item)[] items) =>
         markdown.ParseMarkdown().ToHtml(items.ToDictionary(item => item.Link, item => item.Item));

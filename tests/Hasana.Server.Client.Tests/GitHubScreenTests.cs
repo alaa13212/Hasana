@@ -132,8 +132,8 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Changes requested on GitHub · \u2068octocat\u2069")]
-    [InlineData("ar", "طُلبت تعديلات على GitHub · \u2068octocat\u2069")]
+    [InlineData("en", "Changes requested on GitHub · octocat")]
+    [InlineData("ar", "طُلبت تعديلات على GitHub · octocat")]
     public void The_summary_names_who_asked_for_changes_on_GitHub(string code, string words)
     {
         UseLanguage(code);

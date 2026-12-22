@@ -5,31 +5,38 @@ namespace Hasana.Domain.Extensions;
 /// <summary>Helpers for web addresses written as text.</summary>
 public static class WebAddressExtensions
 {
-    private const string SENTENCE_MARKS = ".,;:!?'*_~…،؛؟";
+    private const string SENTENCE_MARKS = ".,;:!?'*_~…";
+    private const string OPENING_BRACKETS = "([{";
+    private const string CLOSING_BRACKETS = ")]}";
 
-    private static readonly Regex WEB_ADDRESS = new(@"(?<![A-Za-z0-9])(?:https?://|www\.)[\p{L}\p{N}\[][^\s<>""«»“”]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex WEB_ADDRESS = new(@"(?<![A-Za-z0-9])(?:https?://|www\.)[\p{L}\p{N}\[][^\s<>""«»“”،؛؟]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>Whether <paramref name="text" />, trimmed, is a whole http or https address.</summary>
     public static bool IsWebAddress(this string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out Uri? address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
 
-    /// <summary>Where the web addresses in <paramref name="text" /> stand, in order, without the marks that end the sentence or the brackets around them.</summary>
+    /// <summary>Where the web addresses in <paramref name="text" /> stand, in order, each with the marks written right after it.</summary>
     public static IReadOnlyList<Range> WebAddresses(this string text) =>
-        WEB_ADDRESS.Matches(text).Select(match => match.Index..(match.Index + LengthWithoutMarks(match.Value))).ToList();
+        WEB_ADDRESS.Matches(text).Select(match => match.Index..(match.Index + match.Length)).ToList();
 
-    private static int LengthWithoutMarks(string address)
+    /// <summary>
+    ///     The length of <paramref name="address" /> without the marks at its end that belong to the sentence, or close a bracket opened before it. Its
+    ///     first <paramref name="kept" /> characters always count.
+    /// </summary>
+    public static int LengthWithoutEndMarks(this string address, int kept)
     {
+        int[] unopened = CLOSING_BRACKETS.Zip(OPENING_BRACKETS, (closing, opening) => address.Count(letter => letter == closing) - address.Count(letter => letter == opening)).ToArray();
         int length = address.Length;
-        while (length > 0 && (SENTENCE_MARKS.Contains(address[length - 1]) || IsUnopenedBracket(address[..length])))
+        while (length > kept)
+        {
+            char last = address[length - 1];
+            int bracket = CLOSING_BRACKETS.IndexOf(last);
+            if (bracket >= 0 ? unopened[bracket]-- <= 0 : !SENTENCE_MARKS.Contains(last))
+                break;
+
             length--;
+        }
 
         return length;
     }
-
-    private static bool IsUnopenedBracket(string address) => address[^1] switch
-    {
-        ')' => address.Count(letter => letter == ')') > address.Count(letter => letter == '('),
-        ']' => address.Count(letter => letter == ']') > address.Count(letter => letter == '['),
-        _ => false,
-    };
 }
