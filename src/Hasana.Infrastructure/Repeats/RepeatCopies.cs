@@ -14,12 +14,13 @@ internal sealed class RepeatCopies(HasanaDbContext db, IWorkChanges changes, IAc
 {
     public async Task MakeNextAsync(TaskItem task, CancellationToken cancellationToken)
     {
-        if (task.Repeat is not { } repeat || task.DueDate is not { } due)
+        if (!task.HasNextCopy)
             return;
 
+        Repeat repeat = task.Repeat;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         DateOnly next = repeat.NextDate(calendar.Today, calendar);
-        TreeCopy tree = new(db, changes, activity, new CopyPlan(task, next.DayNumber - due.DayNumber, clock.GetUtcNow()));
+        TreeCopy tree = new(db, changes, activity, new CopyPlan(task, next.DayNumber - task.DueDate.Value.DayNumber, clock.GetUtcNow()));
         TaskItem copy = await tree.MakeAsync(cancellationToken);
         copy.Repeat = repeat.MovedTo(next);
         task.Repeat = null;

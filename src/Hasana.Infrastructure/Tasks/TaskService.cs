@@ -48,7 +48,7 @@ internal sealed class TaskService(
     ITaskFacets facets,
     IActivityLog activity,
     IProjectActivityLog projectActivity,
-    IReviewFollowUp followUp,
+    ITaskStatuses statuses,
     IDescriptionHistory descriptions,
     IDraftClearing drafts,
     INoticeProducer notices,
@@ -215,22 +215,23 @@ internal sealed class TaskService(
         return await richText.RenderAsync(stored.Value, cancellationToken);
     }
 
-    public async Task SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
+    public async Task<StatusChangeResult> SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        StatusChangeResult result = StatusChangeResult.NONE;
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
+            result = StatusChangeResult.NONE;
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             if (form.Status == task.Status)
                 return;
 
-            ReviewedTask reviewed = new(task, state);
-            reviewed.CheckManualStatus(form.Status).ThrowIfDenied();
-            ReviewTransition transition = reviewed.SetStatusByHand(form.Status, clock.GetUtcNow());
-            await followUp.ApplyAsync(task, transition, cancellationToken);
+            new ReviewedTask(task, state).CheckManualStatus(form.Status).ThrowIfDenied();
+            result = await statuses.SetByHandAsync(new StatusByHand(task, state, form.Status) { IsNoticeHeld = form.IsNoticeHeld }, cancellationToken);
             if (task.Status == WorkStatus.Rejected && state.Work is { HasOpenRejection: true })
                 await notices.ProduceToRequesterAsync(task, NoticeKind.ClosedAsRejected, cancellationToken);
         }, cancellationToken);
+        return result;
     }
 
     public Task<AssignmentChangeResult> AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken) =>
