@@ -12,9 +12,20 @@
               role="@(IsHeading ? "heading" : null)" aria-level="@(IsHeading ? "3" : null)"><UserText Text="@Summary.Title"/></span>
     </span>
     <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <PersonAvatar PersonId="Summary.Author.Id" Name="@Summary.Author.Name" IsSmall="true"/>
-        <span><UserText Text="@Summary.Author.Name"/></span>
+        @if (Summary.Author is { } author)
+        {
+            <PersonAvatar PersonId="author.Id" Name="@author.Name" IsSmall="true"/>
+            <span><UserText Text="@author.Name"/></span>
+        }
+        else
+        {
+            <span class="status-update-former">@Localizer["FormerAsanaUser"]</span>
+        }
         <RelativeTime At="Summary.PostedAt"/>
+        @if (Summary.IsImported)
+        {
+            <span class="status-update-imported text-muted">@Localizer["StatusUpdateImported"]</span>
+        }
         @if (Summary.IsEdited)
         {
             <span class="status-update-edited text-muted">@Localizer["StatusUpdateEdited"]</span>

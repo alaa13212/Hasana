@@ -5229,6 +5229,12 @@
   <data name="StatusUpdateEdited" xml:space="preserve">
     <value>Edited</value>
   </data>
+  <data name="StatusUpdateImported" xml:space="preserve">
+    <value>From Asana</value>
+  </data>
+  <data name="FormerAsanaUser" xml:space="preserve">
+    <value>Former Asana user</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
@@ -6379,7 +6385,7 @@
     <value>Import report</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>What the import dropped or changed in each project and portfolio.</value>
+    <value>What the import dropped or changed, overall and in each project and portfolio.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>This import dropped and changed nothing.</value>
@@ -6491,5 +6497,14 @@
   </data>
   <data name="ImportReportWaitsOn" xml:space="preserve">
     <value>waits on</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateShortened" xml:space="preserve">
+    <value>Status update shortened</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateAuthorDropped" xml:space="preserve">
+    <value>Status update author shown as Former Asana user</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
+    <value>Comments on Asana status updates are not brought in</value>
   </data>
 </root>

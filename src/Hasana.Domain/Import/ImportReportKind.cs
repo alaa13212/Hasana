@@ -15,7 +15,7 @@ public enum ImportReportKind
     /// <summary>The project has no Project owner: its owner in Asana is no active person who works on the owning team's projects.</summary>
     OwnerDropped,
 
-    /// <summary>A Backlog dropped a status update of the project.</summary>
+    /// <summary>A status update of the project was dropped: the project is a Backlog, or Asana gave the update no status Hasana has.</summary>
     StatusUpdateDropped,
 
     /// <summary>A milestone arrived in a Backlog as an ordinary task, its date as the Due date.</summary>
@@ -35,6 +35,7 @@ public enum ImportReportKind
 
     /// <summary>An Asana team the private portfolio was shared with, whose people were not made Portfolio members.</summary>
     PortfolioTeamDropped,
+
     /// <summary>A task arrived without the start date Asana gave it, which Hasana's rules for a Start date refuse.</summary>
     TaskStartDateDropped,
 
@@ -49,4 +50,13 @@ public enum ImportReportKind
 
     /// <summary>A dependency was dropped: one of its tasks was deleted before the load could make it.</summary>
     DependencyEndDeleted,
+
+    /// <summary>A status update arrived with its title or a text part cut to the length Hasana keeps.</summary>
+    StatusUpdateShortened,
+
+    /// <summary>Someone Asana named as the author of status updates of the project but no longer lists among its users; those updates show a Former Asana user.</summary>
+    StatusUpdateAuthorDropped,
+
+    /// <summary>The load brought in status updates without the comments they may have in Asana, which are not crawled; one entry about the whole load says it.</summary>
+    StatusUpdateCommentsLeftOut,
 }

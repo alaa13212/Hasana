@@ -236,6 +236,17 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_load_whose_link_step_fails_every_try_still_says_once_that_comments_on_status_updates_are_left_out()
+    {
+        OfferHeroLinkingCopy();
+        long load = await _crawl.LoadUntilLinkingAsync();
+
+        await FailLinkingEveryTryAsync(load);
+
+        Assert.Single((await _crawl.ReportAsync()).Entries, entry => entry is { Kind: ImportReportKind.StatusUpdateCommentsLeftOut, IsAboutWholeLoad: true });
+    }
+
+    [Fact]
     public async Task A_trial_whose_link_step_fails_every_try_stays_until_it_is_removed()
     {
         OfferHeroLinkingCopy();

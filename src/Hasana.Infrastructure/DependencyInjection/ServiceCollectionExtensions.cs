@@ -360,6 +360,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportTags, ImportTags>();
         services.AddScoped<IImportFiles, ImportFiles>();
         services.AddScoped<IImportTasks, ImportTasks>();
+        services.AddScoped<IImportStatusUpdates, ImportStatusUpdates>();
         services.AddScoped<IRawCrawl, RawCrawl>();
         services.AddScoped<IProjectLoader, ProjectLoader>();
         services.AddScoped<IPortfolioLoader, PortfolioLoader>();

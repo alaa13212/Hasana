@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, IImportTasks tasks, IWorkingCalendarService calendars, ITeamRights teamRights, TimeProvider clock) : IProjectLoader
+internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, IImportTasks tasks, IImportStatusUpdates statusUpdates, IWorkingCalendarService calendars, ITeamRights teamRights, TimeProvider clock) : IProjectLoader
 {
     /// <summary>How many listed tasks, with their subtasks, are added at once.</summary>
     private const int TASKS_PER_BATCH = 100;
@@ -23,13 +23,15 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
         StoredRawItems items = crawl.ItemsOf(asana.Id);
         JsonObject record = await items.ReadAsync(RawItemKind.Project, asana.Gid, cancellationToken) as JsonObject ?? throw new InvalidOperationException($"The crawl holds no record of the project {asana.Gid}.");
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        ProjectStructure structure = await AddStructureAsync(new ProjectFacts(asana, record, await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken), load.LoadId)
+        ProjectFacts facts = new(asana, record, await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken), load.LoadId)
         {
             Sections = await items.ReadListAsync(RawItemKind.Sections, asana.Gid, cancellationToken),
             StatusUpdates = await items.ReadListAsync(RawItemKind.StatusUpdates, asana.Gid, cancellationToken),
             Now = clock.GetUtcNow(),
             Calendar = calendar,
-        }, cancellationToken);
+        };
+        ProjectStructure structure = await AddStructureAsync(facts, cancellationToken);
+        await statusUpdates.AddAsync(facts, structure, cancellationToken);
         BuildScope scope = new()
         {
             Source = structure.Source,

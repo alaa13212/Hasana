@@ -5229,6 +5229,12 @@
   <data name="StatusUpdateEdited" xml:space="preserve">
     <value>معدّل</value>
   </data>
+  <data name="StatusUpdateImported" xml:space="preserve">
+    <value>من Asana</value>
+  </data>
+  <data name="FormerAsanaUser" xml:space="preserve">
+    <value>مستخدم سابق في Asana</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>تعديل</value>
   </data>
@@ -6379,7 +6385,7 @@
     <value>تقرير الاستيراد</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>ما حذفه الاستيراد أو غيّره في كل مشروع ومحفظة.</value>
+    <value>ما حذفه الاستيراد أو غيّره عمومًا وفي كل مشروع ومحفظة.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>لم يحذف هذا الاستيراد شيئًا ولم يغيّر شيئًا.</value>
@@ -6491,5 +6497,14 @@
   </data>
   <data name="ImportReportWaitsOn" xml:space="preserve">
     <value>تنتظر</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateShortened" xml:space="preserve">
+    <value>اختُصر تحديث الحالة</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateAuthorDropped" xml:space="preserve">
+    <value>يظهر كاتب تحديثات الحالة مستخدمًا سابقًا في Asana</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
+    <value>لا تُستورد التعليقات على تحديثات الحالة في Asana</value>
   </data>
 </root>

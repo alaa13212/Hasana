@@ -18,11 +18,21 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
 
     public async Task<IReadOnlyDictionary<string, long>> EnsureAsync(IReadOnlyCollection<AsanaPerson> people, CancellationToken cancellationToken)
     {
-        List<AsanaPerson> missing = people.Where(person => !_known.ContainsKey(person.Gid)).DistinctBy(person => person.Gid).ToList();
+        List<AsanaPerson> missing = MissingAmong(people);
         if (missing.Count > 0)
-            await MakeAsync(missing, cancellationToken);
+            await MakeAsync(missing, await ReadListedAsync(missing, cancellationToken), cancellationToken);
 
         return _known;
+    }
+
+    public async Task<IReadOnlyDictionary<string, long>> EnsureListedAsync(IReadOnlyCollection<AsanaPerson> people, CancellationToken cancellationToken)
+    {
+        Dictionary<string, AsanaUser> listed = await ReadListedAsync(people, cancellationToken);
+        List<AsanaPerson> missing = MissingAmong(people.Where(person => listed.ContainsKey(person.Gid)));
+        if (missing.Count > 0)
+            await MakeAsync(missing, listed, cancellationToken);
+
+        return listed.Keys.ToDictionary(gid => gid, gid => _known[gid]);
     }
 
     public async Task<long?> FindAsync(AsanaPerson person, CancellationToken cancellationToken)
@@ -34,10 +44,18 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
         return await db.People.AsNoTracking().Where(candidate => candidate.Email == email).Select(candidate => (long?)candidate.Id).SingleOrDefaultAsync(cancellationToken);
     }
 
-    private async Task MakeAsync(List<AsanaPerson> missing, CancellationToken cancellationToken)
+    private List<AsanaPerson> MissingAmong(IEnumerable<AsanaPerson> people) => people.Where(person => !_known.ContainsKey(person.Gid)).DistinctBy(person => person.Gid).ToList();
+
+    /// <summary>The users of the crawl among <paramref name="people" />, by their Asana ids.</summary>
+    private Task<Dictionary<string, AsanaUser>> ReadListedAsync(IEnumerable<AsanaPerson> people, CancellationToken cancellationToken)
     {
-        string[] gids = missing.Select(person => person.Gid).ToArray();
-        Dictionary<string, AsanaUser> users = await db.AsanaUsers.AsNoTracking().Where(user => gids.Contains(user.Gid)).ToDictionaryAsync(user => user.Gid, cancellationToken);
+        string[] gids = people.Select(person => person.Gid).Distinct().ToArray();
+        return db.AsanaUsers.AsNoTracking().Where(user => gids.Contains(user.Gid)).ToDictionaryAsync(user => user.Gid, cancellationToken);
+    }
+
+    /// <summary>Finds or makes the person each of <paramref name="missing" /> is, taking what the crawl lists of them from <paramref name="users" />.</summary>
+    private async Task MakeAsync(List<AsanaPerson> missing, IReadOnlyDictionary<string, AsanaUser> users, CancellationToken cancellationToken)
+    {
         List<Arriving> arriving = missing.Select(person => new Arriving(person, users.GetValueOrDefault(person.Gid))).ToList();
         string[] wanted = arriving.Select(person => person.Email).ToArray();
         Dictionary<string, long> ids = new();

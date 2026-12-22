@@ -20,8 +20,11 @@
         }
         @foreach (IGrouping<string, ImportReportRow> source in report.Entries.GroupBy(entry => entry.SourceGid))
         {
-            <div @key="source.Key" id="@($"import-report-{source.Key}")" class="flex flex-col gap-1">
-                <h3 class="font-medium"><UserText Text="@source.First().SourceName"/></h3>
+            <div @key="source.Key" id="@(source.First().IsAboutWholeLoad ? WHOLE_LOAD_ID : $"import-report-{source.Key}")" class="flex flex-col gap-1">
+                @if (!source.First().IsAboutWholeLoad)
+                {
+                    <h3 class="font-medium"><UserText Text="@source.First().SourceName"/></h3>
+                }
                 <ItemList TItem="ImportReportRow" Items="source.ToList()" EmptyText="@string.Empty" IsPlain="true" ItemKey="entry => entry.Id">
                     <ItemTemplate Context="entry">
                         <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
@@ -53,6 +56,9 @@
 }
 
 @code {
+    /// <summary>The id of the list of the entries about the whole load.</summary>
+    private const string WHOLE_LOAD_ID = "import-report-whole-load";
+
     private readonly ImportReportQuery _query = new();
     private ImportReportView? _report;
     private DateTimeOffset? _latestEnd;

@@ -84,7 +84,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         if (StartDayOf(json) is { } start && task.SetStartDate(start) != StartDateFault.None)
             _report.Add(new ReportedLoss(ImportReportKind.TaskStartDateDropped, task.Name, start));
 
-        task.Describe(StoredText.Of(AsanaText.ToMarkdown(json["notes"].AsText(), TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
+        task.Describe(StoredText.Of(AsanaText.ToMarkdown(json["notes"].AsText()).CutTo(TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
         if (parent is not null)
             task.Ancestors = parent.Ancestors.Select(above => new TaskAncestor { Ancestor = above.Ancestor }).Append(new TaskAncestor { Ancestor = parent }).ToList();
 
@@ -198,7 +198,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         (TaskItem task, IEnumerable<JsonObject> stories, string? approval) = batch;
         foreach (JsonObject story in stories)
         {
-            string body = AsanaText.ToMarkdown(story["text"].AsText(), Comment.MAX_BODY_LENGTH);
+            string body = AsanaText.ToMarkdown(story["text"].AsText()).CutTo(Comment.MAX_BODY_LENGTH);
             if (body.Length == 0)
                 continue;
 
