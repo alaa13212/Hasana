@@ -108,9 +108,9 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task A_task_already_in_Hasana_is_not_reported_again_by_the_second_project_that_lists_it()
     {
-        const string SHARED = """{"data":[{"gid":"2100","name":"Alpha","resource_subtype":"milestone","num_subtasks":0}]}""";
-        _crawl.Asana.Changed["projects/1001/tasks"] = SHARED;
-        _crawl.Asana.Changed["projects/1002/tasks"] = SHARED;
+        const string shared = """{"data":[{"gid":"2100","name":"Alpha","resource_subtype":"milestone","num_subtasks":0}]}""";
+        _crawl.Asana.Changed["projects/1001/tasks"] = shared;
+        _crawl.Asana.Changed["projects/1002/tasks"] = shared;
         await CrawlAsBacklogsAsync("Spring release", "Old site");
 
         await _crawl.LoadEverythingAsync();
@@ -176,8 +176,8 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task The_report_is_read_to_its_end_each_read_going_on_after_the_last_entry_of_the_one_before()
     {
-        const int UPDATES = (2 * ImportReportQuery.PAGE_SIZE) + 10;
-        string updates = string.Join(',', Enumerable.Range(1, UPDATES).Select(number =>
+        const int updateCount = (2 * ImportReportQuery.PAGE_SIZE) + 10;
+        string updates = string.Join(',', Enumerable.Range(1, updateCount).Select(number =>
             $$"""{"gid":"{{7000 + number}}","title":"Week {{number}}"{{(number % 2 == 0 ? string.Empty : $",\"created_at\":\"2025-03-{(number % 28) + 1:00}T09:00:00.000Z\"")}}}"""));
         _crawl.Asana.Changed["status_updates/1001"] = $$"""{"data":[{{updates}}]}""";
         await CrawlAsBacklogsAsync("Spring release", "Old site");
@@ -187,11 +187,11 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         while (pages[^1].Entries.Count > 0)
             pages.Add(await _crawl.Load.GetReportAsync(new ImportReportQuery { AfterId = pages[^1].Entries[^1].Id }, Ct));
 
-        const int ALL = UPDATES + 2;
+        const int entryCount = updateCount + 2;
         Assert.Equal([50, 50, 12, 0], pages.Select(page => page.Entries.Count));
-        Assert.All(pages, page => Assert.Equal(ALL, page.Count));
+        Assert.All(pages, page => Assert.Equal(entryCount, page.Count));
         List<ImportReportRow> read = pages.SelectMany(page => page.Entries).ToList();
-        Assert.Equal(ALL, read.DistinctBy(entry => entry.Id).Count());
+        Assert.Equal(entryCount, read.DistinctBy(entry => entry.Id).Count());
         Assert.Equal(["Old site", "Spring release"], read.Select(entry => entry.SourceName).Distinct());
         List<DateOnly?> days = read.Where(entry => entry.Kind == ImportReportKind.StatusUpdateDropped).Select(entry => entry.Date).ToList();
         Assert.Equal(days.OrderBy(day => day ?? DateOnly.MaxValue), days);

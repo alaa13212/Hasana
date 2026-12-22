@@ -36,9 +36,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
 
             ImportReport report = new(new ImportSource(load.LoadId, planned.Portfolio.Gid, name));
             if (facts is null || planned.TeamId is not { } teamId)
-            {
                 report.Add(new ReportedLoss(planned.Portfolio.IsArchived ? ImportReportKind.PortfolioArchived : ImportReportKind.PortfolioUnavailable));
-            }
             else
             {
                 Portfolio portfolio = new()

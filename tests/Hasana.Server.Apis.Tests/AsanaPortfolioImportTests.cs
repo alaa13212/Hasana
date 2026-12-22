@@ -79,7 +79,7 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPortfolio, () => Mapping.ChangePortfolioTeamAsync(new PortfolioTeamChoice { PortfolioId = shelved, TeamId = _games }, Ct));
 
         ChangeSignal onAdmin = new();
-        await using (IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(LiveItem.ImportMapping, onAdmin.SignalAsync))
+        await using (await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(LiveItem.ImportMapping, onAdmin.SignalAsync))
         {
             await ChooseTeamAsync("Launches", _games);
             await onAdmin.WaitAsync();
