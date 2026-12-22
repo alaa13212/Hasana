@@ -221,7 +221,7 @@ A named collection of projects and other portfolios, created for one team by its
 _Avoid_: Program, folder
 
 **Portfolio rollup**:
-What a nested portfolio's row in its parent sums up for a reader: how many of the projects they may read in it, and in the portfolios they may read below it at any depth, last said On track, At risk and Off track in a Status update, each project counted once, and the latest Target finish among them. On desktop the row opens in place to list what the nested portfolio lists.
+What a nested portfolio's row in its parent sums up for a reader: how many of the projects they may read in it, and in the portfolios they may read below it at any depth, last said On track, At risk and Off track in a Status update, each project counted once, and the latest Target finish among them. On desktop the row opens in place to list what the nested portfolio lists; on a phone it opens the nested portfolio's own page, whose back arrow leads to the portfolio it was opened from.
 _Avoid_: Aggregate, totals
 
 **Access request**:
@@ -237,7 +237,7 @@ A Text, Number or Dropdown field that belongs to one portfolio, with a value per
 _Avoid_: Custom field (that belongs to a project and is valued per task)
 
 **Portfolio column**:
-A column of a portfolio's table beside each item's name and summary, shown or hidden for every reader by whoever may change the portfolio: owning team, Project owner, milestones reached, late tasks and last Status update to begin with; start date, next milestone and tasks Waiting in Intake when turned on. It counts only what the reader may read.
+A column of a portfolio's table beside each item's name and summary, shown or hidden for every reader by whoever may change the portfolio: owning team, Project owner, milestones reached, late tasks and last Status update to begin with; start date, next milestone and tasks Waiting in Intake when turned on. It counts only what the reader may read. On a phone each item is a card in place of a row, which keeps the order of the columns: Project owner, milestones reached, late tasks and start date show with its summary, the other columns and the Portfolio fields fold under More fields, and columns that never apply to its kind are left out.
 _Avoid_: Portfolio field (that holds a value people set)
 
 **Project headline**:
