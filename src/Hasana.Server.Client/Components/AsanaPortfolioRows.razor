@@ -1,0 +1,67 @@
+@using Hasana.Application.Import
+@using Hasana.Application.Teams
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="asana-portfolios" Heading="@Localizer["AsanaMappingPortfolios"]">
+    <p class="text-muted text-sm">@Localizer[IsClosed ? "AsanaMappingClosedHint" : "AsanaMappingPortfoliosHint"]</p>
+    <ItemList TItem="PortfolioMappingRow" Items="Rows" EmptyText="@string.Empty" ItemKey="row => row.PortfolioId" ItemId="@(row => $"portfolio-mapping-{row.PortfolioId}")">
+        <ItemTemplate Context="row">
+            <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-3">
+                <p class="flex min-w-0 grow basis-60 flex-wrap items-center gap-2">
+                    <span class="min-w-0 font-medium"><UserText Text="@row.Name"/></span>
+                    @if (row.IsUnavailable)
+                    {
+                        <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
+                    }
+                    else if (row.TeamId is null)
+                    {
+                        <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaImportNoTeamBadge"]</span>
+                    }
+                </p>
+                @if (!IsClosed && Teams is not null)
+                {
+                    <MappingTeamPicker Id="@($"portfolio-team-{row.PortfolioId}")" TeamId="row.TeamId" Teams="Teams" IsDisabled="IsLoading"
+                                       OnChoose="teamId => OnChangeTeam.InvokeAsync(new PortfolioTeamChoice { PortfolioId = row.PortfolioId, TeamId = teamId })"/>
+                }
+                else if (row.TeamName is { } teamName)
+                {
+                    <span class="badge badge-ghost"><UserText Text="@teamName"/></span>
+                }
+            </div>
+        </ItemTemplate>
+    </ItemList>
+    @if (Rows.Count < TotalCount)
+    {
+        <ActionButton Id="show-more-portfolios" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="OnShowMore"/>
+    }
+</PageSection>
+
+@code {
+    /// <summary>The portfolio rows of the page read so far.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortfolioMappingRow> Rows { get; set; } = [];
+
+    /// <summary>How many portfolio rows there are in all.</summary>
+    [Parameter, EditorRequired]
+    public int TotalCount { get; set; }
+
+    /// <summary>Whether the import was closed.</summary>
+    [Parameter]
+    public bool IsClosed { get; set; }
+
+    /// <summary>Whether a load runs, which keeps the teams as they are.</summary>
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    /// <summary>The teams to pick from; null while they load.</summary>
+    [Parameter]
+    public IReadOnlyList<TeamSummary>? Teams { get; set; }
+
+    /// <summary>Runs with the choice of a team for a row.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<PortfolioTeamChoice> OnChangeTeam { get; set; }
+
+    /// <summary>Runs to read the next page of rows.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnShowMore { get; set; }
+}

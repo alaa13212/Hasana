@@ -10,6 +10,8 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 {
     private const int MAX_TICKS = 400;
 
+    private const string PORTFOLIOS = "workspaces/100/portfolios";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public FakeAsana Asana => workspace.Server.Asana;
@@ -71,9 +73,39 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
         Asana.Changed[$"projects/{gid}"] = reply.ToJsonString();
     }
 
-    /// <summary>Has Asana list exactly <paramref name="projects" />, each with the Asana team named.</summary>
+    /// <summary>Has Asana list exactly <paramref name="portfolios" />, open to its whole workspace, each listing the projects and portfolios with the Asana ids given.</summary>
+    public void OfferPortfolios(params (string Gid, string Name, string[] Items)[] portfolios)
+    {
+        Asana.Changed[PORTFOLIOS] = Data(portfolios.Select(portfolio => new JsonObject { ["gid"] = portfolio.Gid, ["name"] = portfolio.Name, ["privacy_setting"] = "public_to_domain" }));
+        foreach ((string gid, string _, string[] items) in portfolios)
+        {
+            DescribePortfolio(gid, "{}");
+            Asana.Changed[$"portfolios/{gid}/items"] = Data(items.Select(item => new JsonObject
+            {
+                ["gid"] = item,
+                ["resource_type"] = item.StartsWith('4') ? "portfolio" : "project",
+                ["name"] = $"Item {item}",
+            }));
+            Asana.Changed[$"memberships/{gid}"] = Data([]);
+        }
+    }
+
+    /// <summary>Adds the members of the JSON object <paramref name="facts" /> to Asana's record of an offered portfolio.</summary>
+    public void DescribePortfolio(string gid, string facts)
+    {
+        JsonObject reply = JsonNode.Parse(Asana.Changed[PORTFOLIOS])!.AsObject();
+        JsonNode record = reply["data"]!.AsArray().Single(portfolio => portfolio!["gid"]!.GetValue<string>() == gid)!;
+        foreach ((string name, JsonNode? value) in JsonNode.Parse(facts)!.AsObject())
+            record[name] = value?.DeepClone();
+
+        Asana.Changed[PORTFOLIOS] = reply.ToJsonString();
+        Asana.Changed[$"portfolios/{gid}"] = new JsonObject { ["data"] = record.DeepClone() }.ToJsonString();
+    }
+
+    /// <summary>Has Asana list exactly <paramref name="projects" />, each with the Asana team named, and no portfolio.</summary>
     public void Offer(params (string Gid, string Name, string? Team)[] projects)
     {
+        OfferPortfolios();
         Asana.Changed["workspaces/100/projects"] = Data(projects.Select(project => new JsonObject { ["gid"] = project.Gid, ["name"] = project.Name, ["archived"] = false }));
         foreach ((string gid, string name, string? team) in projects)
         {
@@ -93,7 +125,7 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     }
 
     /// <summary>Moves the clock on until the import's view shows <paramref name="isDone" />, and returns that view.</summary>
-    private async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isDone, string failure)
+    public async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isDone, string failure)
     {
         for (int attempt = 0; attempt < MAX_TICKS; attempt++)
         {

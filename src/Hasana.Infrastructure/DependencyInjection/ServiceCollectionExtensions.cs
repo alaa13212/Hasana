@@ -350,6 +350,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMappingSigners, MappingSigners>();
         services.AddScoped<IMappingNotices, MappingNotices>();
         services.AddScoped<IMappingRows, MappingRows>();
+        services.AddScoped<IPortfolioRows, PortfolioRows>();
         services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
         services.AddJob<CrawlSlice, CrawlSliceHandler>();
         services.AddScoped<IImportLoadService, ImportLoadService>();
@@ -361,6 +362,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportTasks, ImportTasks>();
         services.AddScoped<IRawCrawl, RawCrawl>();
         services.AddScoped<IProjectLoader, ProjectLoader>();
+        services.AddScoped<IPortfolioLoader, PortfolioLoader>();
         services.AddScoped<IImportLinks, ImportLinks>();
         services.AddJob<ImportSlice, ImportSliceHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();

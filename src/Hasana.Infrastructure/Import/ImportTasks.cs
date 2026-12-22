@@ -50,7 +50,7 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         }
     }
 
-    private static async Task<TaskNode> ReadNodeAsync(RawProjectItems items, JsonObject task, CancellationToken cancellationToken)
+    private static async Task<TaskNode> ReadNodeAsync(StoredRawItems items, JsonObject task, CancellationToken cancellationToken)
     {
         string gid = task["gid"]!.GetValue<string>();
         List<TaskNode> children = new();
