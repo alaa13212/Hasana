@@ -6,6 +6,6 @@ The List and a task's subtasks drag the same way, by a handle on each row. The h
 
 ## Considered Options
 
-- **Pointer events in Hasana's own interop script**: rejected; it means writing and testing touch, scrolling, auto-scroll and drop targets ourselves, which SortableJS already does.
+- **Pointer events in Hasana's own interop script**: rejected; it means writing and testing touch, scrolling, auto-scroll and drop targets ourselves, which SortableJS already does. The Timeline's dependency lines are the exception: a line drawn from one bar to another moves no item, so SortableJS has nothing to drag, and `js/dragging.js` draws it with pointer events.
 - **Blazor's HTML5 drag events**: rejected; they don't fire on most touch phones.
 - **A CDN script tag**: rejected; Hasana needs only PostgreSQL to run (ADR 0008), and an install should not call out to a third party to open a page.

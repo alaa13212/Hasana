@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>Items in lists or columns that the browser lets people drag, by mouse or touch.</summary>
+/// <summary>What the browser lets people drag, by mouse or touch: items in lists, columns or slots, and lines from one bar of a chart to another.</summary>
 public interface IBrowserDragging
 {
     /// <summary>
@@ -16,4 +16,10 @@ public interface IBrowserDragging
     ///     is disposed, passing each drop to <paramref name="onDropped" /> and leaving the items where the page drew them.
     /// </summary>
     Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped);
+
+    /// <summary>
+    ///     Lets a line be drawn from the dot of a bar under <paramref name="root" />, which scrolls at its edges meanwhile, onto another bar until the returned
+    ///     handle is disposed, passing each to <paramref name="onDrawn" />, and lets Enter and Space click the line that has focus.
+    /// </summary>
+    Task<IAsyncDisposable> EnableDrawingAsync(ElementReference root, Func<DrawnLine, Task> onDrawn);
 }

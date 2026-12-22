@@ -1,0 +1,28 @@
+using Hasana.Application.Tasks;
+
+namespace Hasana.Application.Projects;
+
+/// <summary>What the tasks a project shows wait on, as its Timeline draws it.</summary>
+public sealed record ProjectDependencies
+{
+    /// <summary>No dependencies.</summary>
+    public static ProjectDependencies None { get; } = new();
+
+    /// <summary>The dependencies of the dated tasks shown on dated tasks the caller may read, and those of <see cref="OutsideTasks" /> on either.</summary>
+    public IReadOnlyList<DependencyLine> Lines { get; init; } = [];
+
+    /// <summary>The dated tasks in no list of the project that block a dated one shown and that the caller may read, the earliest first; only open ones when the project shows only those.</summary>
+    public IReadOnlyList<TaskRow> OutsideTasks { get; init; } = [];
+
+    /// <summary>The ids of the open tasks shown that wait on an open task the caller may not read.</summary>
+    public IReadOnlyList<long> TaskIdsWaitingOnPrivate { get; init; } = [];
+
+    /// <summary>The ids of the dated tasks shown and of <see cref="OutsideTasks" /> that the caller may change.</summary>
+    public IReadOnlySet<long> ChangeableTaskIds { get; init; } = new HashSet<long>();
+
+    /// <summary>Whether the caller may link the two tasks, retype their dependency and remove it: they may change either.</summary>
+    public bool CanLink(long taskId, long otherTaskId) => ChangeableTaskIds.Contains(taskId) || ChangeableTaskIds.Contains(otherTaskId);
+
+    /// <summary>The ids of the open tasks whose dates break a dependency on an open task they wait on that the caller may read, found anew at each call.</summary>
+    public IReadOnlySet<long> FindTaskIdsInConflict() => Lines.Where(line => line.IsInConflict).Select(line => line.BlockedTaskId).ToHashSet();
+}

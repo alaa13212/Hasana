@@ -6534,4 +6534,19 @@
   <data name="DatedOnceCommitted" xml:space="preserve">
     <value>في الوارد: يُحدَّد تاريخها حين يلتزم الفريق</value>
   </data>
+  <data name="TaskBlocksTask" xml:space="preserve">
+    <value>«{0}» تعترض «{1}»</value>
+  </data>
+  <data name="DependencyInConflict" xml:space="preserve">
+    <value>التواريخ تخالف هذا الاعتماد</value>
+  </data>
+  <data name="OutsideThisProject" xml:space="preserve">
+    <value>خارج هذا المشروع</value>
+  </data>
+  <data name="WaitsOnPrivateTask" xml:space="preserve">
+    <value>تنتظر مهمة خاصة</value>
+  </data>
+  <data name="DrawDependency" xml:space="preserve">
+    <value>اسحب إلى شريط آخر لتنتظر مهمته هذه المهمة</value>
+  </data>
 </root>

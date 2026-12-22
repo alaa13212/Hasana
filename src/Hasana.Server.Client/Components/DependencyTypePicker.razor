@@ -1,0 +1,33 @@
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (CanChange)
+{
+    <OptionPicker TValue="DependencyType" Id="@Id" Label="@Localizer["DependencyType"]" IsLabelHidden="true" Class="select-xs dependency-type"
+                  Items="TYPES" ItemText="Localizer.Name" Value="Type" ValueChanged="OnRetype"/>
+}
+else
+{
+    <span class="badge badge-ghost badge-sm dependency-type">@Localizer.Name(Type)</span>
+}
+
+@code {
+    private static readonly IReadOnlyList<DependencyType> TYPES = Enum.GetValues<DependencyType>();
+
+    /// <summary>The picker's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The type of the dependency.</summary>
+    [Parameter, EditorRequired]
+    public DependencyType Type { get; set; }
+
+    /// <summary>Whether the reader may retype the dependency, without which its type is only named.</summary>
+    [Parameter]
+    public bool CanChange { get; set; }
+
+    /// <summary>Runs with the type the person changes the dependency to.</summary>
+    [Parameter]
+    public EventCallback<DependencyType> OnRetype { get; set; }
+}

@@ -1,17 +1,17 @@
+using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Visibility;
 
 namespace Hasana.Infrastructure.Shifting;
 
-/// <summary>Which tasks are in conflict with the tasks they wait on.</summary>
+/// <summary>The dependencies between dated tasks and which of them are in conflict: those whose dates break them while both tasks are open.</summary>
 internal interface IDependencyConflicts
 {
-    /// <summary>The ids of the open ones of <paramref name="tasks" /> that overlap an open task they wait on now, as their dependency's type ties them, among those <paramref name="scope" /> reads.</summary>
-    Task<IReadOnlyList<long>> InConflictAsync(IQueryable<TaskItem> tasks, ReadScope scope, CancellationToken cancellationToken);
+    /// <summary>Those of <paramref name="links" /> whose two tasks have dates, by their tasks, each with whether it is in conflict.</summary>
+    Task<IReadOnlyList<DependencyLine>> ReadLinesAsync(IQueryable<Dependency> links, CancellationToken cancellationToken);
 
-    /// <summary>The open tasks with an assignee among those with <paramref name="taskIds" /> that overlap a task they wait on now, as their dependency's type ties them.</summary>
+    /// <summary>The open tasks with an assignee among those with <paramref name="taskIds" /> that a dependency they wait by leaves in conflict now.</summary>
     Task<IReadOnlyList<TaskItem>> AssignedInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
-    /// <summary>Whether the blocked task of <paramref name="link" /> overlaps its blocking task, by their dates as they stand in the open change, as its type ties them.</summary>
-    Task<bool> OverlapsAsync(Dependency link, CancellationToken cancellationToken);
+    /// <summary>Whether <paramref name="link" /> is in conflict, by the dates of its tasks as they stand in the open change.</summary>
+    Task<bool> IsInConflictAsync(Dependency link, CancellationToken cancellationToken);
 }

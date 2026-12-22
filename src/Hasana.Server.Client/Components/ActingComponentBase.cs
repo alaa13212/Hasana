@@ -148,6 +148,13 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
     }
 
+    /// <summary>Forgets what the last change was refused for.</summary>
+    protected void ForgetRefusal()
+    {
+        if (!_isLoadRefusal)
+            Refusal = null;
+    }
+
     private async Task QueueReloadAfterInFlightAsync(long requestedVersion)
     {
         if (_inFlightLoad is { } running)

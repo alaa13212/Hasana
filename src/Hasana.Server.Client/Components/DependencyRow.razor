@@ -1,6 +1,5 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
-@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="dependency-row">
@@ -18,22 +17,15 @@
     {
         <span class="dependency-name text-muted" id="@($"{IdPrefix}-private")">@Localizer["PrivateTask"]</span>
     }
+    <DependencyTypePicker Id="@($"{IdPrefix}-type-{View.TaskId}")" Type="View.Type" CanChange="View.CanChange" OnRetype="OnRetype"/>
     @if (View.CanChange)
     {
-        <OptionPicker TValue="DependencyType" Id="@($"{IdPrefix}-type-{View.TaskId}")" Label="@Localizer["DependencyType"]" IsLabelHidden="true" Class="select-xs dependency-type"
-                      Items="TYPES" ItemText="Localizer.Name" Value="View.Type" ValueChanged="OnRetype"/>
         <ActionButton Id="@($"{IdPrefix}-remove-{View.TaskId}")" Class="btn-ghost btn-xs btn-square" Text="@Localizer["RemoveDependency"]" Icon="IconName.Close"
                       AriaLabel="@Localizer["RemoveDependency"]" OnClick="OnRemove"/>
-    }
-    else
-    {
-        <span class="badge badge-ghost badge-sm dependency-type">@Localizer.Name(View.Type)</span>
     }
 </div>
 
 @code {
-    private static readonly IReadOnlyList<DependencyType> TYPES = Enum.GetValues<DependencyType>();
-
     /// <summary>The dependency the row shows.</summary>
     [Parameter, EditorRequired]
     public DependencyView View { get; set; } = null!;

@@ -6,6 +6,7 @@ using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
@@ -751,7 +752,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
 
         long[] broken = [.. blocked.Where(task => task.Key.Due < MONDAY || task.Key == (DependencyType.FinishToStart, MONDAY)).Select(task => task.Value), unassigned];
         Assert.Equal(broken.Order(), await InConflictAsync(_omar, _project));
-        Assert.Empty((await _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).TaskIdsInConflict);
+        Assert.Empty((await _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Dependencies.FindTaskIdsInConflict());
     }
 
     [Fact]
@@ -765,7 +766,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty(await InConflictAsync(_omar, _project));
         Assert.Equal([ink], await InConflictAsync(_mona, _project));
         FilterGroup late = new() { Conditions = [new FilterCondition { Field = FilterField.Late, Operator = FilterOperator.Is }] };
-        Assert.Empty((await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, Where = late, ShouldFindConflicts = true }, Ct)).TaskIdsInConflict);
+        Assert.Empty((await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, Where = late, ShouldReadDependencies = true }, Ct)).Dependencies.FindTaskIdsInConflict());
     }
 
     [Fact]
@@ -812,9 +813,207 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty(await InConflictAsync(_huda, backlog));
     }
 
+    [Fact]
+    public async Task A_projects_lines_name_each_dependency_between_dated_tasks_the_reader_may_read_with_whether_the_dates_break_it()
+    {
+        await SetModeAsync(_project, ShiftMode.None);
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), MONDAY);
+        long colour = await ArtTaskAsync((_project, "Colour the hero"), TUESDAY);
+        long undated = await _mona.QuickAddAsync(_project, "Frame the page");
+        long secret = await ArtTaskAsync((await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private)), "Contract"), THURSDAY);
+        foreach ((long, long) link in new[] { (_sketch, ink), (_sketch, undated), (secret, colour) })
+            await BlocksAsync(link, _mona);
+        await _workspace.Server.Api<IDependencyService>(_mona.Browser).SetDependencyAsync(
+            new DependencyForm { TaskId = colour, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy, Type = DependencyType.FinishToFinish }, Ct);
+
+        DependencyLine[] known = [new(_sketch, ink, DependencyType.FinishToStart, true), new(_sketch, colour, DependencyType.FinishToFinish, false)];
+        ProjectDependencies seen = await DependenciesAsync(_omar, _project);
+        Assert.Equal(known, seen.Lines);
+        Assert.Empty(seen.OutsideTasks);
+        Assert.Equal([colour], seen.TaskIdsWaitingOnPrivate);
+        ProjectDependencies whole = await DependenciesAsync(_mona, _project);
+        Assert.Equal([.. known, new DependencyLine(secret, colour, DependencyType.FinishToStart, true)], whole.Lines);
+        Assert.Equal(secret, Assert.Single(whole.OutsideTasks).Id);
+        Assert.Empty(whole.TaskIdsWaitingOnPrivate);
+
+        await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = secret, Status = WorkStatus.Done }, Ct);
+        await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _sketch, Status = WorkStatus.Done }, Ct);
+
+        seen = await DependenciesAsync(_omar, _project);
+        Assert.Equal(known.Select(line => line with { IsInConflict = false }), seen.Lines);
+        Assert.Empty(seen.TaskIdsWaitingOnPrivate);
+    }
+
+    [Fact]
+    public async Task A_projects_outside_tasks_are_the_dated_ones_in_no_list_of_it_that_block_a_dated_one_it_shows()
+    {
+        long backlog = await _mona.CreateBacklogAsync("Ideas", _art);
+        long late = await ArtTaskAsync((backlog, "Print the poster"), THURSDAY);
+        long early = await ArtTaskAsync((backlog, "Try a darker palette"), MONDAY);
+        long undated = await _mona.QuickAddAsync(backlog, "Someday");
+        long waiting = await ArtTaskAsync((backlog, "Frame the page"), NEXT_MONDAY);
+        long listed = await ArtTaskAsync((backlog, "Choose the font"), MONDAY);
+        await _workspace.Server.Api<ITaskHomeService>(_mona.Browser).AddHomeAsync(new AddHomeForm { TaskId = listed, ProjectId = _project }, Ct);
+        long subtask = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _sketch, Name = "Pose" }, Ct);
+        await MoveDueAsync(new DueMove(_mona, subtask, MONDAY));
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        foreach ((long, long) link in new[] { (late, ink), (early, ink), (undated, ink), (listed, ink), (subtask, ink), (ink, waiting), (_sketch, late) })
+            await BlocksAsync(link, _mona);
+
+        ProjectDependencies seen = await DependenciesAsync(_omar, _project);
+        Assert.Equal([early, late], seen.OutsideTasks.Select(task => task.Id));
+        Assert.Contains(seen.Lines, line => (line.BlockingTaskId, line.BlockedTaskId) == (_sketch, late));
+        Assert.DoesNotContain(seen.Lines, line => line.BlockedTaskId == waiting || line.BlockingTaskId == undated);
+
+        await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = early, Status = WorkStatus.Done }, Ct);
+        Assert.Equal([early, late], (await DependenciesAsync(_omar, _project)).OutsideTasks.Select(task => task.Id));
+        Assert.Equal([late], (await DependenciesAsync(_omar, (_project, TaskFilter.Incomplete))).OutsideTasks.Select(task => task.Id));
+    }
+
+    [Fact]
+    public async Task A_project_says_which_of_its_tasks_and_the_outside_ones_the_reader_may_change_and_so_link()
+    {
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), MONDAY);
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        await BlocksAsync((idea, ink), _mona);
+        TestWorkspace.Member nora = await _workspace.AddPersonToAsync("Nora Aziz", (_engineering, TeamRole.Member));
+
+        Assert.Equal(new[] { _sketch, idea, ink }.Order(), (await DependenciesAsync(_huda, _project)).ChangeableTaskIds.Order());
+        ProjectDependencies omars = await DependenciesAsync(_omar, _project);
+        Assert.Equal([_sketch], omars.ChangeableTaskIds);
+        Assert.Equal((true, false), (omars.CanLink(ink, _sketch), omars.CanLink(ink, idea)));
+        Assert.Empty((await DependenciesAsync(nora, _project)).ChangeableTaskIds);
+    }
+
+    [Fact]
+    public async Task An_outside_task_renamed_or_linked_to_wait_on_a_projects_task_reaches_a_reader_of_that_project()
+    {
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), MONDAY);
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        await BlocksAsync((idea, ink), _mona);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
+        await signal.DrainAsync();
+
+        await _mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = idea, Name = "Try a lighter palette" }, Ct);
+        await signal.WaitAsync();
+        Assert.Equal("Try a lighter palette", Assert.Single((await DependenciesAsync(_omar, _project)).OutsideTasks).Name);
+
+        await signal.DrainAsync();
+        await BlocksAsync((_sketch, idea), _mona);
+        await signal.WaitAsync();
+        Assert.Contains((await DependenciesAsync(_omar, _project)).Lines, line => line.BlockedTaskId == idea);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_outside_task_going_out_of_a_readers_sight_with_its_project_or_by_a_move_and_coming_back_reaches_that_reader_of_the_project_it_blocks(bool isMoved)
+    {
+        ITaskHomeService homes = _workspace.Server.Api<ITaskHomeService>(_mona.Browser);
+        long ideas = await _mona.CreateBacklogAsync("Ideas", _art);
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        long idea = await ArtTaskAsync((ideas, "Try a darker palette"), MONDAY);
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        await BlocksAsync((idea, ink), _mona);
+        if (isMoved)
+            await homes.AddHomeAsync(new AddHomeForm { TaskId = idea, ProjectId = secret }, Ct);
+
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
+        await signal.DrainAsync();
+
+        await (isMoved ? homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = idea, ProjectId = ideas }, Ct) : ShowIdeasAsync(ItemVisibility.Private));
+        await signal.WaitAsync();
+        ProjectDependencies hidden = await DependenciesAsync(_omar, _project);
+        Assert.Empty(hidden.OutsideTasks);
+        Assert.Equal([ink], hidden.TaskIdsWaitingOnPrivate);
+
+        await signal.DrainAsync();
+        await (isMoved ? homes.AddHomeAsync(new AddHomeForm { TaskId = idea, ProjectId = ideas }, Ct) : ShowIdeasAsync(ItemVisibility.Public));
+        await signal.WaitAsync();
+        ProjectDependencies shown = await DependenciesAsync(_omar, _project);
+        Assert.Equal(idea, Assert.Single(shown.OutsideTasks).Id);
+        Assert.Empty(shown.TaskIdsWaitingOnPrivate);
+
+        Task ShowIdeasAsync(ItemVisibility visibility) => _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ideas, Visibility = visibility }, Ct);
+    }
+
+    [Fact]
+    public async Task An_outside_task_asked_of_a_team_or_paused_with_no_new_status_reaches_a_reader_of_the_project_it_blocks()
+    {
+        long contract = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private)), "Contract");
+        await MoveDueAsync(new DueMove(_mona, contract, MONDAY));
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        await BlocksAsync((contract, ink), _mona);
+        Assert.Equal([ink], (await DependenciesAsync(_lina, _project)).TaskIdsWaitingOnPrivate);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_lina.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
+        await signal.DrainAsync();
+
+        await _mona.AssignTeamAsync(contract, _engineering);
+        await signal.WaitAsync();
+        TaskRow asked = Assert.Single((await DependenciesAsync(_lina, _project)).OutsideTasks);
+        Assert.Equal((contract, false), (asked.Id, asked.IsPaused));
+
+        long deliverable = await RequestDeclinedApprovalAsync(contract);
+        TaskRow declined = Assert.Single((await DependenciesAsync(_lina, _project)).OutsideTasks);
+        Assert.Equal((WorkStatus.InReview, false), (declined.Status, declined.IsPaused));
+        await signal.DrainAsync();
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = contract, Deliverables = [new DeliverableForm { Id = deliverable, TeamId = _art }] }, Ct);
+        await signal.WaitAsync();
+        TaskRow paused = Assert.Single((await DependenciesAsync(_lina, _project)).OutsideTasks);
+        Assert.Equal((WorkStatus.InReview, true), (paused.Status, paused.IsPaused));
+    }
+
+    [Fact]
+    public async Task A_dependency_between_two_outside_tasks_added_retyped_or_removed_reaches_a_reader_of_the_project_both_block()
+    {
+        IDependencyService dependencies = _workspace.Server.Api<IDependencyService>(_mona.Browser);
+        long idea = await ArtTaskAsync((await _mona.CreateBacklogAsync("Ideas", _art), "Try a darker palette"), MONDAY);
+        long poster = await ArtTaskAsync((await _mona.CreateBacklogAsync("Posters", _art), "Print the poster"), WEDNESDAY);
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        foreach (long blocking in new[] { idea, poster })
+            await BlocksAsync((blocking, ink), _mona);
+
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
+        await signal.DrainAsync();
+        foreach (DependencyType type in new[] { DependencyType.FinishToStart, DependencyType.StartToStart })
+        {
+            await dependencies.SetDependencyAsync(new DependencyForm { TaskId = idea, OtherTaskId = poster, Direction = DependencyDirection.Blocking, Type = type }, Ct);
+            await signal.WaitAsync();
+            Assert.Equal(type, Assert.Single((await DependenciesAsync(_omar, _project)).Lines, line => line.BlockedTaskId == poster).Type);
+            await signal.DrainAsync();
+        }
+
+        await dependencies.RemoveDependencyAsync(new DependencyLinkForm { TaskId = idea, OtherTaskId = poster, Direction = DependencyDirection.Blocking }, Ct);
+        await signal.WaitAsync();
+        Assert.DoesNotContain((await DependenciesAsync(_omar, _project)).Lines, line => line.BlockedTaskId == poster);
+    }
+
+    [Fact]
+    public async Task A_task_moved_earlier_than_a_closed_blocking_task_tells_nobody_of_a_conflict()
+    {
+        await SetModeAsync(_project, ShiftMode.None);
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), THURSDAY);
+        await BlocksAsync((_sketch, ink), _mona);
+        await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _sketch, Status = WorkStatus.Done }, Ct);
+
+        await MoveDueAsync(new DueMove(_mona, ink, MONDAY));
+
+        Assert.Equal(0, await _workspace.ToldAsync(_huda, NoticeKind.LeftInConflict));
+        Assert.Empty(await InConflictAsync(_huda, _project));
+    }
+
+    /// <summary>What the project's tasks wait on, as the reader's Timeline draws it.</summary>
+    private static Task<ProjectDependencies> DependenciesAsync(TestWorkspace.Member reader, long projectId) => DependenciesAsync(reader, (projectId, TaskFilter.All));
+
+    private static async Task<ProjectDependencies> DependenciesAsync(TestWorkspace.Member reader, (long ProjectId, TaskFilter Filter) view) =>
+        (await reader.Projects.GetProjectAsync(new ProjectQuery { ProjectId = view.ProjectId, Filter = view.Filter, ShouldReadDependencies = true }, Ct)).Dependencies;
+
     /// <summary>The ids of the project's tasks in conflict, of those the reader may read.</summary>
-    private static async Task<IEnumerable<long>> InConflictAsync(TestWorkspace.Member reader, long projectId) =>
-        (await reader.Projects.GetProjectAsync(new ProjectQuery { ProjectId = projectId, Filter = TaskFilter.All, ShouldFindConflicts = true }, Ct)).TaskIdsInConflict.Order();
+    private static async Task<IEnumerable<long>> InConflictAsync(TestWorkspace.Member reader, long projectId) => (await DependenciesAsync(reader, projectId)).FindTaskIdsInConflict().Order();
 
     private static Task<DateChangeResult> MoveDueAsync(DueMove move) =>
         move.Mover.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = move.TaskId, Due = new DateUpdate(move.Due), IsNoticeHeld = move.IsHeld }, Ct);
@@ -842,6 +1041,15 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _mona.QuickAddAsync(made.ProjectId, made.Name);
         await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = _huda.Id, DueDate = due }, Ct);
         return task;
+    }
+
+    /// <summary>Asks Huda to approve the task, has them decline, which leaves nobody to answer, and returns the deliverable.</summary>
+    private async Task<long> RequestDeclinedApprovalAsync(long taskId)
+    {
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = taskId, Deliverables = [new DeliverableForm { ReviewerIds = [_huda.Id] }] }, Ct);
+        long deliverable = Assert.Single((await _mona.Tasks.GetTaskAsync(taskId, Ct)).Review!.Deliverables).Id;
+        await _huda.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = taskId, DeliverableId = deliverable, Comment = "Away" }, Ct);
+        return deliverable;
     }
 
     private async Task PauseAsync(long taskId)

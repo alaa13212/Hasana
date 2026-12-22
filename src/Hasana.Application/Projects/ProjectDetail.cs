@@ -32,8 +32,8 @@ public sealed record ProjectDetail(
     /// <summary>The start date and Target finish of a Delivery project.</summary>
     public ProjectDates Dates { get; init; } = ProjectDates.None;
 
-    /// <summary>The ids of the open tasks among those shown whose dates break a dependency on an open task they wait on that the caller may read; none unless the query asks for them.</summary>
-    public IReadOnlyList<long> TaskIdsInConflict { get; init; } = [];
+    /// <summary>What the tasks shown wait on; none unless the query asks for it.</summary>
+    public ProjectDependencies Dependencies { get; init; } = ProjectDependencies.None;
 
     /// <summary>The view of <paramref name="project" />, whose team is loaded, as <paramref name="facts" /> shape it on the day they hold.</summary>
     public static ProjectDetail From(Project project, ProjectViewFacts facts) =>
@@ -43,6 +43,6 @@ public sealed record ProjectDetail(
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
             Dates = ProjectDates.From(project, facts.Today),
-            TaskIdsInConflict = facts.TaskIdsInConflict,
+            Dependencies = facts.Dependencies,
         };
 }

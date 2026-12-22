@@ -6534,4 +6534,19 @@
   <data name="DatedOnceCommitted" xml:space="preserve">
     <value>In intake: dated once the team commits</value>
   </data>
+  <data name="TaskBlocksTask" xml:space="preserve">
+    <value>“{0}” blocks “{1}”</value>
+  </data>
+  <data name="DependencyInConflict" xml:space="preserve">
+    <value>The dates break this dependency</value>
+  </data>
+  <data name="OutsideThisProject" xml:space="preserve">
+    <value>Outside this project</value>
+  </data>
+  <data name="WaitsOnPrivateTask" xml:space="preserve">
+    <value>Waits on a Private task</value>
+  </data>
+  <data name="DrawDependency" xml:space="preserve">
+    <value>Drag onto another bar to make that task wait on this one</value>
+  </data>
 </root>

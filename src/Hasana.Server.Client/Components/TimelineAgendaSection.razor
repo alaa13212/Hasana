@@ -44,7 +44,7 @@
 
     /// <summary>The ids of the tasks whose dates break a dependency.</summary>
     [Parameter]
-    public IReadOnlyList<long> TaskIdsInConflict { get; set; } = [];
+    public IReadOnlySet<long> TaskIdsInConflict { get; set; } = new HashSet<long>();
 
     /// <summary>Runs with the id of the task that is tapped.</summary>
     [Parameter]

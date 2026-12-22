@@ -21,8 +21,8 @@ internal interface ITaskAccess
     /// </summary>
     Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken);
 
-    /// <summary>The ids of the <paramref name="tasks" /> the caller may change, as <see cref="CanChangeAsync" /> says, in one query for the held ones and one for each team.</summary>
-    Task<IReadOnlySet<long>> FindChangeableAsync(IReadOnlyList<TaskItem> tasks, CancellationToken cancellationToken);
+    /// <summary>The ids of the <paramref name="tasks" /> the caller may change, as <see cref="CanChangeAsync" /> says.</summary>
+    Task<IReadOnlySet<long>> FindChangeableAsync(IQueryable<TaskItem> tasks, CancellationToken cancellationToken);
 
     /// <summary>The ids among <paramref name="otherIds" /> of the tasks the caller may link to <paramref name="task" />: those they may read, where they may change <paramref name="task" /> or that one.</summary>
     Task<IReadOnlySet<long>> FindLinkableAsync(TaskItem task, IReadOnlyList<long> otherIds, CancellationToken cancellationToken);
