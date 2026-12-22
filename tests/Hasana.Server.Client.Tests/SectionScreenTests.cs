@@ -51,8 +51,8 @@ public sealed class SectionScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Edit Polish", "Remove the section Polish", "Move Polish. Drag it, or press the up and down arrow keys.")]
-    [InlineData("ar", "تعديل Polish", "إزالة القسم Polish", "نقل Polish. اسحبها أو استخدم سهمي الأعلى والأسفل.")]
+    [InlineData("en", "Edit \u2068Polish\u2069", "Remove the section \u2068Polish\u2069", "Move \u2068Polish\u2069. Drag it, or press the up and down arrow keys.")]
+    [InlineData("ar", "تعديل \u2068Polish\u2069", "إزالة القسم \u2068Polish\u2069", "نقل \u2068Polish\u2069. اسحبها أو استخدم سهمي الأعلى والأسفل.")]
     public void A_project_s_section_is_renamed_removed_and_moved_from_its_heading_in_the_list_and_on_the_board(string code, string edit, string remove, string move)
     {
         UseLanguage(code);
@@ -189,8 +189,8 @@ public sealed class SectionScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add section", "Edit Rigging", "Remove the section Rigging", "Add subtask…")]
-    [InlineData("ar", "إضافة قسم", "تعديل Rigging", "إزالة القسم Rigging", "أضف مهمة فرعية…")]
+    [InlineData("en", "Add section", "Edit \u2068Rigging\u2069", "Remove the section \u2068Rigging\u2069", "Add subtask…")]
+    [InlineData("ar", "إضافة قسم", "تعديل \u2068Rigging\u2069", "إزالة القسم \u2068Rigging\u2069", "أضف مهمة فرعية…")]
     public void The_pane_shows_subtasks_under_their_sections_with_those_in_none_first(string code, string addSection, string edit, string remove, string placeholder)
     {
         UseLanguage(code);

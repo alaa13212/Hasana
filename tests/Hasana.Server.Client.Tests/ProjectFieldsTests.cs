@@ -91,7 +91,7 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectFields> list = Show();
 
-        Assert.Equal("Take Notes off the list", list.Find("#unlist-field-1").GetAttribute("aria-label"));
+        Assert.Equal("Take \u2068Notes\u2069 off the list", list.Find("#unlist-field-1").GetAttribute("aria-label"));
         list.Find("#unlist-field-1").Click();
         list.Find("#relist-field-4").Click();
 
@@ -138,7 +138,7 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectFields> list = Show();
 
-        Assert.Equal("Edit Size", list.Find("#edit-field-3-open").GetAttribute("aria-label"));
+        Assert.Equal("Edit \u2068Size\u2069", list.Find("#edit-field-3-open").GetAttribute("aria-label"));
         list.Find("#edit-field-3-name").Change("T-shirt size");
         list.Find("#edit-field-3-options-add").Click();
         list.Find("#edit-field-3-options-2").Change("Huge");

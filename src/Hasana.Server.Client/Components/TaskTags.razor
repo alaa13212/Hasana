@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @inject ITagService TagService
 @inject IStringLocalizer<Strings> Localizer
@@ -23,7 +24,7 @@ else if (Detail.Tags.Count > 0 || Refusal is not null)
                 <TagChip @key="tag.Id" Name="@tag.Name" Colour="tag.Colour">
                     @if (Detail.CanEdit)
                     {
-                        <button id="@($"remove-tag-{tag.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveTag", tag.Name]"
+                        <button id="@($"remove-tag-{tag.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveTag", tag.Name.Isolated()]"
                                 @onclick="() => RemoveAsync(tag)">
                             <Icon Name="IconName.Close" Class="size-3"/>
                         </button>

@@ -20,7 +20,7 @@ internal sealed class MentionExtension : IMarkdownExtension
     }
 
     /// <summary>
-    ///     Writes a mention as a link when the item has a page, otherwise as a span, always with its name escaped. A file that is not ready is a span of
+    ///     Writes a mention as a link when the item has a page, otherwise as a span, always with its name escaped and isolated in its own direction. A file that is not ready is a span of
     ///     the class <c>mention-blocked</c> with where it stands in <c>data-scan</c>. A private item is an
     ///     empty span of the classes <c>mention mention-private</c> with its kind in <c>data-kind</c>, for the page to fill in with words.
     /// </summary>
@@ -47,9 +47,9 @@ internal sealed class MentionExtension : IMarkdownExtension
             }
 
             if (obj.Item.Address is { } address)
-                renderer.Write("<a href=\"").WriteEscapeUrl(address).Write("\" class=\"mention\">");
+                renderer.Write("<a href=\"").WriteEscapeUrl(address).Write("\" class=\"mention\" dir=\"auto\">");
             else
-                renderer.Write("<span class=\"mention\">");
+                renderer.Write("<span class=\"mention\" dir=\"auto\">");
 
             renderer.WriteEscape(obj.Item.Text);
             renderer.Write(obj.Item.Address is null ? "</span>" : "</a>");
@@ -66,7 +66,7 @@ internal sealed class MentionExtension : IMarkdownExtension
         /// <summary>A link that opens the file beside the page, holding the picture itself when it is shown in place.</summary>
         private static void WriteFile(HtmlRenderer renderer, (string Address, AttachmentDisplay Display, string Name) file)
         {
-            renderer.Write("<a href=\"").WriteEscapeUrl(file.Address).Write("\" class=\"mention\" target=\"_blank\" rel=\"noopener\">");
+            renderer.Write("<a href=\"").WriteEscapeUrl(file.Address).Write("\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">");
             if (file.Display == AttachmentDisplay.Image)
             {
                 renderer.Write("<img src=\"").WriteEscapeUrl(file.Address).Write("\" loading=\"lazy\" alt=\"");

@@ -261,8 +261,8 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Back to Roadmap")]
-    [InlineData("ar", "العودة إلى Roadmap")]
+    [InlineData("en", "Back to \u2068Roadmap\u2069")]
+    [InlineData("ar", "العودة إلى \u2068Roadmap\u2069")]
     public void A_nested_portfolio_opened_from_its_parent_leads_back_to_it(string code, string back)
     {
         UseLanguage(code);

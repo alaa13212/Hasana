@@ -1,4 +1,5 @@
 @using Hasana.Application.Branding
+@using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <picture class="contents">
@@ -6,7 +7,7 @@
     {
         <source media="(prefers-color-scheme: dark)" srcset="@BrandingRoutes.LogoPathOf(dark)"/>
     }
-    <img class="@($"organisation-logo {Class}".TrimEnd())" src="@BrandingRoutes.LogoPathOf(LogoId)" alt="@(IsAlone ? Localizer["LogoOf", Name] : string.Empty)"/>
+    <img class="@($"organisation-logo {Class}".TrimEnd())" src="@BrandingRoutes.LogoPathOf(LogoId)" alt="@(IsAlone ? Localizer["LogoOf", Name.Isolated()] : string.Empty)"/>
 </picture>
 
 @code {

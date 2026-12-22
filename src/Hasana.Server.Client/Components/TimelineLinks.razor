@@ -1,3 +1,4 @@
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
@@ -45,7 +46,7 @@
     /// <summary>Which task blocks which, how, and whether their dates break it.</summary>
     private string TextOf(TimelineLink link)
     {
-        string text = $"{Localizer["TaskBlocksTask", link.Blocking.Name, link.Blocked.Name]} · {Localizer.Name(link.Dependency.Type)}";
+        string text = $"{Localizer["TaskBlocksTask", link.Blocking.Name.Isolated(), link.Blocked.Name.Isolated()]} · {Localizer.Name(link.Dependency.Type)}";
         return link.Dependency.IsInConflict ? $"{text} · {Localizer["DependencyInConflict"]}" : text;
     }
 }

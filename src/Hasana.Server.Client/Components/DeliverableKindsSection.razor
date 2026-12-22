@@ -23,7 +23,7 @@
                     @if (kind.LinkHost.Length > 0)
                     {
                         <span> · </span>
-                        <bdi dir="ltr">@Localizer["DeliverableKindLinkOn", kind.LinkHost]</bdi>
+                        <span>@Localizer.WithUserText("DeliverableKindLinkOn", kind.LinkHost)</span>
                     }
                 </span>
                 @if (kind.TeamId != TeamId)

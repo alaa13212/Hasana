@@ -41,7 +41,7 @@
                         }
                         else if (row.Signers.Count > 0)
                         {
-                            <span class="text-muted">@Localizer.WithUserText("AsanaAwaitingLeads", string.Join(", ", row.Signers.Select(signer => signer.Name)))</span>
+                            <span class="text-muted">@Localizer.WithUserText("AsanaAwaitingLeads", new ListedText(row.Signers.Select(signer => signer.Name)))</span>
                         }
                     </p>
                     @if (row is { SignOff: MappingSignOff.SentBack, Note: { } note })

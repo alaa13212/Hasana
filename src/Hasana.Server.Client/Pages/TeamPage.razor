@@ -5,6 +5,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Capacity
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
@@ -87,7 +88,7 @@ else
                                         <OptionPicker TValue="TeamRole" Id="@($"role-{member.PersonId}")" Label="@Localizer["Role"]" IsLabelHidden="true" Items="ROLES"
                                                       ItemText="Localizer.Name" Value="member.Role" ValueChanged="role => SetRoleAsync(member, role)" Class="select-sm w-auto"/>
                                         <ActionButton Id="@($"remove-{member.PersonId}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
-                                                      AriaLabel="@Localizer["RemoveMember", member.Name]" OnClick="() => RemoveAsync(member)"/>
+                                                      AriaLabel="@Localizer["RemoveMember", member.Name.Isolated()]" OnClick="() => RemoveAsync(member)"/>
                                     }
                                     else
                                     {

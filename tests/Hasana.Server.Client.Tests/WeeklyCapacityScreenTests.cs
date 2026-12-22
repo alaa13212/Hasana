@@ -109,8 +109,8 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Capacity: 3", "Weekly capacity of Sara Al-Qahtani")]
-    [InlineData("ar", "السعة: 3", "السعة الأسبوعية لـ Sara Al-Qahtani")]
+    [InlineData("en", "Capacity: 3", "Weekly capacity of \u2068Sara Al-Qahtani\u2069")]
+    [InlineData("ar", "السعة: 3", "السعة الأسبوعية لـ \u2068Sara Al-Qahtani\u2069")]
     public void A_workspace_admin_sets_a_capacity_from_the_People_page(string code, string button, string title)
     {
         UseLanguage(code);

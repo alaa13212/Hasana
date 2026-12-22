@@ -44,8 +44,8 @@ public sealed class TimelineSubtaskScreenTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "2 · Subtasks of Sketch the hero", "Subtask of Sketch the hero")]
-    [InlineData("ar", "2 · المهام الفرعية لـ Sketch the hero", "مهمة فرعية من Sketch the hero")]
+    [InlineData("en", "2 · Subtasks of \u2068Sketch the hero\u2069", "Subtask of Sketch the hero")]
+    [InlineData("ar", "2 · المهام الفرعية لـ \u2068Sketch the hero\u2069", "مهمة فرعية من Sketch the hero")]
     public async Task The_count_of_a_task_with_subtasks_expands_them_under_it_for_everyone(string code, string words, string parent)
     {
         UseLanguage(code);
@@ -97,8 +97,8 @@ public sealed class TimelineSubtaskScreenTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "2 · Subtasks of Sketch the hero", "Subtask of Sketch the hero")]
-    [InlineData("ar", "2 · المهام الفرعية لـ Sketch the hero", "مهمة فرعية من Sketch the hero")]
+    [InlineData("en", "2 · Subtasks of \u2068Sketch the hero\u2069", "Subtask of Sketch the hero")]
+    [InlineData("ar", "2 · المهام الفرعية لـ \u2068Sketch the hero\u2069", "مهمة فرعية من Sketch the hero")]
     public async Task A_task_with_no_date_expands_from_the_panel_and_its_dated_subtasks_stand_in_its_place_on_the_chart_naming_it(string code, string words, string parent)
     {
         UseLanguage(code);

@@ -85,8 +85,8 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
 
         Assert.Equal(
-            $"<p><span class=\"mention\">Mona Al-Saud</span> <a href=\"/projects/{_project}\" class=\"mention\">#{other} Ink the hero</a> " +
-            $"<a href=\"/projects/{_project}\" class=\"mention\">Spring release</a> {PRIVATE_PERSON} {PRIVATE_TASK} {PRIVATE_PROJECT} <span class=\"mention mention-private\" data-kind=\"attachment\"></span></p>\n",
+            $"<p dir=\"ltr\"><span class=\"mention\" dir=\"auto\">Mona Al-Saud</span> <a href=\"/projects/{_project}\" class=\"mention\" dir=\"auto\">#{other} Ink the hero</a> " +
+            $"<a href=\"/projects/{_project}\" class=\"mention\" dir=\"auto\">Spring release</a> {PRIVATE_PERSON} {PRIVATE_TASK} {PRIVATE_PROJECT} <span class=\"mention mention-private\" data-kind=\"attachment\"></span></p>\n",
             html);
     }
 
@@ -99,7 +99,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 
         string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
 
-        Assert.Equal($"<p><a href=\"/teams/{_art}\" class=\"mention\">Art</a> {PRIVATE_TEAM} {PRIVATE_PORTFOLIO}</p>\n", html);
+        Assert.Equal($"<p dir=\"ltr\"><a href=\"/teams/{_art}\" class=\"mention\" dir=\"auto\">Art</a> {PRIVATE_TEAM} {PRIVATE_PORTFOLIO}</p>\n", html);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     {
         string html = await _mona.Tasks.PreviewDescriptionAsync($"**hi** [@x](hasana:person/{_mona.Id}) <script>x</script>", Ct);
 
-        Assert.Equal("<p><strong>hi</strong> <span class=\"mention\">Mona Al-Saud</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
+        Assert.Equal("<p dir=\"ltr\"><strong>hi</strong> <span class=\"mention\" dir=\"auto\">Mona Al-Saud</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
         await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => _mona.Tasks.PreviewDescriptionAsync(new string('x', TaskItem.MAX_DESCRIPTION_LENGTH + 1), Ct));
     }
 

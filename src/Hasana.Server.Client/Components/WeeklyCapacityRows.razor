@@ -23,7 +23,7 @@
                              Value="@ValueOf(line)" ValueChanged="text => SetAsync(line.Measure, text)"/>
                 @if (IsOverride && line.Override is not null)
                 {
-                    <ActionButton Id="@($"{RowId(line)}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["UseDefault"]" AriaLabel="@Localizer["UseDefaultFor", Localizer.MeasureLabel(line.Measure)]"
+                    <ActionButton Id="@($"{RowId(line)}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["UseDefault"]" AriaLabel="@Localizer["UseDefaultFor", Localizer.MeasureLabel(line.Measure).Isolated()]"
                                   OnClick="() => SaveAsync(line.Measure, null)"/>
                 }
             </div>

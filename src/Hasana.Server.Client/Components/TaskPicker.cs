@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hasana.Application.Search;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -18,5 +19,5 @@ public sealed class TaskPicker : SearchPickerBase<SearchSuggestion>
 
     protected override string? DetailOf(SearchSuggestion item) => item.Detail;
 
-    protected override string NoMatch(string text) => Localizer["TaskPickerNoMatch", text];
+    protected override RenderFragment NoMatch(string text) => Localizer.WithUserText("TaskPickerNoMatch", text);
 }

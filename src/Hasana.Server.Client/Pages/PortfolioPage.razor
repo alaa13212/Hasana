@@ -3,6 +3,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Extensions
 @inject IPortfolioFieldService FieldService
@@ -14,8 +15,8 @@
             <div class="flex items-center gap-1">
                 @if (_parent is { } parent)
                 {
-                    <a id="portfolio-back" class="btn btn-ghost btn-sm btn-square" href="@PathOf(parent)" title="@Localizer["BackToPortfolio", parent.Name]"
-                       aria-label="@Localizer["BackToPortfolio", parent.Name]">
+                    <a id="portfolio-back" class="btn btn-ghost btn-sm btn-square" href="@PathOf(parent)" title="@Localizer["BackToPortfolio", parent.Name.Isolated()]"
+                       aria-label="@Localizer["BackToPortfolio", parent.Name.Isolated()]">
                         <Icon Name="IconName.ChevronLeft" Class="size-4 rtl:rotate-180"/>
                     </a>
                 }
@@ -46,7 +47,7 @@
                         </Actions>
                     </PageHeading>
                     <div class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
-                        <p id="portfolio-owned-by" dir="auto">@Localizer.WithUserText("PortfolioOwnedBy", detail.TeamName)</p>
+                        <p id="portfolio-owned-by">@Localizer.WithUserText("PortfolioOwnedBy", detail.TeamName)</p>
                         <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
                     </div>
                 </div>

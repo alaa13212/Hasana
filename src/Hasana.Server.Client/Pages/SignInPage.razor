@@ -2,6 +2,7 @@
 @layout EntryLayout
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Branding
 @using Hasana.Server.Client.Extensions
 @inject ISignInService SignInService
@@ -12,7 +13,7 @@
 <SignInGate Route="@ROUTE" Context="state">
     @if (Branding.Current.Name is { Length: > 0 } organisation)
     {
-        <PageHeading Text="@Localizer["SignInToOrganisation", organisation]" Title="@Localizer.WithUserText("SignInToOrganisation", organisation)"/>
+        <PageHeading Text="@Localizer["SignInToOrganisation", organisation.Isolated()]" Title="@Localizer.WithUserText("SignInToOrganisation", organisation)"/>
     }
     else
     {

@@ -58,10 +58,27 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
 
         IReadOnlyList<EmailMessage> englishSent = outbox.SentTo(englishEmail);
         IReadOnlyList<EmailMessage> arabicSent = outbox.SentTo(arabicEmail);
-        Assert.Equal("دعتك Al-Noor Studio إلى Hasana", englishSent[0].Subject);
+        Assert.Equal("دعتك \u2068Al-Noor Studio\u2069 إلى Hasana", englishSent[0].Subject);
         Assert.Equal("Reset your Hasana password", englishSent[1].Subject);
-        Assert.Contains("Hello Omar Haddad,", englishSent[1].Body);
+        Assert.StartsWith("Hello \u2068Omar Haddad\u2069,", englishSent[1].Body, StringComparison.Ordinal);
         Assert.Equal("إعادة تعيين كلمة مرور Hasana", arabicSent[1].Subject);
+    }
+
+    [Theory]
+    [InlineData("en", "هدى كريم", "Hello \u2068هدى كريم\u2069,", "sign in to \u2068Al-Noor Studio\u2069 on")]
+    [InlineData("ar", "Omar Haddad", "مرحبًا \u2068Omar Haddad\u2069،", "إلى \u2068Al-Noor Studio\u2069 على")]
+    public async Task An_email_isolates_a_name_in_the_other_language(string code, string name, string greeting, string organisation)
+    {
+        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        await using HasanaSession lease = server;
+        string email = await AddMemberAsync(server, (name, Language.Find(code)!));
+
+        await server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+
+        EmailMessage sent = outbox.SentTo(email)[^1];
+        Assert.StartsWith(greeting, sent.Body, StringComparison.Ordinal);
+        Assert.Contains(organisation, sent.Body, StringComparison.Ordinal);
+        Assert.Contains($"<p>{greeting}</p>", sent.Html, StringComparison.Ordinal);
     }
 
     [Fact]

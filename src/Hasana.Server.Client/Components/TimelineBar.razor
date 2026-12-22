@@ -1,10 +1,11 @@
 @using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(Task.IsOutside ? "is-outside" : null)} {(Task.Parent is null ? null : "has-subtasks")}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(Task.IsOutside ? "is-outside" : null)} {(Task.Parent is null ? null : "has-subtasks")}")" style="@Place" title="@($"{Task.Row.Name.Isolated()} · {Task.Dates}")"
         aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-changeable="@CanChange" data-timeline-fixed="@(!CanMove)"
         @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="timeline-bar" aria-hidden="true">
@@ -52,7 +53,7 @@
 }
 @if (Task.Parent is { } parent)
 {
-    <ExpandButton Id="@($"timeline-fold-{Task.Row.Id}")" Class="timeline-fold" Style="@End" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", Task.Row.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
+    <ExpandButton Id="@($"timeline-fold-{Task.Row.Id}")" Class="timeline-fold" Style="@End" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", Task.Row.Name.Isolated()]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
 }
 
 @code {

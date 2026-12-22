@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Attachments
 @using Hasana.Domain.Attachments
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Formatting
 @inject IAttachmentService Attachments
 @inject IFormatter Formatter
@@ -43,8 +44,8 @@
                 </div>
                 @if (!IsReadOnly && attachment.CanRemove)
                 {
-                    <ActionButton Id="@($"remove-{Id}-{attachment.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["RemoveAttachment", attachment.Name]"
-                                  AriaLabel="@Localizer["RemoveAttachment", attachment.Name]" OnClick="() => RemoveAsync(attachment.Id)"/>
+                    <ActionButton Id="@($"remove-{Id}-{attachment.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["RemoveAttachment", attachment.Name.Isolated()]"
+                                  AriaLabel="@Localizer["RemoveAttachment", attachment.Name.Isolated()]" OnClick="() => RemoveAsync(attachment.Id)"/>
                 }
             </li>
         }

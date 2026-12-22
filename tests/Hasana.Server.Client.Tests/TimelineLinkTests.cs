@@ -54,8 +54,8 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "Dependencies", "“Sketch the hero” blocks “Review shots” · Finish to start · The dates break this dependency")]
-    [InlineData("ar", "الاعتماديات", "«Sketch the hero» تعترض «Review shots» · من النهاية إلى البداية · التواريخ تخالف هذا الاعتماد")]
+    [InlineData("en", "Dependencies", "“\u2068Sketch the hero\u2069” blocks “\u2068Review shots\u2069” · Finish to start · The dates break this dependency")]
+    [InlineData("ar", "الاعتماديات", "«\u2068Sketch the hero\u2069» تعترض «\u2068Review shots\u2069» · من النهاية إلى البداية · التواريخ تخالف هذا الاعتماد")]
     public void Each_dependency_is_a_line_that_says_what_blocks_what_and_is_red_and_on_top_only_while_the_dates_break_it(string code, string group, string broken)
     {
         UseLanguage(code);

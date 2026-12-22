@@ -27,7 +27,7 @@
         OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
         OrganisationSetting.AuthenticatorCodeRequirement => Switch(value),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
-        OrganisationSetting.GroupMapping => Words(MappingText(value)),
+        OrganisationSetting.GroupMapping => MappingText(value),
         OrganisationSetting.OrganisationName => Typed(value[0]),
         OrganisationSetting.Logo or OrganisationSetting.DarkLogo => Logo(setting, value),
         OrganisationSetting.BrandColour or OrganisationSetting.DarkBrandColour => Colour(value),
@@ -52,11 +52,11 @@
     private RenderFragment Words(string text) => @<span dir="auto">@text</span>;
 
     /// <summary>A group mapping as the change list recorded it: nothing, a group and workspace admin, or a group, a role and a team.</summary>
-    private string MappingText(IReadOnlyList<string> parts) => parts.Count switch
+    private RenderFragment MappingText(IReadOnlyList<string> parts) => parts.Count switch
     {
-        0 => Localizer["NoMapping"],
-        2 => Localizer["GroupMappedToAdmin", parts[0]],
-        _ => Localizer["GroupMappedToRole", parts[0], Localizer.Name(Enum.Parse<TeamRole>(parts[1])), parts[2]],
+        0 => Words(Localizer["NoMapping"]),
+        2 => Localizer.WithUserText("GroupMappedToAdmin", parts[0]),
+        _ => Localizer.WithUserText("GroupMappedToRole", parts[0], Localizer.Name(Enum.Parse<TeamRole>(parts[1])), parts[2]),
     };
 
     private RenderFragment Count(string key, IReadOnlyList<string> value) =>

@@ -31,8 +31,8 @@ public sealed class ProjectTagsTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Tags", "New tag", "Take Urgent off the list", "Edit Urgent", "Purple")]
-    [InlineData("ar", "الوسوم", "وسم جديد", "إزالة Urgent من القائمة", "تعديل Urgent", "بنفسجي")]
+    [InlineData("en", "Tags", "New tag", "Take \u2068Urgent\u2069 off the list", "Edit \u2068Urgent\u2069", "Purple")]
+    [InlineData("ar", "الوسوم", "وسم جديد", "إزالة \u2068Urgent\u2069 من القائمة", "تعديل \u2068Urgent\u2069", "بنفسجي")]
     public void The_list_speaks_its_language_shows_each_tag_in_its_colour_and_fits_a_phone(string code, string heading, string create, string takeOff, string edit, string purple)
     {
         UseLanguage(code);

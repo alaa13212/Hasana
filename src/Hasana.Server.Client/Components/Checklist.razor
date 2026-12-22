@@ -1,7 +1,8 @@
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <DropdownMenu ButtonId="@($"{Id}-button")" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.Filter" ButtonText="@Summary" IsTextShown="true" ButtonClass="btn-outline max-w-60 truncate"
-              AriaLabel="@($"{Label}: {Summary}")" IsStartAligned="true" ContentClass="checklist-menu w-64 p-2" @bind-IsOpen="_isOpen">
+              ButtonWords="PickedWords" AriaLabel="@($"{Label}: {Summary}")" IsStartAligned="true" ContentClass="checklist-menu w-64 p-2" @bind-IsOpen="_isOpen">
     <Checkboxes TValue="ChecklistItem" Id="@Id" Items="Items" ItemKey="item => item.Key" IsPicked="item => Value.Contains(item.Key)" OnToggle="item => ToggleAsync(item.Key)"
                 LabelClass="cursor-pointer justify-start gap-2 whitespace-normal py-1 text-base-content" BoxClass="checkbox-sm">
         <ItemTemplate Context="item">
@@ -36,14 +37,11 @@
     [Parameter]
     public EventCallback<List<string>> ValueChanged { get; set; }
 
-    private string Summary
-    {
-        get
-        {
-            string picked = string.Join(", ", Items.Where(item => Value.Contains(item.Key)).Select(item => item.Text));
-            return picked.Length == 0 ? Localizer["PickValues"] : picked;
-        }
-    }
+    private IReadOnlyList<string> Picked => Items.Where(item => Value.Contains(item.Key)).Select(item => item.Text).ToList();
+
+    private string Summary => Picked is { Count: > 0 } picked ? Localizer.ListOf(picked) : Localizer["PickValues"];
+
+    private RenderFragment? PickedWords => Picked is { Count: > 0 } picked ? @<UserTextList Texts="picked"/> : null;
 
     private Task ToggleAsync(string key) => ValueChanged.InvokeAsync(Value.Contains(key) ? Value.Where(value => value != key).ToList() : [.. Value, key]);
 }

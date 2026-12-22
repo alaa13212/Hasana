@@ -1,6 +1,7 @@
 @using System.Globalization
 @using Hasana.Application.Workload
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -142,7 +143,7 @@
     /// <summary>The task's name, or that it is private when the reader may not read it.</summary>
     private string NameOf(WorkloadTask task) => task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : task.Name!;
 
-    private string FullName(WorkloadTask task) => task.ProjectName is { } project ? NameOf(task) + SEPARATOR + project : NameOf(task);
+    private string FullName(WorkloadTask task) => task.ProjectName is { } project ? NameOf(task).Isolated() + SEPARATOR + project.Isolated() : NameOf(task);
 
     /// <summary>Shows the whole name of <paramref name="bar" />, or cuts it again when it already shows, and raises <see cref="OnWeekPicked" /> with <paramref name="week" /> and <see cref="OnTaskPicked" /> with its task.</summary>
     private async Task ShowAsync(TaskBar bar, DateOnly week)

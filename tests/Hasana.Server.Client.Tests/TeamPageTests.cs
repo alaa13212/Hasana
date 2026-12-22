@@ -109,7 +109,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
         IElement people = page.Find("#new-member");
-        Assert.Equal(["Choose a person", "هدى الحربي (huda@alnoor.example)"], people.QuerySelectorAll("option").Select(option => option.TextContent));
+        Assert.Equal(["Choose a person", "هدى الحربي (\u2068huda@alnoor.example\u2069)"], people.QuerySelectorAll("option").Select(option => option.TextContent));
         people.Change("1");
         page.Find("#new-member-role").Change("3");
         page.Find("#new-member").Closest("form")!.Submit();
@@ -143,7 +143,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.MONA.Id, TeamRole.Dispatcher), (change.TeamId, change.PersonId, change.Role));
         RecordedCall removal = Assert.Single(Server.CallsTo<ITeamService>(service => service.RemoveMemberAsync(0, 0, default)));
         Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.SAAD.Id), (removal.Argument<long>(), removal.Argument<long>(1)));
-        Assert.Equal("Remove Saad Al-Qahtani", page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").GetAttribute("aria-label"));
+        Assert.Equal("Remove \u2068Saad Al-Qahtani\u2069", page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").GetAttribute("aria-label"));
     }
 
     [Theory]
@@ -274,7 +274,6 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.Equal(leadOnlyPreview, page.Find("#preview-assignment").TextContent);
         Assert.Equal(claimingPreview, page.Find("#preview-claiming").TextContent);
         Assert.Equal(dispatchersPreview, page.Find("#preview-dispatchers").TextContent);
-        Assert.Equal(DefaultServerAnswers.MONA.Name, page.Find("#preview-dispatchers bdi[dir='auto']").TextContent);
         Assert.Equal(triagePreview, page.Find("#preview-triage-target").TextContent);
         Assert.Empty(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)));
 

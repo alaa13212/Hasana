@@ -56,7 +56,7 @@
                     <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", shown.Summary.DecidedOn.ToShortDate()]</span>
                     @if (shown.Summary.Deciders.Count > 0)
                     {
-                        <span id="@($"{Id}-deciders")">@Localizer["RecordedDecisionDecidedBy"] <DeciderNames Names="shown.Summary.Deciders.Select(person => person.Name)"/></span>
+                        <span id="@($"{Id}-deciders")">@Localizer["RecordedDecisionDecidedBy"] <UserTextList Texts="shown.Summary.Deciders.Select(person => person.Name)"/></span>
                     }
                     <span><UserText Text="@shown.ProjectName"/></span>
                 </p>
@@ -152,7 +152,7 @@
                                     }
                                     @if (change.FromDeciders is [_, ..] deciders)
                                     {
-                                        <span>@Localizer["RecordedDecisionDecidedBy"] <DeciderNames Names="deciders"/></span>
+                                        <span>@Localizer["RecordedDecisionDecidedBy"] <UserTextList Texts="deciders"/></span>
                                     }
                                     @if (change.Linked is [_, ..] linked)
                                     {

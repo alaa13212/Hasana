@@ -1,4 +1,5 @@
 @using Hasana.Application.Portfolios
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Portfolios
 @using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Extensions
@@ -15,14 +16,14 @@
             </span>
             @if (CanEdit && Values.Count > 0)
             {
-                <ConfirmButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close" AriaLabel="@Localizer["RemoveFromPortfolio", Name]"
-                               Title="@Localizer["RemoveFromPortfolio", Name]" OnConfirm="OnRemove">
+                <ConfirmButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close" AriaLabel="@Localizer["RemoveFromPortfolio", Name.Isolated()]"
+                               Title="@Localizer["RemoveFromPortfolio", Name.Isolated()]" OnConfirm="OnRemove">
                     <Message>@Localizer.WithUserText("RemoveValuedItemIntro", Name)</Message>
                 </ConfirmButton>
             }
             else if (CanEdit)
             {
-                <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveFromPortfolio", Name]" Icon="IconName.Close" OnClick="OnRemove"/>
+                <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveFromPortfolio", Name.Isolated()]" Icon="IconName.Close" OnClick="OnRemove"/>
             }
         </div>
     </th>
