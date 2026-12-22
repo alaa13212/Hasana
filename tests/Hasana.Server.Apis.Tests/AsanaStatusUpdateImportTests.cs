@@ -65,8 +65,8 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     [Fact]
     public async Task Sections_fold_in_any_order_and_a_heading_with_nothing_under_it_and_the_lines_of_dashes_go()
     {
-        const string TEXT = @"Before all\n\nNEXT STEPS \nPrint\n\n--------------------\nWhat’s blocked\n\nWhat we've accomplished\nHero\n\nRisks\nNone\n\nNext steps\nPost it";
-        Post($$"""{"title":"Mixed","status_type":"on_track","text":"{{TEXT}}","created_at":"{{Day(1)}}",{{LINA}}}""");
+        const string text = @"Before all\n\nNEXT STEPS \nPrint\n\n--------------------\nWhat’s blocked\n\nWhat we've accomplished\nHero\n\nRisks\nNone\n\nNext steps\nPost it";
+        Post($$"""{"title":"Mixed","status_type":"on_track","text":"{{text}}","created_at":"{{Day(1)}}",{{LINA}}}""");
 
         StatusUpdateView update = (await Updates.GetStatusUpdatesAsync(await ImportAsync(), Ct)).Latest!;
 
@@ -77,9 +77,9 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     [Fact]
     public async Task A_line_wholly_in_bold_starts_a_section_of_the_current_progress_and_a_heading_may_end_in_a_colon()
     {
-        const string TEXT = @"Next steps:\nShip\nNot only *this*\nBudget & *cost*\nOver by 10%\nWhat's blocked:\nPrint\nAll else is well";
-        const string HTML = @"<body><strong>Next steps:</strong>\nShip\nNot only <strong>*this*</strong>\n<strong>Budget &amp; <em>*cost*</em></strong>\nOver by 10%\n<strong>What's blocked:</strong>\n<ul><li><strong>Print</strong></li></ul><strong>All else is well</strong></body>";
-        Post($$"""{"title":"Bold","status_type":"on_track","text":"{{TEXT}}","html_text":"{{HTML}}","created_at":"{{Day(1)}}",{{LINA}}}""");
+        const string text = @"Next steps:\nShip\nNot only *this*\nBudget & *cost*\nOver by 10%\nWhat's blocked:\nPrint\nAll else is well";
+        const string html = @"<body><strong>Next steps:</strong>\nShip\nNot only <strong>*this*</strong>\n<strong>Budget &amp; <em>*cost*</em></strong>\nOver by 10%\n<strong>What's blocked:</strong>\n<ul><li><strong>Print</strong></li></ul><strong>All else is well</strong></body>";
+        Post($$"""{"title":"Bold","status_type":"on_track","text":"{{text}}","html_text":"{{html}}","created_at":"{{Day(1)}}",{{LINA}}}""");
 
         StatusUpdateView update = (await Updates.GetStatusUpdatesAsync(await ImportAsync(), Ct)).Latest!;
 
@@ -90,18 +90,18 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     [Fact]
     public async Task Lists_arrive_as_lists_also_right_under_a_line_in_updates_and_descriptions()
     {
-        const string TEXT = @"Left:\n- Hero\n- Print\nand proofs\n- Post\n\nOrder:\n1. Hero\n2. Print\n\nYears\n2. Not a list";
-        const string MARKDOWN = "Left:\n- Hero\n- Print\\\nand proofs\n- Post\n\nOrder:\n1. Hero\n2. Print\n\nYears\\\n2. Not a list";
-        Post($$"""{"title":"Lists","status_type":"on_track","text":"{{TEXT}}","created_at":"{{Day(1)}}",{{LINA}}}""");
-        _crawl.Fill("1001", $$"""[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"{{TEXT}}"}]""");
+        const string text = @"Left:\n- Hero\n- Print\nand proofs\n- Post\n\nOrder:\n1. Hero\n2. Print\n\nYears\n2. Not a list";
+        const string markdown = "Left:\n- Hero\n- Print\\\nand proofs\n- Post\n\nOrder:\n1. Hero\n2. Print\n\nYears\\\n2. Not a list";
+        Post($$"""{"title":"Lists","status_type":"on_track","text":"{{text}}","created_at":"{{Day(1)}}",{{LINA}}}""");
+        _crawl.Fill("1001", $$"""[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"{{text}}"}]""");
 
         StatusUpdateView update = (await Updates.GetStatusUpdatesAsync(await ImportAsync(), Ct)).Latest!;
 
-        Assert.Equal(MARKDOWN, update.CurrentProgress);
+        Assert.Equal(markdown, update.CurrentProgress);
         Assert.Equal((5, 1, 1), (Count("<li>"), Count("<ul>"), Count("<ol>")));
         Assert.DoesNotContain('\\', update.CurrentProgressHtml);
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        Assert.Equal(MARKDOWN, (await db.Tasks.SingleAsync(Ct)).Description);
+        Assert.Equal(markdown, (await db.Tasks.SingleAsync(Ct)).Description);
 
         int Count(string tag) => update.CurrentProgressHtml.Split(tag).Length - 1;
     }
