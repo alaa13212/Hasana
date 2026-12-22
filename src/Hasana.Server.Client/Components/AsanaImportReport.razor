@@ -1,0 +1,85 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Import
+@using Hasana.Server.Client.Extensions
+@inject IImportLoadService Loads
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_report is { Load: { } shown } report)
+{
+    <PageSection Id="import-report" Heading="@Localizer["ImportReport"]">
+        <p class="text-muted text-sm">@Localizer["ImportReportHint"]</p>
+        @if (report.Loads.Count > 1)
+        {
+            <OptionPicker TValue="ImportReportLoad" Id="import-report-load" Class="w-full max-w-md" Label="@Localizer["ImportReportLoad"]" Items="report.Loads" ItemText="LoadText" Value="shown"
+                          ValueChanged="ShowLoadAsync"/>
+        }
+        @if (report.Entries.Count == 0)
+        {
+            <p id="import-report-empty" class="text-muted">@Localizer["ImportReportEmpty"]</p>
+        }
+        @foreach (IGrouping<string, ImportReportRow> source in report.Entries.GroupBy(entry => entry.SourceGid))
+        {
+            <div @key="source.Key" id="@($"import-report-{source.Key}")" class="flex flex-col gap-1">
+                <h3 class="font-medium"><UserText Text="@source.First().SourceName"/></h3>
+                <ItemList TItem="ImportReportRow" Items="source.ToList()" EmptyText="@string.Empty" IsPlain="true" ItemKey="entry => entry.Id">
+                    <ItemTemplate Context="entry">
+                        <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+                            <span class="text-muted">@Localizer.Name(entry.Kind)</span>
+                            @if (entry.Subject is { } subject)
+                            {
+                                <span class="min-w-0"><UserText Text="@subject"/></span>
+                            }
+                            @if (entry.Date is { } date)
+                            {
+                                <span>@date.ToShortDate()</span>
+                            }
+                        </span>
+                    </ItemTemplate>
+                </ItemList>
+            </div>
+        }
+        @if (report.Entries.Count < report.Count)
+        {
+            <ActionButton Id="show-more-report" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="ShowMoreAsync"/>
+        }
+    </PageSection>
+}
+
+@code {
+    private readonly ImportReportQuery _query = new();
+    private ImportReportView? _report;
+
+    /// <summary>The import as its page reads it; a new one reads the report again.</summary>
+    [Parameter, EditorRequired]
+    public AsanaImportView View { get; set; } = null!;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        await ReadForAsync(View);
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _report = await Loads.GetReportAsync(_query, cancellationToken);
+
+    private string LoadText(ImportReportLoad load)
+    {
+        string day = DateOnly.FromDateTime(load.EndedAt.LocalDateTime).ToShortDate();
+        return load.ProjectName is { } project
+            ? Localizer["ImportReportLoadOfProject", Localizer.Name(load.Kind), day, project]
+            : Localizer["ImportReportLoadOn", Localizer.Name(load.Kind), day];
+    }
+
+    private Task ShowLoadAsync(ImportReportLoad load)
+    {
+        _query.LoadId = load.Id;
+        _query.Pages = 1;
+        return ReloadAsync();
+    }
+
+    private Task ShowMoreAsync()
+    {
+        _query.Pages++;
+        return ReloadAsync();
+    }
+}

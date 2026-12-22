@@ -354,6 +354,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), TEAM_LIST);
         server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), new AsanaMappingView([], 0, [], [], 0));
+        server.Answer<IImportLoadService, ImportReportView>(service => service.GetReportAsync(default!, default), ImportReportView.NONE);
         server.Answer<ITeamService, long, IReadOnlyList<TeamMember>>(service => service.GetMembersAsync(0, default),
             teamId => teamId == CHARACTERS ? CHARACTERS_MEMBERS : Array.Empty<TeamMember>());
         server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SAAD, MONA]);

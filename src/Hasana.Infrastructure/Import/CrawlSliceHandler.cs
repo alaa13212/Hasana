@@ -175,10 +175,11 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             await SetNextPageAsync(item, null, cancellationToken);
 
         await StoreAsync(item, answer, cancellationToken);
+        bool hasPlan = kind.HasPlan(answer);
         if (answer is not JsonArray records)
-            return new Fetched([], null);
+            return new Fetched([], null) { HasPlan = hasPlan };
 
-        return new Fetched(kind.Find(records.OfType<JsonObject>()).ToList(), item.Kind == RawItemKind.Projects ? records : null);
+        return new Fetched(kind.Find(records.OfType<JsonObject>()).ToList(), item.Kind == RawItemKind.Projects ? records : null) { HasPlan = hasPlan };
     }
 
     /// <summary>Every record of the item's list, going on from the page an earlier try reached and keeping the pages read when this one stops short.</summary>
@@ -277,6 +278,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         item.NextPage = null;
         item.IsRefused = false;
         item.IsStored = true;
+        item.HasPlan = fetched.HasPlan;
         item.IsFetched = true;
         AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
         if (import.Run == fetch.Job.Run)
@@ -383,7 +385,10 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
 
     private sealed record Fetch(CrawlSlice Job, AsanaImport Import, RawItem Item);
 
-    private sealed record Fetched(IReadOnlyList<FoundItem> Items, JsonArray? Projects);
+    private sealed record Fetched(IReadOnlyList<FoundItem> Items, JsonArray? Projects)
+    {
+        public bool HasPlan { get; init; }
+    }
 
     private sealed record Pages(RawItem Item, JsonArray Records, string Next);
 }

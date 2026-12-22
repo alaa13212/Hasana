@@ -2,6 +2,7 @@ using Hasana.Application.Import;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -151,6 +152,7 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
             () => _crawl.Load.StartAsync(Later(project), Ct),
             () => _crawl.Load.RemoveTrialAsync(Ct),
             () => _workspace.Server.Api<IAsanaMappingService>(_workspace.Admin.Browser).ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project, TeamId = art }, Ct),
+            () => _workspace.Server.Api<IAsanaMappingService>(_workspace.Admin.Browser).ChangeKindAsync(new ProjectKindChoice { ProjectId = project, Kind = ProjectKind.Delivery }, Ct),
         ];
         foreach (Func<Task> call in calls)
             await TestWorkspace.AssertRefusedAsync(Refusal.ImportClosed, call);

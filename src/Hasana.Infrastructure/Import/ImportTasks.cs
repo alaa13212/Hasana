@@ -37,7 +37,7 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         List<IWorkRecord> rows = [.. builder.Rows, .. tags.ListIn(scope.ProjectId, nodes)];
         try
         {
-            await imported.AddAsync(scope.LoadId, rows, cancellationToken);
+            await imported.AddAsync(new ImportAddition(scope.LoadId, rows) { Report = builder.Report }, cancellationToken);
         }
         catch
         {

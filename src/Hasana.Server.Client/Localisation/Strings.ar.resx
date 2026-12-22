@@ -4207,10 +4207,10 @@
     <value>المشاريع والفرق</value>
   </data>
   <data name="AsanaMappingHint" xml:space="preserve">
-    <value>يذهب كل مشروع جُلب إلى فريق في Hasana. يوافق قائد الفريق على سطره أو يعيده بملاحظة. الموافقة مجرد رأي للمشرف ولا توقف أي استيراد.</value>
+    <value>يذهب كل مشروع جُلب إلى فريق في Hasana، ويصل مشروع تسليم بتواريخه أو قائمة أعمال مؤجلة بلا تواريخ. يوافق قائد الفريق على سطره أو يعيده بملاحظة. الموافقة مجرد رأي للمشرف ولا توقف أي استيراد.</value>
   </data>
   <data name="AsanaMappingLeadHint" xml:space="preserve">
-    <value>هذه المشاريع بانتظار موافقتك. وافق على السطر أو أعده بملاحظة لمشرفي مساحة العمل.</value>
+    <value>هذه المشاريع بانتظار موافقتك. راجع نوع كل مشروع: قائمة الأعمال المؤجلة تفقد تواريخها وتحديثات حالتها. وافق على السطر أو أعده بملاحظة لمشرفي مساحة العمل.</value>
   </data>
   <data name="AsanaMappingNoProjects" xml:space="preserve">
     <value>لا يوجد مشروع مجلوب ينتظر الربط.</value>
@@ -4351,7 +4351,7 @@
     <value>أزل الاستيراد التجريبي</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومهام وتعليقات ومرفقات ووسوم. أما الأشخاص الذين أضافهم فيبقون.</value>
+    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومهام وتعليقات ومرفقات ووسوم، ومعها تقرير الاستيراد. أما الأشخاص الذين أضافهم فيبقون.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>سيتوقف الاستيراد ويُزال كل ما أضافه حتى الآن. أما الأشخاص الذين أضافهم فيبقون.</value>
@@ -6359,5 +6359,41 @@
   </data>
   <data name="InboxMoreWaitingOther" xml:space="preserve">
     <value>و{0} طلب آخر</value>
+  </data>
+  <data name="ImportReport" xml:space="preserve">
+    <value>تقرير الاستيراد</value>
+  </data>
+  <data name="ImportReportHint" xml:space="preserve">
+    <value>ما حذفه الاستيراد أو غيّره ليناسب نوع كل مشروع وفريقه.</value>
+  </data>
+  <data name="ImportReportEmpty" xml:space="preserve">
+    <value>لم يحذف هذا الاستيراد شيئًا ولم يغيّر شيئًا.</value>
+  </data>
+  <data name="ImportReportLoad" xml:space="preserve">
+    <value>الاستيراد</value>
+  </data>
+  <data name="ImportReportLoadOn" xml:space="preserve">
+    <value>{0}، {1}</value>
+  </data>
+  <data name="ImportReportLoadOfProject" xml:space="preserve">
+    <value>{0}، {1}: {2}</value>
+  </data>
+  <data name="ImportReportKindStartDateDropped" xml:space="preserve">
+    <value>حُذف تاريخ البدء</value>
+  </data>
+  <data name="ImportReportKindTargetFinishDropped" xml:space="preserve">
+    <value>حُذف موعد الانتهاء المستهدف</value>
+  </data>
+  <data name="ImportReportKindCompletionDropped" xml:space="preserve">
+    <value>حُذف اكتمال المشروع</value>
+  </data>
+  <data name="ImportReportKindOwnerDropped" xml:space="preserve">
+    <value>لم يُعيَّن مالكًا للمشروع</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateDropped" xml:space="preserve">
+    <value>حُذف تحديث الحالة</value>
+  </data>
+  <data name="ImportReportKindMilestoneMadeTask" xml:space="preserve">
+    <value>أصبح المعلم مهمة</value>
   </data>
 </root>

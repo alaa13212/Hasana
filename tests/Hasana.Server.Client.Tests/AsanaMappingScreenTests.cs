@@ -4,6 +4,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Import;
+using Hasana.Domain.Projects;
 using Hasana.Server.Client.Pages;
 
 namespace Hasana.Server.Client.Tests;
@@ -65,13 +66,38 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void An_admin_changes_the_kind_of_any_row_and_a_lead_of_the_rows_they_sign(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code);
+        Assert.Equal([Localise("Delivery project", "مشروع تسليم"), Localise("Backlog", "قائمة الأعمال المؤجلة")], page.FindAll("#mapping-kind-3 option").Select(option => option.TextContent));
+        page.Find("#mapping-kind-3").Change("1");
+        ProjectKindChoice byAdmin = Assert.Single(Server.Sent<IAsanaMappingService, ProjectKindChoice>(service => service.ChangeKindAsync(default!, default)));
+        Assert.Equal((3L, ProjectKind.Backlog), (byAdmin.ProjectId, byAdmin.Kind));
+
+        ProjectMappingRow signed = AWAITING with { Kind = ProjectKind.Backlog };
+        ProjectMappingRow another = SENT_BACK with { Kind = ProjectKind.Backlog };
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), new AsanaMappingView([signed, another], 2, [], [], 0));
+        IRenderedComponent<ImportPage> ofLead = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
+        ofLead.WaitForAssertion(() => Assert.Equal("1", ofLead.Find("#mapping-kind-1").GetAttribute("value")));
+        Assert.Empty(ofLead.FindAll("#mapping-kind-2"));
+        Assert.Equal(Localise("Backlog", "قائمة الأعمال المؤجلة"), ofLead.Find("#mapping-kind-name-2").TextContent);
+        ofLead.Find("#mapping-kind-1").Change("0");
+
+        ProjectKindChoice byLead = Server.Sent<IAsanaMappingService, ProjectKindChoice>(service => service.ChangeKindAsync(default!, default))[^1];
+        Assert.Equal((1L, ProjectKind.Delivery), (byLead.ProjectId, byLead.Kind));
+        AssertFitsAPhone(ofLead);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_closed_import_shows_the_mapping_as_it_stands_and_changes_nothing(string code)
     {
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code, ADMIN_VIEW with { IsClosed = true });
 
         Assert.Contains("Spring release", page.Find("#mapping-1").TextContent);
         Assert.Contains("Art", page.Find("#mapping-1").TextContent);
-        Assert.Empty(page.FindAll("#mapping-team-1, #sign-off-1, #create-team-Brand, #asana-unmatched-teams, #arrival-10"));
+        Assert.Empty(page.FindAll("#mapping-team-1, #mapping-kind-1, #sign-off-1, #create-team-Brand, #asana-unmatched-teams, #arrival-10"));
+        Assert.Equal(Localise("Delivery project", "مشروع تسليم"), page.Find("#mapping-kind-name-1").TextContent);
         Assert.Contains("noura@alnoor.example", page.Find("#asana-user-10").TextContent);
         AssertFitsAPhone(page);
     }
@@ -164,6 +190,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         Server.Answer<IAsanaImportService, IReadOnlyList<AsanaWorkspace>>(service => service.GetWorkspacesAsync(default), [new AsanaWorkspace("100", "Alnoor")]);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeTeamAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeKindAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.CreateTeamAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChooseArrivalAsync(default!, default), view);
         IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));

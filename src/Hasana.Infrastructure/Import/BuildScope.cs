@@ -1,8 +1,9 @@
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>What building the tasks of one crawled project needs to know: the load, the project made for it and the ids of what the tasks refer to.</summary>
+/// <summary>What building the tasks of one crawled project needs to know: the load, the project made for it, what the Import report says it is about, and the ids of what the tasks refer to.</summary>
 internal sealed class BuildScope
 {
     private readonly Dictionary<long, int> _homePositions = new();
@@ -18,6 +19,11 @@ internal sealed class BuildScope
     public required long ProjectId { get; init; }
 
     public required string ProjectGid { get; init; }
+
+    public required ProjectKind ProjectKind { get; init; }
+
+    /// <summary>What the Import report entries of the tasks are about.</summary>
+    public required ImportReportSource ReportSource { get; init; }
 
     public required long TeamId { get; init; }
 

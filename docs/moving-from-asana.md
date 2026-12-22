@@ -32,10 +32,12 @@ The first crawl is the long one. It lets you do everything below while Asana is 
 
 On the same page:
 
-- **Projects and teams** (the Project rows): check each project's team. Only a workspace admin changes it. Every crawled project needs a team: **an import refuses while a crawled project has no team.**
+- **Projects and teams** (the Project rows): check each project's team and kind. Only a workspace admin changes the team. Every crawled project needs a team: **an import refuses while a crawled project has no team.**
+- **Kind:** a project arrives as a Delivery project or as a Backlog. Hasana pre-fills Delivery project when the Asana project has a start or due date, a milestone or a status update, and Backlog for the rest, also when Asana had it completed. Crawling again never changes the kind of a row that is already there. A workspace admin or the row's signer changes it; a change by anyone but a signer of the row clears its sign-off, as a change of team does. Check it before the load, because **a Backlog drops its planning**: its dates, its completion and its status updates.
 - **People from Asana** (the People table): shows how each user will arrive. A user joins the Hasana person with the same email, ignoring case, or arrives as a new person. Guests, leavers and users with no email arrive deactivated; someone matching a deactivated person stays deactivated.
 - **Sign-off:** the signer of a Project row, a lead of the project's team (or, while it has none, of the nearest team above with one, else any workspace admin), approves the row or sends it back with a note. It advises the admin and **never blocks** an import, apart from a project having no team. Each signer has one Inbox notice that counts the rows awaiting them; a row sent back is told to the workspace admins until it is signed or moved.
-- **Trial import:** pick any crawled projects that have a team and start it. It loads them into the live workspace to check the mapping. **One trial stands at a time**; a second waits until the first is removed. **Remove trial** takes away everything the trial added.
+- **Trial import:** pick any crawled projects that have a team and start it. It loads them into the live workspace to check the mapping. **One trial stands at a time**; a second waits until the first is removed. **Remove trial** takes away everything the trial added, its Import report too.
+- **Import report:** each load that stays lists, project by project, what did not arrive as it was in Asana. Read it after the trial, change kinds and teams where it shows a loss you do not want, and run another trial.
 
 Run the Trial import, and have each lead open a sample of their team's projects and check them: tasks, sections, assignees, comments, attachments, tags, approvals. Then they sign off their rows.
 
@@ -43,9 +45,15 @@ Things to expect in the result:
 
 - Each imported task has one Activity entry, **Imported from Asana**, dated the import; Asana's change log is not replayed. Tasks keep Asana's created and completed times, and comments keep their Asana author and time.
 - An Asana approval subtask whose approver arrives as a person becomes a Deliverable of a Work review on the parent task, with that approver as reviewer. A pending approval on an open task opens a round, which puts the task In review and pauses its due date. A decided approval is history only and changes nothing about the task. Other approvals stay ordinary subtasks.
+- A Delivery project arrives with Asana's start date, with Asana's due date as its Target finish, and completed on Asana's date when it was completed there. It starts with no Dependency shift; turn one on in Project settings.
+- A Backlog arrives without its dates and status updates, and its milestones become ordinary tasks that keep their due dates. One completed in Asana arrives archived. The Import report lists each of these losses.
+- A project archived in Asana arrives archived, whichever its kind.
+- Asana's project owner becomes the Project owner only when they are already in Hasana, active, and work on the projects of the team the project goes to as it arrives. Otherwise the project has no owner and the Import report lists it. The people a trial brings in stay, so **put them in their teams after the trial and before the Bulk import** to keep the owners.
+- Nobody is told of a Target finish that passed before the import; the project still shows late. One that passes later, or is moved and passes again, is told of as usual.
+- Milestones of a Delivery project arrive as ordinary tasks with their due dates, and its status updates stay in the Raw crawl: no import loads them yet.
 - A task that is in several projects is imported once and gains each project as a home.
 
-Fix what the trial shows (teams, team names, the People table), remove the trial and run another if you want. **Stopping a load or removing a trial removes everything it added**, except people ([Imported people](#imported-people)).
+Fix what the trial shows (teams, kinds, team names, the People table), remove the trial and run another if you want. **Stopping a load or removing a trial removes everything it added**, except people ([Imported people](#imported-people)).
 
 ## 3. Announce the freeze
 
@@ -62,7 +70,7 @@ All teams switch at once, because the Bulk import loads every crawled project in
 1. At the freeze, **crawl again** so the Raw crawl matches Asana as it now stands. Crawling after a finished crawl reads Asana afresh and keeps the files already held, so it is faster than the first.
 2. Check that the Trial import is removed, every Project row has a team, the leads have signed off, and the workspace has no tasks.
 3. **Start bulk import.** It runs once. While it runs you can see progress; you may stop it, and a stopped or failed load removes everything it added.
-4. When it finishes, open a few projects in each team and check.
+4. When it finishes, read its Import report, open a few projects in each team and check.
 
 ### If the load fails
 
@@ -75,7 +83,7 @@ A failed load removes what it added (the people stay). Fix the cause (the page s
 
 ## Later projects
 
-A project you skipped, or created in Asana later, can be imported on its own after the Bulk import. Tick it, crawl again, then use **Import** under **Import a project on its own**. It is imported fresh. A task already imported through another project only gains this project as another home; its content is not changed. A failed or stopped later import removes what it added, but **one that finished stays and cannot be removed.**
+A project you skipped, or created in Asana later, can be imported on its own after the Bulk import. Tick it, crawl again, then use **Import** under **Import a project on its own**. It is imported fresh. A task already imported through another project only gains this project as another home; its content is not changed. A failed or stopped later import removes what it added, but **one that finished stays and cannot be removed.** It leaves an Import report of its own; pick the load above the list to read an earlier one.
 
 ## Imported people
 
@@ -84,4 +92,4 @@ A project you skipped, or created in Asana later, can be imported on its own aft
 
 ## Close the import
 
-When you are done, **Close the import**. It needs no crawl or load running and no trial standing. It deletes the Asana token, removes the Inbox notices of the mapping (the Sign-off notices and the sent-back notices; a load's notices stay), and **is final**: the import can never be opened again. The page stays, read only except for downloading and deleting the Raw crawl. Delete the Raw crawl when you no longer need it; this is refused while a load runs. Revoke the token in Asana too.
+When you are done, **Close the import**. It needs no crawl or load running and no trial standing. It deletes the Asana token, removes the Inbox notices of the mapping (the Sign-off notices and the sent-back notices; a load's notices stay), and **is final**: the import can never be opened again. The page stays, read only except for downloading and deleting the Raw crawl, and still shows the Import reports. Delete the Raw crawl when you no longer need it; this is refused while a load runs. Revoke the token in Asana too.
