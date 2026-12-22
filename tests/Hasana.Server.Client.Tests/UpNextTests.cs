@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
@@ -10,6 +11,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -20,6 +22,8 @@ public sealed class UpNextTests : LocalisedContextBase
     private static readonly DateOnly TODAY = new(2026, 12, 8);
     private readonly StubBrowserElements _elements = new();
     private readonly StubChangeFeed _feed = new();
+
+    private List<string> FocusedLines => _elements.Focused.Where(id => id.EndsWith("-open", StringComparison.Ordinal)).ToList();
 
     public UpNextTests()
     {
@@ -55,7 +59,7 @@ public sealed class UpNextTests : LocalisedContextBase
     public void What_the_Today_strip_shows_is_not_listed_again()
     {
         Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(
-            [new TodayTask(13, "Late task", TODAY.AddDays(-1), true)], [new TodayAnswer(11, "Late review", new OwedOfKind(OwedKind.Review, 1, TODAY), false)], [], []));
+            [new TodayTask(13, "Late task", TODAY.AddDays(-1), true)], [new TodayAnswer(new OwedOnTask(11, "Late review", new OwedOfKind(OwedKind.Review, 1, TODAY)), false)], [], []));
         AnswerMine(Owed(11, OwedKind.Review), Assigned(13, TODAY.AddDays(-1)), Owed(12, OwedKind.Decision));
 
         IRenderedComponent<Home> home = Render<Home>();
@@ -85,7 +89,7 @@ public sealed class UpNextTests : LocalisedContextBase
     public void A_kind_the_Today_strip_shows_leaves_the_other_kind_of_the_task_in_the_list()
     {
         OwedOfKind review = new(OwedKind.Review, 1, TODAY);
-        Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [new TodayAnswer(11, "Task 11", review, false)], [], []));
+        AnswerToday(11, review);
         AnswerMine(Owing(11, review, new OwedOfKind(OwedKind.Decision, 1, TODAY.AddDays(3))));
 
         Assert.Equal(["next-decision-11"], RowIds(Render<Home>()));
@@ -164,13 +168,82 @@ public sealed class UpNextTests : LocalisedContextBase
         home.WaitForAssertion(() => Assert.Equal("next-decision-12-open", _elements.Focused[^1]));
     }
 
+    [Theory]
+    [InlineData("today-review-11")]
+    [InlineData("next-decision-11")]
+    public async Task Closing_a_task_returns_focus_once_to_the_line_it_was_opened_from(string lineId)
+    {
+        OwedOfKind review = new(OwedKind.Review, 1, TODAY);
+        AnswerToday(11, review);
+        AnswerMine(Owing(11, review, new OwedOfKind(OwedKind.Decision, 1, TODAY.AddDays(3))));
+        IRenderedComponent<Home> home = Render<Home>();
+
+        await OpenAsync(home, lineId);
+        await CloseAsync(home);
+
+        Assert.Equal([$"{lineId}-open"], FocusedLines);
+    }
+
+    [Fact]
+    public async Task Closing_a_task_opened_from_its_second_line_returns_focus_to_that_line()
+    {
+        AnswerMine(Owing(11, new OwedOfKind(OwedKind.Review, 1, TODAY.AddDays(1)), new OwedOfKind(OwedKind.Decision, 1, TODAY.AddDays(3))));
+        IRenderedComponent<Home> home = Render<Home>();
+
+        await OpenAsync(home, "next-decision-11");
+        await CloseAsync(home);
+
+        Assert.Equal(["next-decision-11-open"], FocusedLines);
+    }
+
+    [Fact]
+    public async Task Closing_a_task_whose_line_was_answered_returns_focus_to_its_other_line_or_the_one_now_in_its_place()
+    {
+        OwedOfKind decision = new(OwedKind.Decision, 1, TODAY.AddDays(3));
+        AnswerMine(Owed(10, OwedKind.Review), Owing(11, new OwedOfKind(OwedKind.Review, 1, TODAY.AddDays(1)), decision), Owed(14, OwedKind.Review));
+        IRenderedComponent<Home> home = RenderSignedIn<Home>(DefaultServerAnswers.ADMIN);
+
+        await OpenAsync(home, "next-review-11");
+        await AnswerMineLiveAsync(home, Owed(10, OwedKind.Review), Owing(11, decision), Owed(14, OwedKind.Review));
+        await CloseAsync(home);
+        await OpenAsync(home, "next-decision-11");
+        await AnswerMineLiveAsync(home, Owed(10, OwedKind.Review), Owed(14, OwedKind.Review));
+        await CloseAsync(home);
+
+        Assert.Equal(["next-decision-11-open", "next-review-14-open"], FocusedLines);
+    }
+
+    private async Task OpenAsync(IRenderedComponent<Home> home, string lineId)
+    {
+        IElement link = home.Find($"#{lineId}-open");
+        string href = link.GetAttribute("href")!;
+        await link.ClickAsync(new MouseEventArgs());
+        await home.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(href));
+    }
+
+    private async Task CloseAsync(IRenderedComponent<Home> home)
+    {
+        int before = FocusedLines.Count;
+        await home.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(Home.ROUTE));
+        home.WaitForAssertion(() => Assert.True(FocusedLines.Count > before));
+    }
+
+    private Task AnswerMineLiveAsync(IRenderedComponent<Home> home, params MyTaskRow[] rows)
+    {
+        AnswerMine(rows);
+        return home.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id)));
+    }
+
     private static List<string?> RowIds(IRenderedComponent<Home> home) => home.FindAll("#up-next-list > li").Select(item => item.Id).ToList();
 
     private static MyTaskRow Owed(int id, OwedKind kind) => Owing(id, new OwedOfKind(kind, 1, TODAY.AddDays(id - 10)));
 
-    private static MyTaskRow Owing(long id, params OwedOfKind[] owed) => new(new TaskRow(id, $"Task {id}", WorkStatus.InProgress, 0), 1, false, Owed: owed);
+    private static MyTaskRow Owing(long id, params OwedOfKind[] owed) => new(new TaskRow(id, $"Task {id}", WorkStatus.InProgress, 0), 1, false) { Owed = owed };
 
     private static MyTaskRow Assigned(long id, DateOnly? due) => new(new TaskRow(id, $"Task {id}", WorkStatus.ToDo, 0, DueDate: due), 1, true);
+
+    private void AnswerToday(long id, params OwedOfKind[] owed) => Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default),
+        new TodayView([], owed.Select(ofKind => new TodayAnswer(new OwedOnTask(id, $"Task {id}", ofKind), false)).ToList(), [], []));
 
     private void AnswerMine(params MyTaskRow[] rows) =>
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks(rows, [], []));

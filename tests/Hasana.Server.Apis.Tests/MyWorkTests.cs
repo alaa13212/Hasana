@@ -80,7 +80,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal([reviewed], Ids(waiting.WaitingOnOthers));
         Assert.Equal([newer], Ids(waiting.YourMove));
-        Assert.Equal((reviewed, OwedKind.Review, false), (owed.Task.Id, Assert.Single(owed.Owed!).Kind, owed.IsAssigned));
+        Assert.Equal((reviewed, OwedKind.Review, false), (owed.Task.Id, Assert.Single(owed.Owed).Kind, owed.IsAssigned));
         Assert.Equal([reviewed, newer], Ids(back.YourMove));
         Assert.True(back.YourMove[0].IsBack);
         Assert.Empty((await MineAsync(_sara)).YourMove);
@@ -113,7 +113,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         await _sara.DecisionRequests.DecideAsync(new DecideForm { TaskId = task, DecisionRequestId = request.Id, Version = request.Version, Outcome = DecisionOutcome.Answered, Answer = "Flat" }, Ct);
 
         Assert.Equal([task], Ids(waiting.WaitingOnOthers));
-        Assert.Equal(OwedKind.Decision, Assert.Single(owed.Owed!).Kind);
+        Assert.Equal(OwedKind.Decision, Assert.Single(owed.Owed).Kind);
         Assert.True(Assert.Single((await MineAsync(_mona)).YourMove).IsBack);
         Assert.Contains(await ItemsAsync(_mona, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.DecisionMade);
     }
@@ -273,7 +273,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         TodayView today = await Work(_lead).GetTodayAsync(Ct);
 
         Assert.Equal([(late, true), (due, false)], today.Tasks.Select(task => (task.TaskId, task.IsLate)));
-        Assert.Equal([(reviewed, OwedKind.Review, true)], today.Answers.Select(answer => (answer.TaskId, answer.Owed.Kind, answer.IsLate)));
+        Assert.Equal([(reviewed, OwedKind.Review, true)], today.Answers.Select(answer => (answer.OnTask.TaskId, answer.OnTask.Owed.Kind, answer.IsLate)));
         Assert.Equal([waiting], today.Intake.Select(item => item.TaskId));
         TodayView member = await Work(_huda).GetTodayAsync(Ct);
         Assert.Equal((0, 0, 0), (member.Tasks.Count, member.Answers.Count, member.Intake.Count));
@@ -332,7 +332,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
         MyTasks leads = await MineAsync(copyLead);
         Assert.Empty((await MineAsync(writer)).YourMove);
-        Assert.Equal([OwedKind.Review, OwedKind.Decision], leads.YourMove.SelectMany(row => row.Owed!).Select(owed => owed.Kind).Order());
+        Assert.Equal([OwedKind.Review, OwedKind.Decision], leads.YourMove.SelectMany(row => row.Owed).Select(owed => owed.Kind).Order());
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(14));
         Assert.Equal(2, (await Work(copyLead).GetTodayAsync(Ct)).Answers.Count);
 
@@ -366,6 +366,42 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Answering_one_of_two_decisions_updates_the_count_and_tells_the_decider_live()
+    {
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
+        await AskAsync(task, Today.AddDays(6));
+        await AskAsync(task, Today.AddDays(7));
+        DecisionRequestView soonest = (await _sara.Tasks.GetTaskAsync(task, Ct)).DecisionRequests!.MinBy(request => request.Id)!;
+        Assert.Equal([new OwedOfKind(OwedKind.Decision, 2, Today.AddDays(6))], await OwedAsync(_sara));
+        ChangeSignal sara = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _sara.Id), sara.SignalAsync);
+
+        await _sara.DecisionRequests.DecideAsync(new DecideForm { TaskId = task, DecisionRequestId = soonest.Id, Version = soonest.Version, Outcome = DecisionOutcome.Answered, Answer = "Flat" }, Ct);
+
+        await sara.WaitAsync();
+        Assert.Equal([new OwedOfKind(OwedKind.Decision, 1, Today.AddDays(7))], await OwedAsync(_sara));
+    }
+
+    [Fact]
+    public async Task A_task_keeps_its_place_while_more_answers_due_no_sooner_come_to_be_owed_on_it()
+    {
+        long first = await _mona.QuickAddOwnAsync(_project, "First");
+        long second = await _mona.QuickAddOwnAsync(_project, "Second");
+        await AskAsync(first, Today.AddDays(5));
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await AskAsync(second, Today.AddDays(5));
+        Assert.Equal([second, first], Ids((await MineAsync(_sara)).YourMove));
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await RequestTwoAsync(first, (Today.AddDays(5), Today.AddDays(9)));
+        await AskAsync(first, Today.AddDays(8));
+
+        MyTasks mine = await MineAsync(_sara);
+        Assert.Equal([second, first], Ids(mine.YourMove));
+        Assert.Equal([2, 2], mine.YourMove[1].Owed.Select(owed => owed.Count));
+    }
+
+    [Fact]
     public async Task Today_counts_all_that_is_owed_of_a_kind_with_one_due_and_leaves_out_the_kind_with_none()
     {
         long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
@@ -374,7 +410,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
         TodayAnswer answer = Assert.Single((await Work(_sara).GetTodayAsync(Ct)).Answers);
 
-        Assert.Equal((task, new OwedOfKind(OwedKind.Review, 2, Today), false), (answer.TaskId, answer.Owed, answer.IsLate));
+        Assert.Equal((task, new OwedOfKind(OwedKind.Review, 2, Today), false), (answer.OnTask.TaskId, answer.OnTask.Owed, answer.IsLate));
     }
 
     [Fact]
@@ -491,7 +527,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = taskId, Question = "Which?", DeciderId = _sara.Id, AnswerBy = answerBy }, Ct);
 
     /// <summary>What the member owes on the only task of their Your move.</summary>
-    private async Task<IReadOnlyList<OwedOfKind>> OwedAsync(TestWorkspace.Member member) => Assert.Single((await MineAsync(member)).YourMove).Owed!;
+    private async Task<IReadOnlyList<OwedOfKind>> OwedAsync(TestWorkspace.Member member) => Assert.Single((await MineAsync(member)).YourMove).Owed;
 
     private Task CommentAsync(TestWorkspace.Member author, (long TaskId, string Body) comment) =>
         _workspace.Server.Api<ICommentService>(author.Browser).AddCommentAsync(new NewCommentForm { TaskId = comment.TaskId, Body = comment.Body }, Ct);

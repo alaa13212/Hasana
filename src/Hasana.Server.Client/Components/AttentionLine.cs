@@ -24,6 +24,9 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     /// <summary>The team whose Intake it waits in; null for none.</summary>
     public string? TeamName { get; private init; }
 
+    /// <summary>The element id of its link.</summary>
+    public string LinkId => $"{Id}-open";
+
     /// <summary>The line of a task late or due today.</summary>
     public static AttentionLine From(TodayTask task, IStringLocalizer<Strings> localizer) =>
         new($"today-task-{task.TaskId}", task.Name, Home.PathOf(task.TaskId), localizer[WhatOf(task)])
@@ -35,11 +38,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
 
     /// <summary>The line of the verdicts or the decisions owed on a task, the soonest due today or overdue.</summary>
     public static AttentionLine From(TodayAnswer answer, IStringLocalizer<Strings> localizer) =>
-        new($"today-{KeyOf(answer.Owed.Kind)}-{answer.TaskId}", answer.Name, Home.PathOf(answer.TaskId), localizer.Owed(answer.Owed))
-        {
-            DueDate = answer.Owed.DueDate,
-            IsLate = answer.IsLate,
-        };
+        OwedNext(answer.OnTask, localizer) with { Id = $"today-{KeyOf(answer.OnTask)}", IsLate = answer.IsLate };
 
     /// <summary>The line of an Intake item past the Triage target.</summary>
     public static AttentionLine From(TodayIntakeItem item, IStringLocalizer<Strings> localizer) =>
@@ -59,7 +58,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
 
     /// <summary>The line of the verdicts or the decisions owed on a task, the soonest after today.</summary>
     public static AttentionLine OwedNext(OwedOnTask answers, IStringLocalizer<Strings> localizer) =>
-        new($"next-{KeyOf(answers.Owed.Kind)}-{answers.TaskId}", answers.Name, Home.PathOf(answers.TaskId), localizer.Owed(answers.Owed)) { DueDate = answers.Owed.DueDate };
+        new($"next-{KeyOf(answers)}", answers.Name, Home.PathOf(answers.TaskId), localizer.Owed(answers.Owed)) { DueDate = answers.Owed.DueDate };
 
     /// <summary>The line of a task assigned to the person that is not due yet; a paused date is left out.</summary>
     public static AttentionLine AssignedNext(MyTaskRow row, IStringLocalizer<Strings> localizer) =>
@@ -78,6 +77,9 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             TeamName = group.TeamName,
         });
 
+    /// <summary>Whether it opens the pane of the task <paramref name="taskId" />.</summary>
+    public bool Opens(long taskId) => Href == Home.PathOf(taskId);
+
     private static string WhatOf(TodayTask task) => (task.IsMilestone, task.IsLate) switch
     {
         (true, true) => "TodayLateMilestone",
@@ -86,5 +88,5 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
         _ => "TodayDueTask",
     };
 
-    private static string KeyOf(OwedKind kind) => kind == OwedKind.Review ? "review" : "decision";
+    private static string KeyOf(OwedOnTask answers) => $"{(answers.Owed.Kind == OwedKind.Review ? "review" : "decision")}-{answers.TaskId}";
 }

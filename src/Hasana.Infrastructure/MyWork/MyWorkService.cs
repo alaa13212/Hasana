@@ -70,7 +70,7 @@ internal sealed class MyWorkService(
                 RowsOf(board.YourMove.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) == section.Id)))).ToList());
 
         List<MyTaskRow> RowsOf(IEnumerable<long> taskIds) => taskIds.Where(read.ContainsKey)
-            .Select(taskId => MyTaskRow.From(read[taskId], new MyTaskReadout(scope.PersonId, pages.GetValueOrDefault(taskId), board.Back.Contains(taskId), board.Owed.GetValueOrDefault(taskId))))
+            .Select(taskId => MyTaskRow.From(read[taskId], new MyTaskReadout(scope.PersonId, pages.GetValueOrDefault(taskId), board.Back.Contains(taskId), board.Owed.GetValueOrDefault(taskId, []))))
             .ToList();
     }
 
@@ -161,11 +161,7 @@ internal sealed class MyWorkService(
     {
         IQueryable<OwedAnswer> answers = await owedAnswers.QueryAsync(scope.PersonId, cancellationToken);
         List<OwedOnTask> read = await (
-                from answer in answers
-                group answer.DueDate by new { answer.TaskId, answer.Kind }
-                into ofKind
-                select new { ofKind.Key.TaskId, ofKind.Key.Kind, Count = ofKind.Count(), DueDate = ofKind.Min() }
-                into owed
+                from owed in OwedAnswer.ByKind(answers)
                 where owed.DueDate <= today
                 join task in db.Tasks.Where(scope.Tasks) on owed.TaskId equals task.Id
                 orderby owed.DueDate, task.Id, owed.Kind
@@ -216,11 +212,14 @@ internal sealed class MyWorkService(
         Dictionary<long, DateTimeOffset> arrived = await mine.ToDictionaryAsync(task => task.Id, task => task.AssignedAt ?? task.CreatedAt, cancellationToken);
         HashSet<long> waiting = (await mine.Where(TaskWaits.IS_WAITING_ON_OTHERS).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         List<OwedAnswer> answers = await owedQuery.Where(answer => db.Tasks.Where(scope.Tasks).Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
-        Dictionary<long, IReadOnlyList<OwedOfKind>> owed = [];
+        Dictionary<long, IReadOnlyList<OwedOfKind>> owed = OwedAnswer.ByKind(answers.AsQueryable())
+            .OrderBy(ofKind => ofKind.DueDate).ThenBy(ofKind => ofKind.Kind)
+            .AsEnumerable()
+            .GroupBy(ofKind => ofKind.TaskId, ofKind => new OwedOfKind(ofKind.Kind, ofKind.Count, ofKind.DueDate))
+            .ToDictionary(onTask => onTask.Key, IReadOnlyList<OwedOfKind> (onTask) => onTask.ToList());
         foreach (IGrouping<long, OwedAnswer> onTask in answers.GroupBy(answer => answer.TaskId))
         {
-            owed[onTask.Key] = OwedAnswer.ByKind(onTask);
-            DateTimeOffset askedAt = onTask.MinBy(answer => answer.DueDate)!.AskedAt;
+            DateTimeOffset askedAt = onTask.MinBy(answer => (answer.DueDate, answer.AskedAt))!.AskedAt;
             if (!arrived.TryGetValue(onTask.Key, out DateTimeOffset at) || askedAt > at)
                 arrived[onTask.Key] = askedAt;
         }

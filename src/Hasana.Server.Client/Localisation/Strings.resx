@@ -3762,40 +3762,40 @@
   <data name="TodayIntake" xml:space="preserve">
     <value>Intake past target</value>
   </data>
-  <data name="OwedReviewZero" xml:space="preserve">
+  <data name="OwedKindReviewZero" xml:space="preserve">
     <value>No reviews you owe</value>
   </data>
-  <data name="OwedReviewOne" xml:space="preserve">
+  <data name="OwedKindReviewOne" xml:space="preserve">
     <value>Review you owe</value>
   </data>
-  <data name="OwedReviewTwo" xml:space="preserve">
+  <data name="OwedKindReviewTwo" xml:space="preserve">
     <value>{0} reviews you owe</value>
   </data>
-  <data name="OwedReviewFew" xml:space="preserve">
+  <data name="OwedKindReviewFew" xml:space="preserve">
     <value>{0} reviews you owe</value>
   </data>
-  <data name="OwedReviewMany" xml:space="preserve">
+  <data name="OwedKindReviewMany" xml:space="preserve">
     <value>{0} reviews you owe</value>
   </data>
-  <data name="OwedReviewOther" xml:space="preserve">
+  <data name="OwedKindReviewOther" xml:space="preserve">
     <value>{0} reviews you owe</value>
   </data>
-  <data name="OwedDecisionZero" xml:space="preserve">
+  <data name="OwedKindDecisionZero" xml:space="preserve">
     <value>No decisions you owe</value>
   </data>
-  <data name="OwedDecisionOne" xml:space="preserve">
+  <data name="OwedKindDecisionOne" xml:space="preserve">
     <value>Decision you owe</value>
   </data>
-  <data name="OwedDecisionTwo" xml:space="preserve">
+  <data name="OwedKindDecisionTwo" xml:space="preserve">
     <value>{0} decisions you owe</value>
   </data>
-  <data name="OwedDecisionFew" xml:space="preserve">
+  <data name="OwedKindDecisionFew" xml:space="preserve">
     <value>{0} decisions you owe</value>
   </data>
-  <data name="OwedDecisionMany" xml:space="preserve">
+  <data name="OwedKindDecisionMany" xml:space="preserve">
     <value>{0} decisions you owe</value>
   </data>
-  <data name="OwedDecisionOther" xml:space="preserve">
+  <data name="OwedKindDecisionOther" xml:space="preserve">
     <value>{0} decisions you owe</value>
   </data>
   <data name="InboxViewWaitingOnOthers" xml:space="preserve">

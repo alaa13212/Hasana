@@ -7,11 +7,10 @@
 
 <PageSection Id="today" Heading="@Localizer["Today"]" Class="max-w-3xl">
     <RefusalAlert Refusal="Refusal"/>
-    <AttentionList Id="today-list" Lines="_lines" EmptyText="@Localizer["NothingToday"]" Today="Today" OpenTaskId="OpenTaskId"/>
+    <AttentionList Id="today-list" Lines="Lines" EmptyText="@Localizer["NothingToday"]" Today="Today" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
 </PageSection>
 
 @code {
-    private IReadOnlyList<AttentionLine>? _lines;
     private TodayView? _view;
 
     /// <summary>The date it is now; null while it is not known.</summary>
@@ -26,6 +25,10 @@
     [Parameter]
     public EventCallback<TodayView> OnRead { get; set; }
 
+    /// <summary>Runs with the line a person opens.</summary>
+    [Parameter]
+    public EventCallback<AttentionLine> OnOpen { get; set; }
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
@@ -33,6 +36,9 @@
         ? []
         : [new(LiveItemKind.MyWork, Me.Id), .. _view.Intake.Select(item => item.TeamId).Distinct().Select(id => new LiveItem(LiveItemKind.Intake, id)),
             .. _view.StatusUpdates.Select(owed => new LiveItem(LiveItemKind.Project, owed.ProjectId))];
+
+    /// <summary>The lines it shows, in order; null while they load.</summary>
+    public IReadOnlyList<AttentionLine>? Lines { get; private set; }
 
     /// <summary>Reads the strip again after the task beside it changed.</summary>
     public Task RefreshAsync() => ReloadAsync();
@@ -42,7 +48,7 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _view = await MyWork.GetTodayAsync(cancellationToken);
-        _lines =
+        Lines =
         [
             .. _view.Tasks.Select(task => AttentionLine.From(task, Localizer)),
             .. _view.Answers.Select(answer => AttentionLine.From(answer, Localizer)),

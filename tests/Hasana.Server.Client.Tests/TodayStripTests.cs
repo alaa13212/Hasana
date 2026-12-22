@@ -25,7 +25,7 @@ public sealed class TodayStripTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(
             [new TodayTask(11, "Rig the cape", TODAY.AddDays(-1), true)],
-            [new TodayAnswer(12, "Pick a palette", new OwedOfKind(OwedKind.Decision, 3, TODAY), false)],
+            [new TodayAnswer(new OwedOnTask(12, "Pick a palette", new OwedOfKind(OwedKind.Decision, 3, TODAY)), false)],
             [new TodayIntakeItem(13, "A new prop", 4, "Props")],
             []));
 
