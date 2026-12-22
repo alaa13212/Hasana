@@ -21,10 +21,10 @@ public interface IIntakeService
     Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Declines an Intake item with a reason, leaving it Rejected, and tells its Requester; refuses as <see cref="AskRequesterAsync" />
-    ///     does, or with <see cref="Refusal.MissingDeclineReason" /> or <see cref="Refusal.DeclineReasonTooLong" />.
+    ///     Declines an Intake item with a reason, leaving it Rejected, tells its Requester and answers the token that undoes it, but none when declining makes its next copy; refuses as
+    ///     <see cref="AskRequesterAsync" /> does, or with <see cref="Refusal.MissingDeclineReason" /> or <see cref="Refusal.DeclineReasonTooLong" />.
     /// </summary>
-    Task DeclineAsync(DeclineForm form, CancellationToken cancellationToken);
+    Task<StatusChangeResult> DeclineAsync(DeclineForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The tasks an Intake item is likely to repeat, newest first: the open ones of its project, of its team's projects

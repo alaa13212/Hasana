@@ -11,7 +11,7 @@
     {
         <LiveWatch @key="row.ProjectId" Item="@(new LiveItem(LiveItemKind.Project, row.ProjectId))" OnChanged="LoadAsync"/>
     }
-    <PortfolioRows Detail="detail" IdPrefix="@($"nested-{PortfolioId}")" Shape="Shape" Depth="Depth"/>
+    <PortfolioRows Detail="detail" OpenedFromIds="OpenedFromIds" IdPrefix="@($"nested-{PortfolioId}")" Shape="Shape" Depth="Depth"/>
 }
 else
 {
@@ -26,6 +26,10 @@ else
     /// <summary>The id of the nested portfolio whose items are listed in place.</summary>
     [Parameter, EditorRequired]
     public long PortfolioId { get; set; }
+
+    /// <summary>The ids of the portfolios opened on the way to the nested one, the outermost first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<long> OpenedFromIds { get; set; } = [];
 
     /// <summary>What the table the rows stand in shows.</summary>
     [Parameter, EditorRequired]

@@ -11,4 +11,7 @@ public sealed class TaskStatusForm
 
     [DefinedValue(Refusal.UnknownStatus)]
     public WorkStatus Status { get; set; }
+
+    /// <summary>Whether the notices of a change that offers Undo wait until the person closes the offer.</summary>
+    public bool IsNoticeHeld { get; set; }
 }
