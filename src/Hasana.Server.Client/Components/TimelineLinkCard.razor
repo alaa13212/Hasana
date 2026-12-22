@@ -1,0 +1,68 @@
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<MenuBackdrop OnClick="OnClose"/>
+<div class="timeline-link-place" dir="ltr" style="@($"--x: {((int)Pick.X).ToPixels()}; --y: {((int)Pick.Y).ToPixels()}")">
+    <div id="@CARD_ID" class="timeline-link-card" dir="@Language.Current.HtmlDirection" role="dialog" aria-label="@Localizer["Dependency"]" tabindex="-1" @onkeydown="CloseOnEscapeAsync">
+        <p class="wrap-anywhere">@Localizer.WithUserText("TaskBlocksTask", Link.Blocking.Name, Link.Blocked.Name)</p>
+        @if (Link.Dependency.IsInConflict)
+        {
+            <p class="text-error text-sm">@Localizer["DependencyInConflict"]</p>
+        }
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <DependencyTypePicker Id="timeline-link-type" Type="Link.Dependency.Type" CanChange="CanChange" OnRetype="OnRetype"/>
+            @if (CanChange)
+            {
+                <ActionButton Id="timeline-link-remove" Class="btn-ghost btn-sm" Text="@Localizer["RemoveDependency"]" OnClick="OnRemove"/>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string CARD_ID = "timeline-link-card";
+
+    /// <summary>The link the card is of.</summary>
+    [Parameter, EditorRequired]
+    public TimelineLink Link { get; set; } = null!;
+
+    /// <summary>Where the link was picked, which the card opens at.</summary>
+    [Parameter, EditorRequired]
+    public TimelineLinkPick Pick { get; set; } = null!;
+
+    /// <summary>Whether the person may retype and remove the dependency.</summary>
+    [Parameter]
+    public bool CanChange { get; set; }
+
+    /// <summary>Runs with the type the person changes the dependency to.</summary>
+    [Parameter]
+    public EventCallback<DependencyType> OnRetype { get; set; }
+
+    /// <summary>Runs when the person takes the dependency away.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    /// <summary>Runs when the person closes the card.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Elements.FocusAsync(CARD_ID);
+    }
+
+    /// <summary>Closes the card and gives focus back to its line.</summary>
+    private async Task CloseOnEscapeAsync(KeyboardEventArgs args)
+    {
+        if (args.Key != KeyNames.ESCAPE)
+            return;
+
+        await OnClose.InvokeAsync();
+        await Elements.FocusAsync(Link.Id);
+    }
+}

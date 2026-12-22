@@ -42,7 +42,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         new TaskRow(RIG, "Rig", WorkStatus.Done, 0, DueDate: new DateOnly(2026, 11, 5)),
     ]);
 
-    private static readonly ProjectDetail LAUNCH = DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [DESIGN, POLISHING], TaskIdsInConflict = [SKETCH] };
+    private static readonly ProjectDetail LAUNCH = DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [DESIGN, POLISHING], Dependencies = BlockedInConflict(SKETCH) };
 
     private readonly StubBrowserElements _elements = new();
     private readonly StubChangeFeed _feed = new();
@@ -106,7 +106,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH);
 
-        Assert.True(ProjectLoads()[^1].ShouldFindConflicts);
+        Assert.True(ProjectLoads()[^1].ShouldReadDependencies);
         Assert.Equal(["agenda-week-2026-12-06-task-20", "agenda-week-2026-12-13-task-20", "agenda-week-2026-12-20-task-20"], page.FindAll(".agenda-conflict").Select(mark => mark.Closest("button")!.Id));
         Assert.All(page.FindAll(".agenda-conflict"), mark => Assert.Equal(reason, mark.TextContent.Trim()));
     }
@@ -172,7 +172,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         Assert.Equal("agenda-week-2026-12-06", OpeningOf(page));
 
         TaskRow moved = new(INK, "Ink the hero", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 12, 29));
-        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [new SectionView(null, null, [moved])], TaskIdsInConflict = [INK] });
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [new SectionView(null, null, [moved])], Dependencies = BlockedInConflict(INK) });
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 
         page.WaitForAssertion(() => Assert.Single(page.FindAll("#agenda-week-2026-12-27-task-22 .agenda-conflict")));
@@ -254,6 +254,9 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         Assert.Equal(("agenda-week-2023-12-03", "agenda-week-2029-12-02"), (weeks[1], weeks[^3]));
         Assert.Equal(1 + 314 + 1 + 1, weeks.Length);
     }
+
+    /// <summary>What a project whose dates break a dependency of the task on another answers.</summary>
+    private static ProjectDependencies BlockedInConflict(long taskId) => new() { Lines = [new DependencyLine(RIG, taskId, DependencyType.FinishToStart, IsInConflict: true)] };
 
     /// <summary>The id of the week the agenda scrolls to when it is first in sight; null for none.</summary>
     private static string? OpeningOf(IRenderedComponent<ProjectPage> page) => page.Find("#timeline-agenda").GetAttribute("data-opens-on");

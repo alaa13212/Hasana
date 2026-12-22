@@ -1,0 +1,18 @@
+<span class="@($"{Class} badge badge-ghost badge-sm")" title="@Text">
+    <Icon Name="Icon" Class="size-3.5"/>
+    <span class="sr-only">@Text</span>
+</span>
+
+@code {
+    /// <summary>The icon of the badge.</summary>
+    [Parameter, EditorRequired]
+    public IconName Icon { get; set; }
+
+    /// <summary>What the badge tells of the task, on hover and to a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The class that names the badge.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

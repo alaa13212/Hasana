@@ -13,8 +13,8 @@ public sealed class ProjectQuery
     /// <summary>Whether to read only what the page header shows, leaving the tasks out: the Overview lists none.</summary>
     public bool IsHeaderOnly { get; set; }
 
-    /// <summary>Whether to also find which of the tasks are in conflict with an open one they wait on.</summary>
-    public bool ShouldFindConflicts { get; set; }
+    /// <summary>Whether to also read what the tasks wait on.</summary>
+    public bool ShouldReadDependencies { get; set; }
 
     public TaskFilter? Filter { get; set; }
 

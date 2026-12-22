@@ -23,13 +23,12 @@ using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Sections;
-using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IDependencyConflicts conflicts, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, IProjectDependencyLines dependencyLines, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -84,9 +83,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .Select(section => new TaskRowsSection(section.Id, section.Name))
             .ToListAsync(cancellationToken);
         DateOnly today = await TodayAsync(cancellationToken);
-        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(readScope, today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
-        IReadOnlyList<long> inConflict = query.ShouldFindConflicts ? await conflicts.InConflictAsync(homes.Select(home => home.Task).Where(readScope.Tasks), readScope, cancellationToken) : [];
-        return ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, inConflict, today));
+        TaskRowsReader reader = new(readScope, today);
+        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(reader, ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
+        DependencyLinesRequest lines = new(project.Id, homes.Select(home => home.Task).Where(readScope.Tasks), filter == TaskFilter.Incomplete, reader);
+        ProjectDependencies dependencies = query.ShouldReadDependencies ? await dependencyLines.ReadAsync(lines, cancellationToken) : ProjectDependencies.None;
+        return ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today));
     }
 
     public async Task<ProjectSettings> GetProjectSettingsAsync(long projectId, CancellationToken cancellationToken)
@@ -360,7 +361,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
     private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken) =>
         ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query,
-            query.Filter ?? project.DefaultFilter, query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, [], [], await TodayAsync(cancellationToken)));
+            query.Filter ?? project.DefaultFilter, query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, [], ProjectDependencies.None, await TodayAsync(cancellationToken)));
 
     private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
 

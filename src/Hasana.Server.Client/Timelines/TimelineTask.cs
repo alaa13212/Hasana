@@ -7,6 +7,12 @@ namespace Hasana.Server.Client.Timelines;
 /// <summary>A task as a Timeline shows it: the classes that draw its state and, for one with a Due date, the days it covers and how they are written.</summary>
 public sealed record TimelineTask(TaskRow Row)
 {
+    /// <summary>The width of the shortest bar the stylesheet draws, in pixels.</summary>
+    private const int LEAST_BAR_WIDTH = 8;
+
+    /// <summary>How far a diamond's corners stand from its middle, in pixels.</summary>
+    private const int HALF_DIAMOND = 9;
+
     /// <summary>The start date and Due date, or the Due date alone, as the reader's language writes them.</summary>
     public string Dates => Row.StartDate is { } start ? $"{start.ToShortDate()} – {Due.ToShortDate()}" : Due.ToShortDate();
 
@@ -40,6 +46,13 @@ public sealed record TimelineTask(TaskRow Row)
     /// <summary>The edges of the bar on <paramref name="scale" />, or the middle of the Due date for a milestone.</summary>
     public TimelineEdges EdgesOn(TimelineScale scale) =>
         Row.IsMilestone ? new TimelineEdges(scale.MiddleOf(Due), scale.MiddleOf(Due)) : new TimelineEdges(scale.StartOf(Start), scale.EndOf(Due));
+
+    /// <summary>The outermost points of the bar or diamond as drawn on <paramref name="scale" />, where dependency lines end.</summary>
+    public TimelineEdges EndsOn(TimelineScale scale)
+    {
+        TimelineEdges edges = EdgesOn(scale);
+        return Row.IsMilestone ? new TimelineEdges(edges.Left - HALF_DIAMOND, edges.Right + HALF_DIAMOND) : edges with { Right = Math.Max(edges.Right, edges.Left + LEAST_BAR_WIDTH) };
+    }
 
     /// <summary>Whether the task starts or is due too far from today for <paramref name="scale" /> to reach.</summary>
     public bool IsBeyond(TimelineScale scale) => !scale.IsInReach(Start) || !scale.IsInReach(Due);

@@ -2551,6 +2551,12 @@
         border-radius: var(--radius-box);
     }
 
+    /* The canvas and the grid are each as high as all their rows. */
+    .timeline-canvas,
+    .timeline-grid {
+        min-block-size: max-content;
+    }
+
     .timeline-canvas {
         position: relative;
         flex: none;
@@ -2724,15 +2730,15 @@
         color: color-mix(in oklab, var(--timeline-mark), var(--color-base-content) 25%);
     }
 
-    /* A task's bar with its name beside its end; the whole of it opens the task. */
+    /* A task's bar with its name beside its end; the whole of it opens the task. A line between two rows takes the pointer in the gap. */
     .timeline-task {
         position: absolute;
-        inset-block: 0;
+        inset-block: 4px;
         inset-inline-start: var(--x);
         z-index: 1;
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 1.25rem;
         cursor: pointer;
         white-space: nowrap;
         font-size: 0.8125rem;
@@ -2811,7 +2817,6 @@
     /* A milestone is a diamond on the middle of its day. */
     .timeline-task.is-milestone {
         margin-inline-start: -0.5rem;
-        gap: 0.6rem;
     }
 
     :is(.timeline-task, .agenda-task).is-milestone {
@@ -2835,6 +2840,157 @@
     .timeline-task.is-milestone .timeline-bar {
         inline-size: 1rem;
         block-size: 1rem;
+    }
+
+    /* A task of other projects is drawn in outline. */
+    .timeline-task.is-outside .timeline-bar {
+        border: 1.5px dashed var(--timeline-fill);
+        background: transparent;
+    }
+
+    /* The dot past a bar's end, which a dependency is drawn from; the area that takes the pointer is as high as the row. */
+    .timeline-dot {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: calc(var(--x) + 3px);
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        inline-size: 14px;
+        cursor: crosshair;
+        opacity: 0;
+        touch-action: none;
+    }
+
+    .timeline-dot::before {
+        inline-size: 10px;
+        block-size: 10px;
+        border: 2px solid var(--color-primary);
+        border-radius: 9999px;
+        background: var(--color-base-100);
+        content: "";
+    }
+
+    .timeline-dot:hover::before {
+        background: var(--color-primary);
+    }
+
+    .timeline-dot:hover,
+    .timeline-task:is(:hover, :focus-visible, [aria-current]) + .timeline-dot {
+        opacity: 1;
+    }
+
+    @media (hover: none) {
+        .timeline-dot {
+            opacity: 1;
+        }
+    }
+
+    /* The lines run over the rows and behind the bars, and only a line itself takes the pointer. */
+    .timeline-links,
+    .timeline-drawing {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        pointer-events: none;
+    }
+
+    .timeline-link {
+        --timeline-link: color-mix(in oklab, var(--color-base-content) 58%, var(--color-base-100));
+        cursor: pointer;
+        outline: none;
+    }
+
+    .timeline-link:is(:hover, .is-highlighted) {
+        --timeline-link: var(--color-base-content);
+    }
+
+    .timeline-link.is-broken {
+        --timeline-link: var(--color-error);
+    }
+
+    .timeline-link-line,
+    .timeline-link-reach {
+        fill: none;
+        stroke: var(--timeline-link);
+        stroke-width: 1.5;
+    }
+
+    .timeline-link.is-broken .timeline-link-line {
+        stroke-width: 2;
+    }
+
+    .timeline-link:is(:hover, .is-highlighted) .timeline-link-line {
+        stroke-width: 3;
+    }
+
+    .timeline-link .timeline-link-reach {
+        stroke: transparent;
+        stroke-width: 12;
+        pointer-events: stroke;
+    }
+
+    .timeline-link:focus-visible .timeline-link-reach {
+        stroke: color-mix(in oklab, var(--color-primary) 35%, transparent);
+    }
+
+    .timeline-link-arrow {
+        fill: var(--timeline-link);
+    }
+
+    .timeline-drawing {
+        z-index: 2;
+    }
+
+    .timeline-drawing path {
+        fill: none;
+        stroke: var(--color-primary);
+        stroke-width: 2;
+        stroke-dasharray: 5 4;
+    }
+
+    .timeline-scroll[data-drawing] {
+        cursor: crosshair;
+        user-select: none;
+    }
+
+    .timeline-scroll[data-drawing] .timeline-task {
+        inset-block: 0;
+    }
+
+    .timeline-task[data-draw-target] .timeline-bar {
+        outline: 3px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    /* The card of a line opens where the line was picked and stays on the screen. */
+    .timeline-link-place {
+        position: fixed;
+        inset-block-start: clamp(0.5rem, calc(var(--y) + 0.5rem), 100dvh - 13rem);
+        inset-inline-start: clamp(0.5rem, var(--x), 100dvw - 23rem);
+        z-index: 20;
+    }
+
+    .timeline-link-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        inline-size: min(22rem, 100dvw - 1rem);
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        padding: 0.75rem;
+        box-shadow: 0 4px 16px color-mix(in oklab, var(--color-base-content) 18%, transparent);
+        outline: none;
+    }
+
+    /* A refused change is told at the foot of the screen, wherever the chart is scrolled to. */
+    .timeline-refusal {
+        position: sticky;
+        inset-block-end: 1rem;
+        z-index: 5;
+        inline-size: fit-content;
     }
 
     /* On a phone the Timeline is a list of weeks, scrolled under the name of the week in sight, in place of the chart. */

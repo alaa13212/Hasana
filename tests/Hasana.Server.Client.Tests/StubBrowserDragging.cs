@@ -9,12 +9,16 @@ internal sealed class StubBrowserDragging : IBrowserDragging
     private Func<ItemDrop, Task>? _onDropped;
     private Func<ItemDrop, Task>? _onFirstDropped;
     private Func<SlotDrop, Task>? _onSlotDropped;
+    private Func<DrawnLine, Task>? _onDrawn;
 
     /// <summary>How many times dragging was switched on.</summary>
     public int Enabled { get; private set; }
 
     /// <summary>How many times dragging onto slots was switched on.</summary>
     public int SlotsEnabled { get; private set; }
+
+    /// <summary>Whether lines can be drawn now.</summary>
+    public bool IsDrawing => _onDrawn is not null;
 
     /// <summary>Whether dragging is on now.</summary>
     public bool IsDragging => _onDropped is not null;
@@ -33,6 +37,15 @@ internal sealed class StubBrowserDragging : IBrowserDragging
         _onSlotDropped = onDropped;
         return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onSlotDropped = _onSlotDropped == onDropped ? null : _onSlotDropped));
     }
+
+    public Task<IAsyncDisposable> EnableDrawingAsync(ElementReference root, Func<DrawnLine, Task> onDrawn)
+    {
+        _onDrawn = onDrawn;
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onDrawn = _onDrawn == onDrawn ? null : _onDrawn));
+    }
+
+    /// <summary>Draws a line between two bars as the browser would.</summary>
+    public Task DrawAsync(DrawnLine line) => _onDrawn!(line);
 
     /// <summary>Drops an item on a slot as the browser would.</summary>
     public Task DropOnSlotAsync(SlotDrop drop) => _onSlotDropped!(drop);

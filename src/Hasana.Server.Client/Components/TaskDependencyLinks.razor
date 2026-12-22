@@ -71,7 +71,7 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
     private async Task SetAsync(DependencyForm form)
     {
         form.IsNoticeHeld = true;
-        OfferUndo(await Dependencies.SetDependencyAsync(form, CancellationToken.None));
+        UndoOffers.OfferShifts(Detail.Name, await Dependencies.SetDependencyAsync(form, CancellationToken.None));
     }
 
     private void Picked(long? taskId) => _form.OtherTaskId = taskId;
@@ -87,13 +87,6 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
 
     private Task RemoveAsync(DependencyDirection direction, DependencyView view) =>
         ActAsync(() => Dependencies.RemoveDependencyAsync(new DependencyLinkForm { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction }, CancellationToken.None));
-
-    /// <summary>Shows the shifts a dependency made, with an offer to undo them, and the tasks it left in conflict; nothing when it reached none.</summary>
-    private void OfferUndo(DateChangeResult change)
-    {
-        if (change.Shifted.Count + change.Kept.Count > 0)
-            UndoOffers.Offer(UndoOffer.OfDates(Detail.Name, change));
-    }
 
     /// <summary>One side of the task's dependencies: the ids its rows start with and the dependencies.</summary>
     private sealed record DependencyGroup(DependencyDirection Direction, string IdPrefix, IReadOnlyList<DependencyView> Views);

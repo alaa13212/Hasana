@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")" aria-current="@(IsOpen ? "true" : null)"
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(IsOutside ? "is-outside" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")" aria-current="@(IsOpen ? "true" : null)"
         @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="timeline-bar" aria-hidden="true"></span>
     <span class="timeline-label">
@@ -18,10 +18,18 @@
             {
                 <span class="sr-only">@Localizer["Milestone"]</span>
             }
+            @if (IsWaitingOnPrivate)
+            {
+                <TimelineIconBadge Class="timeline-lock" Icon="IconName.Lock" Text="@Localizer["WaitsOnPrivateTask"]"/>
+            }
             <TimelineBadges Task="Task.Row"/>
         </span>
     </span>
 </button>
+@if (CanDraw)
+{
+    <span class="timeline-dot" aria-hidden="true" data-draw-from="@Task.Row.Id" title="@Localizer["DrawDependency"]" style="@($"--x: {Task.EndsOn(Scale).Right.ToPixels()}")"></span>
+}
 
 @code {
     /// <summary>The dated task the bar, or the diamond of a milestone, stands for.</summary>
@@ -35,6 +43,18 @@
     /// <summary>Whether the task's pane is open.</summary>
     [Parameter]
     public bool IsOpen { get; set; }
+
+    /// <summary>Whether the task is in other projects only.</summary>
+    [Parameter]
+    public bool IsOutside { get; set; }
+
+    /// <summary>Whether the task waits on an open one the person may not read.</summary>
+    [Parameter]
+    public bool IsWaitingOnPrivate { get; set; }
+
+    /// <summary>Whether the bar has a dot at its end to draw a dependency from.</summary>
+    [Parameter]
+    public bool CanDraw { get; set; }
 
     /// <summary>Runs with the task's id when its bar is clicked.</summary>
     [Parameter]

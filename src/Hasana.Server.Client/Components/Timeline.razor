@@ -1,12 +1,19 @@
+@inherits ActingComponentBase
 @using Hasana.Application.Calendar
 @using Hasana.Application.Projects
+@using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
+@using Hasana.Server.Client.Undo
 @inject IWorkingCalendarService CalendarService
+@inject IDependencyService Dependencies
+@inject IUndoOffers UndoOffers
 @inject IBrowserElements Elements
+@inject IBrowserDragging Dragging
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -21,7 +28,7 @@
         {
             <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
         }
-        <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
+        <div @ref="_chart" id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
              style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}")">
             <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName"/>
             <div class="timeline-canvas">
@@ -36,7 +43,8 @@
                         <div @key="row.Key" class="@row.Class" style="@row.Place">
                             @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
                             {
-                                <TimelineBar Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
+                                <TimelineBar Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" IsOutside="row.IsOutside"
+                                             IsWaitingOnPrivate="Links.TaskIdsWaitingOnPrivate.Contains(task.Row.Id)" CanDraw="Links.ChangeableTaskIds.Count > 0" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
                             }
                             else
                             {
@@ -44,14 +52,25 @@
                             }
                         </div>
                     }
+                    <TimelineLinks Links="_links" OpenTaskId="OpenTaskId" PickedId="@_picked?.LinkId" OnPick="pick => _picked = pick"/>
                     <i id="timeline-today-line" class="timeline-line is-today" aria-hidden="true" style="@($"--x: {scale.Today.ToPixels()}")"></i>
                     @foreach (TimelineLine line in _lines)
                     {
                         <i @key="line.Id" id="@line.Id" class="@($"timeline-line {line.Class}")" aria-hidden="true" style="@($"--x: {line.XOn(scale).ToPixels()}")"></i>
                     }
+                    <svg class="timeline-drawing" aria-hidden="true"><path/></svg>
                 </div>
             </div>
         </div>
+        @if (Refusal is not null)
+        {
+            <div class="timeline-refusal"><RefusalAlert Refusal="Refusal"/></div>
+        }
+        @if (_picked is { } pick && _links.FirstOrDefault(link => link.Id == pick.LinkId) is { } picked)
+        {
+            <TimelineLinkCard @key="pick" Link="picked" Pick="pick" CanChange="Links.CanLink(picked.Blocking.Id, picked.Blocked.Id)" OnRetype="type => RetypeAsync(picked, type)"
+                              OnRemove="() => RemoveAsync(picked)" OnClose="() => _picked = null"/>
+        }
     </div>
     <TimelineAgenda Detail="Detail" Calendar="calendar" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
 }
@@ -71,6 +90,9 @@ else
     private TimelineScale? _shownScale;
     private IReadOnlyList<TimelineRow> _rows = [];
     private IReadOnlyList<TimelineLine> _lines = [];
+    private IReadOnlyList<TimelineLink> _links = [];
+    private TimelineLinkPick? _picked;
+    private ElementReference _chart;
 
     /// <summary>The Delivery project whose tasks and dates the Timeline lays out, as a chart or, on a phone, as an agenda.</summary>
     [Parameter, EditorRequired]
@@ -88,6 +110,8 @@ else
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
+    private ProjectDependencies Links => Detail.Dependencies;
+
     protected override async Task OnInitializedAsync()
     {
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
@@ -96,7 +120,7 @@ else
 
     protected override void OnParametersSet() => LayOut();
 
-    /// <summary>Opens the chart a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
+    /// <summary>Lets dependencies be drawn on the chart, opens it a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         TimelineScale? shown = _shownScale;
@@ -105,7 +129,10 @@ else
 
         _shownScale = scale;
         if (shown is null)
+        {
             await Elements.ScrollToOpeningAsync(SCROLL_ID);
+            DisposeWithComponent(await Dragging.EnableDrawingAsync(_chart, DrawAsync));
+        }
         else if (shown.Zoom != scale.Zoom)
             await ShowTodayAsync();
         else if (shown.First != scale.First)
@@ -120,15 +147,51 @@ else
 
     private Task ShowTodayAsync() => Elements.ScrollSidewaysToAsync(SCROLL_ID, _scale!.Opening);
 
-    /// <summary>Puts the project's tasks on rows, and its dates and theirs on a scale.</summary>
+    /// <summary>Makes the task a line was drawn onto wait on the one it was drawn from, finish to start, or shows the dependency that already joins the two that way.</summary>
+    private Task DrawAsync(DrawnLine line)
+    {
+        TimelineLink? drawn = _links.FirstOrDefault(link => (link.Blocking.Id, link.Blocked.Id) == (line.FromTaskId, line.ToTaskId));
+        if (drawn is null)
+            return SetAsync(new DependencyLine(line.FromTaskId, line.ToTaskId, DependencyType.FinishToStart, IsInConflict: false));
+
+        _picked = new TimelineLinkPick(drawn.Id, line.X, line.Y);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task RetypeAsync(TimelineLink link, DependencyType type)
+    {
+        await SetAsync(link.Dependency with { Type = type });
+        await Elements.FocusIfLostAsync(link.Id);
+    }
+
+    /// <summary>Adds or retypes a dependency, and offers to undo the shifts it makes.</summary>
+    private Task SetAsync(DependencyLine line)
+    {
+        _picked = null;
+        string blocking = _rows.FirstOrDefault(row => row.Task?.Row.Id == line.BlockingTaskId)?.Task?.Row.Name ?? string.Empty;
+        DependencyForm form = new() { TaskId = line.BlockingTaskId, OtherTaskId = line.BlockedTaskId, Direction = DependencyDirection.Blocking, Type = line.Type, IsNoticeHeld = true };
+        return ActAsync(async () => UndoOffers.OfferShifts(blocking, await Dependencies.SetDependencyAsync(form, CancellationToken.None)));
+    }
+
+    private async Task RemoveAsync(TimelineLink link)
+    {
+        _picked = null;
+        DependencyLinkForm form = new() { TaskId = link.Blocking.Id, OtherTaskId = link.Blocked.Id, Direction = DependencyDirection.Blocking };
+        await ActAsync(() => Dependencies.RemoveDependencyAsync(form, CancellationToken.None));
+        await Elements.FocusIfLostAsync(SCROLL_ID);
+    }
+
+    /// <summary>Puts the project's tasks and those of others that block them on rows, and its dates and theirs on a scale.</summary>
     private void LayOut()
     {
         if (_calendar is not { } calendar)
             return;
 
-        _rows = TimelineRow.ListOf(Detail.Sections);
+        _rows = TimelineRow.ListOf(Detail.Sections, Links.OutsideTasks);
         _lines = TimelineLine.ListOf(Detail.Dates);
         IEnumerable<DateOnly> tasks = _rows.Select(row => row.Task).OfType<TimelineTask>().SelectMany(task => new[] { task.Start, task.Due });
         _scale = new TimelineScale(calendar, _zoom, _lines.Select(line => line.Date).Concat(tasks));
+        _links = TimelineLink.ListOf(Links.Lines, (_rows, _scale));
     }
 }

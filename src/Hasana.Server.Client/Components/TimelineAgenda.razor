@@ -14,7 +14,7 @@
     @foreach (AgendaWeek week in _weeks)
     {
         <TimelineAgendaSection @key="week.Id" Id="@week.Id" Heading="@Localizer["WorkloadWeekOf", week.First.ToShortDate()]" IsThisWeek="week.FromThisWeek == 0" Entries="week.Entries"
-                               TaskIdsInConflict="Detail.TaskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+                               TaskIdsInConflict="Detail.Dependencies.TaskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
     }
     @if (_unscheduled.Count > 0)
     {

@@ -10,12 +10,16 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     private const string MODULE = "./js/dragging.js";
     private const string ENABLE_DRAGGING = "enableDragging";
     private const string ENABLE_SLOT_DRAGGING = "enableSlotDragging";
+    private const string ENABLE_DRAWING = "enableDrawing";
 
     public Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<ItemDrop, Task> onDropped) =>
         EnableWithAsync(new Enabling(ENABLE_DRAGGING, root), new DropReceiver(onDropped));
 
     public Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped) =>
         EnableWithAsync(new Enabling(ENABLE_SLOT_DRAGGING, root), new SlotDropReceiver(onDropped));
+
+    public Task<IAsyncDisposable> EnableDrawingAsync(ElementReference root, Func<DrawnLine, Task> onDrawn) =>
+        EnableWithAsync(new Enabling(ENABLE_DRAWING, root), new DrawnLineReceiver(onDrawn));
 
     /// <summary>Switches dragging on as <paramref name="enabling" /> says, passing the drops to <paramref name="receiving" />.</summary>
     private async Task<IAsyncDisposable> EnableWithAsync<TReceiver>(Enabling enabling, TReceiver receiving)
@@ -59,6 +63,13 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
             {
             }
         }
+    }
+
+    /// <summary>Takes the lines the script reports.</summary>
+    private sealed class DrawnLineReceiver(Func<DrawnLine, Task> onDrawn)
+    {
+        [JSInvokable]
+        public Task OnLineDrawn(DrawnLine line) => onDrawn(line);
     }
 
     /// <summary>Takes the drops the script reports.</summary>
