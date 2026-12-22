@@ -49,6 +49,24 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);
     }
 
+    public async Task<AsanaMappingView> ChangeKindAsync(ProjectKindChoice choice, CancellationToken cancellationToken)
+    {
+        Person caller = await ReadCallerAsync(cancellationToken);
+        RefusalRules.Enforce(choice);
+        await db.ChangeHoldingImportAsync(async () =>
+        {
+            await db.RequireOpenImportAsync(cancellationToken);
+            ProjectMapping row = await FindAsync(choice.ProjectId, cancellationToken);
+            bool isSigner = await IsSignerAsync(row, caller, cancellationToken);
+            if (!caller.IsWorkspaceAdmin && !isSigner)
+                throw new RefusedException(Refusal.NotMappingSigner);
+
+            row.ChangeKind(choice.Kind, isSigner);
+            await SaveAndSyncNoticesAsync(caller.Id, cancellationToken);
+        });
+        return await ViewAsync(caller, new AsanaMappingQuery(), cancellationToken);
+    }
+
     public async Task<AsanaMappingView> SignOffAsync(ProjectSignOff signOff, CancellationToken cancellationToken)
     {
         Person caller = await ReadCallerAsync(cancellationToken);
@@ -134,15 +152,18 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
     private async Task<ProjectMapping> FindSignableAsync(long projectId, Person caller, CancellationToken cancellationToken)
     {
         ProjectMapping row = await FindAsync(projectId, cancellationToken);
-        if (row.TeamId is not { } teamId)
+        if (row.TeamId is null)
             throw new RefusedException(Refusal.ProjectHasNoTeam);
 
-        Dictionary<long, MappingSigner> signersOf = await signers.ReadAsync([teamId], cancellationToken);
-        if (!signersOf[teamId].PersonIds.Contains(caller.Id))
+        if (!await IsSignerAsync(row, caller, cancellationToken))
             throw new RefusedException(Refusal.NotMappingSigner);
 
         return row;
     }
+
+    /// <summary>Whether <paramref name="caller" /> is among those who sign <paramref name="row" />, which nobody does while it has no team.</summary>
+    private async Task<bool> IsSignerAsync(ProjectMapping row, Person caller, CancellationToken cancellationToken) =>
+        row.TeamId is { } teamId && (await signers.ReadAsync([teamId], cancellationToken))[teamId].PersonIds.Contains(caller.Id);
 
     /// <summary>Saves the change to the rows and makes the notices about them true to it, telling the person who made it nothing.</summary>
     private async Task SaveAndSyncNoticesAsync(long actorId, CancellationToken cancellationToken)

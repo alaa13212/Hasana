@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Hasana.Domain;
+using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -8,7 +9,7 @@ using Hasana.Domain.Visibility;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>A project made from a crawled one with its sections and custom fields, which are added together; <see cref="SectionIds" /> and <see cref="Fields" /> are read once they are saved.</summary>
+/// <summary>A project made from a crawled one, planned as its kind allows, with its sections and custom fields, which are added together; <see cref="SectionIds" /> and <see cref="Fields" /> are read once they are saved.</summary>
 internal sealed class ProjectStructure
 {
     private const string PRIVATE = "private";
@@ -32,31 +33,43 @@ internal sealed class ProjectStructure
 
     public Project Project { get; }
 
+    /// <summary>What the load brings in.</summary>
+    public ImportSource Source { get; }
+
+    /// <summary>What the project does not keep as Asana held it.</summary>
+    public ImportReport Report { get; }
+
     /// <summary>The ids of the sections by their Asana ids, once they are saved.</summary>
     public IReadOnlyDictionary<string, long> SectionIds { get; private set; } = new Dictionary<string, long>();
 
     /// <summary>The custom fields by their Asana ids.</summary>
     public IReadOnlyDictionary<string, FieldMap> Fields { get; private set; } = new Dictionary<string, FieldMap>();
 
-    /// <summary>Whether Asana keeps the project private to its members, who are then its members here too.</summary>
-    public bool IsPrivateToMembers => Project.Visibility == ItemVisibility.Private;
-
-    public ProjectStructure(ProjectFacts facts)
+    /// <summary>Makes the project of <paramref name="facts" /> in the team and of the kind that <paramref name="mapping" /> gives it.</summary>
+    public ProjectStructure(ProjectFacts facts, ProjectMapping mapping)
     {
         Project = new Project
         {
             Name = facts.Record["name"].AsName(DisplayName.MAX_LENGTH) is { Length: > 0 } name ? name : facts.Asana.Name.AsPlainName(DisplayName.MAX_LENGTH),
-            TeamId = facts.TeamId,
+            Kind = mapping.Kind,
+            TeamId = mapping.TeamId ?? throw new InvalidOperationException($"The crawled project {facts.Asana.Gid} has no team."),
             Visibility = IsPrivate(facts.Record) ? ItemVisibility.Private : ItemVisibility.Public,
             CreatedAt = facts.Record["created_at"].AsMoment() ?? facts.Now,
+            ShiftMode = ShiftMode.None,
             StatusCadence = StatusCadence.Off,
             StatusCadenceSetAt = facts.Now,
             ImportLoadId = facts.LoadId,
             AsanaGid = facts.Asana.Gid,
         };
+        Source = new ImportSource(facts.LoadId, facts.Asana.Gid, Project.Name);
+        Report = new ImportReport(Source);
+        new ProjectPlan(facts).ApplyTo(Project, Report);
         AddSections(facts.Sections);
         AddFields(facts);
     }
+
+    /// <summary>Whether Asana keeps the project of <paramref name="record" /> private to its members, who are then its members here too.</summary>
+    public static bool IsPrivate(JsonObject record) => record["privacy_setting"].AsText() is PRIVATE or PRIVATE_TO_TEAM;
 
     /// <summary>Everything to add: the project, its sections and its custom fields with their options.</summary>
     public IReadOnlyList<IWorkRecord> Rows() => [Project, .. _sections, .. _plannedFields.Select(planned => planned.Field)];
@@ -69,8 +82,6 @@ internal sealed class ProjectStructure
             planned.Options.Where(option => option.Gid is not null).DistinctBy(option => option.Gid).ToDictionary(option => option.Gid!, option => option.Option.Id),
             planned.Options.DistinctBy(option => option.Option.Name.ToLowerInvariant()).ToDictionary(option => option.Option.Name.ToLowerInvariant(), option => option.Option.Id)));
     }
-
-    private static bool IsPrivate(JsonObject record) => record["privacy_setting"].AsText() is PRIVATE or PRIVATE_TO_TEAM;
 
     private void AddSections(JsonArray? sections)
     {

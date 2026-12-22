@@ -51,6 +51,26 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     /// <summary>Waits for the load that runs to end and returns the view it ends with.</summary>
     public Task<AsanaImportView> UntilLoadedAsync() => UntilAsync(view => view.Load is { State: not ImportLoadState.Running }, "The load did not end.");
 
+    /// <summary>Runs the bulk import to its end and returns the view it ends with.</summary>
+    public async Task<AsanaImportView> LoadEverythingAsync()
+    {
+        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        AsanaImportView view = await UntilLoadedAsync();
+        Assert.Equal(ImportLoadState.Finished, view.Load!.State);
+        return view;
+    }
+
+    /// <summary>Adds the members of the JSON object <paramref name="facts" /> to Asana's record of an offered project.</summary>
+    public void Describe(string gid, string facts)
+    {
+        JsonObject reply = JsonNode.Parse(Asana.Changed[$"projects/{gid}"])!.AsObject();
+        JsonObject record = reply["data"]!.AsObject();
+        foreach ((string name, JsonNode? value) in JsonNode.Parse(facts)!.AsObject())
+            record[name] = value?.DeepClone();
+
+        Asana.Changed[$"projects/{gid}"] = reply.ToJsonString();
+    }
+
     /// <summary>Has Asana list exactly <paramref name="projects" />, each with the Asana team named.</summary>
     public void Offer(params (string Gid, string Name, string? Team)[] projects)
     {

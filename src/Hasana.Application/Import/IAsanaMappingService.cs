@@ -4,8 +4,8 @@ using Hasana.RemoteService;
 namespace Hasana.Application.Import;
 
 /// <summary>
-///     The mapping of the crawled Asana projects to Hasana teams and of the Asana users to people. Workspace admins read and change all of it; a lead reads and
-///     signs off only the rows they may sign.
+///     The mapping of the crawled Asana projects to Hasana teams and kinds of project, and of the Asana users to people. Workspace admins read and change all of it; a lead reads,
+///     signs off and changes the kind of only the rows they may sign.
 /// </summary>
 [RemoteService]
 public interface IAsanaMappingService
@@ -18,6 +18,12 @@ public interface IAsanaMappingService
 
     /// <summary>Sends a project to another team, which clears its sign-off and tells the new signers; workspace admins only. Refuses with <see cref="Refusal.UnknownTeam" />.</summary>
     Task<AsanaMappingView> ChangeTeamAsync(ProjectTeamChoice choice, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Changes the kind of project a project arrives as, which clears its sign-off unless the caller signs the row; workspace admins and the row's signers only. Refuses with
+    ///     <see cref="Refusal.NotMappingSigner" /> for anyone else and with <see cref="Refusal.UnknownProjectKind" />.
+    /// </summary>
+    Task<AsanaMappingView> ChangeKindAsync(ProjectKindChoice choice, CancellationToken cancellationToken);
 
     /// <summary>Signs a row off; refuses with <see cref="Refusal.NotMappingSigner" /> unless the caller may sign it, and with <see cref="Refusal.ProjectHasNoTeam" /> while it has no team.</summary>
     Task<AsanaMappingView> SignOffAsync(ProjectSignOff signOff, CancellationToken cancellationToken);

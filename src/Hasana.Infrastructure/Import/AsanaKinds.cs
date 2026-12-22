@@ -54,17 +54,23 @@ internal static class AsanaKinds
             Find = portfolios => portfolios.SelectMany(portfolio => FoundInPortfolio(portfolio.GidOf()!)),
             WhenRefused = WhenRefused.StoreEmpty,
         },
-        new(RawItemKind.Project, AsanaScope.Project, AsanaReading.Record, gid => Fields($"projects/{gid}", PROJECT_FIELDS)) { ZipPath = _ => "project.json" },
+        new(RawItemKind.Project, AsanaScope.Project, AsanaReading.Record, gid => Fields($"projects/{gid}", PROJECT_FIELDS))
+        {
+            ZipPath = _ => "project.json",
+            HasPlan = project => PlannedDates.Of(project).HasAny,
+        },
         new(RawItemKind.Sections, AsanaScope.Project, AsanaReading.List, gid => Fields($"projects/{gid}/sections", "name,created_at")) { ZipPath = _ => "sections.json" },
         new(RawItemKind.Tasks, AsanaScope.Project, AsanaReading.List, gid => Fields($"projects/{gid}/tasks", TASK_FIELDS))
         {
             ZipPath = _ => "tasks.json",
             Find = FoundInTasks,
+            HasPlan = HasMilestone,
         },
         new(RawItemKind.Subtasks, AsanaScope.Found, AsanaReading.List, gid => Fields($"tasks/{gid}/subtasks", TASK_FIELDS))
         {
             ZipPath = gid => $"tasks/{gid}/subtasks.json",
             Find = FoundInTasks,
+            HasPlan = HasMilestone,
         },
         new(RawItemKind.Stories, AsanaScope.Found, AsanaReading.List, gid => Fields($"tasks/{gid}/stories", STORY_FIELDS)) { ZipPath = gid => $"tasks/{gid}/stories.json" },
         new(RawItemKind.Attachments, AsanaScope.Found, AsanaReading.List, gid => Fields($"attachments?parent={gid}", ATTACHMENT_FIELDS))
@@ -81,7 +87,11 @@ internal static class AsanaKinds
         },
         new(RawItemKind.PortfolioMembers, AsanaScope.Found, AsanaReading.List, gid => Fields($"memberships?parent={gid}", "access_level,member.name,member.resource_type"))
             { ZipPath = gid => $"shared/portfolios/{gid}/members.json" },
-        new(RawItemKind.StatusUpdates, AsanaScope.Project, AsanaReading.List, gid => Fields($"status_updates?parent={gid}", STATUS_UPDATE_FIELDS)) { ZipPath = _ => "status_updates.json" },
+        new(RawItemKind.StatusUpdates, AsanaScope.Project, AsanaReading.List, gid => Fields($"status_updates?parent={gid}", STATUS_UPDATE_FIELDS))
+        {
+            ZipPath = _ => "status_updates.json",
+            HasPlan = updates => updates.RecordsOf().Any(),
+        },
     ];
 
     public static AsanaKind Of(RawItemKind kind) => ALL.Single(candidate => candidate.Kind == kind);
@@ -89,6 +99,9 @@ internal static class AsanaKinds
     public static IEnumerable<AsanaKind> In(AsanaScope scope) => ALL.Where(kind => kind.Scope == scope);
 
     private static string Fields(string path, string fields) => QueryStrings.Append(path, ("opt_fields", fields));
+
+    /// <summary>Whether a task of the list is a milestone.</summary>
+    private static bool HasMilestone(JsonNode tasks) => tasks.RecordsOf().Any(task => task["resource_subtype"].AsText() == TaskNode.MILESTONE_SUBTYPE);
 
     /// <summary>What there is to read about each task of a list.</summary>
     private static IEnumerable<FoundItem> FoundInTasks(IEnumerable<JsonObject> tasks) => tasks.SelectMany(task =>

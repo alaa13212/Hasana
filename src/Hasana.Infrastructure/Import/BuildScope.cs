@@ -1,13 +1,15 @@
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>What building the tasks of one crawled project needs to know: the load, the project made for it and the ids of what the tasks refer to.</summary>
+/// <summary>What building the tasks of one crawled project needs to know: what is brought in, the project made for it, and the ids of what the tasks refer to.</summary>
 internal sealed class BuildScope
 {
     private readonly Dictionary<long, int> _homePositions = new();
 
-    public required long LoadId { get; init; }
+    /// <summary>What the load brings in.</summary>
+    public required ImportSource Source { get; init; }
 
     public required long StarterId { get; init; }
 
@@ -17,7 +19,7 @@ internal sealed class BuildScope
 
     public required long ProjectId { get; init; }
 
-    public required string ProjectGid { get; init; }
+    public required ProjectKind ProjectKind { get; init; }
 
     public required long TeamId { get; init; }
 
@@ -36,6 +38,9 @@ internal sealed class BuildScope
 
     /// <summary>The files copied for the attachments about to be built, by the Asana ids of the attachments.</summary>
     public IReadOnlyDictionary<string, StoredFile> Files { get; set; } = new Dictionary<string, StoredFile>();
+
+    /// <summary>The Asana ids of the milestones the Import report of the load lists already as made tasks.</summary>
+    public HashSet<string> ReportedMilestones { get; } = new();
 
     /// <summary>The next place among the tasks of the section with <paramref name="sectionId" /> (none for no section), counting from 1.</summary>
     public int NextHomePosition(long? sectionId)

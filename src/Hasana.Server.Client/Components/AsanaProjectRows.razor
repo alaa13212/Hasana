@@ -1,6 +1,7 @@
 @using Hasana.Application.Import
 @using Hasana.Application.Teams
 @using Hasana.Domain.Import
+@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -58,6 +59,15 @@
                     {
                         <span class="badge badge-ghost"><UserText Text="@teamName"/></span>
                     }
+                    @if ((IsAdmin || row.CanSignOff) && !IsClosed)
+                    {
+                        <OptionPicker TValue="ProjectKind" Id="@($"mapping-kind-{row.ProjectId}")" Class="select-sm w-44" Label="@Localizer["ProjectKind"]" IsLabelHidden="true" Items="KINDS"
+                                      ItemText="kind => Localizer.Name(kind)" Value="row.Kind" ValueChanged="kind => OnChangeKind.InvokeAsync(new ProjectKindChoice { ProjectId = row.ProjectId, Kind = kind })"/>
+                    }
+                    else
+                    {
+                        <span id="@($"mapping-kind-name-{row.ProjectId}")" class="badge badge-ghost">@Localizer.Name(row.Kind)</span>
+                    }
                     @if (row.CanSignOff && !IsClosed)
                     {
                         <ActionButton Id="@($"sign-off-{row.ProjectId}")" Class="btn-primary btn-sm" Text="@Localizer["AsanaSignOff"]" OnClick="() => OnSignOff.InvokeAsync(new ProjectSignOff { ProjectId = row.ProjectId })"/>
@@ -75,6 +85,7 @@
 
 @code {
     private static readonly LeftToRightText BRAND = new("Asana");
+    private static readonly IReadOnlyList<ProjectKind> KINDS = Enum.GetValues<ProjectKind>();
 
     /// <summary>The project rows of the page read so far.</summary>
     [Parameter, EditorRequired]
@@ -99,6 +110,10 @@
     /// <summary>Runs with the choice of a team for a row.</summary>
     [Parameter, EditorRequired]
     public EventCallback<ProjectTeamChoice> OnChangeTeam { get; set; }
+
+    /// <summary>Runs with the choice of a kind of project for a row.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<ProjectKindChoice> OnChangeKind { get; set; }
 
     /// <summary>Runs with the sign-off of a row.</summary>
     [Parameter, EditorRequired]

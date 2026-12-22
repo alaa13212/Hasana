@@ -34,6 +34,20 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         });
     }
 
+    public async Task<ImportReportView> GetReportAsync(ImportReportQuery query, CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        List<ImportReportLoad> loads = await db.ImportLoads.AsNoTracking().Where(load => load.IsKept).OrderByDescending(load => load.Id)
+            .Select(ImportReportLoad.FROM_LOAD).ToListAsync(cancellationToken);
+        if ((loads.FirstOrDefault(load => load.Id == query.LoadId) ?? loads.FirstOrDefault()) is not { } shown)
+            return ImportReportView.NONE;
+
+        IQueryable<ImportReportEntry> entries = db.ImportReportEntries.AsNoTracking().Where(entry => entry.LoadId == shown.Id);
+        ImportReportEntry? last = await entries.SingleOrDefaultAsync(entry => entry.Id == query.AfterId, cancellationToken);
+        List<ImportReportEntry> page = await (last is null ? entries : entries.After(last)).InReportOrder().Take(ImportReportQuery.PAGE_SIZE).ToListAsync(cancellationToken);
+        return ImportReportView.From(new ImportReportReadout(loads, shown, page, await entries.CountAsync(cancellationToken)));
+    }
+
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);

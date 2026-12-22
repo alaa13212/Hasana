@@ -4,7 +4,9 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Import;
 using Hasana.Domain.Names;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
@@ -22,8 +24,13 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private readonly ImportedReview _reviews = new(scope);
 
+    private readonly ImportReport _report = new(scope.Source);
+
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
     public IReadOnlyList<IWorkRecord> Rows => _rows;
+
+    /// <summary>What did not arrive as Asana held it among what was built so far.</summary>
+    public IReadOnlyList<ImportReportEntry> Report => _report.Entries;
 
     /// <summary>Builds a task listed in the project, in the section Asana puts it in, and its subtasks.</summary>
     public void AddListed(TaskNode node)
@@ -49,7 +56,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     /// <summary>The id of the section of the project that Asana puts the task in; null for none.</summary>
     private long? SectionOf(JsonObject task)
     {
-        string? sectionGid = task["memberships"].RecordsOf().FirstOrDefault(membership => membership["project"].GidOf() == scope.ProjectGid)?["section"].GidOf();
+        string? sectionGid = task["memberships"].RecordsOf().FirstOrDefault(membership => membership["project"].GidOf() == scope.Source.Gid)?["section"].GidOf();
         return sectionGid is not null && scope.SectionIds.TryGetValue(sectionGid, out long id) ? id : null;
     }
 
@@ -67,10 +74,13 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             CreatedAt = created,
             ClosedAt = isCompleted ? json["completed_at"].AsMoment() ?? created : null,
             DueDate = DueDayOf(json),
-            ImportLoadId = scope.LoadId,
+            ImportLoadId = scope.Source.LoadId,
             AsanaGid = node.Gid,
         };
         task.OriginalDueDate = task.DueDate;
+        if (node.IsMilestone && scope.ProjectKind == ProjectKind.Backlog && scope.ReportedMilestones.Add(node.Gid))
+            _report.Add(new ReportedLoss(ImportReportKind.MilestoneMadeTask, task.Name, task.DueDate));
+
         task.Describe(StoredText.Of(AsanaText.ToMarkdown(json["notes"].AsText(), TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
         if (parent is not null)
             task.Ancestors = parent.Ancestors.Select(above => new TaskAncestor { Ancestor = above.Ancestor }).Append(new TaskAncestor { Ancestor = parent }).ToList();

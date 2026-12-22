@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Hasana.Domain;
 using Hasana.Domain.Import;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -21,7 +22,10 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         List<TaskNode> fresh = nodes.Where(node => !existing.ContainsKey(node.Gid)).ToList();
         scope.People = await people.EnsureAsync(fresh.SelectMany(node => node.WithDescendants()).SelectMany(node => node.People()).ToList(), cancellationToken);
         scope.ActiveApprovers = await ActiveApproversAsync(fresh, scope, cancellationToken);
-        await tags.EnsureAsync(scope.LoadId, nodes, cancellationToken);
+        if (scope.ProjectKind == ProjectKind.Backlog)
+            scope.ReportedMilestones.UnionWith(await ReportedMilestonesAsync(fresh, scope, cancellationToken));
+
+        await tags.EnsureAsync(scope.Source.LoadId, nodes, cancellationToken);
         scope.Tags = tags.TagIds;
         IReadOnlyDictionary<string, StoredFile> copied = await files.CopyAsync(fresh, batch.Items, cancellationToken);
         scope.Files = copied;
@@ -37,7 +41,7 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         List<IWorkRecord> rows = [.. builder.Rows, .. tags.ListIn(scope.ProjectId, nodes)];
         try
         {
-            await imported.AddAsync(scope.LoadId, rows, cancellationToken);
+            await imported.AddAsync(new ImportAddition(scope.Source.LoadId, rows) { Report = builder.Report }, cancellationToken);
         }
         catch
         {
@@ -65,6 +69,15 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         long[] ids = approvers.ToArray();
         approvers.ExceptWith(await db.People.AsNoTracking().Where(person => ids.Contains(person.Id) && person.DeactivatedAt != null).Select(person => person.Id).ToListAsync(cancellationToken));
         return approvers;
+    }
+
+    /// <summary>The Asana ids of the milestones among <paramref name="fresh" /> and their subtasks that the load made tasks of a Backlog before.</summary>
+    private Task<List<string>> ReportedMilestonesAsync(List<TaskNode> fresh, BuildScope scope, CancellationToken cancellationToken)
+    {
+        string[] gids = fresh.SelectMany(node => node.WithDescendants()).Where(node => node.IsMilestone).Select(node => node.Gid).ToArray();
+        return db.Tasks.IgnoreQueryFilters().AsNoTracking()
+            .Where(task => task.ImportLoadId == scope.Source.LoadId && task.AsanaGid != null && gids.Contains(task.AsanaGid) && task.Project.Kind == ProjectKind.Backlog)
+            .Select(task => task.AsanaGid!).ToListAsync(cancellationToken);
     }
 
     private async Task<Dictionary<string, long>> ExistingAsync(List<TaskNode> nodes, CancellationToken cancellationToken)

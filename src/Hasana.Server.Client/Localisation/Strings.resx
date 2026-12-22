@@ -4207,10 +4207,10 @@
     <value>Projects and teams</value>
   </data>
   <data name="AsanaMappingHint" xml:space="preserve">
-    <value>Each crawled project goes to a Hasana team. The team's lead signs its row off, or sends it back with a note. Sign-off advises the admin and never stops an import.</value>
+    <value>Each crawled project goes to a Hasana team. It arrives as a Delivery project with its dates, or as a Backlog without them. The team's lead signs its row off, or sends it back with a note. Sign-off advises the admin and never stops an import.</value>
   </data>
   <data name="AsanaMappingLeadHint" xml:space="preserve">
-    <value>These projects wait for your sign-off. Approve a row, or send it back with a note for the workspace admins.</value>
+    <value>These projects wait for your sign-off. Check each one's kind: a Backlog drops its dates and Status updates. Approve a row, or send it back with a note for the workspace admins.</value>
   </data>
   <data name="AsanaMappingNoProjects" xml:space="preserve">
     <value>No crawled project is waiting to be mapped.</value>
@@ -4351,7 +4351,7 @@
     <value>Remove trial</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>This removes the trial's projects, tasks, comments, attachments and tags. The people it brought in stay.</value>
+    <value>This removes the trial's projects, tasks, comments, attachments, tags and Import report. The people it brought in stay.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>This stops the import and removes everything it has added so far. The people it brought in stay.</value>
@@ -6374,5 +6374,41 @@
   </data>
   <data name="InboxMoreWaitingOther" xml:space="preserve">
     <value>and {0} more</value>
+  </data>
+  <data name="ImportReport" xml:space="preserve">
+    <value>Import report</value>
+  </data>
+  <data name="ImportReportHint" xml:space="preserve">
+    <value>What the import dropped or changed to fit each project's kind and team.</value>
+  </data>
+  <data name="ImportReportEmpty" xml:space="preserve">
+    <value>This import dropped and changed nothing.</value>
+  </data>
+  <data name="ImportReportLoad" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="ImportReportLoadOn" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="ImportReportLoadOfProject" xml:space="preserve">
+    <value>{0}, {1}: {2}</value>
+  </data>
+  <data name="ImportReportKindStartDateDropped" xml:space="preserve">
+    <value>Start date dropped</value>
+  </data>
+  <data name="ImportReportKindTargetFinishDropped" xml:space="preserve">
+    <value>Target finish dropped</value>
+  </data>
+  <data name="ImportReportKindCompletionDropped" xml:space="preserve">
+    <value>Completion dropped</value>
+  </data>
+  <data name="ImportReportKindOwnerDropped" xml:space="preserve">
+    <value>Not made Project owner</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateDropped" xml:space="preserve">
+    <value>Status update dropped</value>
+  </data>
+  <data name="ImportReportKindMilestoneMadeTask" xml:space="preserve">
+    <value>Milestone became a task</value>
   </data>
 </root>

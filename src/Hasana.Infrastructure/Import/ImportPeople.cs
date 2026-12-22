@@ -25,6 +25,15 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
         return _known;
     }
 
+    public async Task<long?> FindAsync(AsanaPerson person, CancellationToken cancellationToken)
+    {
+        if (_known.TryGetValue(person.Gid, out long known))
+            return known;
+
+        string email = new Arriving(person, await db.AsanaUsers.AsNoTracking().SingleOrDefaultAsync(user => user.Gid == person.Gid, cancellationToken)).Email;
+        return await db.People.AsNoTracking().Where(candidate => candidate.Email == email).Select(candidate => (long?)candidate.Id).SingleOrDefaultAsync(cancellationToken);
+    }
+
     private async Task MakeAsync(List<AsanaPerson> missing, CancellationToken cancellationToken)
     {
         string[] gids = missing.Select(person => person.Gid).ToArray();

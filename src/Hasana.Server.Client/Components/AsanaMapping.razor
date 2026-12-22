@@ -14,7 +14,7 @@
         <AsanaUnmatchedTeams Teams="view.UnmatchedTeams" OnCreateTeam="CreateTeamAsync"/>
     }
 
-    <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnSignOff="SignOffAsync"
+    <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnChangeKind="ChangeKindAsync" OnSignOff="SignOffAsync"
                       OnSentBack="() => ReloadAsync()" OnShowMore="ShowMoreProjectsAsync"/>
 
     @if (Person.IsWorkspaceAdmin)
@@ -44,6 +44,8 @@
     }
 
     private Task ChangeTeamAsync(ProjectTeamChoice choice) => ActAsync(() => Mapping.ChangeTeamAsync(choice, CancellationToken.None));
+
+    private Task ChangeKindAsync(ProjectKindChoice choice) => ActAsync(() => Mapping.ChangeKindAsync(choice, CancellationToken.None));
 
     private Task SignOffAsync(ProjectSignOff signOff) => ActAsync(() => Mapping.SignOffAsync(signOff, CancellationToken.None));
 
