@@ -3,10 +3,11 @@ using System.Text.Json.Nodes;
 using Hasana.Application.Import;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Import;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Import;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -52,6 +53,56 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         await Crawl.LoadEverythingAsync();
 
         Assert.Equal([("2101", "2102", DependencyType.FinishToStart), ("2102", "2103", DependencyType.FinishToStart)], await LinksAsync());
+    }
+
+    [Theory]
+    [InlineData("1001", "2101")]
+    [InlineData("1001", "2103")]
+    [InlineData("1002", "2101")]
+    [InlineData("1002", "2103")]
+    public async Task The_types_and_names_Asana_gives_at_one_end_of_a_dependency_are_kept_when_it_refuses_them_at_the_other(string project, string refused)
+    {
+        if (project == "1001")
+            Hold("1001", new Shown("2101"), new Shown("2103"));
+        else
+        {
+            Hold("1001", new Shown("2101"));
+            Hold("1002", new Shown("2103"));
+        }
+
+        Link(("2101", "2103"), "start_to_start");
+        Link(("2103", "2101"), "finish_to_finish");
+        Crawl.Asana.Errors[$"tasks/{refused}/dependencies"] = HttpStatusCode.Forbidden;
+        Crawl.Asana.Errors[$"tasks/{refused}/dependents"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        (string blocking, string blocked, DependencyType type) = Assert.Single(await LinksAsync());
+        Assert.Equal(blocking == "2101" ? DependencyType.StartToStart : DependencyType.FinishToFinish, type);
+        ImportReportRow circle = Assert.Single((await Crawl.ReportAsync()).Entries);
+        Assert.Equal((ImportReportKind.DependencyCircleDropped, $"Task {blocking}", $"Task {blocked}"), (circle.Kind, circle.Subject, circle.WaitsOn));
+    }
+
+    [Theory]
+    [InlineData(SPRING, OLD)]
+    [InlineData(OLD, SPRING)]
+    public async Task A_dependency_of_a_task_that_came_in_as_a_subtask_too_belongs_to_the_listed_Milestone_whichever_loads_first(string backlog, string delivery)
+    {
+        const string alpha = """{"gid":"2101","name":"Alpha","resource_subtype":"milestone","num_subtasks":0,"dependencies":[{"gid":"2102"}]}""";
+        Crawl.Fill(GidOf(backlog), """[{"gid":"2100","name":"Launch","num_subtasks":1}]""");
+        Crawl.Asana.Changed["tasks/2100/subtasks"] = $$"""{"data":[{{alpha}}]}""";
+        Crawl.Fill(GidOf(delivery), $$"""[{{alpha}},{"gid":"2102","name":"Beta","num_subtasks":0}]""");
+        await Crawl.CrawlAsync();
+        await Crawl.ChooseKindAsync(backlog, ProjectKind.Backlog);
+        await Crawl.ChooseKindAsync(delivery, ProjectKind.Delivery);
+
+        await Crawl.LoadEverythingAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal(2, await db.Tasks.CountAsync(task => task.AsanaGid == "2101", Ct));
+        TaskItem blocked = await db.Dependencies.Select(link => link.BlockedTask).SingleAsync(Ct);
+        Assert.Equal(("2101", true, null), (blocked.AsanaGid, blocked.IsMilestone, blocked.ParentId));
     }
 
     [Fact]
@@ -170,6 +221,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         int made = (await LinksAsync()).Count;
         Assert.InRange(made, 1, LINKS - 1);
         await Crawl.RunSliceAsync(load);
+        await Crawl.RunSliceAsync(load);
 
         List<(string Blocking, string Blocked, DependencyType Type)> links = await LinksAsync();
         Assert.Equal(LINKS, links.Count);
@@ -179,7 +231,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
     }
 
     [Fact]
-    public async Task A_task_put_in_the_trash_or_linked_by_hand_while_the_load_runs_breaks_nothing()
+    public async Task A_dependency_on_a_task_deleted_while_the_load_runs_is_listed_and_one_linked_by_hand_meanwhile_keeps_its_type()
     {
         Hold("1001", new Shown("2101"), new Shown("2102"), new Shown("2103"));
         Link(("2101", "2102"), "finish_to_start");
@@ -193,47 +245,100 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         }
 
         await Crawl.RunSliceAsync(load);
+        await Crawl.RunSliceAsync(load);
 
         await using HasanaDbContext after = Workspace.Server.OpenDatabase();
         Assert.Equal(DependencyType.StartToStart, (await after.Dependencies.SingleAsync(Ct)).Type);
         Assert.Equal(ImportLoadState.Finished, (await after.ImportLoads.SingleAsync(Ct)).State);
-        Assert.Empty((await Crawl.ReportAsync()).Entries);
+        ImportReportRow dropped = Assert.Single((await Crawl.ReportAsync()).Entries);
+        Assert.Equal((ImportReportKind.DependencyEndDeleted, "Task 2103", "Task 2102"), (dropped.Kind, dropped.Subject, dropped.WaitsOn));
     }
 
     [Fact]
-    public async Task A_load_whose_dependencies_cannot_be_made_fails_and_removes_what_it_added()
+    public async Task A_load_whose_projects_cannot_be_joined_is_tried_again_and_then_fails_and_removes_what_it_added()
     {
+        long load = await LoadLinkedInPortfolioAsync();
+
+        await WhileLinkingFailsAsync(async () =>
+        {
+            for (int tried = 1; tried < IImportProgress.STEP_TRIES; tried++)
+                await Assert.ThrowsAnyAsync<Exception>(() => Crawl.RunSliceAsync(load));
+
+            await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+            Assert.Equal(ImportLoadState.Running, (await db.ImportLoads.SingleAsync(Ct)).State);
+            Assert.Equal(2, await db.Tasks.CountAsync(Ct));
+            await Crawl.RunSliceAsync(load);
+        });
+
+        await AssertRemovedAsync(ImportLoadState.Failed);
+    }
+
+    [Fact]
+    public async Task A_fault_that_passes_while_the_projects_are_joined_costs_the_load_nothing()
+    {
+        long load = await LoadLinkedInPortfolioAsync();
+        await WhileLinkingFailsAsync(() => Assert.ThrowsAnyAsync<Exception>(() => Crawl.RunSliceAsync(load)));
+
+        for (int step = 0; step < 3; step++)
+            await Crawl.RunSliceAsync(load);
+
+        Assert.Equal([("2101", "2102", DependencyType.FinishToStart)], await LinksAsync());
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal(ImportLoadState.Finished, (await db.ImportLoads.SingleAsync(Ct)).State);
+        Assert.Equal(1, await db.PortfolioItems.CountAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task A_load_stopped_before_or_after_its_projects_are_joined_leaves_nothing(int steps)
+    {
+        long load = await LoadLinkedInPortfolioAsync();
+        for (int step = 0; step < steps; step++)
+            await Crawl.RunSliceAsync(load);
+
+        await Crawl.Load.StopAsync(Ct);
+
+        await AssertRemovedAsync(ImportLoadState.Stopped);
+    }
+
+    /// <summary>Brings in the projects of a load whose Spring release, in a portfolio, holds two tasks of which one waits on the other, leaving the step that joins them.</summary>
+    private async Task<long> LoadLinkedInPortfolioAsync()
+    {
+        Crawl.OfferPortfolios(("4001", "Launches", ["1001"]));
         Hold("1001", new Shown("2101"), new Shown("2102"));
         Link(("2101", "2102"), "finish_to_start");
-        long load = await Crawl.LoadProjectsAsync();
+        return await Crawl.LoadProjectsAsync();
+    }
+
+    /// <summary>Runs <paramref name="act" /> while no dependency can be added.</summary>
+    private async Task WhileLinkingFailsAsync(Func<Task> act)
+    {
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE dependencies ADD CONSTRAINT test_refuse_linking CHECK (false)", Ct);
         try
         {
-            await Crawl.RunSliceAsync(load);
+            await act();
         }
         finally
         {
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE dependencies DROP CONSTRAINT test_refuse_linking", CancellationToken.None);
         }
-
-        ImportLoad ended = await db.ImportLoads.SingleAsync(Ct);
-        Assert.Equal((ImportLoadState.Failed, false), (ended.State, ended.IsKept));
-        Assert.False(await db.Tasks.IgnoreQueryFilters().AnyAsync(Ct));
-        await AssertNothingKeptAsync();
     }
 
-    /// <summary>Runs the slice the load is at while another change holds the task <paramref name="gid" />, and kills it once it waits for that task.</summary>
-    private async Task KillOnceBlockedAsync(long load, string gid)
+    /// <summary>Asserts that the load ended in <paramref name="state" /> with nothing it added left.</summary>
+    private async Task AssertRemovedAsync(ImportLoadState state)
     {
-        await using HasanaDbContext rival = Workspace.Server.OpenDatabase();
-        await using IDbContextTransaction holding = await rival.Database.BeginTransactionAsync(Ct);
-        await rival.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE asana_gid = {gid} FOR UPDATE", Ct);
-        using CancellationTokenSource kill = new();
-        Task running = Crawl.RunSliceAsync(load, kill.Token);
-        await Workspace.WaitForBlockedAsync(1);
-        await kill.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        ImportLoad ended = await db.ImportLoads.SingleAsync(Ct);
+        Assert.Equal((state, false), (ended.State, ended.IsKept));
+        Assert.False(await db.Tasks.IgnoreQueryFilters().AnyAsync(Ct));
+        Assert.False(await db.Projects.IgnoreQueryFilters().AnyAsync(project => project.AsanaGid != null, Ct));
+        Assert.False(await db.Portfolios.AnyAsync(Ct));
+        Assert.False(await db.ImportReportEntries.AnyAsync(Ct));
+        Assert.Empty(await LinksAsync());
+        await AssertNothingKeptAsync();
     }
 
     /// <summary>Has Asana list <paramref name="tasks" /> in the project <paramref name="project" />, each named "Task" and its id.</summary>

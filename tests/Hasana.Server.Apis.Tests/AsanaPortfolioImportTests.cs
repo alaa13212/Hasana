@@ -1,6 +1,5 @@
 using System.Net;
 using Hasana.Application.Import;
-using Hasana.Application.Jobs;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
@@ -13,7 +12,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Import;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -267,7 +265,7 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
         await rival.ChangeHoldingPersonAsync(_lead.Id, async () =>
         {
             await rival.TeamMemberships.Where(membership => membership.PersonId == _lead.Id).ExecuteDeleteAsync(Ct);
-            loading = RunAsync(slice);
+            loading = _crawl.RunAsync(slice);
             await _workspace.WaitForBlockedAsync(1);
         });
         await loading;
@@ -401,7 +399,7 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
         await _crawl.CrawlAsync();
         await LoadTrialAsync(await TrialAsync("Spring release"));
 
-        await RunAsync(await BreakOffAsync("Launches"));
+        await _crawl.RunAsync(await BreakOffAsync("Launches"));
 
         await using HasanaDbContext check = _workspace.Server.OpenDatabase();
         Assert.True(await check.ImportLoadPortfolios.AllAsync(row => row.IsDone, Ct));
@@ -483,12 +481,6 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
         await db.ImportLoads.ExecuteUpdateAsync(set => set.SetProperty(load => load.State, ImportLoadState.Running), Ct);
         await db.ImportLoadPortfolios.Where(row => row.Portfolio.Name == name).ExecuteUpdateAsync(set => set.SetProperty(row => row.IsDone, false), Ct);
         return await db.ImportLoads.Select(load => new ImportSlice(load.Id, load.Slice)).SingleAsync(Ct);
-    }
-
-    private async Task RunAsync(ImportSlice slice)
-    {
-        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(slice, Ct);
     }
 
     private async Task<long> TeamIdAsync(string name)

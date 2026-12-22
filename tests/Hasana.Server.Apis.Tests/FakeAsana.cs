@@ -9,7 +9,7 @@ namespace Hasana.Server.Apis.Tests;
 
 /// <summary>
 ///     Asana answering Hasana's HTTP calls in-process with recorded replies, among them its rate-limit reply: the workspace, its
-///     two projects, their tasks and the files attached to them. A record holds only the fields a call asks for, as Asana leaves out the rest.
+///     two projects, their tasks and the files attached to them. A record holds only the fields a call asks for.
 /// </summary>
 internal sealed class FakeAsana : HttpMessageHandler
 {

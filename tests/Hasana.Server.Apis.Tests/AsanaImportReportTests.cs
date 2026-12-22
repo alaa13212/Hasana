@@ -1,5 +1,4 @@
 using Hasana.Application.Import;
-using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
@@ -7,7 +6,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Import;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -143,7 +141,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         await CrawlAsBacklogsAsync("Spring release");
         ImportSlice slice = await BreakOffTrialAsync("Spring release");
 
-        await RunAsync(slice);
+        await _crawl.RunAsync(slice);
 
         await using HasanaDbContext check = _workspace.Server.OpenDatabase();
         Assert.True(await check.ImportLoadProjects.AllAsync(project => project.IsDone, Ct));
@@ -164,7 +162,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         {
             await rival.ProjectMappings.Where(row => row.ProjectId == asanaProject)
                 .ExecuteUpdateAsync(set => set.SetProperty(row => row.Kind, ProjectKind.Backlog).SetProperty(row => row.TeamId, games), Ct);
-            loading = RunAsync(slice);
+            loading = _crawl.RunAsync(slice);
             await _workspace.WaitForBlockedAsync(1);
         });
         await loading;
@@ -221,12 +219,6 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         await db.ImportLoads.ExecuteUpdateAsync(set => set.SetProperty(load => load.State, ImportLoadState.Running), Ct);
         await db.ImportLoadProjects.ExecuteUpdateAsync(set => set.SetProperty(project => project.IsDone, false), Ct);
         return await db.ImportLoads.Select(load => new ImportSlice(load.Id, load.Slice)).SingleAsync(Ct);
-    }
-
-    private async Task RunAsync(ImportSlice slice)
-    {
-        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(slice, Ct);
     }
 
     /// <summary>Moves the clock on until the load that runs has written to its report.</summary>

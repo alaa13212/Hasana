@@ -25,6 +25,20 @@ internal partial class AddImportedDependencies : Migration
             maxLength: 500,
             nullable: true);
 
+        migrationBuilder.AddColumn<bool>(
+            name: "is_joined",
+            table: "import_loads",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
+        migrationBuilder.AddColumn<int>(
+            name: "join_failures",
+            table: "import_loads",
+            type: "integer",
+            nullable: false,
+            defaultValue: 0);
+
         migrationBuilder.CreateTable(
             name: "imported_dependencies",
             columns: table => new
@@ -35,10 +49,10 @@ internal partial class AddImportedDependencies : Migration
                 source_gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                 source_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 blocking_gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                blocking_name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                blocking_name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                 blocked_gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                blocked_name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
-                type = table.Column<int>(type: "integer", nullable: false)
+                blocked_name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                type = table.Column<int>(type: "integer", nullable: true)
             },
             constraints: table =>
             {
@@ -71,5 +85,13 @@ internal partial class AddImportedDependencies : Migration
         migrationBuilder.DropColumn(
             name: "waits_on",
             table: "import_report_entries");
+
+        migrationBuilder.DropColumn(
+            name: "is_joined",
+            table: "import_loads");
+
+        migrationBuilder.DropColumn(
+            name: "join_failures",
+            table: "import_loads");
     }
 }

@@ -44,6 +44,9 @@ public enum ImportReportKind
     /// <summary>A dependency was dropped: it would have made a task wait on itself, directly or through others.</summary>
     DependencyCircleDropped,
 
-    /// <summary>A dependency was dropped: one of its tasks has the most links a task may have.</summary>
+    /// <summary>A dependency was dropped: one of its tasks has the most dependencies a task may have.</summary>
     DependencyPastLimitDropped,
+
+    /// <summary>A dependency was dropped: one of its tasks was deleted before the load could make it.</summary>
+    DependencyEndDeleted,
 }

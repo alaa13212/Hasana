@@ -24,11 +24,12 @@ internal sealed class ImportDependencies(HasanaDbContext db, IImportedWork impor
     private Task<List<ImportedDependency>> NextPageAsync(long loadId, CancellationToken cancellationToken) =>
         db.ImportedDependencies.AsNoTracking().Where(kept => kept.LoadId == loadId).OrderBy(kept => kept.Id).Take(DEPENDENCIES_PER_PAGE).ToListAsync(cancellationToken);
 
-    /// <summary>The ids of the tasks the load added for the Asana tasks of <paramref name="page" />, trashed ones too, by Asana id: the first of a task it added twice.</summary>
+    /// <summary>The ids of the tasks the load added for the Asana tasks of <paramref name="page" />, trashed ones too, by Asana id: of a task it added twice, the one that is no subtask, else the first.</summary>
     private async Task<Dictionary<string, long>> TaskIdsAsync(long loadId, List<ImportedDependency> page, CancellationToken cancellationToken)
     {
         string[] gids = page.SelectMany(kept => new[] { kept.BlockingGid, kept.BlockedGid }).Distinct().ToArray();
-        return (await db.Tasks.IgnoreQueryFilters().AsNoTracking().Where(task => task.ImportLoadId == loadId && task.AsanaGid != null && gids.Contains(task.AsanaGid)).OrderBy(task => task.Id)
+        return (await db.Tasks.IgnoreQueryFilters().AsNoTracking().Where(task => task.ImportLoadId == loadId && task.AsanaGid != null && gids.Contains(task.AsanaGid))
+                .OrderBy(task => task.ParentId != null).ThenBy(task => task.Id)
                 .Select(task => new { task.Id, Gid = task.AsanaGid! }).ToListAsync(cancellationToken))
             .DistinctBy(task => task.Gid).ToDictionary(task => task.Gid, task => task.Id);
     }
@@ -44,8 +45,10 @@ internal sealed class ImportDependencies(HasanaDbContext db, IImportedWork impor
             db.ImportedDependencies.Remove(kept);
             if (!taskIds.TryGetValue(kept.BlockingGid, out long blockingId) || !taskIds.TryGetValue(kept.BlockedGid, out long blockedId))
                 Report(kept, ImportReportKind.DependencyEndMissing);
-            else if (live.Contains(blockingId) && live.Contains(blockedId))
-                await LinkAsync(kept, new Dependency { BlockingTaskId = blockingId, BlockedTaskId = blockedId, Type = kept.Type }, cancellationToken);
+            else if (!live.Contains(blockingId) || !live.Contains(blockedId))
+                Report(kept, ImportReportKind.DependencyEndDeleted);
+            else
+                await LinkAsync(kept, new Dependency { BlockingTaskId = blockingId, BlockedTaskId = blockedId, Type = kept.Type ?? DependencyType.FinishToStart }, cancellationToken);
         }
     }
 
@@ -69,10 +72,11 @@ internal sealed class ImportDependencies(HasanaDbContext db, IImportedWork impor
         await changes.SaveSoFarAsync(cancellationToken);
     }
 
+    /// <summary>Lists <paramref name="kept" /> as dropped for <paramref name="kind" />, a task Asana did not name by its Asana id.</summary>
     private void Report(ImportedDependency kept, ImportReportKind kind)
     {
         ImportReport report = new(new ImportSource(kept.LoadId, kept.SourceGid, kept.SourceName));
-        report.Add(new ReportedLoss(kind, kept.BlockedName) { WaitsOn = kept.BlockingName });
+        report.Add(new ReportedLoss(kind, kept.BlockedName ?? kept.BlockedGid) { WaitsOn = kept.BlockingName ?? kept.BlockingGid });
         db.ImportReportEntries.AddRange(report.Entries);
     }
 }

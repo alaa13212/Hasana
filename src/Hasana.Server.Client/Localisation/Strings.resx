@@ -6469,7 +6469,10 @@
     <value>Dependency dropped, a task would wait on itself</value>
   </data>
   <data name="ImportReportKindDependencyPastLimitDropped" xml:space="preserve">
-    <value>Dependency dropped, a task already has 30 links</value>
+    <value>Dependency dropped, a task already has 30 dependencies</value>
+  </data>
+  <data name="ImportReportKindDependencyEndDeleted" xml:space="preserve">
+    <value>Dependency dropped, one of its tasks was deleted</value>
   </data>
   <data name="ImportReportWaitsOn" xml:space="preserve">
     <value>waits on</value>

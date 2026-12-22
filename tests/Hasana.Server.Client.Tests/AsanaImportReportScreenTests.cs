@@ -64,8 +64,8 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Start date of a task dropped|Dependency dropped, this import did not bring in both tasks|Dependency dropped, a task would wait on itself|Dependency dropped, a task already has 30 links")]
-    [InlineData("ar", "حُذف تاريخ بدء مهمة|حُذف اعتماد لم يجلب هذا الاستيراد مهمتيه كلتيهما|حُذف اعتماد يجعل مهمة تنتظر نفسها|حُذف اعتماد لأن لإحدى مهمتيه 30 رابطًا بالفعل")]
+    [InlineData("en", "Start date of a task dropped|Dependency dropped, this import did not bring in both tasks|Dependency dropped, a task would wait on itself|Dependency dropped, a task already has 30 dependencies|Dependency dropped, one of its tasks was deleted")]
+    [InlineData("ar", "حُذف تاريخ بدء مهمة|حُذف اعتماد لم يجلب هذا الاستيراد مهمتيه كلتيهما|حُذف اعتماد يجعل مهمة تنتظر نفسها|حُذف اعتماد لأن لإحدى مهمتيه 30 اعتمادية بالفعل|حُذف اعتماد لأن إحدى مهمتيه محذوفة")]
     public void A_dropped_dependency_names_the_task_that_waits_and_the_one_it_waits_on(string code, string kinds)
     {
         ImportReportRow[] dropped =
@@ -74,14 +74,15 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
             new(2, ImportReportKind.DependencyEndMissing, "1001", "Spring release", "Write copy", null, "Build the hero"),
             new(3, ImportReportKind.DependencyCircleDropped, "1001", "Spring release", "Write copy", null, "Print"),
             new(4, ImportReportKind.DependencyPastLimitDropped, "1001", "Spring release", "Write copy", null, "Proofread"),
+            new(5, ImportReportKind.DependencyEndDeleted, "1001", "Spring release", "Write copy", null, "Film"),
         ];
 
         IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, dropped, dropped.Length));
 
         string waitsOn = code == "ar" ? "تنتظر" : "waits on";
-        Assert.Equal(kinds.Split('|'), report.FindAll("li .text-muted").Select(kind => kind.TextContent));
+        Assert.Equal(kinds.Split('|'), report.FindAll("li .text-muted:first-child").Select(kind => kind.TextContent));
         Assert.DoesNotContain(waitsOn, report.FindAll("li")[0].TextContent);
-        Assert.Matches($@"Write copy\s*{waitsOn}\s*Build the hero", report.FindAll("li")[1].TextContent);
+        Assert.Matches($@"Write copy\s+{waitsOn} Build the hero", report.FindAll("li")[1].TextContent);
         AssertFitsAPhone(report);
     }
 

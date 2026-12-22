@@ -6469,7 +6469,10 @@
     <value>حُذف اعتماد يجعل مهمة تنتظر نفسها</value>
   </data>
   <data name="ImportReportKindDependencyPastLimitDropped" xml:space="preserve">
-    <value>حُذف اعتماد لأن لإحدى مهمتيه 30 رابطًا بالفعل</value>
+    <value>حُذف اعتماد لأن لإحدى مهمتيه 30 اعتمادية بالفعل</value>
+  </data>
+  <data name="ImportReportKindDependencyEndDeleted" xml:space="preserve">
+    <value>حُذف اعتماد لأن إحدى مهمتيه محذوفة</value>
   </data>
   <data name="ImportReportWaitsOn" xml:space="preserve">
     <value>تنتظر</value>

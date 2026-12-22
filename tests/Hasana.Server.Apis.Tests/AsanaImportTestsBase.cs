@@ -1,3 +1,7 @@
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Starts each test of what an import makes of Asana's tasks on a workspace whose two crawled projects of the Art team, Spring release and Old site, hold no tasks yet.</summary>
@@ -26,4 +30,19 @@ public abstract class AsanaImportTestsBase(PostgresContainer postgres) : IAsyncL
     }
 
     public async ValueTask DisposeAsync() => await Workspace.DisposeAsync();
+
+    private protected static string GidOf(string project) => project == SPRING ? "1001" : "1002";
+
+    /// <summary>Runs the slice the load is at while another change holds the task <paramref name="gid" />, and kills it once it waits for that task.</summary>
+    private protected async Task KillOnceBlockedAsync(long load, string gid)
+    {
+        await using HasanaDbContext rival = Workspace.Server.OpenDatabase();
+        await using IDbContextTransaction holding = await rival.Database.BeginTransactionAsync(Ct);
+        await rival.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE asana_gid = {gid} FOR UPDATE", Ct);
+        using CancellationTokenSource kill = new();
+        Task running = Crawl.RunSliceAsync(load, kill.Token);
+        await Workspace.WaitForBlockedAsync(1);
+        await kill.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+    }
 }

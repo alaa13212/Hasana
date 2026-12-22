@@ -6,17 +6,20 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The Start dates and Milestones of imported tasks, and which project owns a Milestone that a Backlog and a Delivery project list.</summary>
 public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
-    /// <summary>A milestone given to Lina, with a subtask of hers and a milestone below it, beside an ordinary task.</summary>
+    /// <summary>A milestone given to Lina that Asana counts two subtasks of, beside an ordinary task.</summary>
     private const string SHARED = """
         [{"gid":"2100","name":"Launch","resource_subtype":"milestone","due_on":"2027-02-01","num_subtasks":2,"assignee":{"gid":"600","name":"Lina Haddad"}},
         {"gid":"2200","name":"Write copy","due_on":"2027-02-02","num_subtasks":0}]
         """;
+
+    private const string AUTUMN = "Autumn release";
 
     private static readonly DateOnly TODAY = DateOnly.FromDateTime(HasanaServer.START.UtcDateTime);
 
@@ -187,6 +190,91 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Assert.Empty((await Crawl.ReportAsync()).Entries);
     }
 
+    [Theory]
+    [InlineData(SPRING, OLD)]
+    [InlineData(OLD, SPRING)]
+    public async Task The_start_date_a_milestone_loses_is_listed_under_its_Delivery_project_whichever_loads_first(string backlog, string delivery)
+    {
+        await ShareAsync((backlog, delivery), """[{"gid":"2100","name":"Launch","resource_subtype":"milestone","start_on":"2027-01-25","due_on":"2027-02-01","num_subtasks":0}]""");
+
+        await Crawl.LoadEverythingAsync();
+
+        TaskItem launch = Assert.Single((await TasksAsync()).Values);
+        Assert.Equal((true, null, new DateOnly(2027, 2, 1)), (launch.IsMilestone, launch.StartDate, launch.DueDate));
+        ImportReportRow entry = Assert.Single((await Crawl.ReportAsync()).Entries);
+        Assert.Equal((ImportReportKind.TaskStartDateDropped, delivery, "Launch", new DateOnly(2027, 1, 25)), (entry.Kind, entry.SourceName, entry.Subject, entry.Date));
+    }
+
+    [Theory]
+    [InlineData(AUTUMN, OLD)]
+    [InlineData(OLD, AUTUMN)]
+    [InlineData(SPRING, AUTUMN)]
+    public async Task A_milestone_in_a_Backlog_and_two_Delivery_projects_belongs_to_the_Delivery_project_that_loads_first(string backlog, string owner)
+    {
+        Crawl.Offer(("1001", SPRING, "Art"), ("1002", OLD, "Art"), ("1003", AUTUMN, "Art"));
+        const string launch = """[{"gid":"2100","name":"Launch","resource_subtype":"milestone","due_on":"2027-02-01","num_subtasks":0}]""";
+        Crawl.Fill("1003", launch);
+        await ShareAsync((SPRING, OLD), launch);
+        foreach (string project in new[] { SPRING, OLD, AUTUMN })
+            await Crawl.ChooseKindAsync(project, project == backlog ? ProjectKind.Backlog : ProjectKind.Delivery);
+
+        await Crawl.LoadEverythingAsync();
+
+        TaskItem milestone = Assert.Single((await TasksAsync()).Values);
+        Assert.Equal((true, await ProjectIdAsync(owner)), (milestone.IsMilestone, milestone.ProjectId));
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal(3, await db.TaskHomes.CountAsync(home => home.TaskId == milestone.Id, Ct));
+        Assert.Empty((await Crawl.ReportAsync()).Entries);
+    }
+
+    [Fact]
+    public async Task Milestones_handed_over_by_a_step_killed_half_way_and_run_again_all_belong_to_the_Delivery_project()
+    {
+        const int COUNT = 101;
+        string[] gids = Enumerable.Range(2100, COUNT).Select(number => number.ToString()).ToArray();
+        await ShareAsync((OLD, SPRING), $"[{string.Join(',', gids.Select(gid => $$"""{"gid":"{{gid}}","name":"Launch {{gid}}","resource_subtype":"milestone","due_on":"2027-02-01","num_subtasks":0}"""))}]");
+        long load = await Crawl.LoadCrawledProjectsAsync();
+        long delivery = await ProjectIdAsync(SPRING);
+
+        await KillOnceBlockedAsync(load, gids[^1]);
+
+        Assert.InRange((await TasksAsync()).Values.Count(task => task.ProjectId == delivery), 1, COUNT - 1);
+        await Crawl.RunSliceAsync(load);
+        await Crawl.RunSliceAsync(load);
+
+        Dictionary<string, TaskItem> tasks = await TasksAsync();
+        Assert.Equal(COUNT, tasks.Count);
+        Assert.All(tasks.Values, task => Assert.Equal((true, delivery), (task.IsMilestone, task.ProjectId)));
+        Assert.Empty((await Crawl.ReportAsync()).Entries);
+    }
+
+    [Fact]
+    public async Task A_milestone_taken_off_the_Delivery_project_while_its_hand_over_waits_stays_a_task_of_the_Backlog_and_listed()
+    {
+        await ShareAsync((OLD, SPRING), """
+            [{"gid":"2100","name":"Launch","resource_subtype":"milestone","num_subtasks":0},{"gid":"2101","name":"Sign-off","resource_subtype":"milestone","num_subtasks":0}]
+            """);
+        long load = await Crawl.LoadCrawledProjectsAsync();
+        long delivery = await ProjectIdAsync(SPRING);
+        await using (HasanaDbContext rival = Workspace.Server.OpenDatabase())
+        {
+            await using IDbContextTransaction change = await rival.Database.BeginTransactionAsync(Ct);
+            await rival.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE asana_gid = '2100' FOR UPDATE", Ct);
+            Task joining = Crawl.RunSliceAsync(load);
+            await Workspace.WaitForBlockedAsync(1);
+            await rival.Database.ExecuteSqlAsync($"DELETE FROM task_homes WHERE project_id = {delivery} AND task_id = (SELECT id FROM tasks WHERE asana_gid = '2100')", Ct);
+            await change.CommitAsync(Ct);
+            await joining;
+        }
+
+        await Crawl.RunSliceAsync(load);
+
+        Dictionary<string, TaskItem> tasks = await TasksAsync();
+        Assert.Equal((false, await ProjectIdAsync(OLD)), (tasks["2100"].IsMilestone, tasks["2100"].ProjectId));
+        Assert.Equal((true, delivery), (tasks["2101"].IsMilestone, tasks["2101"].ProjectId));
+        Assert.Equal(["Launch"], (await Crawl.ReportAsync()).Entries.Select(entry => entry.Subject));
+    }
+
     /// <summary>Crawls the two <paramref name="projects" />, each to arrive as its kind, both listing <paramref name="tasks" />.</summary>
     private async Task ShareAsync((string Backlog, string Delivery) projects, string tasks)
     {
@@ -196,8 +284,6 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         await Crawl.ChooseKindAsync(projects.Backlog, ProjectKind.Backlog);
         await Crawl.ChooseKindAsync(projects.Delivery, ProjectKind.Delivery);
     }
-
-    private static string GidOf(string project) => project == SPRING ? "1001" : "1002";
 
     private async Task SetTeamAsync(string project, long team) =>
         await Workspace.Server.Api<IAsanaMappingService>(Workspace.Admin.Browser).ChangeTeamAsync(new ProjectTeamChoice { ProjectId = await Crawl.ProjectIdAsync(project), TeamId = team }, Ct);

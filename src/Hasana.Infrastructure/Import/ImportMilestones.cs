@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using Hasana.Application.Calendar;
-using Hasana.Domain.Calendar;
 using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -19,14 +18,15 @@ internal sealed class ImportMilestones(HasanaDbContext db, IImportedWork importe
 
     public async Task SettleAsync(long loadId, CancellationToken cancellationToken)
     {
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         long after = 0;
         while (await PageAfterAsync(loadId, after, cancellationToken) is { Length: > 0 } page)
         {
             long[] withSubtasks = await WithSubtasks(page).Select(task => task.Id).ToArrayAsync(cancellationToken);
             await imported.ChangeTasksAsync(new ImportedTasks(loadId, withSubtasks), async () =>
             {
-                foreach (HandOver handOver in await HandOversAsync(loadId, page, cancellationToken))
-                    await HandOverAsync(loadId, handOver, cancellationToken);
+                foreach (HandOver toDelivery in await ReadHandOversAsync(loadId, page, cancellationToken))
+                    await MarkAsync(await MilestonesAmongAsync(loadId, await MoveWithSubtasksAsync(toDelivery, cancellationToken), cancellationToken), today, cancellationToken);
             }, cancellationToken);
             after = page[^1];
         }
@@ -57,7 +57,7 @@ internal sealed class ImportMilestones(HasanaDbContext db, IImportedWork importe
         Misplaced(loadId).Where(task => task.Id > after).OrderBy(task => task.Id).Select(task => task.Id).Take(MILESTONES_PER_PAGE).ToArrayAsync(cancellationToken);
 
     /// <summary>The ids of the milestones among <paramref name="taskIds" /> to hand over, grouped by the project that owns them and the first Delivery project of the load that lists them.</summary>
-    private async Task<List<HandOver>> HandOversAsync(long loadId, long[] taskIds, CancellationToken cancellationToken)
+    private async Task<List<HandOver>> ReadHandOversAsync(long loadId, long[] taskIds, CancellationToken cancellationToken)
     {
         Expression<Func<TaskHome, bool>> inDelivery = InDeliveryOf(loadId);
         return (await Misplaced(loadId).Where(task => taskIds.Contains(task.Id))
@@ -66,25 +66,42 @@ internal sealed class ImportMilestones(HasanaDbContext db, IImportedWork importe
             .Select(group => new HandOver(group.Key.ProjectId, group.Key.ToProjectId, group.ToArray())).ToList();
     }
 
-    /// <summary>Hands the milestones over with their subtasks, moves the assignments to the team taking over, and marks each one a Milestone with a passed date already told of.</summary>
-    private async Task HandOverAsync(long loadId, HandOver handOver, CancellationToken cancellationToken)
+    /// <summary>Makes the Delivery project the owner of the milestones and their subtasks and moves the assignments to its team; answers all of them.</summary>
+    private async Task<List<TaskItem>> MoveWithSubtasksAsync(HandOver toDelivery, CancellationToken cancellationToken)
     {
-        await ownership.HandOverAsync(handOver, cancellationToken);
-        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        long leftTeamId = await db.Projects.IgnoreQueryFilters().Where(project => project.Id == handOver.FromProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
-        List<TaskItem> handed = await WithSubtasks([.. handOver.TaskIds]).Include(task => task.Project).ToListAsync(cancellationToken);
-        foreach (TaskItem task in handed.Where(task => task.AssigneeId is not null && task.AssigneeTeamId == leftTeamId))
+        await ownership.HandOverAsync(toDelivery, cancellationToken);
+        long leftTeamId = await db.Projects.IgnoreQueryFilters().Where(project => project.Id == toDelivery.FromProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+        List<TaskItem> moved = await WithSubtasks([.. toDelivery.TaskIds]).Include(task => task.Project).ToListAsync(cancellationToken);
+        foreach (TaskItem task in moved.Where(task => task.AssigneeId is not null && task.AssigneeTeamId == leftTeamId))
             task.AssigneeTeamId = task.Project.TeamId;
 
-        string[] gids = handed.Select(task => task.AsanaGid).OfType<string>().ToArray();
+        return moved;
+    }
+
+    /// <summary>Those of <paramref name="moved" /> that the load with the id <paramref name="loadId" /> made tasks of Asana's milestones.</summary>
+    private async Task<List<TaskItem>> MilestonesAmongAsync(long loadId, List<TaskItem> moved, CancellationToken cancellationToken)
+    {
+        string[] gids = moved.Select(task => task.AsanaGid).OfType<string>().ToArray();
         HashSet<string> milestoneGids = (await Reported(loadId).Where(entry => gids.Contains(entry.SubjectGid!)).Select(entry => entry.SubjectGid!).ToListAsync(cancellationToken)).ToHashSet();
-        List<TaskItem> milestones = handed.Where(task => task.ImportLoadId == loadId && milestoneGids.Contains(task.AsanaGid!)).ToList();
-        long[] milestoneIds = milestones.Select(task => task.Id).ToArray();
-        db.DueDatePauses.RemoveRange(await db.OpenDueDatePauses.Where(pause => milestoneIds.Contains(pause.TaskId)).ToListAsync(cancellationToken));
+        return moved.Where(task => task.ImportLoadId == loadId && milestoneGids.Contains(task.AsanaGid!)).ToList();
+    }
+
+    /// <summary>Marks each of <paramref name="milestones" /> a Milestone, one whose date passed before <paramref name="today" /> as already told of, and lists the Start dates they drop.</summary>
+    private async Task MarkAsync(List<TaskItem> milestones, DateOnly today, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<long, DateMove> droppedStarts = await db.MarkMilestonesAsync(milestones, cancellationToken);
         foreach (TaskItem milestone in milestones)
         {
-            milestone.MarkMilestone();
-            milestone.CountPassedMilestoneDateAsTold(calendar.Today);
+            milestone.CountPassedMilestoneDateAsTold(today);
+            if (droppedStarts[milestone.Id].From is { } start)
+                ReportDroppedStart(milestone, start);
         }
+    }
+
+    private void ReportDroppedStart(TaskItem milestone, DateOnly start)
+    {
+        ImportReport report = new(new ImportSource(milestone.ImportLoadId!.Value, milestone.Project.AsanaGid!, milestone.Project.Name));
+        report.Add(new ReportedLoss(ImportReportKind.TaskStartDateDropped, milestone.Name, start));
+        db.ImportReportEntries.AddRange(report.Entries);
     }
 }

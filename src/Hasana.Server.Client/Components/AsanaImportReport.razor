@@ -28,12 +28,13 @@
                             <span class="text-muted">@Localizer.Name(entry.Kind)</span>
                             @if (entry.Subject is { } subject)
                             {
-                                <span class="min-w-0"><UserText Text="@subject"/></span>
-                            }
-                            @if (entry.WaitsOn is { } blocking)
-                            {
-                                <span>@Localizer["ImportReportWaitsOn"]</span>
-                                <span class="min-w-0"><UserText Text="@blocking"/></span>
+                                <span class="min-w-0">
+                                    <UserText Text="@subject"/>
+                                    @if (entry.WaitsOn is { } blocking)
+                                    {
+                                        @(" ")<span class="text-muted">@Localizer["ImportReportWaitsOn"]</span>@(" ")<UserText Text="@blocking"/>
+                                    }
+                                </span>
                             }
                             @if (entry.Date is { } date)
                             {

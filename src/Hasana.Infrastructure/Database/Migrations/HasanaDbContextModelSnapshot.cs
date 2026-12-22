@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222133632_AddImportedDependencies";
+    public override string LastMigrationId => "20261222134402_AddImportedDependencies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1228,9 +1228,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<bool>("IsJoined")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_joined");
+
                 b.Property<bool>("IsKept")
                     .HasColumnType("boolean")
                     .HasColumnName("is_kept");
+
+                b.Property<int>("JoinFailures")
+                    .HasColumnType("integer")
+                    .HasColumnName("join_failures");
 
                 b.Property<int>("Kind")
                     .HasColumnType("integer")
@@ -1399,7 +1407,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("blocked_gid");
 
                 b.Property<string>("BlockedName")
-                    .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("blocked_name");
@@ -1411,7 +1418,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("blocking_gid");
 
                 b.Property<string>("BlockingName")
-                    .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("blocking_name");
@@ -1432,7 +1438,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("source_name");
 
-                b.Property<int>("Type")
+                b.Property<int?>("Type")
                     .HasColumnType("integer")
                     .HasColumnName("type");
 

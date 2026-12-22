@@ -40,7 +40,7 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         }
 
         List<IWorkRecord> rows = [.. builder.Rows, .. tags.ListIn(scope.ProjectId, nodes)];
-        List<ImportedDependency> dependencies = await NewDependenciesAsync(fresh, scope.Source, cancellationToken);
+        List<ImportedDependency> dependencies = await DependenciesAsync(fresh, scope.Source, cancellationToken);
         try
         {
             await imported.AddAsync(new ImportAddition(scope.Source.LoadId, rows) { Report = builder.Report, Dependencies = dependencies }, cancellationToken);
@@ -56,15 +56,10 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
     {
         string gid = task["gid"]!.GetValue<string>();
         List<TaskNode> children = new();
-        if (await items.ReadAsync(RawItemKind.Subtasks, gid, cancellationToken) is JsonArray subtasks)
-        {
-            foreach (JsonObject subtask in subtasks.OfType<JsonObject>())
-                children.Add(await ReadNodeAsync(items, subtask, cancellationToken));
-        }
+        foreach (JsonObject subtask in (await items.ReadListAsync(RawItemKind.Subtasks, gid, cancellationToken)).RecordsOf())
+            children.Add(await ReadNodeAsync(items, subtask, cancellationToken));
 
-        DependencyLists described = new(
-            task["dependencies"].RecordsOf().Any() ? await items.ReadListAsync(RawItemKind.Dependencies, gid, cancellationToken) : null,
-            task["dependents"].RecordsOf().Any() ? await items.ReadListAsync(RawItemKind.Dependents, gid, cancellationToken) : null);
+        DependencyLists described = new(await items.ReadListAsync(RawItemKind.Dependencies, gid, cancellationToken), await items.ReadListAsync(RawItemKind.Dependents, gid, cancellationToken));
         return new TaskNode(task, children, await items.ReadListAsync(RawItemKind.Stories, gid, cancellationToken) ?? [], await items.ReadListAsync(RawItemKind.Attachments, gid, cancellationToken) ?? [])
         {
             Dependencies = AsanaDependency.ListOf(task, described),
@@ -88,15 +83,22 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
             .Select(entry => entry.SubjectGid!).ToListAsync(cancellationToken);
     }
 
-    /// <summary>The dependencies of <paramref name="fresh" /> and their subtasks that the load does not hold yet from the task at their other end, each once.</summary>
-    private async Task<List<ImportedDependency>> NewDependenciesAsync(List<TaskNode> fresh, ImportSource source, CancellationToken cancellationToken)
+    /// <summary>The dependencies of <paramref name="fresh" /> and their subtasks, each once, with the type and names Asana gave at either task: those the load does not keep yet, and those it keeps that lacked one.</summary>
+    private async Task<List<ImportedDependency>> DependenciesAsync(List<TaskNode> fresh, ImportSource source, CancellationToken cancellationToken)
     {
-        List<AsanaDependency> shown = fresh.SelectMany(node => node.WithDescendants()).SelectMany(node => node.Dependencies).DistinctBy(dependency => (dependency.Blocking.Gid, dependency.Blocked.Gid)).ToList();
-        string[] blockedGids = shown.Select(dependency => dependency.Blocked.Gid).Distinct().ToArray();
-        HashSet<(string, string)> held = (await db.ImportedDependencies.AsNoTracking().Where(row => row.LoadId == source.LoadId && blockedGids.Contains(row.BlockedGid))
-                .Select(row => new { row.BlockingGid, row.BlockedGid }).ToListAsync(cancellationToken))
-            .Select(row => (row.BlockingGid, row.BlockedGid)).ToHashSet();
-        return shown.Where(dependency => !held.Contains((dependency.Blocking.Gid, dependency.Blocked.Gid))).Select(dependency => dependency.ToRow(source)).ToList();
+        List<ImportedDependency> shown = fresh.SelectMany(node => node.WithDescendants()).SelectMany(node => node.Dependencies).Select(dependency => dependency.ToRow(source)).ToList();
+        string[] blockedGids = shown.Select(row => row.BlockedGid).Distinct().ToArray();
+        Dictionary<(string, string), ImportedDependency> kept = await db.ImportedDependencies.AsNoTracking().Where(row => row.LoadId == source.LoadId && blockedGids.Contains(row.BlockedGid))
+            .ToDictionaryAsync(row => (row.BlockingGid, row.BlockedGid), cancellationToken);
+        HashSet<ImportedDependency> changed = new();
+        foreach (ImportedDependency row in shown)
+        {
+            (string, string) ends = (row.BlockingGid, row.BlockedGid);
+            if (kept.TryAdd(ends, row) || kept[ends].FillFrom(row))
+                changed.Add(kept[ends]);
+        }
+
+        return changed.ToList();
     }
 
     private async Task<Dictionary<string, long>> ExistingAsync(List<TaskNode> nodes, CancellationToken cancellationToken)

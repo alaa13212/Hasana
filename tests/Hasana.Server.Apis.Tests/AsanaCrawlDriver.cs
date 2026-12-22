@@ -69,8 +69,8 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     }
 
     /// <summary>
-    ///     Crawls, then starts a load of <paramref name="kind" />, a trial taking Spring release, and brings its projects in with the workers stopped, leaving the step after them for the
-    ///     test to run; the load's id.
+    ///     Crawls, then starts a load of <paramref name="kind" />, a trial taking Spring release, and brings its projects in with the workers stopped, leaving the step after them, which
+    ///     joins them, for the test to run; the load's id.
     /// </summary>
     public async Task<long> LoadProjectsAsync(ImportLoadKind kind = ImportLoadKind.Bulk)
     {
@@ -93,6 +93,17 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
         return load;
     }
 
+    /// <summary>As <see cref="LoadProjectsAsync" />, leaving only the link step for the test to run.</summary>
+    public async Task<long> LoadUntilLinkingAsync(ImportLoadKind kind = ImportLoadKind.Bulk)
+    {
+        long load = await LoadProjectsAsync(kind);
+        await RunSliceAsync(load);
+        while (await HasPortfolioLeftAsync(load))
+            await RunSliceAsync(load);
+
+        return load;
+    }
+
     /// <summary>Runs the slice the load is at, as its queued job would, until <paramref name="kill" /> breaks it off.</summary>
     public async Task RunSliceAsync(long load, CancellationToken? kill = null)
     {
@@ -100,8 +111,14 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
         await using (HasanaDbContext db = workspace.Server.OpenDatabase())
             slice = await db.ImportLoads.Where(row => row.Id == load).Select(row => row.Slice).SingleAsync(Ct);
 
+        await RunAsync(new ImportSlice(load, slice), kill);
+    }
+
+    /// <summary>Runs <paramref name="slice" />, as its queued job would, until <paramref name="kill" /> breaks it off.</summary>
+    public async Task RunAsync(ImportSlice slice, CancellationToken? kill = null)
+    {
         await using AsyncServiceScope scope = workspace.Server.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(new ImportSlice(load, slice), kill ?? Ct);
+        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(slice, kill ?? Ct);
     }
 
     /// <summary>Starts a load of <paramref name="kind" /> with the crawled projects <paramref name="names" />.</summary>
@@ -210,6 +227,12 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     {
         await using HasanaDbContext db = workspace.Server.OpenDatabase();
         return await db.ImportLoadProjects.AnyAsync(project => project.LoadId == load && !project.IsDone, Ct);
+    }
+
+    private async Task<bool> HasPortfolioLeftAsync(long load)
+    {
+        await using HasanaDbContext db = workspace.Server.OpenDatabase();
+        return await db.ImportLoadPortfolios.AnyAsync(portfolio => portfolio.LoadId == load && !portfolio.IsDone, Ct);
     }
 
     private static string Data(IEnumerable<JsonObject> records) => new JsonObject { ["data"] = new JsonArray(records.Cast<JsonNode>().ToArray()) }.ToJsonString();

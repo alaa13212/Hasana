@@ -27,7 +27,7 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
 
         db.AddRange(addition.Rows);
         db.AddRange(addition.Report);
-        db.AddRange(addition.Dependencies);
+        db.UpdateRange(addition.Dependencies);
         await db.SaveChangesAsync(cancellationToken);
         foreach (string key in addition.Rows.OfType<Attachment>().Where(attachment => attachment.Scan == ScanState.Scanning && attachment.StorageKey != null).Select(attachment => attachment.StorageKey!))
             await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);

@@ -5,8 +5,8 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>A dependency as Asana holds it: the blocked task waits on the blocking one, in the way <paramref name="Type" /> says.</summary>
-internal sealed record AsanaDependency(AsanaDependency.End Blocking, AsanaDependency.End Blocked, DependencyType Type)
+/// <summary>A dependency as Asana holds it: the blocked task waits on the blocking one, in the way <paramref name="Type" /> says, null when no type was read.</summary>
+internal sealed record AsanaDependency(AsanaDependency.End Blocking, AsanaDependency.End Blocked, DependencyType? Type)
 {
     private static readonly Dictionary<string, DependencyType> TYPES = new()
     {
@@ -16,7 +16,7 @@ internal sealed record AsanaDependency(AsanaDependency.End Blocking, AsanaDepend
         ["start_to_finish"] = DependencyType.StartToFinish,
     };
 
-    /// <summary>The dependencies that <paramref name="lists" /> hold of the task <paramref name="task" />, finish to start where no type was read.</summary>
+    /// <summary>The dependencies that <paramref name="lists" /> hold of the task <paramref name="task" />.</summary>
     public static IReadOnlyList<AsanaDependency> ListOf(JsonObject task, DependencyLists lists)
     {
         End self = End.Of(task);
@@ -47,15 +47,11 @@ internal sealed record AsanaDependency(AsanaDependency.End Blocking, AsanaDepend
         return named.RecordsOf().Where(other => other.GidOf() is not null).Select(other => byGid.GetValueOrDefault(other.GidOf()!, other));
     }
 
-    private static DependencyType TypeOf(JsonObject other) => TYPES.GetValueOrDefault(other["dependency_type"].AsText() ?? string.Empty, DependencyType.FinishToStart);
+    private static DependencyType? TypeOf(JsonObject other) => TYPES.TryGetValue(other["dependency_type"].AsText() ?? string.Empty, out DependencyType type) ? type : null;
 
-    /// <summary>One of the two tasks: its Asana id and its name, which is the id when Asana did not name it.</summary>
-    internal readonly record struct End(string Gid, string Name)
+    /// <summary>One of the two tasks: its Asana id and its name, null when Asana did not name it.</summary>
+    internal readonly record struct End(string Gid, string? Name)
     {
-        public static End Of(JsonObject task)
-        {
-            string gid = task.GidOf()!;
-            return new End(gid, task["name"].AsName(TaskItem.MAX_NAME_LENGTH) is { Length: > 0 } name ? name : gid);
-        }
+        public static End Of(JsonObject task) => new(task.GidOf()!, task["name"].AsName(TaskItem.MAX_NAME_LENGTH).NullIfBlank());
     }
 }

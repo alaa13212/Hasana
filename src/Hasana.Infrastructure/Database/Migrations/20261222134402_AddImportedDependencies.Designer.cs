@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261222133632_AddImportedDependencies")]
+[Migration("20261222134402_AddImportedDependencies")]
 partial class AddImportedDependencies
 {
     /// <inheritdoc />
@@ -1226,9 +1226,17 @@ partial class AddImportedDependencies
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<bool>("IsJoined")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_joined");
+
                 b.Property<bool>("IsKept")
                     .HasColumnType("boolean")
                     .HasColumnName("is_kept");
+
+                b.Property<int>("JoinFailures")
+                    .HasColumnType("integer")
+                    .HasColumnName("join_failures");
 
                 b.Property<int>("Kind")
                     .HasColumnType("integer")
@@ -1397,7 +1405,6 @@ partial class AddImportedDependencies
                     .HasColumnName("blocked_gid");
 
                 b.Property<string>("BlockedName")
-                    .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("blocked_name");
@@ -1409,7 +1416,6 @@ partial class AddImportedDependencies
                     .HasColumnName("blocking_gid");
 
                 b.Property<string>("BlockingName")
-                    .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("blocking_name");
@@ -1430,7 +1436,7 @@ partial class AddImportedDependencies
                     .HasColumnType("character varying(200)")
                     .HasColumnName("source_name");
 
-                b.Property<int>("Type")
+                b.Property<int?>("Type")
                     .HasColumnType("integer")
                     .HasColumnName("type");
 
