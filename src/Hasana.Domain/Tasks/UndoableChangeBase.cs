@@ -3,6 +3,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>A change of one task that its maker may still undo, with the notices it still holds.</summary>
 public abstract class UndoableChangeBase : ITaskScoped
 {
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long Id { get; set; }
 
     /// <summary>What the maker names the change by to undo it, shared by every change made in the same action.</summary>
