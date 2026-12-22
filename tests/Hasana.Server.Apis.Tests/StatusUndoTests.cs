@@ -564,6 +564,7 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
             await db.TaskActivities.CountAsync(entry => entry.TaskId == taskId, Ct));
     }
 
+    // ReSharper disable NotAccessedPositionalProperty.Local -- two snapshots are compared whole.
     private sealed record Snapshot(WorkStatus Status, DateTimeOffset? ClosedAt, DateTimeOffset? IntakeEnteredAt, long? QuestionAskedById, bool IsWithReviewers, string? PendingTypeName,
         int OpenRounds, int OpenDecisions, int OpenPauses, int Entries);
 }
