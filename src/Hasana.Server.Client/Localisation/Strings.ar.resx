@@ -3771,11 +3771,41 @@
   <data name="TodayIntake" xml:space="preserve">
     <value>وارد تجاوز المهلة</value>
   </data>
-  <data name="OwedKindReview" xml:space="preserve">
+  <data name="OwedKindReviewZero" xml:space="preserve">
+    <value>لا مراجعات مطلوبة منك</value>
+  </data>
+  <data name="OwedKindReviewOne" xml:space="preserve">
     <value>مراجعة مطلوبة منك</value>
   </data>
-  <data name="OwedKindDecision" xml:space="preserve">
+  <data name="OwedKindReviewTwo" xml:space="preserve">
+    <value>مراجعتان مطلوبتان منك</value>
+  </data>
+  <data name="OwedKindReviewFew" xml:space="preserve">
+    <value>{0} مراجعات مطلوبة منك</value>
+  </data>
+  <data name="OwedKindReviewMany" xml:space="preserve">
+    <value>{0} مراجعةً مطلوبة منك</value>
+  </data>
+  <data name="OwedKindReviewOther" xml:space="preserve">
+    <value>{0} مراجعة مطلوبة منك</value>
+  </data>
+  <data name="OwedKindDecisionZero" xml:space="preserve">
+    <value>لا قرارات مطلوبة منك</value>
+  </data>
+  <data name="OwedKindDecisionOne" xml:space="preserve">
     <value>قرار مطلوب منك</value>
+  </data>
+  <data name="OwedKindDecisionTwo" xml:space="preserve">
+    <value>قراران مطلوبان منك</value>
+  </data>
+  <data name="OwedKindDecisionFew" xml:space="preserve">
+    <value>{0} قرارات مطلوبة منك</value>
+  </data>
+  <data name="OwedKindDecisionMany" xml:space="preserve">
+    <value>{0} قرارًا مطلوبًا منك</value>
+  </data>
+  <data name="OwedKindDecisionOther" xml:space="preserve">
+    <value>{0} قرار مطلوب منك</value>
   </data>
   <data name="InboxViewWaitingOnOthers" xml:space="preserve">
     <value>بانتظار الآخرين</value>

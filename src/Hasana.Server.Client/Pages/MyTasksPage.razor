@@ -263,6 +263,7 @@
                             <a class="row-link link min-w-0 flex-1" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            <OwedMarks Row="row"/>
                             <TaskRowFacts Task="row.Task"/>
                         </div>
                     </article>
@@ -283,10 +284,7 @@
                 {
                     <span class="badge badge-primary badge-sm back-mark">@Localizer["BackToYou"]</span>
                 }
-                @if (row is { Owed: { } owed, AnswerDue: { } due })
-                {
-                    <span class="badge badge-outline badge-sm owed-mark">@Localizer["OwedDue", Localizer.Name(owed), due.ToShortDate()]</span>
-                }
+                <OwedMarks Row="row"/>
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <TaskRowFacts Task="row.Task"/>

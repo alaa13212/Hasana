@@ -1397,6 +1397,10 @@
         white-space: nowrap;
     }
 
+    .badge.owed-mark {
+        white-space: normal;
+    }
+
     .list .list-row {
         padding: 0.55rem 0.85rem;
         column-gap: 0.75rem;

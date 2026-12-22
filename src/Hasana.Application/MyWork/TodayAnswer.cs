@@ -1,10 +1,8 @@
-using Hasana.Domain.Tasks;
-
 namespace Hasana.Application.MyWork;
 
-/// <summary>A review or decision the person owes that is due today or overdue.</summary>
-public sealed record TodayAnswer(long TaskId, string Name, OwedKind Kind, DateOnly DueDate, bool IsLate)
+/// <summary>The reviews or the decisions the person owes on a task, all of them counted, of which the soonest is due today or overdue.</summary>
+public sealed record TodayAnswer(OwedOnTask OnTask, bool IsLate)
 {
-    /// <summary>What is owed on <paramref name="task" />.</summary>
-    public static TodayAnswer From(TaskItem task, OwedDate owed) => new(task.Id, task.Name, owed.Kind, owed.Date, owed.IsLate);
+    /// <summary><paramref name="answers" /> as seen on <paramref name="today" />.</summary>
+    public static TodayAnswer From(OwedOnTask answers, DateOnly today) => new(answers, answers.Owed.DueDate < today);
 }

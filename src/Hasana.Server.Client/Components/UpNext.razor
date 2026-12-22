@@ -15,13 +15,13 @@
 <PageSection Id="up-next" Heading="@Localizer["UpNext"]" Class="max-w-3xl">
     @{
         IReadOnlyList<AttentionLine>? lines = Lines;
-        bool isCut = !_isWhole && lines?.Count > SHOWN_FIRST;
+        IReadOnlyList<AttentionLine>? shown = Shown;
     }
     <RefusalAlert Refusal="Refusal"/>
-    <AttentionList Id="up-next-list" Lines="@(isCut ? lines!.Take(SHOWN_FIRST).ToList() : lines)" EmptyText="@Localizer["NothingNext"]" Today="Today" OpenTaskId="OpenTaskId"/>
-    @if (isCut)
+    <AttentionList Id="up-next-list" Lines="shown" EmptyText="@Localizer["NothingNext"]" Today="Today" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+    @if (lines?.Count > shown?.Count)
     {
-        <ActionButton Id="up-next-all" Class="btn-ghost btn-sm self-start" Text="@Localizer["ShowAllCount", lines!.Count]" OnClick="() => ShowAllAsync(lines[SHOWN_FIRST])"/>
+        <ActionButton Id="up-next-all" Class="btn-ghost btn-sm self-start" Text="@Localizer["ShowAllCount", lines.Count]" OnClick="() => ShowAllAsync(lines[SHOWN_FIRST])"/>
     }
 </PageSection>
 
@@ -44,8 +44,15 @@
     [Parameter]
     public long? OpenTaskId { get; set; }
 
+    /// <summary>Runs with the line a person opens.</summary>
+    [Parameter]
+    public EventCallback<AttentionLine> OnOpen { get; set; }
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
+
+    /// <summary>The lines it shows, in order, without those cut off; null while they load.</summary>
+    public IReadOnlyList<AttentionLine>? Shown => _isWhole ? Lines : Lines?.Take(SHOWN_FIRST).ToList();
 
     protected override IEnumerable<LiveItem> Watching => Me is null
         ? []
@@ -60,10 +67,13 @@
                 return null;
 
             List<MyTaskRow> rows = mine.YourMove.Concat((mine.Sections ?? []).SelectMany(section => section.Tasks)).ToList();
-            List<MyTaskRow> owed = rows.Where(row => row.Owed is { } kind && !strip.Answers.Any(answer => answer.TaskId == row.Task.Id && answer.Kind == kind)).ToList();
-            HashSet<long> listed = [.. owed.Select(row => row.Task.Id), .. strip.Tasks.Select(task => task.TaskId)];
+            HashSet<(long, OwedKind)> shown = strip.Answers.Select(answer => (answer.OnTask.TaskId, answer.OnTask.Owed.Kind)).ToHashSet();
+            List<OwedOnTask> owed = rows.SelectMany(row => row.Owed, (row, ofKind) => new OwedOnTask(row.Task.Id, row.Task.Name, ofKind))
+                .Where(answers => !shown.Contains((answers.TaskId, answers.Owed.Kind)))
+                .ToList();
+            HashSet<long> listed = [.. owed.Select(answers => answers.TaskId), .. strip.Tasks.Select(task => task.TaskId)];
             HashSet<long> late = strip.Intake.Select(item => item.TaskId).ToHashSet();
-            return owed.Select(row => AttentionLine.OwedNext(row, Localizer))
+            return owed.Select(answers => AttentionLine.OwedNext(answers, Localizer))
                 .Concat(_intake.SelectMany(group => AttentionLine.IntakeNext(group with { Tasks = group.Tasks.Where(row => !late.Contains(row.Id)).ToList() }, Localizer)))
                 .Concat(rows.Where(row => row.IsAssigned && !listed.Contains(row.Task.Id)).Select(row => AttentionLine.AssignedNext(row, Localizer)))
                 .OrderBy(line => line.DueDate ?? DateOnly.MaxValue)
@@ -90,6 +100,6 @@
     {
         _isWhole = true;
         StateHasChanged();
-        await Elements.FocusAsync(AttentionList.LinkIdOf(first));
+        await Elements.FocusAsync(first.LinkId);
     }
 }
