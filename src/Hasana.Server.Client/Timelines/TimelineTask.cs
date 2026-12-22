@@ -34,6 +34,9 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>Whether the task is in other projects only, where its dates are changed.</summary>
     public bool IsOutside { get; init; }
 
+    /// <summary>The name of the project a task of others is in; null for one of this project, or when the reader may read none it is in.</summary>
+    public string? ProjectName { get; init; }
+
     /// <summary>The start date; null when the task has a Due date alone.</summary>
     public DateOnly? StartDate { get; private init; } = Row.StartDate;
 

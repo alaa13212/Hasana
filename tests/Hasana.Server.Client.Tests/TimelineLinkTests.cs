@@ -359,6 +359,34 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
     }
 
     [Theory]
+    [InlineData("en", "Project Payments", "Project المدفوعات")]
+    [InlineData("ar", "المشروع Payments", "المشروع المدفوعات")]
+    public void A_task_of_another_project_names_that_project_on_the_chart_and_in_the_grid_unless_the_reader_may_read_none(string code, string payments, string arabic)
+    {
+        const long FREEZE = 51;
+        const long CONTRACT = 52;
+        UseLanguage(code);
+        ProjectDependencies outside = Links() with
+        {
+            OutsideTasks = [ENGINE_ROW, ENGINE_ROW with { Id = FREEZE, Name = "Checkout freeze" }, ENGINE_ROW with { Id = CONTRACT, Name = "Contract" }],
+            OutsideProjectNames = new Dictionary<long, string> { [ENGINE] = "Payments", [FREEZE] = "المدفوعات" },
+        };
+
+        IRenderedComponent<ProjectPage> page = ShowWith(outside);
+
+        foreach (string row in new[] { "#timeline-task", "#timeline-grid-task" })
+        {
+            Assert.Equal(payments, page.Find($"{row}-50 .timeline-project").TextContent.Trim());
+            Assert.Equal(arabic, page.Find($"{row}-51 .timeline-project").TextContent.Trim());
+            Assert.Equal("auto", page.Find($"{row}-51 .timeline-project [dir]").GetAttribute("dir"));
+            Assert.Empty(page.FindAll($"{row}-52 .timeline-project"));
+        }
+
+        Assert.Equal(4, page.FindAll(".timeline-project").Count);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "Waits on a Private task")]
     [InlineData("ar", "تنتظر مهمة خاصة")]
     public void A_task_that_waits_on_a_Private_one_has_a_lock_and_no_line(string code, string words)

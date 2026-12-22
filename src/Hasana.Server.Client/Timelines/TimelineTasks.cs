@@ -16,8 +16,9 @@ public sealed class TimelineTasks(ProjectDetail detail)
     /// <summary>Those with no Due date, in the project's order, which wait in the Unscheduled panel or list.</summary>
     public IEnumerable<TimelineTask> Unscheduled => All.Where(task => !task.IsDated);
 
-    /// <summary>The tasks of other projects that block one shown.</summary>
-    public IEnumerable<TimelineTask> Outside => detail.Dependencies.OutsideTasks.Select(row => new TimelineTask(row) { IsOutside = true });
+    /// <summary>The tasks of other projects that block one shown, each with the name of the one that shows it to the reader.</summary>
+    public IEnumerable<TimelineTask> Outside => detail.Dependencies.OutsideTasks
+        .Select(row => new TimelineTask(row) { IsOutside = true, ProjectName = detail.Dependencies.OutsideProjectNames.GetValueOrDefault(row.Id) });
 
     private IEnumerable<TimelineTask> All => detail.Sections.SelectMany(In);
 

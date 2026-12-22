@@ -940,6 +940,50 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_outside_task_names_the_project_whose_page_shows_it_to_the_reader_and_none_when_they_may_read_no_project_of_it()
+    {
+        ITaskHomeService homes = _workspace.Server.Api<ITaskHomeService>(_mona.Browser);
+        long posters = await _mona.CreateBacklogAsync("Posters", _art);
+        long ideas = await _mona.CreateBacklogAsync("Ideas", _art);
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        long owned = await ArtTaskAsync((ideas, "Try a darker palette"), MONDAY);
+        long shared = await ArtTaskAsync((secret, "Print the poster"), TUESDAY);
+        long inIntake = await _mona.QuickAddAsync(secret, "Contract");
+        await MoveDueAsync(new DueMove(_mona, inIntake, WEDNESDAY));
+        await _mona.AssignTeamAsync(inIntake, _engineering);
+        long ink = await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY);
+        foreach (long blocking in new[] { owned, shared, inIntake })
+            await BlocksAsync((blocking, ink), _mona);
+        foreach (long listed in new[] { owned, shared })
+            await homes.AddHomeAsync(new AddHomeForm { TaskId = listed, ProjectId = posters }, Ct);
+
+        ProjectDependencies linas = await DependenciesAsync(_lina, _project);
+        Assert.Equal([owned, shared, inIntake], linas.OutsideTasks.Select(task => task.Id));
+        Assert.Equal([(owned, "Ideas"), (shared, "Posters")], NamesIn(linas));
+        Assert.Equal([(owned, "Ideas"), (shared, "Secret"), (inIntake, "Secret")], NamesIn(await DependenciesAsync(_mona, _project)));
+
+        static IEnumerable<(long, string)> NamesIn(ProjectDependencies seen) => seen.OutsideProjectNames.OrderBy(name => name.Key).Select(name => (name.Key, name.Value));
+    }
+
+    [Fact]
+    public async Task A_hidden_project_of_an_outside_task_that_stays_readable_reaches_a_reader_of_the_project_it_blocks_with_the_name_they_may_read()
+    {
+        long ideas = await _mona.CreateBacklogAsync("Ideas", _art);
+        long idea = await ArtTaskAsync((ideas, "Try a darker palette"), MONDAY);
+        await _workspace.Server.Api<ITaskHomeService>(_mona.Browser).AddHomeAsync(new AddHomeForm { TaskId = idea, ProjectId = await _mona.CreateBacklogAsync("Posters", _art) }, Ct);
+        await BlocksAsync((idea, await ArtTaskAsync((_project, "Ink the hero"), NEXT_MONDAY)), _mona);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
+        await signal.DrainAsync();
+
+        Assert.Equal("Ideas", Assert.Single((await DependenciesAsync(_omar, _project)).OutsideProjectNames).Value);
+
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ideas, Visibility = ItemVisibility.Private }, Ct);
+        await signal.WaitAsync();
+        Assert.Equal("Posters", Assert.Single((await DependenciesAsync(_omar, _project)).OutsideProjectNames).Value);
+    }
+
+    [Fact]
     public async Task An_outside_task_asked_of_a_team_or_paused_with_no_new_status_reaches_a_reader_of_the_project_it_blocks()
     {
         long contract = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private)), "Contract");

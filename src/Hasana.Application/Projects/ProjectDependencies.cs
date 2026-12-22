@@ -14,6 +14,9 @@ public sealed record ProjectDependencies
     /// <summary>The dated tasks in no list of the project that block a dated one shown and that the caller may read, the earliest first; only open ones when the project shows only those.</summary>
     public IReadOnlyList<TaskRow> OutsideTasks { get; init; } = [];
 
+    /// <summary>By the id of each of <see cref="OutsideTasks" />, the name of the project whose page shows it to the caller; a task of no project they may read is left out.</summary>
+    public IReadOnlyDictionary<long, string> OutsideProjectNames { get; init; } = new Dictionary<long, string>();
+
     /// <summary>The ids of the open tasks shown that wait on an open task the caller may not read.</summary>
     public IReadOnlyList<long> TaskIdsWaitingOnPrivate { get; init; } = [];
 

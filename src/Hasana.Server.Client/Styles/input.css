@@ -3414,6 +3414,7 @@
     .agenda-dates,
     .agenda-parent,
     .timeline-parent,
+    .timeline-project,
     .agenda-conflict {
         font-size: 0.75rem;
     }
@@ -3523,8 +3524,27 @@
         scroll-margin-inline: var(--timeline-grid) calc(-1 * var(--timeline-grid));
     }
 
-    .timeline-grid .timeline-parent {
+    .timeline-grid :is(.timeline-parent, .timeline-project) {
         margin-inline-start: 0.375rem;
+    }
+
+    /* A name keeps room for its project's, each cut short at its own end. */
+    .timeline-grid .timeline-task-name:has(> .timeline-project) {
+        display: flex;
+        align-items: baseline;
+    }
+
+    .timeline-grid .timeline-project {
+        flex: 1 0 50%;
+        display: flex;
+        min-inline-size: 0;
+        max-inline-size: max-content;
+    }
+
+    .timeline-grid :is(.timeline-task-name:has(> .timeline-project), .timeline-project) > bdi {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .timeline-grid .timeline-task-name:hover {

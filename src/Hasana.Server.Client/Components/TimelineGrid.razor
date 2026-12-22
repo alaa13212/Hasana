@@ -26,6 +26,7 @@
                                 {
                                     <span class="@(row.Task.IsUnderParent ? "sr-only" : "timeline-parent text-muted")">@Localizer.WithUserText("SubtaskOf", parentName)</span>
                                 }
+                                <TimelineProjectName Name="@row.Task.ProjectName"/>
                             </button>
                             @if (row.Task.Parent is { } parent)
                             {

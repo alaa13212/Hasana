@@ -34,6 +34,7 @@
             {
                 <span class="@(Task.IsUnderParent ? "sr-only" : "timeline-parent text-muted")">@Localizer.WithUserText("SubtaskOf", parentName)</span>
             }
+            <TimelineProjectName Name="@Task.ProjectName"/>
             @if (Task.Row.IsMilestone)
             {
                 <span class="sr-only">@Localizer["Milestone"]</span>
