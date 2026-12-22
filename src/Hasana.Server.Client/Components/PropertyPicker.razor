@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @using System.Globalization
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IBrowserKeyboard Keyboard
 @inject IStringLocalizer<Strings> Localizer
 
@@ -17,7 +18,7 @@
         {
             <Icon Name="icon" Class="property-icon size-4"/>
         }
-        <span class="@($"truncate {(IsEmpty(Value) ? "text-muted font-normal" : null)}")">@ItemText(Value!)</span>
+        @Words(Value!)
         <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
     </button>
     @if (_isOpen)
@@ -33,23 +34,28 @@
                 </label>
             }
             <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" class="picker-list">
-                @{ string? group = null; }
-                @foreach (int index in Matches)
+                @{ PickerPlace above = default; }
+                @foreach (PickerPlace place in Matches)
                 {
+                    int index = place.Index;
                     TValue item = Items[index];
                     bool isCurrent = EqualityComparer<TValue>.Default.Equals(item, Value);
-                    @if (GroupText?.Invoke(item) is { } named && named != group)
+                    @if (place.Group is { } named && (named != above.Group || place.IsRecent != above.IsRecent))
                     {
-                        group = named;
-                        <li role="presentation" class="picker-group" dir="auto">@named</li>
+                        <li @key="@((named, place.IsRecent, index))" role="presentation" class="picker-group"><UserText Text="@named"/></li>
                     }
-                    <li role="option" aria-selected="@(isCurrent ? "true" : "false")">
+                    above = place;
+                    <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")">
                         <button @ref="_options[index]" id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" @onclick="() => PickAsync(item)">
                             @if (Leading is not null && !IsEmpty(item))
                             {
                                 @Leading(item)
                             }
-                            <span class="truncate">@ItemText(item)</span>
+                            @Words(item)
+                            @if (place.Note is { } note)
+                            {
+                                <UserText Text="@note" Class="picker-option-note"/>
+                            }
                             @if ((Trailing is not null && !IsEmpty(item)) || isCurrent)
                             {
                                 <span class="picker-option-end">
@@ -87,6 +93,7 @@
     private ElementReference _menu;
     private ElementReference _searchBox;
     private IAsyncDisposable? _keyDefaults;
+    private PickerRecents<TValue>? _shownRecents;
     private string _search = string.Empty;
     private int _reached = NO_OPTION;
     private bool _isOpen;
@@ -109,6 +116,10 @@
     [Parameter]
     public RenderFragment<TValue>? Trailing { get; set; }
 
+    /// <summary>Whether an option is the signed-in person, whose name "(you)" follows; null where no option is.</summary>
+    [Parameter]
+    public Func<TValue, bool>? IsReader { get; set; }
+
     /// <summary>Runs when the picker opens.</summary>
     [Parameter]
     public EventCallback OnOpening { get; set; }
@@ -125,12 +136,19 @@
     [Parameter]
     public Func<TValue, string?>? GroupText { get; set; }
 
+    /// <summary>The recent picks to list below the leading options; an open list takes them in the next time it opens. Null for none.</summary>
+    [Parameter]
+    public PickerRecents<TValue>? Recents { get; set; }
+
     /// <summary>Classes added to the picker.</summary>
     [Parameter]
     public string? Class { get; set; }
 
-    /// <summary>The places in <see cref="PickerBase{TValue}.Items" /> of the options the search leaves.</summary>
-    private IReadOnlyList<int> Matches => Enumerable.Range(0, Items.Count).Where(index => IsMatch(Items[index])).ToList();
+    /// <summary>The options the search leaves, in the order they are listed.</summary>
+    private IReadOnlyList<PickerPlace> Matches =>
+        _search.Trim().Length == 0 && _shownRecents is { } recents
+            ? recents.Arrange(Items, GroupText)
+            : Enumerable.Range(0, Items.Count).Where(index => IsMatch(Items[index])).Select(index => new PickerPlace(index, GroupText?.Invoke(Items[index]))).ToList();
 
     public async ValueTask DisposeAsync()
     {
@@ -156,7 +174,17 @@
     private static bool Contains(string? text, string words) =>
         text is not null && CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, words, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
-    private bool IsMatch(TValue item) => _search.Trim() is not { Length: > 0 } words || Contains(ItemText(item), words) || Contains(GroupText?.Invoke(item), words);
+    private bool IsMatch(TValue item) => _search.Trim() is not { Length: > 0 } words || Contains(PlainWords(item), words) || Contains(GroupText?.Invoke(item), words);
+
+    private bool IsYou(TValue item) => !IsEmpty(item) && IsReader?.Invoke(item) == true;
+
+    /// <summary>An option's words as one text.</summary>
+    private string PlainWords(TValue item) => IsYou(item) ? Localizer["PersonYou", ItemText(item)] : ItemText(item);
+
+    /// <summary>An option's words as they show, on one line.</summary>
+    private RenderFragment Words(TValue item) => IsYou(item)
+        ? @<span class="picker-you truncate">@Localizer.WithUserText("PersonYou", ItemText(item))</span>
+        : @<UserText Text="@ItemText(item)" Class="@($"truncate {(IsEmpty(item) ? "text-muted font-normal" : null)}")"/>;
 
     private void Search(ChangeEventArgs change)
     {
@@ -169,6 +197,7 @@
         if (_isOpen)
             return CloseAsync();
 
+        _shownRecents = Recents;
         _search = string.Empty;
         _reached = NO_OPTION;
         _isOpen = true;
@@ -200,12 +229,12 @@
     /// <summary>Moves focus to the option at <paramref name="place" /> of those the search leaves, or to the nearest end.</summary>
     private async Task ReachAsync(int place)
     {
-        IReadOnlyList<int> matches = Matches;
+        IReadOnlyList<PickerPlace> matches = Matches;
         if (matches.Count == 0)
             return;
 
         _reached = Math.Clamp(place, 0, matches.Count - 1);
-        if (_options.TryGetValue(matches[_reached], out ElementReference option))
+        if (_options.TryGetValue(matches[_reached].Index, out ElementReference option))
             await option.FocusAsync();
     }
 
@@ -232,7 +261,7 @@
                 await _searchBox.FocusAsync();
                 break;
             case ENTER_KEY when _reached == NO_OPTION && _search.Trim().Length > 0 && Matches.Count > 0:
-                await PickAsync(Items[Matches[0]]);
+                await PickAsync(Items[Matches[0].Index]);
                 break;
         }
     }

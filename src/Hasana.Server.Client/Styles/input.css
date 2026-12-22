@@ -3256,6 +3256,7 @@
     }
 
     .property-button {
+        max-inline-size: 100%;
         gap: 0.5rem;
         font-weight: 500;
     }
@@ -3276,6 +3277,21 @@
         border-radius: var(--radius-box);
         background: var(--color-base-100);
         box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
+    }
+
+    /* On a phone the assignee's list ends where its row does. */
+    @media (width < 40rem) {
+        .assignee-property {
+            position: relative;
+        }
+
+        .assignee-property > .property-picker {
+            position: static;
+        }
+
+        .assignee-property > .property-picker > .picker-menu {
+            inset-inline: auto 0;
+        }
     }
 
     .picker-list {
@@ -3354,6 +3370,29 @@
 
     .picker-option.is-current {
         font-weight: 600;
+    }
+
+    /* The signed-in person's name is cut at its own end, and "(you)" stays whole after it. */
+    .picker-you {
+        display: inline-flex;
+        gap: 0.25em;
+    }
+
+    .picker-you > bdi {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* The words after an option's own, the first to be cut on a narrow line. */
+    .picker-option-note {
+        flex: 0 3 auto;
+        min-inline-size: 0;
+        overflow: hidden;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .picker-option-end {

@@ -6300,4 +6300,7 @@
   <data name="AssigneeLoadFullScreenReader" xml:space="preserve">
     <value>{0} of {1} open tasks, full</value>
   </data>
+  <data name="RecentAssignees" xml:space="preserve">
+    <value>Recent</value>
+  </data>
 </root>

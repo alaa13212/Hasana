@@ -9,7 +9,7 @@ public abstract class PickerBase<TValue> : ComponentBase
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
-    /// <summary>The items, in the order they are shown.</summary>
+    /// <summary>The items to pick from.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<TValue> Items { get; set; } = [];
 

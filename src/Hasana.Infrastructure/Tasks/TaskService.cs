@@ -239,14 +239,10 @@ internal sealed class TaskService(
     public Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken) =>
         hands.ChangeAsync(new TaskHandIntentionBase.HandOff(form), cancellationToken);
 
-    public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken)
-    {
-        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
-        if (task.IsInIntake && !await triage.MayTriageAsync(task, cancellationToken))
-            return [];
-
-        return await hands.ListAssignableAsync(task.AssigningTeamId, cancellationToken);
-    }
+    public async Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken) =>
+        await FindAssigningTaskAsync(taskId, cancellationToken) is { } task
+            ? await hands.ListAssignableAsync(task.AssigningTeamId, cancellationToken)
+            : [];
 
     public async Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -283,6 +279,11 @@ internal sealed class TaskService(
         Dictionary<long, int> counts = await memberLoads.ReadOpenTasksAsync(people, cancellationToken);
         return new AssigneeLoads(memberCapacity, personIds.ToDictionary(id => id, id => counts.GetValueOrDefault(id)));
     }
+
+    public async Task<IReadOnlyList<RecentAssignee>> GetRecentAssigneesAsync(long taskId, bool isTeamOnly, CancellationToken cancellationToken) =>
+        await FindAssigningTaskAsync(taskId, cancellationToken) is { } task
+            ? await hands.ListRecentAssigneesAsync(task.AssigningTeamId, isTeamOnly || task.IsClosed, cancellationToken)
+            : [];
 
     public Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken) =>
         hands.ChangeAsync(new TaskHandIntentionBase.Return(form), cancellationToken);
@@ -392,6 +393,13 @@ internal sealed class TaskService(
 
         activity.Record(task, new ActivityChange(ActivityKind.RepeatStopped));
         task.Repeat = null;
+    }
+
+    /// <summary>The task whose assignee the caller is choosing; null while it waits in an Intake they may not triage.</summary>
+    private async Task<TaskItem?> FindAssigningTaskAsync(long taskId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        return task.IsInIntake && !await triage.MayTriageAsync(task, cancellationToken) ? null : task;
     }
 
     /// <summary>Whether a task above or below the task with <paramref name="taskId" /> repeats.</summary>
