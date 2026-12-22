@@ -23,7 +23,7 @@ internal sealed class ImportedReview(BuildScope scope)
     /// <summary>The name the approval's deliverable has.</summary>
     public static string NameOf(TaskNode node) => node.Task["name"].AsName(Deliverable.MAX_NAME_LENGTH) is { Length: > 0 } name ? name : node.Gid;
 
-    /// <summary>The review of <paramref name="task" /> and the rows it needs; a pending approval of an open task puts the task In review.</summary>
+    /// <summary>The review of <paramref name="task" /> and the rows it needs; a pending approval of an open task puts the task In review and pauses its Due date, which a Milestone has none of.</summary>
     public IEnumerable<IWorkRecord> Build(TaskItem task, IReadOnlyList<TaskNode> approvals)
     {
         bool isOpen = !task.IsClosed;
@@ -42,6 +42,9 @@ internal sealed class ImportedReview(BuildScope scope)
             return [review];
 
         task.SetStatus(WorkStatus.InReview, scope.Now);
+        if (task.IsMilestone)
+            return [review];
+
         return [review, new DueDatePause { Task = task, PausedAt = scope.Now, LateDays = DueDatePause.Start(task, scope.Calendar).LateDays }];
     }
 

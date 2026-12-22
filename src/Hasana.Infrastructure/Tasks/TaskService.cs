@@ -368,8 +368,7 @@ internal sealed class TaskService(
             if (!task.MayMarkMilestone(canChangeTask: true))
                 throw new RefusedException(Refusal.MilestoneNeedsDeliveryProject);
 
-            db.DueDatePauses.RemoveRange(await db.OpenDueDatePauses.Where(pause => pause.TaskId == task.Id).ToListAsync(cancellationToken));
-            DateMove dropped = task.MarkMilestone();
+            DateMove dropped = (await db.MarkMilestonesAsync([task], cancellationToken))[task.Id];
             activity.Record(task, new ActivityChange(ActivityKind.MilestoneMarked));
             activity.RecordStartMoved(task, dropped);
             projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, task));

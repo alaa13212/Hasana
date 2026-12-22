@@ -363,6 +363,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRawCrawl, RawCrawl>();
         services.AddScoped<IProjectLoader, ProjectLoader>();
         services.AddScoped<IPortfolioLoader, PortfolioLoader>();
+        services.AddScoped<IImportMilestones, ImportMilestones>();
+        services.AddScoped<IImportDependencies, ImportDependencies>();
         services.AddScoped<IImportLinks, ImportLinks>();
         services.AddJob<ImportSlice, ImportSliceHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();

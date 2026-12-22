@@ -24,6 +24,12 @@ public sealed class ImportLoad
     /// <summary>Whether what the load added stays in Hasana: once it finished, or failed only in its link step.</summary>
     public bool IsKept { get; set; }
 
+    /// <summary>Whether the milestones and dependencies across its projects are settled.</summary>
+    public bool IsJoined { get; set; }
+
+    /// <summary>How many times the step that joins its projects failed.</summary>
+    public int JoinFailures { get; set; }
+
     /// <summary>How many times its link step failed.</summary>
     public int LinkFailures { get; set; }
 

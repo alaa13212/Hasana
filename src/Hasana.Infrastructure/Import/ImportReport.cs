@@ -3,7 +3,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>Gathers the Import report entries about one source, which are saved with the rows they tell of.</summary>
+/// <summary>Gathers the Import report entries about one source.</summary>
 internal sealed class ImportReport(ImportSource source)
 {
     private readonly List<ImportReportEntry> _entries = new();
@@ -17,6 +17,8 @@ internal sealed class ImportReport(ImportSource source)
         SourceName = source.Name,
         Kind = loss.Kind,
         Subject = loss.Subject.AsPlainName(ImportReportEntry.MAX_SUBJECT_LENGTH).NullIfBlank(),
+        SubjectGid = loss.Gid,
+        WaitsOn = loss.WaitsOn.AsPlainName(ImportReportEntry.MAX_SUBJECT_LENGTH).NullIfBlank(),
         Date = loss.Date,
     });
 }

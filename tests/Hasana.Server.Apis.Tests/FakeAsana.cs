@@ -9,7 +9,7 @@ namespace Hasana.Server.Apis.Tests;
 
 /// <summary>
 ///     Asana answering Hasana's HTTP calls in-process with recorded replies, among them its rate-limit reply: the workspace, its
-///     two projects, their tasks and the files attached to them.
+///     two projects, their tasks and the files attached to them. A record holds only the fields a call asks for.
 /// </summary>
 internal sealed class FakeAsana : HttpMessageHandler
 {
@@ -148,12 +148,8 @@ internal sealed class FakeAsana : HttpMessageHandler
             return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
 
         string json = changed ?? Recorded(NameOf(asked.Split('/'), query["offset"])) ?? """{"data":[]}""";
-        return Reply(HttpStatusCode.OK, asked.Split('/') switch
-        {
-            ["portfolios", _, "items"] => Only(json, COMPACT_FIELDS),
-            [.., "portfolios"] or ["portfolios" or "projects", _] => Only(json, query["opt_fields"]?.Split(',') ?? []),
-            _ => json,
-        });
+        string[]? fields = asked.Split('/') is ["portfolios", _, "items"] ? COMPACT_FIELDS : query["opt_fields"]?.Split(',');
+        return Reply(HttpStatusCode.OK, fields is null ? json : Only(json, fields));
     }
 
     /// <summary><paramref name="reply" /> with only <paramref name="fields" /> and what Asana always gives.</summary>

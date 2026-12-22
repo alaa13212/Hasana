@@ -59,6 +59,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ImportReportEntry> ImportReportEntries => Set<ImportReportEntry>();
 
+    public DbSet<ImportedDependency> ImportedDependencies => Set<ImportedDependency>();
+
     public DbSet<TaskLike> TaskLikes => Set<TaskLike>();
 
     public DbSet<CommentLike> CommentLikes => Set<CommentLike>();

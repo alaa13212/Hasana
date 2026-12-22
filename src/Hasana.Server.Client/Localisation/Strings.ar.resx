@@ -6474,4 +6474,22 @@
   <data name="AsanaImportPortfolioProgressOther" xml:space="preserve">
     <value>استُورد {0} من {1} محفظة</value>
   </data>
+  <data name="ImportReportKindTaskStartDateDropped" xml:space="preserve">
+    <value>حُذف تاريخ بدء مهمة</value>
+  </data>
+  <data name="ImportReportKindDependencyEndMissing" xml:space="preserve">
+    <value>حُذف اعتماد لم يجلب هذا الاستيراد مهمتيه كلتيهما</value>
+  </data>
+  <data name="ImportReportKindDependencyCircleDropped" xml:space="preserve">
+    <value>حُذف اعتماد يجعل مهمة تنتظر نفسها</value>
+  </data>
+  <data name="ImportReportKindDependencyPastLimitDropped" xml:space="preserve">
+    <value>حُذف اعتماد لأن لإحدى مهمتيه 30 اعتمادية بالفعل</value>
+  </data>
+  <data name="ImportReportKindDependencyEndDeleted" xml:space="preserve">
+    <value>حُذف اعتماد لأن إحدى مهمتيه محذوفة</value>
+  </data>
+  <data name="ImportReportWaitsOn" xml:space="preserve">
+    <value>تنتظر</value>
+  </data>
 </root>

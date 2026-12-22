@@ -1,6 +1,5 @@
 using Hasana.Application.Import;
 using Hasana.Application.Inbox;
-using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
@@ -12,7 +11,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Import;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -120,12 +118,12 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_link_to_a_task_already_related_to_its_most_becomes_a_Mention_that_relates_nothing()
     {
         OfferCrowdedTask();
-        long load = await LoadProjectsAsync();
+        long load = await _crawl.LoadUntilLinkingAsync();
         long[] pages = await AddPagesAsync(RelatedTask.MAX_PER_TASK);
         Dictionary<string, long> ids = await TaskIdsAsync();
         await RelateAsync(ids["2004"], pages);
 
-        await RunSliceAsync(load);
+        await _crawl.RunSliceAsync(load);
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal($"See [](hasana:task/{ids["2004"]})", (await db.Tasks.SingleAsync(task => task.Id == ids["2001"], Ct)).Description);
@@ -138,7 +136,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_task_related_by_someone_else_as_the_load_mentions_it_is_never_related_to_more_than_its_most()
     {
         OfferCrowdedTask();
-        long load = await LoadProjectsAsync();
+        long load = await _crawl.LoadUntilLinkingAsync();
         long[] pages = await AddPagesAsync(RelatedTask.MAX_PER_TASK);
         Dictionary<string, long> ids = await TaskIdsAsync();
         await RelateAsync(ids["2004"], pages[..^1]);
@@ -149,7 +147,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         await rival.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {crowded} FOR NO KEY UPDATE", Ct);
         await rival.Database.ExecuteSqlAsync($"INSERT INTO related_tasks (task_id, related_id) VALUES ({crowded}, {last}), ({last}, {crowded})", Ct);
 
-        Task linking = RunSliceAsync(load);
+        Task linking = _crawl.RunSliceAsync(load);
         await Task.WhenAny(linking, WaitForBlockedAsync());
         await relating.CommitAsync(Ct);
         await linking;
@@ -163,14 +161,14 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_description_edited_as_the_load_writes_its_links_keeps_the_edit()
     {
         OfferHeroLinkingCopy();
-        long load = await LoadProjectsAsync();
+        long load = await _crawl.LoadUntilLinkingAsync();
         Dictionary<string, long> ids = await TaskIdsAsync();
         long hero = ids["2001"];
         await using HasanaDbContext rival = _workspace.Server.OpenDatabase();
         await using IDbContextTransaction editing = await rival.Database.BeginTransactionAsync(Ct);
         await rival.Database.ExecuteSqlAsync($"UPDATE tasks SET description = {"Copy: https://app.asana.com/0/1001/2002 is checked"} WHERE id = {hero}", Ct);
 
-        Task linking = RunSliceAsync(load);
+        Task linking = _crawl.RunSliceAsync(load);
         await Task.WhenAny(linking, WaitForBlockedAsync());
         await editing.CommitAsync(Ct);
         await linking;
@@ -183,14 +181,14 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_failed_link_step_keeps_what_the_load_brought_in_and_succeeds_when_run_again()
     {
         OfferHeroLinkingCopy();
-        long load = await LoadProjectsAsync();
+        long load = await _crawl.LoadUntilLinkingAsync();
         Dictionary<string, long> ids = await TaskIdsAsync();
         await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
             await db.Database.ExecuteSqlRawAsync(REFUSE_RELATING, Ct);
 
         try
         {
-            await Assert.ThrowsAnyAsync<Exception>(() => RunSliceAsync(load));
+            await Assert.ThrowsAnyAsync<Exception>(() => _crawl.RunSliceAsync(load));
         }
         finally
         {
@@ -204,7 +202,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
             Assert.Equal("Copy: https://app.asana.com/0/1001/2002", (await db.Tasks.SingleAsync(task => task.Id == ids["2001"], Ct)).Description);
         }
 
-        await RunSliceAsync(load);
+        await _crawl.RunSliceAsync(load);
 
         await using HasanaDbContext after = _workspace.Server.OpenDatabase();
         Assert.Equal(ImportLoadState.Finished, (await after.ImportLoads.SingleAsync(row => row.Id == load, Ct)).State);
@@ -216,7 +214,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_link_step_that_fails_every_try_fails_the_load_which_keeps_its_tasks_lists_the_links_it_could_not_make_and_counts_as_the_bulk_import()
     {
         OfferHeroLinkingCopy();
-        long load = await LoadProjectsAsync();
+        long load = await _crawl.LoadUntilLinkingAsync();
         Dictionary<string, long> ids = await TaskIdsAsync();
 
         await FailLinkingEveryTryAsync(load);
@@ -234,14 +232,14 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         Assert.DoesNotContain(notices, item => item.Kind is NoticeKind.ImportFailed or NoticeKind.ImportFinished);
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal("Copy: https://app.asana.com/0/1001/2002", (await db.Tasks.SingleAsync(task => task.Id == ids["2001"], Ct)).Description);
-        Assert.Equal(IImportProgress.LINK_TRIES, (await db.ImportLoads.SingleAsync(row => row.Id == load, Ct)).LinkFailures);
+        Assert.Equal(IImportProgress.STEP_TRIES, (await db.ImportLoads.SingleAsync(row => row.Id == load, Ct)).LinkFailures);
     }
 
     [Fact]
     public async Task A_trial_whose_link_step_fails_every_try_stays_until_it_is_removed()
     {
         OfferHeroLinkingCopy();
-        long load = await LoadProjectsAsync(ImportLoadKind.Trial);
+        long load = await _crawl.LoadUntilLinkingAsync(ImportLoadKind.Trial);
 
         await FailLinkingEveryTryAsync(load);
 
@@ -262,7 +260,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
 
         string notes = string.Join(" ", Enumerable.Range(0, linked).Select(index => $"https://app.asana.com/0/1/{3000 + index}"));
         _crawl.Asana.Changed["projects/1001/tasks"] = $$"""{"data":[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"{{notes}}"}]}""";
-        long load = await LoadProjectsAsync(ImportLoadKind.Trial);
+        long load = await _crawl.LoadUntilLinkingAsync(ImportLoadKind.Trial);
 
         await FailLinkingEveryTryAsync(load);
 
@@ -275,12 +273,12 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_link_to_a_brought_in_task_in_the_trash_becomes_a_Mention_that_relates_nothing()
     {
         OfferHeroLinkingCopy();
-        long load = await LoadProjectsAsync();
+        long load = await _crawl.LoadUntilLinkingAsync();
         Dictionary<string, long> ids = await TaskIdsAsync();
         await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
             await db.Database.ExecuteSqlAsync($"UPDATE tasks SET deleted_at = now() WHERE id = {ids["2002"]}", Ct);
 
-        await RunSliceAsync(load);
+        await _crawl.RunSliceAsync(load);
 
         await using HasanaDbContext after = _workspace.Server.OpenDatabase();
         Assert.Equal($"Copy: [](hasana:task/{ids["2002"]})", (await after.Tasks.SingleAsync(task => task.Id == ids["2001"], Ct)).Description);
@@ -309,32 +307,6 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         return pages.ToArray();
     }
 
-    /// <summary>
-    ///     Crawls, then starts a load of <paramref name="kind" />, a trial taking Spring release, and brings its projects in with the workers stopped, leaving its link step for the
-    ///     test to run; the load's id.
-    /// </summary>
-    private async Task<long> LoadProjectsAsync(ImportLoadKind kind = ImportLoadKind.Bulk)
-    {
-        await _crawl.CrawlAsync();
-        await _workspace.Server.StopWorkersAsync();
-        List<long> picked = kind == ImportLoadKind.Trial ? [(await _crawl.Import.GetAsync(Ct)).Projects.Single(project => project.Name == "Spring release").Id] : [];
-        await Load.StartAsync(new ImportLoadForm { Kind = kind, ProjectIds = picked }, Ct);
-        long load;
-        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
-            load = await db.ImportLoads.Select(row => row.Id).SingleAsync(Ct);
-
-        while (await HasProjectLeftAsync(load))
-            await RunSliceAsync(load);
-
-        return load;
-    }
-
-    private async Task<bool> HasProjectLeftAsync(long load)
-    {
-        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        return await db.ImportLoadProjects.AnyAsync(project => project.LoadId == load && !project.IsDone, Ct);
-    }
-
     /// <summary>Runs the link step of the load with every new link of Related tasks failing, as often as it is tried.</summary>
     private async Task FailLinkingEveryTryAsync(long load)
     {
@@ -343,27 +315,16 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
 
         try
         {
-            for (int tried = 1; tried < IImportProgress.LINK_TRIES; tried++)
-                await Assert.ThrowsAnyAsync<Exception>(() => RunSliceAsync(load));
+            for (int tried = 1; tried < IImportProgress.STEP_TRIES; tried++)
+                await Assert.ThrowsAnyAsync<Exception>(() => _crawl.RunSliceAsync(load));
 
-            await RunSliceAsync(load);
+            await _crawl.RunSliceAsync(load);
         }
         finally
         {
             await using HasanaDbContext db = _workspace.Server.OpenDatabase();
             await db.Database.ExecuteSqlRawAsync(ALLOW_RELATING, Ct);
         }
-    }
-
-    /// <summary>Runs the slice the load is at, as its queued job would.</summary>
-    private async Task RunSliceAsync(long load)
-    {
-        int slice;
-        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
-            slice = await db.ImportLoads.Where(row => row.Id == load).Select(row => row.Slice).SingleAsync(Ct);
-
-        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(new ImportSlice(load, slice), Ct);
     }
 
     private async Task<Dictionary<string, long>> TaskIdsAsync()

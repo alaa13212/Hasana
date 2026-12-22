@@ -25,8 +25,8 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ProjectStructure structure = await AddStructureAsync(new ProjectFacts(asana, record, await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken), load.LoadId)
         {
-            Sections = await items.ReadAsync(RawItemKind.Sections, asana.Gid, cancellationToken) as JsonArray,
-            StatusUpdates = await items.ReadAsync(RawItemKind.StatusUpdates, asana.Gid, cancellationToken) as JsonArray,
+            Sections = await items.ReadListAsync(RawItemKind.Sections, asana.Gid, cancellationToken),
+            StatusUpdates = await items.ReadListAsync(RawItemKind.StatusUpdates, asana.Gid, cancellationToken),
             Now = clock.GetUtcNow(),
             Calendar = calendar,
         }, cancellationToken);
@@ -42,7 +42,7 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
             SectionIds = structure.SectionIds,
             Fields = structure.Fields,
         };
-        JsonArray listed = await items.ReadAsync(RawItemKind.Tasks, asana.Gid, cancellationToken) as JsonArray ?? [];
+        JsonArray listed = await items.ReadListAsync(RawItemKind.Tasks, asana.Gid, cancellationToken) ?? [];
         foreach (JsonObject[] chunk in listed.OfType<JsonObject>().Chunk(TASKS_PER_BATCH))
             await tasks.AddAsync(new ImportBatch(scope, items, chunk), cancellationToken);
     }

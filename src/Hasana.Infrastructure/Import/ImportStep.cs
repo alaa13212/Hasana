@@ -1,10 +1,11 @@
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>
-///     The next thing a running load does: bring in the crawled project with the id <paramref name="AsanaProjectId" /> as the person who started the load, or, when it has
-///     none, the crawled portfolio with the id <see cref="AsanaPortfolioId" />, or, when it has neither, finish.
-/// </summary>
-internal readonly record struct ImportStep(long LoadId, int Slice, long StarterId, long? AsanaProjectId)
+/// <summary>The next thing a running load does, as its slice number <paramref name="Slice" />.</summary>
+internal readonly record struct ImportStep(long LoadId, int Slice, ImportStepKind Kind)
 {
-    public long? AsanaPortfolioId { get; init; }
+    /// <summary>The id of the person who started the load.</summary>
+    public required long StarterId { get; init; }
+
+    /// <summary>The id of the crawled project or portfolio the step brings in; 0 for a step that brings in neither.</summary>
+    public long SourceId { get; init; }
 }

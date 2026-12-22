@@ -6474,4 +6474,22 @@
   <data name="AsanaImportPortfolioProgressOther" xml:space="preserve">
     <value>{0} of {1} portfolios imported</value>
   </data>
+  <data name="ImportReportKindTaskStartDateDropped" xml:space="preserve">
+    <value>Start date of a task dropped</value>
+  </data>
+  <data name="ImportReportKindDependencyEndMissing" xml:space="preserve">
+    <value>Dependency dropped, this import did not bring in both tasks</value>
+  </data>
+  <data name="ImportReportKindDependencyCircleDropped" xml:space="preserve">
+    <value>Dependency dropped, a task would wait on itself</value>
+  </data>
+  <data name="ImportReportKindDependencyPastLimitDropped" xml:space="preserve">
+    <value>Dependency dropped, a task already has 30 dependencies</value>
+  </data>
+  <data name="ImportReportKindDependencyEndDeleted" xml:space="preserve">
+    <value>Dependency dropped, one of its tasks was deleted</value>
+  </data>
+  <data name="ImportReportWaitsOn" xml:space="preserve">
+    <value>waits on</value>
+  </data>
 </root>
