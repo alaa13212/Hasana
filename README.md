@@ -79,7 +79,7 @@ dotnet build Hasana.slnx
 dotnet test
 ```
 
-`lefthook install` runs the quick script checks before each commit and the leak guard before each push; the commit hook first rewrites CRLF line endings as LF. Before pushing, `sh scripts/check.sh` checks whitespace, builds and tests the projects your changes can break. CI checks pull requests into `development`, inspectcode included, and the whole solution on every push to it. Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
+`lefthook install` runs the quick script checks before each commit and the leak guard before each push; the commit hook first rewrites CRLF line endings as LF. Before pushing, `sh scripts/check.sh` checks whitespace, runs inspectcode on the files you changed, and builds and tests the projects your changes can break. CI checks pull requests into `development`, inspecting every file, and the whole solution on every push to it. Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
 
 On a pull request, CI checks only the projects the changes can break: the changed ones and those that reference them (`scripts/affected-projects.sh`). After each merge it checks everything on `development`.
 

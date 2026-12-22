@@ -1,6 +1,6 @@
-# Hooks run only quick checks, none that builds. Before a push, scripts/check.sh checks whitespace, builds and tests
-# the projects the changes can break. CI checks pull requests into development, inspectcode included, and the whole
-# solution on every push to development.
+# Hooks run only quick checks, none that builds. Before a push, scripts/check.sh checks whitespace, runs inspectcode on
+# the changed files, and builds and tests the projects the changes can break. CI checks pull requests into development,
+# inspecting every file, and the whole solution on every push to development.
 # Only CI runs the script self-checks every time; here each runs when its script changes.
 output: [summary, failure]
 
