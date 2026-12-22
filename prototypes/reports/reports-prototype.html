@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <!-- PROTOTYPE, throwaway. For "Reports prototype" (alaa13212/Hasana#368).
+     F  the owner's choice after round 1: A without the slowest tenth line, lists as a search page, opened from its own page and from Reports
      Three structurally different reports on the same invented data, switched by the floating bar or the address's hash:
        A  one page: figures, trend, one table, reviewer lists
        B  the table leads: tabs for Cycle time and Reviews, each task a dot
@@ -109,8 +110,8 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mut);font-size:14px}
 <script>
 {
 const TODAY=new Date(2026,11,23,12),DAY=864e5;
-const S={v:'A',s:'team',pg:'report',nav:'place',p:'3m',g:'auto',lang:'en',w:'desk',th:'light',who:'lead',few:0,tab:'cycle',sel:'',sort:'late',from:'2026-07-01',to:'2026-09-30',pane:null,all:0};
-new URLSearchParams(location.hash.slice(1)).forEach((v,k)=>{if(k in S)S[k]=k==='few'?+v:v});
+const S={v:'F',s:'team',pg:'report',nav:'both',p:'3m',g:'auto',lang:'en',q:'chip',w:'desk',th:'light',who:'lead',few:0,tab:'cycle',sel:'',sort:'late',from:'2026-07-01',to:'2026-09-30',pane:null,all:0};
+new URLSearchParams(location.hash.slice(1)).forEach((v,k)=>{if(k in S)S[k]=k==='few'?+v:v});if(S.pg==='search')S.pg='report';
 const ar=()=>S.lang==='ar',t=(e,a)=>ar()?a:e;
 
 /* ---------- invented data ---------- */
@@ -157,9 +158,10 @@ const given=()=>reviews.filter(r=>typeof r.who==='number'?PPL[r.who][2]<3:r.t.te
 const get=()=>{const[a,b,c]=range(),T=tasks.filter(x=>SUB[S.s].tk(x)&&few(x)),RR=revOf().filter(r=>few(r.t));
  return{a,b,c,now:T.filter(x=>inR(x.done,a,b)),old:T.filter(x=>inR(x.done,c,a)),rnow:RR.filter(r=>inR(r.asked,a,b)),rold:RR.filter(r=>inR(r.asked,c,a)),gnow:given().filter(r=>few(r.t)&&inR(r.asked,a,b))}};
 const grpKey=()=>S.g!=='auto'?S.g:S.s==='team'?'team':S.s==='portfolio'?'pr':S.s==='project'?'k':'pr';
-const GR={team:['Team','الفريق',TEAMS,x=>[x.team]],pr:['Project','المشروع',PROJ,x=>[x.priv?'p':x.pr]],k:['Review type and Deliverable kind','نوع المراجعة ونوع المُخرج',KIND,x=>[x.k]],tag:['Tag','الوسم',TAGS,x=>x.priv?['p']:x.tags],f:['Priority (custom field)','الأولوية (حقل مخصص)',PRIO,x=>[x.priv?'p':x.f]]};
+const GR={team:['Team','الفريق',TEAMS,x=>[x.team]],pr:['Project','المشروع',PROJ,x=>[PR(x)?'p':x.pr]],k:['Review type and Deliverable kind','نوع المراجعة ونوع المُخرج',KIND,x=>[x.k]],tag:['Tag','الوسم',TAGS,x=>PR(x)?['p']:x.tags],f:['Priority (custom field)','الأولوية (حقل مخصص)',PRIO,x=>[PR(x)?'p':x.f]]};
 const groups=(L,RL,f=x=>x)=>{const G=GR[grpKey()],m=new Map;const add=(x,o,i)=>G[3](x).forEach(k=>{if(!m.has(k))m.set(k,[[],[]]);m.get(k)[i].push(o)});L.forEach(x=>add(x,x,0));RL.forEach(r=>add(r.t,r,1));
  return[...m].map(([k,[l,r]])=>({k,nm:k==='p'?(grpKey()==='pr'?t('Private projects','مشاريع خاصة'):t('Private','خاص')):t(G[2][k][0],G[2][k][1]),...cyc(l),r:rv(r)})).sort((x,y)=>(y.k!=='p')-(x.k!=='p')||y.n-x.n)};
+const chosen=()=>S.v==='F',PR=x=>x.priv&&S.s!=='me',hid=x=>x.who!==ME&&(typeof x.who==='number'?!canName(x.who):x.who==='fm'&&S.who!=='lead');
 const canName=w=>w===ME||(S.who==='lead'&&PPL[w][2]<3);
 const who=w=>w==='gh'?[t('GitHub, Pull requests','GitHub، طلبات الدمج'),'o','GH']:w==='un'?[t('Product, not yet routed','المنتج، لم تُوجَّه بعد'),'o','P']:w==='fm'?[t('Former members','أعضاء سابقون'),'o','–']:w==='ot'?[t('Other reviewers','مراجعون آخرون'),'o','…']:[t(PPL[w][0],PPL[w][1]),'',ar()?PPL[w][1][0]:PPL[w][0].split(' ').map(x=>x[0]).join('')];
 const people=L=>{const m=new Map;L.forEach(r=>{const k=typeof r.who==='number'&&!canName(r.who)?'ot':r.who;m.has(k)?m.get(k).push(r):m.set(k,[r])});
@@ -172,7 +174,7 @@ const dur=h=>h==null?'–':h<24?`${Math.max(1,Math.round(h))} ${t('h','س')}`:(d
 const pc=x=>x==null?'–':Math.round(x*100)+'%';
 const dt=(d,y)=>new Date(d).toLocaleDateString(ar()?'ar-u-nu-latn-ca-gregory':'en-GB',{day:'numeric',month:'short',...(y?{year:'numeric'}:{})});
 const mo=d=>new Date(d).toLocaleDateString(ar()?'ar-u-nu-latn-ca-gregory':'en-GB',{month:'short'});
-const lists=[];const num=(txt,title,L,kind='c',cls='')=>{if(!L||!L.length)return`<span class="zero ${cls}">${txt}</span>`;lists.push({title,L,kind});return`<button class="num ${cls}" data-l="${lists.length-1}">${txt}</button>`};
+const lists=[];const num=(txt,title,L,kind='c',cls='')=>{if(!L||!L.length)return`<span class="zero ${cls}">${txt}</span>`;if(chosen()&&kind==='r'&&L.every(hid))return`<span class="${cls}">${txt}</span>`;lists.push({title,L,kind});return`<button class="num ${cls}" data-l="${lists.length-1}">${txt}</button>`};
 const delta=(now,old,f,lowGood=true,pt)=>{if(now==null||old==null)return`<p class="dl">${t('Nothing to compare with before','لا شيء للمقارنة قبلها')}</p>`;const d=now-old,s=pt?Math.round(Math.abs(d)*100):0;
  if(pt?s===0:Math.abs(d)<.5)return`<p class="dl">${t('Same as the period before','كالفترة السابقة')}</p>`;
  const good=(d<0)===lowGood,a=d<0?'↓':'↑';return`<p class="dl ${S.v==='B'?'':good?'good':'bad'}"><b>${a} ${pt?t(`${s} point${s===1?'':'s'}`,`${s} نقطة`):f(Math.abs(d))}</b> ${t('from','عن')} ${pt?pc(old):f(old)} ${t('before','سابقاً')}</p>`};
@@ -187,9 +189,9 @@ const buckets=D=>{const wk=D.b-D.a<=93*DAY,o=[];if(wk){let s=new Date(D.b);s.set
 const ticks=m=>{const st=[.25,.5,1,2,5,10,20,30].find(s=>m/s<=5)||50,o=[];for(let i=0;i<=Math.ceil(m/st);i++)o.push(i*st);return o};
 const frame=(W,H,max,fmt)=>{const T=ticks(max),top=T.at(-1),y=v=>H-26-(v/top)*(H-42);return{y,s:T.map(v=>`<line x1="44" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--b3)"/><text x="38" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`).join('')}};
 const xl=(B,x,W)=>{const e=Math.ceil(B.length/(W/64));return B.map((b,i)=>(B.length-1-i)%e?'':`<text x="${x(i)}" text-anchor="middle" y="100%" dy="-6" direction="${ar()?'rtl':'ltr'}">${b.lb}</text>`).join('')};
-const lineChart=(D,H=220)=>W=>{const B=buckets(D).map(b=>({...b,...cyc(D.now.filter(x=>inR(x.done,b.a,b.b)))})),F=frame(W,H,Math.max(1,...B.map(b=>(b.p90||0)/24)),v=>v),bw=(W-60)/B.length,x=i=>52+bw*(i+.5);
+const lineChart=(D,H=220)=>W=>{const B=buckets(D).map(b=>({...b,...cyc(D.now.filter(x=>inR(x.done,b.a,b.b)))})),F=frame(W,H,Math.max(1,...B.map(b=>((chosen()?b.med:b.p90)||0)/24)),v=>v),bw=(W-60)/B.length,x=i=>52+bw*(i+.5);
  const ln=(k,c)=>{let p='',on=0;B.forEach((b,i)=>{if(b[k]==null){on=0;return}p+=`${on?'L':'M'}${x(i)} ${F.y(b[k]/24)}`;on=1});return`<path d="${p}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`+B.map((b,i)=>b[k]==null?'':`<circle cx="${x(i)}" cy="${F.y(b[k]/24)}" r="4" fill="${b.n<5?'var(--b1)':c}" stroke="${b.n<5?c:'var(--b1)'}" stroke-width="2"/>`).join('')};
- return`<svg height="${H}">${F.s}${ln('p90','var(--soft)')}${ln('med','var(--work)')}${xl(B,x,W)}${B.map((b,i)=>{lists.push({title:b.tl,L:b.L,kind:'c'});return`<rect class="band" x="${x(i)-bw/2}" y="0" width="${bw}" height="${H-22}" data-l="${lists.length-1}" data-t="${b.tl}\n${t('Half within','النصف خلال')} ${dur(b.med)}\n${b.n>=10?t('Slowest tenth over','أبطأ عُشر أكثر من')+' '+dur(b.p90):t('Few tasks, read with care','مهام قليلة، اقرأها بحذر')}\n${t('Tasks','المهام')}: ${b.n}"/>`}).join('')}</svg>`};
+ return`<svg height="${H}">${F.s}${chosen()?'':ln('p90','var(--soft)')}${ln('med','var(--work)')}${xl(B,x,W)}${B.map((b,i)=>{lists.push({title:b.tl,L:b.L,kind:'c'});return`<rect class="band" x="${x(i)-bw/2}" y="0" width="${bw}" height="${H-22}" data-l="${lists.length-1}" data-t="${b.tl}\n${t('Half within','النصف خلال')} ${dur(b.med)}\n${b.n>=10?t('Slowest tenth over','أبطأ عُشر أكثر من')+' '+dur(b.p90):t('Few tasks, read with care','مهام قليلة، اقرأها بحذر')}\n${t('Tasks','المهام')}: ${b.n}"/>`}).join('')}</svg>`};
 const lateChart=(D,L,H=220)=>W=>{const B=buckets(D).map(b=>({...b,...rv(L.filter(x=>inR(x.asked,b.a,b.b)))})),F=frame(W,H,Math.max(2,...B.map(b=>b.n)),v=>v%1?'':v),bw=(W-60)/B.length,x=i=>52+bw*(i+.5),w=Math.min(22,bw-4);
  return`<svg height="${H}">${F.s}${B.map((b,i)=>{const y0=F.y(0),yl=F.y(b.late),yt=F.y(b.n);lists.push({title:b.tl,L:b.L,kind:'r'});return`${b.late?`<rect x="${x(i)-w/2}" y="${yl}" width="${w}" height="${y0-yl}" fill="var(--err)"/>`:''}${b.n>b.late?`<path d="M${x(i)-w/2} ${yl-(b.late?2:0)}V${yt+4}q0-4 4-4h${w-8}q4 0 4 4V${yl-(b.late?2:0)}z" fill="var(--soft)"/>`:''}<rect class="band" x="${x(i)-bw/2}" y="0" width="${bw}" height="${H-22}" data-l="${lists.length-1}" data-t="${b.tl}\n${t('Asked','طُلبت')}: ${b.n}\n${t('Late','متأخرة')}: ${b.late} (${pc(b.ls)})"/>`}).join('')}${xl(B,x,W)}</svg>`};
 const dotChart=(D,L,H=250)=>W=>{const V=L.filter(x=>!x.priv),c=cyc(L),cap=Math.max(3,(qt(L.map(x=>x.c),.97)||24)/24),F=frame(W,H,cap,v=>v),top=ticks(cap).at(-1),x=d=>52+(d-D.a)/(D.b-D.a)*(W-70);
@@ -221,7 +223,7 @@ const VariantA=D=>{const c=cyc(D.now),o=cyc(D.old),r=rv(D.rnow),q=rv(D.rold),G=g
  <div><p class="t">${t('Waiting for reviews','بانتظار المراجعة')}</p><p class="big">${num(pc(c.share),t('Tasks that waited for a review','مهام انتظرت مراجعة'),c.L.filter(x=>x.rev),'v')}</p><p class="x">${split(c.share)}</p>${delta(c.share,o.share,pc,true,1)}</div>
  <div><p class="t">${t('Late reviews','مراجعات متأخرة')}</p><p class="big">${num(pc(r.ls),t('Late reviews','مراجعات متأخرة'),r.L.filter(x=>x.late),'r')}</p><p class="x">${t(`${r.late} of ${r.n} reviews`,`${r.late} من ${r.n} مراجعة`)}</p>${delta(r.ls,q.ls,pc,true,1)}</div>
  <div><p class="t">${t('Wait in Intake, before anyone had it','الانتظار في طلبات الفريق قبل الإسناد')}</p><p class="big">${num(dur(c.intake),t('Tasks that waited in Intake','مهام انتظرت في طلبات الفريق'),c.L.filter(x=>x.intake),'i')}</p><p class="x">${t('Not part of cycle time','ليس جزءاً من زمن الإنجاز')}</p>${delta(c.intake,o.intake,dur)}</div></div>
- <div class="two sec"><div><div class="sh"><h2>${t('Cycle time, in days','زمن الإنجاز بالأيام')}</h2></div><p class="lg" style="margin-bottom:8px"><span><i></i>${t('Half within','النصف خلال')}</span><span><i class="s"></i>${t('Slowest tenth over','أبطأ عُشر أكثر من')}</span></p>${chart(lineChart(D),t('Cycle time trend','اتجاه زمن الإنجاز'))}${tblTrend(D)}</div>
+ <div class="two sec"><div><div class="sh"><h2>${t('Cycle time, in days','زمن الإنجاز بالأيام')}</h2></div><p class="lg" style="margin-bottom:8px"><span><i></i>${t('Half within','النصف خلال')}</span>${chosen()?'':`<span><i class="s"></i>${t('Slowest tenth over','أبطأ عُشر أكثر من')}</span>`}</p>${chart(lineChart(D),t('Cycle time trend','اتجاه زمن الإنجاز'))}${tblTrend(D)}</div>
  <div><div class="sh"><h2>${t('Reviews asked, and how many were late','المراجعات المطلوبة والمتأخر منها')}</h2></div><p class="lg" style="margin-bottom:8px"><span><i class="q s"></i>${t('On time or not due yet','في موعدها أو لم تستحق بعد')}</span><span><i class="q" style="background:var(--err)"></i>${t('Late','متأخرة')}</span></p>${chart(lateChart(D,D.rnow),t('Late reviews trend','اتجاه المراجعات المتأخرة'))}</div></div>
  <div class="sec"><div class="sh"><h2>${t('By','حسب')} ${t(...GR[grpKey()].slice(0,2))}</h2><span class="lg sp">${lgSplit()}</span></div>${gTable(G,c,r)}${left(D)}</div>
  ${RL.map(([h,s,l])=>`<div class="sec"><div class="sh"><h2>${h}</h2><span class="note">${s}</span></div>${pTable(l)}</div>`).join('')}`};
@@ -263,46 +265,58 @@ const ghost=n=>Array.from({length:n},(_,i)=>`<div class="ghost" aria-hidden="tru
 const sub=()=>t(...SUB[S.s].n);
 const rep=()=>S.s==='me'?t('My report','تقريري'):t('Report','التقرير');
 const ptabs=on=>{const T=S.s==='project'?[['o',t('Overview','نظرة عامة')],['l',t('List','قائمة')],['b',t('Board','لوحة')],['t',t('Timeline','خط زمني')],['d',t('Decisions','القرارات')]]:[['l',t('List','قائمة')],['b',t('Board','لوحة')]];
- return`<div class="tabs">${T.map(([k,l])=>`<button data-a="place" class="${on===k?'on':''}">${l}</button>`).join('')}${S.nav==='place'?`<button data-a="report" class="${on==='r'?'on':'hi'}">${rep()}</button>`:''}</div>`};
+ return`<div class="tabs">${T.map(([k,l])=>`<button data-a="place" class="${on===k?'on':''}">${l}</button>`).join('')}${S.nav!=='hub'&&!(chosen()&&S.s==='me')?`<button data-a="report" class="${on==='r'?'on':'hi'}">${rep()}</button>`:''}</div>`};
 const crumb=x=>`<p class="crumb">${x}</p>`;
-const place=()=>{const b=l=>`<button class="btn gh" tabindex="-1">${l}</button>`,go=S.nav==='place'?`<button class="btn gh hi" data-a="report">${rep()}</button>`:'';const head=(x,tools='')=>`<div class="head"><span class="tile">${sub()[0]}</span><h1 class="g">${x}</h1>${tools}</div>`;
+const place=()=>{const b=l=>`<button class="btn gh" tabindex="-1">${l}</button>`,go=S.nav!=='hub'?`<button class="btn gh hi" data-a="report">${rep()}</button>`:'';const head=(x,tools='')=>`<div class="head"><span class="tile">${sub()[0]}</span><h1 class="g">${x}</h1>${tools}</div>`;
  if(S.s==='team')return crumb(t('Teams','الفرق'))+head(sub(),b(t('Intake','طلبات الفريق'))+b(t('Workload','عبء العمل'))+go+b(t('Team policies','سياسات الفريق')))+`<h2>${t('Members','الأعضاء')}</h2>`+ghost(6);
  if(S.s==='portfolio')return crumb(t('Portfolios','المحافظ'))+head(sub(),b(t('Add project','إضافة مشروع'))+b(t('Workload','عبء العمل'))+go)+ghost(5);
  if(S.s==='project')return head(sub())+ptabs('l')+ghost(9);return`<div class="head"><h1>${t('My tasks','مهامي')}</h1></div>`+ptabs('l')+ghost(9)};
 const hub=()=>{const r=(s,n,k)=>`<button data-a="open" data-v="${s}"><span class="tile">${n[0]}</span><span class="n">${n}</span><span class="note">${k}</span></button>`;
  return`<div class="wrap" style="max-width:720px"><div class="head"><h1>${t('Reports','التقارير')}</h1></div><div class="tools" style="margin-bottom:14px"><input style="flex:1" placeholder="${t('Find a team, project or portfolio','ابحث عن فريق أو مشروع أو محفظة')}"></div><div class="hub">${r('me',t('My report','تقريري'),t('Me','أنا'))}${r('team',t('Product','المنتج'),t('Team you lead','فريق تقوده'))}${r('project',t('Booking app 3','تطبيق الحجز 3'),t('Pinned project','مشروع مثبّت'))}${r('portfolio',t('Customer launch 2027','إطلاق العملاء 2027'),t('Portfolio','محفظة'))}</div></div>`};
-const report=()=>{const D=get(),body={A:VariantA,B:VariantB,C:VariantC}[S.v](D),tabbed=S.nav==='place'&&(S.s==='project'||S.s==='me');
- const h=S.nav==='hub'?crumb(`<button data-a="hub">${t('Reports','التقارير')}</button>`)+`<div class="head"><span class="tile">${sub()[0]}</span><h1 class="g">${sub()}</h1></div>`
+const report=()=>{const D=get(),body={F:VariantA,A:VariantA,B:VariantB,C:VariantC}[S.v](D),tabbed=S.nav!=='hub'&&(S.s==='project'||S.s==='me'&&!chosen());
+ const h=S.nav==='hub'||chosen()&&S.s==='me'?crumb(`<button data-a="hub">${t('Reports','التقارير')}</button>`)+`<div class="head"><span class="tile">${sub()[0]}</span><h1 class="g">${sub()}</h1></div>`
  :tabbed?`<div class="head">${S.s==='project'?`<span class="tile">${sub()[0]}</span>`:''}<h1 class="g">${S.s==='me'?t('My tasks','مهامي'):sub()}</h1></div>`+ptabs('r')
  :crumb(`${t(...SUB[S.s].crumb)} › <button data-a="place">${sub()}</button>`)+`<div class="head"><h1 class="g">${rep()}</h1></div>`;
  return`<div class="wrap">${h}${body}</div>`};
-const VN={A:'A: One page',B:'B: Table leads',C:'C: Questions'};
+const srch=()=>{const P=S.pane,rk=P.kind==='r',k={c:x=>x.c,v:x=>x.rev,i:x=>x.intake,r:x=>x.h}[P.kind],T=x=>x.t||x,H=rk?P.L.filter(hid).length:0,L=P.L.filter(x=>!(rk&&hid(x))),pv=new Set(L.filter(x=>PR(T(x))).map(T)).size,m=new Map;
+ L.filter(x=>!PR(T(x))).sort((a,b)=>k(b)-k(a)).forEach(x=>{const y=T(x);m.has(y)?m.get(y).push(x):m.set(y,[x])});const rows=[...m],sh=S.all?rows:rows.slice(0,15),chip=(x,c='')=>`<span class="btn ${c}" style="display:inline-flex;gap:8px;align-items:center">${x}</span>`,D=get();
+ const fig={c:t('Cycle time','زمن الإنجاز'),v:t('Review wait','انتظار المراجعة'),i:t('Intake wait','انتظار الإسناد'),r:t('Reviews','المراجعات')}[P.kind];
+ const near=rk?[t('Reviewed by anyone','راجعها أي شخص')]:[t('Completed','مكتملة')];
+ return`<div class="wrap" style="max-width:900px"><p class="crumb"><button data-a="close">${S.s==='me'?t('My report','تقريري'):t('Report on','تقرير')+' '+sub()}</button></p><div class="head"><h1 class="g">${t('Search','البحث')}</h1></div><div class="tools" style="margin-bottom:14px">${S.q==='chip'?chip(`${t('From the report on','من تقرير')} ${sub()}: <b>${P.title}</b><button class="btn gh" style="min-height:0;padding:0 2px" data-a="chipoff" aria-label="${t('Remove','إزالة')}">✕</button>`)+chip(`+ ${t('Filter','تصفية')}`,'gh'):[`${sub()}`,...near,`${dt(D.a+DAY/2)} – ${dt(D.b-DAY)}`].map(x=>chip(x)).join('')+chip(`+ ${t('Filter','تصفية')}`,'gh')}</div>
+ ${S.q==='chip'?'':`<p class="note" style="margin-bottom:10px">${t('Nearest filters only. The list has more tasks than the number, and no times.','أقرب عوامل تصفية فقط. القائمة أطول من الرقم وبلا أوقات.')}</p>`}
+ <div class="sh"><h2>${t('Tasks','المهام')} ${S.q==='chip'?m.size:''}</h2>${S.q==='chip'?`<span class="note sp">${fig}، ${t('longest first','الأطول أولاً')}</span>`.replace('، ',t(', ','، ')):''}</div>
+ ${S.q==='chip'?sh.map(([y,X])=>`<div class="it"><div class="a"><span>${t(...y.nm)}</span><span>${rk?'':dur(k(X[0]))}</span></div><p class="note">${t(PROJ[y.pr][0],PROJ[y.pr][1])}${y.done?t(', done ','، أُنجزت ')+dt(y.done):''}</p>${rk?X.map(x=>`<p style="font-size:14px;display:flex;flex-wrap:wrap;gap:0 10px;justify-content:space-between"><span>${who(x.who)[0]}${t(', asked ','، طُلبت ')}${dt(x.asked)}</span><span class="${x.late?'late':''}">${x.wait?t('waiting ','تنتظر ')+dur(x.h):t('answered in ','رُدّ خلال ')+dur(x.h)}${x.late?t(', late by ','، متأخرة بـ ')+dur(x.past):''}</span></p>`).join(''):''}</div>`).join(''):tasks.filter(x=>SUB[S.s].tk(x)&&!x.priv&&inR(x.done,D.a,D.b)).slice(0,15).map(y=>`<div class="it"><div class="a"><span>${t(...y.nm)}</span></div><p class="note">${t(PROJ[y.pr][0],PROJ[y.pr][1])}</p></div>`).join('')}
+ ${S.q==='chip'&&rows.length>15&&!S.all?`<button class="btn" style="margin-top:12px" data-a="all">${t('Show all','عرض الكل')} (${rows.length})</button>`:''}
+ ${S.q==='chip'&&pv?`<p class="note" style="margin-top:12px">${t('Private tasks not listed:','مهام خاصة غير معروضة:')} ${pv}</p>`:''}${S.q==='chip'&&H?`<p class="note" style="margin-top:12px">${t('Reviews by other reviewers, not listed:','مراجعات لمراجعين آخرين غير معروضة:')} ${H}</p>`:''}</div>`};
+const home=()=>{const w=(h,b,x='')=>`<div class="card" style="padding:14px 16px"><div class="sh"><h3>${h}</h3>${x}</div>${b}</div>`,D=[[t('Open tasks','مهام مفتوحة'),14],[t('Late tasks','مهام متأخرة'),2],[t('Completed','مكتملة'),11],[t('Reviews and decisions owed','مراجعات وقرارات عليك'),3],[t('Waiting on others','بانتظار الآخرين'),4]];
+ return`<div class="wrap"><div class="head"><h1>${t('Good morning, Lina','صباح الخير يا لينا')}</h1></div>${w(t('Today','اليوم'),ghost(3))}<div class="two" style="gap:10px"><div>${w(t('My numbers','أرقامي'),`<div style="display:flex;flex-wrap:wrap;gap:14px 26px">${D.map(([l,n])=>`<div><p class="big" style="font-size:24px">${n}</p><p class="note">${l}</p></div>`).join('')}</div>`,`<button class="num sp" data-a="open" data-v="me">${t('My report','تقريري')}</button>`)}</div><div>${w(t('Projects','المشاريع'),ghost(3))}</div></div></div>`};
+const VN={F:'Chosen after round 1',A:'A: One page',B:'B: Table leads',C:'C: Questions'};
 const render=()=>{lists.length=0;charts=[];document.documentElement.lang=S.lang;document.documentElement.dataset.theme=S.th;const st=document.getElementById('stage');st.dir=ar()?'rtl':'ltr';
  const sc=document.querySelector('.main')?.scrollTop||0;const ph=phone();st.className='stage'+(ph?' phone':'')+(S.w==='phone'&&innerWidth>640?' framed':'');
- const nv=(k,l,on)=>`<button data-a="nav" data-v="${k}" class="${on?'on':''}">${l}</button>`,hr=S.nav==='hub'&&S.pg!=='place';
- const main=S.pg==='hub'?hub():S.pg==='place'?`<div class="wrap">${place()}</div>`:report();
- st.innerHTML=`<div class="app ${ph?'p':''}"><nav class="side"><b>Hasana</b>${nv('',t('Home','الرئيسية'))}${nv('me',t('My tasks','مهامي'),!hr&&S.s==='me')}${nv('',t('Inbox','الوارد'))}<small>${t('Work','العمل')}</small>${nv('project',t('Projects','المشاريع'),!hr&&S.s==='project')}${nv('portfolio',t('Portfolios','المحافظ'),!hr&&S.s==='portfolio')}${nv('team',t('Teams','الفرق'),!hr&&S.s==='team')}${S.nav==='hub'?nv('hub',t('Reports','التقارير'),hr):''}</nav><main class="main">${main}</main>${S.pg==='report'?pane():''}</div>`;
+ const nv=(k,l,on)=>`<button data-a="nav" data-v="${k}" class="${on?'on':''}">${l}</button>`,hr=S.pg==='hub'||(S.nav==='hub'||(chosen()&&S.s==='me'))&&S.pg!=='place'&&S.pg!=='home'&&S.pg!=='search';
+ const main=S.pg==='hub'?hub():S.pg==='home'?home():S.pg==='search'&&S.pane?srch():S.pg==='place'?`<div class="wrap">${place()}</div>`:report();
+ st.innerHTML=`<div class="app ${ph?'p':''}"><nav class="side"><b>Hasana</b>${nv('home',t('Home','الرئيسية'),S.pg==='home')}${nv('me',t('My tasks','مهامي'),!hr&&!['home','search'].includes(S.pg)&&S.s==='me')}${nv('',t('Inbox','الوارد'))}<small>${t('Work','العمل')}</small>${nv('project',t('Projects','المشاريع'),!hr&&!['home','search'].includes(S.pg)&&S.s==='project')}${nv('portfolio',t('Portfolios','المحافظ'),!hr&&!['home','search'].includes(S.pg)&&S.s==='portfolio')}${nv('team',t('Teams','الفرق'),!hr&&!['home','search'].includes(S.pg)&&S.s==='team')}${S.nav!=='place'?nv('hub',t('Reports','التقارير'),hr):''}</nav><main class="main">${main}</main>${S.pg==='report'?pane():''}</div>`;
  document.querySelectorAll('.chart').forEach(e=>{const go=()=>{if(e.clientWidth)e.innerHTML=charts[e.dataset.c](e.clientWidth)};go();e.closest('details')?.addEventListener('toggle',go)});
  const m=document.querySelector('.main');if(m)m.scrollTop=sc;
  document.getElementById('sw').innerHTML=`<button data-a="prev" aria-label="Previous layout">←</button><span class="l">${VN[S.v]}</span><button data-a="next" aria-label="Next layout">→</button>
  <label>About<select data-s="s">${opt([['team','A team'],['project','A project'],['portfolio','A portfolio'],['me','Me']],S.s)}</select></label>
- <label>Opens from<select data-s="nav">${opt([['place','Its own page'],['hub','Reports in the menu']],S.nav)}</select></label>
- <button data-a="toplace">${S.pg==='report'?'Show where it opens from':'Show the report'}</button>
+ <label>Opens from<select data-s="nav">${opt([['both','Both'],['place','Its own page'],['hub','Reports in the menu']],S.nav)}</select></label>
+ <button data-a="toplace">${S.pg==='report'||S.pg==='search'?'Show where it opens from':'Show the report'}</button>
  <label>Reader<select data-s="who">${opt([['lead','Lead of the team'],['member','Member, or named figures off']],S.who)}</select></label>
  <label>Data<select data-s="few">${opt([['0','Normal'],['1','Very little']],String(S.few))}</select></label>
- <button data-a="lang">${ar()?'English':'العربية'}</button><button data-a="w">${S.w==='phone'?'Desktop':'Phone'}</button><button data-a="th">${S.th==='dark'?'Light':'Dark'}</button>`;
+ ${S.pg==='search'?`<label>List<select data-s="q">${opt([['chip','Exactly these tasks'],['near','Nearest filters']],S.q)}</select></label>`:''}<button data-a="lang">${ar()?'English':'العربية'}</button><button data-a="w">${S.w==='phone'?'Desktop':'Phone'}</button><button data-a="th">${S.th==='dark'?'Light':'Dark'}</button>`;
  const h=new URLSearchParams;for(const k of['v','s','pg','nav','p','g','lang','w','th','who','few','tab'])h.set(k,S[k]);history.replaceState(null,'','#'+h)};
-const set=(k,v)=>{S[k]=k==='few'?+v:v;if(k!=='sort'&&k!=='sel')S.pane=null;if(k==='s'||k==='g')S.sel='';if(k==='s')S.g='auto';if(k==='nav')S.pg=v==='hub'?'hub':'place';render()};
+const set=(k,v)=>{S[k]=k==='few'?+v:v;if(k!=='sort'&&k!=='sel'&&k!=='q'){S.pane=null;if(S.pg==='search')S.pg='report'}if(k==='s'||k==='g')S.sel='';if(k==='s')S.g='auto';if(k==='nav')S.pg=v==='hub'?'hub':'place';render()};
 document.addEventListener('change',e=>{const k=e.target.dataset.s;if(k)set(k,e.target.value)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-l],[data-a],[data-s]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT')return;hide();
- if(b.dataset.l!=null){const x=lists[b.dataset.l];if(x.L.length){S.pane={...x,L:[...x.L]};S.all=0;render()}return}
+ if(b.dataset.l!=null){const x=lists[b.dataset.l];if(x.L.length){S.pane={...x,L:[...x.L]};S.all=0;if(chosen()){S.pg='search';scrollTo(0,0)}render()}return}
  if(b.dataset.s){set(b.dataset.s,b.dataset.v);return}
- const a=b.dataset.a,v=b.dataset.v,flip=d=>{const k='ABC';S.v=k[(k.indexOf(S.v)+d+3)%3];S.pane=null};
+ const a=b.dataset.a,v=b.dataset.v,flip=d=>{const k='FABC';S.v=k[(k.indexOf(S.v)+d+4)%4];S.pane=null;if(S.pg==='search')S.pg='report'};
  if(a==='prev')flip(-1);if(a==='next')flip(1);if(a==='lang')S.lang=ar()?'en':'ar',S.pane=null;if(a==='w')S.w=S.w==='phone'?'desk':'phone';if(a==='th')S.th=S.th==='dark'?'light':'dark';
- if(a==='close')S.pane=null;if(a==='all')S.all=1;if(a==='report')S.pg='report';if(a==='place')S.pg='place',S.pane=null;if(a==='hub')S.pg='hub',S.pane=null;
- if(a==='open')S.s=v,S.g='auto',S.pg='report';if(a==='nav'&&v){S.pane=null;if(v==='hub')S.pg='hub';else S.s=v,S.g='auto',S.pg='place'}
- if(a==='toplace')S.pane=null,S.pg=S.pg==='report'?(S.nav==='hub'?'hub':'place'):'report';render()});
-document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Escape'&&S.pane){S.pane=null;render()}const i='ABC'.indexOf(S.v);if(e.key==='ArrowRight'||e.key==='ArrowLeft'){S.v='ABC'[(i+(e.key==='ArrowRight'?1:2))%3];S.pane=null;render()}});
+ if(a==='close'){S.pane=null;if(S.pg==='search')S.pg='report'}if(a==='chipoff')S.q='near';if(a==='all')S.all=1;if(a==='report')S.pg='report';if(a==='place')S.pg='place',S.pane=null;if(a==='hub')S.pg='hub',S.pane=null;
+ if(a==='open')S.s=v,S.g='auto',S.pg='report';if(a==='nav'&&v){S.pane=null;if(v==='hub'||v==='home')S.pg=v;else S.s=v,S.g='auto',S.pg='place'}
+ if(a==='toplace')if(S.pg==='report'&&chosen()&&S.s==='me')S.pg='home';else S.pane=null,S.pg=S.pg==='report'?(S.nav==='hub'?'hub':'place'):'report';render()});
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Escape'&&S.pane){S.pane=null;if(S.pg==='search')S.pg='report';render()}const i='FABC'.indexOf(S.v);if(e.key==='ArrowRight'||e.key==='ArrowLeft'){S.v='FABC'[(i+(e.key==='ArrowRight'?1:3))%4];S.pane=null;if(S.pg==='search')S.pg='report';render()}});
 const tip=document.getElementById('tip'),hide=()=>{tip.innerHTML=''};
 document.addEventListener('mousemove',e=>{const b=e.target.closest?.('[data-t]');if(!b)return hide();tip.innerHTML='<div class="tip"></div>';const d=tip.firstChild;d.dir=ar()?'rtl':'ltr';d.textContent=b.dataset.t;d.style.left=Math.min(e.clientX+14,innerWidth-d.offsetWidth-8)+'px';d.style.top=Math.max(8,e.clientY-d.offsetHeight-12)+'px'});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,150)});
