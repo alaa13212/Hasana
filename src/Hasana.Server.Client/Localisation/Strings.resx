@@ -6393,6 +6393,9 @@
   <data name="TimelineTooFar" xml:space="preserve">
     <value>This bar reaches too far from today to drag. Open the task to change its dates.</value>
   </data>
+  <data name="TimelineFlagTooFar" xml:space="preserve">
+    <value>This date is too far from today to drag. Change it in the project's dates.</value>
+  </data>
   <data name="Unscheduled" xml:space="preserve">
     <value>Unscheduled</value>
   </data>

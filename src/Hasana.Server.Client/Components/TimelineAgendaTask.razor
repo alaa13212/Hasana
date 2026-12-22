@@ -1,4 +1,5 @@
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
@@ -9,7 +10,7 @@
             {
                 <MilestoneBadge IsReached="Task.Row.Status.IsReached()" IsLate="Task.Row.IsLate" IsIconOnly="true"/>
             }
-            <span class="timeline-task-name"><UserText Text="@Task.Row.Name"/></span>
+            <span class="timeline-task-name" @onclick="OpenNameAsync" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
             <TimelineBadges Task="Task.Row"/>
         </span>
         @if (Task.Row.Assignee is { } assignee)
@@ -17,6 +18,10 @@
             <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
         }
     </span>
+    @if (Task.ParentName is { } parent)
+    {
+        <span class="agenda-parent text-muted">@Localizer.WithUserText("SubtaskOf", parent)</span>
+    }
     @if (Span is { } span)
     {
         <bdi class="@($"agenda-dates {(Task.Row.IsLate ? "text-error" : "text-muted")}")">@Task.Dates</bdi>
@@ -33,7 +38,7 @@
 </button>
 
 @code {
-    /// <summary>The element id of the task in its week.</summary>
+    /// <summary>The element id of the task where it is listed.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
@@ -56,4 +61,10 @@
     /// <summary>Runs with the task's id when it is tapped.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs with the task's id when its name is clicked, in place of <see cref="OnOpen" />; left out, the name opens the task like the rest.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpenName { get; set; }
+
+    private Task OpenNameAsync() => (OnOpenName.HasDelegate ? OnOpenName : OnOpen).InvokeAsync(Task.Row.Id);
 }

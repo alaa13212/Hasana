@@ -19,6 +19,9 @@ public sealed class TaskHome : ITaskScoped, ISectioned
     /// <summary>Where the task stands among the tasks of its section in this project, counting from 1.</summary>
     public int Position { get; set; }
 
+    /// <summary>Whether the task's subtasks show under it on the project's Timeline.</summary>
+    public bool IsExpanded { get; set; }
+
     /// <summary>Whether the project owned the task when it was deleted.</summary>
     public bool DidOwnTaskWhenProjectDeleted { get; set; }
 

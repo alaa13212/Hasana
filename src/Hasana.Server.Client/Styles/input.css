@@ -2538,6 +2538,107 @@
         gap: 0.5rem 1rem;
     }
 
+    /* The chart, and beside it, or under it where panes cover the page, the tasks with no date. */
+    .timeline-main {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    @media (width >= 64rem) {
+        .timeline-main {
+            flex-direction: row;
+            align-items: flex-start;
+        }
+
+        .timeline-main > .timeline-scroll {
+            flex: 1 1 26rem;
+            min-inline-size: 0;
+        }
+
+        .timeline-main > .timeline-unscheduled {
+            flex: 0 4 17rem;
+            min-inline-size: 11rem;
+        }
+    }
+
+    .timeline-unscheduled {
+        position: relative;
+        max-block-size: max(24rem, calc(100dvh - 9rem));
+        overflow-y: auto;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+    }
+
+    .timeline-unscheduled li:last-child > .agenda-task {
+        border-block-end: none;
+    }
+
+    .timeline-unscheduled .agenda-task {
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    .timeline-unscheduled .agenda-task:hover {
+        background: var(--color-base-200);
+    }
+
+    .timeline-unscheduled .agenda-task:hover .timeline-task-name {
+        text-decoration-line: underline;
+    }
+
+    .timeline-unscheduled .is-landing {
+        opacity: 0.45;
+    }
+
+    .timeline-unscheduled-toggle {
+        margin-inline-start: auto;
+    }
+
+    /* The day an undated task lands on when it is let go. */
+    .timeline-landing {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: var(--x);
+        inline-size: var(--timeline-day);
+        background: color-mix(in oklab, var(--color-primary) 22%, transparent);
+        outline: 2px solid var(--color-primary);
+        outline-offset: -1px;
+        pointer-events: none;
+    }
+
+    /* The undated task the pointer carries, with the day it is over. */
+    .timeline-carried {
+        position: fixed;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        z-index: 40;
+        max-inline-size: 18rem;
+        translate: clamp(0.5rem, var(--timeline-carried-x) + 0.75rem, 100vw - 100% - 0.5rem) min(var(--timeline-carried-y) + 0.75rem, 100dvh - 100% - 0.5rem);
+        pointer-events: none;
+    }
+
+    .timeline-carried > p {
+        display: flex;
+        gap: 0.6rem;
+        border-radius: var(--radius-field);
+        background: var(--color-neutral);
+        padding: 0.35rem 0.6rem;
+        box-shadow: 0 4px 14px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+        white-space: nowrap;
+        font-size: 0.8125rem;
+        color: var(--color-neutral-content);
+    }
+
+    .timeline-carried > p > :first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .timeline-carried-day {
+        font-weight: 600;
+    }
+
     .timeline-scroll {
         --timeline-head: 5.25rem;
         --timeline-grid: 0rem;
@@ -2664,6 +2765,10 @@
         background: var(--color-base-200);
     }
 
+    .timeline-row.is-subtask {
+        background: color-mix(in oklab, var(--color-base-200) 45%, transparent);
+    }
+
     .timeline-section {
         position: sticky;
         inset-inline-start: 0;
@@ -2728,6 +2833,36 @@
         font-size: 0.6875rem;
         font-weight: 600;
         color: color-mix(in oklab, var(--timeline-mark), var(--color-base-content) 25%);
+    }
+
+    /* A date the reader may move drags by its name, which carries the day it has come to. */
+    @media (width >= 64rem) {
+        .timeline-flag[data-timeline-flag]:not([data-timeline-fixed]) {
+            block-size: 1.35rem;
+            align-items: center;
+            border-radius: var(--radius-field);
+            cursor: grab;
+            touch-action: none;
+        }
+
+        .timeline-flag[data-timeline-flag]:not([data-timeline-fixed]):hover {
+            background: var(--color-base-200);
+        }
+    }
+
+    .timeline-flag {
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    .timeline-flag-place:has(> .is-moving) {
+        z-index: 1;
+    }
+
+    .timeline-flag.is-moving,
+    .timeline-flag[data-timeline-flag].is-moving:hover {
+        background: var(--color-neutral);
+        color: var(--color-neutral-content);
     }
 
     /* A task's bar with its name beside its end; the whole of it opens the task. A line between two rows takes the pointer in the gap. */
@@ -2813,6 +2948,10 @@
     :is(.timeline-task, .timeline-row, .agenda-task).is-completed .timeline-task-name,
     :is(.timeline-task, .timeline-row, .agenda-task).is-completed .timeline-task-name:hover {
         text-decoration-line: line-through;
+    }
+
+    .is-subtask > .timeline-task:not(.is-milestone) .timeline-bar {
+        block-size: 0.875rem;
     }
 
     /* A milestone is a diamond on the middle of its day. */
@@ -2995,6 +3134,51 @@
         border-radius: 9999px;
         background: var(--color-base-100);
         content: "";
+    }
+
+    /* How many subtasks a task has, past the dot of its bar: a click shows them under it or folds them. */
+    .timeline-fold {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 0.1rem;
+        block-size: 1.5rem;
+        border-radius: var(--radius-field);
+        padding-inline: 0.2rem 0.35rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        cursor: pointer;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+    }
+
+    .timeline-fold:is(:hover, [aria-expanded=true]) {
+        background: var(--color-base-200);
+        color: var(--color-base-content);
+    }
+
+    .timeline-fold[aria-expanded=true] .icon {
+        transform: rotate(90deg);
+    }
+
+    .timeline-grid [dir=rtl] .timeline-fold:not([aria-expanded=true]) .icon {
+        transform: scaleX(-1);
+    }
+
+    .timeline-row > .timeline-fold {
+        position: absolute;
+        inset-block-start: calc((var(--timeline-row) - 1.5rem) / 2);
+        inset-inline-start: calc(var(--x) + 1.4rem);
+        z-index: 2;
+        justify-content: center;
+        inline-size: 2.75rem;
+    }
+
+    .timeline-task.has-subtasks {
+        gap: 4.5rem;
+    }
+
+    .timeline-scroll[data-drawing] .timeline-fold {
+        pointer-events: none;
     }
 
     .timeline-dot:hover::before {
@@ -3217,6 +3401,7 @@
     }
 
     .agenda-dates,
+    .agenda-parent,
     .agenda-conflict {
         font-size: 0.75rem;
     }
@@ -3296,6 +3481,16 @@
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
+    }
+
+    .timeline-grid-name {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .timeline-grid .is-subtask > .timeline-grid-name {
+        padding-inline-start: 1.75rem;
     }
 
     .timeline-grid .timeline-task-name {

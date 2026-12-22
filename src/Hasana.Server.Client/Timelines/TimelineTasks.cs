@@ -1,0 +1,34 @@
+using Hasana.Application.Projects;
+using Hasana.Application.Sections;
+using Hasana.Application.Tasks;
+
+namespace Hasana.Server.Client.Timelines;
+
+/// <summary>The tasks a Timeline shows of <paramref name="detail" />, each with what the reader may do to its dates, and each expanded one followed by its subtasks.</summary>
+public sealed class TimelineTasks(ProjectDetail detail)
+{
+    private readonly Dictionary<long, TaskDateRights> _rights = detail.DateRights.ToDictionary(right => right.TaskId);
+    private readonly Dictionary<long, ParentTask> _parents = detail.Parents.ToDictionary(parent => parent.TaskId);
+
+    /// <summary>The project's own tasks and the subtasks expanded that have a Due date, in the project's order.</summary>
+    public IEnumerable<TimelineTask> Dated => All.Where(task => task.IsDated);
+
+    /// <summary>Those with no Due date, in the project's order, which wait in the Unscheduled panel or list.</summary>
+    public IEnumerable<TimelineTask> Unscheduled => All.Where(task => !task.IsDated);
+
+    private IEnumerable<TimelineTask> All => detail.Sections.SelectMany(In);
+
+    /// <summary>The tasks of <paramref name="section" /> in order, dated or not.</summary>
+    public IEnumerable<TimelineTask> In(SectionView section) => section.Tasks.SelectMany(WithSubtasks);
+
+    /// <summary><paramref name="row" />, which has no subtasks to expand.</summary>
+    public TimelineTask Of(TaskRow row) => new(row, _rights.GetValueOrDefault(row.Id));
+
+    private IEnumerable<TimelineTask> WithSubtasks(TaskRow row)
+    {
+        if (!_parents.TryGetValue(row.Id, out ParentTask? parent))
+            return [Of(row)];
+
+        return [Of(row) with { Parent = parent }, .. parent.Subtasks.Select(subtask => Of(subtask) with { ParentName = row.Name })];
+    }
+}

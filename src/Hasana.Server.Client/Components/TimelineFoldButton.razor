@@ -1,0 +1,32 @@
+@using System.Globalization
+@using Hasana.Application.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@Id" type="button" class="timeline-fold" style="@Style" aria-expanded="@(Parent.IsExpanded ? "true" : "false")" aria-label="@Words" title="@Words" @onclick="() => OnToggle.InvokeAsync(Parent)">
+    <Icon Name="IconName.ChevronRight" Class="size-3.5"/>
+    <span>@Parent.SubtaskCount.ToString(CultureInfo.CurrentCulture)</span>
+</button>
+
+@code {
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The subtasks the button counts and expands or folds.</summary>
+    [Parameter, EditorRequired]
+    public ParentTask Parent { get; set; } = null!;
+
+    /// <summary>The name of the task they belong to.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The style that puts the button in its place; null to leave it where it stands.</summary>
+    [Parameter]
+    public string? Style { get; set; }
+
+    /// <summary>Runs with the subtasks to expand or fold.</summary>
+    [Parameter]
+    public EventCallback<ParentTask> OnToggle { get; set; }
+
+    private string Words => $"{Parent.SubtaskCount.ToString(CultureInfo.CurrentCulture)} · {Localizer["SubtasksOf", Name]}";
+}

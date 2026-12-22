@@ -12,16 +12,21 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
 {
     public async Task<List<SectionView>> ReadAsync<TItem>(TaskRowsSource<TItem> source, IReadOnlyList<TaskRowsSection> sections, CancellationToken cancellationToken)
     {
-        List<SectionedTaskRow> rows = await source.Items
-            .WherePart(source.Task, source.Reader.Scope.Tasks)
-            .Select(SectionedRowOf(source))
-            .ToListAsync(cancellationToken);
-        ILookup<long?, TaskRow> bySection = rows.ToLookup(row => row.SectionId, row => row.Row);
+        ILookup<long?, TaskRow> bySection = await ReadBySectionAsync(source, cancellationToken);
         return
         [
             SectionView.From(null, bySection[null].ToList()),
             .. sections.Select(section => SectionView.From(new SectionHeading(section.Id, section.Name), bySection[section.Id].ToList())),
         ];
+    }
+
+    public async Task<ILookup<long?, TaskRow>> ReadBySectionAsync<TItem>(TaskRowsSource<TItem> source, CancellationToken cancellationToken)
+    {
+        List<SectionedTaskRow> rows = await source.Items
+            .WherePart(source.Task, source.Reader.Scope.Tasks)
+            .Select(SectionedRowOf(source))
+            .ToListAsync(cancellationToken);
+        return rows.ToLookup(row => row.SectionId, row => row.Row);
     }
 
     public Task<List<SectionedTaskRow>> ReadPageAsync<TItem>(TaskRowsSource<TItem> source, TaskRowsWindow window, CancellationToken cancellationToken) =>

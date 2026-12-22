@@ -41,7 +41,7 @@ internal sealed class StubBrowserDragging : IBrowserDragging
         return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onSlotDropped = _onSlotDropped == onDropped ? null : _onSlotDropped));
     }
 
-    public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference chart, TimelineGestures gestures)
+    public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference timeline, TimelineGestures gestures)
     {
         TimelinesEnabled++;
         _gestures = gestures;
@@ -50,6 +50,12 @@ internal sealed class StubBrowserDragging : IBrowserDragging
 
     /// <summary>Drags a bar on the Timeline as the browser would.</summary>
     public Task DragOnTimelineAsync(TimelineDrag drag) => _gestures!.OnDragged(drag);
+
+    /// <summary>Drags one of the project's dates on the Timeline as the browser would.</summary>
+    public Task DragDateAsync(TimelineFlagDrag drag) => _gestures!.OnFlagDragged(drag);
+
+    /// <summary>Drags an undated task onto the Timeline as the browser would.</summary>
+    public Task ScheduleAsync(TimelineScheduling drag) => _gestures!.OnScheduled(drag);
 
     /// <summary>Draws a line between two bars as the browser would.</summary>
     public Task DrawAsync(DrawnLine line) => _gestures!.OnDrawn(line);

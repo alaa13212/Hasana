@@ -88,7 +88,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
             [null, "timeline-task-20", "timeline-task-21", null, "timeline-task-23", "timeline-task-24", "timeline-task-30", "timeline-task-31", "timeline-task-32", "timeline-task-33", null],
             page.FindAll(".timeline-canvas .timeline-row").Select(row => row.QuerySelector(".timeline-task")?.Id));
         Assert.Equal(["--top: 0px", "--top: 36px", "--top: 72px", "--top: 108px"], page.FindAll(".timeline-canvas .timeline-row").Take(4).Select(row => row.GetAttribute("style")));
-        Assert.DoesNotContain("Someday", page.Find("#timeline").TextContent);
+        Assert.DoesNotContain("Someday", page.Find("#timeline-scroll").TextContent);
         AssertFitsAPhone(page);
     }
 

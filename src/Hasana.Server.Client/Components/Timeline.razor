@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Globalization
 @using Hasana.Application.Calendar
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
@@ -13,6 +14,7 @@
 @inject IDependencyService Dependencies
 @inject IUndoableDependencies UndoableDependencies
 @inject IUndoableDates UndoableDates
+@inject IProjectService Projects
 @inject IBrowserElements Elements
 @inject IBrowserDragging Dragging
 @inject TimeProvider Clock
@@ -25,46 +27,70 @@
         <div class="timeline-tools">
             <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
             <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
+            @if (_unscheduled.Count > 0)
+            {
+                <ActionButton Id="timeline-unscheduled-toggle" Class="@($"btn-sm timeline-unscheduled-toggle {(_isUnscheduledOpen ? "btn-soft" : "btn-ghost")}")" Text="@Localizer["Unscheduled"]" OnClick="() => _isUnscheduledOpen = !_isUnscheduledOpen"
+                              aria-expanded="@(_isUnscheduledOpen ? "true" : "false")" aria-controls="@UNSCHEDULED_ID">
+                    @Localizer["Unscheduled"]
+                    <span class="badge badge-sm">@_unscheduled.Count.ToString(CultureInfo.CurrentCulture)</span>
+                </ActionButton>
+            }
         </div>
         @if (_rows.All(row => row.Kind == TimelineRowKind.Band))
         {
             <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
         }
-        <div @ref="_chart" id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
-             style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
-            <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName"/>
-            <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
-                <TimelineHeader Scale="scale" Lines="_lines"/>
-                <div class="timeline-body">
-                    @foreach (int day in scale.DaysOff)
-                    {
-                        <i @key="@($"off-{day}")" class="timeline-day-off" aria-hidden="true" style="@($"--day: {day.ToInvariantString()}")"></i>
-                    }
-                    @foreach (TimelineRow row in _rows)
-                    {
-                        <div @key="row.Key" class="@row.Class" style="@row.Place">
-                            @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
-                            {
-                                <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" IsOutside="row.IsOutside"
-                                             IsWaitingOnPrivate="Detail.Dependencies.TaskIdsWaitingOnPrivate.Contains(task.Row.Id)" CanChange="Detail.Dependencies.ChangeableTaskIds.Contains(task.Row.Id)"
-                                             CanDraw="CanDrawFrom(row)" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
-                            }
-                            else
-                            {
-                                <h2 class="timeline-section"><TimelineSectionName Section="row.Section"/></h2>
-                            }
-                        </div>
-                    }
-                    <TimelineLinks Links="_links" OpenTaskId="OpenTaskId" PickedId="@_picked?.LinkId" OnPick="OpenCard"/>
-                    <i id="timeline-today-line" class="timeline-line is-today" aria-hidden="true" style="@($"--x: {scale.Today.ToPixels()}")"></i>
-                    @foreach (TimelineLine line in _lines)
-                    {
-                        <i @key="line.Id" id="@line.Id" class="@($"timeline-line {line.Class}")" aria-hidden="true" style="@($"--x: {line.XOn(scale).ToPixels()}")"></i>
-                    }
-                    <svg class="timeline-drawing" aria-hidden="true"><path/></svg>
+        <div @ref="_main" class="timeline-main">
+            <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
+                 style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
+                <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
+                <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
+                    <TimelineHeader Scale="scale" Lines="_lines" CanMove="Detail.CanEdit" Moving="_dates?.Flag"/>
+                    <div class="timeline-body">
+                        @foreach (int day in scale.DaysOff)
+                        {
+                            <i @key="@($"off-{day}")" class="timeline-day-off" aria-hidden="true" style="@($"--day: {day.ToInvariantString()}")"></i>
+                        }
+                        @foreach (TimelineRow row in _rows)
+                        {
+                            <div @key="row.Key" class="@row.Class" style="@row.Place">
+                                @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
+                                {
+                                    <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" IsOutside="row.IsOutside"
+                                                 IsWaitingOnPrivate="Detail.Dependencies.TaskIdsWaitingOnPrivate.Contains(task.Row.Id)" CanChange="Detail.Dependencies.ChangeableTaskIds.Contains(task.Row.Id)"
+                                                 CanDraw="CanDrawFrom(row)" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
+                                }
+                                else
+                                {
+                                    <h2 class="timeline-section"><TimelineSectionName Section="row.Section"/></h2>
+                                }
+                            </div>
+                        }
+                        <TimelineLinks Links="_links" OpenTaskId="OpenTaskId" PickedId="@_picked?.LinkId" OnPick="OpenCard"/>
+                        <i id="timeline-today-line" class="timeline-line is-today" aria-hidden="true" style="@($"--x: {scale.Today.ToPixels()}")"></i>
+                        @foreach (TimelineLine line in _lines)
+                        {
+                            <i @key="line.Id" id="@line.Id" class="@($"timeline-line {line.Class}")" aria-hidden="true" style="@($"--x: {line.XOn(scale).ToPixels()}")"></i>
+                        }
+                        @if (_landing is { Due: { } due })
+                        {
+                            <i id="timeline-landing" class="timeline-landing" aria-hidden="true" style="@($"--x: {scale.StartOf(due).ToPixels()}")"></i>
+                        }
+                        <svg class="timeline-drawing" aria-hidden="true"><path/></svg>
+                    </div>
                 </div>
             </div>
+            @if (_unscheduled.Count > 0 && _isUnscheduledOpen)
+            {
+                <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_unscheduled" Landing="_landing" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
+            }
         </div>
+        @if (_landing is { IsHeld: true } carried)
+        {
+            <div class="timeline-carried" dir="ltr" aria-hidden="true">
+                <p dir="@Language.Current.HtmlDirection"><UserText Text="@carried.Task.Row.Name"/><bdi class="timeline-carried-day">@carried.Due?.ToShortDate()</bdi></p>
+            </div>
+        }
         <TimelineNote @ref="_note"/>
         @if (Refusal is not null)
         {
@@ -85,6 +111,7 @@ else
 
 @code {
     private const string SCROLL_ID = "timeline-scroll";
+    private const string UNSCHEDULED_ID = "timeline-unscheduled";
 
     private static readonly IReadOnlyList<TimelineZoom> ZOOMS = Enum.GetValues<TimelineZoom>();
 
@@ -96,11 +123,15 @@ else
     private TimelineScale? _shownScale;
     private IReadOnlyList<TimelineRow> _rows = [];
     private IReadOnlyList<TimelineLine> _lines = [];
+    private MovedDates? _dates;
+    private IReadOnlyList<TimelineTask> _unscheduled = [];
+    private bool _isUnscheduledOpen = true;
+    private TimelineLanding? _landing;
     private TimelineNote? _note;
     private IReadOnlyList<TimelineLink> _links = [];
     private TimelineLinkPick? _picked;
     private bool _hasCardGone;
-    private ElementReference _chart;
+    private ElementReference _main;
 
     /// <summary>The Delivery project whose tasks and dates the Timeline lays out, as a chart or, on a phone, as an agenda.</summary>
     [Parameter, EditorRequired]
@@ -118,6 +149,10 @@ else
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
+    /// <summary>Runs with the subtasks a person who may not expand or fold them for everyone expands or folds on their own screen.</summary>
+    [Parameter]
+    public EventCallback<ExpandSubtasksForm> OnExpandHere { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
@@ -130,7 +165,7 @@ else
         await base.OnParametersSetAsync();
     }
 
-    /// <summary>Gives the chart the focus of a card that went with its line, lets bars be dragged and dependencies be drawn on the chart, opens it a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
+    /// <summary>Gives the chart the focus of a card that went with its line, lets bars, dates and undated tasks be dragged and dependencies be drawn on the chart, opens it a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_hasCardGone)
@@ -147,7 +182,7 @@ else
         if (shown is null)
         {
             await Elements.ScrollToOpeningAsync(SCROLL_ID);
-            DisposeWithComponent(await Dragging.EnableTimelineAsync(_chart, new TimelineGestures(DragAsync, DrawAsync)));
+            DisposeWithComponent(await Dragging.EnableTimelineAsync(_main, new TimelineGestures(DragAsync, DragDateAsync, ScheduleAsync, DrawAsync)));
         }
         else if (shown.Zoom != scale.Zoom)
             await ShowTodayAsync();
@@ -172,7 +207,7 @@ else
                 break;
             case TimelineDragStage.Refused:
                 bar.LetGo();
-                _note?.ShowWhyStill(bar.Task, drag);
+                _note?.ShowWhyStill(bar.Task, drag.Point);
                 break;
             default:
                 bar.LetGo();
@@ -180,30 +215,105 @@ else
         }
     }
 
-    /// <summary>Saves the dates <paramref name="bar" /> is drawn on and lets it go, saying so when they could not be saved.</summary>
+    /// <summary>Saves the dates <paramref name="bar" /> is drawn on and lets it go.</summary>
     private async Task SaveAsync(TimelineBar bar, TimelineDrag drag)
     {
-        bool isSaved = false;
         try
         {
-            if (bar.Moved?.ChangeFrom(bar.Task.Row) is not { } change)
-                return;
-
-            await ActAsync(async () =>
-            {
-                await UndoableDates.ChangeAsync(bar.Task.Row.Name, change);
-                isSaved = true;
-            });
-        }
-        catch (Exception exception) when (!isSaved)
-        {
-            Logger.LogWarning(exception, "Timeline: saving the dates a bar was dropped on failed for TaskId={TaskId}.", drag.TaskId);
-            _note?.ShowNotSaved(drag);
+            if (bar.Moved?.ChangeFrom(bar.Task.Row) is { } change)
+                await SaveAsync(() => UndoableDates.ChangeAsync(bar.Task.Row.Name, change), drag.Point);
         }
         finally
         {
             bar.LetGo();
         }
+    }
+
+    /// <summary>Runs <paramref name="save" />, which saves what was dropped <paramref name="at" /> a place, saying there when it could not be saved.</summary>
+    private async Task SaveAsync(Func<Task> save, TimelinePoint at)
+    {
+        bool isSaved = false;
+        try
+        {
+            await ActAsync(async () =>
+            {
+                await save();
+                isSaved = true;
+            });
+        }
+        catch (Exception exception) when (!isSaved)
+        {
+            Logger.LogWarning(exception, "Timeline: saving the dates something was dropped on failed for ProjectId={ProjectId}.", Detail.Id);
+            _note?.ShowNotSaved(at);
+        }
+    }
+
+    /// <summary>Draws one of the project's dates on the day it is dragged to, saves it once it is dropped, and says why it stays still.</summary>
+    private async Task DragDateAsync(TimelineFlagDrag drag)
+    {
+        _note?.Hide();
+        if (drag.Stage == TimelineDragStage.Moved)
+        {
+            DrawDates((_dates ?? new MovedDates(drag.Flag, Detail.Dates, Detail.Dates)).By(drag, _scale!));
+            return;
+        }
+
+        try
+        {
+            if (drag.Stage == TimelineDragStage.Dropped && _dates?.ChangeFrom(Detail) is { } change)
+                await SaveAsync(() => Projects.SetDatesAsync(change, CancellationToken.None), drag.Point);
+            else if (drag.Stage == TimelineDragStage.Refused)
+                _note?.ShowWhyDateStill(Detail.CanEdit, drag.Point);
+        }
+        finally
+        {
+            DrawDates(null);
+        }
+    }
+
+    /// <summary>Shows the day an undated task is dragged over, gives the task that Due date once it is dropped there, and says why it stays still.</summary>
+    private async Task ScheduleAsync(TimelineScheduling drag)
+    {
+        _note?.Hide();
+        _landing = null;
+        if (_unscheduled.FirstOrDefault(item => item.Row.Id == drag.TaskId) is not { } task)
+        {
+            StateHasChanged();
+            return;
+        }
+
+        DateOnly? due = drag.Day is { } day ? _scale!.NearestInReach(day) : null;
+        if (drag.Stage == TimelineDragStage.Moved)
+            _landing = new TimelineLanding(task, due, IsHeld: true);
+        else if (drag.Stage == TimelineDragStage.Refused)
+            _note?.ShowWhyStill(task, drag.Point);
+        else if (drag.Stage == TimelineDragStage.Dropped && due is not null)
+            await LandAsync(new TimelineLanding(task, due, IsHeld: false), drag.Point);
+
+        StateHasChanged();
+    }
+
+    /// <summary>Gives the task of <paramref name="landing" />, dropped <paramref name="at" /> a place, the day it is drawn on, which stays marked until it is saved.</summary>
+    private async Task LandAsync(TimelineLanding landing, TimelinePoint at)
+    {
+        _landing = landing;
+        StateHasChanged();
+        try
+        {
+            await SaveAsync(() => UndoableDates.ChangeAsync(landing.Task.Row.Name, ChangeDatesForm.ForDueDate(landing.Task.Row.Id, landing.Due)), at);
+        }
+        finally
+        {
+            if (ReferenceEquals(_landing, landing))
+                _landing = null;
+        }
+    }
+
+    /// <summary>Expands or folds a task's subtasks: for everyone when the reader works on the project, else on their own screen.</summary>
+    private Task ToggleAsync(ParentTask parent)
+    {
+        ExpandSubtasksForm form = new() { ProjectId = Detail.Id, TaskId = parent.TaskId, IsExpanded = !parent.IsExpanded };
+        return Detail.CanEdit ? ActAsync(() => Projects.ExpandSubtasksAsync(form, CancellationToken.None)) : OnExpandHere.InvokeAsync(form);
     }
 
     private void ZoomTo(TimelineZoom zoom)
@@ -265,6 +375,14 @@ else
         row is { IsOutside: false, Task.Row.Id: var taskId }
         && (Detail.Dependencies.ChangeableTaskIds.Contains(taskId) ? _rows.Where(other => other.Task is not null).Skip(1).Any() : Detail.Dependencies.ChangeableTaskIds.Count > 0);
 
+    /// <summary>Draws the lines of the project's dates, the one <paramref name="moved" /> on the day it has come to; null while none is dragged.</summary>
+    private void DrawDates(MovedDates? moved)
+    {
+        _dates = moved;
+        _lines = TimelineLine.ListOf(moved?.Moved ?? Detail.Dates);
+        StateHasChanged();
+    }
+
     /// <summary>Puts the project's tasks and those of others that block them on rows, and its dates and theirs on a scale, and closes the card of a dependency that is gone.</summary>
     private void LayOut()
     {
@@ -272,9 +390,10 @@ else
             return;
 
         _rows = TimelineRow.ListOf(Detail);
-        _lines = TimelineLine.ListOf(Detail.Dates);
+        _unscheduled = new TimelineTasks(Detail).Unscheduled.ToList();
         IEnumerable<DateOnly> tasks = _rows.Select(row => row.Task).OfType<TimelineTask>().SelectMany(task => new[] { task.Start, task.Due });
-        _scale = new TimelineScale(calendar, _zoom, _lines.Select(line => line.Date).Concat(tasks));
+        _scale = new TimelineScale(calendar, _zoom, TimelineLine.ListOf(Detail.Dates).Select(line => line.Date).Concat(tasks));
+        DrawDates(_dates);
         _links = TimelineLink.ListOf(Detail.Dependencies.Lines, new TimelineChart(_rows, _scale));
         if (_picked is not { } pick || _links.Any(link => link.Id == pick.LinkId))
             return;

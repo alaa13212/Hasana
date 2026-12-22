@@ -1,10 +1,11 @@
+@using Hasana.Application.Projects
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(IsOutside ? "is-outside" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(IsOutside ? "is-outside" : null)} {(Task.Parent is null ? null : "has-subtasks")}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
         aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-changeable="@CanChange" data-timeline-fixed="@(!CanMove)"
         @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="timeline-bar" aria-hidden="true">
@@ -29,6 +30,10 @@
             <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
         }
         <span class="timeline-badges" dir="@Language.Current.HtmlDirection">
+            @if (Task.ParentName is { } parentName)
+            {
+                <span class="sr-only">@Localizer.WithUserText("SubtaskOf", parentName)</span>
+            }
             @if (Task.Row.IsMilestone)
             {
                 <span class="sr-only">@Localizer["Milestone"]</span>
@@ -43,7 +48,11 @@
 </button>
 @if (CanDraw)
 {
-    <span class="timeline-dot" aria-hidden="true" title="@Localizer["DrawDependency"]" style="@($"--x: {(Moved ?? Task).EndsOn(Scale).Right.ToPixels()}")" @onpointerdown="OnDrawing"></span>
+    <span class="timeline-dot" aria-hidden="true" title="@Localizer["DrawDependency"]" style="@End" @onpointerdown="OnDrawing"></span>
+}
+@if (Task.Parent is { } parent)
+{
+    <TimelineFoldButton Id="@($"timeline-fold-{Task.Row.Id}")" Parent="parent" Name="@Task.Row.Name" Style="@End" OnToggle="OnToggle"/>
 }
 
 @code {
@@ -89,6 +98,10 @@
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
+    /// <summary>Runs with the task's subtasks to expand or fold.</summary>
+    [Parameter]
+    public EventCallback<ParentTask> OnToggle { get; set; }
+
     /// <summary>The task on the days a drag has brought it to, which the bar is drawn on; null while none has.</summary>
     public TimelineTask? Moved { get; private set; }
 
@@ -111,6 +124,9 @@
     private bool CanMove => Task.CanMoveOn(Scale);
 
     private bool IsBeyond => Task.IsBeyond(Scale);
+
+    /// <summary>Where the bar ends.</summary>
+    private string End => $"--x: {(Moved ?? Task).EndsOn(Scale).Right.ToPixels()}";
 
     /// <summary>Where the bar starts and how wide it is.</summary>
     private string Place

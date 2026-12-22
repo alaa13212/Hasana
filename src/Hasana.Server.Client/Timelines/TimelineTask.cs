@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Browser;
@@ -18,6 +19,15 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>The Due date a drag moved the task to; null while none has.</summary>
     private readonly DateOnly? _movedDue;
 
+    /// <summary>The subtasks the task has to expand; null when it has none.</summary>
+    public ParentTask? Parent { get; init; }
+
+    /// <summary>The name of the task this one shows under as a subtask; null for a task of the project's own or of others.</summary>
+    public string? ParentName { get; init; }
+
+    /// <summary>Whether the task has a Due date, without which it has no place on the calendar.</summary>
+    public bool IsDated => Row.DueDate is not null;
+
     /// <summary>The start date; null when the task has a Due date alone.</summary>
     public DateOnly? StartDate { get; private init; } = Row.StartDate;
 
@@ -36,6 +46,9 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
 
     /// <summary>Whether the reader may give the task a start date or change the one it has.</summary>
     public bool CanMoveStart => Rights is { CanChangeStart: true };
+
+    /// <summary>Whether the reader may drag the undated task onto a day: they may change its dates, and its team has committed to it.</summary>
+    public bool CanSchedule => Rights is { CanChange: true } && !Row.IsInIntake;
 
     /// <summary>Whether the task runs for longer than <see cref="TimelineScale.MAX_YEARS" />.</summary>
     public bool IsTooLong => Start.Year + TimelineScale.MAX_YEARS <= DateOnly.MaxValue.Year && Start.AddYears(TimelineScale.MAX_YEARS) < Due;

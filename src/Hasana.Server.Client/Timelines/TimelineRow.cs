@@ -1,6 +1,5 @@
 using Hasana.Application.Projects;
 using Hasana.Application.Sections;
-using Hasana.Application.Tasks;
 using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Timelines;
@@ -20,22 +19,22 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
     public bool IsOutside => Task is not null && Section is null;
 
     /// <summary>The classes that draw the row.</summary>
-    public string Class => Kind == TimelineRowKind.Band ? "timeline-row is-section" : "timeline-row";
+    public string Class => Kind == TimelineRowKind.Band ? "timeline-row is-section" : Task?.ParentName is null ? "timeline-row" : "timeline-row is-subtask";
 
     /// <summary>The style that puts the row in its place.</summary>
     public string Place => $"--top: {Top.ToPixels()}";
 
     /// <summary>
-    ///     The rows of the sections of <paramref name="detail" /> in order: each section's band, then its tasks that have a date. What sits in no section has a band only while
+    ///     The rows of the sections of <paramref name="detail" /> in order: each section's band, then its tasks that have a date, an expanded one with its dated subtasks under it. What sits in no section has a band only while
     ///     it has a dated task, and so do its outside tasks, all dated, which come last.
     /// </summary>
     public static IReadOnlyList<TimelineRow> ListOf(ProjectDetail detail)
     {
-        Dictionary<long, TaskDateRights> rights = detail.DateRights.ToDictionary(right => right.TaskId);
+        TimelineTasks tasks = new(detail);
         List<TimelineRow> rows = new();
         foreach (SectionView section in detail.Sections)
         {
-            List<TaskRow> dated = section.Tasks.Where(task => task.DueDate is not null).ToList();
+            List<TimelineTask> dated = tasks.In(section).Where(task => task.IsDated).ToList();
             if (section.Id is null && dated.Count == 0)
                 continue;
 
@@ -43,16 +42,16 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
         }
 
         if (detail.Dependencies.OutsideTasks.Count > 0)
-            Add(null, detail.Dependencies.OutsideTasks);
+            Add(null, detail.Dependencies.OutsideTasks.Select(tasks.Of));
 
         return rows;
 
-        void Add(SectionView? section, IReadOnlyList<TaskRow> tasks)
+        void Add(SectionView? section, IEnumerable<TimelineTask> under)
         {
             string key = section is null ? OUTSIDE_KEY : $"section-{SectionKeys.Of(section.Id)}";
             rows.Add(new TimelineRow(TimelineRowKind.Band, key, section, null, rows.Count * HEIGHT));
-            foreach (TaskRow task in tasks)
-                rows.Add(new TimelineRow(TimelineRowKind.Task, $"task-{task.Id}", section, new TimelineTask(task, rights.GetValueOrDefault(task.Id)), rows.Count * HEIGHT));
+            foreach (TimelineTask task in under)
+                rows.Add(new TimelineRow(TimelineRowKind.Task, $"task-{task.Row.Id}", section, task, rows.Count * HEIGHT));
         }
     }
 }
