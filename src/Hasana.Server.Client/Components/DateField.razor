@@ -4,11 +4,11 @@
 @if (Calendar is { } calendar)
 {
     <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="IsIconShown" HasShortcuts="HasShortcuts" Placeholder="@Placeholder"
-                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged"/>
+                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged"/>
 }
 else
 {
-    <span id="@Id" class="@($"text-sm {Colour}")">@(Value?.ToShortDate() ?? Placeholder)</span>
+    <span id="@Id" class="@($"text-sm {Colour}")">@(Start is { } from ? $"{from.ToShortDate()} – " : null)@(Value?.ToShortDate() ?? Placeholder)</span>
 }
 
 @code {
@@ -31,6 +31,18 @@ else
     /// <summary>Called with the picked date, null when it is cleared.</summary>
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    /// <summary>Whether the picker also takes a Start date and answers through <see cref="RangeChanged" />.</summary>
+    [Parameter]
+    public bool HasStart { get; set; }
+
+    /// <summary>The Start date shown before the date; null for none.</summary>
+    [Parameter]
+    public DateOnly? Start { get; set; }
+
+    /// <summary>Called with both dates once either is picked or cleared, where <see cref="HasStart" />.</summary>
+    [Parameter]
+    public EventCallback<DateRange> RangeChanged { get; set; }
 
     /// <summary>What shows while there is no date.</summary>
     [Parameter]

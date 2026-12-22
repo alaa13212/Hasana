@@ -14,7 +14,7 @@
 
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
-    <fieldset @key="part" id="deliverable-fields-@index" class="@(Request.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
+    <fieldset @key="part" id="deliverable-fields-@index" class="@(Request.Deliverables.Count > 1 ? "deliverable" : null)">
         @if (!IsTyped && part.Id is null && TypeIdsFor(part) is { Count: > 1 } typeIds)
         {
             <OptionField TValue="long?" Id="@($"review-type-{index}")" Label="@Localizer["DeliverableType"]" Items="typeIds" ItemText="TypeText"
@@ -25,10 +25,9 @@
             <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="kindIds" ItemText="KindText"
                          Value="part.KindId" ValueChanged="kindId => SetKind(part, kindId)" ValueExpression="() => part.KindId"/>
         }
-        @if (part.TypeId is null)
+        @if (part.TypeId is null && Request.Deliverables.Count > 1)
         {
-            <TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
-                       Hint="@(Request.Deliverables.Count > 1 ? null : Localizer["DeliverableNameHint"].Value)" @bind-Value="part.Name"/>
+            @NameField(index, part)
         }
         @if (CarriesOf(part) == DeliverableCarries.Link)
         {
@@ -69,7 +68,10 @@
                 <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
                              ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
             }
-            <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
+            @if (part.ReviewerIds.Count > 1 || part.Rule != ApprovalRule.All)
+            {
+                <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
+            }
             @if (part.IsCounted)
             {
                 <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
@@ -77,7 +79,11 @@
         }
         @if (_calendar is { } calendar)
         {
-            <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" Calendar="calendar" @bind-Value="part.DueDate"/>
+            <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" Calendar="calendar" IsIconShown="true" @bind-Value="part.DueDate"/>
+        }
+        @if (part.TypeId is null && Request.Deliverables.Count == 1)
+        {
+            @NameField(index, part)
         }
         @if (Request.Deliverables.Count > 1)
         {
@@ -121,6 +127,11 @@
     /// <summary>Runs a write these fields make in the form themselves.</summary>
     [Parameter]
     public Action<Action> Prefill { get; set; } = write => write();
+
+    /// <summary>What the deliverable is called, which only several need.</summary>
+    private RenderFragment NameField(int index, DeliverableForm part) =>
+        @<TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
+                    Placeholder="@(Request.Deliverables.Count > 1 ? null : Localizer["OptionalDeliverable"].Value)" @bind-Value="part.Name"/>;
 
     protected override async Task OnInitializedAsync()
     {

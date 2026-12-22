@@ -16,59 +16,75 @@
             {
                 <Icon Name="IconName.Calendar" Class="size-4 shrink-0 opacity-70"/>
             }
+            @if (Start is { } from && Value is not null)
+            {
+                <span id="@($"{Id}-from")">@from.ToShortDate() –</span>
+            }
             <span class="@(Value is null ? "text-muted" : null)">@(Value?.ToShortDate() ?? Placeholder ?? Localizer["PickDate"].Value)</span>
         </button>
     @if (_isOpen)
     {
         <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="CloseAsync"></button>
-        <div id="@MenuId" class="dropdown-content date-menu z-20 mt-1 rounded-box bg-base-100 p-2 shadow-sm" role="dialog" aria-label="@Label"
+        <div id="@MenuId" class="dropdown-content date-menu z-20" role="dialog" aria-label="@Label"
              @ref="_dialog" @onkeydown="HandleKeyAsync">
+            @if (HasStart)
+            {
+                <div class="date-ends">
+                    <button id="@($"{Id}-start")" type="button" class="date-end" aria-pressed="@(_isPickingStart ? "true" : "false")" @onclick="() => TurnTo(true)">
+                        <span class="text-muted">@Localizer["StartDate"]</span>
+                        <span>@(ShownStart?.ToShortDate() ?? Localizer["AddProperty"].Value)</span>
+                    </button>
+                    @if (Start is not null)
+                    {
+                        <ActionButton Id="@($"{Id}-start-clear")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["ClearStartDate"]" AriaLabel="@Localizer["ClearStartDate"]"
+                                      OnClick="() => SendAsync(new DateRange(null, Value))"/>
+                    }
+                    <button id="@($"{Id}-end")" type="button" class="date-end" aria-pressed="@(_isPickingStart ? "false" : "true")" @onclick="() => TurnTo(false)">
+                        <span class="text-muted">@Label</span>
+                        <span>@(ShownEnd?.ToShortDate() ?? Localizer["AddProperty"].Value)</span>
+                    </button>
+                </div>
+            }
             @if (HasShortcuts)
             {
                 <div class="date-shortcuts">
                     @foreach ((string key, DateOnly day) in Shortcuts)
                     {
-                        <button @key="key" type="button" class="btn btn-soft btn-sm" title="@day.ToShortDate()" @onclick="() => PickAsync(day)">@Localizer[key]</button>
+                        <button @key="key" type="button" class="btn btn-sm" title="@day.ToShortDate()" @onclick="() => PickAsync(day)">@Localizer[key]</button>
                     }
                 </div>
             }
-            <div class="flex items-center justify-between gap-2">
+            <div class="date-month">
                 <ChevronButton AriaLabel="@Localizer["PreviousMonth"]" OnClick="ShowPreviousMonth"/>
-                <span class="font-semibold" aria-live="polite">@_focused.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</span>
+                <span aria-live="polite">@_focused.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</span>
                 <ChevronButton IsForward="true" AriaLabel="@Localizer["NextMonth"]" OnClick="ShowNextMonth"/>
             </div>
-            <table role="grid" class="w-full text-center">
+            <table role="grid">
                 <thead>
                 <tr>
-                    @foreach (DayOfWeek day in FirstDay.WeekDays())
+                    @foreach (DateOnly day in FirstDay.WeeksOfMonth(_focused).First())
                     {
-                        <th scope="col" class="p-1 text-xs font-normal" abbr="@Format.GetDayName(day)">@Format.GetShortestDayName(day)</th>
+                        <th scope="col" class="@(Calendar.IsWorkingDay(day) ? null : NON_WORKING_DAY_CLASS)" abbr="@Format.GetDayName(day.DayOfWeek)">@Format.GetShortestDayName(day.DayOfWeek)</th>
                     }
                 </tr>
                 </thead>
                 <tbody>
-                @foreach (DateOnly?[] week in FirstDay.WeeksOfMonth(_focused))
+                @foreach (DateOnly[] week in FirstDay.WeeksOfMonth(_focused))
                 {
                     <tr>
-                        @foreach (DateOnly? cell in week)
+                        @foreach (DateOnly day in week)
                         {
-                            @if (cell is { } day)
-                            {
-                                bool isWorkingDay = Calendar.IsWorkingDay(day);
-                                <td role="gridcell" aria-selected="@(day == Value ? "true" : "false")">
-                                    <button type="button" class="@DayClass(day, isWorkingDay)" tabindex="@(day == _focused ? REACHABLE_TAB_INDEX : UNREACHABLE_TAB_INDEX)"
-                                            data-date="@day.ToString(DATA_DATE_FORMAT, CultureInfo.InvariantCulture)"
-                                            aria-current="@(day == Calendar.Today ? CURRENT_DATE : null)"
-                                            title="@(isWorkingDay ? null : Localizer["NonWorkingDay"].Value)"
-                                            @ref="_days[day]" @onclick="() => PickAsync(day)">
-                                        @day.Day.ToString(CultureInfo.CurrentCulture)
-                                    </button>
-                                </td>
-                            }
-                            else
-                            {
-                                <td></td>
-                            }
+                            bool isWorkingDay = Calendar.IsWorkingDay(day);
+                            <td @key="day" role="gridcell" class="@CellClass(day, isWorkingDay)" aria-selected="@(IsPicked(day) ? "true" : "false")">
+                                <button type="button" class="@DayClass(day)" tabindex="@(day == _focused ? REACHABLE_TAB_INDEX : UNREACHABLE_TAB_INDEX)"
+                                        data-date="@day.ToString(DATA_DATE_FORMAT, CultureInfo.InvariantCulture)"
+                                        aria-label="@(IsInMonth(day) ? null : day.ToString(DAY_NAME_FORMAT, CultureInfo.CurrentCulture))"
+                                        aria-current="@(day == Calendar.Today ? CURRENT_DATE : null)"
+                                        title="@(isWorkingDay ? null : Localizer["NonWorkingDay"].Value)"
+                                        @ref="_days[day]" @onclick="() => PickAsync(day)">
+                                    @day.Day.ToString(CultureInfo.CurrentCulture)
+                                </button>
+                            </td>
                         }
                     </tr>
                 }
@@ -91,13 +107,16 @@
     private const int UNREACHABLE_TAB_INDEX = -1;
     private const int FORWARD = 1;
     private const int BACKWARD = -1;
-    private const string DAY_CLASS = "btn btn-square btn-ghost btn-sm font-normal";
+    private const string DAY_NAME_FORMAT = "M";
+    private const string DAY_CLASS = "btn btn-ghost date-day";
     private const string NON_WORKING_DAY_CLASS = "non-working-day";
-    private const string SHADED_DAY_CLASS = "bg-base-300 text-base-content/60";
+    private const string OUTSIDE_DAY_CLASS = "outside-day";
+    private const string RANGE_START_CLASS = "range-start";
+    private const string RANGE_END_CLASS = "range-end";
+    private const string BETWEEN_CLASS = "date-between";
     private const string SELECTED_DAY_CLASS = "btn-active btn-primary";
     private const string TODAY_CLASS = "today";
     private const string PAST_DAY_CLASS = "past-day";
-    private const string SELECTED_SHADED_DAY_CLASS = "ring-2 ring-base-300 ring-offset-1";
     private const string ESCAPE_KEY = "Escape";
     private const string ARROW_RIGHT_KEY = "ArrowRight";
     private const string ARROW_LEFT_KEY = "ArrowLeft";
@@ -121,6 +140,8 @@
     private bool _shouldStopScrolling;
     private bool _shouldFocusDay;
     private bool _shouldShowMenu;
+    private bool _isPickingStart;
+    private DateOnly? _newStart;
     private DateOnly _focused;
 
     /// <summary>The trigger button's element id, which its label points at.</summary>
@@ -150,6 +171,18 @@
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
 
+    /// <summary>Whether the picker also takes a Start date, which makes it a range; it then answers through <see cref="RangeChanged" /> alone.</summary>
+    [Parameter]
+    public bool HasStart { get; set; }
+
+    /// <summary>The Start date; null for a single date.</summary>
+    [Parameter]
+    public DateOnly? Start { get; set; }
+
+    /// <summary>Runs with both dates once either is picked or cleared.</summary>
+    [Parameter]
+    public EventCallback<DateRange> RangeChanged { get; set; }
+
     /// <summary>Classes added to the trigger, such as a ghost look where the picker sits in a property row.</summary>
     [Parameter]
     public string? TriggerClass { get; set; }
@@ -175,6 +208,12 @@
         ("RelativeDayTomorrow", Calendar.Today.AddDays(1)),
         ("NextWeek", Calendar.AddWorkingDays(WorkingCalendar.EndOfWeek(Calendar.StartOfWeek(Calendar.Today)), 1)),
     ];
+
+    /// <summary>The Start date just picked and not sent yet, else the one held.</summary>
+    private DateOnly? ShownStart => _newStart ?? Start;
+
+    /// <summary>The date held, unless the Start date just picked falls after it.</summary>
+    private DateOnly? ShownEnd => _newStart > Value ? null : Value;
 
     /// <summary>The organisation's first day of the week, which the calendar's columns start from.</summary>
     private DayOfWeek FirstDay => Calendar.StartOfWeek(Calendar.Today).DayOfWeek;
@@ -228,15 +267,30 @@
         await day.FocusAsync();
     }
 
-    private string DayClass(DateOnly day, bool isWorkingDay) => string.Join(' ', new[]
+    /// <summary>What shades the cell of <paramref name="day" />: a day off, and its place in the range.</summary>
+    private string CellClass(DateOnly day, bool isWorkingDay) => string.Join(' ', new[]
+    {
+        isWorkingDay ? null : NON_WORKING_DAY_CLASS,
+        ShownStart < ShownEnd && day == ShownStart ? RANGE_START_CLASS : null,
+        ShownStart < ShownEnd && day == ShownEnd ? RANGE_END_CLASS : null,
+        IsBetween(day) ? BETWEEN_CLASS : null,
+    }.OfType<string>());
+
+    private string DayClass(DateOnly day) => string.Join(' ', new[]
     {
         DAY_CLASS,
-        isWorkingDay ? null : NON_WORKING_DAY_CLASS,
-        day == Value ? SELECTED_DAY_CLASS : null,
+        IsPicked(day) ? SELECTED_DAY_CLASS : null,
         day == Calendar.Today ? TODAY_CLASS : null,
-        day < Calendar.Today && day != Value ? PAST_DAY_CLASS : null,
-        isWorkingDay ? null : day == Value ? SELECTED_SHADED_DAY_CLASS : SHADED_DAY_CLASS,
+        day < Calendar.Today && !IsPicked(day) ? PAST_DAY_CLASS : null,
+        IsInMonth(day) ? null : OUTSIDE_DAY_CLASS,
     }.OfType<string>());
+
+    private bool IsInMonth(DateOnly day) => day.Month == _focused.Month;
+
+    private bool IsPicked(DateOnly day) => day == ShownEnd || day == ShownStart;
+
+    /// <summary>Whether <paramref name="day" /> falls inside the range, its two ends left out.</summary>
+    private bool IsBetween(DateOnly day) => day > ShownStart && day < ShownEnd;
 
     private async Task ToggleAsync()
     {
@@ -247,6 +301,8 @@
         }
 
         _focused = Value ?? Calendar.Today;
+        _isPickingStart = false;
+        _newStart = null;
         _isOpen = true;
         _shouldStopScrolling = true;
         _shouldFocusDay = true;
@@ -301,18 +357,41 @@
 
     private void ShowNextMonth() => _focused = MonthAway(FORWARD);
 
+    /// <summary>Makes the next day picked the Start date or the end, showing the month of the one held.</summary>
+    private void TurnTo(bool isStart)
+    {
+        _isPickingStart = isStart;
+        _focused = (isStart ? ShownStart : ShownEnd) ?? _focused;
+        _shouldFocusDay = true;
+    }
+
+    /// <summary>Takes <paramref name="day" /> for the end being picked; a Start date after the end held waits for a new end.</summary>
     private async Task PickAsync(DateOnly day)
     {
-        await CloseAsync();
-        Value = day;
-        await ValueChanged.InvokeAsync(day);
+        bool isStart = _isPickingStart || day < _newStart;
+        if (isStart && (Value is null || day > Value))
+        {
+            _newStart = day;
+            TurnTo(false);
+            return;
+        }
+
+        await SendAsync(isStart ? new DateRange(day, Value) : new DateRange(ShownStart, day));
         await _trigger.FocusAsync();
     }
 
-    private async Task ClearAsync()
+    private Task ClearAsync() => SendAsync(default);
+
+    private async Task SendAsync(DateRange range)
     {
         await CloseAsync();
-        Value = null;
-        await ValueChanged.InvokeAsync(null);
+        if (HasStart)
+        {
+            await RangeChanged.InvokeAsync(range);
+            return;
+        }
+
+        Value = range.End;
+        await ValueChanged.InvokeAsync(range.End);
     }
 }

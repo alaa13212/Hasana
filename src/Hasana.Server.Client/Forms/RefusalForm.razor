@@ -8,8 +8,15 @@
 <EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="Attributes">
     @ChildContent
     <FieldMessages Field="WholeForm"/>
-    <button type="submit" class="@ButtonClass" disabled="@_isSending"
-            @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@SubmitText</button>
+    @if (Buttons is not null)
+    {
+        <div class="form-buttons" @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@Buttons(_isSending)</div>
+    }
+    else
+    {
+        <button type="submit" class="@ButtonClass" disabled="@_isSending"
+                @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@SubmitText</button>
+    }
 </EditForm>
 
 @code {
@@ -30,9 +37,13 @@
     [Parameter, EditorRequired]
     public Func<TModel, Task> Send { get; set; } = null!;
 
-    /// <summary>The words on the submit button.</summary>
-    [Parameter, EditorRequired]
+    /// <summary>The words on the submit button; none when <see cref="Buttons" /> take its place.</summary>
+    [Parameter]
     public string SubmitText { get; set; } = string.Empty;
+
+    /// <summary>Submit buttons in place of the one, each sending its own answer, given whether the form is being sent; null for the one.</summary>
+    [Parameter]
+    public RenderFragment<bool>? Buttons { get; set; }
 
     /// <summary>The form's fields.</summary>
     [Parameter, EditorRequired]

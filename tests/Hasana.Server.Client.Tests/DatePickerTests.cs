@@ -33,7 +33,7 @@ public sealed class DatePickerTests : LocalisedContextBase
         Assert.Equal(Enumerable.Range(1, 31).Select(day => day.ToString()), Days(picker).Select(day => day.TextContent));
         Assert.Equal(
             [4, 5, 11, 12, 18, 19, 25, 26],
-            Days(picker).Where(day => day.ClassList.Contains("non-working-day")).Select(day => int.Parse(day.TextContent)));
+            Days(picker).Where(day => day.ParentElement!.ClassList.Contains("non-working-day")).Select(day => int.Parse(day.TextContent)));
     }
 
     [Theory]
@@ -106,6 +106,21 @@ public sealed class DatePickerTests : LocalisedContextBase
 
         Assert.Equal("2027-01-06", FocusedDay(picker).GetAttribute("data-date"));
         Assert.Equal(31, Days(picker).Count());
+    }
+
+    [Theory]
+    [InlineData("PageDown", "2027-01-09")]
+    [InlineData("PageUp", "2026-11-09")]
+    public void Turning_the_page_puts_the_focus_on_the_day_it_moves_to(string key, string day)
+    {
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+        picker.Find("#due-date").Click();
+
+        FocusedDay(picker).KeyDown(key);
+
+        IReadOnlyList<JSRuntimeInvocation> focused = JSInterop.VerifyFocusAsyncInvoke(2);
+        Assert.Equal(day, FocusedDay(picker).GetAttribute("data-date"));
+        Assert.Equal(FocusedDay(picker).GetAttribute("blazor:elementReference"), Assert.IsType<ElementReference>(focused[^1].Arguments[0]).Id);
     }
 
     [Fact]
@@ -196,8 +211,8 @@ public sealed class DatePickerTests : LocalisedContextBase
 
         IElement picked = picker.Find("[data-date='2026-12-11']");
         Assert.Contains("btn-primary", picked.ClassList);
-        Assert.Contains("ring-base-300", picked.ClassList);
-        Assert.DoesNotContain("ring-base-300", picker.Find("[data-date='2026-12-10']").ClassList);
+        Assert.Contains("non-working-day", picked.ParentElement!.ClassList);
+        Assert.DoesNotContain("non-working-day", picker.Find("[data-date='2026-12-10']").ParentElement!.ClassList);
     }
 
     [Theory]
@@ -232,6 +247,44 @@ public sealed class DatePickerTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "January 1")]
+    [InlineData("ar", "1 يناير")]
+    public void The_days_of_the_months_beside_it_fill_six_weeks_and_can_be_picked(string code, string name)
+    {
+        UseLanguage(code);
+        DateOnly? picked = null;
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY, day => picked = day);
+        picker.Find("#due-date").Click();
+        IReadOnlyList<IElement> days = picker.FindAll("[data-date]");
+        IElement newYear = picker.Find("[data-date='2027-01-01']");
+
+        Assert.Equal(["2026-11-29", "2027-01-09"], [days[0].GetAttribute("data-date"), days[^1].GetAttribute("data-date")]);
+        Assert.Contains("outside-day", newYear.ClassList);
+        Assert.Equal(name, newYear.GetAttribute("aria-label"));
+        newYear.Click();
+
+        Assert.Equal(new DateOnly(2027, 1, 1), picked);
+    }
+
+    [Fact]
+    public void A_range_is_one_band_from_its_start_to_its_end()
+    {
+        IRenderedComponent<DatePicker> picker = Render<DatePicker>(parameters => parameters
+            .Add(component => component.Id, "due-date")
+            .Add(component => component.Label, "Due date")
+            .Add(component => component.Calendar, _calendar)
+            .Add(component => component.HasStart, true)
+            .Add(component => component.Start, WEDNESDAY.AddDays(-2))
+            .Add(component => component.Value, WEDNESDAY));
+
+        picker.Find("#due-date").Click();
+
+        Assert.Equal("2026-12-07", picker.Find(".range-start > button").GetAttribute("data-date"));
+        Assert.Equal("2026-12-08", Assert.Single(picker.FindAll(".date-between > button")).GetAttribute("data-date"));
+        Assert.Equal("2026-12-09", picker.Find(".range-end > button").GetAttribute("data-date"));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_open_picker_fits_a_phone(string code)
     {
@@ -253,5 +306,5 @@ public sealed class DatePickerTests : LocalisedContextBase
             .Add(component => component.Value, value)
             .Add(component => component.ValueChanged, day => picked?.Invoke(day)));
 
-    private static IEnumerable<IElement> Days(IRenderedComponent<DatePicker> picker) => picker.FindAll("[data-date]");
+    private static IEnumerable<IElement> Days(IRenderedComponent<DatePicker> picker) => picker.FindAll("[data-date]:not(.outside-day)");
 }

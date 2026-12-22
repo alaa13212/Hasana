@@ -39,7 +39,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         IRenderedComponent<TaskFeed> list = ShowComments();
 
         Assert.Equal(heading, list.Find("h3").TextContent.Trim());
-        Assert.Equal([comments, all, reviews], list.FindAll("#feed-mode input").Select(mode => mode.GetAttribute("aria-label")));
+        Assert.Equal([comments, reviews, all], list.FindAll("#feed-mode input").Select(mode => mode.GetAttribute("aria-label")));
         Assert.Equal(submit, ShowComposer().Find("#comment-form button[type=submit]").TextContent);
         AssertFitsAPhone(list);
     }

@@ -161,7 +161,7 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show(Detail() with { Status = WorkStatus.ReviewRejected, Review = review with { Deliverables = [rejected] } });
 
         Assert.Contains("btn-ghost", pane.Find("#resubmit-review-5").GetAttribute("class"));
-        Assert.Contains("btn-error", pane.Find("#close-rejected").GetAttribute("class"));
+        Assert.Contains("text-error", pane.Find("#close-rejected").GetAttribute("class"));
         Assert.Contains("btn-primary", pane.Find("#rework-rejected").GetAttribute("class"));
     }
 

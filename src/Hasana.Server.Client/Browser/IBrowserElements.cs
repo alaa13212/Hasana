@@ -16,6 +16,12 @@ public interface IBrowserElements
     /// </summary>
     Task AutoSaveAsync(string elementId);
 
+    /// <summary>
+    ///     Keeps the row with <paramref name="elementId" /> on one line, now and as its width or content changes: items that do not fit are hidden
+    ///     and its <c>overflow-more</c> button shows.
+    /// </summary>
+    Task FoldOverflowAsync(string elementId);
+
     /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
     Task FocusAsync(string elementId);
 

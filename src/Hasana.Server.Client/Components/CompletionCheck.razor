@@ -4,8 +4,8 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"{IdPrefix}check-{Task.Id}")" type="button" class="check-circle" data-status="@Task.Status" disabled="@(!CanToggle)"
-        aria-label="@Localizer[NameKey, Task.Name, Task.StatusName ?? Localizer.Name(Task.Status)]" @onclick:stopPropagation @onclick="ClickAsync">
+<button id="@($"{IdPrefix}check-{Task.Id}")" type="button" class="@($"check-circle {(Task.IsMilestone ? "is-milestone" : null)}")" data-status="@Task.Status" title="@(Task.IsMilestone ? Localizer["Milestone"].Value : null)" disabled="@(!CanToggle)"
+        aria-description="@(Task.IsMilestone ? Localizer["Milestone"].Value : null)" aria-label="@Localizer[NameKey, Task.Name, Task.StatusName ?? Localizer.Name(Task.Status)]" @onclick:stopPropagation @onclick="ClickAsync">
     <Icon Name="IconOf(Task.Status)" Class="stroke-3"/>
 </button>
 

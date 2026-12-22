@@ -21,7 +21,7 @@
             <div @key="deliverable.Id" id="deliverable-@deliverable.Id" class="@(review.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
                 @if (deliverable.Name.Length > 0 || review.Deliverables.Count > 1)
                 {
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="deliverable-head">
                         <h4 class="text-sm font-semibold">
                             @if (deliverable.Name.Length > 0)
                             {
@@ -36,11 +36,11 @@
                         {
                             <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
                         }
+                        @if (review.Deliverables.Count > 1)
+                        {
+                            <ReviewSummary Id="@($"deliverable-state-{deliverable.Id}")" Review="review" Only="deliverable" IsWaitingShown="deliverable.Reviewers.Count == 0"/>
+                        }
                     </div>
-                }
-                @if (review.Deliverables.Count > 1)
-                {
-                    <ReviewSummary Id="@($"deliverable-state-{deliverable.Id}")" Review="review" Only="deliverable"/>
                 }
                 @if (deliverable.Kind is { } kind)
                 {
@@ -50,7 +50,7 @@
                 {
                     <PullRequestLine Deliverable="deliverable"/>
                 }
-                <ul class="flex flex-col gap-3">
+                <ul class="reviewers">
                     @foreach (PersonSummary person in ListedIn(deliverable))
                     {
                         ReviewerView? asked = deliverable.Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == person.Id);
@@ -61,7 +61,7 @@
                         <li @key="person.Id" id="reviewer-@deliverable.Id-@person.Id" class="flex flex-col gap-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
-                                <UserText Text="@person.Name"/>
+                                <span class="text-sm font-medium"><UserText Text="@person.Name"/></span>
                                 @if (deliverable.IsLate && deliverable.WaitingOn.Any(waited => waited.Id == person.Id))
                                 {
                                     <LateBadge/>
@@ -82,16 +82,14 @@
                                 {
                                     <span class="text-muted text-sm">@Localizer["ApprovedBeforeAttachmentsChanged"]</span>
                                 }
+                                @if (given is [.., var latest])
+                                {
+                                    <RelativeTime At="latest.At"/>
+                                }
                             </div>
-                            @foreach (VerdictView verdict in given)
+                            @foreach (VerdictView verdict in given.Where(verdict => verdict.Comment.Length > 0))
                             {
-                                <div class="ms-8 flex flex-col">
-                                    <RelativeTime At="verdict.At"/>
-                                    @if (verdict.Comment.Length > 0)
-                                    {
-                                        <UserText Text="@verdict.Comment" IsBlock="true"/>
-                                    }
-                                </div>
+                                <div class="verdict-words"><UserText Text="@verdict.Comment" IsBlock="true"/></div>
                             }
                         </li>
                     }
@@ -107,82 +105,40 @@
                         }
                     </p>
                 }
+                <AttachmentList Id="@($"round-files-{deliverable.Id}")" Items="deliverable.Rounds[^1].Attachments ?? []" OnChanged="OnChanged"/>
                 @if (deliverable is { IsPending: true, DueDate: { } due })
                 {
                     <p id="deliverable-due-@deliverable.Id" class="text-muted text-sm">@Localizer["ReviewDueOn", due.ToShortDate()]</p>
-                }
-                <AttachmentList Id="@($"round-files-{deliverable.Id}")" Items="deliverable.Rounds[^1].Attachments ?? []" OnChanged="OnChanged"/>
-                @if (deliverable.CanAttach)
-                {
-                    <AttachmentAdder Id="@($"round-attach-{deliverable.Id}")" OnChanged="OnChanged"
-                                     Place="@(new AttachmentPlace { TaskId = Detail.Id, DeliverableId = deliverable.Id, Round = deliverable.Rounds[^1].Number })"/>
                 }
                 @if (deliverable.CanAnswer)
                 {
                     <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" Names="deliverable.Verdicts" OnAccepted="OnChanged"/>
                 }
-                @if (deliverable.CanRoute || deliverable.CanHand || deliverable.CanDecline)
+                @if (review.Deliverables.Count > 1)
                 {
-                    <div class="flex flex-wrap items-center gap-2">
-                        @if (deliverable.CanRoute)
-                        {
-                            RouteDeliverableForm routeForm = RouteFormFor(deliverable.Id);
-                            <FormDialog Id="@($"route-review-{deliverable.Id}")" Title="@Localizer["RouteReview"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="@($"{ActionClass} btn-sm")"
-                                        Model="routeForm" Send="form => RouteAsync(deliverable.Id, form)" OnAccepted="OnChanged">
-                                <OptionField TValue="long?" Id="@($"route-review-target-{deliverable.Id}")" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds(deliverable.Id)"
-                                             ItemText="id => CandidateText(_routeCandidates.GetValueOrDefault(deliverable.Id), id)" @bind-Value="routeForm.TargetId"/>
-                            </FormDialog>
-                        }
-                        @if (deliverable.CanHand)
-                        {
-                            HandReviewForm handForm = HandFormFor(deliverable.Id);
-                            <FormDialog Id="@($"hand-review-{deliverable.Id}")" Title="@Localizer["HandReview"]" SubmitText="@Localizer["HandAction"]" ButtonIcon="IconName.Exchange" ButtonClass="btn-ghost btn-sm"
-                                        Model="handForm" Send="form => HandAsync(deliverable.Id, form)" OnAccepted="OnChanged">
-                                <OptionField TValue="long?" Id="@($"hand-review-target-{deliverable.Id}")" Label="@Localizer["HandTo"]" Items="HandCandidateIds(deliverable.Id)"
-                                             ItemText="id => CandidateText(_handCandidates.GetValueOrDefault(deliverable.Id), id)" @bind-Value="handForm.TargetId"/>
-                            </FormDialog>
-                        }
-                        @if (deliverable.CanDecline)
-                        {
-                            DeclineReviewForm declineForm = DeclineFormFor(deliverable.Id);
-                            <FormDialog Id="@($"decline-review-{deliverable.Id}")" Title="@Localizer["DeclineReview"]" SubmitText="@Localizer["DeclineAction"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm"
-                                        Model="declineForm" Send="form => DeclineAsync(deliverable.Id, form)" OnAccepted="OnChanged">
-                                <TextField Id="@($"decline-review-comment-{deliverable.Id}")" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH"
-                                           @bind-Value="declineForm.Comment"/>
-                            </FormDialog>
-                        }
+                    <div class="review-actions">
+                        @ActionsOf(deliverable)
+                        @AttachTo(deliverable)
                     </div>
-                }
-                @if (deliverable is { CanResubmit: true, Kind.Carries: DeliverableCarries.Link })
-                {
-                    ResubmitForm resubmitForm = ResubmitFormFor(deliverable);
-                    <FormDialog Id="@($"resubmit-review-dialog-{deliverable.Id}")" Title="@Localizer["ResubmitReview"]" ButtonIcon="IconName.Checks" ButtonClass="@($"{ActionClass} btn-sm self-start")"
-                                Model="resubmitForm" Send="form => ResubmitAsync(deliverable.Id, form)" OnAccepted="OnChanged">
-                        <TextField Id="@($"resubmit-link-{deliverable.Id}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
-                                   MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
-                    </FormDialog>
-                }
-                else if (deliverable.CanResubmit)
-                {
-                    <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="@($"{ActionClass} btn-sm self-start")" Text="@Localizer["ResubmitReview"]"
-                                  OnClick="() => ResubmitAsync(deliverable.Id)"/>
                 }
             </div>
         }
 
         <RefusalAlert Refusal="Refusal"/>
         <StatusGuard @ref="_statusGuard" OnApproved="SetStatusAsync"/>
-        @if (IsChoosingAfterRejection)
-        {
-            <div class="flex flex-wrap items-center gap-2">
-                <ActionButton Id="close-rejected" Class="btn-error btn-sm" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(StatusRequest.From(Detail, WorkStatus.Rejected))"/>
+        <div class="review-actions">
+            @if (IsChoosingAfterRejection)
+            {
                 <ActionButton Id="rework-rejected" Class="btn-primary btn-sm" Text="@Localizer["Rework"]" OnClick="() => _statusGuard.RequestAsync(StatusRequest.From(Detail, WorkStatus.InProgress))"/>
-            </div>
-        }
-        <div class="flex flex-wrap items-center gap-2">
+                <ActionButton Id="close-rejected" Class="btn-outline btn-sm text-error" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(StatusRequest.From(Detail, WorkStatus.Rejected))"/>
+            }
+            @if (review.Deliverables is [var only])
+            {
+                @ActionsOf(only)
+            }
             @if (review.CanChange)
             {
-                <FormDialog Id="change-review" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" Model="_request"
+                <FormDialog Id="change-review" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm" Model="_request"
                             Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="() => Abandon(review)">
                     <ReviewRequestFields Request="_request" Options="_options" Review="review" Prefill="Prefill"/>
                 </FormDialog>
@@ -190,6 +146,10 @@
             @if (review.CanCancel)
             {
                 <ActionButton Id="cancel-review" Class="btn-ghost btn-sm" Text="@Localizer["CancelReview"]" OnClick="CancelAsync"/>
+            }
+            @if (review.Deliverables is [var attached])
+            {
+                @AttachTo(attached)
             }
         </div>
     </PageSection>
@@ -254,11 +214,15 @@
         }
     }
 
-    /// <summary>The reviewers, then those taken off the deliverable who answered its current round.</summary>
-    private static IEnumerable<PersonSummary> ListedIn(DeliverableView deliverable) =>
-        deliverable.Reviewers.Select(reviewer => reviewer.Person)
+    /// <summary>The reviewers, then those taken off the deliverable who answered its current round; nobody while it waits for the signed-in person alone.</summary>
+    private IReadOnlyList<PersonSummary> ListedIn(DeliverableView deliverable)
+    {
+        List<PersonSummary> listed = deliverable.Reviewers.Select(reviewer => reviewer.Person)
             .Concat(deliverable.Rounds[^1].Verdicts.Select(verdict => verdict.Reviewer))
-            .DistinctBy(person => person.Id);
+            .DistinctBy(person => person.Id)
+            .ToList();
+        return deliverable is { CanAnswer: true, IsLate: false } && deliverable.Rounds[^1].Verdicts.Count == 0 && listed is [var single] && single.Id == Me?.Id ? [] : listed;
+    }
 
     /// <summary>Puts the request as it stands in the form, leaving what is being changed there.</summary>
     private void Fill(WorkReviewView review)
@@ -290,6 +254,62 @@
         _guard.Forget();
         Fill(review);
     }
+
+    /// <summary>What adds a file or a link to a deliverable's current round; nothing for a person who may not.</summary>
+    private RenderFragment AttachTo(DeliverableView deliverable) => __builder =>
+    {
+        @if (deliverable.CanAttach)
+        {
+            <AttachmentAdder Id="@($"round-attach-{deliverable.Id}")" IsCompact="true" OnChanged="OnChanged"
+                             Place="@(new AttachmentPlace { TaskId = Detail.Id, DeliverableId = deliverable.Id, Round = deliverable.Rounds[^1].Number })"/>
+        }
+    };
+
+    /// <summary>What the person may do with one deliverable beside giving a verdict, what moves the review on first.</summary>
+    private RenderFragment ActionsOf(DeliverableView deliverable) => __builder =>
+    {
+        @if (deliverable.CanRoute)
+        {
+            RouteDeliverableForm routeForm = RouteFormFor(deliverable.Id);
+            <FormDialog Id="@($"route-review-{deliverable.Id}")" Title="@Localizer["RouteReview"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="@($"{ActionClass} btn-sm")"
+                        Model="routeForm" Send="form => RouteAsync(deliverable.Id, form)" OnAccepted="OnChanged">
+                <OptionField TValue="long?" Id="@($"route-review-target-{deliverable.Id}")" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds(deliverable.Id)"
+                             ItemText="id => CandidateText(_routeCandidates.GetValueOrDefault(deliverable.Id), id)" @bind-Value="routeForm.TargetId"/>
+            </FormDialog>
+        }
+        @if (deliverable is { CanResubmit: true, Kind.Carries: DeliverableCarries.Link })
+        {
+            ResubmitForm resubmitForm = ResubmitFormFor(deliverable);
+            <FormDialog Id="@($"resubmit-review-dialog-{deliverable.Id}")" Title="@Localizer["ResubmitReview"]" ButtonIcon="IconName.Checks" ButtonClass="@($"{ActionClass} btn-sm")"
+                        Model="resubmitForm" Send="form => ResubmitAsync(deliverable.Id, form)" OnAccepted="OnChanged">
+                <TextField Id="@($"resubmit-link-{deliverable.Id}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                           MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
+            </FormDialog>
+        }
+        else if (deliverable.CanResubmit)
+        {
+            <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="@($"{ActionClass} btn-sm")" Text="@Localizer["ResubmitReview"]"
+                          OnClick="() => ResubmitAsync(deliverable.Id)"/>
+        }
+        @if (deliverable.CanHand)
+        {
+            HandReviewForm handForm = HandFormFor(deliverable.Id);
+            <FormDialog Id="@($"hand-review-{deliverable.Id}")" Title="@Localizer["HandReview"]" SubmitText="@Localizer["HandAction"]" ButtonIcon="IconName.Exchange" ButtonClass="btn-ghost btn-sm"
+                        Model="handForm" Send="form => HandAsync(deliverable.Id, form)" OnAccepted="OnChanged">
+                <OptionField TValue="long?" Id="@($"hand-review-target-{deliverable.Id}")" Label="@Localizer["HandTo"]" Items="HandCandidateIds(deliverable.Id)"
+                             ItemText="id => CandidateText(_handCandidates.GetValueOrDefault(deliverable.Id), id)" @bind-Value="handForm.TargetId"/>
+            </FormDialog>
+        }
+        @if (deliverable.CanDecline)
+        {
+            DeclineReviewForm declineForm = DeclineFormFor(deliverable.Id);
+            <FormDialog Id="@($"decline-review-{deliverable.Id}")" Title="@Localizer["DeclineReview"]" SubmitText="@Localizer["DeclineAction"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm"
+                        Model="declineForm" Send="form => DeclineAsync(deliverable.Id, form)" OnAccepted="OnChanged">
+                <TextField Id="@($"decline-review-comment-{deliverable.Id}")" Label="@Localizer["VerdictCommentLabel"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH"
+                           @bind-Value="declineForm.Comment"/>
+            </FormDialog>
+        }
+    };
 
     private RouteDeliverableForm RouteFormFor(long deliverableId) =>
         _routeForms.TryGetValue(deliverableId, out RouteDeliverableForm? form) ? form : _routeForms[deliverableId] = new RouteDeliverableForm();

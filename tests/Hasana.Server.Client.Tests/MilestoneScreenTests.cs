@@ -9,6 +9,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -53,6 +54,20 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         pane.Find("#mark-milestone").Click();
 
         Assert.Equal([(1L, true), (1L, false)], Server.Sent<ITaskService, MilestoneForm>(service => service.SetMilestoneAsync(default!, default)).Select(form => (form.TaskId, form.IsMilestone)));
+    }
+
+    [Theory]
+    [InlineData("en", "Milestone")]
+    [InlineData("ar", "معلم")]
+    public void A_Milestone_s_tick_is_a_diamond_that_says_so(string code, string milestone)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<CompletionCheck> check = Render<CompletionCheck>(parameters => parameters
+            .Add(component => component.Task, new TaskRow(1, "Ship the beta", WorkStatus.ToDo, 0, IsMilestone: true)));
+
+        Assert.Contains("is-milestone", check.Find("#check-1").ClassList);
+        Assert.Equal(milestone, check.Find("#check-1").GetAttribute("aria-description"));
     }
 
     [Fact]

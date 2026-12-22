@@ -203,12 +203,12 @@ public sealed class SectionScreenTests : LocalisedContextBase
         Assert.Equal(addSection, pane.Find("#new-subtask-section-open").TextContent.Trim());
         Assert.Equal(edit, pane.Find($"#subtask-section-edit-{RIGGING}-open").GetAttribute("aria-label"));
         Assert.Equal(remove, pane.Find($"#subtask-section-remove-{RIGGING}").GetAttribute("aria-label"));
-        Assert.Equal(placeholder, pane.Find($"#subtask-name-{CHECKS}").GetAttribute("placeholder"));
+        Assert.Equal(placeholder, Assert.Single(pane.FindAll("#subtasks-section .inline-add input")).GetAttribute("placeholder"));
         AssertFitsAPhone(pane);
     }
 
     [Fact]
-    public async Task The_pane_adds_renames_moves_and_removes_subtask_sections_and_adds_a_subtask_in_one()
+    public async Task The_pane_adds_renames_moves_and_removes_subtask_sections_and_adds_a_subtask_to_none()
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
@@ -221,8 +221,8 @@ public sealed class SectionScreenTests : LocalisedContextBase
         pane.Find($"#subtask-section-handle-{RIGGING}").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
         await pane.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(CHECKS, null, 1, true)));
         pane.Find($"#subtask-section-remove-{CHECKS}").Click();
-        pane.Find($"#subtask-name-{CHECKS}").Change("Weight test");
-        pane.Find($"#subtask-form-{CHECKS}").Submit();
+        pane.Find("#subtask-name").Change("Weight test");
+        pane.Find("#subtask-form").Submit();
 
         Assert.Equal((21L, "Polish"),
             Server.Sent<ISubtaskSectionService, NewSubtaskSectionForm>(service => service.AddSectionAsync(default!, default))
@@ -236,7 +236,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
         Assert.Equal((21L, CHECKS),
             Server.Sent<ISubtaskSectionService, RemoveSectionForm>(service => service.RemoveSectionAsync(default!, default))
                 .Select(sent => (sent.OwnerId, sent.SectionId)).Single());
-        Assert.Equal((21L, (long?)CHECKS, "Weight test"),
+        Assert.Equal((21L, (long?)null, "Weight test"),
             Server.Sent<ITaskService, NewSubtaskForm>(service => service.AddSubtaskAsync(default!, default))
                 .Select(sent => (sent.ParentId, sent.SectionId, sent.Name)).Single());
     }
