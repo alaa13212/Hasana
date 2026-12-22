@@ -67,6 +67,7 @@ internal sealed class TaskService(
     ITaskRows taskRows,
     IDeletionRights deletionRights,
     IRelatedTaskViews relatedTasks,
+    IMemberLoadReader memberLoads,
     TimeProvider clock) : ITaskService
 {
     public async Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken)
@@ -254,6 +255,33 @@ internal sealed class TaskService(
             return [];
 
         return await hands.ListDestinationsAsync(cancellationToken);
+    }
+
+    public async Task<AssigneeLoads> GetAssigneeLoadsAsync(long taskId, CancellationToken cancellationToken)
+    {
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        if (!await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken) && !await triage.MayTriageAsync(task, cancellationToken))
+            return AssigneeLoads.NONE;
+
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        WorkspaceStanding standing = await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken);
+        long[] workloadTeams = tree.TeamIds.Where(teamId => tree.RightsIn(teamId, standing).Has(TeamRight.SeeWorkload)).ToArray();
+        if (workloadTeams.Length == 0)
+            return AssigneeLoads.NONE;
+
+        IQueryable<long> people = db.TeamMemberships.AsNoTracking()
+            .Where(membership => workloadTeams.Contains(membership.TeamId)
+                                 && membership.Role != TeamRole.Guest
+                                 && membership.Person.DeactivatedAt == null)
+            .Select(membership => membership.PersonId)
+            .Distinct();
+        List<long> personIds = await people.ToListAsync(cancellationToken);
+        if (personIds.Count == 0)
+            return AssigneeLoads.NONE;
+
+        int memberCapacity = await memberLoads.ReadMemberCapacityAsync(cancellationToken);
+        Dictionary<long, int> counts = await memberLoads.ReadOpenTasksAsync(people, cancellationToken);
+        return new AssigneeLoads(memberCapacity, personIds.ToDictionary(id => id, id => counts.GetValueOrDefault(id)));
     }
 
     public Task ReturnTaskAsync(ReturnTaskForm form, CancellationToken cancellationToken) =>

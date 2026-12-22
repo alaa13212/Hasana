@@ -60,6 +60,12 @@ public interface ITaskService
     Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Open task counts against the organisation's Member capacity for people in teams whose Workload the caller may open;
+    ///     none when the caller may neither assign nor triage the task.
+    /// </summary>
+    Task<AssigneeLoads> GetAssigneeLoadsAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Returns the caller's own task to its team's Intake with a note; refuses with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotReturned" />,
     ///     <see cref="Refusal.MissingNote" /> or <see cref="Refusal.NoteTooLong" />.
     /// </summary>

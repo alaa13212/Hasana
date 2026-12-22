@@ -17,10 +17,12 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Microsoft.Extensions.Logging
 @inject ITaskService TaskService
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
 @inject TimeProvider Clock
+@inject ILogger<TaskPane> Logger
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject IChangeFeed LiveFeed
@@ -187,10 +189,14 @@
                             @if (task.CanAssign)
                             {
                                 <PropertyPicker TValue="AssigneeChoice?" Id="task-assignee" Label="@Localizer["Assignee"]" Items="AssigneeChoices" ItemText="AssigneeText"
-                                                GroupText="AssigneeGroup" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Value="CurrentChoice" ValueChanged="AssignAsync">
+                                                GroupText="AssigneeGroup" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Value="CurrentChoice" ValueChanged="AssignAsync"
+                                                OnOpening="() => _assigneeLoads.BeginLoadAsync(TaskId)">
                                     <Leading Context="choice">
                                         <PersonAvatar PersonId="choice!.Value.PersonId" Name="@PersonName(choice.Value)" IsSmall="true"/>
                                     </Leading>
+                                    <Trailing Context="choice">
+                                        <AssigneeLoadBadge Loads="_assigneeLoads.Loads" PersonId="choice!.Value.PersonId"/>
+                                    </Trailing>
                                 </PropertyPicker>
                                 @if (task.Assignee is null && !task.IsTriageAwaited() && OwnChoice is { } own)
                                 {
@@ -387,6 +393,7 @@
     private readonly LiveGuard<string> _descriptionGuard = new();
     private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
+    private AssigneeLoadLoader _assigneeLoads = null!;
     private bool _isDraftOutdated;
     private string _storedDescription = string.Empty;
     private TaskFeed? _feed;
@@ -467,6 +474,7 @@
 
     public override async ValueTask DisposeAsync()
     {
+        _assigneeLoads.Dispose();
         await _watches.DisposeAsync();
         await _keeper.DisposeAsync();
         await base.DisposeAsync();
@@ -476,6 +484,7 @@
     {
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Description };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, ShowDraft, ResetDescription, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        _assigneeLoads = new AssigneeLoadLoader(TaskService, Clock, Logger, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
@@ -635,6 +644,7 @@
         }
         catch (RefusedException)
         {
+            _assigneeLoads.Clear();
             _task = null;
             _parent = null;
             _people = [];
