@@ -85,7 +85,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         DateOnly today = await TodayAsync(cancellationToken);
         TaskRowsReader reader = new(readScope, today);
         List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(reader, ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
-        DependencyLinesRequest lines = new(project.Id, homes.Select(home => home.Task).Where(readScope.Tasks), filter == TaskFilter.Incomplete, reader);
+        DependencyLinesRequest lines = new(project.Id, views.SelectMany(section => section.Tasks).ToList(), filter == TaskFilter.Incomplete, reader);
         ProjectDependencies dependencies = query.ShouldReadDependencies ? await dependencyLines.ReadAsync(lines, cancellationToken) : ProjectDependencies.None;
         return ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today));
     }

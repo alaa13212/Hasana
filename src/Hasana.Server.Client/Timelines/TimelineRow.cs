@@ -4,9 +4,9 @@ using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Timelines;
 
-/// <summary>One line of a Timeline: a band, of a section or with none of the tasks outside the project, or a dated task under it, with how far down it stands in pixels.</summary>
-/// <param name="Key">What tells the row from every other row.</param>
-/// <param name="Task">The task on the row; null for a section's band.</param>
+/// <summary>One line of a Timeline, with how far down it stands in pixels: a band, which names a section or the group of tasks outside the project, or a dated task under it.</summary>
+/// <param name="Section">The section the row belongs to; null in the group of tasks outside the project.</param>
+/// <param name="Task">The task on the row; null for a band.</param>
 public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? Section, TimelineTask? Task, int Top)
 {
     /// <summary>The height of every row, in pixels.</summary>
@@ -19,7 +19,7 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
     public bool IsOutside => Task is not null && Section is null;
 
     /// <summary>The classes that draw the row.</summary>
-    public string Class => Kind == TimelineRowKind.Section ? "timeline-row is-section" : "timeline-row";
+    public string Class => Kind == TimelineRowKind.Band ? "timeline-row is-section" : "timeline-row";
 
     /// <summary>The style that puts the row in its place.</summary>
     public string Place => $"--top: {Top.ToPixels()}";
@@ -48,7 +48,7 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
         void Add(SectionView? section, IReadOnlyList<TaskRow> tasks)
         {
             string key = section is null ? OUTSIDE_KEY : $"section-{SectionKeys.Of(section.Id)}";
-            rows.Add(new TimelineRow(TimelineRowKind.Section, key, section, null, rows.Count * HEIGHT));
+            rows.Add(new TimelineRow(TimelineRowKind.Band, key, section, null, rows.Count * HEIGHT));
             foreach (TaskRow task in tasks)
                 rows.Add(new TimelineRow(TimelineRowKind.Task, $"task-{task.Id}", section, new TimelineTask(task), rows.Count * HEIGHT));
         }

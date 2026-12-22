@@ -62,9 +62,9 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
         if (removed.Count == 0)
             return;
 
-        long[] linkedIds = removed.SelectMany(link => new[] { link.BlockingTaskId, link.BlockedTaskId }).Distinct().ToArray();
-        IEnumerable<LiveItem> tasks = linkedIds.Select(id => new LiveItem(LiveItemKind.Task, id));
-        await changes.DeleteInBulkAsync(links, [.. tasks, .. await reach.ProjectsListingAsync(db, linkedIds, cancellationToken)], cancellationToken);
+        long[] blockedIds = removed.Select(link => link.BlockedTaskId).Distinct().ToArray();
+        IEnumerable<LiveItem> tasks = removed.Select(link => link.BlockingTaskId).Union(blockedIds).Select(id => new LiveItem(LiveItemKind.Task, id));
+        await changes.DeleteInBulkAsync(links, [.. tasks, .. await reach.ProjectsListingAsync(db, blockedIds, cancellationToken)], cancellationToken);
     }
 
     public async Task MoveAsync(long fromTaskId, long toTaskId, CancellationToken cancellationToken)

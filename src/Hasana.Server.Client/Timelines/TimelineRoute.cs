@@ -18,7 +18,7 @@ public readonly record struct TimelineRoute(string Line, string Arrow)
     private const int ARROW_HALF_WIDTH = 4;
 
     /// <summary>The route <paramref name="type" /> ties between two bars.</summary>
-    public static TimelineRoute Between((TimelineBox Blocking, TimelineBox Blocked) bars, DependencyType type)
+    public static TimelineRoute Between(LinkedBoxes bars, DependencyType type)
     {
         bool isFromStart = type is DependencyType.StartToStart or DependencyType.StartToFinish;
         bool isToStart = type is DependencyType.FinishToStart or DependencyType.StartToStart;

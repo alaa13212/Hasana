@@ -2755,7 +2755,7 @@
 
     .timeline-bar {
         flex: none;
-        inline-size: max(var(--w), 0.5rem);
+        inline-size: max(var(--w), var(--timeline-least-bar));
         block-size: 1.25rem;
         border-radius: 0.3rem;
         background: var(--timeline-fill);
@@ -2816,7 +2816,7 @@
 
     /* A milestone is a diamond on the middle of its day. */
     .timeline-task.is-milestone {
-        margin-inline-start: -0.5rem;
+        margin-inline-start: calc(var(--timeline-diamond) / -2);
     }
 
     :is(.timeline-task, .agenda-task).is-milestone {
@@ -2837,14 +2837,21 @@
         rotate: 45deg;
     }
 
+    /* The square turned on its corner is as wide as its diagonal, which the chart sets. */
     .timeline-task.is-milestone .timeline-bar {
-        inline-size: 1rem;
-        block-size: 1rem;
+        --timeline-side: calc(var(--timeline-diamond) * 0.7071);
+        inline-size: var(--timeline-side);
+        block-size: var(--timeline-side);
+        margin-inline: calc((var(--timeline-diamond) - var(--timeline-side)) / 2);
+        scale: 1;
     }
 
-    /* A task of other projects is drawn in outline. */
+    /* A task of other projects is drawn in outline, with its stripes while it is paused. */
     .timeline-task.is-outside .timeline-bar {
         border: 1.5px dashed var(--timeline-fill);
+    }
+
+    .timeline-task.is-outside:not(.is-paused) .timeline-bar {
         background: transparent;
     }
 
@@ -2964,10 +2971,11 @@
         outline-offset: 2px;
     }
 
-    /* The card of a line opens where the line was picked and stays on the screen. */
+    /* The card of a line opens where the line was picked and stays on the screen: past its greatest height the tasks' names scroll. */
     .timeline-link-place {
+        --timeline-card: 13rem;
         position: fixed;
-        inset-block-start: clamp(0.5rem, calc(var(--y) + 0.5rem), 100dvh - 13rem);
+        inset-block-start: clamp(0.5rem, calc(var(--y) + 0.5rem), 100dvh - var(--timeline-card) - 0.5rem);
         inset-inline-start: clamp(0.5rem, var(--x), 100dvw - 23rem);
         z-index: 20;
     }
@@ -2977,12 +2985,24 @@
         flex-direction: column;
         gap: 0.75rem;
         inline-size: min(22rem, 100dvw - 1rem);
+        max-block-size: min(var(--timeline-card), 100dvh - 1rem);
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-box);
         background: var(--color-base-100);
         padding: 0.75rem;
         box-shadow: 0 4px 16px color-mix(in oklab, var(--color-base-content) 18%, transparent);
         outline: none;
+    }
+
+    .timeline-link-card > * {
+        flex: none;
+    }
+
+    .timeline-link-card > .timeline-link-names {
+        flex: 0 1 auto;
+        min-block-size: 1.5rem;
+        overflow-y: auto;
+        overflow-wrap: anywhere;
     }
 
     /* A refused change is told at the foot of the screen, wherever the chart is scrolled to. */

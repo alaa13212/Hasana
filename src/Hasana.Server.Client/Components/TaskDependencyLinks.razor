@@ -4,7 +4,7 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @inject IDependencyService Dependencies
-@inject IUndoOffers UndoOffers
+@inject IUndoableDependencies UndoableDependencies
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsAdding)
@@ -68,11 +68,7 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
 
     protected override void OnParametersSet() => _form.TaskId = Detail.Id;
 
-    private async Task SetAsync(DependencyForm form)
-    {
-        form.IsNoticeHeld = true;
-        UndoOffers.OfferShifts(Detail.Name, await Dependencies.SetDependencyAsync(form, CancellationToken.None));
-    }
+    private Task SetAsync(DependencyForm form) => UndoableDependencies.SetAsync(Detail.Name, form);
 
     private void Picked(long? taskId) => _form.OtherTaskId = taskId;
 

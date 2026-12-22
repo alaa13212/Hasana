@@ -56,11 +56,11 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
     [Theory]
     [InlineData("en", "Dependencies", "“Sketch the hero” blocks “Review shots” · Finish to start · The dates break this dependency")]
     [InlineData("ar", "الاعتماديات", "«Sketch the hero» تعترض «Review shots» · من النهاية إلى البداية · التواريخ تخالف هذا الاعتماد")]
-    public void Each_dependency_is_a_line_that_says_what_blocks_what_and_is_red_only_while_the_dates_break_it(string code, string group, string broken)
+    public void Each_dependency_is_a_line_that_says_what_blocks_what_and_is_red_and_on_top_only_while_the_dates_break_it(string code, string group, string broken)
     {
         UseLanguage(code);
 
-        IRenderedComponent<ProjectPage> page = ShowWith(Links(FITTING, BROKEN));
+        IRenderedComponent<ProjectPage> page = ShowWith(Links(BROKEN, FITTING));
 
         Assert.Equal(group, page.Find(".timeline-links").GetAttribute("aria-label"));
         Assert.Equal(["timeline-link-20-21", "timeline-link-20-23"], page.FindAll(".timeline-links [role=button]").Select(line => line.Id));
@@ -99,6 +99,7 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
         Assert.Equal("M1598 54 L1603 54 Q1607 54 1607 58 L1607 104 Q1607 108 1603 108 L1423 108 Q1419 108 1419 112 L1419 122 Q1419 126 1423 126 L1428 126",
             page.Find("#timeline-link-20-23 .timeline-link-line").GetAttribute("d"));
         Assert.Equal("M1598 54 L1603 54 Q1607 54 1607 58 L1607 158 Q1607 162 1611 162 L1912 162", page.Find("#timeline-link-20-30 .timeline-link-line").GetAttribute("d"));
+        Assert.EndsWith("--timeline-least-bar: 8px; --timeline-diamond: 18px", page.Find("#timeline-scroll").GetAttribute("style"));
     }
 
     [Fact]
@@ -161,7 +162,38 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
 
         await page.InvokeAsync(() => _dragging.DrawAsync(new DrawnLine(SKETCH, PAINT, 400, 300)));
 
-        Assert.Equal(words, page.Find("#timeline [role=alert]").TextContent.Trim());
+        Assert.StartsWith(words, page.Find("#timeline [role=alert]").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Close")]
+    [InlineData("ar", "إغلاق")]
+    public async Task A_refusal_goes_when_a_line_is_started_a_card_opens_or_the_person_closes_it(string code, string close)
+    {
+        UseLanguage(code);
+        Server.Refuse<IDependencyService, DateChangeResult>(service => service.SetDependencyAsync(default!, default), Refusal.DependencyCycle);
+        IRenderedComponent<ProjectPage> page = ShowWith(Links(FITTING));
+
+        await RefuseAsync();
+        page.Find("#timeline-task-20 + .timeline-dot").TriggerEvent("onpointerdown", new PointerEventArgs());
+        Assert.Empty(page.FindAll("#timeline [role=alert]"));
+
+        await RefuseAsync();
+        page.Find("#timeline-link-20-21").Click();
+        Assert.Empty(page.FindAll("#timeline [role=alert]"));
+
+        await RefuseAsync();
+        IElement button = page.Find("#timeline [role=alert] button");
+        Assert.Equal(close, button.GetAttribute("aria-label"));
+        button.Click();
+        Assert.Empty(page.FindAll("#timeline [role=alert]"));
+        Assert.Equal("timeline-scroll", _elements.Focused[^1]);
+
+        async Task RefuseAsync()
+        {
+            await page.InvokeAsync(() => _dragging.DrawAsync(new DrawnLine(SKETCH, REVIEW, 400, 300)));
+            Assert.Single(page.FindAll("#timeline [role=alert]"));
+        }
     }
 
     [Fact]
@@ -232,16 +264,29 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
     }
 
     [Fact]
-    public async Task The_card_closes_when_its_dependency_goes()
+    public async Task The_card_closes_for_good_when_its_dependency_goes_and_gives_the_chart_its_focus()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowWith(Links(FITTING));
         page.Find("#timeline-link-20-21").Click();
 
-        DefaultServerAnswers.AnswerProject(Server, Launch(Links()));
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        await ChangeAsync(Links());
 
         page.WaitForAssertion(() => Assert.Empty(page.FindAll("#timeline-link-card, #timeline-link-20-21")));
+        Assert.Equal("timeline-scroll", _elements.Focused[^1]);
+
+        int focused = _elements.Focused.Count;
+        await ChangeAsync(Links(FITTING));
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#timeline-link-20-21")));
+        Assert.Empty(page.FindAll("#timeline-link-card, .is-highlighted"));
+        Assert.Equal(focused, _elements.Focused.Count);
+
+        async Task ChangeAsync(ProjectDependencies dependencies)
+        {
+            DefaultServerAnswers.AnswerProject(Server, Launch(dependencies));
+            await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        }
     }
 
     [Fact]
@@ -259,17 +304,44 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> elsewhere = ShowWith(readOnly with { ChangeableTaskIds = new HashSet<long> { BETA } });
         elsewhere.Find("#timeline-link-20-21").Click();
 
-        Assert.Equal(["20", "21", "23", "30"], elsewhere.FindAll(".timeline-dot").Select(dot => dot.GetAttribute("data-draw-from")));
         Assert.Empty(elsewhere.FindAll("select#timeline-link-type, #timeline-link-remove"));
+    }
+
+    [Fact]
+    public void A_dot_shows_where_a_line_may_be_drawn_and_each_bar_says_whether_its_task_may_be_changed()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<ProjectPage> page = ShowWith(Links() with { ChangeableTaskIds = new HashSet<long> { BETA } });
+
+        Assert.Equal(["20", "21", "23", "30"], page.FindAll(".timeline-dot").Select(dot => dot.GetAttribute("data-draw-from")));
+        Assert.Equal(["20", "21", "23", "30"], page.FindAll(".timeline-canvas .timeline-task").Select(bar => bar.GetAttribute("data-draw-onto")));
+        Assert.Equal("30", Assert.Single(page.FindAll("[data-changeable]")).GetAttribute("data-draw-onto"));
+    }
+
+    [Fact]
+    public void The_only_bar_of_the_chart_has_no_dot()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerProject(Server, Launch(Links()) with { Sections = [new SectionView(null, null, [DESIGN.Tasks[0]])] });
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Single(page.FindAll("#timeline-task-20"));
+        Assert.Empty(page.FindAll(".timeline-dot"));
     }
 
     [Theory]
     [InlineData("en", "Outside this project", "Drag onto another bar to make that task wait on this one")]
     [InlineData("ar", "خارج هذا المشروع", "اسحب إلى شريط آخر لتنتظر مهمته هذه المهمة")]
-    public void Tasks_of_other_projects_that_block_stand_in_a_group_of_their_own_at_the_end(string code, string group, string draw)
+    public void Tasks_of_other_projects_that_block_stand_in_a_group_of_their_own_at_the_end_with_no_dot(string code, string group, string draw)
     {
         UseLanguage(code);
-        ProjectDependencies outside = Links(new DependencyLine(ENGINE, SKETCH, DependencyType.FinishToStart, IsInConflict: false)) with { OutsideTasks = [ENGINE_ROW] };
+        ProjectDependencies outside = Links(new DependencyLine(ENGINE, SKETCH, DependencyType.FinishToStart, IsInConflict: false)) with
+        {
+            OutsideTasks = [ENGINE_ROW], ChangeableTaskIds = new HashSet<long> { SKETCH, ENGINE },
+        };
 
         IRenderedComponent<ProjectPage> page = ShowWith(outside);
 
@@ -279,7 +351,9 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
         Assert.Contains("is-outside", page.Find("#timeline-task-50").ClassList);
         Assert.DoesNotContain("is-outside", page.Find("#timeline-task-20").ClassList);
         Assert.Single(page.FindAll("#timeline-link-50-20"));
-        Assert.Equal(draw, page.Find("#timeline-task-50 + .timeline-dot").GetAttribute("title"));
+        Assert.Equal(draw, page.Find("#timeline-task-20 + .timeline-dot").GetAttribute("title"));
+        Assert.Empty(page.FindAll("#timeline-task-50 + .timeline-dot"));
+        Assert.True(page.Find("#timeline-task-50").HasAttribute("data-changeable"));
         Assert.DoesNotContain(group, ShowWith(Links(FITTING)).Markup);
     }
 

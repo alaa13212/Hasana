@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>Items in lists or columns that the browser lets people drag, by mouse or touch.</summary>
+/// <summary>What the browser lets people drag, by mouse or touch: items in lists, columns or slots, and lines from one bar of a chart to another.</summary>
 public interface IBrowserDragging
 {
     /// <summary>

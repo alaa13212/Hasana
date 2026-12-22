@@ -12,37 +12,39 @@ internal sealed class ProjectDependencyLines(HasanaDbContext db, IDependencyConf
 {
     public async Task<ProjectDependencies> ReadAsync(DependencyLinesRequest request, CancellationToken cancellationToken)
     {
-        IQueryable<TaskItem> readable = db.Tasks.Where(request.Reader.Scope.Tasks);
-        IQueryable<TaskItem> shown = request.Shown;
-        IQueryable<TaskItem> dated = shown.Where(task => task.DueDate != null);
-        IQueryable<TaskItem> outside = OutsideOf(request, readable.Where(task => task.LinksToBlockedTasks.Any(link => dated.Any(blocked => blocked.Id == link.BlockedTaskId))));
-        IQueryable<Dependency> drawn = db.Dependencies.Where(link =>
-            (dated.Any(task => task.Id == link.BlockedTaskId) && readable.Any(task => task.Id == link.BlockingTaskId))
-            || (outside.Any(task => task.Id == link.BlockedTaskId) && (dated.Any(task => task.Id == link.BlockingTaskId) || outside.Any(task => task.Id == link.BlockingTaskId))));
-        List<long> waitingOnPrivate = await db.Dependencies
-            .Where(link => link.BlockingTask.ClosedAt == null && link.BlockedTask.ClosedAt == null
-                                                              && shown.Any(task => task.Id == link.BlockedTaskId) && !readable.Any(task => task.Id == link.BlockingTaskId))
-            .Select(link => link.BlockedTaskId)
-            .Distinct()
+        long[] shownIds = request.Shown.Select(task => task.Id).ToArray();
+        HashSet<long> dated = request.Shown.Where(task => task.DueDate is not null).Select(task => task.Id).ToHashSet();
+        List<WaitingLink> links = await db.Dependencies.Where(link => shownIds.Contains(link.BlockedTaskId))
+            .Select(link => new WaitingLink(link.BlockingTaskId, link.BlockedTaskId, link.BlockingTask.ClosedAt == null && link.BlockedTask.ClosedAt == null))
             .ToListAsync(cancellationToken);
-        IEnumerable<TaskRow> outsideRows = await taskRows.ReadRowsAsync(outside, request.Reader.Today, cancellationToken);
-        HashSet<long> changeable = [.. await access.FindChangeableAsync(dated, cancellationToken), .. await access.FindChangeableAsync(outside, cancellationToken)];
+        long[] blockingIds = links.Select(link => link.BlockingTaskId).Distinct().ToArray();
+        HashSet<long> readable = (await db.Tasks.Where(request.Reader.Scope.Tasks).Where(task => blockingIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        long[] knownIds = links.Where(link => dated.Contains(link.BlockedTaskId) && readable.Contains(link.BlockingTaskId)).Select(link => link.BlockingTaskId).Distinct().ToArray();
+        List<TaskRow> outside = await taskRows.ReadRowsAsync(OutsideOf(request, knownIds), request.Reader.Today, cancellationToken);
+        long[] datedIds = [.. dated];
+        long[] outsideIds = outside.Select(task => task.Id).ToArray();
+        long[] barIds = [.. datedIds, .. outsideIds];
+        IQueryable<Dependency> drawn = db.Dependencies.Where(link =>
+            (datedIds.Contains(link.BlockedTaskId) && knownIds.Contains(link.BlockingTaskId)) || (outsideIds.Contains(link.BlockedTaskId) && barIds.Contains(link.BlockingTaskId)));
         return new ProjectDependencies
         {
             Lines = await conflicts.ReadLinesAsync(drawn, cancellationToken),
-            OutsideTasks = outsideRows.OrderBy(row => row.StartDate ?? row.DueDate).ThenBy(row => row.Id).ToList(),
-            TaskIdsWaitingOnPrivate = waitingOnPrivate,
-            ChangeableTaskIds = changeable,
+            OutsideTasks = outside.OrderBy(row => row.StartDate ?? row.DueDate).ThenBy(row => row.Id).ToList(),
+            TaskIdsWaitingOnPrivate = links.Where(link => link.IsOpen && !readable.Contains(link.BlockingTaskId)).Select(link => link.BlockedTaskId).Distinct().ToList(),
+            ChangeableTaskIds = await access.FindChangeableAsync(db.Tasks.Where(task => barIds.Contains(task.Id)), cancellationToken),
         };
     }
 
-    /// <summary>The dated ones of <paramref name="blocking" /> in no list of the project, themselves or through a task above, open ones alone when the project shows no others.</summary>
-    private static IQueryable<TaskItem> OutsideOf(DependencyLinesRequest request, IQueryable<TaskItem> blocking)
+    /// <summary>The dated ones of the tasks with <paramref name="blockingIds" /> in no list of the project, themselves or through a task above, open ones alone when the project shows no others.</summary>
+    private IQueryable<TaskItem> OutsideOf(DependencyLinesRequest request, long[] blockingIds)
     {
         long projectId = request.ProjectId;
-        IQueryable<TaskItem> outside = blocking.Where(task => task.DueDate != null
-                                                              && !task.Homes.Any(home => home.ProjectId == projectId)
-                                                              && !task.Ancestors.Any(above => above.Ancestor.Homes.Any(home => home.ProjectId == projectId)));
+        IQueryable<TaskItem> outside = db.Tasks.Where(task => blockingIds.Contains(task.Id) && task.DueDate != null
+                                                                                          && !task.Homes.Any(home => home.ProjectId == projectId)
+                                                                                          && !task.Ancestors.Any(above => above.Ancestor.Homes.Any(home => home.ProjectId == projectId)));
         return request.IsOpenOnly ? outside.Where(task => task.ClosedAt == null) : outside;
     }
+
+    /// <summary>What a task shown waits on, and whether both tasks are open.</summary>
+    private sealed record WaitingLink(long BlockingTaskId, long BlockedTaskId, bool IsOpen);
 }

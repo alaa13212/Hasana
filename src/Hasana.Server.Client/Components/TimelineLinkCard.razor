@@ -8,7 +8,7 @@
 <MenuBackdrop OnClick="OnClose"/>
 <div class="timeline-link-place" dir="ltr" style="@($"--x: {((int)Pick.X).ToPixels()}; --y: {((int)Pick.Y).ToPixels()}")">
     <div id="@CARD_ID" class="timeline-link-card" dir="@Language.Current.HtmlDirection" role="dialog" aria-label="@Localizer["Dependency"]" tabindex="-1" @onkeydown="CloseOnEscapeAsync">
-        <p class="wrap-anywhere">@Localizer.WithUserText("TaskBlocksTask", Link.Blocking.Name, Link.Blocked.Name)</p>
+        <p class="timeline-link-names">@Localizer.WithUserText("TaskBlocksTask", Link.Blocking.Name, Link.Blocked.Name)</p>
         @if (Link.Dependency.IsInConflict)
         {
             <p class="text-error text-sm">@Localizer["DependencyInConflict"]</p>

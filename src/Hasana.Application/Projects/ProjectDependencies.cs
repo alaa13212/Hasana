@@ -20,9 +20,9 @@ public sealed record ProjectDependencies
     /// <summary>The ids of the dated tasks shown and of <see cref="OutsideTasks" /> that the caller may change.</summary>
     public IReadOnlySet<long> ChangeableTaskIds { get; init; } = new HashSet<long>();
 
-    /// <summary>The ids of the open tasks whose dates break a dependency on an open task they wait on that the caller may read.</summary>
-    public IReadOnlySet<long> TaskIdsInConflict => Lines.Where(line => line.IsInConflict).Select(line => line.BlockedTaskId).ToHashSet();
-
     /// <summary>Whether the caller may link the two tasks, retype their dependency and remove it: they may change either.</summary>
     public bool CanLink(long taskId, long otherTaskId) => ChangeableTaskIds.Contains(taskId) || ChangeableTaskIds.Contains(otherTaskId);
+
+    /// <summary>The ids of the open tasks whose dates break a dependency on an open task they wait on that the caller may read, found anew at each call.</summary>
+    public IReadOnlySet<long> FindTaskIdsInConflict() => Lines.Where(line => line.IsInConflict).Select(line => line.BlockedTaskId).ToHashSet();
 }

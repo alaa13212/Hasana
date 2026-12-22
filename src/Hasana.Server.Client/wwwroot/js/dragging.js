@@ -153,8 +153,8 @@ const SCROLL_STEP_PX = 16;
 const SCROLL_START_PX = 8;
 
 /**
- * Lets a line be drawn from the dot of a bar under root, which scrolls while the pointer is at its edges, onto another bar, and
- * lets Enter and Space click the line that has focus, until the returned handle's remove is called. Escape ends a drawing with no line.
+ * Lets a line be drawn from the dot of a bar under root, which scrolls while the pointer is at its edges, onto another bar
+ * when the person may change the task of either, and lets Enter and Space click the line that has focus, until the returned handle's remove is called. Escape ends a drawing with no line.
  */
 export function enableDrawing(root, receiver) {
     let drawing = null;
@@ -170,7 +170,7 @@ export function enableDrawing(root, receiver) {
         event.preventDefault();
         dot.setPointerCapture(event.pointerId);
         const point = pointOf(event);
-        drawing = { taskId: dot.dataset.drawFrom, pointerId: event.pointerId, first: point, point };
+        drawing = { taskId: dot.dataset.drawFrom, isChangeable: isChangeable(dot.parentElement.querySelector(BAR)), pointerId: event.pointerId, first: point, point };
         root.dataset.drawing = "";
         addEventListener("pointermove", follow);
         addEventListener("pointerup", finish);
@@ -213,11 +213,11 @@ export function enableDrawing(root, receiver) {
         });
     }
 
-    /** The bar under the point, other than the one the line is drawn from. */
+    /** The bar under the point that the line may end on: not the one it is drawn from, and one of the two of a task the person may change. */
     function barAt(point) {
         const row = document.elementFromPoint(point.x, point.y)?.closest(`${BAR}, ${DOT}`)?.parentElement;
-        const dot = row && root.contains(row) ? row.querySelector(DOT) : null;
-        return dot && dot.dataset.drawFrom !== drawing.taskId ? row.querySelector(BAR) : null;
+        const bar = row && root.contains(row) ? row.querySelector(BAR) : null;
+        return bar && bar.dataset.drawOnto !== drawing.taskId && (drawing.isChangeable || isChangeable(bar)) ? bar : null;
     }
 
     function mark(bar) {
@@ -235,7 +235,7 @@ export function enableDrawing(root, receiver) {
 
         const { taskId } = drawing;
         const { x, y } = pointOf(event);
-        const toTaskId = barAt({ x, y })?.parentElement.querySelector(DOT).dataset.drawFrom;
+        const toTaskId = barAt({ x, y })?.dataset.drawOnto;
         stop();
         if (toTaskId)
             receiver.invokeMethodAsync(LINE_DRAWN_CALLBACK, { fromTaskId: Number(taskId), toTaskId: Number(toTaskId), x, y });
@@ -273,6 +273,11 @@ export function enableDrawing(root, receiver) {
     }
 
     return { remove };
+}
+
+/** Whether the person may change the task of this bar. */
+function isChangeable(bar) {
+    return "changeable" in bar.dataset;
 }
 
 /** How far to scroll along one axis for a pointer at position that started at first, between the edges near and far: further the closer it is to one it moved towards. */

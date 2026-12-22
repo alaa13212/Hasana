@@ -4,7 +4,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(IsOutside ? "is-outside" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")" aria-current="@(IsOpen ? "true" : null)"
-        @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
+        data-draw-onto="@Task.Row.Id" data-changeable="@CanChange" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="timeline-bar" aria-hidden="true"></span>
     <span class="timeline-label">
         <span class="timeline-task-name" @onclick="() => OnOpenName.InvokeAsync(Task.Row.Id)" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
@@ -28,7 +28,7 @@
 </button>
 @if (CanDraw)
 {
-    <span class="timeline-dot" aria-hidden="true" data-draw-from="@Task.Row.Id" title="@Localizer["DrawDependency"]" style="@($"--x: {Task.EndsOn(Scale).Right.ToPixels()}")"></span>
+    <span class="timeline-dot" aria-hidden="true" data-draw-from="@Task.Row.Id" title="@Localizer["DrawDependency"]" style="@($"--x: {Task.EndsOn(Scale).Right.ToPixels()}")" @onpointerdown="OnDrawing"></span>
 }
 
 @code {
@@ -52,9 +52,17 @@
     [Parameter]
     public bool IsWaitingOnPrivate { get; set; }
 
+    /// <summary>Whether the person may change the task, and so link it to any other.</summary>
+    [Parameter]
+    public bool CanChange { get; set; }
+
     /// <summary>Whether the bar has a dot at its end to draw a dependency from.</summary>
     [Parameter]
     public bool CanDraw { get; set; }
+
+    /// <summary>Runs when the person starts to draw from the dot.</summary>
+    [Parameter]
+    public EventCallback OnDrawing { get; set; }
 
     /// <summary>Runs with the task's id when its bar is clicked.</summary>
     [Parameter]

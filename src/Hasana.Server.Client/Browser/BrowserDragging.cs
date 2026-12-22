@@ -3,7 +3,7 @@ using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary><see cref="IBrowserDragging" /> over SortableJS, through <c>js/dragging.js</c>.</summary>
+/// <summary><see cref="IBrowserDragging" /> through <c>js/dragging.js</c>, which drags items with SortableJS and draws lines itself.</summary>
 internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 {
     private const string IMPORT = "import";
