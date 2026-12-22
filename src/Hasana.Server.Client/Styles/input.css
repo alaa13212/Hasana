@@ -1265,10 +1265,17 @@
         white-space: normal;
     }
 
-    /* A value lines up with its column whichever way its own words run. */
-    [dir=rtl] .portfolio-value:dir(ltr),
-    [dir=ltr] .portfolio-value:dir(rtl) {
+    /* Text lines up with its column or row whichever way its own words run. */
+    [dir=rtl] :is(.portfolio-value, .item-asked):dir(ltr),
+    [dir=ltr] :is(.portfolio-value, .item-asked):dir(rtl) {
         text-align: end;
+    }
+
+    /* The ellipsis of a cut question hangs past the row's edge, where the clamp would hide it without this room. */
+    [dir=rtl] .item-asked:dir(ltr),
+    [dir=ltr] .item-asked:dir(rtl) {
+        margin-inline-end: -1em;
+        padding-inline-end: 1em;
     }
 
     .filter-popover.portfolio-columns-panel {

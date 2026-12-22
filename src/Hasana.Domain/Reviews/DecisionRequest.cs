@@ -123,12 +123,12 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
         if (window.Take(round))
         {
             reminders.Add(round.TeamId is { } teamId
-                ? new Reminder(window.IsLate ? NoticeKind.TeamDecisionLate : NoticeKind.TeamDecisionDueSoon, round.AuthorId, TeamId: teamId)
-                : new Reminder(window.IsLate ? NoticeKind.DecisionLate : NoticeKind.DecisionDueSoon, round.AuthorId, round.DeciderId));
+                ? new Reminder(window.IsLate ? NoticeKind.TeamDecisionLate : NoticeKind.TeamDecisionDueSoon, round.AuthorId, TeamId: teamId, DecisionRound: round)
+                : new Reminder(window.IsLate ? NoticeKind.DecisionLate : NoticeKind.DecisionDueSoon, round.AuthorId, round.DeciderId, DecisionRound: round));
         }
 
         if (window.TakeForAuthor(round))
-            reminders.Add(new Reminder(NoticeKind.DecisionLateForAuthor, round.AuthorId, round.AuthorId));
+            reminders.Add(new Reminder(NoticeKind.DecisionLateForAuthor, round.AuthorId, round.AuthorId, DecisionRound: round));
 
         return reminders;
     }

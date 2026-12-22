@@ -6312,4 +6312,22 @@
   <data name="RecentAssignees" xml:space="preserve">
     <value>Recent</value>
   </data>
+  <data name="InboxMoreWaitingZero" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingOne" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingTwo" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingFew" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingMany" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="InboxMoreWaitingOther" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
 </root>

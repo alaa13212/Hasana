@@ -41,8 +41,8 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceDepartureAsync(Departure departure, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people with <paramref name="reviewerIds" />, apart from the caller, that they are asked to review <paramref name="task" />.</summary>
-    Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<long> reviewerIds, CancellationToken cancellationToken);
+    /// <summary>Tells the reviewers of <paramref name="asks" />, apart from the caller, that they are asked to review <paramref name="task" />, one notice per person for all rounds asked together.</summary>
+    Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<ReviewAsk> asks, CancellationToken cancellationToken);
 
     /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which <paramref name="verdict" /> a reviewer gave; nobody is told of their own.</summary>
     Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken);
@@ -50,8 +50,8 @@ internal interface INoticeProducer
     /// <summary>Tells the assignee of <paramref name="task" />, or the round's Author while it has none, what GitHub came to on a pull request.</summary>
     Task ProducePullRequestAsync(TaskItem task, PullRequestNotice pull, CancellationToken cancellationToken);
 
-    /// <summary>Tells the person with <paramref name="deciderId" />, apart from the caller, that they are asked to decide on <paramref name="task" />.</summary>
-    Task ProduceDecisionRequestedAsync(TaskItem task, long deciderId, CancellationToken cancellationToken);
+    /// <summary>Tells the decider named by <paramref name="ask" />, apart from the caller, that they are asked to decide on <paramref name="task" />.</summary>
+    Task ProduceDecisionRequestedAsync(TaskItem task, DecisionAsk ask, CancellationToken cancellationToken);
 
     /// <summary>Tells the Author of <paramref name="round" /> and the assignee of <paramref name="task" />, apart from the decider, what was decided.</summary>
     Task ProduceDecisionAsync(TaskItem task, DecisionRound round, CancellationToken cancellationToken);
@@ -153,11 +153,11 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceMilestoneLateAsync(TaskItem milestone, long? changedById, CancellationToken cancellationToken);
 
-    /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Work review awaits routing.</summary>
-    Task ProduceTeamReviewRequestedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+    /// <summary>Tells the leads and Dispatchers of the team named by <paramref name="ask" />, or the nearest ancestor leads if it has none, that Work review rounds await routing.</summary>
+    Task ProduceTeamReviewRequestedAsync(TaskItem task, TeamReviewAsk ask, CancellationToken cancellationToken);
 
-    /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that a Decision request awaits routing.</summary>
-    Task ProduceTeamDecisionRequestedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+    /// <summary>Tells the leads and Dispatchers of the team named by <paramref name="ask" />, or the nearest ancestor leads if it has none, that a Decision request awaits routing.</summary>
+    Task ProduceTeamDecisionRequestedAsync(TaskItem task, TeamDecisionAsk ask, CancellationToken cancellationToken);
 
     /// <summary>Tells the new reviewer and the deliverable's Author that a reviewer handed the review to a teammate.</summary>
     Task ProduceReviewHandedAsync(TaskItem task, ReviewHandOffNotice handOff, CancellationToken cancellationToken);
@@ -187,7 +187,15 @@ internal interface INoticeProducer
     Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 }
 
-internal readonly record struct ReviewHandOffNotice(long AuthorId, long NewReviewerId);
+internal readonly record struct ReviewAsk(ReviewRound Round, IReadOnlyList<long> ReviewerIds);
+
+internal readonly record struct TeamReviewAsk(long TeamId, IReadOnlyList<ReviewRound> Rounds);
+
+internal readonly record struct DecisionAsk(DecisionRound Round, long DeciderId);
+
+internal readonly record struct TeamDecisionAsk(DecisionRound Round, long TeamId);
+
+internal readonly record struct ReviewHandOffNotice(ReviewRound Round, long NewReviewerId);
 
 /// <summary>What GitHub came to on a pull request a round of <paramref name="AuthorId" /> is about, and the requester to tell if it rejected the task.</summary>
 internal readonly record struct PullRequestNotice(NoticeKind Kind, long AuthorId, long? RequesterId = null);

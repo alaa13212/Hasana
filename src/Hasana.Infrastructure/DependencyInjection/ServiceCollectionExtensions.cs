@@ -252,6 +252,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeWriter, NoticeWriter>();
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
+        services.AddScoped<IInboxStandingReader, InboxStandingReader>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddJob<SnoozeEnd, SnoozeEndHandler>();

@@ -189,6 +189,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
 
+    public DbSet<InboxItemReviewRound> InboxItemReviewRounds => Set<InboxItemReviewRound>();
+
+    public DbSet<InboxItemDecisionRound> InboxItemDecisionRounds => Set<InboxItemDecisionRound>();
+
     public DbSet<WorkReview> WorkReviews => Set<WorkReview>();
 
     public DbSet<Deliverable> Deliverables => Set<Deliverable>();

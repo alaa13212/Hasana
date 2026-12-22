@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IJobQueue jobs, TimeProvider clock) : IInboxService
+internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IInboxStandingReader standings, IJobQueue jobs, TimeProvider clock) : IInboxService
 {
     public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
     {
@@ -94,7 +94,8 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
             .ToDictionary(task => task.Id, task => task.PageProjectId);
         Language language = pageLanguage.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
         IReadOnlySet<AccessItem> readable = await visibility.ReadableAmongAsync(scope, read.Select(item => item.AccessRequest?.Item).OfType<AccessItem>().ToList(), cancellationToken);
-        return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable), language)).ToList();
+        IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
+        return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable, asked[item.Id]), language)).ToList();
     }
 
     private InboxItemView ViewOf(Placed placed, Language language)
@@ -105,7 +106,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
             ? new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
                 item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name)
             : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item)), language);
-        return InboxItemView.From(item, new InboxItemReadout(text, placed.ProjectId, request is null ? null : AccessRequestView.From(request)));
+        return InboxItemView.From(item, new InboxItemReadout(text, placed.ProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing));
     }
 
     /// <summary>The wording of an item about an Access request, naming the item asked for only when <paramref name="isReadable" />.</summary>
@@ -136,5 +137,5 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     private async Task<InboxItem> FindAsync(long itemId, CancellationToken cancellationToken) =>
         await (await OwnAsync(cancellationToken)).SingleOrDefaultAsync(item => item.Id == itemId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownInboxItem);
 
-    private sealed record Placed(InboxItem Item, long? ProjectId, IReadOnlySet<AccessItem> ReadableAskedFor);
+    private sealed record Placed(InboxItem Item, long? ProjectId, IReadOnlySet<AccessItem> ReadableAskedFor, AskedStanding Standing);
 }
