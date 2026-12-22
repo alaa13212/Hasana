@@ -35,6 +35,9 @@ public sealed class RawItem
     /// <summary>Whether content is stored under <see cref="StorageKey" />.</summary>
     public bool IsStored { get; set; }
 
+    /// <summary>Whether the stored content shows Asana planned the project: dates of the project, a milestone or a status update.</summary>
+    public bool HasPlan { get; set; }
+
     /// <summary>The key the content being fetched is stored under until the fetch is recorded; null when none is.</summary>
     [StringLength(STORAGE_KEY_LENGTH)] public string? PendingKey { get; set; }
 

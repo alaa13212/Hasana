@@ -208,13 +208,15 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
             "files/3001/hero.png", "project.json", "sections.json", "shared/portfolios.json", "shared/portfolios/4001/items.json",
             "shared/portfolios/4001/members.json", "shared/portfolios/4002/items.json", "shared/portfolios/4002/members.json",
             "shared/portfolios/4002/portfolio.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
-            "shared/workspace_memberships.json", "status_updates.json", "tasks.json", "tasks/2001/attachments.json", "tasks/2001/stories.json", "tasks/2001/subtasks.json",
-            "tasks/2002/attachments.json", "tasks/2002/stories.json", "tasks/2003/attachments.json", "tasks/2003/stories.json",
+            "shared/workspace_memberships.json", "status_updates.json", "tasks.json", "tasks/2001/attachments.json", "tasks/2001/dependents.json", "tasks/2001/stories.json", "tasks/2001/subtasks.json",
+            "tasks/2002/attachments.json", "tasks/2002/dependencies.json", "tasks/2002/stories.json", "tasks/2003/attachments.json", "tasks/2003/stories.json",
         ], spring.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("a picture", spring["files/3001/hero.png"]);
         Assert.Contains("docs.google.com/document/d/brief", spring["tasks/2001/attachments.json"]);
         Assert.Contains("\"completed_at\":\"2025-03-01T10:00:00.000Z\"", spring["tasks.json"]);
         Assert.Contains("\"likes\"", spring["tasks.json"]);
+        Assert.Contains("\"dependency_type\":\"start_to_start\"", spring["tasks/2002/dependencies.json"]);
+        Assert.Contains("\"dependency_type\":\"start_to_start\"", spring["tasks/2001/dependents.json"]);
         Assert.Equal("the plan", (await ZipAsync("Old site"))["files/3003/plan.pdf"]);
         Assert.Contains("\"access_level\":\"viewer\"", spring["shared/portfolios/4001/members.json"]);
         Assert.Contains("\"gid\":\"1002\"", spring["shared/portfolios/4002/items.json"]);

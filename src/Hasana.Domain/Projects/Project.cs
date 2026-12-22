@@ -74,8 +74,11 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>When the project was completed; null while it is open.</summary>
     public DateTimeOffset? CompletedAt { get; private set; }
 
-    /// <summary>The id of the person who completed the project; null while it is open.</summary>
+    /// <summary>The id of the person who completed the project; null while it is open and for one completed in Asana.</summary>
     public long? CompletedById { get; private set; }
+
+    /// <summary>Whether the project was ever reopened in Hasana.</summary>
+    public bool IsReopened { get; private set; }
 
     /// <summary>
     ///     Whether the project is archived: out of the side navigation, the default project list, the team page's project list and project pickers, the filter
@@ -127,7 +130,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     public Team Team { get; set; } = null!;
 
-    /// <summary>The person who completed the project.</summary>
+    /// <summary>The person who completed the project; null as <see cref="CompletedById" /> is.</summary>
     public Person? CompletedBy { get; set; }
 
     /// <summary>The person answerable for the project's Status updates.</summary>
@@ -148,8 +151,8 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Replaces the Project description.</summary>
     public void Describe(StoredText description) => Description = description.Value;
 
-    /// <summary>Marks the project completed by <paramref name="personId" /> at <paramref name="at" />.</summary>
-    public void Complete(long personId, DateTimeOffset at)
+    /// <summary>Marks the project completed by <paramref name="personId" />, null for a completion in Asana, at <paramref name="at" />.</summary>
+    public void Complete(long? personId, DateTimeOffset at)
     {
         CompletedAt = at;
         CompletedById = personId;
@@ -170,6 +173,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     {
         CompletedAt = null;
         CompletedById = null;
+        IsReopened = true;
         PastTargetFinishToldFor = null;
         RestartStatusCadence(at);
     }
@@ -180,6 +184,13 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
         StartDate = startDate;
         TargetFinish = targetFinish;
         FirstTargetFinish ??= targetFinish;
+    }
+
+    /// <summary>Marks a Target finish that passed before <paramref name="today" /> as already told of.</summary>
+    public void CountPassedTargetFinishAsTold(DateOnly today)
+    {
+        if (TargetFinish < today)
+            PastTargetFinishToldFor = TargetFinish;
     }
 
     /// <summary>Whether the project is an open Delivery project whose Target finish is before <paramref name="today" />.</summary>

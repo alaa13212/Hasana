@@ -38,13 +38,14 @@ internal sealed class StatusUpdateService(
     {
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
         bool canEdit = await access.CanWorkAsync(project.TeamId, cancellationToken);
-        List<StatusUpdate> newestFirst = await db.StatusUpdates.AsNoTracking().Include(update => update.Author)
-            .Where(update => update.ProjectId == projectId).NewestFirst()
-            .ToListAsync(cancellationToken);
-        StatusUpdateView? latest = newestFirst.Count > 0 ? await ViewAsync(newestFirst[0], canEdit, cancellationToken) : null;
+        IQueryable<StatusUpdate> newestFirst = db.StatusUpdates.AsNoTracking().Where(update => update.ProjectId == projectId).NewestFirst();
+        StatusUpdate? latest = await newestFirst.Include(update => update.Author).FirstOrDefaultAsync(cancellationToken);
+        List<StatusUpdateSummary> earlier = latest is null
+            ? []
+            : await newestFirst.Where(update => update.Id != latest.Id && update.PostedAt <= latest.PostedAt).Select(StatusUpdateSummary.FROM_STATUS_UPDATE).ToListAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        StatusMark? latestMark = newestFirst.Count > 0 ? new StatusMark(newestFirst[0].PostedAt, newestFirst[0].Value) : null;
-        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest, newestFirst.Skip(1).Select(StatusUpdateSummary.From).ToList())
+        StatusMark? latestMark = latest is null ? null : new StatusMark(latest.PostedAt, latest.Value, latest.IsImported);
+        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest is null ? null : await ViewAsync(latest, canEdit, cancellationToken), earlier)
         {
             IsStatusLate = StatusSchedule.Of(project, calendar).OwingAfter(latestMark) is { IsLate: true },
         };
@@ -163,13 +164,13 @@ internal sealed class StatusUpdateService(
         }, cancellationToken);
 
     /// <summary>
-    ///     Reopens a completed project whose latest Status update, once an edit or a deletion is in, is no longer a Complete one: the update that completed it was
-    ///     edited to another status or deleted. The edited update is the tracked entity the query hands back, so its new value counts.
+    ///     Reopens a project completed in Hasana whose latest Status update, once an edit or the deletion of the one with the id <paramref name="deletedId" /> is in, is not a Complete one. A project
+    ///     completed in Asana stays completed.
     /// </summary>
     private async Task ReopenUnlessLatestIsCompleteAsync(long projectId, long? deletedId, CancellationToken cancellationToken)
     {
         Project project = await db.Projects.SingleAsync(item => item.Id == projectId, cancellationToken);
-        if (!project.IsCompleted)
+        if (project is not { IsCompleted: true, CompletedById: not null })
             return;
 
         StatusUpdate? latest = await db.StatusUpdates.Where(item => item.ProjectId == projectId && item.Id != deletedId)
@@ -214,9 +215,10 @@ internal sealed class StatusUpdateService(
         MilestoneCount owned = await milestones.CountAsync(projectId, cancellationToken);
         return new ProgressSnapshot(total, completed, owned.Count, owned.ReachedCount, lateCount);
     }
-    /// <summary>When the newest Status update of the project with <paramref name="projectId" /> was posted and what it said; null for none.</summary>
+
+    /// <summary>When the newest Status update of the project with <paramref name="projectId" /> was posted and what it said, as saved; null for none.</summary>
     private Task<StatusMark?> ReadLatestMarkAsync(long projectId, CancellationToken cancellationToken) =>
         db.StatusUpdates.AsNoTracking().Where(update => update.ProjectId == projectId).NewestFirst()
-            .Select(update => (StatusMark?)new StatusMark(update.PostedAt, update.Value))
+            .Select(update => (StatusMark?)new StatusMark(update.PostedAt, update.Value, update.IsImported))
             .FirstOrDefaultAsync(cancellationToken);
 }

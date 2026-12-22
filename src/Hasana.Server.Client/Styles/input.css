@@ -612,6 +612,25 @@
         font-size: 0.875rem;
     }
 
+    /* The picked words end before the arrow. */
+    .select > select {
+        overflow: clip;
+        overflow-clip-margin: content-box;
+        padding-inline-end: 2.2rem;
+    }
+
+    /* A picker of long names shows the whole one picked, on as many lines as it needs. */
+    .select-wrap {
+        block-size: auto;
+        min-block-size: var(--size);
+    }
+
+    .select-wrap > select {
+        block-size: auto;
+        padding-block: 0.35rem;
+        white-space: normal;
+    }
+
     .select-sm > select {
         padding-inline-end: 1.9rem;
     }
@@ -1508,7 +1527,8 @@
         white-space: nowrap;
     }
 
-    .badge.owed-mark {
+    .badge.owed-mark,
+    .badge.name-badge {
         white-space: normal;
     }
 
