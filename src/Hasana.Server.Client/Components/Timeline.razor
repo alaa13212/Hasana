@@ -10,7 +10,7 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_scale is { } scale)
+@if (_calendar is { } calendar && _scale is { } scale)
 {
     <div id="timeline" class="timeline">
         <div class="timeline-tools">
@@ -53,6 +53,7 @@
             </div>
         </div>
     </div>
+    <TimelineAgenda Detail="Detail" Calendar="calendar" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
 }
 else
 {
@@ -71,7 +72,7 @@ else
     private IReadOnlyList<TimelineRow> _rows = [];
     private IReadOnlyList<TimelineLine> _lines = [];
 
-    /// <summary>The Delivery project whose tasks and dates the Timeline lays out.</summary>
+    /// <summary>The Delivery project whose tasks and dates the Timeline lays out, as a chart or, on a phone, as an agenda.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
 
@@ -79,7 +80,7 @@ else
     [Parameter]
     public long? OpenTaskId { get; set; }
 
-    /// <summary>Runs with the id of the task whose bar is clicked.</summary>
+    /// <summary>Runs with the id of the task whose bar is clicked or that is tapped in the agenda.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 

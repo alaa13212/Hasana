@@ -16,6 +16,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string SCROLL_INTO_VIEW = "scrollIntoView";
     private const string SCROLL_SIDEWAYS_TO = "scrollSidewaysTo";
     private const string SCROLL_SIDEWAYS_BY = "scrollSidewaysBy";
+    private const string SCROLL_DOWN_TO = "scrollDownTo";
     private const string ENABLE_RESIZING = "enableResizing";
 
     public Task SelectTextAsync(string elementId) => CallAsync(SELECT_TEXT, elementId);
@@ -33,6 +34,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task ScrollSidewaysToAsync(string elementId, int left) => CallAsync(SCROLL_SIDEWAYS_TO, elementId, left);
 
     public Task ScrollSidewaysByAsync(string elementId, int pixels) => CallAsync(SCROLL_SIDEWAYS_BY, elementId, pixels);
+
+    public Task ScrollDownToAsync(string elementId, string itemId) => CallAsync(SCROLL_DOWN_TO, elementId, itemId);
 
     public Task CloseDialogAsync(string elementId) => CallAsync(CLOSE_DIALOG, elementId);
 

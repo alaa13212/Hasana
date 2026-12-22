@@ -69,6 +69,13 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             reach.TaskIds.AddRange(linkedIds);
         }
 
+        if (reach.SpanChangedTaskIds.Count > 0)
+        {
+            long[] moved = reach.SpanChangedTaskIds.ToArray();
+            reach.TaskIds.AddRange(await db.Dependencies.AsNoTracking().IgnoreQueryFilters().Where(link => moved.Contains(link.BlockingTaskId))
+                .Select(link => link.BlockedTaskId).Distinct().ToListAsync(cancellationToken));
+        }
+
         if (reach.TaskIds.Count > 0)
         {
             long[] distinctTaskIds = reach.TaskIds.Distinct().ToArray();
@@ -323,7 +330,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                                    || IsPropertyChanged(entry, nameof(TaskItem.AssigneeTeamId))
                                    || IsPropertyChanged(entry, nameof(TaskItem.RequesterId));
         return new PendingChange(entry.Entity, entry.State, originalAssigneeTeamId, isVisibilityChanged, entry.Property(nameof(TaskItem.AssigneeId)).OriginalValue as long?,
-            IsClosedAtChanged: IsPropertyChanged(entry, nameof(TaskItem.ClosedAt)));
+            IsClosedAtChanged: IsPropertyChanged(entry, nameof(TaskItem.ClosedAt)),
+            IsSpanChanged: IsPropertyChanged(entry, nameof(TaskItem.StartDate)) || IsPropertyChanged(entry, nameof(TaskItem.DueDate)));
     }
 
     /// <summary>The team a deliverable or decision round asked to route, or a team sat under, until this save; null for any other row.</summary>
@@ -464,6 +472,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case Dependency link:
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, link.BlockingTaskId));
                 reach.Items.Add(new LiveItem(LiveItemKind.Task, link.BlockedTaskId));
+                reach.TaskIds.Add(link.BlockedTaskId);
                 break;
             case Draft draft:
                 reach.Items.Add(new LiveItem(LiveItemKind.Drafts, draft.AuthorId));
@@ -541,6 +550,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         reach.TaskIds.Add(task.Id);
         if (change.IsClosedAtChanged)
             reach.ClosedAtChangedTaskIds.Add(task.Id);
+
+        if (change.IsSpanChanged)
+            reach.SpanChangedTaskIds.Add(task.Id);
 
         if (change.OriginalPersonId is { } oldAssigneeId)
         {
@@ -670,6 +682,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         public List<long> TaskIds { get; } = new();
 
         public List<long> ClosedAtChangedTaskIds { get; } = new();
+
+        public List<long> SpanChangedTaskIds { get; } = new();
 
         public List<long> DescendantRoots { get; } = new();
 

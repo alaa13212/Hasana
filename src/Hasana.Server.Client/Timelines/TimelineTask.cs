@@ -4,8 +4,7 @@ using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Timelines;
 
-/// <summary>A task with a Due date as a Timeline shows it: the days it covers, how they are written and the classes that draw its state.</summary>
-/// <param name="Row">The task, whose Due date is set.</param>
+/// <summary>A task as a Timeline shows it: the classes that draw its state and, for one with a Due date, the days it covers and how they are written.</summary>
 public sealed record TimelineTask(TaskRow Row)
 {
     /// <summary>The start date and Due date, or the Due date alone, as the reader's language writes them.</summary>

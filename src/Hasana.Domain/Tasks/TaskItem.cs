@@ -31,6 +31,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public const int MAX_TYPED_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
 
     /// <summary>Whether a task is an open Milestone whose date is before the given day, with nobody told yet of that date passing.</summary>
+    /// <summary>Whether the task waits in a team's Intake, as <see cref="IsInIntake" /> tells of one already read.</summary>
+    public static readonly Expression<Func<TaskItem, bool>> IS_IN_INTAKE =
+        task => task.AssigneeTeamId != null && task.AssigneeId == null && task.ClosedAt == null && !task.IsMilestone;
+
     private static readonly Expression<Func<TaskItem, DateOnly, bool>> MILESTONE_LATE_NEWS =
         (task, today) => task.IsMilestone && task.ClosedAt == null && task.DueDate < today && task.MilestoneLateToldFor != task.DueDate;
 

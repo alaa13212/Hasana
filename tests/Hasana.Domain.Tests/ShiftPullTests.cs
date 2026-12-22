@@ -53,4 +53,25 @@ public sealed class ShiftPullTests
 
         Assert.Equal((2, 2), (linked.WorkingDays(ShiftMode.ConsumeBuffer, CALENDAR), linked.WorkingDays(ShiftMode.MaintainBuffer, CALENDAR)));
     }
+
+    [Theory]
+    [InlineData(DependencyType.FinishToStart)]
+    [InlineData(DependencyType.FinishToFinish)]
+    public void Dates_break_a_dependency_on_a_task_that_ends_on_the_calendars_last_day(DependencyType type)
+    {
+        ShiftPull endless = new(type, null, new TaskSpan(MONDAY, DateOnly.MaxValue), new TaskSpan(TUESDAY, WEDNESDAY));
+        ShiftPull met = new(type, null, new TaskSpan(MONDAY, MONDAY), new TaskSpan(TUESDAY, WEDNESDAY));
+
+        Assert.True(endless.IsOverlapping(CALENDAR));
+        Assert.False(met.IsOverlapping(CALENDAR));
+    }
+
+    [Fact]
+    public void A_task_that_starts_on_the_days_off_after_its_blocking_task_ends_still_breaks_finish_to_start()
+    {
+        ShiftPull weekend = new(DependencyType.FinishToStart, null, new TaskSpan(MONDAY, THURSDAY), new TaskSpan(THURSDAY.AddDays(1), NEXT_SUNDAY));
+
+        Assert.True(weekend.IsOverlapping(CALENDAR));
+        Assert.Equal(1, weekend.OverlapDays(CALENDAR));
+    }
 }

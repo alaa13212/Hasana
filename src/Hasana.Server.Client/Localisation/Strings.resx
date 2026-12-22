@@ -6378,4 +6378,16 @@
   <data name="TimelineEmpty" xml:space="preserve">
     <value>No tasks with a date to show.</value>
   </data>
+  <data name="Unscheduled" xml:space="preserve">
+    <value>Unscheduled</value>
+  </data>
+  <data name="InConflict" xml:space="preserve">
+    <value>In conflict</value>
+  </data>
+  <data name="DatesBreakDependency" xml:space="preserve">
+    <value>Its dates break a dependency on a task it waits on</value>
+  </data>
+  <data name="DatedOnceCommitted" xml:space="preserve">
+    <value>In intake: dated once the team commits</value>
+  </data>
 </root>

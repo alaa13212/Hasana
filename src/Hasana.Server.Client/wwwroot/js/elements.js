@@ -82,6 +82,14 @@ export function scrollSidewaysBy(elementId, left) {
     document.getElementById(elementId)?.scrollBy({ left });
 }
 
+/** Scrolls the element with this id down until the element in it with that id is at its top. */
+export function scrollDownTo(elementId, itemId) {
+    const element = document.getElementById(elementId);
+    const item = document.getElementById(itemId);
+    if (element && item)
+        element.scrollBy({ top: item.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop });
+}
+
 /** Closes the dialog with this id. */
 export function closeDialog(elementId) {
     document.getElementById(elementId)?.close();
