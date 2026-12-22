@@ -14,8 +14,8 @@ public sealed record NestedPortfolioRow(
     PortfolioRollup Rollup,
     IReadOnlyList<PortfolioFieldAnswer> Values)
 {
-    /// <summary>Whether <paramref name="column" /> can say anything of a nested portfolio: only its owning team does.</summary>
-    public static bool IsToldBy(PortfolioColumn column) => column == PortfolioColumn.OwningTeam;
+    /// <summary>Whether <paramref name="column" /> applies to a nested portfolio.</summary>
+    public static bool IsColumnApplicable(PortfolioColumn column) => column == PortfolioColumn.OwningTeam;
 
     /// <summary>The row of <paramref name="item" />, whose values are loaded, with what <paramref name="readout" /> holds of the portfolio it lists.</summary>
     public static NestedPortfolioRow From(PortfolioItem item, NestedPortfolioReadout readout) =>

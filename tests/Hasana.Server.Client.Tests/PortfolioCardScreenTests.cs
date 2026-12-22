@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Portfolios;
 using Hasana.Domain.Portfolios;
@@ -48,7 +49,7 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
 
         Assert.Equal(summary.Split(','), Labels(page, $"{LAUNCH_CARD} td:not(.is-more)"));
         Assert.Equal(folded.Split(','), Labels(page, $"{LAUNCH_CARD} td.is-more"));
-        AngleSharp.Dom.IElement button = page.Find($"{LAUNCH_CARD}-more");
+        IElement button = page.Find($"{LAUNCH_CARD}-more");
         Assert.Equal((more, "false"), (button.TextContent.Trim(), button.GetAttribute("aria-expanded")));
         AssertFitsAPhone(page);
     }
@@ -70,16 +71,16 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Owning team,Project owner,Late tasks,Waiting in Intake", "Portfolio")]
     [InlineData("ar", "الفريق المالك,مالك المشروع,المهام المتأخرة,بانتظار طلبات الفريق", "محفظة")]
-    public void A_card_leaves_out_the_columns_that_say_nothing_of_its_kind_of_item(string code, string backlog, string kind)
+    public void A_card_leaves_out_the_columns_that_never_apply_to_its_kind_of_item(string code, string backlog, string kind)
     {
         UseLanguage(code);
         Answer(DefaultServerAnswers.ROADMAP_DETAIL with { Columns = Enum.GetValues<PortfolioColumn>(), Portfolios = [LAUNCHES] });
 
         IRenderedComponent<PortfolioPage> page = Show();
 
-        Assert.Empty(page.FindAll($"{LAUNCH_CARD} .is-untold"));
-        Assert.Equal(backlog.Split(','), Labels(page, $"{BACKLOG_CARD} td:not(.is-untold)"));
-        Assert.Equal(backlog.Split(',').Take(1), Labels(page, $"{NESTED_CARD} td:not(.is-untold)"));
+        Assert.Empty(page.FindAll($"{LAUNCH_CARD} .is-inapplicable"));
+        Assert.Equal(backlog.Split(','), Labels(page, $"{BACKLOG_CARD} td:not(.is-inapplicable)"));
+        Assert.Equal(backlog.Split(',').Take(1), Labels(page, $"{NESTED_CARD} td:not(.is-inapplicable)"));
         Assert.Equal(kind, page.Find($"{NESTED_CARD} .portfolio-kind").TextContent);
     }
 
@@ -106,11 +107,44 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
 
         IRenderedComponent<PortfolioPage> nested = Open($"/portfolios/{NESTED}?from=51", NESTED);
         string down = nested.Find($"#portfolio-portfolio-{DEEPER} a.row-link").GetAttribute("href")!;
-        AngleSharp.Dom.IElement back = Open(down, DEEPER).Find("#portfolio-back");
+        IElement back = Open(down, DEEPER).Find("#portfolio-back");
         Assert.Equal(($"/portfolios/{NESTED}?from=51", toLaunches), (back.GetAttribute("href"), back.GetAttribute("aria-label")));
 
-        AngleSharp.Dom.IElement backAgain = Open(back.GetAttribute("href")!, NESTED).Find("#portfolio-back");
+        IElement backAgain = Open(back.GetAttribute("href")!, NESTED).Find("#portfolio-back");
         Assert.Equal(("/portfolios/51", toRoadmap), (backAgain.GetAttribute("href"), backAgain.GetAttribute("aria-label")));
+    }
+
+    [Fact]
+    public void Leaving_the_trail_of_a_shown_portfolio_takes_its_back_arrow_away_while_it_is_read_again()
+    {
+        UseLanguage("en");
+        Answer(DefaultServerAnswers.ROADMAP_DETAIL with { Id = NESTED });
+        IRenderedComponent<PortfolioPage> page = Open($"/portfolios/{NESTED}?from=51", NESTED);
+        Assert.NotEmpty(page.FindAll("#portfolio-back"));
+        TaskCompletionSource<PortfolioDetail> pending = Server.Hold<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default));
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/portfolios/{NESTED}");
+
+        Assert.Empty(page.FindAll("#portfolio-back"));
+        Assert.Equal([PortfoliosPage.ROUTE], page.FindAll(".breadcrumbs a").Select(crumb => crumb.GetAttribute("href")));
+        pending.SetResult(DefaultServerAnswers.ROADMAP_DETAIL with { Id = NESTED });
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#portfolio-back")));
+    }
+
+    [Fact]
+    public void A_parent_read_after_its_trail_was_left_brings_no_back_arrow()
+    {
+        UseLanguage("en");
+        Answer(DefaultServerAnswers.ROADMAP_DETAIL with { Id = NESTED });
+        TaskCompletionSource<PortfolioSummary> parent = Server.Hold<IPortfolioService, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default));
+        IRenderedComponent<PortfolioPage> page = Open($"/portfolios/{NESTED}?from=51", NESTED);
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/portfolios/{NESTED}");
+        int renders = page.RenderCount;
+
+        parent.SetResult(new PortfolioSummary(DefaultServerAnswers.ROADMAP, "Roadmap", ItemVisibility.Public, DefaultServerAnswers.ART, "Art"));
+
+        page.WaitForState(() => page.RenderCount > renders);
+        Assert.Empty(page.FindAll("#portfolio-back"));
     }
 
     private static IEnumerable<string> Labels(IRenderedComponent<PortfolioPage> page, string cells) =>

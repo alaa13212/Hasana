@@ -6192,6 +6192,9 @@
   <data name="PortfolioMilestonesReached" xml:space="preserve">
     <value>{0} of {1}</value>
   </data>
+  <data name="PortfolioCardKind" xml:space="preserve">
+    <value>Portfolio</value>
+  </data>
   <data name="MoreFields" xml:space="preserve">
     <value>More fields</value>
   </data>

@@ -91,6 +91,8 @@
 
     private long[] OpenedFrom => FromPortfolioIds ?? [];
 
+    private long? ParentId => OpenedFrom is [.., long parentId] ? parentId : null;
+
     private int CompletedCount => Detail?.Projects.Count(row => row.IsCompletedDelivery) ?? 0;
 
     private IReadOnlyList<Crumb> Crumbs =>
@@ -106,14 +108,16 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (_parent?.Id != ParentId)
+            _parent = null;
+
         await base.OnParametersSetAsync();
-        long? parentId = OpenedFrom.Length == 0 ? null : OpenedFrom[^1];
-        if (_parent?.Id == parentId)
+        if (_parent is not null || ParentId is not { } parentId)
             return;
 
-        _parent = null;
-        if (parentId is { } id)
-            _parent = await ReadParentAsync(id);
+        PortfolioSummary? parent = await ReadParentAsync(parentId);
+        if (ParentId == parentId)
+            _parent = parent;
     }
 
     /// <summary>The portfolio with <paramref name="parentId" /> as the reader may read it, or null when they may not.</summary>
@@ -130,7 +134,7 @@
     }
 
     /// <summary>The page of <paramref name="parent" />, which this nested portfolio was opened from, as it was reached.</summary>
-    private string PathOf(PortfolioSummary parent) => PortfolioLink.NestedPathOf(parent.Id, OpenedFrom[..^1]);
+    private string PathOf(PortfolioSummary parent) => PortfolioLink.PathWithTrailOf(parent.Id, OpenedFrom[..^1]);
 
     /// <summary>What the table shows of <paramref name="detail" />.</summary>
     private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown);

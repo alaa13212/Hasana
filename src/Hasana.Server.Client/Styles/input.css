@@ -1302,7 +1302,7 @@
 
         .portfolio-table thead,
         .portfolio-table .is-nested,
-        .portfolio-table .is-untold,
+        .portfolio-table .is-inapplicable,
         .portfolio-table tr:not(.is-unfolded) > .is-more,
         .expand-button.portfolio-open {
             display: none;

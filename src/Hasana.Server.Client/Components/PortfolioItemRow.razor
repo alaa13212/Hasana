@@ -107,9 +107,9 @@
     [Parameter, EditorRequired]
     public RenderFragment<PortfolioColumn> Cell { get; set; } = null!;
 
-    /// <summary>Whether a column can say anything of the item; on a phone its card leaves out the others.</summary>
+    /// <summary>Whether a column applies to the item; on a phone its card leaves out the others.</summary>
     [Parameter, EditorRequired]
-    public Func<PortfolioColumn, bool> IsToldBy { get; set; } = null!;
+    public Func<PortfolioColumn, bool> IsColumnApplicable { get; set; } = null!;
 
     /// <summary>The values the item has for the table's Portfolio fields.</summary>
     [Parameter]
@@ -120,7 +120,7 @@
     public EventCallback<PortfolioFieldValueForm> OnSetValue { get; set; }
 
     /// <summary>Whether the item's card on a phone has anything to show beyond its summary.</summary>
-    private bool HasMoreFields => Shape.Fields.Count > 0 || Shape.Columns.Any(column => !PortfolioTableShape.IsInSummary(column) && IsToldBy(column));
+    private bool HasMoreFields => Shape.Fields.Count > 0 || Shape.Columns.Any(column => !PortfolioTableShape.IsInSummary(column) && IsColumnApplicable(column));
 
     private RenderFragment CellsOf(IEnumerable<PortfolioColumn> columns) =>
         @<text>
@@ -134,7 +134,7 @@
         </text>;
 
     private string ClassOf(PortfolioColumn column) =>
-        $"{(PortfolioTableShape.IsInSummary(column) ? null : "is-more")} {(IsToldBy(column) ? null : "is-untold")}".Trim();
+        $"{(PortfolioTableShape.IsInSummary(column) ? null : "is-more")} {(IsColumnApplicable(column) ? null : "is-inapplicable")}".Trim();
 
     private void ToggleFields() => _isUnfolded = !_isUnfolded;
 }

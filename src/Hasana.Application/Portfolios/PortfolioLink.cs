@@ -13,6 +13,6 @@ public static class PortfolioLink
     public static string PathOf(long portfolioId) => $"{ROOT}/{portfolioId}";
 
     /// <summary>The path of a portfolio's page reached through the portfolios with <paramref name="openedFromIds" />, the outermost first; its own page alone when there are none.</summary>
-    public static string NestedPathOf(long portfolioId, IReadOnlyList<long> openedFromIds) =>
+    public static string PathWithTrailOf(long portfolioId, IReadOnlyList<long> openedFromIds) =>
         openedFromIds.Count == 0 ? PathOf(portfolioId) : $"{PathOf(portfolioId)}?{string.Join('&', openedFromIds.Select(id => $"{FROM_QUERY}={id}"))}";
 }

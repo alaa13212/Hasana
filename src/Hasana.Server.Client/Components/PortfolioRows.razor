@@ -1,6 +1,5 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
-@using Hasana.Domain.Comments
 @using Hasana.Domain.Portfolios
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -12,19 +11,19 @@
 @foreach (NestedPortfolioRow row in Detail.Portfolios)
 {
     <PortfolioItemRow @key="@($"portfolio-{row.PortfolioId}")" Id="@($"{IdPrefix}-portfolio-{row.PortfolioId}")" ItemId="row.PortfolioId" Name="@row.Name"
-                      Href="@PortfolioLink.NestedPathOf(row.PortfolioId, Trail)" Visibility="row.Visibility" Shape="Shape" Depth="Depth"
+                      Href="@PortfolioLink.PathWithTrailOf(row.PortfolioId, Trail)" Visibility="row.Visibility" Shape="Shape" Depth="Depth"
                       RemoveId="@($"remove-portfolio-portfolio-{row.PortfolioId}")" CanEdit="CanEdit" OnRemove="() => OnRemovePortfolio.InvokeAsync(row.PortfolioId)"
-                      ListingId="row.ItemId" IsToldBy="NestedPortfolioRow.IsToldBy" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
+                      ListingId="row.ItemId" IsColumnApplicable="NestedPortfolioRow.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
         <Lead>
             <ExpandButton Id="@($"{IdPrefix}-open-{row.PortfolioId}")" Class="portfolio-open" IsExpanded="_opened.Contains(row.PortfolioId)"
                           AriaLabel="@Localizer["ShowNestedPortfolio", row.Name]" OnClick="() => Toggle(row.PortfolioId)"/>
         </Lead>
         <Summary>
-            <span class="portfolio-kind text-muted text-sm">@Localizer.Name(MentionKind.Portfolio)</span>
+            <span class="portfolio-kind text-muted text-sm">@Localizer["PortfolioCardKind"]</span>
             <PortfolioRollupLine Rollup="row.Rollup"/>
         </Summary>
         <Cell Context="column">
-            @if (NestedPortfolioRow.IsToldBy(column))
+            @if (NestedPortfolioRow.IsColumnApplicable(column))
             {
                 <UserText Text="@row.TeamName"/>
             }
@@ -40,7 +39,7 @@
     <PortfolioItemRow @key="@($"project-{row.ProjectId}")" Id="@($"{IdPrefix}-project-{row.ProjectId}")" ItemId="row.ProjectId" Name="@row.Name"
                       Href="@ProjectLink.OverviewPathOf(row.ProjectId)" Visibility="row.Visibility" Shape="Shape" Depth="Depth"
                       RemoveId="@($"remove-portfolio-project-{row.ProjectId}")" CanEdit="CanEdit" OnRemove="() => OnRemoveProject.InvokeAsync(row.ProjectId)"
-                      ListingId="row.ItemId" IsToldBy="row.IsToldBy" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
+                      ListingId="row.ItemId" IsColumnApplicable="row.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
         <Summary>
             <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
         </Summary>
@@ -58,7 +57,7 @@
     public PortfolioDetail Detail { get; set; } = null!;
 
     /// <summary>The ids of the portfolios opened on the way to this one, the outermost first.</summary>
-    [Parameter]
+    [Parameter, EditorRequired]
     public IReadOnlyList<long> OpenedFromIds { get; set; } = [];
 
     /// <summary>What the element ids of the rows start with.</summary>
