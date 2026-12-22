@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -273,17 +274,17 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
     public async Task A_task_outside_the_project_stays_still_and_says_why(string code, WorkStatus status, string words)
     {
         UseLanguage(code);
-        const long ENGINE = 50;
+        const long engine = 50;
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with
         {
-            Dependencies = new ProjectDependencies { OutsideTasks = [new TaskRow(ENGINE, "Engine upgrade", status, 0, MONA, StartDate: START, DueDate: DUE)] },
+            Dependencies = new ProjectDependencies { OutsideTasks = [new TaskRow(engine, "Engine upgrade", status, 0, MONA, StartDate: START, DueDate: DUE)] },
         });
         IRenderedComponent<ProjectPage> page = ShowTimeline();
 
-        await DragAsync(page, new TimelineDrag(ENGINE, TimelineGrip.Bar, TimelineDragStage.Refused, 1, 400, 300));
+        await DragAsync(page, new TimelineDrag(engine, TimelineGrip.Bar, TimelineDragStage.Refused, 1, 400, 300));
 
         Assert.True(page.Find("#timeline-task-50").HasAttribute("data-timeline-fixed"));
-        Assert.Empty(Grips(page, ENGINE));
+        Assert.Empty(Grips(page, engine));
         Assert.Equal(words, page.Find("#timeline-note").TextContent.Trim());
         Assert.Empty(Sent());
     }
@@ -334,7 +335,7 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
         page.WaitForAssertion(() => Assert.Empty(page.FindAll("#timeline-note")));
     }
 
-    private static DateOnly? Day(string? day) => day is null ? null : DateOnly.Parse(day);
+    private static DateOnly? Day(string? day) => day is null ? null : DateOnly.Parse(day, CultureInfo.InvariantCulture);
 
     private static IEnumerable<string?> Grips(IRenderedComponent<ProjectPage> page, long taskId) =>
         page.FindAll($"#timeline-task-{taskId} [data-timeline-grip]").Select(edge => edge.GetAttribute("data-timeline-grip"));
