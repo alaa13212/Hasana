@@ -6,10 +6,20 @@ namespace Hasana.Application.Import;
 /// </summary>
 public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects, int ProjectCount, IReadOnlyList<UnmatchedAsanaTeam> UnmatchedTeams, IReadOnlyList<AsanaUserRow> Users, int UserCount)
 {
+    /// <summary>The first rows of the crawled portfolios, of which there are <see cref="PortfolioCount" />; none for a caller who is not a workspace admin.</summary>
+    public IReadOnlyList<PortfolioMappingRow> Portfolios { get; init; } = [];
+
+    public int PortfolioCount { get; init; }
+
     /// <summary>Whether the import was closed, which leaves the mapping read only.</summary>
     public bool IsClosed { get; init; }
 
-    /// <summary>The mapping of <paramref name="projects" /> with what the caller sees of <paramref name="people" />.</summary>
-    public static AsanaMappingView From(AsanaMappingProjects projects, AsanaMappingPeople people) =>
-        new(projects.Rows, projects.Count, people.UnmatchedTeams, people.Users, people.UserCount) { IsClosed = projects.IsClosed };
+    /// <summary>The mapping of <paramref name="projects" /> with what a workspace admin sees besides, <paramref name="adminPart" />.</summary>
+    public static AsanaMappingView From(AsanaMappingProjects projects, AsanaMappingAdminPart adminPart) =>
+        new(projects.Rows, projects.Count, adminPart.UnmatchedTeams, adminPart.Users, adminPart.UserCount)
+        {
+            Portfolios = adminPart.Portfolios,
+            PortfolioCount = adminPart.PortfolioCount,
+            IsClosed = projects.IsClosed,
+        };
 }

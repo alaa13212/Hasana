@@ -1,7 +1,13 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Import;
+using Hasana.Application.Jobs;
 using Hasana.Domain.Import;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Import;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -9,6 +15,8 @@ namespace Hasana.Server.Apis.Tests;
 internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 {
     private const int MAX_TICKS = 400;
+
+    private const string PORTFOLIOS = "workspaces/100/portfolios";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -51,9 +59,135 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     /// <summary>Waits for the load that runs to end and returns the view it ends with.</summary>
     public Task<AsanaImportView> UntilLoadedAsync() => UntilAsync(view => view.Load is { State: not ImportLoadState.Running }, "The load did not end.");
 
-    /// <summary>Has Asana list exactly <paramref name="projects" />, each with the Asana team named.</summary>
+    /// <summary>Runs the bulk import to its end and returns the view it ends with.</summary>
+    public async Task<AsanaImportView> LoadEverythingAsync()
+    {
+        await Load.StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
+        AsanaImportView view = await UntilLoadedAsync();
+        Assert.Equal(ImportLoadState.Finished, view.Load!.State);
+        return view;
+    }
+
+    /// <summary>
+    ///     Crawls, then starts a load of <paramref name="kind" />, a trial taking Spring release, and brings its projects in with the workers stopped, leaving the step after them, which
+    ///     joins them, for the test to run; the load's id.
+    /// </summary>
+    public async Task<long> LoadProjectsAsync(ImportLoadKind kind = ImportLoadKind.Bulk)
+    {
+        await CrawlAsync();
+        return await LoadCrawledProjectsAsync(kind);
+    }
+
+    /// <summary>As <see cref="LoadProjectsAsync" />, of what is crawled already.</summary>
+    public async Task<long> LoadCrawledProjectsAsync(ImportLoadKind kind = ImportLoadKind.Bulk)
+    {
+        await workspace.Server.StopWorkersAsync();
+        await StartAsync(kind, kind == ImportLoadKind.Trial ? ["Spring release"] : []);
+        long load;
+        await using (HasanaDbContext db = workspace.Server.OpenDatabase())
+            load = await db.ImportLoads.Select(row => row.Id).SingleAsync(Ct);
+
+        while (await HasProjectLeftAsync(load))
+            await RunSliceAsync(load);
+
+        return load;
+    }
+
+    /// <summary>As <see cref="LoadProjectsAsync" />, leaving only the link step for the test to run.</summary>
+    public async Task<long> LoadUntilLinkingAsync(ImportLoadKind kind = ImportLoadKind.Bulk)
+    {
+        long load = await LoadProjectsAsync(kind);
+        await RunSliceAsync(load);
+        while (await HasPortfolioLeftAsync(load))
+            await RunSliceAsync(load);
+
+        return load;
+    }
+
+    /// <summary>Runs the slice the load is at, as its queued job would, until <paramref name="kill" /> breaks it off.</summary>
+    public async Task RunSliceAsync(long load, CancellationToken? kill = null)
+    {
+        int slice;
+        await using (HasanaDbContext db = workspace.Server.OpenDatabase())
+            slice = await db.ImportLoads.Where(row => row.Id == load).Select(row => row.Slice).SingleAsync(Ct);
+
+        await RunAsync(new ImportSlice(load, slice), kill);
+    }
+
+    /// <summary>Runs <paramref name="slice" />, as its queued job would, until <paramref name="kill" /> breaks it off.</summary>
+    public async Task RunAsync(ImportSlice slice, CancellationToken? kill = null)
+    {
+        await using AsyncServiceScope scope = workspace.Server.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(slice, kill ?? Ct);
+    }
+
+    /// <summary>Starts a load of <paramref name="kind" /> with the crawled projects <paramref name="names" />.</summary>
+    public async Task StartAsync(ImportLoadKind kind, params string[] names)
+    {
+        List<long> picked = new();
+        foreach (string name in names)
+            picked.Add(await ProjectIdAsync(name));
+
+        await Load.StartAsync(new ImportLoadForm { Kind = kind, ProjectIds = picked }, Ct);
+    }
+
+    /// <summary>The id of the Asana project <paramref name="name" />.</summary>
+    public async Task<long> ProjectIdAsync(string name) => (await Import.GetAsync(Ct)).Projects.Single(project => project.Name == name).Id;
+
+    /// <summary>Has the crawled project <paramref name="name" /> arrive as <paramref name="kind" />.</summary>
+    public async Task ChooseKindAsync(string name, ProjectKind kind) => await workspace.Server.Api<IAsanaMappingService>(workspace.Admin.Browser)
+        .ChangeKindAsync(new ProjectKindChoice { ProjectId = await ProjectIdAsync(name), Kind = kind }, Ct);
+
+    /// <summary>The report of the latest load.</summary>
+    public Task<ImportReportView> ReportAsync() => Load.GetReportAsync(new ImportReportQuery(), Ct);
+
+    /// <summary>Has Asana list <paramref name="tasks" />, a JSON array, as the tasks of the project <paramref name="gid" />.</summary>
+    public void Fill(string gid, string tasks) => Asana.Changed[$"projects/{gid}/tasks"] = $$"""{"data":{{tasks}}}""";
+
+    /// <summary>Adds the members of the JSON object <paramref name="facts" /> to Asana's record of an offered project.</summary>
+    public void Describe(string gid, string facts)
+    {
+        JsonObject reply = JsonNode.Parse(Asana.Changed[$"projects/{gid}"])!.AsObject();
+        JsonObject record = reply["data"]!.AsObject();
+        foreach ((string name, JsonNode? value) in JsonNode.Parse(facts)!.AsObject())
+            record[name] = value?.DeepClone();
+
+        Asana.Changed[$"projects/{gid}"] = reply.ToJsonString();
+    }
+
+    /// <summary>Has Asana list exactly <paramref name="portfolios" />, open to its whole workspace, each listing the projects and portfolios with the Asana ids given.</summary>
+    public void OfferPortfolios(params (string Gid, string Name, string[] Items)[] portfolios)
+    {
+        Asana.Changed[PORTFOLIOS] = Data(portfolios.Select(portfolio => new JsonObject { ["gid"] = portfolio.Gid, ["name"] = portfolio.Name, ["privacy_setting"] = "public_to_domain" }));
+        foreach ((string gid, string _, string[] items) in portfolios)
+        {
+            DescribePortfolio(gid, "{}");
+            Asana.Changed[$"portfolios/{gid}/items"] = Data(items.Select(item => new JsonObject
+            {
+                ["gid"] = item,
+                ["resource_type"] = item.StartsWith('4') ? "portfolio" : "project",
+                ["name"] = $"Item {item}",
+            }));
+            Asana.Changed[$"memberships/{gid}"] = Data([]);
+        }
+    }
+
+    /// <summary>Adds the members of the JSON object <paramref name="facts" /> to Asana's record of an offered portfolio.</summary>
+    public void DescribePortfolio(string gid, string facts)
+    {
+        JsonObject reply = JsonNode.Parse(Asana.Changed[PORTFOLIOS])!.AsObject();
+        JsonNode record = reply["data"]!.AsArray().Single(portfolio => portfolio!["gid"]!.GetValue<string>() == gid)!;
+        foreach ((string name, JsonNode? value) in JsonNode.Parse(facts)!.AsObject())
+            record[name] = value?.DeepClone();
+
+        Asana.Changed[PORTFOLIOS] = reply.ToJsonString();
+        Asana.Changed[$"portfolios/{gid}"] = new JsonObject { ["data"] = record.DeepClone() }.ToJsonString();
+    }
+
+    /// <summary>Has Asana list exactly <paramref name="projects" />, each with the Asana team named, and no portfolio.</summary>
     public void Offer(params (string Gid, string Name, string? Team)[] projects)
     {
+        OfferPortfolios();
         Asana.Changed["workspaces/100/projects"] = Data(projects.Select(project => new JsonObject { ["gid"] = project.Gid, ["name"] = project.Name, ["archived"] = false }));
         foreach ((string gid, string name, string? team) in projects)
         {
@@ -73,7 +207,7 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     }
 
     /// <summary>Moves the clock on until the import's view shows <paramref name="isDone" />, and returns that view.</summary>
-    private async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isDone, string failure)
+    public async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isDone, string failure)
     {
         for (int attempt = 0; attempt < MAX_TICKS; attempt++)
         {
@@ -87,6 +221,18 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 
         Assert.Fail(failure);
         return null!;
+    }
+
+    private async Task<bool> HasProjectLeftAsync(long load)
+    {
+        await using HasanaDbContext db = workspace.Server.OpenDatabase();
+        return await db.ImportLoadProjects.AnyAsync(project => project.LoadId == load && !project.IsDone, Ct);
+    }
+
+    private async Task<bool> HasPortfolioLeftAsync(long load)
+    {
+        await using HasanaDbContext db = workspace.Server.OpenDatabase();
+        return await db.ImportLoadPortfolios.AnyAsync(portfolio => portfolio.LoadId == load && !portfolio.IsDone, Ct);
     }
 
     private static string Data(IEnumerable<JsonObject> records) => new JsonObject { ["data"] = new JsonArray(records.Cast<JsonNode>().ToArray()) }.ToJsonString();

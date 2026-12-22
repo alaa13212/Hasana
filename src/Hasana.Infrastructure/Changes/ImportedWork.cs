@@ -1,6 +1,5 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
-using Hasana.Domain;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -16,19 +15,21 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
     /// <summary>How many files are queued for release at once.</summary>
     private const int FILES_PER_PAGE = 500;
 
-    public Task AddAsync(long loadId, IReadOnlyList<IWorkRecord> rows, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
+    public Task AddAsync(ImportAddition addition, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
         db.ChangeTracker.Clear();
-        if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == loadId, cancellationToken))
+        if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == addition.LoadId, cancellationToken))
             throw new ImportEndedException();
 
-        long[] listedTagIds = rows.OfType<ProjectTag>().Select(listing => listing.TagId).Distinct().ToArray();
+        long[] listedTagIds = addition.Rows.OfType<ProjectTag>().Select(listing => listing.TagId).Distinct().ToArray();
         if (listedTagIds.Length > 0)
             await db.Tags.Include(tag => tag.Listings).Where(tag => listedTagIds.Contains(tag.Id)).LoadAsync(cancellationToken);
 
-        db.AddRange(rows);
+        db.AddRange(addition.Rows);
+        db.AddRange(addition.Report);
+        db.UpdateRange(addition.Dependencies);
         await db.SaveChangesAsync(cancellationToken);
-        foreach (string key in rows.OfType<Attachment>().Where(attachment => attachment.Scan == ScanState.Scanning && attachment.StorageKey != null).Select(attachment => attachment.StorageKey!))
+        foreach (string key in addition.Rows.OfType<Attachment>().Where(attachment => attachment.Scan == ScanState.Scanning && attachment.StorageKey != null).Select(attachment => attachment.StorageKey!))
             await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
 
         db.ChangeTracker.Clear();
@@ -54,7 +55,7 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
     {
         db.ChangeTracker.Clear();
         long loadId = removal.LoadId;
-        string? gid = removal.AsanaProjectGid;
+        string? gid = removal.AsanaGid;
         IQueryable<Project> projects = db.Projects.IgnoreQueryFilters().Where(project => project.ImportLoadId == loadId && (gid == null || project.AsanaGid == gid));
         IQueryable<long> projectIds = projects.Select(project => project.Id);
         IQueryable<TaskItem> tasks = db.Tasks.IgnoreQueryFilters().Where(task => task.ImportLoadId == loadId && (gid == null || projectIds.Contains(task.ProjectId)));
@@ -67,7 +68,10 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
             {
             }
 
+            await db.Portfolios.Where(portfolio => portfolio.ImportLoadId == loadId && (gid == null || portfolio.AsanaGid == gid)).ExecuteDeleteAsync(cancellationToken);
             await projects.ExecuteDeleteAsync(cancellationToken);
+            await db.ImportedDependencies.Where(dependency => dependency.LoadId == loadId && (gid == null || dependency.SourceGid == gid)).ExecuteDeleteAsync(cancellationToken);
+            await db.ImportReportEntries.Where(entry => entry.LoadId == loadId && (gid == null || entry.SourceGid == gid)).ExecuteDeleteAsync(cancellationToken);
             if (gid is null)
                 await db.Tags.Where(tag => tag.ImportLoadId == loadId).ExecuteDeleteAsync(cancellationToken);
         });

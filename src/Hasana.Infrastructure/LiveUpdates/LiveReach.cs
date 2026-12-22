@@ -358,7 +358,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             case AsanaImport or AsanaProject or ImportLoad:
                 reach.Items.Add(LiveItem.Import);
                 break;
-            case ProjectMapping or AsanaUser:
+            case ProjectMapping or AsanaPortfolio or AsanaUser:
                 reach.Items.Add(LiveItem.ImportMapping);
                 break;
             case Project project:

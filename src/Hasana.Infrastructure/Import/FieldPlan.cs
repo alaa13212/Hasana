@@ -1,0 +1,79 @@
+using System.Text.Json.Nodes;
+using Hasana.Domain.Names;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Extensions;
+
+namespace Hasana.Infrastructure.Import;
+
+/// <summary>The fields made for the custom fields Asana lists on a project or a portfolio, a type Hasana lacks as Text; <see cref="ReadIds" /> maps them once they are saved.</summary>
+internal sealed class FieldPlan<TField, TOption> where TField : class, IValueField<TOption>, new() where TOption : class, IFieldOption, new()
+{
+    private const string ENUM_TYPE = "enum";
+
+    private const string NUMBER_TYPE = "number";
+
+    private const string UNNAMED_FIELD = "Field";
+
+    /// <summary>The room a copy number, such as " (12)", is given at the end of a field's name.</summary>
+    private const int COPY_SUFFIX_LENGTH = 6;
+
+    private readonly List<PlannedField> _planned = new();
+
+    /// <summary>The new fields with their options, in Asana's order.</summary>
+    public IEnumerable<TField> Fields => _planned.Select(planned => planned.Field);
+
+    /// <summary>Plans the fields that <paramref name="record" />, a project or a portfolio, lists, as <paramref name="definitions" /> or else the list itself defines them.</summary>
+    public FieldPlan(JsonObject record, IReadOnlyDictionary<string, JsonObject> definitions)
+    {
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonObject setting in record["custom_field_settings"].RecordsOf())
+        {
+            if (setting["custom_field"] is not JsonObject listed || listed.GidOf() is not { } gid || _planned.Any(planned => planned.Gid == gid))
+                continue;
+
+            JsonObject definition = definitions.GetValueOrDefault(gid) ?? listed;
+            List<PlannedOption> options = OptionsOf(definition);
+            string type = definition["type"].AsText() ?? definition["resource_subtype"].AsText() ?? string.Empty;
+            CustomFieldKind kind = type == ENUM_TYPE && options.Count > 0 ? CustomFieldKind.Dropdown : type == NUMBER_TYPE ? CustomFieldKind.Number : CustomFieldKind.Text;
+            TField field = new() { Name = UniqueName(definition["name"].AsText() ?? listed["name"].AsText(), names), Kind = kind, Position = _planned.Count + 1 };
+            if (kind == CustomFieldKind.Dropdown)
+                field.Options.AddRange(options.Select(option => option.Option));
+
+            _planned.Add(new PlannedField(gid, field, kind == CustomFieldKind.Dropdown ? options : []));
+        }
+    }
+
+    /// <summary>The fields by their Asana ids, with the ids the save gave to them and to their options.</summary>
+    public IReadOnlyDictionary<string, FieldMap> ReadIds() => _planned.ToDictionary(planned => planned.Gid, planned => new FieldMap(planned.Field.Id, planned.Field.Kind,
+        planned.Options.Where(option => option.Gid is not null).DistinctBy(option => option.Gid).ToDictionary(option => option.Gid!, option => option.Option.Id),
+        planned.Options.DistinctBy(option => option.Option.Name.ToLowerInvariant()).ToDictionary(option => option.Option.Name.ToLowerInvariant(), option => option.Option.Id)));
+
+    private static List<PlannedOption> OptionsOf(JsonObject definition)
+    {
+        List<PlannedOption> options = new();
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonObject listed in definition["enum_options"].RecordsOf())
+        {
+            string name = listed["name"].AsName(DisplayName.MAX_LENGTH);
+            if (name.Length > 0 && names.Add(name))
+                options.Add(new PlannedOption(listed.GidOf(), new TOption { Name = name, Position = options.Count + 1 }));
+        }
+
+        return options;
+    }
+
+    private static string UniqueName(string? asanaName, HashSet<string> taken)
+    {
+        string name = asanaName.AsPlainName(DisplayName.MAX_LENGTH);
+        string baseName = name.Length == 0 ? UNNAMED_FIELD : name;
+        string candidate = baseName;
+        for (int copy = 2; !taken.Add(candidate); copy++)
+            candidate = $"{baseName.CutTo(DisplayName.MAX_LENGTH - COPY_SUFFIX_LENGTH)} ({copy})";
+
+        return candidate;
+    }
+
+    private sealed record PlannedField(string Gid, TField Field, List<PlannedOption> Options);
+
+    private sealed record PlannedOption(string? Gid, TOption Option);
+}
