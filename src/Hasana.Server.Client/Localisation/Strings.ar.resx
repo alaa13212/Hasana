@@ -6291,4 +6291,7 @@
   <data name="NothingWaitingIn" xml:space="preserve">
     <value>لا شيء ينتظر في:</value>
   </data>
+  <data name="InboxMoreWaiting" xml:space="preserve">
+    <value>و{0} أخرى</value>
+  </data>
 </root>

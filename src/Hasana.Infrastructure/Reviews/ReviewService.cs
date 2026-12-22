@@ -55,6 +55,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             WorkReview added = AddReview(task);
             DateTimeOffset now = clock.GetUtcNow();
             WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+            List<Deliverable> created = new();
             foreach ((DeliverableForm deliverableForm, DeliverableTerms terms) in form.Deliverables.Zip(asked))
             {
                 Deliverable deliverable = new() { KindId = kindOf.GetValueOrDefault(deliverableForm)?.Id };
@@ -64,11 +65,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     start = await LinkAsync(deliverable, new Linking(link, task, start), cancellationToken);
 
                 added.Add(deliverable, start);
+                created.Add(deliverable);
             }
 
             ReviewTransition transition = new ReviewedTask(task, state).RequestWork(added, now);
             await followUp.ApplyAsync(task, transition, cancellationToken);
-            await TellAskedAsync(task, asked, cancellationToken);
+            await TellAskedAsync(task, created, cancellationToken);
         }, cancellationToken);
     }
 
@@ -175,14 +177,16 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (review.Deliverables.Any(deliverable => deliverable.IsMirrored))
                 await jobs.EnqueueAsync(new PullRequestRefresh(task.Id), cancellationToken);
 
-            List<long> told = review.Deliverables.Where(deliverable => !deliverable.IsOver)
-                .SelectMany(deliverable => deliverable.Reviewers.Where(reviewer => !before.Contains((deliverable.Id, reviewer.PersonId))).Select(reviewer => reviewer.PersonId))
-                .Distinct()
+            List<ReviewAsk> newAsks = review.Deliverables.Where(deliverable => !deliverable.IsOver)
+                .Select(deliverable => new ReviewAsk(deliverable.CurrentRound,
+                    deliverable.Reviewers.Where(reviewer => !before.Contains((deliverable.Id, reviewer.PersonId))).Select(reviewer => reviewer.PersonId).ToList()))
+                .Where(ask => ask.ReviewerIds.Count > 0)
                 .ToList();
-            await notices.ProduceReviewRequestedAsync(task, told, cancellationToken);
-            foreach (long teamId in review.Deliverables.Where(deliverable => !deliverable.IsOver && deliverable.TeamId is { } id && !beforeTeams.Contains((deliverable.Id, id)))
-                         .Select(deliverable => deliverable.TeamId!.Value).Distinct())
-                await notices.ProduceTeamReviewRequestedAsync(task, teamId, cancellationToken);
+            await notices.ProduceReviewRequestedAsync(task, newAsks, cancellationToken);
+            foreach (IGrouping<long, Deliverable> teamGroup in review.Deliverables
+                         .Where(deliverable => !deliverable.IsOver && deliverable.TeamId is { } id && !beforeTeams.Contains((deliverable.Id, id)))
+                         .GroupBy(deliverable => deliverable.TeamId!.Value))
+                await notices.ProduceTeamReviewRequestedAsync(task, new TeamReviewAsk(teamGroup.Key, teamGroup.Select(deliverable => deliverable.CurrentRound).ToList()), cancellationToken);
         }, cancellationToken);
     }
 
@@ -229,7 +233,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 new RoundStart(authorId, clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: due)));
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
-            await notices.ProduceReviewRequestedAsync(task, deliverable.WaitingOn.ToList(), cancellationToken);
+            await notices.ProduceReviewRequestedAsync(task, [new ReviewAsk(deliverable.CurrentRound, deliverable.WaitingOn.ToList())], cancellationToken);
         }, cancellationToken);
     }
 
@@ -275,7 +279,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             ReviewTransition transition = new ReviewedTask(task, state).RouteWork(deliverable, new ReviewRouting(targetId, teamName));
             deliverable.CurrentRound.StartDueOver(await calendars.ReadCalendarAsync(clock, cancellationToken));
             await followUp.ApplyAsync(task, transition, cancellationToken);
-            await notices.ProduceReviewRequestedAsync(task, [targetId], cancellationToken);
+            await notices.ProduceReviewRequestedAsync(task, [new ReviewAsk(deliverable.CurrentRound, [targetId])], cancellationToken);
         }, cancellationToken);
     }
 
@@ -304,7 +308,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
             ReviewTransition transition = new ReviewedTask(task, state).HandWork(deliverable, new ReviewHandOff(callerId, targetId));
             await followUp.ApplyAsync(task, transition, cancellationToken);
-            await notices.ProduceReviewHandedAsync(task, new ReviewHandOffNotice(deliverable.CurrentRound.AuthorId, targetId), cancellationToken);
+            await notices.ProduceReviewHandedAsync(task, new ReviewHandOffNotice(deliverable.CurrentRound, targetId), cancellationToken);
         }, cancellationToken);
     }
 
@@ -447,7 +451,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         }
 
         await followUp.ApplyAsync(task, transition, cancellationToken);
-        await TellAskedAsync(task, [terms], cancellationToken);
+        await TellAskedAsync(task, [deliverable], cancellationToken);
     }
 
     /// <summary>Refuses an optional deliverable asked with a type where it would leave the review with less to hold it up than a change may.</summary>
@@ -464,11 +468,14 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.NoRequiredDeliverable);
     }
 
-    private async Task TellAskedAsync(TaskItem task, IReadOnlyList<DeliverableTerms> asked, CancellationToken cancellationToken)
+    private async Task TellAskedAsync(TaskItem task, IReadOnlyList<Deliverable> deliverables, CancellationToken cancellationToken)
     {
-        await notices.ProduceReviewRequestedAsync(task, asked.SelectMany(terms => terms.ReviewerIds).Distinct().ToList(), cancellationToken);
-        foreach (long teamId in asked.Select(terms => terms.TeamId).OfType<long>().Distinct())
-            await notices.ProduceTeamReviewRequestedAsync(task, teamId, cancellationToken);
+        List<ReviewAsk> asks = deliverables.Where(deliverable => !deliverable.IsOver && deliverable.Reviewers.Count > 0)
+            .Select(deliverable => new ReviewAsk(deliverable.CurrentRound, deliverable.Reviewers.Select(reviewer => reviewer.PersonId).ToList()))
+            .ToList();
+        await notices.ProduceReviewRequestedAsync(task, asks, cancellationToken);
+        foreach (IGrouping<long, Deliverable> teamGroup in deliverables.Where(deliverable => !deliverable.IsOver && deliverable.TeamId is not null).GroupBy(deliverable => deliverable.TeamId!.Value))
+            await notices.ProduceTeamReviewRequestedAsync(task, new TeamReviewAsk(teamGroup.Key, teamGroup.Select(deliverable => deliverable.CurrentRound).ToList()), cancellationToken);
     }
 
     private WorkReview AddReview(TaskItem task)

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221071235_AddPortfolioFields";
+    public override string LastMigrationId => "20261221235423_AddInboxItemRounds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1486,6 +1486,44 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_inbox_items_recipient_id_queue_created_at");
 
                 b.ToTable("inbox_items");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Inbox.InboxItemDecisionRound", b =>
+            {
+                b.Property<long>("InboxItemId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("inbox_item_id");
+
+                b.Property<long>("DecisionRoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decision_round_id");
+
+                b.HasKey("InboxItemId", "DecisionRoundId")
+                    .HasName("pk_inbox_item_decision_rounds");
+
+                b.HasIndex("DecisionRoundId")
+                    .HasDatabaseName("ix_inbox_item_decision_rounds_decision_round_id");
+
+                b.ToTable("inbox_item_decision_rounds");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Inbox.InboxItemReviewRound", b =>
+            {
+                b.Property<long>("InboxItemId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("inbox_item_id");
+
+                b.Property<long>("ReviewRoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("review_round_id");
+
+                b.HasKey("InboxItemId", "ReviewRoundId")
+                    .HasName("pk_inbox_item_review_rounds");
+
+                b.HasIndex("ReviewRoundId")
+                    .HasDatabaseName("ix_inbox_item_review_rounds_review_round_id");
+
+                b.ToTable("inbox_item_review_rounds");
             });
 
         modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
@@ -5477,6 +5515,48 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Team");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Inbox.InboxItemDecisionRound", b =>
+            {
+                b.HasOne("Hasana.Domain.Reviews.DecisionRound", "DecisionRound")
+                    .WithMany()
+                    .HasForeignKey("DecisionRoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_inbox_item_decision_rounds_decision_rounds_decision_round_id");
+
+                b.HasOne("Hasana.Domain.Inbox.InboxItem", "InboxItem")
+                    .WithMany("DecisionRounds")
+                    .HasForeignKey("InboxItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_inbox_item_decision_rounds_inbox_items_inbox_item_id");
+
+                b.Navigation("DecisionRound");
+
+                b.Navigation("InboxItem");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Inbox.InboxItemReviewRound", b =>
+            {
+                b.HasOne("Hasana.Domain.Inbox.InboxItem", "InboxItem")
+                    .WithMany("ReviewRounds")
+                    .HasForeignKey("InboxItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_inbox_item_review_rounds_inbox_items_inbox_item_id");
+
+                b.HasOne("Hasana.Domain.Reviews.ReviewRound", "ReviewRound")
+                    .WithMany()
+                    .HasForeignKey("ReviewRoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_inbox_item_review_rounds_review_rounds_review_round_id");
+
+                b.Navigation("InboxItem");
+
+                b.Navigation("ReviewRound");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "InvitedBy")
@@ -6808,6 +6888,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>
             {
                 b.Navigation("Projects");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Inbox.InboxItem", b =>
+            {
+                b.Navigation("DecisionRounds");
+
+                b.Navigation("ReviewRounds");
             });
 
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>

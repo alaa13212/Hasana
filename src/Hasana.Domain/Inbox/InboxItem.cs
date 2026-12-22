@@ -104,6 +104,12 @@ public sealed class InboxItem
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public AccessRequest? AccessRequest { get; set; }
 
+    /// <summary>The Review rounds the item is about.</summary>
+    public List<InboxItemReviewRound> ReviewRounds { get; set; } = new();
+
+    /// <summary>The Decision rounds the item is about.</summary>
+    public List<InboxItemDecisionRound> DecisionRounds { get; set; } = new();
+
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
 

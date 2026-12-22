@@ -1,6 +1,7 @@
 using Hasana.Application.Inbox;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.Database;
 
 namespace Hasana.Infrastructure.Inbox;
@@ -30,10 +31,18 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
                 ProjectId = notice.ProjectId,
                 PortfolioId = notice.PortfolioId,
                 AccessRequestId = notice.AccessRequestId,
+                ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList(),
+                DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList(),
                 CreatedAt = notice.At,
             });
         }
 
         return Task.CompletedTask;
     }
+
+    private static InboxItemReviewRound LinkOf(ReviewRound round) =>
+        round.Id == 0 ? new InboxItemReviewRound { ReviewRound = round } : new InboxItemReviewRound { ReviewRoundId = round.Id };
+
+    private static InboxItemDecisionRound LinkOf(DecisionRound round) =>
+        round.Id == 0 ? new InboxItemDecisionRound { DecisionRound = round } : new InboxItemDecisionRound { DecisionRoundId = round.Id };
 }

@@ -51,7 +51,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             ReviewTransition transition = new ReviewedTask(task, state).AskDecisionRequest(request, new DecisionAsking(terms, new DecisionStart(authorId, clock.GetUtcNow()), form.IsRequired));
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
-            await TellAskedAsync(task, terms, cancellationToken);
+            await TellAskedAsync(task, request.CurrentRound, cancellationToken);
         }, cancellationToken);
     }
 
@@ -75,9 +75,9 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             ReviewTransition transition = new ReviewedTask(task, state).ChangeDecisionRequest(request, new DecisionChange(terms, form.IsRequired, clock.GetUtcNow()));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             if (terms.DeciderId is { } deciderId && deciderId != previousDeciderId)
-                await notices.ProduceDecisionRequestedAsync(task, deciderId, cancellationToken);
+                await notices.ProduceDecisionRequestedAsync(task, new DecisionAsk(request.CurrentRound, deciderId), cancellationToken);
             else if (terms.TeamId is { } teamId && teamId != previousTeamId)
-                await notices.ProduceTeamDecisionRequestedAsync(task, teamId, cancellationToken);
+                await notices.ProduceTeamDecisionRequestedAsync(task, new TeamDecisionAsk(request.CurrentRound, teamId), cancellationToken);
         }, cancellationToken);
     }
 
@@ -126,7 +126,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             ReviewTransition transition = new ReviewedTask(task, state).RouteDecision(request, new ReviewRouting(targetId, teamName));
             request.StartAnswerByOver(await calendars.ReadCalendarAsync(clock, cancellationToken));
             await followUp.ApplyAsync(task, transition, cancellationToken);
-            await notices.ProduceDecisionRequestedAsync(task, targetId, cancellationToken);
+            await notices.ProduceDecisionRequestedAsync(task, new DecisionAsk(request.CurrentRound, targetId), cancellationToken);
         }, cancellationToken);
     }
 
@@ -163,12 +163,12 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         return ReviewDue.Again(calendar, workingDays ?? ReviewDue.DEFAULT_WORKING_DAYS).Date;
     }
 
-    private async Task TellAskedAsync(TaskItem task, DecisionTerms terms, CancellationToken cancellationToken)
+    private async Task TellAskedAsync(TaskItem task, DecisionRound round, CancellationToken cancellationToken)
     {
-        if (terms.DeciderId is { } deciderId)
-            await notices.ProduceDecisionRequestedAsync(task, deciderId, cancellationToken);
-        else if (terms.TeamId is { } teamId)
-            await notices.ProduceTeamDecisionRequestedAsync(task, teamId, cancellationToken);
+        if (round.DeciderId is { } deciderId)
+            await notices.ProduceDecisionRequestedAsync(task, new DecisionAsk(round, deciderId), cancellationToken);
+        else if (round.TeamId is { } teamId)
+            await notices.ProduceTeamDecisionRequestedAsync(task, new TeamDecisionAsk(round, teamId), cancellationToken);
     }
 
     /// <summary>What the form asks, refused unless the decider or team may decide on the task and no two options share a name.</summary>

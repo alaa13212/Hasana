@@ -6291,4 +6291,7 @@
   <data name="NothingWaitingIn" xml:space="preserve">
     <value>Nothing is waiting in:</value>
   </data>
+  <data name="InboxMoreWaiting" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
 </root>
