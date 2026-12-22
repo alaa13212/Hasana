@@ -154,7 +154,7 @@ What a team's lead or Dispatcher does with an Intake item: assign a member, Ask 
 Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake. The question is unanswered, and the task waits on the Requester, until the Requester comments on it or the task closes; a deactivated Requester is not waited on, asking oneself waits on nobody, and assigning the task to its Requester ends the wait. The answer is told to the assignee and whoever asked.
 
 **Decline**:
-Turning an Intake item down with a reason; the task becomes Rejected and its Requester is told.
+Turning an Intake item down with a reason; the task becomes Rejected and its Requester is told, once any offer to undo it closes.
 _Avoid_: Decline to review (that is a reviewer's answer)
 
 **Merge as duplicate**:
@@ -221,7 +221,7 @@ A named collection of projects and other portfolios, created for one team by its
 _Avoid_: Program, folder
 
 **Portfolio rollup**:
-What a nested portfolio's row in its parent sums up for a reader: how many of the projects they may read in it, and in the portfolios they may read below it at any depth, last said On track, At risk and Off track in a Status update, each project counted once, and the latest Target finish among them. On desktop the row opens in place to list what the nested portfolio lists.
+What a nested portfolio's row in its parent sums up for a reader: how many of the projects they may read in it, and in the portfolios they may read below it at any depth, last said On track, At risk and Off track in a Status update, each project counted once, and the latest Target finish among them. On desktop the row opens in place to list what the nested portfolio lists; on a phone it opens the nested portfolio's own page, whose back arrow leads to the portfolio it was opened from.
 _Avoid_: Aggregate, totals
 
 **Access request**:
@@ -237,7 +237,7 @@ A Text, Number or Dropdown field that belongs to one portfolio, with a value per
 _Avoid_: Custom field (that belongs to a project and is valued per task)
 
 **Portfolio column**:
-A column of a portfolio's table beside each item's name and summary, shown or hidden for every reader by whoever may change the portfolio: owning team, Project owner, milestones reached, late tasks and last Status update to begin with; start date, next milestone and tasks Waiting in Intake when turned on. It counts only what the reader may read.
+A column of a portfolio's table beside each item's name and summary, shown or hidden for every reader by whoever may change the portfolio: owning team, Project owner, milestones reached, late tasks and last Status update to begin with; start date, next milestone and tasks Waiting in Intake when turned on. It counts only what the reader may read. On a phone each item is a card in place of a row, which keeps the order of the columns: Project owner, milestones reached, late tasks and start date show with its summary, the other columns and the Portfolio fields fold under More fields, and columns that never apply to its kind are left out.
 _Avoid_: Portfolio field (that holds a value people set)
 
 **Project headline**:
@@ -341,7 +341,7 @@ Rich text a person writes on a task that anyone who can read the task may add, w
 _Avoid_: Reply, Note
 
 **Activity history**:
-A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), deleted or restored it or a subtask (on the parent), restored an attachment, set its start date, added or removed a dependency or a related task (each on both tasks), marked it a milestone or moved a milestone's date, linked it to a Recorded decision, set or stopped its Repeat or made its next copy, and when. An Undo of a Date change or an assignment erases the entries and pushes the change made. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, its deletion and restore, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover. A change GitHub made shows as made by GitHub, with the reviews given there.
+A task's record of its changes: who created, renamed, described, moved to a status, assigned, added a subtask or changed the subtasks' sections, put an attachment on the task or on a Review round or took one off (a comment's show with the comment), deleted or restored it or a subtask (on the parent), restored an attachment, set its start date, added or removed a dependency or a related task (each on both tasks), marked it a milestone or moved a milestone's date, linked it to a Recorded decision, set or stopped its Repeat or made its next copy, and when. An Undo erases the entries and pushes the change made. It shows in one line of time with the Comments, oldest first: either all of it, or only its creation, assignments, hand-offs, Forwards, Declines, merges into another task, its deletion and restore, cancelled review requests, withdrawn Decision requests and status changes; or only the back-and-forth of its reviews: rounds with their attachments, verdicts, decisions and changed, cancelled or withdrawn requests. A task under Work review pins where each Deliverable stands above it, and each decided Decision request pins its decision there. Times show relative to now ("3 hours ago") with the exact time in the viewer's browser time zone on hover. A change GitHub made shows as made by GitHub, with the reviews given there.
 _Avoid_: Audit log, Change list (that is the organisation setting and team policy record)
 
 **Description change**:
@@ -380,7 +380,7 @@ One move of a task's Start date, Due date or both, with the shifts it made. For 
 _Avoid_: Reschedule
 
 **Undo**:
-Taking back a recent Date change, dependency shift or assignment (including "Assign to me", Accept in triage and a Workload drag's reassignment with its dates and shifts; not Claim, Forward, Hand off, Return or Merge as duplicate) within five minutes, by whoever made it, unless something it would put back has changed since. Undo restores every field, follower, Request chain link, Intake place and waiting time, date and shift the change touched and erases its activity entries as if it never happened; the app holds its notices until the offer closes or expires, so an undone change notifies nobody. An agent's assignment notifies at once and offers no Undo.
+Taking back a recent Date change, dependency shift, completing, reopening (a Done task back to To do), Decline or assignment (including "Assign to me", Accept in triage and a Workload drag's reassignment with its dates and shifts; not Claim, Forward, Hand off, Return or Merge as duplicate) within five minutes, by whoever made it, unless something it would put back has changed since. Undo restores every field, follower, Request chain link, Intake place and waiting time, date and shift the change touched and erases its activity entries as if it never happened; the app holds its notices until the offer closes or expires, so an undone change notifies nobody. Undoing a completing or a Decline opens the Review round it ended and the Decision requests it withdrew again with their dates, without asking anyone twice, and lets a Due date pause it ended run on; undoing a reopening makes the task Done again with its earlier completion time. A later move of the status, even one that came back, stops that Undo, while a comment or a new name does not. Completing or declining a repeating task that makes its next copy offers no Undo and tells people at once, and so do closing as Rejected after a review and any other status set by hand. An agent's assignment or status change notifies at once and offers no Undo.
 
 **Start date**:
 The day a task's work is planned to begin; a task has one only while it has a Due date, and the same people who may change the Due date set it. It falls on or before the Due date, moves back with a Due date moved before it and goes when the Due date goes or the task enters Intake. Lateness is never measured against it, a Due date pause leaves it where it is, and changing it is recorded on the task but is not a push and tells nobody.

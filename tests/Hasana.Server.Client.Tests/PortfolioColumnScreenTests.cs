@@ -62,7 +62,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         Assert.Equal(("2", true), (late.TextContent, late.ClassList.Contains("text-error")));
         Assert.Contains(FilterField.Late.ToString(), late.GetAttribute("href"), StringComparison.Ordinal);
         Assert.StartsWith("2026-07-01", Cell(page, PortfolioColumn.LastStatusUpdate).QuerySelector("time")!.GetAttribute("datetime"), StringComparison.Ordinal);
-        Assert.Equal(["Art", "", "", "0", ""], page.FindAll($"#portfolio-project-{DefaultServerAnswers.IDEAS} td[data-column]").Select(cell => cell.TextContent.Trim()));
+        Assert.Equal(["Art", "", "", "0", ""], page.FindAll($"#portfolio-project-{DefaultServerAnswers.IDEAS} td[data-column] > .portfolio-cell").Select(cell => cell.TextContent.Trim()));
         AssertFitsAPhone(page);
     }
 
@@ -243,7 +243,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
 
         Assert.Equal(["", 12.5m.ToString(CultureInfo.CurrentCulture), "High"],
-            page.FindAll($"#portfolio-project-{DefaultServerAnswers.LAUNCH} td[data-field]").Select(cell => cell.TextContent.Trim()));
+            page.FindAll($"#portfolio-project-{DefaultServerAnswers.LAUNCH} td[data-field] > .portfolio-cell").Select(cell => cell.TextContent.Trim()));
         Assert.Empty(page.FindAll("#portfolio-columns, #new-field-open, [id^=portfolio-value-]"));
     }
 
@@ -275,7 +275,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
 
         int heads = page.FindAll("#portfolio-table thead th").Count;
         Assert.Equal(heads, page.FindAll($"#nested-{NESTED}-project-30 > *").Count);
-        Assert.All(page.FindAll($"#nested-{NESTED}-project-30 td[data-field]"), cell => Assert.Empty(cell.TextContent.Trim()));
+        Assert.All(page.FindAll($"#nested-{NESTED}-project-30 td[data-field] > .portfolio-cell"), cell => Assert.Empty(cell.TextContent.Trim()));
         Assert.Empty(page.FindAll("[id^=portfolio-value-300-]"));
     }
 
@@ -344,7 +344,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     private static string ValueOf(long itemId, long fieldId) => $"#portfolio-value-{itemId}-{fieldId}";
 
     private static AngleSharp.Dom.IElement Cell(IRenderedComponent<PortfolioPage> page, PortfolioColumn column) =>
-        page.Find($"#portfolio-project-{DefaultServerAnswers.LAUNCH} td[data-column={column}]");
+        page.Find($"#portfolio-project-{DefaultServerAnswers.LAUNCH} td[data-column={column}] > .portfolio-cell");
 
     /// <summary>Answers a portfolio with a Text, a Number and a Dropdown field, of which Launch has a number and an option, and a nested portfolio that has none.</summary>
     private PortfolioDetail AnswerFields(bool canEdit)

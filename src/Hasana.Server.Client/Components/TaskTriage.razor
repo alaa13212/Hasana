@@ -75,7 +75,7 @@
                         <OptionField TValue="long?" Id="merge-original" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
                     </FormDialog>
                     <FormDialog Id="decline-task" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start text-error" Model="_decline"
-                                Send="form => Intake.DeclineAsync(form, CancellationToken.None)" OnAccepted="DeclinedAsync">
+                                Send="form => UndoOffers.DeclineAsync(Intake, new TaskDecline(Detail.Name, form))" OnAccepted="DeclinedAsync">
                         <TextField Id="decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
                     </FormDialog>
                 </MoreActionsMenu>
@@ -179,6 +179,7 @@
     private Task DeclinedAsync()
     {
         _decline.Reason = string.Empty;
+        _isMenuOpen = false;
         return OnChanged.InvokeAsync();
     }
 }
