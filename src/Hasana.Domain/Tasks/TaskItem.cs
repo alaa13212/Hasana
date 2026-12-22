@@ -2,6 +2,7 @@ using Hasana.Domain.Import;
 using Hasana.Domain.Comments;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Deletion;
@@ -198,6 +199,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>Whether the task may be given a Repeat: it is open and has a Due date to schedule from.</summary>
     public bool CanHaveRepeat => !IsClosed && DueDate is not null;
+
+    /// <summary>Whether closing the task makes its next copy.</summary>
+    [MemberNotNullWhen(true, nameof(Repeat), nameof(DueDate))]
+    public bool HasNextCopy => Repeat is not null && DueDate is not null;
 
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
@@ -458,6 +463,19 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         TriageTargetRemindedAt = change.TriageTargetRemindedAtBefore;
         RequesterId = change.RequesterIdBefore;
         QuestionAskedById = change.QuestionAskedByIdBefore;
+        if (change.DidDropStartDate)
+            StartDate = change.StartDateBefore;
+    }
+
+    /// <summary>Puts back the status, close time, Intake waiting time, unanswered question and dropped Start date that <paramref name="change" /> replaced.</summary>
+    public void UndoStatusChange(StatusChange change)
+    {
+        Status = change.StatusBefore;
+        ClosedAt = change.ClosedAtBefore;
+        QuestionAskedById = change.QuestionAskedByIdBefore;
+        IntakeEnteredAt = change.IntakeEnteredAtBefore;
+        TriageTargetRemindedAt = change.TriageTargetRemindedAtBefore;
+        MilestoneLateToldFor = change.MilestoneLateToldForBefore;
         if (change.DidDropStartDate)
             StartDate = change.StartDateBefore;
     }

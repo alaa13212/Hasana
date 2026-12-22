@@ -6,8 +6,6 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Search;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Tasks;
-using Hasana.Infrastructure.Inbox;
-using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Drafts;
@@ -18,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, IMyTaskPlaces places, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IMarkdownText markdownText, IQuestionAnswers answers, ICurrentSession session, TimeProvider clock) : ICommentService
 {
     public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -81,10 +79,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             return;
 
         await changes.SaveSoFarAsync(cancellationToken);
-        await notices.ProduceAnswerAsync(task, comment, cancellationToken);
-        task.QuestionAskedById = null;
-        if (!task.IsWithReviewers)
-            await places.BringBackAsync(task, cancellationToken);
+        await answers.TakeAsync(task, comment, cancellationToken);
     }
 
     /// <summary>Changes a comment the caller wrote, refused as <see cref="FindOwnAsync" /> refuses.</summary>

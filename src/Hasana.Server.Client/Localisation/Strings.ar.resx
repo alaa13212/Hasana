@@ -5361,6 +5361,15 @@
   <data name="StartDateCleared" xml:space="preserve">
     <value>أُزيل تاريخ البدء</value>
   </data>
+  <data name="TaskMarkedComplete" xml:space="preserve">
+    <value>حُدّدت المهمة كمكتملة</value>
+  </data>
+  <data name="TaskReopened" xml:space="preserve">
+    <value>أُعيد فتح المهمة</value>
+  </data>
+  <data name="TaskDeclined" xml:space="preserve">
+    <value>رُفض الطلب</value>
+  </data>
   <data name="Undo" xml:space="preserve">
     <value>تراجع</value>
   </data>
