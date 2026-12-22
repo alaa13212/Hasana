@@ -6525,6 +6525,24 @@
   <data name="TimelineEmpty" xml:space="preserve">
     <value>No tasks with a date to show.</value>
   </data>
+  <data name="TimelineDatesHeldByAssignee" xml:space="preserve">
+    <value>Only {0}, or a lead or Dispatcher of {1}, can change these dates.</value>
+  </data>
+  <data name="TimelineDatesHeldByTeam" xml:space="preserve">
+    <value>Only a lead or Dispatcher of {0} can change these dates.</value>
+  </data>
+  <data name="TimelineMilestoneHeld" xml:space="preserve">
+    <value>Only someone who may change this milestone can change its date.</value>
+  </data>
+  <data name="TimelineDatesNotSaved" xml:space="preserve">
+    <value>The dates were not saved. Try again.</value>
+  </data>
+  <data name="TimelineOtherProject" xml:space="preserve">
+    <value>This task belongs to another project. Open it to change its dates.</value>
+  </data>
+  <data name="TimelineTooFar" xml:space="preserve">
+    <value>This bar reaches too far from today to drag. Open the task to change its dates.</value>
+  </data>
   <data name="Unscheduled" xml:space="preserve">
     <value>Unscheduled</value>
   </data>

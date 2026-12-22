@@ -33,7 +33,7 @@ public sealed class DateRuleTests
         TaskItem task = new() { Status = WorkStatus.Done, RequesterId = 1, AssigneeId = 2 };
 
         Assert.False(task.MayChangeRequestedDate(new TaskChanger(PersonId: 1, CanChangeTask: true)));
-        Assert.False(task.MayChangeDueDate(personId: 2, new TeamRights(TeamRole.Lead, TeamRight.Dispatch)));
+        Assert.False(task.MayChangeDates(new TaskChanger(PersonId: 2, CanChangeTask: false), new TeamRights(TeamRole.Lead, TeamRight.Dispatch)));
     }
 
     [Fact]
@@ -41,10 +41,10 @@ public sealed class DateRuleTests
     {
         TaskItem task = new() { Status = WorkStatus.InProgress, AssigneeId = 2 };
 
-        Assert.True(task.MayChangeDueDate(personId: 2, TeamRights.NONE));
-        Assert.True(task.MayChangeDueDate(personId: 3, new TeamRights(TeamRole.Lead, TeamRight.Dispatch)));
-        Assert.True(task.MayChangeDueDate(personId: 4, new TeamRights(TeamRole.Dispatcher, TeamRight.Dispatch)));
-        Assert.False(task.MayChangeDueDate(personId: 5, new TeamRights(TeamRole.Member, TeamRight.None)));
+        Assert.True(task.MayChangeDates(new TaskChanger(PersonId: 2, CanChangeTask: false), TeamRights.NONE));
+        Assert.True(task.MayChangeDates(new TaskChanger(PersonId: 3, CanChangeTask: false), new TeamRights(TeamRole.Lead, TeamRight.Dispatch)));
+        Assert.True(task.MayChangeDates(new TaskChanger(PersonId: 4, CanChangeTask: false), new TeamRights(TeamRole.Dispatcher, TeamRight.Dispatch)));
+        Assert.False(task.MayChangeDates(new TaskChanger(PersonId: 5, CanChangeTask: false), new TeamRights(TeamRole.Member, TeamRight.None)));
     }
 
     [Fact]

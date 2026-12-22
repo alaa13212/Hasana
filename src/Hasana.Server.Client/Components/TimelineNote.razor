@@ -1,0 +1,68 @@
+@implements IDisposable
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<div role="status" dir="ltr">
+    @if (_words is { } words)
+    {
+        <div id="timeline-note" class="timeline-note" style="@($"--x: {_drag.X.ToPixels()}; --y: {_drag.Y.ToPixels()}")">
+            <p dir="@Language.Current.HtmlDirection">@words</p>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly TimeSpan SHOWN_FOR = TimeSpan.FromSeconds(8);
+
+    private RenderFragment? _words;
+    private TimelineDrag _drag;
+    private Countdown _countdown = null!;
+
+    public void Dispose() => _countdown.Dispose();
+
+    protected override void OnInitialized() => _countdown = new Countdown(Clock, SHOWN_FOR, () => InvokeAsync(Hide));
+
+    /// <summary>Says for a few seconds, where <paramref name="drag" /> was tried, why the bar of <paramref name="task" /> stays still.</summary>
+    public void ShowWhyStill(TimelineTask task, TimelineDrag drag) => Show(WordsOf(task), drag);
+
+    /// <summary>Says for a few seconds, where <paramref name="drag" /> ended, that its dates were not saved.</summary>
+    public void ShowNotSaved(TimelineDrag drag) => Show(Plain(Localizer["TimelineDatesNotSaved"]), drag);
+
+    /// <summary>Takes the note away.</summary>
+    public void Hide()
+    {
+        if (_words is null)
+            return;
+
+        _countdown.Stop();
+        _words = null;
+        StateHasChanged();
+    }
+
+    private void Show(RenderFragment words, TimelineDrag drag)
+    {
+        _words = words;
+        _drag = drag;
+        _countdown.Restart();
+        StateHasChanged();
+    }
+
+    /// <summary>Who may change the dates of <paramref name="task" />, or why nobody drags them.</summary>
+    private RenderFragment WordsOf(TimelineTask task) => task switch
+    {
+        { Row.Status: var status } when status.IsClosed() => Plain(Localizer.Name(Refusal.ClosedTaskDatesNotChanged)),
+        { IsOutside: true } => Plain(Localizer["TimelineOtherProject"]),
+        { Rights.CanChange: true } => Plain(Localizer["TimelineTooFar"]),
+        { Row.IsMilestone: true } => Plain(Localizer["TimelineMilestoneHeld"]),
+        { Rights.TeamName: { } team, Row.Assignee: { } assignee } => Localizer.WithUserText("TimelineDatesHeldByAssignee", assignee.Name, team),
+        { Rights.TeamName: { } team } => Localizer.WithUserText("TimelineDatesHeldByTeam", team),
+        _ => Plain(Localizer.Name(Refusal.DueDateNotAllowed)),
+    };
+
+    private static RenderFragment Plain(string words) => builder => builder.AddContent(0, words);
+}

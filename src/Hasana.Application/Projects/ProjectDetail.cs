@@ -1,4 +1,5 @@
 using Hasana.Application.Sections;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
@@ -32,6 +33,9 @@ public sealed record ProjectDetail(
     /// <summary>The start date and Target finish of a Delivery project.</summary>
     public ProjectDates Dates { get; init; } = ProjectDates.None;
 
+    /// <summary>What the caller may do to the dates of the open tasks of the project shown that have a Due date; empty unless the query asks.</summary>
+    public IReadOnlyList<TaskDateRights> DateRights { get; init; } = [];
+
     /// <summary>What the tasks shown wait on; none unless the query asks for it.</summary>
     public ProjectDependencies Dependencies { get; init; } = ProjectDependencies.None;
 
@@ -43,6 +47,7 @@ public sealed record ProjectDetail(
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
             Dates = ProjectDates.From(project, facts.Today),
+            DateRights = facts.DateRights,
             Dependencies = facts.Dependencies,
         };
 }

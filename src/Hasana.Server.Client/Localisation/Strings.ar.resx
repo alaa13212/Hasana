@@ -6525,6 +6525,24 @@
   <data name="TimelineEmpty" xml:space="preserve">
     <value>لا توجد مهام لها تاريخ لعرضها.</value>
   </data>
+  <data name="TimelineDatesHeldByAssignee" xml:space="preserve">
+    <value>لا يغيّر هذه التواريخ إلا {0} أو قائد فريق {1} أو أحد موزّعيه.</value>
+  </data>
+  <data name="TimelineDatesHeldByTeam" xml:space="preserve">
+    <value>لا يغيّر هذه التواريخ إلا قائد فريق {0} أو أحد موزّعيه.</value>
+  </data>
+  <data name="TimelineMilestoneHeld" xml:space="preserve">
+    <value>لا يغيّر تاريخ هذا المعلم إلا من يحق له تغيير المعلم نفسه.</value>
+  </data>
+  <data name="TimelineDatesNotSaved" xml:space="preserve">
+    <value>لم تُحفظ التواريخ. حاول مرة أخرى.</value>
+  </data>
+  <data name="TimelineOtherProject" xml:space="preserve">
+    <value>هذه المهمة تابعة لمشروع آخر. افتحها لتغيير تواريخها.</value>
+  </data>
+  <data name="TimelineTooFar" xml:space="preserve">
+    <value>يمتد هذا الشريط بعيدًا عن اليوم فلا يمكن سحبه. افتح المهمة لتغيير تواريخها.</value>
+  </data>
   <data name="Unscheduled" xml:space="preserve">
     <value>غير مجدولة</value>
   </data>

@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Tasks;
@@ -20,6 +21,12 @@ internal interface ITaskAccess
     ///     when the caller may not change its dates.
     /// </summary>
     Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     What the caller may do to the dates of each open task with a Due date among <paramref name="tasks" />, which they may read, by the rule of
+    ///     <see cref="RequireMayChangeDatesAsync" />, as shown in the project with <paramref name="projectId" />, or in none.
+    /// </summary>
+    Task<IReadOnlyList<TaskDateRights>> ReadDateRightsAsync(IQueryable<TaskItem> tasks, long? projectId, CancellationToken cancellationToken);
 
     /// <summary>The ids of the <paramref name="tasks" /> the caller may change, as <see cref="CanChangeAsync" /> says.</summary>
     Task<IReadOnlySet<long>> FindChangeableAsync(IQueryable<TaskItem> tasks, CancellationToken cancellationToken);

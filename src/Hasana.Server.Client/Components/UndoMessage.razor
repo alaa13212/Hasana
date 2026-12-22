@@ -73,7 +73,7 @@
     private DateChangeReasonForm _reason = new();
     private IReadOnlyList<string> _presets = [];
     private Refusal? _refusal;
-    private CancellationTokenSource? _countdown;
+    private Countdown _countdown = null!;
     private bool _isReasonFocused;
     private bool _isReasonSaved;
 
@@ -85,10 +85,14 @@
     public void Dispose()
     {
         UndoOffers.Offered -= Show;
-        StopCountdown();
+        _countdown.Dispose();
     }
 
-    protected override void OnInitialized() => UndoOffers.Offered += Show;
+    protected override void OnInitialized()
+    {
+        _countdown = new Countdown(Clock, SHOWN_FOR, () => InvokeAsync(ExpireAsync));
+        UndoOffers.Offered += Show;
+    }
 
     /// <summary>Whether the change pushed the Due date later, which a reason may explain.</summary>
     private static bool IsLater(DateChangeResult change) => !change.IsMilestone && change.Due.To > change.Due.From;
@@ -165,7 +169,7 @@
     private void HoldForReason()
     {
         _isReasonFocused = true;
-        StopCountdown();
+        _countdown.Stop();
     }
 
     private void LeaveReason()
@@ -179,7 +183,7 @@
         if (_offer is not { UndoToken: { } token } offer)
             return;
 
-        StopCountdown();
+        _countdown.Stop();
         _refusal = null;
         try
         {
@@ -201,7 +205,7 @@
         if (_offer is not { } offer)
             return;
 
-        StopCountdown();
+        _countdown.Stop();
         _offer = null;
         if (offer.UndoToken is { } token)
             await ReportClosedAsync(token);
@@ -222,26 +226,10 @@
     /// <summary>Starts the time the message stays anew, unless a reason is being given.</summary>
     private void RestartCountdown()
     {
-        StopCountdown();
         if (IsReasonBeingGiven)
-            return;
-
-        _countdown = new CancellationTokenSource();
-        _ = CountDownAsync(_countdown.Token);
-    }
-
-    private async Task CountDownAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay(SHOWN_FOR, Clock, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        await InvokeAsync(ExpireAsync);
+            _countdown.Stop();
+        else
+            _countdown.Restart();
     }
 
     private async Task ExpireAsync()
@@ -249,12 +237,5 @@
         Task closing = CloseAsync();
         StateHasChanged();
         await closing;
-    }
-
-    private void StopCountdown()
-    {
-        _countdown?.Cancel();
-        _countdown?.Dispose();
-        _countdown = null;
     }
 }

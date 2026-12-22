@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Server.Client.Extensions;
@@ -16,7 +17,7 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
     private const string OUTSIDE_KEY = "section-outside";
 
     /// <summary>Whether the row's task is in other projects only.</summary>
-    public bool IsOutside => Task is not null && Section is null;
+    public bool IsOutside => Task is { IsOutside: true };
 
     /// <summary>The classes that draw the row.</summary>
     public string Class => Kind == TimelineRowKind.Band ? "timeline-row is-section" : "timeline-row";
@@ -25,13 +26,14 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
     public string Place => $"--top: {Top.ToPixels()}";
 
     /// <summary>
-    ///     The rows of <paramref name="sections" /> in order: each section's band, then its tasks that have a date. What sits in no section has a band only while
-    ///     it has a dated task, and so do <paramref name="outsideTasks" />, all dated, which come last.
+    ///     The rows of the sections of <paramref name="detail" /> in order: each section's band, then its tasks that have a date. What sits in no section has a band only while
+    ///     it has a dated task, and so do its outside tasks, all dated, which come last.
     /// </summary>
-    public static IReadOnlyList<TimelineRow> ListOf(IEnumerable<SectionView> sections, IReadOnlyList<TaskRow> outsideTasks)
+    public static IReadOnlyList<TimelineRow> ListOf(ProjectDetail detail)
     {
+        Dictionary<long, TaskDateRights> rights = detail.DateRights.ToDictionary(right => right.TaskId);
         List<TimelineRow> rows = new();
-        foreach (SectionView section in sections)
+        foreach (SectionView section in detail.Sections)
         {
             List<TaskRow> dated = section.Tasks.Where(task => task.DueDate is not null).ToList();
             if (section.Id is null && dated.Count == 0)
@@ -40,8 +42,8 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
             Add(section, dated);
         }
 
-        if (outsideTasks.Count > 0)
-            Add(null, outsideTasks);
+        if (detail.Dependencies.OutsideTasks.Count > 0)
+            Add(null, detail.Dependencies.OutsideTasks);
 
         return rows;
 
@@ -50,7 +52,7 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
             string key = section is null ? OUTSIDE_KEY : $"section-{SectionKeys.Of(section.Id)}";
             rows.Add(new TimelineRow(TimelineRowKind.Band, key, section, null, rows.Count * HEIGHT));
             foreach (TaskRow task in tasks)
-                rows.Add(new TimelineRow(TimelineRowKind.Task, $"task-{task.Id}", section, new TimelineTask(task), rows.Count * HEIGHT));
+                rows.Add(new TimelineRow(TimelineRowKind.Task, $"task-{task.Id}", section, new TimelineTask(task, rights.GetValueOrDefault(task.Id)) { IsOutside = section is null }, rows.Count * HEIGHT));
         }
     }
 }
