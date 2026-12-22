@@ -184,7 +184,8 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
 
         page.Find("#timeline-zoom-Months").Change(true);
 
-        Assert.Equal("--x: 210px; --w: 25px", page.Find("#timeline-task-20").GetAttribute("style"));
+        Assert.Equal("--x: 280px; --w: 25px", page.Find("#timeline-task-20").GetAttribute("style"));
+        Assert.Equal("--x: 110px", page.Find("#timeline-start").GetAttribute("style"));
         Assert.Contains("2026", page.FindAll(".timeline-upper").Select(mark => mark.TextContent.Trim()));
     }
 
@@ -285,10 +286,38 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Assert.Equal(page.FindAll(".timeline-canvas .timeline-row").Count, page.FindAll("#timeline-grid .timeline-row").Count);
     }
 
+    [Fact]
+    public void A_Backlog_at_the_Timelines_address_loads_its_List_in_the_order_the_address_names()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Kind = ProjectKind.Backlog });
+        Navigation.NavigateTo($"{ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH)}&sort={SortAddress.Write(TaskSort.DueDate, isDescending: true)}");
+
+        Show();
+
+        Assert.Equal((TaskSort.DueDate, true), (ProjectLoads()[^1].Sort, ProjectLoads()[^1].IsSortDescending));
+    }
+
+    [Fact]
+    public void A_Backlog_whose_view_is_laid_out_as_a_Timeline_loads_its_List_with_the_views_completed_window()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Kind = ProjectKind.Backlog });
+        Server.Answer<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default), new FoundView(new SavedViewSummary(VIEW, "Closed", false,
+            new SavedViewSettings { Layout = ViewLayout.Timeline, CompletionFilter = TaskFilter.CompletedOnly, WindowDays = 7 })));
+        Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+        Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?named={VIEW}");
+
+        Show();
+
+        Assert.Equal((TaskFilter.CompletedOnly, 7), (ProjectLoads()[^1].Filter, ProjectLoads()[^1].WindowDays));
+    }
+
     [Theory]
-    [InlineData("#timeline-task-20")]
-    [InlineData("#timeline-grid-task-20 button")]
-    public void A_bar_and_a_name_in_the_grid_open_their_task(string target)
+    [InlineData("#timeline-task-21", 0)]
+    [InlineData("#timeline-task-21 .timeline-task-name", 1)]
+    [InlineData("#timeline-grid-task-21 button", 1)]
+    public void A_bar_opens_its_task_and_a_name_opens_it_with_the_name_selected(string target, int selections)
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowTimeline();
@@ -296,7 +325,8 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         page.Find(target).Click();
 
         Assert.Single(page.FindAll("#task-pane-heading"));
-        Assert.Equal("true", page.Find("#timeline-task-20").GetAttribute("aria-current"));
+        Assert.Equal(selections, _elements.Selections);
+        Assert.Equal("true", page.Find("#timeline-task-21").GetAttribute("aria-current"));
     }
 
     [Theory]
@@ -332,6 +362,53 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Assert.Equal(["is-beyond"], States(page, 42));
         Assert.Contains("is-beyond", States(page, 43));
         Assert.InRange(page.FindAll(".timeline-lower").Count, 1, MOST_DAYS);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_bar_cut_at_the_edge_because_its_task_started_long_ago_has_its_start_date_beside_it(string code)
+    {
+        UseLanguage(code);
+        DateOnly start = new(2020, 12, 31);
+        DateOnly due = new(2026, 12, 10);
+        TaskRow longRunning = new(44, "Long running", WorkStatus.InProgress, 0, StartDate: start, DueDate: due);
+
+        IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [new SectionView(null, null, [longRunning])] });
+
+        Assert.Equal(["is-beyond"], States(page, 44));
+        Assert.Equal($"{start:d} – {due:d}", page.Find("#timeline-task-44 .timeline-label > .text-muted").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Start date", "First Target finish", "Target finish")]
+    [InlineData("ar", "تاريخ البدء", "أول موعد انتهاء مستهدف", "موعد الانتهاء المستهدف")]
+    public void A_project_date_far_beyond_the_chart_stands_at_its_edge_with_its_date_written(string code, params string[] names)
+    {
+        string direction = UseLanguage(code).HtmlDirection;
+        DateOnly[] dates = [new(2020, 12, 31), new(2031, 11, 30), new(2032, 12, 3)];
+        ProjectDates far = new(dates[0], dates[2], dates[1], IsLate: false);
+
+        IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Dates = far });
+
+        Assert.Equal(names.Zip(dates, (name, date) => $"{name} {date:d}"), page.FindAll(".timeline-flag").Select(flag => string.Join(' ', flag.QuerySelectorAll("bdi").Select(part => part.TextContent))));
+        Assert.Equal(page.Find("#timeline-target-finish").GetAttribute("style"), page.Find("#timeline-first-target-finish").GetAttribute("style"));
+        Assert.All(page.FindAll(".timeline-flag"), flag => Assert.Equal(direction, flag.GetAttribute("dir")));
+        Assert.Equal([1, 2], page.FindAll(".timeline-flag-place").Select(place => place.ChildElementCount));
+        Assert.Equal([false, true], page.FindAll(".timeline-flag-place").Select(place => place.ClassList.Contains("is-before")));
+        Assert.InRange(page.FindAll(".timeline-lower").Count, 1, MOST_DAYS);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_task_awaiting_reassignment_has_its_badge_beside_its_bar(string code)
+    {
+        UseLanguage(code);
+        TaskRow left = new(45, "Ink the hero", WorkStatus.ToDo, 0, MONA, IsToReassign: true, DueDate: new DateOnly(2026, 12, 10));
+
+        IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [new SectionView(null, null, [left])] });
+
+        Assert.Single(page.FindAll("#timeline-task-45 .reassign-flag"));
+        Assert.Empty(ShowWith(LAUNCH).FindAll("#timeline .reassign-flag"));
     }
 
     /// <summary>What the classes of a task's bar say of it, by name.</summary>

@@ -15,11 +15,11 @@
         <div class="timeline-body" role="rowgroup">
             @foreach (TimelineRow row in Rows)
             {
-                @if (row.Task is { } task)
+                @if (row is { Kind: TimelineRowKind.Task, Task.Row: { } task })
                 {
-                    <div @key="@($"task-{task.Id}")" id="@($"timeline-grid-task-{task.Id}")" class="@($"timeline-row {(task.Status.IsClosed() ? "is-completed" : null)}")" role="row" style="@Place(row)">
+                    <div @key="row.Key" id="@($"timeline-grid-task-{task.Id}")" class="@($"{row.Class} {(task.Status.IsClosed() ? "is-completed" : null)}")" role="row" style="@row.Place">
                         <span role="cell">
-                            <button type="button" class="timeline-task-name" title="@task.Name" aria-current="@(task.Id == OpenTaskId ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+                            <button type="button" class="timeline-task-name" title="@task.Name" aria-current="@(task.Id == OpenTaskId ? "true" : null)" @onclick="() => OnOpenName.InvokeAsync(task.Id)">
                                 <UserText Text="@task.Name"/>
                             </button>
                         </span>
@@ -30,7 +30,7 @@
                 }
                 else
                 {
-                    <div @key="@($"section-{SectionKeys.Of(row.Section.Id)}")" class="timeline-row is-section" role="row" style="@Place(row)">
+                    <div @key="row.Key" class="@row.Class" role="row" style="@row.Place">
                         <span role="cell" class="timeline-section"><TimelineSectionName Section="row.Section"/></span>
                     </div>
                 }
@@ -50,7 +50,5 @@
 
     /// <summary>Runs with the id of the task whose name is clicked.</summary>
     [Parameter]
-    public EventCallback<long> OnOpen { get; set; }
-
-    private static string Place(TimelineRow row) => $"--top: {row.Top.ToPixels()}";
+    public EventCallback<long> OnOpenName { get; set; }
 }

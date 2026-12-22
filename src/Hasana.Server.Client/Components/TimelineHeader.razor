@@ -1,5 +1,4 @@
 @using System.Globalization
-@using Hasana.Application.Projects
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
@@ -14,7 +13,7 @@
     <div class="timeline-marks">
         @foreach (TimelineSpan span in Scale.Lower)
         {
-            <span class="@($"timeline-lower {(IsToday(span) ? "is-today" : null)} {(Scale.Zoom == TimelineZoom.Days ? null : "is-long")}")" style="@Place(span)">
+            <span class="@($"timeline-lower {(span.IsToday ? "is-today" : null)} {(Scale.Zoom == TimelineZoom.Days ? null : "is-long")}")" style="@Place(span)">
                 @if (Scale.Zoom == TimelineZoom.Months)
                 {
                     <span class="timeline-name"><bdi>@span.First.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</bdi></span>
@@ -31,10 +30,20 @@
         }
     </div>
     <div class="timeline-flags">
-        @foreach (TimelineLine line in TimelineLine.ListOf(Dates, Scale))
+        @foreach (IGrouping<(int X, bool IsBefore), TimelineLine> place in Lines.GroupBy(line => (line.XOn(Scale), line.IsNamedBeforeOn(Scale))))
         {
-            <span @key="line.Id" class="@($"timeline-flag {line.Class} {(line.IsNamedBefore ? "is-before" : null)}")" style="@($"--x: {line.X.ToPixels()}")"
-                  title="@line.Date.ToShortDate()"><bdi>@Localizer[line.TextKey]</bdi></span>
+            <div @key="place.Key" class="@($"timeline-flag-place {(place.Key.IsBefore ? "is-before" : null)}")" style="@($"--x: {place.Key.X.ToPixels()}")">
+                @foreach (TimelineLine line in place)
+                {
+                    <span @key="line.Id" class="@($"timeline-flag {line.Class}")" dir="@Language.Current.HtmlDirection" title="@line.Date.ToShortDate()">
+                        <bdi>@Localizer[line.TextKey]</bdi>
+                        @if (!Scale.IsInReach(line.Date))
+                        {
+                            <bdi>@line.Date.ToShortDate()</bdi>
+                        }
+                    </span>
+                }
+            </div>
         }
     </div>
 </div>
@@ -48,11 +57,9 @@
     [Parameter, EditorRequired]
     public TimelineScale Scale { get; set; } = null!;
 
-    /// <summary>The project's dates, each named over its line.</summary>
+    /// <summary>The lines of the project's dates, each named over it.</summary>
     [Parameter, EditorRequired]
-    public ProjectDates Dates { get; set; } = null!;
+    public IReadOnlyList<TimelineLine> Lines { get; set; } = [];
 
     private static string Place(TimelineSpan span) => $"--x: {span.X.ToPixels()}; --w: {span.Width.ToPixels()}";
-
-    private bool IsToday(TimelineSpan span) => Scale.Today >= span.X && Scale.Today < span.X + span.Width;
 }

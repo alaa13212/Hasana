@@ -11,13 +11,16 @@ public sealed class TimelineScale
     /// <summary>The fewest days shown before the first date and before today.</summary>
     private const int DAYS_BEFORE = 7;
 
+    /// <summary>The fewest pixels shown before the first date and before today.</summary>
+    private const int ROOM_BEFORE = 90;
+
     /// <summary>How many days before today the chart opens.</summary>
     private const int OPENING_DAYS_BEFORE_TODAY = 5;
 
-    /// <summary>The pixels kept after today, which fill a wide screen when the chart opens.</summary>
+    /// <summary>The fewest pixels shown after today.</summary>
     private const int ROOM_AFTER_TODAY = 2400;
 
-    /// <summary>The pixels kept after the last date, for the name beside its bar.</summary>
+    /// <summary>The fewest pixels shown after the last date.</summary>
     private const int ROOM_AFTER_LAST = 480;
 
     private const int DAY_WIDTH_IN_DAYS = 34;
@@ -76,7 +79,7 @@ public sealed class TimelineScale
         _earliest = today.AddYears(-MAX_YEARS);
         _latest = today.AddYears(MAX_YEARS);
         List<DateOnly> shown = dates.Select(Within).Append(today).ToList();
-        First = calendar.StartOfWeek(shown.Min().AddDays(-DAYS_BEFORE));
+        First = calendar.StartOfWeek(shown.Min().AddDays(-Math.Max(DAYS_BEFORE, ROOM_BEFORE / DayWidth)));
         _last = DateOnly.FromDayNumber(Math.Max(today.DayNumber + ROOM_AFTER_TODAY / DayWidth, shown.Max().DayNumber + ROOM_AFTER_LAST / DayWidth));
     }
 
@@ -92,6 +95,9 @@ public sealed class TimelineScale
     /// <summary>The middle of <paramref name="day" />, or of the nearest day in reach.</summary>
     public int MiddleOf(DateOnly day) => StartOf(day) + DayWidth / 2;
 
+    /// <summary>How many pixels further right each day stands than on <paramref name="other" />, a scale at the same zoom.</summary>
+    public int ShiftFrom(TimelineScale other) => OffsetOf(other.First);
+
     private static DateOnly NextMonth(DateOnly day) => new DateOnly(day.Year, day.Month, 1).AddMonths(1);
 
     private DateOnly Within(DateOnly day) => day < _earliest ? _earliest : day > _latest ? _latest : day;
@@ -105,7 +111,7 @@ public sealed class TimelineScale
         for (DateOnly day = First; day < end;)
         {
             DateOnly after = next(day) < end ? next(day) : end;
-            yield return new TimelineSpan(day, OffsetOf(day), OffsetOf(after) - OffsetOf(day));
+            yield return new TimelineSpan(day, OffsetOf(day), OffsetOf(after) - OffsetOf(day), day <= _calendar.Today && _calendar.Today < after);
             day = after;
         }
     }

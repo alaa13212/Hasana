@@ -2545,6 +2545,8 @@
         max-block-size: max(24rem, calc(100dvh - 9rem));
         overflow: auto;
         overscroll-behavior-x: contain;
+        scroll-padding-block-start: var(--timeline-head);
+        scroll-padding-inline-start: var(--timeline-grid);
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-box);
     }
@@ -2702,18 +2704,24 @@
         border-inline-start-style: dashed;
     }
 
-    .timeline-flag {
+    .timeline-flag-place {
         position: absolute;
         inset-inline-start: var(--x);
+        display: flex;
+    }
+
+    .timeline-flag-place.is-before {
+        translate: -100%;
+    }
+
+    .timeline-flag {
+        display: flex;
+        gap: 0.3rem;
         padding-inline: 0.3rem;
         white-space: nowrap;
         font-size: 0.6875rem;
         font-weight: 600;
         color: color-mix(in oklab, var(--timeline-mark), var(--color-base-content) 25%);
-    }
-
-    .timeline-flag.is-before {
-        translate: -100%;
     }
 
     /* A task's bar with its name beside its end; the whole of it opens the task. */
@@ -2874,6 +2882,15 @@
         cursor: pointer;
         text-align: start;
         text-overflow: ellipsis;
+    }
+
+    /* A name in the grid is always in sight, and focus on it leaves the chart where it is. */
+    .timeline-grid .timeline-task-name {
+        scroll-margin-inline: calc(-1 * var(--timeline-grid)) var(--timeline-grid);
+    }
+
+    .timeline-grid [dir="rtl"] .timeline-task-name {
+        scroll-margin-inline: var(--timeline-grid) calc(-1 * var(--timeline-grid));
     }
 
     .timeline-grid .timeline-task-name:hover {

@@ -157,7 +157,7 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)"/>
+                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"/>
             }
             else if (IsBoard)
             {
@@ -241,17 +241,12 @@ else
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _detail = await ProjectService.GetProjectAsync(new ProjectQuery
-        {
-            ProjectId = ProjectId,
-            Filter = IsTimeline && _filter is not (null or TaskFilter.Incomplete) ? TaskFilter.All : _filter,
-            WindowDays = _windowDays,
-            Since = _since,
-            Sort = IsTimeline ? TaskSort.Position : Sort,
-            IsSortDescending = !IsTimeline && IsSortDescending,
-            Where = Filter,
-            IsHeaderOnly = IsOverview || IsDecisions,
-        }, cancellationToken);
+        bool isTimeline = IsTimeline;
+        ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(isTimeline), cancellationToken);
+        if (isTimeline && detail.Kind == ProjectKind.Backlog)
+            detail = await ProjectService.GetProjectAsync(QueryFor(false), cancellationToken);
+
+        _detail = detail;
         _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
         if (IsOverview || IsDecisions)
             return;
@@ -262,6 +257,19 @@ else
         if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
             _ownWindowDays = _detail.WindowDays;
     }
+
+    /// <summary>What the page asks of its project, for the Timeline or for any other layout.</summary>
+    private ProjectQuery QueryFor(bool isTimeline) => new()
+    {
+        ProjectId = ProjectId,
+        Filter = isTimeline && _filter is not (null or TaskFilter.Incomplete) ? TaskFilter.All : _filter,
+        WindowDays = _windowDays,
+        Since = _since,
+        Sort = isTimeline ? TaskSort.Position : Sort,
+        IsSortDescending = !isTimeline && IsSortDescending,
+        Where = Filter,
+        IsHeaderOnly = IsOverview || IsDecisions,
+    };
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
     private void ShowAfresh()

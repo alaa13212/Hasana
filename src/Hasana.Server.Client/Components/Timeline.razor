@@ -1,6 +1,5 @@
 @using Hasana.Application.Calendar
 @using Hasana.Application.Projects
-@using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
@@ -18,15 +17,15 @@
             <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
             <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
         </div>
-        @if (_rows.All(row => row.Task is null))
+        @if (_rows.All(row => row.Kind == TimelineRowKind.Section))
         {
             <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
         }
         <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0"
              style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}")">
-            <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+            <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName"/>
             <div class="timeline-canvas">
-                <TimelineHeader Scale="scale" Dates="Detail.Dates"/>
+                <TimelineHeader Scale="scale" Lines="_lines"/>
                 <div class="timeline-body">
                     @foreach (int day in scale.DaysOff)
                     {
@@ -34,10 +33,10 @@
                     }
                     @foreach (TimelineRow row in _rows)
                     {
-                        <div @key="@(row.Task is { } keyed ? $"task-{keyed.Id}" : $"section-{SectionKeys.Of(row.Section.Id)}")" class="@($"timeline-row {(row.Task is null ? "is-section" : null)}")" style="@($"--top: {row.Top.ToPixels()}")">
-                            @if (row.Task is { } task)
+                        <div @key="row.Key" class="@row.Class" style="@row.Place">
+                            @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
                             {
-                                <TimelineBar Task="task" Scale="scale" IsOpen="task.Id == OpenTaskId" OnOpen="OnOpen"/>
+                                <TimelineBar Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
                             }
                             else
                             {
@@ -46,9 +45,9 @@
                         </div>
                     }
                     <i id="timeline-today-line" class="timeline-line is-today" aria-hidden="true" style="@($"--x: {scale.Today.ToPixels()}")"></i>
-                    @foreach (TimelineLine line in TimelineLine.ListOf(Detail.Dates, scale))
+                    @foreach (TimelineLine line in _lines)
                     {
-                        <i @key="line.Id" id="@line.Id" class="@($"timeline-line {line.Class}")" aria-hidden="true" style="@($"--x: {line.X.ToPixels()}")"></i>
+                        <i @key="line.Id" id="@line.Id" class="@($"timeline-line {line.Class}")" aria-hidden="true" style="@($"--x: {line.XOn(scale).ToPixels()}")"></i>
                     }
                 </div>
             </div>
@@ -70,6 +69,7 @@ else
     private TimelineScale? _scale;
     private TimelineScale? _shownScale;
     private IReadOnlyList<TimelineRow> _rows = [];
+    private IReadOnlyList<TimelineLine> _lines = [];
 
     /// <summary>The Delivery project whose tasks and dates the Timeline lays out.</summary>
     [Parameter, EditorRequired]
@@ -79,9 +79,13 @@ else
     [Parameter]
     public long? OpenTaskId { get; set; }
 
-    /// <summary>Runs with the id of the task whose bar or name is clicked.</summary>
+    /// <summary>Runs with the id of the task whose bar is clicked.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs with the id of the task whose name is clicked.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpenName { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -102,7 +106,7 @@ else
         if (shown?.Zoom != scale.Zoom)
             await ShowTodayAsync();
         else if (shown.First != scale.First)
-            await Elements.ScrollSidewaysByAsync(SCROLL_ID, (shown.First.DayNumber - scale.First.DayNumber) * scale.DayWidth);
+            await Elements.ScrollSidewaysByAsync(SCROLL_ID, scale.ShiftFrom(shown));
     }
 
     private void ZoomTo(TimelineZoom zoom)
@@ -120,9 +124,8 @@ else
             return;
 
         _rows = TimelineRow.ListOf(Detail.Sections);
-        ProjectDates dates = Detail.Dates;
-        DateOnly?[] project = [dates.Start, dates.TargetFinish, dates.IsMoved ? dates.FirstTargetFinish : null];
-        IEnumerable<DateOnly?> tasks = _rows.SelectMany(row => new[] { row.Task?.StartDate, row.Task?.DueDate });
-        _scale = new TimelineScale(calendar, _zoom, project.Concat(tasks).OfType<DateOnly>());
+        _lines = TimelineLine.ListOf(Detail.Dates);
+        IEnumerable<DateOnly> tasks = _rows.Select(row => row.Task).OfType<TimelineTask>().SelectMany(task => new[] { task.Start, task.Due });
+        _scale = new TimelineScale(calendar, _zoom, _lines.Select(line => line.Date).Concat(tasks));
     }
 }
