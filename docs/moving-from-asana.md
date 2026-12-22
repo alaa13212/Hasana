@@ -1,6 +1,6 @@
 # Moving from Asana
 
-How an organisation moves its work from Asana to Hasana. A workspace admin runs it on the **Import from Asana** page (`/admin/import`); team leads sign off their teams' projects there (see [Sign-off](#2-map-check-and-run-a-trial-import)). Nobody is told of the assignments, follows, mentions or comments an import brings in. Workspace admins get one notice when a load finishes or fails, and the people who sign off get the Sign-off notices. No invite goes out until an admin sends it ([After the load](#after-the-load)).
+How an organisation moves its work from Asana to Hasana. A workspace admin runs it on the **Import from Asana** page (`/admin/import`); team leads sign off their teams' projects there (see [Sign-off](#2-map-check-and-run-a-trial-import)). Nobody is told of the assignments, follows, mentions, comments or status updates an import brings in. Workspace admins get one notice when a load finishes or fails, and the people who sign off get the Sign-off notices. No invite goes out until an admin sends it ([After the load](#after-the-load)).
 
 Hasana reads Asana and never writes to it.
 
@@ -22,7 +22,7 @@ Hasana reads Asana and never writes to it.
 
 ## 1. Crawl while people still work
 
-1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The crawl also keeps portfolios, with their items and members, and each project's status updates in the Raw crawl; no import loads them yet. Asana lists a personal access token only the portfolios its owner owns (a service account token lists all of them), and a portfolio it does not list is kept only when a listed one holds it.
+1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The crawl also reads each project's status updates, without the comments on them, and keeps portfolios, with their items and members, in the Raw crawl; no import loads the portfolios yet. Asana lists a personal access token only the portfolios its owner owns (a service account token lists all of them), and a portfolio it does not list is kept only when a listed one holds it.
 2. **Skip projects by unticking them** in the Projects list **before the crawl**. A skipped project is neither crawled nor imported. Tick it and crawl again to bring it in later (see [Later projects](#later-projects)).
 3. **Start crawl.** It runs on the server at the pace Asana's rate limit allows and shows how many minutes are left; when Asana asks it to wait, it says until when. One crawl runs at a time, and any workspace admin may stop it. If it stops or fails, crawling again skips what is stored.
 
@@ -37,7 +37,7 @@ On the same page:
 - **People from Asana** (the People table): shows how each user will arrive. A user joins the Hasana person with the same email, ignoring case, or arrives as a new person. Guests, leavers and users with no email arrive deactivated; someone matching a deactivated person stays deactivated.
 - **Sign-off:** the signer of a Project row, a lead of the project's team (or, while it has none, of the nearest team above with one, else any workspace admin), approves the row or sends it back with a note. It advises the admin and **never blocks** an import, apart from a project having no team. Each signer has one Inbox notice that counts the rows awaiting them; a row sent back is told to the workspace admins until it is signed or a change of its team or kind clears the sign-off.
 - **Trial import:** pick any crawled projects that have a team and start it. It loads them into the live workspace to check the mapping. **One trial stands at a time**; a second waits until the first is removed. **Remove trial** takes away everything the trial added, its Import report too.
-- **Import report:** each load that stays lists, project by project, what did not arrive as it was in Asana. Read it after the trial, change kinds and teams where it shows a loss you do not want, and run another trial.
+- **Import report:** each load that stays lists, project by project, what did not arrive as it was in Asana, starting with what holds for the whole load. Read it after the trial, change kinds and teams where it shows a loss you do not want, and run another trial.
 
 Run the Trial import, and have each lead open a sample of their team's projects and check them: tasks, sections, assignees, comments, attachments, tags, approvals. Then they sign off their rows.
 
@@ -50,7 +50,11 @@ Things to expect in the result:
 - A project archived in Asana arrives archived, whichever its kind.
 - Asana's project owner becomes the Project owner only when they are already in Hasana, active, and work on the projects of the team the project goes to as it arrives. Otherwise the project has no owner and the Import report lists it. The people a trial brings in stay, so **put them in their teams after the trial and before the Bulk import** to keep the owners.
 - Nobody is told of a Target finish that passed before the import; the project still shows late. One that passes later, or is moved and passes again, is told of as usual, and so is one that a completed project is reopened past.
-- Milestones of a Delivery project arrive as ordinary tasks with their due dates, and its status updates stay in the Raw crawl: no import loads them yet.
+- Milestones of a Delivery project arrive as ordinary tasks with their due dates.
+- A Delivery project's status updates arrive with Asana's author, posting time and status, marked **From Asana**. What stood under **Next steps** becomes what's next, and the other sections become the current progress under their headings; sections with headings in another language than English all arrive as current progress. They show no task progress, and an update never completes or reopens the project. One with no title takes its day as its title. Links to Asana tasks in them stay links to Asana.
+- An author Asana names no more, or no longer lists among its users, shows as **Former Asana user**; the Import report lists the names.
+- **Comments on Asana status updates are not brought in**, nor crawled; the Import report says so once. Copy by hand what you want to keep.
+- A Delivery project that posted status updates in Asana starts with a Status cadence of every 2 weeks, its first update due at the end of the first full 2 weeks after the import. One that never posted starts with the cadence off. Change it in Project settings.
 - A task that is in several projects is imported once and gains each project as a home.
 
 Fix what the trial shows (teams, kinds, team names, the People table), remove the trial and run another if you want. **Stopping a load or removing a trial removes everything it added**, except people ([Imported people](#imported-people)).

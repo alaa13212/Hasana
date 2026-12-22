@@ -105,7 +105,8 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
         pane.Find("#accept-assignee-option-1").Click();
         pane.Find("#accept-task-form").Submit();
 
-        AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        pane.WaitForAssertion(() => Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))));
+        AssignTaskForm sent = Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))[0];
         Assert.Equal(mona.Id, sent.PersonId);
         AssertFitsAPhone(pane);
     }

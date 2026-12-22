@@ -16,10 +16,10 @@ public sealed class ImportReportEntry
 
     public ImportReportKind Kind { get; set; }
 
-    /// <summary>The Asana id of the project the entry is about.</summary>
+    /// <summary>The Asana id of the project the entry is about; empty for one about the whole load.</summary>
     [StringLength(AsanaImport.MAX_GID_LENGTH)] public string SourceGid { get; set; } = string.Empty;
 
-    /// <summary>The name the project arrived with.</summary>
+    /// <summary>The name the project arrived with; empty for an entry about the whole load.</summary>
     [StringLength(DisplayName.MAX_LENGTH)] public string SourceName { get; set; } = string.Empty;
 
     /// <summary>The name of what was lost or changed, such as a milestone or a person; null when it has none.</summary>

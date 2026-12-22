@@ -14,7 +14,7 @@ internal sealed class ProjectPlan(ProjectFacts facts)
 
     private readonly bool _isArchived = facts.Record["archived"].AsFlag() ?? facts.Asana.IsArchived;
 
-    /// <summary>Gives <paramref name="project" />, which knows its kind and creation, its dates, completion and archiving, and tells <paramref name="report" /> what its kind drops.</summary>
+    /// <summary>Gives <paramref name="project" />, which knows its kind and creation, its dates, completion, archiving and Status cadence, and tells <paramref name="report" /> what its kind drops.</summary>
     public void ApplyTo(Project project, ImportReport report)
     {
         if (_isArchived || (_isCompleted && project.Kind == ProjectKind.Backlog))
@@ -30,6 +30,9 @@ internal sealed class ProjectPlan(ProjectFacts facts)
         project.CountPassedTargetFinishAsTold(facts.Calendar.Today);
         if (_isCompleted)
             project.Complete(null, facts.Record["completed_at"].AsMoment() ?? project.CreatedAt);
+
+        if (facts.StatusUpdates.RecordsOf().Any())
+            project.StatusCadence = StatusCadence.EveryTwoWeeks;
     }
 
     private void ReportDropped(ImportReport report)

@@ -249,7 +249,7 @@ The one person a project may name as answerable for its Status updates, its crea
 _Avoid_: Project lead, project manager
 
 **Status update**:
-A Delivery project's report of how it is going, posted by whoever works on the owning team's projects: one of On track, At risk, Off track, On hold, Complete or Dropped, a title, two Rich text parts (current progress and what's next), and the project's task and milestone progress frozen as it was when posted. Whoever may post one edits or deletes any of them; an edit keeps the frozen progress and posting date and shows the update as Edited. Whoever may read the project reads its updates and comments on them; deleting an update deletes its comments. A Delivery project completes only with a Complete update, though one completed in Asana arrives completed without any, and posting any other status reopens a completed one. A Backlog posts none and shows its Backlog health instead.
+A Delivery project's report of how it is going, posted by whoever works on the owning team's projects: one of On track, At risk, Off track, On hold, Complete or Dropped, a title, two Rich text parts (current progress and what's next), and the project's task and milestone progress frozen as it was when posted. Whoever may post one edits or deletes any of them; an edit keeps the frozen progress and posting date and shows the update as Edited. Whoever may read the project reads its updates and comments on them; deleting an update deletes its comments. A Delivery project completes only with a Complete update, though one completed in Asana arrives completed without any, and posting any other status reopens a completed one. An update imported from Asana says so, keeps Asana's author and posting time, has no frozen progress and never completes or reopens its project (see Imported status update). A Backlog posts none and shows its Backlog health instead.
 _Avoid_: Status report, check-in
 
 **Status cadence**:
@@ -607,7 +607,7 @@ _Avoid_: Show more, view all
 The one-time move of every crawled project into a workspace that has no tasks yet (deleted tasks do not count), usually right after an announced Asana freeze. It refuses while a trial remains or any crawled project has no team.
 
 **Load**:
-One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, and closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project in, removes everything it added; a link step that fails is tried again later, the load running meanwhile, and once it has failed every try the load fails but keeps what it added, its page listing up to 20 of the links it could not make between tasks the reader may read; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions or comments it brings in.
+One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, and closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project in, removes everything it added; a link step that fails is tried again later, the load running meanwhile, and once it has failed every try the load fails but keeps what it added, its page listing up to 20 of the links it could not make between tasks the reader may read; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions, comments or status updates it brings in.
 
 **Trial import**:
 Any crawled projects with a team, imported into the live workspace to check the mapping before the bulk import, then removed with everything they added. One trial stands at a time; a second waits until the first is removed.
@@ -624,7 +624,7 @@ An Asana approval subtask whose approver arrives as a person (a pending one need
 The import after a workspace admin closed it, which needs no crawl or load running and no trial standing, and works also before any bulk import. It deletes the token and takes the Inbox notices of the mapping away. Afterwards the import can never be opened again: the page is read only but for downloading and deleting the Raw crawl.
 
 **Import report**:
-The list a Trial import, the Bulk import or a Later import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, and who lost editing on a portfolio. Each load has its own, read on the import page project by project, also once the import is closed; it goes with its load, when a trial is removed or a load that stopped or failed removes what it added.
+The list a Trial import, the Bulk import or a Later import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, status updates cut or left without their author, comments on status updates, and who lost editing on a portfolio. Each load has its own, read on the import page project by project, what holds for the whole load first, also once the import is closed; it goes with its load, when a trial is removed or a load that stopped or failed removes what it added.
 _Avoid_: Import log
 
 **Skipped project**:
@@ -637,6 +637,14 @@ The load and the Asana id kept on each imported project, task and tag, so a load
 **Imported plan**:
 What an imported project keeps of its Asana planning. A Delivery project keeps its start date, its due date as Target finish and its completion with Asana's date. A Backlog keeps none of these nor its status updates, its milestones arrive as ordinary tasks with their Due dates, and one completed in Asana arrives archived; the Import report lists each loss. A project archived in Asana arrives archived whichever its kind.
 _Avoid_: Imported schedule
+
+**Imported status update**:
+A status update of an Asana project that arrived in its Delivery project, marked From Asana, with one of the same six statuses, Asana's author and posting time, and no frozen progress. Its Next steps section is what's next and its other sections the current progress. It tells nobody, is in no Project activity and leaves the project completed or open as Asana had it. A project that has any starts on the 2 week Status cadence, its first update due at the end of the first full period after the import, and one that has none starts with it off. Comments on it in Asana are not brought in.
+_Avoid_: Migrated update
+
+**Former Asana user**:
+Who an Imported status update shows as its author when Asana names nobody or somebody it no longer lists among its users; it is no person in Hasana, and the Import report lists the name Asana gave.
+_Avoid_: Unknown user, deleted user
 
 **Imported from Asana**:
 The one Activity entry of an imported task, dated the import; Asana's own change log is not replayed. The task keeps its Asana created and completed times, its comments keep their Asana author and time, and likes are stored hidden.

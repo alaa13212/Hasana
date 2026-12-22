@@ -5229,6 +5229,12 @@
   <data name="StatusUpdateEdited" xml:space="preserve">
     <value>معدّل</value>
   </data>
+  <data name="StatusUpdateImported" xml:space="preserve">
+    <value>من Asana</value>
+  </data>
+  <data name="FormerAsanaUser" xml:space="preserve">
+    <value>مستخدم سابق في Asana</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>تعديل</value>
   </data>
@@ -6395,5 +6401,14 @@
   </data>
   <data name="ImportReportKindMilestoneMadeTask" xml:space="preserve">
     <value>أصبح المعلم مهمة</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateShortened" xml:space="preserve">
+    <value>اختُصر تحديث الحالة</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateAuthorDropped" xml:space="preserve">
+    <value>يظهر كاتب تحديثات الحالة مستخدمًا سابقًا في Asana</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
+    <value>لا تُستورد التعليقات على تحديثات الحالة في Asana</value>
   </data>
 </root>

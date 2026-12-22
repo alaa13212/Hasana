@@ -163,13 +163,14 @@ internal sealed class StatusUpdateService(
         }, cancellationToken);
 
     /// <summary>
-    ///     Reopens a completed project whose latest Status update, once an edit or a deletion is in, is no longer a Complete one: the update that completed it was
-    ///     edited to another status or deleted. The edited update is the tracked entity the query hands back, so its new value counts.
+    ///     Reopens a completed project whose latest Status update, once an edit or a deletion is in, is no longer the Complete one it was: the update that completed it was
+    ///     edited to another status or deleted. The edited update is the tracked entity the query hands back, so its new value counts. A project completed in Asana after
+    ///     an update of another status stays completed.
     /// </summary>
     private async Task ReopenUnlessLatestIsCompleteAsync(long projectId, long? deletedId, CancellationToken cancellationToken)
     {
         Project project = await db.Projects.SingleAsync(item => item.Id == projectId, cancellationToken);
-        if (!project.IsCompleted)
+        if (!project.IsCompleted || await ReadLatestMarkAsync(projectId, cancellationToken) is not { Value: StatusUpdateValue.Complete })
             return;
 
         StatusUpdate? latest = await db.StatusUpdates.Where(item => item.ProjectId == projectId && item.Id != deletedId)
@@ -214,7 +215,7 @@ internal sealed class StatusUpdateService(
         MilestoneCount owned = await milestones.CountAsync(projectId, cancellationToken);
         return new ProgressSnapshot(total, completed, owned.Count, owned.ReachedCount, lateCount);
     }
-    /// <summary>When the newest Status update of the project with <paramref name="projectId" /> was posted and what it said; null for none.</summary>
+    /// <summary>When the newest Status update of the project with <paramref name="projectId" /> was posted and what it said, as saved; null for none.</summary>
     private Task<StatusMark?> ReadLatestMarkAsync(long projectId, CancellationToken cancellationToken) =>
         db.StatusUpdates.AsNoTracking().Where(update => update.ProjectId == projectId).NewestFirst()
             .Select(update => (StatusMark?)new StatusMark(update.PostedAt, update.Value))

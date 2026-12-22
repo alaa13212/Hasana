@@ -402,10 +402,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken)
     {
-        long authorId = comment.StatusUpdate.AuthorId;
+        long[] author = comment.StatusUpdate.AuthorId is { } authorId ? [authorId] : [];
         Notice commented = new() { Kind = NoticeKind.CommentedOnStatusUpdate, ActorId = comment.AuthorId, ProjectId = comment.StatusUpdate.ProjectId, At = comment.CreatedAt };
-        List<Delivery> mentioned = await MentionDeliveriesAsync(new Mentioning(commented with { Kind = NoticeKind.MentionedInStatusUpdateComment }, comment.Body.Mentions()), [authorId], cancellationToken);
-        await DeliverAsync([new Delivery(commented, [authorId]), .. mentioned], cancellationToken);
+        List<Delivery> mentioned = await MentionDeliveriesAsync(new Mentioning(commented with { Kind = NoticeKind.MentionedInStatusUpdateComment }, comment.Body.Mentions()), author, cancellationToken);
+        await DeliverAsync([new Delivery(commented, author), .. mentioned], cancellationToken);
     }
 
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken) =>

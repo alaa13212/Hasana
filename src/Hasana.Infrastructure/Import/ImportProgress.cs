@@ -48,6 +48,9 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
 
         ImportLoad load = await db.ImportLoads.SingleAsync(row => row.Id == loadId, cancellationToken);
         load.End(state, clock.GetUtcNow());
+        if (state == ImportLoadState.Finished)
+            await ReportLeftOutCommentsAsync(loadId, cancellationToken);
+
         load.Slice++;
         if (state != ImportLoadState.Stopped)
             await notices.ProduceImportEndedAsync(new ImportEnding(state == ImportLoadState.Finished ? NoticeKind.ImportFinished : NoticeKind.ImportFailed, load.StartedById), cancellationToken);
@@ -67,6 +70,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
             if (hasEnded)
             {
                 load.FailKeeping(clock.GetUtcNow());
+                await ReportLeftOutCommentsAsync(loadId, cancellationToken);
                 load.Slice++;
                 await notices.ProduceImportEndedAsync(new ImportEnding(NoticeKind.ImportLinksFailed, load.StartedById), cancellationToken);
             }
@@ -74,5 +78,16 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
             await db.SaveChangesAsync(cancellationToken);
         });
         return hasEnded;
+    }
+
+    /// <summary>Has the report of the load, which ends and stays, say once that the comments on the status updates it brought in were left out.</summary>
+    private async Task ReportLeftOutCommentsAsync(long loadId, CancellationToken cancellationToken)
+    {
+        if (!await db.StatusUpdates.IgnoreQueryFilters().AnyAsync(update => update.IsImported && update.Project.ImportLoadId == loadId, cancellationToken))
+            return;
+
+        ImportReport report = new(ImportSource.OfWhole(loadId));
+        report.Add(new ReportedLoss(ImportReportKind.StatusUpdateCommentsLeftOut));
+        db.ImportReportEntries.AddRange(report.Entries);
     }
 }

@@ -17,7 +17,7 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
 
     [McpServerTool(Name = "get_project", Title = "Get a project", ReadOnly = true, UseStructuredContent = true)]
     [Description("A project with its team, visibility, Project owner, a Delivery project's dates (start, Target finish, the first Target finish and whether it is late) and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
-                 "Send the text back as previousDescription when you change it. It has the latest Status update in full, with its frozen progress, and the earlier ones by title. " +
+                 "Send the text back as previousDescription when you change it. It has the latest Status update in full, with its frozen progress, and the earlier ones by title; one with isImported came from Asana and has no progress, and no author when that was a Former Asana user. " +
                  "A Backlog posts none and has backlogHealth instead: its open tasks, the oldest one's age in days, and how many it completed in the last windowDays days, subtasks not counted. " +
                  "portfolios names the portfolios listing the project that you may read.")]
     public Task<AgentProject> GetProjectAsync([Description("The project's id.")] long projectId, CancellationToken cancellationToken,

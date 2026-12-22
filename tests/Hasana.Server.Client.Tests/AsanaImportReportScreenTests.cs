@@ -22,13 +22,15 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         new(4, ImportReportKind.OwnerDropped, "1002", "Old site", "Omar Said", null),
         new(5, ImportReportKind.StatusUpdateDropped, "1002", "Old site", "Week 12", null),
         new(6, ImportReportKind.MilestoneMadeTask, "1002", "Old site", "Alpha", null),
+        new(7, ImportReportKind.StatusUpdateShortened, "1002", "Old site", "Week 13", null),
+        new(8, ImportReportKind.StatusUpdateAuthorDropped, "1002", "Old site", "Huda Salem", null),
     ];
 
     private static readonly ImportLoadView LATEST = new(ImportLoadKind.Bulk, ImportLoadState.Finished, 2, 2, ENDED, ENDED, new ImportAdded(2, 6, 0, 0));
 
     [Theory]
-    [InlineData("en", "Start date dropped|Target finish dropped|Completion dropped", "Not made Project owner|Status update dropped|Milestone became a task")]
-    [InlineData("ar", "حُذف تاريخ البدء|حُذف موعد الانتهاء المستهدف|حُذف اكتمال المشروع", "لم يُعيَّن مالكًا للمشروع|حُذف تحديث الحالة|أصبح المعلم مهمة")]
+    [InlineData("en", "Start date dropped|Target finish dropped|Completion dropped", "Not made Project owner|Status update dropped|Milestone became a task|Status update shortened|Status update author shown as Former Asana user")]
+    [InlineData("ar", "حُذف تاريخ البدء|حُذف موعد الانتهاء المستهدف|حُذف اكتمال المشروع", "لم يُعيَّن مالكًا للمشروع|حُذف تحديث الحالة|أصبح المعلم مهمة|اختُصر تحديث الحالة|يظهر كاتب تحديثات الحالة مستخدمًا سابقًا في Asana")]
     public void The_entries_are_listed_project_by_project(string code, string ofSpring, string ofOldSite)
     {
         IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, ENTRIES, ENTRIES.Count));
@@ -39,6 +41,21 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         Assert.Contains("2025", report.Find("#import-report-1001 li").TextContent);
         Assert.Contains("Omar Said", report.Find("#import-report-1002 li").TextContent);
         Assert.Empty(report.FindAll("#import-report-load, #import-report-empty, #show-more-report"));
+        AssertFitsAPhone(report);
+    }
+
+    [Theory]
+    [InlineData("en", "Comments on Asana status updates are not brought in")]
+    [InlineData("ar", "لا تُستورد التعليقات على تحديثات الحالة في Asana")]
+    public void What_the_whole_load_left_out_is_listed_above_the_projects_under_no_name(string code, string told)
+    {
+        ImportReportRow whole = new(9, ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, string.Empty, null, null);
+
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, [whole, ENTRIES[0]], 2));
+
+        Assert.Equal(told, Assert.Single(report.FindAll("#import-report-whole-load li")).TextContent.Trim());
+        Assert.Equal(["Spring release"], report.FindAll("h3").Select(heading => heading.TextContent.Trim()));
+        Assert.Empty(report.FindAll("#import-report-empty"));
         AssertFitsAPhone(report);
     }
 
@@ -71,7 +88,7 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         report.WaitForAssertion(() => Assert.Empty(report.FindAll("#show-more-report")));
         Assert.Equal(4L, Asked()[^1].AfterId);
         Assert.Equal(["Spring release", "Old site"], report.FindAll("h3").Select(heading => heading.TextContent.Trim()));
-        Assert.Equal((3, 3), (report.FindAll("#import-report-1001 li").Count, report.FindAll("#import-report-1002 li").Count));
+        Assert.Equal((3, 5), (report.FindAll("#import-report-1001 li").Count, report.FindAll("#import-report-1002 li").Count));
         AssertFitsAPhone(report);
     }
 
