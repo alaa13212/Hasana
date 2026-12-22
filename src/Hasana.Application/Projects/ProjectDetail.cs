@@ -4,7 +4,7 @@ using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Projects;
 
-/// <summary>A project's List or Board view: the tasks its completion filter shows, no-section group first, the window it used, and whether the caller pinned it.</summary>
+/// <summary>A project's List, Board or Timeline view: the tasks its completion filter shows, no-section group first, the window it used, and whether the caller pinned it.</summary>
 /// <param name="CanEdit">Whether the caller works on the owning team's projects.</param>
 /// <param name="Since">The date completed work counted from; null when <paramref name="WindowDays" /> back from now was used.</param>
 public sealed record ProjectDetail(

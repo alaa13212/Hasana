@@ -5,7 +5,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Projects;
 
-/// <summary>What opening a project's List or Board view asks: the project and the completion filter, or null for the project's default.</summary>
+/// <summary>What opening a project's List, Board or Timeline view asks: the project and the completion filter, or null for the project's default.</summary>
 public sealed class ProjectQuery
 {
     public long ProjectId { get; set; }

@@ -1,0 +1,95 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@($"timeline-task-{Task.Id}")" type="button" class="@($"timeline-task {States}")" style="@Place()" title="@($"{Task.Name} · {Dates}")" aria-current="@(IsOpen ? "true" : null)"
+        @onclick="() => OnOpen.InvokeAsync(Task.Id)">
+    <span class="timeline-bar" aria-hidden="true"></span>
+    <span class="timeline-label">
+        <span class="timeline-task-name"><UserText Text="@Task.Name"/></span>
+        <bdi class="@(IsBeyond ? "text-muted" : "sr-only")">@Dates</bdi>
+        @if (Task.Assignee is { } assignee)
+        {
+            <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+        }
+        <span class="timeline-badges" dir="@Language.Current.HtmlDirection">
+            @if (Task.IsPaused)
+            {
+                <span class="timeline-pause badge badge-ghost badge-sm" title="@Localizer["DueDatePaused"]">
+                    <Icon Name="IconName.Pause" Class="size-3.5"/>
+                    <span class="sr-only">@Localizer["DueDatePaused"]</span>
+                </span>
+            }
+            @if (Task.IsMilestone)
+            {
+                <span class="sr-only">@Localizer["Milestone"]</span>
+            }
+            else
+            {
+                <PushCountBadges PushCount="Task.PushCount" ShiftPushCount="Task.ShiftPushCount"/>
+            }
+            @if (Task.IsLate)
+            {
+                <span class="sr-only">@Localizer["Late"]</span>
+            }
+            @if (Task.Status.IsClosed())
+            {
+                <span class="sr-only">@Localizer.Name(Task.Status)</span>
+            }
+        </span>
+    </span>
+</button>
+
+@code {
+    /// <summary>The dated task the bar, or the diamond of a milestone, stands for.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+
+    /// <summary>The days the chart shows and where they stand.</summary>
+    [Parameter, EditorRequired]
+    public TimelineScale Scale { get; set; } = null!;
+
+    /// <summary>Whether the task's pane is open.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Runs with the task's id when it is clicked.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    private DateOnly Due => Task.DueDate!.Value;
+
+    private DateOnly Start => Task.StartDate ?? Due;
+
+    /// <summary>Whether the task is due too far from today for the chart to reach.</summary>
+    private bool IsBeyond => !Scale.IsInReach(Due);
+
+    private string Dates => Task.StartDate is { } start ? $"{start.ToShortDate()} – {Due.ToShortDate()}" : Due.ToShortDate();
+
+    private string States
+    {
+        get
+        {
+            bool isReached = Task.IsMilestone && Task.Status.IsReached();
+            (bool Is, string Class)[] states =
+            [
+                (Task.IsMilestone, "is-milestone"),
+                (isReached, "is-reached"),
+                (Task.IsLate, "is-late"),
+                (Task.IsPaused, "is-paused"),
+                (Task.Status.IsClosed() && !isReached, "is-completed"),
+                (IsBeyond, "is-beyond"),
+            ];
+            return string.Join(' ', states.Where(state => state.Is).Select(state => state.Class));
+        }
+    }
+
+    /// <summary>Where the bar starts and how wide it is; a diamond stands on the middle of its day.</summary>
+    private string Place()
+    {
+        (int x, int width) = Task.IsMilestone ? (Scale.MiddleOf(Due), 0) : (Scale.StartOf(Start), Scale.EndOf(Due) - Scale.StartOf(Start));
+        return $"--x: {x.ToPixels()}; --w: {width.ToPixels()}";
+    }
+}

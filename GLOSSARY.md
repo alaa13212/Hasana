@@ -189,7 +189,7 @@ A project, owned by one team, whose List view shows open tasks and those closed 
 A project, Delivery project or Backlog, that whoever works on the owning team's projects has put away, and may bring back: it leaves the side navigation, the default project list, the team page's project list and project pickers, the filter builder's and the mention picker's among them, and shows under the project list's Archived view. It opens and changes as before under an Archived banner, and its tasks still count in My Tasks, Workload and search; it owes no Status update while archived. Archiving and bringing it back are recorded in its Project activity.
 
 **Completion filter**:
-The one choice on a project's List and Board views of which tasks show by whether they are completed: Incomplete; Incomplete plus completed within a window; Completed only within a window; All. The window is the last N days or since a date.
+The one choice on a project's List, Board and Timeline of which tasks show by whether they are completed: Incomplete; Incomplete plus completed within a window; Completed only within a window; All. The window is the last N days or since a date. The Timeline offers All and Incomplete, and shows either windowed choice as All.
 
 **Completed task**:
 A task whose status is Done, Approved or Rejected. Every other status leaves it open, Changes requested and Review rejected among them: the review is over for the reviewer, but the assignee still has to rework or reject the task.
@@ -308,8 +308,12 @@ A label with one of a fixed set of colours that people put on tasks: one for the
 _Avoid_: Label, Mention
 
 **Board**:
-A project's other view beside the List, with each section a column of task cards; a card moves to another section or position by dragging; the List moves the same tasks by their handles, by dragging or with the arrow keys.
+A project's view beside the List with each section a column of task cards; a card moves to another section or position by dragging; the List moves the same tasks by their handles, by dragging or with the arrow keys.
 _Avoid_: Kanban
+
+**Timeline**:
+A Delivery project's view of its dated tasks on a calendar that runs left to right in every language: each a bar from its start date to its Due date, or on its Due date alone, under its section, and each Milestone a diamond, with lines for today, the project's start date, the Target finish and, once that moved, the first Target finish. It shows days, weeks or months, shades the organisation's non-working days and ignores the view's sort; a task with no Due date is not on it. On an extra-wide screen a grid beside it lists the same tasks.
+_Avoid_: Gantt, roadmap, calendar view
 
 **Named view**:
 A page's layout, Filter, sort and grouping saved under a name and picked from the view menu beside the page's layout tabs. A project's or an Intake's named views are shared: every reader of the page sees them, and whoever may save the page's default creates, changes, renames and deletes them and marks any one as the default; "Me" in one means each viewer. My Tasks' named views are personal: only their owner sees them, and they have no link. A link to a shared named view opens its latest version, and once it is deleted opens the page's default with a notice. Names are unique on a page, letter case ignored; the menu lists the default first and the rest alphabetically. Marking another view the default leaves the old default as a Named view, and deleting the default leaves the page with none, which then opens as an unfiltered List. Picking another layout tab keeps the view's Filter, sort and grouping and shows the page as differing from the view, with Reset to view. The Inbox has none.
@@ -322,7 +326,7 @@ A task under another task, owned by the project that owns its parent and followi
 Capturing a To do task in a project's List view by typing its name alone and submitting.
 
 **Task pane**:
-The panel beside the List, the Board or the Inbox that shows one task's name, status, Homes, Custom fields, Tags, Followers, Rich text description, subtasks, Comments and Activity history and where they are changed; its name stays at the top and its comment box at the bottom, and each person sets its width; opened by clicking the task's row, card or Inbox item, with the name selected when the click lands on the name.
+The panel beside the List, the Board, the Timeline or the Inbox that shows one task's name, status, Homes, Custom fields, Tags, Followers, Rich text description, subtasks, Comments and Activity history and where they are changed; its name stays at the top and its comment box at the bottom, and each person sets its width; opened by clicking the task's row, card, bar or Inbox item, with the name selected when the click lands on the name.
 
 **Rich text**:
 Text with formatting, such as a task's description, stored as CommonMark Markdown with tables, strikethrough and task lists and shown as HTML the server renders; raw HTML in it is shown as text, and only https, http, mailto and Hasana links stay links (ADR 0012).
@@ -578,7 +582,7 @@ A task, subtask, project, team, person or Recorded decision that search found, s
 _Avoid_: Hit, match
 
 **Saved view**:
-A named record of a page's layout (List or Board), Filter, sort, grouping of Done tasks and, for the Inbox, queue, kept as a row of its own. The Page default is the one of them a page opens on; further ones are Named views.
+A named record of a page's layout (List, Board or, for a Delivery project, Timeline), Filter, sort, grouping of Done tasks and, for the Inbox, queue, kept as a row of its own. The Page default is the one of them a page opens on; further ones are Named views.
 _Avoid_: Saved search, preset
 
 **Page default**:
@@ -586,7 +590,7 @@ The Saved view a page opens on when its address holds no Filter, view or sort. A
 _Avoid_: Saved filter, home view
 
 **Filter**:
-The conditions that narrow the tasks of a project's List and Board, a team's Intake, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field. A search's Filter may instead be of projects, picked by the builder's Tasks or Projects switch, from a project's kind, owning team, start date, Target finish, lateness, completion, latest Status update value and Project owner; it then lists projects only, and the two kinds never mix in one Filter.
+The conditions that narrow the tasks of a project's List, Board and Timeline, a team's Intake, My Tasks or a search, built in the filter builder from a task's fields, Custom fields included, and joined by AND or OR, in groups. It lives in the page's address, so it survives a reload and can be sent as a link; the words of the top bar narrow its search further, and a search with a Filter lists tasks only. Across projects, Custom fields of one name and kind are one field. A search's Filter may instead be of projects, picked by the builder's Tasks or Projects switch, from a project's kind, owning team, start date, Target finish, lateness, completion, latest Status update value and Project owner; it then lists projects only, and the two kinds never mix in one Filter.
 _Avoid_: Query, saved search
 
 **Ready-made filter**:

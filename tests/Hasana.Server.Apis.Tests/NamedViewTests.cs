@@ -122,6 +122,18 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_project_opens_on_its_Timeline_when_a_view_that_holds_it_is_the_default()
+    {
+        FilterGroup where = ReadyFilters.Of(ReadyFilter.Late);
+        long timeline = await Views(_mona).CreateViewAsync(On(Project(_project), New("Late on the Timeline", Of(ViewLayout.Timeline, where))), Ct);
+
+        await Views(_mona).SetDefaultViewAsync(Ref(Project(_project), timeline), Ct);
+
+        SavedViewSettings opened = (await Views(_reader).GetDefaultAsync(Project(_project), Ct)).View!.Settings;
+        Assert.Equal((ViewLayout.Timeline, where.Conditions.Count), (opened.Layout, opened.Where!.Conditions.Count));
+    }
+
+    [Fact]
     public async Task Deleting_the_default_leaves_the_page_without_one_and_saving_a_default_again_avoids_a_taken_name()
     {
         await Views(_mona).SaveDefaultAsync(new SaveDefaultForm { Target = Project(_project), Settings = new SavedViewSettings { Layout = ViewLayout.Board } }, Ct);

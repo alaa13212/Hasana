@@ -216,14 +216,14 @@ public sealed class BoardTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_list_is_the_default_view_and_the_tabs_link_between_the_two()
+    public void The_list_is_the_default_view_and_the_tabs_link_to_each_view()
     {
         UseLanguage("en");
 
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
         Assert.Empty(page.FindAll("#board"));
-        Assert.Equal(["/projects/1?view=overview", "/projects/1", "/projects/1?view=board", "/projects/1?view=decisions"], page.FindAll("#view-tabs a").Select(tab => tab.GetAttribute("href")));
+        Assert.Equal(["/projects/1?view=overview", "/projects/1", "/projects/1?view=board", "/projects/1?view=timeline", "/projects/1?view=decisions"], page.FindAll("#view-tabs a").Select(tab => tab.GetAttribute("href")));
         Assert.Contains("tab-active", page.Find("#view-list").ClassList);
     }
 

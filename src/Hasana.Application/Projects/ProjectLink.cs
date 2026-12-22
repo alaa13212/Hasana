@@ -17,6 +17,9 @@ public static class ProjectLink
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Overview tab.</summary>
     public const string OVERVIEW_VIEW = "overview";
 
+    /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Timeline of a Delivery project.</summary>
+    public const string TIMELINE_VIEW = "timeline";
+
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>
     public const string DECISIONS_VIEW = "decisions";
 
@@ -67,4 +70,7 @@ public static class ProjectLink
 
     /// <summary>The path of a project's page showing its Board view.</summary>
     public static string BoardPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={BOARD_VIEW}";
+
+    /// <summary>The path of a Delivery project's page showing its Timeline.</summary>
+    public static string TimelinePathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={TIMELINE_VIEW}";
 }

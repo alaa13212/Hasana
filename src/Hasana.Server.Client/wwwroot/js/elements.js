@@ -72,6 +72,16 @@ export function scrollIntoView(elementId) {
     document.getElementById(elementId)?.scrollIntoView({ block: "nearest" });
 }
 
+/** Scrolls the element with this id sideways until this many pixels of what it holds are past its left edge. */
+export function scrollSidewaysTo(elementId, left) {
+    document.getElementById(elementId)?.scrollTo({ left });
+}
+
+/** Scrolls the element with this id sideways by this many pixels, to the left when negative. */
+export function scrollSidewaysBy(elementId, left) {
+    document.getElementById(elementId)?.scrollBy({ left });
+}
+
 /** Closes the dialog with this id. */
 export function closeDialog(elementId) {
     document.getElementById(elementId)?.close();
