@@ -1,8 +1,8 @@
 #!/bin/sh
 # Checks the checked-out commit before a push: duplicated blocks across the solution (scripts/check-duplicates.sh),
-# then whitespace, build and tests for the projects its changes can break (scripts/affected-projects.sh) since the
-# branch it is based on. Ticket pull requests run no CI, so this is their only check; CI checks pull requests into
-# development.
+# then whitespace, build, inspectcode on the changed files (scripts/inspect.sh) and tests for the projects its changes
+# can break (scripts/affected-projects.sh) since the branch it is based on. Ticket pull requests run no CI, so this is
+# their only check; CI checks pull requests into development.
 # Run: sh scripts/check.sh [base, such as origin/development]
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -44,6 +44,9 @@ dotnet format whitespace affected.slnf --verify-no-changes --no-restore
 step whitespace
 dotnet build affected.slnf -warnaserror -v q -nologo
 step build
+dotnet tool restore > /dev/null
+sh scripts/inspect.sh affected.slnf "$base"
+step inspectcode
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
