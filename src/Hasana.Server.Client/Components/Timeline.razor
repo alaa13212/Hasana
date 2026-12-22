@@ -10,7 +10,7 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_scale is { } scale)
+@if (_calendar is { } calendar && _scale is { } scale)
 {
     <div id="timeline" class="timeline">
         <div class="timeline-tools">
@@ -21,7 +21,7 @@
         {
             <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
         }
-        <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0"
+        <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
              style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}")">
             <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName"/>
             <div class="timeline-canvas">
@@ -53,6 +53,7 @@
             </div>
         </div>
     </div>
+    <TimelineAgenda Detail="Detail" Calendar="calendar" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
 }
 else
 {
@@ -71,7 +72,7 @@ else
     private IReadOnlyList<TimelineRow> _rows = [];
     private IReadOnlyList<TimelineLine> _lines = [];
 
-    /// <summary>The Delivery project whose tasks and dates the Timeline lays out.</summary>
+    /// <summary>The Delivery project whose tasks and dates the Timeline lays out, as a chart or, on a phone, as an agenda.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
 
@@ -79,7 +80,7 @@ else
     [Parameter]
     public long? OpenTaskId { get; set; }
 
-    /// <summary>Runs with the id of the task whose bar is clicked.</summary>
+    /// <summary>Runs with the id of the task whose bar is clicked or that is tapped in the agenda.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
@@ -95,7 +96,7 @@ else
 
     protected override void OnParametersSet() => LayOut();
 
-    /// <summary>Opens the chart a few days before today, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
+    /// <summary>Opens the chart a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         TimelineScale? shown = _shownScale;
@@ -103,7 +104,9 @@ else
             return;
 
         _shownScale = scale;
-        if (shown?.Zoom != scale.Zoom)
+        if (shown is null)
+            await Elements.ScrollToOpeningAsync(SCROLL_ID);
+        else if (shown.Zoom != scale.Zoom)
             await ShowTodayAsync();
         else if (shown.First != scale.First)
             await Elements.ScrollSidewaysByAsync(SCROLL_ID, scale.ShiftFrom(shown));

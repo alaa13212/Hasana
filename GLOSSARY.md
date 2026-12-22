@@ -312,7 +312,7 @@ A project's view beside the List with each section a column of task cards; a car
 _Avoid_: Kanban
 
 **Timeline**:
-A Delivery project's view of its dated tasks on a calendar that runs left to right in every language: each a bar from its start date to its Due date, or on its Due date alone, under its section, and each Milestone a diamond, with lines for today, the project's start date, the Target finish and, once that moved, the first Target finish. It shows days, weeks or months, shades the organisation's non-working days and ignores the view's sort; a task with no Due date is not on it. On an extra-wide screen a grid beside it lists the same tasks.
+A Delivery project's view of its dated tasks on a calendar that runs left to right in every language: each a bar from its start date to its Due date, or on its Due date alone, under its section, and each Milestone a diamond, with lines for today, the project's start date, the Target finish and, once that moved, the first Target finish. It shows days, weeks or months, shades the organisation's non-working days and ignores the view's sort; a task with no Due date is not on it. On an extra-wide screen a grid beside it lists the same tasks. On a phone it is a read-only agenda instead: the weeks that have tasks, in order, each task in every week it runs with its dates, a small bar on its days of that week and a flag while it is open and its dates break a Dependency on an open task it waits on that the reader may read, then the Unscheduled tasks, those with no Due date, Intake items among them. It draws no dependencies, a tap anywhere on a task opens the Task pane, and dates change there. A task that itself runs for longer than three years skips the weeks more than three years from today, but for those it starts and is due in.
 _Avoid_: Gantt, roadmap, calendar view
 
 **Named view**:
@@ -326,7 +326,7 @@ A task under another task, owned by the project that owns its parent and followi
 Capturing a To do task in a project's List view by typing its name alone and submitting.
 
 **Task pane**:
-The panel beside the List, the Board, the Timeline or the Inbox that shows one task's name, status, Homes, Custom fields, Tags, Followers, Rich text description, subtasks, Comments and Activity history and where they are changed; its name stays at the top and its comment box at the bottom, and each person sets its width; opened by clicking the task's row, card, bar or Inbox item, with the name selected when the click lands on the name.
+The panel beside the List, the Board, the Timeline or the Inbox that shows one task's name, status, Homes, Custom fields, Tags, Followers, Rich text description, subtasks, Comments and Activity history and where they are changed; its name stays at the top and its comment box at the bottom, and each person sets its width; opened by clicking the task's row, card, bar or Inbox item, with the name selected when the click lands on the name, except in the Timeline's agenda on a phone.
 
 **Rich text**:
 Text with formatting, such as a task's description, stored as CommonMark Markdown with tables, strikethrough and task lists and shown as HTML the server renders; raw HTML in it is shown as text, and only https, http, mailto and Hasana links stay links (ADR 0012).

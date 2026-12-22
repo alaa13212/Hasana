@@ -61,8 +61,8 @@ internal sealed class IntakeService(
         long[] teamIds = subtree.Ids;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<TaskItem> waitingTasks = db.Tasks.AsNoTracking().Where(scope.Tasks)
-            .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && !task.IsMilestone && teamIds.Contains(task.AssigneeTeamId.Value));
+        IQueryable<TaskItem> waitingTasks = db.Tasks.AsNoTracking().Where(scope.Tasks).Where(TaskItem.IS_IN_INTAKE)
+            .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value));
         if (await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken) is { } passes)
             waitingTasks = waitingTasks.Where(passes);
 

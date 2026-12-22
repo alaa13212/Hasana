@@ -4,13 +4,14 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.MyWork;
 using Hasana.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Dependencies;
 
-internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IMyTaskPlaces places) : IDependencyLinks
+internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IMyTaskPlaces places, ILiveReach reach) : IDependencyLinks
 {
     public async Task ReleaseAsync(TaskItem closed, StatusChange? record, CancellationToken cancellationToken)
     {
@@ -65,9 +66,13 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
     public async Task RemoveOfAsync(long[] taskIds, CancellationToken cancellationToken)
     {
         IQueryable<Dependency> links = db.Dependencies.Where(link => taskIds.Contains(link.BlockingTaskId) || taskIds.Contains(link.BlockedTaskId));
-        long[] reached = await links.Select(link => link.BlockingTaskId).Concat(links.Select(link => link.BlockedTaskId)).Distinct().ToArrayAsync(cancellationToken);
-        if (reached.Length > 0)
-            await changes.DeleteInBulkAsync(links, reached.Select(id => new LiveItem(LiveItemKind.Task, id)).ToList(), cancellationToken);
+        List<Dependency> removed = await links.AsNoTracking().ToListAsync(cancellationToken);
+        if (removed.Count == 0)
+            return;
+
+        long[] blockedIds = removed.Select(link => link.BlockedTaskId).Distinct().ToArray();
+        IEnumerable<LiveItem> tasks = removed.Select(link => link.BlockingTaskId).Union(blockedIds).Select(id => new LiveItem(LiveItemKind.Task, id));
+        await changes.DeleteInBulkAsync(links, [.. tasks, .. await reach.ProjectsListingAsync(db, blockedIds, cancellationToken)], cancellationToken);
     }
 
     public async Task MoveAsync(long fromTaskId, long toTaskId, CancellationToken cancellationToken)

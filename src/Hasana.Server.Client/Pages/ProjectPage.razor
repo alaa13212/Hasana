@@ -271,6 +271,7 @@ else
         IsSortDescending = !isTimeline && IsSortDescending,
         Where = Filter,
         IsHeaderOnly = IsOverview || IsDecisions,
+        ShouldFindConflicts = isTimeline,
     };
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>

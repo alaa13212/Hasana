@@ -6525,4 +6525,13 @@
   <data name="TimelineEmpty" xml:space="preserve">
     <value>لا توجد مهام لها تاريخ لعرضها.</value>
   </data>
+  <data name="Unscheduled" xml:space="preserve">
+    <value>غير مجدولة</value>
+  </data>
+  <data name="DatesBreakDependency" xml:space="preserve">
+    <value>تواريخها تخالف اعتمادها على مهمة تنتظرها</value>
+  </data>
+  <data name="DatedOnceCommitted" xml:space="preserve">
+    <value>في الوارد: يُحدَّد تاريخها حين يلتزم الفريق</value>
+  </data>
 </root>

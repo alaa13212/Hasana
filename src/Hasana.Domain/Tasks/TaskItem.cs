@@ -31,6 +31,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The longest description as a person sends it, with the names in its mentions.</summary>
     public const int MAX_TYPED_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
 
+    /// <summary>Whether the task waits in a team's Intake: open, with a team and no person, and no Milestone, which belongs to its team without landing in Intake.</summary>
+    public static readonly Expression<Func<TaskItem, bool>> IS_IN_INTAKE =
+        task => task.AssigneeTeamId != null && task.AssigneeId == null && task.ClosedAt == null && !task.IsMilestone;
+
+    private static readonly Func<TaskItem, bool> WAITS_IN_INTAKE = IS_IN_INTAKE.Compile();
+
     /// <summary>Whether a task is an open Milestone whose date is before the given day, with nobody told yet of that date passing.</summary>
     private static readonly Expression<Func<TaskItem, DateOnly, bool>> MILESTONE_LATE_NEWS =
         (task, today) => task.IsMilestone && task.ClosedAt == null && task.DueDate < today && task.MilestoneLateToldFor != task.DueDate;
@@ -191,8 +197,8 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the task is a Milestone completed, by hand or by an approved Work review.</summary>
     public bool IsReachedMilestone => IsMilestone && Status.IsReached();
 
-    /// <summary>Whether the task waits in a team's Intake: open, with a team and no person, and no Milestone, which belongs to its team without landing in Intake.</summary>
-    public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed && !IsMilestone;
+    /// <summary>Whether the task waits in a team's Intake, by the rule of <see cref="IS_IN_INTAKE" />.</summary>
+    public bool IsInIntake => WAITS_IN_INTAKE(this);
 
     /// <summary>Whether the task may carry a Start date: it has a committed Due date, is not waiting in Intake and is no Milestone.</summary>
     public bool CanHaveStartDate => IsStartDateRequirementMet(DueDate);

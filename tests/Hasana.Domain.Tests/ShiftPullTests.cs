@@ -53,4 +53,38 @@ public sealed class ShiftPullTests
 
         Assert.Equal((2, 2), (linked.WorkingDays(ShiftMode.ConsumeBuffer, CALENDAR), linked.WorkingDays(ShiftMode.MaintainBuffer, CALENDAR)));
     }
+
+    [Theory]
+    [InlineData(DependencyType.FinishToStart)]
+    [InlineData(DependencyType.FinishToFinish)]
+    public void Dates_break_a_dependency_on_a_task_that_ends_on_the_calendars_last_day(DependencyType type)
+    {
+        ShiftPull endless = new(type, null, new TaskSpan(MONDAY, DateOnly.MaxValue), new TaskSpan(TUESDAY, WEDNESDAY));
+        ShiftPull met = new(type, null, new TaskSpan(MONDAY, MONDAY), new TaskSpan(TUESDAY, WEDNESDAY));
+
+        Assert.True(endless.IsOverlapping(CALENDAR));
+        Assert.False(met.IsOverlapping(CALENDAR));
+    }
+
+    [Fact]
+    public void Finish_to_start_with_no_Working_day_left_after_the_blocking_task_counts_as_an_overlap()
+    {
+        TaskSpan lastFriday = new(DateOnly.MaxValue, DateOnly.MaxValue);
+        ShiftPull thursday = new(DependencyType.FinishToStart, null, new TaskSpan(MONDAY, DateOnly.MaxValue.AddDays(-1)), lastFriday);
+        ShiftPull friday = new(DependencyType.FinishToStart, null, lastFriday, lastFriday);
+        ShiftPull wednesday = new(DependencyType.FinishToStart, null, new TaskSpan(MONDAY, DateOnly.MaxValue.AddDays(-2)), new TaskSpan(DateOnly.MaxValue.AddDays(-1), DateOnly.MaxValue));
+
+        Assert.Equal((true, 1), (thursday.IsOverlapping(CALENDAR), thursday.OverlapDays(CALENDAR)));
+        Assert.Equal((true, 1), (friday.IsOverlapping(CALENDAR), friday.OverlapDays(CALENDAR)));
+        Assert.Equal((false, 0), (wednesday.IsOverlapping(CALENDAR), wednesday.OverlapDays(CALENDAR)));
+    }
+
+    [Fact]
+    public void A_task_that_starts_on_the_days_off_after_its_blocking_task_ends_still_breaks_finish_to_start()
+    {
+        ShiftPull weekend = new(DependencyType.FinishToStart, null, new TaskSpan(MONDAY, THURSDAY), new TaskSpan(THURSDAY.AddDays(1), NEXT_SUNDAY));
+
+        Assert.True(weekend.IsOverlapping(CALENDAR));
+        Assert.Equal(1, weekend.OverlapDays(CALENDAR));
+    }
 }

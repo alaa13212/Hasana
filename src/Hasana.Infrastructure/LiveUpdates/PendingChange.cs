@@ -10,4 +10,5 @@ internal readonly record struct PendingChange(
     bool IsTaskVisibilityChanged = false,
     long? OriginalPersonId = null,
     bool IsClosedAtChanged = false,
+    bool IsSpanChanged = false,
     bool IsDeactivationChanged = false);

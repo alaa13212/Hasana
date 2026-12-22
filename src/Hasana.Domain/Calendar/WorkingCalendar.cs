@@ -56,6 +56,19 @@ public sealed class WorkingCalendar
         return before;
     }
 
+    /// <summary>The first working day after <paramref name="day" />; null when the calendar ends before one.</summary>
+    public DateOnly? WorkingDayAfter(DateOnly day)
+    {
+        while (day < DateOnly.MaxValue)
+        {
+            day = day.AddDays(1);
+            if (IsWorkingDay(day))
+                return day;
+        }
+
+        return null;
+    }
+
     /// <summary>
     ///     The <paramref name="count" />th working day after <paramref name="from" />; <paramref name="from" /> itself,
     ///     working day or not, when <paramref name="count" /> is zero.
@@ -81,8 +94,9 @@ public sealed class WorkingCalendar
     public int WorkingDaysBetween(DateOnly start, DateOnly end)
     {
         int count = 0;
-        for (DateOnly day = start.AddDays(1); day <= end; day = day.AddDays(1))
+        for (DateOnly day = start; day < end;)
         {
+            day = day.AddDays(1);
             if (IsWorkingDay(day))
                 count++;
         }

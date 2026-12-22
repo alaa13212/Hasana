@@ -207,7 +207,8 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = ShowTimeline();
 
-        Assert.Equal([("timeline-scroll", 1326)], _elements.ScrolledTo);
+        Assert.Single(_elements.Opened, "timeline-scroll");
+        Assert.Equal("1326", page.Find("#timeline-scroll").GetAttribute("data-opens-at"));
 
         TaskRow earlier = new(40, "Brief", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 10, 26));
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [DESIGN with { Tasks = [earlier] }] });
@@ -215,10 +216,12 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
 
         page.WaitForAssertion(() => Assert.Equal([("timeline-scroll", 238)], _elements.ScrolledBy));
         Assert.Single(page.FindAll("#timeline-task-40"));
+        Assert.Single(_elements.Opened, "timeline-scroll");
+        Assert.Empty(_elements.ScrolledTo);
 
         page.Find("#timeline-today").Click();
 
-        Assert.Equal(("timeline-scroll", 1564), _elements.ScrolledTo[^1]);
+        Assert.Equal([("timeline-scroll", 1564)], _elements.ScrolledTo);
     }
 
     [Fact]
