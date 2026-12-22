@@ -248,28 +248,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<ReviewAsk> asks, CancellationToken cancellationToken)
     {
-        Dictionary<long, List<ReviewRound>> byReviewer = new();
-        foreach (ReviewAsk ask in asks)
-        {
-            foreach (long reviewerId in ask.ReviewerIds)
-            {
-                if (!byReviewer.TryGetValue(reviewerId, out List<ReviewRound>? rounds))
-                    byReviewer[reviewerId] = rounds = new();
-
-                if (!rounds.Contains(ask.Round))
-                    rounds.Add(ask.Round);
-            }
-        }
-
-        if (byReviewer.Count == 0)
+        if (asks.All(ask => ask.ReviewerIds.Count == 0))
             return;
 
-        long actorId = actor.RequirePersonId();
-        DateTimeOffset now = clock.GetUtcNow();
-        List<Delivery> deliveries = GroupByRounds(byReviewer)
-            .Select(group => new Delivery(new Notice { Kind = NoticeKind.ReviewRequested, ActorId = actorId, TaskId = task.Id, At = now, ReviewRounds = group.Rounds }, group.PersonIds))
-            .ToList();
-        await DeliverAsync(deliveries, cancellationToken);
+        Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        await DeliverAsync(JoinRounds(asks.Select(ask => new Delivery(notice with { ReviewRounds = [ask.Round] }, ask.ReviewerIds.ToArray()))), cancellationToken);
     }
 
     public async Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken)
@@ -320,51 +303,26 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     public async Task ProduceRemindersAsync(TaskItem task, IReadOnlyList<Reminder> reminders, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        Dictionary<(NoticeKind Kind, long PersonId), PendingReminder> byRecipient = new();
+        List<Delivery> deliveries = new();
         foreach (Reminder reminder in reminders)
         {
+            Notice notice = new()
+            {
+                Kind = reminder.Kind,
+                ActorId = reminder.AuthorId,
+                TaskId = task.Id,
+                At = now,
+                TeamId = reminder.TeamId,
+                ReviewRounds = reminder.ReviewRound is { } reviewRound ? [reviewRound] : [],
+                DecisionRounds = reminder.DecisionRound is { } decisionRound ? [decisionRound] : [],
+            };
             long[] recipients = reminder.TeamId is { } teamId
                 ? await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken)
                 : [reminder.PersonId!.Value];
-            foreach (long personId in recipients)
-            {
-                if (!byRecipient.TryGetValue((reminder.Kind, personId), out PendingReminder? pending))
-                    byRecipient[(reminder.Kind, personId)] = pending = new PendingReminder(reminder.AuthorId, reminder.TeamId);
-
-                if (reminder.ReviewRound is { } reviewRound && !pending.ReviewRounds.Contains(reviewRound))
-                    pending.ReviewRounds.Add(reviewRound);
-
-                if (reminder.DecisionRound is { } decisionRound && !pending.DecisionRounds.Contains(decisionRound))
-                    pending.DecisionRounds.Add(decisionRound);
-            }
+            deliveries.Add(new Delivery(notice, recipients, ShouldIncludeActor: true));
         }
 
-        List<GroupedReminder> grouped = new();
-        foreach (((NoticeKind kind, long personId), PendingReminder pending) in byRecipient)
-        {
-            GroupedReminder? match = grouped.FirstOrDefault(group => group.Matches(kind, pending));
-            if (match is not null)
-                match.PersonIds.Add(personId);
-            else
-                grouped.Add(new GroupedReminder(kind, pending, [personId]));
-        }
-
-        List<Delivery> deliveries = grouped
-            .Select(group => new Delivery(
-                new Notice
-                {
-                    Kind = group.Kind,
-                    ActorId = group.Pending.AuthorId,
-                    TaskId = task.Id,
-                    At = now,
-                    TeamId = group.Pending.TeamId,
-                    ReviewRounds = group.Pending.ReviewRounds,
-                    DecisionRounds = group.Pending.DecisionRounds,
-                },
-                group.PersonIds.ToArray(),
-                ShouldIncludeActor: true))
-            .ToList();
-        await DeliverAsync(deliveries, cancellationToken);
+        await DeliverAsync(JoinRounds(deliveries), cancellationToken);
     }
 
     public async Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
@@ -553,46 +511,39 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
     }
 
-    private static List<(IReadOnlyList<ReviewRound> Rounds, long[] PersonIds)> GroupByRounds(Dictionary<long, List<ReviewRound>> byPerson)
+    /// <summary>The <paramref name="deliveries" /> joined so that each person gets one notice of a kind, about every round theirs are about, and people told of the same rounds share one.</summary>
+    private static List<Delivery> JoinRounds(IEnumerable<Delivery> deliveries)
     {
-        List<(IReadOnlyList<ReviewRound> Rounds, List<long> People)> groups = new();
-        foreach ((long personId, List<ReviewRound> rounds) in byPerson)
+        List<(List<Delivery> Parts, List<long> PersonIds)> groups = new();
+        foreach (IGrouping<(NoticeKind Kind, long PersonId), Delivery> told in deliveries.SelectMany(delivery => delivery.PersonIds, (delivery, personId) => (Delivery: delivery, PersonId: personId))
+                     .GroupBy(entry => (entry.Delivery.Notice.Kind, entry.PersonId), entry => entry.Delivery))
         {
-            (IReadOnlyList<ReviewRound> Rounds, List<long> People) match = groups.FirstOrDefault(group => group.Rounds.SequenceEqual(rounds));
-            if (match.People is not null)
-                match.People.Add(personId);
+            List<Delivery> parts = told.Distinct().ToList();
+            int alike = groups.FindIndex(group => group.Parts.SequenceEqual(parts));
+            if (alike < 0)
+                groups.Add((parts, [told.Key.PersonId]));
             else
-                groups.Add((rounds, [personId]));
+                groups[alike].PersonIds.Add(told.Key.PersonId);
         }
 
-        return groups.Select(group => (group.Rounds, group.People.ToArray())).ToList();
+        return groups.Select(group => group.Parts[0] with
+        {
+            Notice = group.Parts[0].Notice with
+            {
+                ReviewRounds = group.Parts.SelectMany(part => part.Notice.ReviewRounds).Distinct().ToList(),
+                DecisionRounds = group.Parts.SelectMany(part => part.Notice.DecisionRounds).Distinct().ToList(),
+            },
+            PersonIds = group.PersonIds.ToArray(),
+        }).ToList();
     }
 
     private sealed record Addressed(long TeamId, long PersonId);
 
     private sealed record Delivery(Notice Notice, long[] PersonIds, bool ShouldIncludeActor = false);
 
-    private sealed record GroupedReminder(NoticeKind Kind, PendingReminder Pending, List<long> PersonIds)
-    {
-        public bool Matches(NoticeKind kind, PendingReminder other) =>
-            Kind == kind && Pending.AuthorId == other.AuthorId && Pending.TeamId == other.TeamId
-            && Pending.ReviewRounds.SequenceEqual(other.ReviewRounds) && Pending.DecisionRounds.SequenceEqual(other.DecisionRounds);
-    }
-
     private readonly record struct Mentioning(Notice Notice, IReadOnlyList<MentionLink> Mentions);
 
     private readonly record struct OnePersonNotice(TaskItem Task, NoticeKind Kind, long? PersonId);
-
-    private sealed class PendingReminder(long authorId, long? teamId)
-    {
-        public long AuthorId { get; } = authorId;
-
-        public long? TeamId { get; } = teamId;
-
-        public List<ReviewRound> ReviewRounds { get; } = new();
-
-        public List<DecisionRound> DecisionRounds { get; } = new();
-    }
 
     private readonly record struct ProjectNotice(Project Project, NoticeKind Kind, long[] PersonIds);
 
