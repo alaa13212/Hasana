@@ -2977,7 +2977,7 @@
         position: fixed;
         inset-block-start: clamp(0.5rem, calc(var(--y) + 0.5rem), 100dvh - var(--timeline-card) - 0.5rem);
         inset-inline-start: clamp(0.5rem, var(--x), 100dvw - 23rem);
-        z-index: 20;
+        z-index: 35;
     }
 
     .timeline-link-card {
