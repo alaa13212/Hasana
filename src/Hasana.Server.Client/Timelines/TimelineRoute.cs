@@ -31,7 +31,7 @@ public readonly record struct TimelineRoute(string Line, string Arrow)
         IEnumerable<Stop> Turns()
         {
             double nearest = Math.Min(leaving, entering);
-            if ((isFromStart || nearest == leaving) && (isToStart || nearest == entering))
+            if ((isFromStart || leaving <= entering) && (isToStart || entering <= leaving))
                 return [new Stop(nearest, from.Y), new Stop(nearest, to.Y)];
 
             int between = to.Y > from.Y ? bars.Blocked.Top : bars.Blocked.Bottom;
