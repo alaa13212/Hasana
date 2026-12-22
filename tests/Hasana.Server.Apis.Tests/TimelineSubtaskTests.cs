@@ -284,7 +284,7 @@ public sealed class TimelineSubtaskTests(PostgresContainer postgres) : IAsyncLif
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await _cast.Workspace.Server.ChangeFeed(_cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, other), signal.SignalAsync);
 
-        foreach (Func<Task> change in new Func<Task>[]
+        foreach (Func<Task> change in new[]
                  {
                      () => _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_sketch, THURSDAY), Ct),
                      () => _cast.Mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = _ink, SectionId = second }, Ct),

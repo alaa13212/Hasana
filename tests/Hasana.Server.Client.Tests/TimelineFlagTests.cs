@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -40,7 +41,7 @@ public sealed class TimelineFlagTests : ProjectPageContextBase
         await DragAsync(page, new TimelineFlagDrag(TimelineFlag.Start, TimelineDragStage.Moved, 3, default));
 
         Assert.Equal(start + 3 * 34, LeftOf(page, "timeline-start"));
-        Assert.Contains(START.AddDays(3).ToString("d"), page.Find(".timeline-flag.is-moving").TextContent);
+        Assert.Contains(START.AddDays(3).ToString("d", CultureInfo.CurrentCulture), page.Find(".timeline-flag.is-moving").TextContent);
         Assert.Equal(width, page.Find("#timeline-scroll").GetAttribute("style"));
         Assert.Empty(Sent());
 
@@ -158,12 +159,12 @@ public sealed class TimelineFlagTests : ProjectPageContextBase
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Dates = LAUNCH.Dates with { Start = START.AddDays(9) } });
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 
-        Assert.Contains(START.AddDays(3).ToString("d"), page.Find(".timeline-flag.is-moving").TextContent);
+        Assert.Contains(START.AddDays(3).ToString("d", CultureInfo.CurrentCulture), page.Find(".timeline-flag.is-moving").TextContent);
         await DragAsync(page, new TimelineFlagDrag(TimelineFlag.Start, TimelineDragStage.Moved, days, default));
         await DragAsync(page, new TimelineFlagDrag(TimelineFlag.Start, TimelineDragStage.Dropped, days, default));
 
-        Assert.Equal(saved is null ? [] : [DateOnly.Parse(saved)], Sent().Select(form => form.Start!.Date!.Value));
-        Assert.Equal(START.AddDays(9).ToString("d"), page.Find("[data-timeline-flag=Start]").GetAttribute("title"));
+        Assert.Equal(saved is null ? [] : [DateOnly.Parse(saved, CultureInfo.InvariantCulture)], Sent().Select(form => form.Start!.Date!.Value));
+        Assert.Equal(START.AddDays(9).ToString("d", CultureInfo.CurrentCulture), page.Find("[data-timeline-flag=Start]").GetAttribute("title"));
         Assert.Empty(page.FindAll(".is-moving"));
     }
 
@@ -175,7 +176,7 @@ public sealed class TimelineFlagTests : ProjectPageContextBase
     public async Task A_dragged_Target_finish_is_drawn_late_only_on_a_day_that_has_passed(string from, int days, bool isLate)
     {
         UseLanguage("en");
-        DateOnly finish = DateOnly.Parse(from);
+        DateOnly finish = DateOnly.Parse(from, CultureInfo.InvariantCulture);
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Dates = new ProjectDates(START, finish, finish, IsLate: finish < TODAY) });
         IRenderedComponent<ProjectPage> page = ShowTimeline();
 
