@@ -139,14 +139,14 @@ const fresh=()=>({day:0,secs:[{id:1,n:['Today','اليوم'],bring:'off'},{id:2,
  T(13,'Crop the team photos','قص صور الفريق','a',-2,1,{done:1}),
  T(14,'Send the font licence','إرسال رخصة الخط','b',-3,2,{done:1})]});
 function T(id,en,ar,p,due,sec,x={}){return{id,n:[en,ar],p,due,sec,...x}}
-let S=fresh(),hist=[],ui={v:'a',lang:'en',phone:0,layout:'list',group:'mine',filter:'',sort:'own',view:'0',tab:'all',back:'sec',land:'new',nm:'New',nav:'list',ren:null,flash:null,menu:null,msg:''};
-const h0=(location.hash.slice(1)||new URLSearchParams(location.search).get('variant')||'a').toLowerCase();if(NAMES[h0])ui.v=h0;
+let S=fresh(),hist=[],ui={v:'c',lang:'en',phone:0,layout:'list',group:'mine',filter:'',sort:'own',view:'0',tab:'all',back:'sec',land:'new',nm:'Recent',nav:'tabs',bare:'three',ren:null,flash:null,menu:null,msg:''};
+const h0=(location.hash.slice(1)||new URLSearchParams(location.search).get('variant')||'c').toLowerCase();if(NAMES[h0])ui.v=h0;
 const t=k=>L[ui.lang][k],li=()=>ui.lang=='ar'?1:0,esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=q=>document.querySelector(q),narrow=()=>innerWidth<=640,isPhone=()=>ui.phone||narrow();
 const sec=id=>S.secs.find(s=>s.id==id),secName=id=>id?sec(id).n[li()]:t(ui.nm),task=id=>S.tasks.find(x=>x.id==id);
 const isWait=x=>!!x.wait&&!x.owed&&!x.done,canOrder=()=>!ui.filter&&ui.sort=='own';
 const left=x=>x.due==null?null:x.due-S.day;
-const pass=x=>!ui.filter||(x.due!=null&&(ui.filter=='late'?left(x)<0&&!x.done&&!x.wait:left(x)<=5&&left(x)>=-2));
+const pass=x=>!ui.filter||(ui.filter=='me'?!x.done&&!isWait(x):ui.filter=='wait'?isWait(x):x.due!=null&&(ui.filter=='late'?left(x)<0&&!x.done&&!x.wait:left(x)<=5&&left(x)>=-2));
 const srt=r=>ui.sort=='due'?[...r].sort((a,b)=>(a.due??1e9)-(b.due??1e9)):r;
 const rows=f=>srt(S.tasks.filter(x=>pass(x)&&f(x)));
 function dueTxt(x){const l=left(x);if(l==null)return `<span class="du">${t('nodate')}</span>`;
@@ -163,7 +163,7 @@ function row(x,o={}){const w=isWait(x),dr=canOrder()&&!x.done&&!o.fix;
 function blocks(){const open=x=>!x.done,v=ui.v,mk=(id)=>({id,key:'s'+(id||0),title:id?sec(id).n[li()]:t(ui.nm),own:!!id,drop:1});
  const all=[null,...S.secs.map(s=>s.id)],W_={key:'wait',title:t('wait'),rows:rows(isWait),opt:{fix:1,mem:1}},D={key:'done',title:t('done'),rows:rows(x=>x.done),opt:{fix:1}};
  const at=(id,f)=>rows(x=>(x.sec||null)==id&&f(x));
- if(v=='b'&&ui.group=='court')return[{key:'mv',title:t('move'),drop:1,flat:1,rows:rows(x=>open(x)&&!isWait(x))},{...W_,opt:{fix:1}},D];
+ if(v=='b'&&ui.group=='court'||v=='c'&&!S.secs.length&&ui.bare=='three')return[{key:'mv',title:t('move'),drop:1,flat:1,rows:rows(x=>open(x)&&!isWait(x))},{...W_,opt:{fix:1}},D];
  if(v=='a')return[...all.map(id=>({...mk(id),in:1,rows:at(id,x=>open(x)&&!isWait(x))})),W_,D];
  if(v=='b')return[...all.map(id=>({...mk(id),rows:at(id,open)})),D];
  return all.map(id=>({...mk(id),rows:at(id,x=>open(x)&&!isWait(x)),wr:at(id,isWait),dr:at(id,x=>x.done)}))}
@@ -171,10 +171,10 @@ function head(b,card){const f=S.fold[b.key],s=b.own&&sec(b.id);
  if(s&&ui.ren==b.id)return `<div class="sh"><input class="ren" id="ren" value="${esc(s.n[li()])}" maxlength="80" aria-label="${t('ren')}"></div>`;
  return `<div class="sh">${s&&!card&&!isPhone()?`<button class="ic grab" data-sgrab="${b.id}" tabindex="-1" aria-label="${t('up')} / ${t('down')}">⠿</button>`:''}${card?'':`<button class="ic" data-a="fold:${b.key}" aria-expanded="${!f}" aria-label="${esc(b.title)}"><span class="tw ${f?'f':''}">▾</span></button>`}
  <h3>${esc(b.title)}</h3><span class="n">${b.rows.length}</span>${s&&s.bring!='off'?`<span title="${t('bring')}">⚡</span>`:''}<span class="sp"></span>${s?`<button class="ic" data-m="s:${b.id}" aria-label="${t('more')}">⋯</button>`:''}</div>`}
-const sub=(b,k,r,lbl,card)=>{if(!r?.length)return'';const key=b.key+k,o=S.fold[key]===0;return `<button class="fold" data-a="open:${key}" aria-expanded="${o}"><span class="tw ${o?'':'f'}">▾</span>${r.length} ${lbl}</button>${o?r.map(x=>row(x,{fix:1,card})).join(''):''}`};
-function block(b,card){if(ui.filter&&!b.rows.length&&!b.wr?.length&&!b.dr?.length&&b.key!='s0'&&b.key!='mv')return'';
+const sub=(b,k,r,lbl,card)=>{if(!r?.length)return'';const key=b.key+k,o=ui.filter?S.fold[key]!==1:S.fold[key]===0;return `<button class="fold" data-a="open:${key}" aria-expanded="${o}"><span class="tw ${o?'':'f'}">▾</span>${r.length} ${lbl}</button>${o?r.map(x=>row(x,{fix:1,card})).join(''):''}`};
+function block(b,card){if(ui.filter&&!b.rows.length&&!b.wr?.length&&!b.dr?.length&&(b.key!='s0'&&b.key!='mv'||S.tasks.some(pass)))return'';
  const f=!card&&S.fold[b.key];
- return `<section class="${card?'col':'sec'} ${card&&b.in?'mv':''}" data-sec="${b.own?b.id:''}">${head(b,card)}${f?'':`<div class="rows" ${b.drop?`data-drop="${b.flat?'flat':b.id||0}"`:''}>${b.rows.map(x=>row(x,{...b.opt,card})).join('')||`<div class="empty">${ui.filter?t('nomatch'):t('none')}</div>`}</div>${sub(b,'w',b.wr,t('nw'),card)}${sub(b,'d',b.dr,t('nd'),card)}`}</section>`}
+ return `<section class="${card?'col':'sec'} ${card&&b.in?'mv':''}" data-sec="${b.own?b.id:''}">${head(b,card)}${f?'':`<div class="rows" ${b.drop?`data-drop="${b.flat?'flat':b.id||0}"`:''}>${b.rows.map(x=>row(x,{...b.opt,card})).join('')||`<div class="empty">${ui.filter?(b.wr?.length||b.dr?.length?'':t('nomatch')):t('none')}</div>`}</div>${sub(b,'w',b.wr,t('nw'),card)}${sub(b,'d',b.dr,t('nd'),card)}`}</section>`}
 const addF=()=>ui.v=='b'&&ui.group=='court'?'':`<form class="add" id="add"><input id="addn" placeholder="${t('addph')}" aria-label="${t('addph')}" maxlength="80"><button class="btn">+ ${t('add')}</button></form>`;
 function body(){let b=blocks(),jump='';
  if(isPhone()&&ui.nav=='tabs'&&ui.layout=='list'){if(ui.tab!='all'&&!b.some(x=>x.key==ui.tab))ui.tab='all';
@@ -192,10 +192,12 @@ function render(){const keep=$('.main')?.scrollTop||0,bx=$('.board')?.scrollLeft
  <main class="main"><h1>${t('my')}</h1><div class="vbar"><div class="vtabs"><button class="${ui.layout=='list'?'on':''}" data-a="layout:list">${t('list')}</button><button class="${ui.layout=='board'?'on':''}" data-a="layout:board">${t('board')}</button></div>
  ${ui.v=='b'?`<div class="seg" role="group" aria-label="${t('group')}"><button class="${ui.group=='court'?'on':''}" data-a="group:court">${t('court')}</button><button class="${ui.group=='mine'?'on':''}" data-a="group:mine">${t('mine')}</button></div>`:''}
  <select class="btn" id="view" aria-label="${t('view')}">${[0,1,2].map(i=>opt(i,ui.view,t('v'+i))).join('')}</select>
+ <button class="btn ${ui.filter=='me'?'on':''}" data-a="filter:me">${t('move')}</button><button class="btn ${ui.filter=='wait'?'on':''}" data-a="filter:wait">${t('wait')}</button>
  <button class="btn ${ui.filter=='late'?'on':''}" data-a="filter:late">${t('late')}</button><button class="btn ${ui.filter=='week'?'on':''}" data-a="filter:week">${t('week')}</button>
  <select class="btn" id="sort" aria-label="${t('sort')}">${opt('own',ui.sort,t('own'))}${opt('due',ui.sort,t('due'))}</select></div>${body()}</main>${menu()}</div>`;
  $('#sw').innerHTML=`<button data-a="var:-1" aria-label="Previous">◀</button><span class="l">${ui.v.toUpperCase()}: ${NAMES[ui.v]}</span><button data-a="var:1" aria-label="Next">▶</button><i></i><button data-a="lang">${ui.lang=='en'?'العربية':'English'}</button>${narrow()?'':`<button data-a="phone">${ui.phone?'Desktop':'Phone'}</button>`}<button data-a="undo" ${hist.length?'':'disabled'}>Undo</button><button data-a="reset">Reset</button><i></i>
- <button class="ev" data-a="ev:new">New task for me</button><button class="ev" data-a="ev:rev">Review asked of me</button><button class="ev" data-a="ev:ans">An answer arrives</button><button class="ev" data-a="ev:day">Next morning</button><i></i>
+ <button class="ev" data-a="ev:new">New task for me</button><button class="ev" data-a="ev:rev">Review asked of me</button><button class="ev" data-a="ev:ans">An answer arrives</button><button class="ev" data-a="ev:day">Next morning</button><button class="ev" data-a="bare">Remove all sections</button><i></i>
+ <label>With no sections <select data-r="bare">${opt('three',ui.bare,'three groups')}${opt('one',ui.bare,'one group')}</select></label>
  <label>Back to you lands <select data-r="back">${opt('sec',ui.back,'in its section')}${opt('new',ui.back,'in the top group')}</select></label><label>New lands <select data-r="land">${opt('new',ui.land,'in the top group')}${opt('first',ui.land,'in my first section')}</select></label><label>Top group name <select data-r="nm">${opt('New',ui.nm,'New')}${opt('Recent',ui.nm,'Recently assigned')}${opt('No',ui.nm,'No section')}</select></label><label>Phone <select data-r="nav">${opt('list',ui.nav,'one long list')}${opt('tabs',ui.nav,'section chips')}</select></label>`;
  $('#toast').innerHTML=ui.msg?`<div class="toast" dir="auto">${esc(ui.msg)}</div>`:'';
  if($('.main'))$('.main').scrollTop=keep;if($('.board'))$('.board').scrollLeft=bx;
@@ -217,10 +219,10 @@ const NEW=[['Order the sample prints','طلب عينات الطباعة','b',3],
 function arrive(src,x){const n=src[S.next%src.length];act(()=>{const y=T(S.next++,n[0],n[1],n[2],S.day+n[3],ui.land=='first'&&S.secs[0]?S.secs[0].id:0,x);top_(y)},`"${n[0]}" ${x.owed?'asks for your review':'was assigned to you'}. It is at the top of its group.`)}
 function morning(){let n=0;act(()=>{S.day++;for(const x of[...S.tasks].reverse()){if(x.done||x.due==null)continue;const l=left(x),s=S.secs.find(s=>s.bring=='day'&&l<=0)||S.secs.find(s=>s.bring=='week'&&l<=7);if(!s||x.sec==s.id||x.br==s.id+':'+x.due)continue;x.sec=s.id;x.br=s.id+':'+x.due;top_(x);n++}},'');
  ui.msg=S.secs.some(s=>s.bring!='off')?`A day later: ${n} task(s) moved by their due date.`:'A day later. No section brings tasks in: turn it on in a section\'s menu.';render()}
-const A={var:d=>{const k=['a','b','c'];ui.v=k[(k.indexOf(ui.v)+ +d+3)%3];history.replaceState(null,'','#'+ui.v);ui.menu=null;render()},
+const A={bare:()=>act(()=>{S.tasks.forEach(x=>x.sec=0);S.secs=[]},'All sections removed. Undo or Reset brings them back.'),var:d=>{const k=['a','b','c'];ui.v=k[(k.indexOf(ui.v)+ +d+3)%3];history.replaceState(null,'','#'+ui.v);ui.menu=null;render()},
  lang:()=>{ui.lang=ui.lang=='en'?'ar':'en';render()},phone:()=>{ui.phone=!ui.phone;ui.menu=null;render()},undo:()=>{if(hist.length)S=JSON.parse(hist.pop());ui.menu=null;ui.msg='';render()},reset:()=>{S=fresh();hist=[];Object.assign(ui,{filter:'',sort:'own',view:'0',menu:null,msg:''});render()},
  layout:v=>{ui.layout=v;render()},group:v=>{ui.group=v;render()},filter:v=>{ui.filter=ui.filter==v?'':v;render()},tab:v=>{ui.tab=v;render()},
- fold:k=>{S.fold[k]=S.fold[k]?0:1;render()},open:k=>{S.fold[k]=S.fold[k]===0?1:0;render()},
+ fold:k=>{S.fold[k]=S.fold[k]?0:1;render()},open:k=>{const o=ui.filter?S.fold[k]!==1:S.fold[k]===0;S.fold[k]=o?1:0;render()},
  check:i=>{const x=task(i);act(()=>{x.done=x.done?0:1;x.back=0},x.done?'Reopened.':`"${x.n[0]}" is completed.`)},
  up:i=>nudge(+i,-1),down:i=>nudge(+i,1),to:(i,s)=>{const x=task(i);act(()=>{x.sec=+s;x.back=0;ui.flash=x.id;if(!isWait(x)||ui.v!='a')top_(x)},isWait(x)&&ui.v=='a'?'It keeps waiting, and will come back to that section.':'')},
  send:i=>{const x=task(i);act(()=>{x.wait='s';x.back=0;ui.flash=x.id},`"${x.n[0]}" now waits on Sara. `+{a:'It left its section for Waiting on others.',b:'By section it stays in place, dimmed.',c:'It folded under "waiting" at the foot of its section.'}[ui.v])},
