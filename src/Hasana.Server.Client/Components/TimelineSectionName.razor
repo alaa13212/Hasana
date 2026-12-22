@@ -1,0 +1,17 @@
+@using Hasana.Application.Sections
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Section.Name is { } name)
+{
+    <UserText Text="@name"/>
+}
+else
+{
+    <bdi>@Localizer["NoSection"]</bdi>
+}
+
+@code {
+    /// <summary>The section named, or no section.</summary>
+    [Parameter, EditorRequired]
+    public SectionView Section { get; set; } = null!;
+}

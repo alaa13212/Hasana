@@ -6507,4 +6507,22 @@
   <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
     <value>لا تُستورد التعليقات على تحديثات الحالة في Asana</value>
   </data>
+  <data name="ViewTimeline" xml:space="preserve">
+    <value>خط زمني</value>
+  </data>
+  <data name="TimelineZoom" xml:space="preserve">
+    <value>التكبير</value>
+  </data>
+  <data name="TimelineZoomDays" xml:space="preserve">
+    <value>أيام</value>
+  </data>
+  <data name="TimelineZoomWeeks" xml:space="preserve">
+    <value>أسابيع</value>
+  </data>
+  <data name="TimelineZoomMonths" xml:space="preserve">
+    <value>أشهر</value>
+  </data>
+  <data name="TimelineEmpty" xml:space="preserve">
+    <value>لا توجد مهام لها تاريخ لعرضها.</value>
+  </data>
 </root>

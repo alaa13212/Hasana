@@ -25,6 +25,12 @@ public interface IBrowserElements
     /// <summary>Scrolls as little as shows the whole element with <paramref name="elementId" />.</summary>
     Task ScrollIntoViewAsync(string elementId);
 
+    /// <summary>Scrolls the element with <paramref name="elementId" /> sideways until <paramref name="left" /> pixels of what it holds are past its left edge.</summary>
+    Task ScrollSidewaysToAsync(string elementId, int left);
+
+    /// <summary>Scrolls the element with <paramref name="elementId" /> sideways by <paramref name="pixels" /> from where it is, to the left when negative.</summary>
+    Task ScrollSidewaysByAsync(string elementId, int pixels);
+
     /// <summary>Closes the dialog with <paramref name="elementId" />.</summary>
     Task CloseDialogAsync(string elementId);
 

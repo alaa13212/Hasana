@@ -11,6 +11,7 @@ public static class LayoutAddress
     {
         ProjectLink.BOARD_VIEW => ViewLayout.Board,
         ProjectLink.OVERVIEW_VIEW => ViewLayout.Overview,
+        ProjectLink.TIMELINE_VIEW => ViewLayout.Timeline,
         _ => ViewLayout.List,
     };
 
@@ -19,6 +20,7 @@ public static class LayoutAddress
     {
         ViewLayout.Board => ProjectLink.BOARD_VIEW,
         ViewLayout.Overview => ProjectLink.OVERVIEW_VIEW,
+        ViewLayout.Timeline => ProjectLink.TIMELINE_VIEW,
         _ => null,
     };
 }

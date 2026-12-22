@@ -14,6 +14,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string FOCUS_IF_LOST = "focusIfLost";
     private const string CLOSE_DIALOG = "closeDialog";
     private const string SCROLL_INTO_VIEW = "scrollIntoView";
+    private const string SCROLL_SIDEWAYS_TO = "scrollSidewaysTo";
+    private const string SCROLL_SIDEWAYS_BY = "scrollSidewaysBy";
     private const string ENABLE_RESIZING = "enableResizing";
 
     public Task SelectTextAsync(string elementId) => CallAsync(SELECT_TEXT, elementId);
@@ -28,16 +30,20 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
 
     public Task ScrollIntoViewAsync(string elementId) => CallAsync(SCROLL_INTO_VIEW, elementId);
 
+    public Task ScrollSidewaysToAsync(string elementId, int left) => CallAsync(SCROLL_SIDEWAYS_TO, elementId, left);
+
+    public Task ScrollSidewaysByAsync(string elementId, int pixels) => CallAsync(SCROLL_SIDEWAYS_BY, elementId, pixels);
+
     public Task CloseDialogAsync(string elementId) => CallAsync(CLOSE_DIALOG, elementId);
 
     public Task EnableResizingAsync(string elementId) => CallAsync(ENABLE_RESIZING, elementId);
 
-    private async Task CallAsync(string function, string elementId)
+    private async Task CallAsync(string function, params object[] arguments)
     {
         try
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            await module.InvokeVoidAsync(function, elementId);
+            await module.InvokeVoidAsync(function, arguments);
         }
         catch (JSException)
         {

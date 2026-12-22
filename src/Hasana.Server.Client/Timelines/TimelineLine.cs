@@ -1,0 +1,31 @@
+using Hasana.Application.Projects;
+
+namespace Hasana.Server.Client.Timelines;
+
+/// <summary>One of a project's dates as a line across its Timeline: its element id, the key of its name, and the class that draws it.</summary>
+/// <param name="IsAtDayEnd">Whether the line stands at the end of its day rather than at the start.</param>
+/// <param name="IsNamedBefore">Whether its name stands to its left rather than to its right while the chart reaches its date.</param>
+public sealed record TimelineLine(string Id, DateOnly Date, string TextKey, string Class, bool IsAtDayEnd, bool IsNamedBefore)
+{
+    /// <summary>The start date, the first Target finish once it has moved and the Target finish of <paramref name="dates" />, those set.</summary>
+    public static IReadOnlyList<TimelineLine> ListOf(ProjectDates dates)
+    {
+        List<TimelineLine> lines = new();
+        if (dates.Start is { } start)
+            lines.Add(new TimelineLine("timeline-start", start, "StartDate", "is-start", IsAtDayEnd: false, IsNamedBefore: true));
+
+        if (dates is { IsMoved: true, FirstTargetFinish: { } first })
+            lines.Add(new TimelineLine("timeline-first-target-finish", first, "FirstTargetFinish", "is-first", IsAtDayEnd: true, first < dates.TargetFinish));
+
+        if (dates.TargetFinish is { } finish)
+            lines.Add(new TimelineLine("timeline-target-finish", finish, "TargetFinish", dates.IsLate ? "is-finish is-late" : "is-finish", IsAtDayEnd: true, dates.IsMoved && finish < dates.FirstTargetFinish));
+
+        return lines;
+    }
+
+    /// <summary>Where the line stands on <paramref name="scale" />, in pixels from the chart's left edge; every date out of reach on one side stands at one place.</summary>
+    public int XOn(TimelineScale scale) => IsAtDayEnd && scale.IsInReach(Date) ? scale.EndOf(Date) : scale.StartOf(Date);
+
+    /// <summary>Whether the name stands to the line's left on <paramref name="scale" />; the name of a date out of reach stands on the side of today.</summary>
+    public bool IsNamedBeforeOn(TimelineScale scale) => scale.IsInReach(Date) ? IsNamedBefore : XOn(scale) > scale.Today;
+}

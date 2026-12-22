@@ -6507,4 +6507,22 @@
   <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
     <value>Comments on Asana status updates are not brought in</value>
   </data>
+  <data name="ViewTimeline" xml:space="preserve">
+    <value>Timeline</value>
+  </data>
+  <data name="TimelineZoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="TimelineZoomDays" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="TimelineZoomWeeks" xml:space="preserve">
+    <value>Weeks</value>
+  </data>
+  <data name="TimelineZoomMonths" xml:space="preserve">
+    <value>Months</value>
+  </data>
+  <data name="TimelineEmpty" xml:space="preserve">
+    <value>No tasks with a date to show.</value>
+  </data>
 </root>
