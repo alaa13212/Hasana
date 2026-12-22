@@ -1,6 +1,8 @@
 using Hasana.Application.Activity;
+using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -722,7 +724,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_project_names_the_open_tasks_whose_dates_break_a_dependency_of_any_type_when_asked()
+    public async Task A_project_names_the_open_tasks_whose_dates_break_a_dependency_of_any_type_on_an_open_task_when_asked()
     {
         await SetModeAsync(_project, ShiftMode.None);
         Dictionary<(DependencyType Type, DateOnly Due), long> blocked = new();
@@ -742,6 +744,9 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         await MoveDueAsync(new DueMove(_mona, unassigned, MONDAY));
         foreach (long task in new[] { closed, undated, unassigned })
             await BlocksAsync((_sketch, task), _mona);
+        long done = await ArtTaskAsync((_project, "Choose the font"), WEDNESDAY);
+        await BlocksAsync((done, blocked[(DependencyType.StartToStart, TUESDAY)]), _mona);
+        await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done }, Ct);
         await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = closed, Status = WorkStatus.Done }, Ct);
 
         long[] broken = [.. blocked.Where(task => task.Key.Due < MONDAY || task.Key == (DependencyType.FinishToStart, MONDAY)).Select(task => task.Value), unassigned];
@@ -750,16 +755,17 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_task_is_named_in_conflict_with_a_blocking_task_its_reader_cannot_read_and_only_under_the_filter_that_shows_it()
+    public async Task A_task_is_named_in_conflict_only_to_a_reader_of_its_blocking_task_and_under_a_filter_that_shows_it()
     {
         long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
         await SetModeAsync(_project, ShiftMode.None);
         long ink = await ArtTaskAsync((_project, "Ink the hero"), MONDAY);
         await BlocksAsync((await ArtTaskAsync((secret, "Contract"), TUESDAY), ink), _mona);
 
-        Assert.Equal([ink], await InConflictAsync(_omar, _project));
+        Assert.Empty(await InConflictAsync(_omar, _project));
+        Assert.Equal([ink], await InConflictAsync(_mona, _project));
         FilterGroup late = new() { Conditions = [new FilterCondition { Field = FilterField.Late, Operator = FilterOperator.Is }] };
-        Assert.Empty((await _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, Where = late, ShouldFindConflicts = true }, Ct)).TaskIdsInConflict);
+        Assert.Empty((await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, Where = late, ShouldFindConflicts = true }, Ct)).TaskIdsInConflict);
     }
 
     [Fact]
@@ -779,23 +785,31 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([idea], await InConflictAsync(_huda, backlog));
     }
 
-    [Fact]
-    public async Task A_row_tells_whether_its_task_waits_in_an_Intake()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Deleting_a_blocking_task_or_merging_it_into_one_that_blocks_the_same_task_reaches_a_reader_of_the_blocked_tasks_project(bool isMerged)
     {
-        long ink = await _mona.QuickAddAsync(_project, "Ink the hero");
-        long frame = await _mona.QuickAddAsync(_project, "Frame the page");
-        await _mona.AssignTeamAsync(ink, _engineering);
+        long backlog = await _mona.CreateBacklogAsync("Ideas", _art);
+        long idea = await ArtTaskAsync((backlog, "Try a darker palette"), MONDAY);
+        long darker = await _mona.QuickAddAsync(_project, "Darken the palette");
+        await MoveDueAsync(new DueMove(_mona, darker, TUESDAY));
+        await _mona.AssignTeamAsync(darker, _engineering);
+        await BlocksAsync((darker, idea), _mona);
+        await _workspace.Server.Api<IDependencyService>(_mona.Browser).SetDependencyAsync(
+            new DependencyForm { TaskId = idea, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy, Type = DependencyType.StartToStart }, Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_huda.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, backlog), signal.SignalAsync);
+        await signal.DrainAsync();
+        Assert.Equal([idea], await InConflictAsync(_huda, backlog));
 
-        Assert.Equal([ink], await InIntakeAsync());
+        if (isMerged)
+            await _workspace.Server.Api<IIntakeService>(_lina.Browser).MergeAsync(new MergeDuplicateForm { TaskId = darker, OriginalId = _sketch }, Ct);
+        else
+            await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(darker, Ct);
 
-        await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = ink, PersonId = _omar.Id, DueDate = TUESDAY }, Ct);
-        await _mona.AssignTeamAsync(frame, _engineering);
-        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = frame, Status = WorkStatus.Done }, Ct);
-
-        Assert.Empty(await InIntakeAsync());
-
-        async Task<IEnumerable<long>> InIntakeAsync() =>
-            (await _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, Filter = TaskFilter.All }, Ct)).Sections.SelectMany(section => section.Tasks).Where(task => task.IsInIntake).Select(task => task.Id);
+        await signal.WaitAsync();
+        Assert.Empty(await InConflictAsync(_huda, backlog));
     }
 
     /// <summary>The ids of the project's tasks in conflict, of those the reader may read.</summary>

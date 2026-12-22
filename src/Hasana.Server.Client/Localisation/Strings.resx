@@ -6381,9 +6381,6 @@
   <data name="Unscheduled" xml:space="preserve">
     <value>Unscheduled</value>
   </data>
-  <data name="InConflict" xml:space="preserve">
-    <value>In conflict</value>
-  </data>
   <data name="DatesBreakDependency" xml:space="preserve">
     <value>Its dates break a dependency on a task it waits on</value>
   </data>

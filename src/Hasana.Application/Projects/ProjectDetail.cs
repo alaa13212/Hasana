@@ -32,7 +32,7 @@ public sealed record ProjectDetail(
     /// <summary>The start date and Target finish of a Delivery project.</summary>
     public ProjectDates Dates { get; init; } = ProjectDates.None;
 
-    /// <summary>The ids of the open tasks among those shown whose dates break a dependency on a task they wait on; none unless the query asks for them.</summary>
+    /// <summary>The ids of the open tasks among those shown whose dates break a dependency on an open task they wait on that the caller may read; none unless the query asks for them.</summary>
     public IReadOnlyList<long> TaskIdsInConflict { get; init; } = [];
 
     /// <summary>The view of <paramref name="project" />, whose team is loaded, as <paramref name="facts" /> shape it on the day they hold.</summary>

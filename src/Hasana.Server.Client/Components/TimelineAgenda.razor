@@ -1,45 +1,24 @@
 @using Hasana.Application.Projects
 @using Hasana.Domain.Calendar
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@AGENDA_ID" class="agenda" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0">
+<div id="@AGENDA_ID" class="agenda" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-on="@OpeningId">
     @if (_weeks.Count == 0)
     {
         <p id="agenda-empty" class="agenda-empty text-muted">@Localizer["TimelineEmpty"]</p>
     }
     @foreach (AgendaWeek week in _weeks)
     {
-        <section @key="week.Id" id="@week.Id" aria-current="@(week.FromThisWeek == 0 ? "true" : null)">
-            <h2 class="agenda-heading">@Localizer["WorkloadWeekOf", week.First.ToShortDate()]</h2>
-            <ul>
-                @foreach (AgendaEntry entry in week.Entries)
-                {
-                    <li @key="entry.Task.Row.Id">
-                        <TimelineAgendaTask Id="@($"{week.Id}-task-{entry.Task.Row.Id.ToInvariantString()}")" Task="entry.Task" Span="entry.Span" IsInConflict="_inConflict.Contains(entry.Task.Row.Id)"
-                                            IsOpen="entry.Task.Row.Id == OpenTaskId" OnOpen="OnOpen"/>
-                    </li>
-                }
-            </ul>
-        </section>
+        <TimelineAgendaSection @key="week.Id" Id="@week.Id" Heading="@Localizer["WorkloadWeekOf", week.First.ToShortDate()]" IsThisWeek="week.FromThisWeek == 0" Entries="week.Entries"
+                               TaskIdsInConflict="Detail.TaskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
     }
     @if (_unscheduled.Count > 0)
     {
-        <section id="agenda-unscheduled">
-            <h2 class="agenda-heading">@Localizer["Unscheduled"]</h2>
-            <ul>
-                @foreach (TimelineTask task in _unscheduled)
-                {
-                    <li @key="task.Row.Id">
-                        <TimelineAgendaTask Id="@($"agenda-unscheduled-task-{task.Row.Id.ToInvariantString()}")" Task="task" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen"/>
-                    </li>
-                }
-            </ul>
-        </section>
+        <TimelineAgendaSection Id="agenda-unscheduled" Heading="@Localizer["Unscheduled"]" Entries="_unscheduled" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
     }
 </div>
 
@@ -47,8 +26,10 @@
     private const string AGENDA_ID = "timeline-agenda";
 
     private IReadOnlyList<AgendaWeek> _weeks = [];
-    private IReadOnlyList<TimelineTask> _unscheduled = [];
-    private HashSet<long> _inConflict = [];
+    private IReadOnlyList<AgendaEntry> _unscheduled = [];
+
+    /// <summary>The element id of the week the agenda opens on: this week or the next one with a task, or the last when all are over; null for none.</summary>
+    private string? OpeningId => (_weeks.FirstOrDefault(week => week.FromThisWeek >= 0) ?? _weeks.LastOrDefault())?.Id;
 
     /// <summary>The Delivery project whose tasks the agenda lists.</summary>
     [Parameter, EditorRequired]
@@ -70,14 +51,12 @@
     {
         ILookup<bool, TimelineTask> byDated = Detail.Sections.SelectMany(section => section.Tasks).ToLookup(task => task.DueDate is not null, task => new TimelineTask(task));
         _weeks = AgendaWeek.ListOf(byDated[true], Calendar);
-        _unscheduled = byDated[false].ToList();
-        _inConflict = Detail.TaskIdsInConflict.ToHashSet();
+        _unscheduled = byDated[false].Select(task => new AgendaEntry(task, null)).ToList();
     }
 
-    /// <summary>Opens the agenda on this week or the next one with a task, or on the last when all are over.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && (_weeks.FirstOrDefault(week => week.FromThisWeek >= 0) ?? _weeks.LastOrDefault()) is { } week)
-            await Elements.ScrollDownToAsync(AGENDA_ID, week.Id);
+        if (firstRender)
+            await Elements.ScrollToOpeningAsync(AGENDA_ID);
     }
 }

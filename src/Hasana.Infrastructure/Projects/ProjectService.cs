@@ -85,7 +85,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .ToListAsync(cancellationToken);
         DateOnly today = await TodayAsync(cancellationToken);
         List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(new TaskRowsReader(readScope, today), ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
-        IReadOnlyList<long> inConflict = query.ShouldFindConflicts ? await conflicts.InConflictAsync(homes.Select(home => home.Task).Where(readScope.Tasks), cancellationToken) : [];
+        IReadOnlyList<long> inConflict = query.ShouldFindConflicts ? await conflicts.InConflictAsync(homes.Select(home => home.Task).Where(readScope.Tasks), readScope, cancellationToken) : [];
         return ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, inConflict, today));
     }
 

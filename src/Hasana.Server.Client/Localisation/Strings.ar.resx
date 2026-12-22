@@ -6381,9 +6381,6 @@
   <data name="Unscheduled" xml:space="preserve">
     <value>غير مجدولة</value>
   </data>
-  <data name="InConflict" xml:space="preserve">
-    <value>متعارضة</value>
-  </data>
   <data name="DatesBreakDependency" xml:space="preserve">
     <value>تواريخها تخالف اعتمادها على مهمة تنتظرها</value>
   </data>

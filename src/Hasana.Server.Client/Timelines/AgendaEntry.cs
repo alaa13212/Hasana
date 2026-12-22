@@ -1,4 +1,4 @@
 namespace Hasana.Server.Client.Timelines;
 
-/// <summary>A dated task in one week of a Timeline's agenda, with the part of it that falls in that week.</summary>
-public sealed record AgendaEntry(TimelineTask Task, AgendaSpan Span);
+/// <summary>A task in one week of a Timeline's agenda, with the part of it that falls in that week, or among the unscheduled ones, with none.</summary>
+public sealed record AgendaEntry(TimelineTask Task, AgendaSpan? Span);

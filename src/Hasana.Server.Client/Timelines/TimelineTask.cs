@@ -16,6 +16,9 @@ public sealed record TimelineTask(TaskRow Row)
     /// <summary>The last day covered.</summary>
     public DateOnly Due => Row.DueDate!.Value;
 
+    /// <summary>Whether the task runs for longer than <see cref="TimelineScale.MAX_YEARS" />.</summary>
+    public bool IsTooLong => Start.Year + TimelineScale.MAX_YEARS <= DateOnly.MaxValue.Year && Start.AddYears(TimelineScale.MAX_YEARS) < Due;
+
     /// <summary>The classes that draw a milestone, reached or not, and a late, paused or completed task.</summary>
     public string Class
     {

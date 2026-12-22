@@ -57,42 +57,20 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             }
         }
 
-        if (reach.ClosedAtChangedTaskIds.Count > 0)
+        long[] closed = reach.ClosedAtChangedTaskIds.ToArray();
+        long[] changed = [.. closed, .. reach.SpanChangedTaskIds];
+        if (changed.Length > 0)
         {
-            long[] changed = reach.ClosedAtChangedTaskIds.ToArray();
             IQueryable<Dependency> links = db.Dependencies.AsNoTracking().IgnoreQueryFilters();
             List<long> linkedIds = await links.Where(link => changed.Contains(link.BlockingTaskId)).Select(link => link.BlockedTaskId)
-                .Concat(links.Where(link => changed.Contains(link.BlockedTaskId)).Select(link => link.BlockingTaskId))
+                .Concat(links.Where(link => closed.Contains(link.BlockedTaskId)).Select(link => link.BlockingTaskId))
                 .Distinct()
                 .ToListAsync(cancellationToken);
             reach.Items.UnionWith(linkedIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
             reach.TaskIds.AddRange(linkedIds);
         }
 
-        if (reach.SpanChangedTaskIds.Count > 0)
-        {
-            long[] moved = reach.SpanChangedTaskIds.ToArray();
-            reach.TaskIds.AddRange(await db.Dependencies.AsNoTracking().IgnoreQueryFilters().Where(link => moved.Contains(link.BlockingTaskId))
-                .Select(link => link.BlockedTaskId).Distinct().ToListAsync(cancellationToken));
-        }
-
-        if (reach.TaskIds.Count > 0)
-        {
-            long[] distinctTaskIds = reach.TaskIds.Distinct().ToArray();
-            List<long> ancestorIds = await db.TaskAncestors.AsNoTracking()
-                .Where(above => distinctTaskIds.Contains(above.TaskId))
-                .Select(above => above.AncestorId)
-                .Distinct()
-                .ToListAsync(cancellationToken);
-            long[] allTaskIds = distinctTaskIds.Concat(ancestorIds).Distinct().ToArray();
-            List<long> projectIds = await db.TaskHomes.AsNoTracking().IgnoreQueryFilters()
-                .Where(home => allTaskIds.Contains(home.TaskId))
-                .Select(home => home.ProjectId)
-                .Distinct()
-                .ToListAsync(cancellationToken);
-            foreach (long projectId in projectIds)
-                reach.Items.Add(new LiveItem(LiveItemKind.Project, projectId));
-        }
+        reach.Items.UnionWith(await ProjectsListingAsync(db, reach.TaskIds, cancellationToken));
 
         if (reach.DescendantRoots.Count > 0)
         {
@@ -114,6 +92,26 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         await AddWorkloadsAsync(db, reach, cancellationToken);
         await AddPortfolioWorkloadsAsync(db, reach, cancellationToken);
         return reach.Items.ToList();
+    }
+
+    public async Task<IReadOnlyList<LiveItem>> ProjectsListingAsync(HasanaDbContext db, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
+    {
+        if (taskIds.Count == 0)
+            return [];
+
+        long[] distinctTaskIds = taskIds.Distinct().ToArray();
+        List<long> ancestorIds = await db.TaskAncestors.AsNoTracking()
+            .Where(above => distinctTaskIds.Contains(above.TaskId))
+            .Select(above => above.AncestorId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        long[] allTaskIds = distinctTaskIds.Concat(ancestorIds).Distinct().ToArray();
+        List<long> projectIds = await db.TaskHomes.AsNoTracking().IgnoreQueryFilters()
+            .Where(home => allTaskIds.Contains(home.TaskId))
+            .Select(home => home.ProjectId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)).ToList();
     }
 
     public async Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken)

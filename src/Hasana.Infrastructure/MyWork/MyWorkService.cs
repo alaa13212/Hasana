@@ -192,8 +192,8 @@ internal sealed class MyWorkService(
         foreach (Team team in teams)
         {
             DateTimeOffset before = calendar.WaitedLongerThan(team.TriageTargetWorkingDays);
-            List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks)
-                .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId == team.Id && !task.IsMilestone && task.IntakeEnteredAt < before)
+            List<TaskItem> waiting = await db.Tasks.AsNoTracking().Where(scope.Tasks).Where(TaskItem.IS_IN_INTAKE)
+                .Where(task => task.AssigneeTeamId == team.Id && task.IntakeEnteredAt < before)
                 .ToListAsync(cancellationToken);
             late.AddRange(waiting.Select(task => new LateItem(task, team)));
         }

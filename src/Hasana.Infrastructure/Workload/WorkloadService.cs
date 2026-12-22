@@ -60,8 +60,8 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
             return Array.Empty<WorkloadTask>().ToLookup(_ => 0L);
 
         long[] teamIds = intakeTeamIds.ToArray();
-        IQueryable<TaskItem> waiting = DatedIn(window).Where(window.Scope.Tasks)
-            .Where(task => task.AssigneeId == null && task.AssigneeTeamId != null && teamIds.Contains(task.AssigneeTeamId.Value));
+        IQueryable<TaskItem> waiting = DatedIn(window).Where(window.Scope.Tasks).Where(TaskItem.IS_IN_INTAKE)
+            .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value));
         return (await ReadTasksAsync(waiting, window, cancellationToken))
             .ToLookup(read => read.AssigneeTeamId!.Value, read => read.Task);
     }

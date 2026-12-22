@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
@@ -54,16 +55,18 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "Week of {0}", "Unscheduled")]
-    [InlineData("ar", "أسبوع {0}", "غير مجدولة")]
-    public void The_agenda_lists_the_weeks_in_order_with_each_task_in_every_week_it_runs_and_the_unscheduled_last(string code, string weekOf, string unscheduled)
+    [InlineData("en", "Week of {0}", "This week", "Unscheduled")]
+    [InlineData("ar", "أسبوع {0}", "هذا الأسبوع", "غير مجدولة")]
+    public void The_agenda_lists_the_weeks_in_order_with_each_task_in_every_week_it_runs_and_the_unscheduled_last(string code, params string[] texts)
     {
         UseLanguage(code);
 
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH);
 
         DateOnly[] weeks = [new(2026, 11, 1), new(2026, 11, 29), new(2026, 12, 6), new(2026, 12, 13), new(2026, 12, 20)];
-        Assert.Equal([.. weeks.Select(week => string.Format(weekOf, week.ToString("d"))), unscheduled], page.FindAll(".agenda-heading").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([.. weeks.Select(week => string.Format(texts[0], week.ToString("d"))), texts[2]], page.FindAll(".agenda-heading").Select(heading => heading.FirstChild!.TextContent.Trim()));
+        Assert.Equal(texts[1], page.Find("#agenda-week-2026-12-06 h2[aria-current=date] .badge").TextContent);
+        Assert.Single(page.FindAll("#timeline-agenda [aria-current=date], #timeline-agenda h2 .badge"), heading => heading.LocalName == "h2");
         Assert.Equal(["Rig"], Names(page, "agenda-week-2026-11-01"));
         Assert.Equal(["رسم الخلفية"], Names(page, "agenda-week-2026-11-29"));
         Assert.Equal(["رسم الخلفية", "Ink the hero", "Sketch the hero"], Names(page, "agenda-week-2026-12-06"));
@@ -95,9 +98,9 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "In conflict", "Its dates break a dependency on a task it waits on")]
-    [InlineData("ar", "متعارضة", "تواريخها تخالف اعتمادها على مهمة تنتظرها")]
-    public void A_task_in_conflict_is_flagged_in_each_of_its_weeks_and_no_dependency_is_drawn(string code, string flag, string reason)
+    [InlineData("en", "Its dates break a dependency on a task it waits on")]
+    [InlineData("ar", "تواريخها تخالف اعتمادها على مهمة تنتظرها")]
+    public void A_task_in_conflict_says_so_in_each_of_its_weeks(string code, string reason)
     {
         UseLanguage(code);
 
@@ -105,8 +108,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
 
         Assert.True(ProjectLoads()[^1].ShouldFindConflicts);
         Assert.Equal(["agenda-week-2026-12-06-task-20", "agenda-week-2026-12-13-task-20", "agenda-week-2026-12-20-task-20"], page.FindAll(".agenda-conflict").Select(mark => mark.Closest("button")!.Id));
-        Assert.All(page.FindAll(".agenda-conflict"), mark => Assert.Equal((flag, reason), (mark.TextContent.Trim(), mark.GetAttribute("title"))));
-        Assert.Empty(page.FindAll("#timeline-agenda .timeline-line, #timeline-agenda path[marker-end]"));
+        Assert.All(page.FindAll(".agenda-conflict"), mark => Assert.Equal(reason, mark.TextContent.Trim()));
     }
 
     [Theory]
@@ -166,15 +168,29 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH);
 
-        Assert.Equal([("timeline-agenda", "agenda-week-2026-12-06")], _elements.ScrolledDownTo);
-        Assert.Equal("agenda-week-2026-12-06", page.Find("#timeline-agenda section[aria-current]").Id);
+        Assert.Single(_elements.Opened, "timeline-agenda");
+        Assert.Equal("agenda-week-2026-12-06", OpeningOf(page));
 
         TaskRow moved = new(INK, "Ink the hero", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 12, 29));
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [new SectionView(null, null, [moved])], TaskIdsInConflict = [INK] });
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 
         page.WaitForAssertion(() => Assert.Single(page.FindAll("#agenda-week-2026-12-27-task-22 .agenda-conflict")));
-        Assert.Single(_elements.ScrolledDownTo);
+        Assert.Single(_elements.Opened, "timeline-agenda");
+    }
+
+    [Fact]
+    public async Task With_no_dated_task_at_first_it_opens_on_the_first_that_comes()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [] });
+        Assert.Null(OpeningOf(page));
+
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH);
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        page.WaitForAssertion(() => Assert.Equal("agenda-week-2026-12-06", OpeningOf(page)));
+        Assert.Single(_elements.Opened, "timeline-agenda");
     }
 
     [Theory]
@@ -185,9 +201,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         UseLanguage("en");
         TaskRow[] tasks = [new(RIG, "Rig", WorkStatus.Done, 0, DueDate: new DateOnly(2026, 10, 5)), new(INK, "Ink the hero", WorkStatus.ToDo, 0, DueDate: new DateOnly(year, month, day))];
 
-        ShowWith(LAUNCH with { Sections = [new SectionView(null, null, tasks)] });
-
-        Assert.Equal([("timeline-agenda", week)], _elements.ScrolledDownTo);
+        Assert.Equal(week, OpeningOf(ShowWith(LAUNCH with { Sections = [new SectionView(null, null, tasks)] })));
     }
 
     [Theory]
@@ -203,6 +217,20 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         Assert.Equal(["Someday"], Names(page, "agenda-unscheduled"));
         Assert.Empty(ShowWith(LAUNCH with { Sections = [] }).FindAll("#agenda-unscheduled"));
         Assert.Empty(ShowWith(LAUNCH).FindAll("#agenda-empty"));
+    }
+
+    [Theory]
+    [InlineData("2030-03-01", "2030-06-01", 14)]
+    [InlineData("2026-11-01", "2029-11-01", 157)]
+    [InlineData("9999-12-01", "9999-12-31", 5)]
+    public void A_task_of_up_to_three_years_is_listed_in_all_its_weeks_however_far_from_now(string start, string due, int weeks)
+    {
+        UseLanguage("en");
+        TaskRow far = new(41, "Far", WorkStatus.ToDo, 0, StartDate: DateOnly.Parse(start, CultureInfo.InvariantCulture), DueDate: DateOnly.Parse(due, CultureInfo.InvariantCulture));
+
+        IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [new SectionView(null, null, [far])] });
+
+        Assert.Equal(weeks, page.FindAll("#timeline-agenda section").Count);
     }
 
     [Fact]
@@ -223,8 +251,12 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         Assert.Equal("--day: 1; --days: 6", page.Find("#agenda-week-0001-01-01-task-41 .timeline-bar").GetAttribute("style"));
         Assert.Contains("agenda-week-2026-12-06", weeks);
         Assert.Single(page.FindAll("[id^=agenda-week-2126][id$=task-42]"));
-        Assert.Equal(2 + 1 + 2 * 156 + 1, weeks.Length);
+        Assert.Equal(("agenda-week-2023-12-03", "agenda-week-2029-12-02"), (weeks[1], weeks[^3]));
+        Assert.Equal(1 + 314 + 1 + 1, weeks.Length);
     }
+
+    /// <summary>The id of the week the agenda scrolls to when it is first in sight; null for none.</summary>
+    private static string? OpeningOf(IRenderedComponent<ProjectPage> page) => page.Find("#timeline-agenda").GetAttribute("data-opens-on");
 
     /// <summary>The names of the tasks listed in a week, or among the unscheduled ones, in order.</summary>
     private static IEnumerable<string> Names(IRenderedComponent<ProjectPage> page, string sectionId) =>

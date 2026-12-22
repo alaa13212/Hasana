@@ -67,6 +67,19 @@ public sealed class ShiftPullTests
     }
 
     [Fact]
+    public void Finish_to_start_with_no_Working_day_left_after_the_blocking_task_counts_as_an_overlap()
+    {
+        TaskSpan lastFriday = new(DateOnly.MaxValue, DateOnly.MaxValue);
+        ShiftPull thursday = new(DependencyType.FinishToStart, null, new TaskSpan(MONDAY, DateOnly.MaxValue.AddDays(-1)), lastFriday);
+        ShiftPull friday = new(DependencyType.FinishToStart, null, lastFriday, lastFriday);
+        ShiftPull wednesday = new(DependencyType.FinishToStart, null, new TaskSpan(MONDAY, DateOnly.MaxValue.AddDays(-2)), new TaskSpan(DateOnly.MaxValue.AddDays(-1), DateOnly.MaxValue));
+
+        Assert.Equal((true, 1), (thursday.IsOverlapping(CALENDAR), thursday.OverlapDays(CALENDAR)));
+        Assert.Equal((true, 1), (friday.IsOverlapping(CALENDAR), friday.OverlapDays(CALENDAR)));
+        Assert.Equal((false, 0), (wednesday.IsOverlapping(CALENDAR), wednesday.OverlapDays(CALENDAR)));
+    }
+
+    [Fact]
     public void A_task_that_starts_on_the_days_off_after_its_blocking_task_ends_still_breaks_finish_to_start()
     {
         ShiftPull weekend = new(DependencyType.FinishToStart, null, new TaskSpan(MONDAY, THURSDAY), new TaskSpan(THURSDAY.AddDays(1), NEXT_SUNDAY));

@@ -1,10 +1,12 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -36,6 +38,24 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((_task, "Sketch the hero", "Mona Al-Saud"), (row.Id, row.Name, row.Requester!.Name));
         TaskDetail detail = await _cast.Mona.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal(("Engineering", "Mona Al-Saud", null), (detail.AssigneeTeam!.Name, detail.Requester!.Name, detail.Assignee?.Name));
+    }
+
+    [Fact]
+    public async Task A_projects_row_tells_whether_its_task_waits_in_an_Intake()
+    {
+        long frame = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Frame the page");
+        await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
+
+        Assert.Equal([_task], await InIntakeAsync());
+
+        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Mona.AssignTeamAsync(frame, _cast.EngineeringId);
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = frame, Status = WorkStatus.Done }, Ct);
+
+        Assert.Empty(await InIntakeAsync());
+
+        async Task<IEnumerable<long>> InIntakeAsync() =>
+            (await _cast.Omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId, Filter = TaskFilter.All }, Ct)).Sections.SelectMany(section => section.Tasks).Where(task => task.IsInIntake).Select(task => task.Id);
     }
 
     [Fact]

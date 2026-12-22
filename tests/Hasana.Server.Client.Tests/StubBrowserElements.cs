@@ -22,8 +22,8 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the elements the page scrolled sideways from where they were, with how far.</summary>
     public List<(string ElementId, int Pixels)> ScrolledBy { get; } = new();
 
-    /// <summary>The ids of the elements the page scrolled down, with the id of the element brought to their top.</summary>
-    public List<(string ElementId, string ItemId)> ScrolledDownTo { get; } = new();
+    /// <summary>The ids of the elements the page asked to scroll to their opening once they are in sight.</summary>
+    public List<string> Opened { get; } = new();
 
     public Task SelectTextAsync(string elementId)
     {
@@ -67,9 +67,9 @@ internal sealed class StubBrowserElements : IBrowserElements
         return Task.CompletedTask;
     }
 
-    public Task ScrollDownToAsync(string elementId, string itemId)
+    public Task ScrollToOpeningAsync(string elementId)
     {
-        ScrolledDownTo.Add((elementId, itemId));
+        Opened.Add(elementId);
         return Task.CompletedTask;
     }
 

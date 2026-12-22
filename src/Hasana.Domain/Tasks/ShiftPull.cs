@@ -29,12 +29,8 @@ public readonly record struct ShiftPull(DependencyType Type, TaskSpan? BlockingB
         return mode == ShiftMode.MaintainBuffer && BlockingBefore is { } before ? Math.Max(overlap, calendar.WorkingDaysBetween(TiedDate(before), after)) : overlap;
     }
 
-    /// <summary>Whether the blocked task's dates break the dependency now: they overlap the blocking task's tied date, which finish to start keeps clear itself.</summary>
-    public bool IsOverlapping(WorkingCalendar calendar)
-    {
-        DateOnly tied = TiedDate(BlockingAfter);
-        return HeldDate < tied || Type == DependencyType.FinishToStart && (HeldDate == tied || HeldDate < calendar.AddWorkingDays(tied, 1));
-    }
+    /// <summary>Whether the blocked task's dates break the dependency now: the date it holds back comes before the earliest one it allows.</summary>
+    public bool IsOverlapping(WorkingCalendar calendar) => EarliestDate(calendar) is not { } earliest || HeldDate < earliest;
 
     /// <summary>How many Working days the blocked task overlaps the blocking task's tied date now; 0 when it does not.</summary>
     public int OverlapDays(WorkingCalendar calendar)
@@ -42,10 +38,13 @@ public readonly record struct ShiftPull(DependencyType Type, TaskSpan? BlockingB
         if (!IsOverlapping(calendar))
             return 0;
 
-        DateOnly tied = TiedDate(BlockingAfter);
-        DateOnly earliest = Type == DependencyType.FinishToStart ? calendar.AddWorkingDays(tied, 1) : tied;
-        return calendar.WorkingDaysBetween(HeldDate, earliest) + (calendar.IsWorkingDay(earliest) ? 0 : 1);
+        DateOnly? earliest = EarliestDate(calendar);
+        return calendar.WorkingDaysBetween(HeldDate, earliest ?? DateOnly.MaxValue) + (earliest is { } day && calendar.IsWorkingDay(day) ? 0 : 1);
     }
+
+    /// <summary>The earliest date the type allows the one it holds back: the blocking task's tied date, or for finish to start the Working day after it; null when the calendar ends before that.</summary>
+    private DateOnly? EarliestDate(WorkingCalendar calendar) =>
+        Type == DependencyType.FinishToStart ? calendar.WorkingDayAfter(TiedDate(BlockingAfter)) : TiedDate(BlockingAfter);
 
     /// <summary>The blocking task's date the type ties the blocked task to: its Due date for finish to start and finish to finish, else its start.</summary>
     private DateOnly TiedDate(TaskSpan span) => Type is DependencyType.FinishToStart or DependencyType.FinishToFinish ? span.Due : span.Start;

@@ -21,7 +21,7 @@
         {
             <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
         }
-        <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0"
+        <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
              style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}")">
             <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName"/>
             <div class="timeline-canvas">
@@ -96,7 +96,7 @@ else
 
     protected override void OnParametersSet() => LayOut();
 
-    /// <summary>Opens the chart a few days before today, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
+    /// <summary>Opens the chart a few days before today once it is in sight, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         TimelineScale? shown = _shownScale;
@@ -104,7 +104,9 @@ else
             return;
 
         _shownScale = scale;
-        if (shown?.Zoom != scale.Zoom)
+        if (shown is null)
+            await Elements.ScrollToOpeningAsync(SCROLL_ID);
+        else if (shown.Zoom != scale.Zoom)
             await ShowTodayAsync();
         else if (shown.First != scale.First)
             await Elements.ScrollSidewaysByAsync(SCROLL_ID, scale.ShiftFrom(shown));
