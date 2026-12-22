@@ -75,6 +75,47 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     }
 
     [Fact]
+    public async Task A_line_wholly_in_bold_starts_a_section_of_the_current_progress_and_a_heading_may_end_in_a_colon()
+    {
+        const string TEXT = @"Next steps:\nShip\nNot only *this*\nBudget & *cost*\nOver by 10%\nWhat's blocked:\nPrint\nAll else is well";
+        const string HTML = @"<body><strong>Next steps:</strong>\nShip\nNot only <strong>*this*</strong>\n<strong>Budget &amp; <em>*cost*</em></strong>\nOver by 10%\n<strong>What's blocked:</strong>\n<ul><li><strong>Print</strong></li></ul><strong>All else is well</strong></body>";
+        Post($$"""{"title":"Bold","status_type":"on_track","text":"{{TEXT}}","html_text":"{{HTML}}","created_at":"{{Day(1)}}",{{LINA}}}""");
+
+        StatusUpdateView update = (await Updates.GetStatusUpdatesAsync(await ImportAsync(), Ct)).Latest!;
+
+        Assert.Equal("Ship\\\nNot only \\*this\\*", update.NextSteps);
+        Assert.Equal("**Budget & \\*cost\\***\n\nOver by 10%\n\n**What's blocked:**\n\nPrint\n\n**All else is well**", update.CurrentProgress);
+    }
+
+    [Fact]
+    public async Task Lists_arrive_as_lists_also_right_under_a_line_in_updates_and_descriptions()
+    {
+        const string TEXT = @"Left:\n- Hero\n- Print\nand proofs\n- Post\n\nOrder:\n1. Hero\n2. Print\n\nYears\n2. Not a list";
+        const string MARKDOWN = "Left:\n- Hero\n- Print\\\nand proofs\n- Post\n\nOrder:\n1. Hero\n2. Print\n\nYears\\\n2. Not a list";
+        Post($$"""{"title":"Lists","status_type":"on_track","text":"{{TEXT}}","created_at":"{{Day(1)}}",{{LINA}}}""");
+        _crawl.Fill("1001", $$"""[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"{{TEXT}}"}]""");
+
+        StatusUpdateView update = (await Updates.GetStatusUpdatesAsync(await ImportAsync(), Ct)).Latest!;
+
+        Assert.Equal(MARKDOWN, update.CurrentProgress);
+        Assert.Equal((5, 1, 1), (Count("<li>"), Count("<ul>"), Count("<ol>")));
+        Assert.DoesNotContain('\\', update.CurrentProgressHtml);
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(MARKDOWN, (await db.Tasks.SingleAsync(Ct)).Description);
+
+        int Count(string tag) => update.CurrentProgressHtml.Split(tag).Length - 1;
+    }
+
+    [Fact]
+    public async Task A_title_cut_within_an_emoji_loses_all_of_it()
+    {
+        string title = new('t', 199);
+        Post($$"""{"title":"{{title}}😀","status_type":"on_track","text":"","created_at":"{{Day(1)}}",{{LINA}}}""");
+
+        Assert.Equal(title, (await Updates.GetStatusUpdatesAsync(await ImportAsync(), Ct)).Latest!.Summary.Title);
+    }
+
+    [Fact]
     public async Task The_six_values_arrive_one_to_one_and_an_update_with_another_is_listed_as_dropped()
     {
         string[] statuses = ["on_track", "at_risk", "off_track", "on_hold", "complete", "dropped", "achieved"];
@@ -156,6 +197,36 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     }
 
     [Fact]
+    public async Task An_open_project_whose_last_Asana_update_was_Complete_owes_none_until_it_posts_again()
+    {
+        Post($$"""{"title":"Done","status_type":"complete","text":"","created_at":"{{Day(1)}}",{{LINA}}}""");
+        long project = await ImportAsync();
+
+        await CheckOnAsync(FIRST_DUE);
+        Assert.Equal(0, await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue));
+        await CheckOnAsync(FIRST_DUE.AddDays(4));
+        Assert.Equal((false, 0), ((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate, await _workspace.ToldAsync(_lead, NoticeKind.StatusLate)));
+
+        await PostInHasanaAsync(project, StatusUpdateValue.OnTrack);
+        await CheckOnAsync(FIRST_DUE.AddDays(32));
+        Assert.Equal((true, 1), ((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate, await _workspace.ToldAsync(_lead, NoticeKind.StatusLate)));
+    }
+
+    [Fact]
+    public async Task A_project_completed_in_Asana_with_a_Complete_update_owes_updates_once_it_is_reopened()
+    {
+        Post($$"""{"title":"Done","status_type":"complete","text":"","created_at":"{{Day(1)}}",{{LINA}}}""");
+        long project = await ImportCompletedAsync();
+
+        await _workspace.Server.Api<IProjectService>(_lead.Browser).SetCompletedAsync(new ProjectCompletionForm { ProjectId = project, IsCompleted = false }, Ct);
+
+        await CheckOnAsync(FIRST_DUE);
+        Assert.Equal(1, await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue));
+        await CheckOnAsync(FIRST_DUE.AddDays(4));
+        Assert.True((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate);
+    }
+
+    [Fact]
     public async Task A_project_that_never_posted_starts_with_its_cadence_off_and_an_empty_report()
     {
         Post();
@@ -201,19 +272,54 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     [Fact]
     public async Task Editing_or_deleting_an_update_of_a_project_completed_in_Asana_without_a_Complete_one_keeps_it_completed()
     {
-        _crawl.Describe("1001", """{"completed":true,"completed_at":"2025-04-01T10:00:00.000Z"}""");
-        long project = await ImportAsync();
+        long project = await ImportCompletedAsync();
         StatusUpdateList list = await Updates.GetStatusUpdatesAsync(project, Ct);
         StatusUpdateView latest = list.Latest!;
 
         await Updates.EditAsync(new StatusUpdateEditForm { StatusUpdateId = latest.Summary.Id, Value = StatusUpdateValue.AtRisk, Title = "Week twelve", Previous = StatusUpdateContent.Of(latest) }, Ct);
         await Updates.DeleteAsync(Assert.Single(list.Earlier).Id, Ct);
 
-        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        Assert.Equal(new DateTimeOffset(2025, 4, 1, 10, 0, 0, TimeSpan.Zero), (await db.Projects.SingleAsync(Ct)).CompletedAt);
+        await AssertCompletedInAsanaAsync();
         StatusUpdateView edited = (await Updates.GetStatusUpdatesAsync(project, Ct)).Latest!;
         Assert.Equal(("Week twelve", true, true, At(20)), (edited.Summary.Title, edited.Summary.IsEdited, edited.Summary.IsImported, edited.Summary.PostedAt));
         Assert.Null(edited.Progress);
+    }
+
+    [Fact]
+    public async Task A_project_completed_in_Asana_stays_completed_when_its_latest_update_is_made_Complete_and_back()
+    {
+        long project = await ImportCompletedAsync();
+
+        await ChangeLatestAsync(project, StatusUpdateValue.Complete);
+        await ChangeLatestAsync(project, StatusUpdateValue.AtRisk);
+
+        await AssertCompletedInAsanaAsync();
+    }
+
+    [Fact]
+    public async Task A_project_completed_in_Asana_stays_completed_when_a_Complete_update_posted_in_Hasana_is_deleted()
+    {
+        long project = await ImportCompletedAsync();
+
+        await Updates.DeleteAsync(await PostInHasanaAsync(project, StatusUpdateValue.Complete), Ct);
+
+        await AssertCompletedInAsanaAsync();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_project_completed_in_Asana_stays_completed_when_its_imported_Complete_update_is_edited_or_deleted(bool isDeleted)
+    {
+        Post($$"""{"title":"Done","status_type":"complete","text":"","created_at":"{{Day(1)}}",{{LINA}}}""");
+        long project = await ImportCompletedAsync();
+
+        if (isDeleted)
+            await Updates.DeleteAsync((await Updates.GetStatusUpdatesAsync(project, Ct)).Latest!.Summary.Id, Ct);
+        else
+            await ChangeLatestAsync(project, StatusUpdateValue.OffTrack);
+
+        await AssertCompletedInAsanaAsync();
     }
 
     [Fact]
@@ -280,6 +386,28 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         await _crawl.CrawlAsync();
         await _crawl.LoadEverythingAsync();
         return await ProjectIdAsync();
+    }
+
+    /// <summary>Imports the project as one completed in Asana.</summary>
+    private Task<long> ImportCompletedAsync()
+    {
+        _crawl.Describe("1001", """{"completed":true,"completed_at":"2025-04-01T10:00:00.000Z"}""");
+        return ImportAsync();
+    }
+
+    private async Task AssertCompletedInAsanaAsync()
+    {
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(new DateTimeOffset(2025, 4, 1, 10, 0, 0, TimeSpan.Zero), (await db.Projects.SingleAsync(Ct)).CompletedAt);
+    }
+
+    private Task<long> PostInHasanaAsync(long project, StatusUpdateValue value) =>
+        Updates.PostAsync(new NewStatusUpdateForm { ProjectId = project, Value = value, Title = "Posted here" }, Ct);
+
+    private async Task ChangeLatestAsync(long project, StatusUpdateValue value)
+    {
+        StatusUpdateView latest = (await Updates.GetStatusUpdatesAsync(project, Ct)).Latest!;
+        await Updates.EditAsync(new StatusUpdateEditForm { StatusUpdateId = latest.Summary.Id, Value = value, Title = latest.Summary.Title, CurrentProgress = latest.CurrentProgress, NextSteps = latest.NextSteps, Previous = StatusUpdateContent.Of(latest) }, Ct);
     }
 
     private async Task<long> ProjectIdAsync()

@@ -54,9 +54,9 @@ public enum ImportReportKind
     /// <summary>A status update arrived with its title or a text part cut to the length Hasana keeps.</summary>
     StatusUpdateShortened,
 
-    /// <summary>Someone Asana named as the author of status updates of the project but no longer lists among its users, so they show as by a Former Asana user.</summary>
+    /// <summary>Someone Asana named as the author of status updates of the project but no longer lists among its users; those updates show a Former Asana user.</summary>
     StatusUpdateAuthorDropped,
 
-    /// <summary>The load brought in status updates without the comments they may have in Asana, which are not crawled; it has one such entry, about no project.</summary>
+    /// <summary>The load brought in status updates without the comments they may have in Asana, which are not crawled; one entry about the whole load says it.</summary>
     StatusUpdateCommentsLeftOut,
 }

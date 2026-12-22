@@ -27,7 +27,7 @@ public sealed class StatusUpdate : IWorkRecord
     /// <summary>Both written parts together, as they are read for mentions.</summary>
     public string WrittenText => $"{CurrentProgress}\n\n{NextSteps}";
 
-    /// <summary>The id of the person who posted the update; null for a Former Asana user, whom an imported update names no more.</summary>
+    /// <summary>The id of the person who posted the update; null for an imported update by a Former Asana user.</summary>
     public long? AuthorId { get; set; }
 
     /// <summary>Whether the author's agent posted the update for them.</summary>

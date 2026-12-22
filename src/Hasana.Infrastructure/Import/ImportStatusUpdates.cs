@@ -1,3 +1,4 @@
+using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Infrastructure.Changes;
@@ -17,19 +18,20 @@ internal sealed class ImportStatusUpdates(HasanaDbContext db, IImportedWork impo
         if (posted.Count == 0)
             return;
 
-        StatusUpdateBuilder builder = new(structure, facts.Calendar, markdown) { Authors = await EnsureAuthorsAsync(posted, cancellationToken) };
+        StatusUpdateBuilder builder = new(structure, facts.Calendar, markdown) { Authors = await people.EnsureListedAsync(posted.Select(update => update.Author).OfType<AsanaPerson>().ToList(), cancellationToken) };
         foreach (PostedStatusUpdate update in posted)
             builder.Add(update);
 
         await imported.AddAsync(new ImportAddition(structure.Source.LoadId, builder.Updates) { Report = builder.Report }, cancellationToken);
     }
 
-    /// <summary>The ids of the people the authors of <paramref name="posted" /> are, by Asana id, without those Asana does not list among its users.</summary>
-    private async Task<IReadOnlyDictionary<string, long>> EnsureAuthorsAsync(IReadOnlyList<PostedStatusUpdate> posted, CancellationToken cancellationToken)
+    public async Task ReportLeftOutCommentsAsync(long loadId, CancellationToken cancellationToken)
     {
-        Dictionary<string, AsanaPerson> named = posted.Select(update => update.Author).OfType<AsanaPerson>().DistinctBy(author => author.Gid).ToDictionary(author => author.Gid);
-        string[] listed = await db.AsanaUsers.AsNoTracking().Where(user => named.Keys.Contains(user.Gid)).Select(user => user.Gid).ToArrayAsync(cancellationToken);
-        IReadOnlyDictionary<string, long> known = await people.EnsureAsync(listed.Select(gid => named[gid]).ToList(), cancellationToken);
-        return listed.ToDictionary(gid => gid, gid => known[gid]);
+        if (!await db.StatusUpdates.IgnoreQueryFilters().AnyAsync(update => update.IsImported && update.Project.ImportLoadId == loadId, cancellationToken))
+            return;
+
+        ImportReport report = new(ImportSource.OfWhole(loadId));
+        report.Add(new ReportedLoss(ImportReportKind.StatusUpdateCommentsLeftOut));
+        db.ImportReportEntries.AddRange(report.Entries);
     }
 }

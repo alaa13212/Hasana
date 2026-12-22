@@ -20,8 +20,8 @@
         }
         @foreach (IGrouping<string, ImportReportRow> source in report.Entries.GroupBy(entry => entry.SourceGid))
         {
-            <div @key="source.Key" id="@(source.Key.Length > 0 ? $"import-report-{source.Key}" : WHOLE_LOAD_ID)" class="flex flex-col gap-1">
-                @if (source.Key.Length > 0)
+            <div @key="source.Key" id="@(source.First().IsAboutWholeLoad ? WHOLE_LOAD_ID : $"import-report-{source.Key}")" class="flex flex-col gap-1">
+                @if (!source.First().IsAboutWholeLoad)
                 {
                     <h3 class="font-medium"><UserText Text="@source.First().SourceName"/></h3>
                 }

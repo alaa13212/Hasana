@@ -8,4 +8,7 @@ internal interface IImportStatusUpdates
     ///     report about them; a Backlog takes none. Tells nobody and leaves the project's completion alone.
     /// </summary>
     Task AddAsync(ProjectFacts facts, ProjectStructure structure, CancellationToken cancellationToken);
+
+    /// <summary>Adds the one entry of the Import report saying that comments on status updates are left out, unsaved, when the load with the id <paramref name="loadId" /> brought in any status update.</summary>
+    Task ReportLeftOutCommentsAsync(long loadId, CancellationToken cancellationToken);
 }

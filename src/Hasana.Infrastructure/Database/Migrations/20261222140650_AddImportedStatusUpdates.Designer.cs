@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261222140042_AllowFormerStatusUpdateAuthors")]
-partial class AllowFormerStatusUpdateAuthors
+[Migration("20261222140650_AddImportedStatusUpdates")]
+partial class AddImportedStatusUpdates
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -2430,6 +2430,10 @@ partial class AllowFormerStatusUpdateAuthors
                 b.Property<bool>("IsArchived")
                     .HasColumnType("boolean")
                     .HasColumnName("is_archived");
+
+                b.Property<bool>("IsReopened")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_reopened");
 
                 b.Property<string>("Kind")
                     .IsRequired()

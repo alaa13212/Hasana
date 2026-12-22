@@ -1,20 +1,18 @@
-using System.Globalization;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
-using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.RichText;
 
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>Builds the Status updates of a saved Delivery project from those Asana held, adding nothing to the database.</summary>
 internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCalendar calendar, IMarkdownText markdown)
 {
-    private const string DAY_FORMAT = "yyyy-MM-dd";
-
     /// <summary>The Hasana value of each status Asana gives a project's update.</summary>
     private static readonly Dictionary<string, StatusUpdateValue> VALUES = new()
     {
@@ -45,24 +43,27 @@ internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCal
     public void Add(PostedStatusUpdate posted)
     {
         DateOnly day = calendar.DayOf(posted.At);
-        string title = posted.Record["title"].AsName(int.MaxValue);
+        string title = posted.Record["title"].AsText().AsPlainName();
         if (!VALUES.TryGetValue(posted.Record["status_type"].AsText() ?? string.Empty, out StatusUpdateValue value))
         {
             _report.Add(new ReportedLoss(ImportReportKind.StatusUpdateDropped, title, day));
             return;
         }
 
-        AsanaStatusText text = AsanaStatusText.Of(posted.Record["text"].AsText());
-        if (title.Length > DisplayName.MAX_LENGTH || text.CurrentProgress.Length > TaskItem.MAX_DESCRIPTION_LENGTH || text.NextSteps.Length > TaskItem.MAX_DESCRIPTION_LENGTH)
+        AsanaStatusText text = AsanaStatusText.Of(posted.Record["text"].AsText(), posted.Record["html_text"].AsText());
+        (string shortTitle, bool isTitleCut) = title.Cut(DisplayName.MAX_LENGTH);
+        (string currentProgress, bool isCurrentProgressCut) = text.CurrentProgress.Cut(TextLimit.OF_STATUS_UPDATE_TEXT.MaxLength);
+        (string nextSteps, bool isNextStepsCut) = text.NextSteps.Cut(TextLimit.OF_STATUS_UPDATE_TEXT.MaxLength);
+        if (isTitleCut || isCurrentProgressCut || isNextStepsCut)
             _report.Add(new ReportedLoss(ImportReportKind.StatusUpdateShortened, title, day));
 
         _updates.Add(new StatusUpdate
         {
             ProjectId = structure.Project.Id,
             Value = value,
-            Title = title.Length == 0 ? day.ToString(DAY_FORMAT, CultureInfo.InvariantCulture) : title.CutTo(DisplayName.MAX_LENGTH),
-            CurrentProgress = Store(text.CurrentProgress),
-            NextSteps = Store(text.NextSteps),
+            Title = shortTitle.Length == 0 ? day.ToIsoDate() : shortTitle,
+            CurrentProgress = StoredText.Of(currentProgress, markdown).Value,
+            NextSteps = StoredText.Of(nextSteps, markdown).Value,
             AuthorId = AuthorOf(posted),
             PostedAt = posted.At,
             IsImported = true,
@@ -83,6 +84,4 @@ internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCal
 
         return null;
     }
-
-    private string Store(string text) => StoredText.Of(text.CutTo(TaskItem.MAX_DESCRIPTION_LENGTH), markdown).Value;
 }

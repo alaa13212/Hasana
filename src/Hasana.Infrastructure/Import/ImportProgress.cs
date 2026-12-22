@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported, IJobQueue jobs, INoticeProducer notices, TimeProvider clock) : IImportProgress
+internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported, IImportStatusUpdates statusUpdates, IJobQueue jobs, INoticeProducer notices, TimeProvider clock) : IImportProgress
 {
     public async Task<ImportStep?> NextAsync(ImportSlice job, CancellationToken cancellationToken)
     {
@@ -70,7 +70,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
         ImportLoad load = await db.ImportLoads.SingleAsync(row => row.Id == loadId, cancellationToken);
         load.End(state, clock.GetUtcNow());
         if (state == ImportLoadState.Finished)
-            await ReportLeftOutCommentsAsync(loadId, cancellationToken);
+            await statusUpdates.ReportLeftOutCommentsAsync(loadId, cancellationToken);
 
         load.Slice++;
         if (state != ImportLoadState.Stopped)
@@ -95,7 +95,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
             if (hasEnded && step.Kind == ImportStepKind.Link)
             {
                 load.FailKeeping(clock.GetUtcNow());
-                await ReportLeftOutCommentsAsync(load.Id, cancellationToken);
+                await statusUpdates.ReportLeftOutCommentsAsync(load.Id, cancellationToken);
                 load.Slice++;
                 await notices.ProduceImportEndedAsync(new ImportEnding(NoticeKind.ImportLinksFailed, load.StartedById), cancellationToken);
             }
@@ -105,16 +105,5 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
                 await EndAsync(step.LoadId, ImportLoadState.Failed, cancellationToken);
         });
         return hasEnded;
-    }
-
-    /// <summary>Has the report of the load, which ends and stays, say once that the comments on the status updates it brought in were left out.</summary>
-    private async Task ReportLeftOutCommentsAsync(long loadId, CancellationToken cancellationToken)
-    {
-        if (!await db.StatusUpdates.IgnoreQueryFilters().AnyAsync(update => update.IsImported && update.Project.ImportLoadId == loadId, cancellationToken))
-            return;
-
-        ImportReport report = new(ImportSource.OfWhole(loadId));
-        report.Add(new ReportedLoss(ImportReportKind.StatusUpdateCommentsLeftOut));
-        db.ImportReportEntries.AddRange(report.Entries);
     }
 }

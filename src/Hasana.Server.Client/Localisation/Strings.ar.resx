@@ -6370,7 +6370,7 @@
     <value>تقرير الاستيراد</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>ما حذفه الاستيراد أو غيّره في كل مشروع ومحفظة.</value>
+    <value>ما حذفه الاستيراد أو غيّره عمومًا وفي كل مشروع ومحفظة.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>لم يحذف هذا الاستيراد شيئًا ولم يغيّر شيئًا.</value>

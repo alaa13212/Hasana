@@ -77,6 +77,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The id of the person who completed the project; null while it is open and for one completed in Asana.</summary>
     public long? CompletedById { get; private set; }
 
+    /// <summary>Whether the project was ever reopened in Hasana.</summary>
+    public bool IsReopened { get; private set; }
+
     /// <summary>
     ///     Whether the project is archived: out of the side navigation, the default project list, the team page's project list and project pickers, the filter
     ///     builder's and the mention picker's among them.
@@ -170,6 +173,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     {
         CompletedAt = null;
         CompletedById = null;
+        IsReopened = true;
         PastTargetFinishToldFor = null;
         RestartStatusCadence(at);
     }

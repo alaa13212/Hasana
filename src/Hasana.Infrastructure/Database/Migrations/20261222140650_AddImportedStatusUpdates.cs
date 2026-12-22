@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 /// <inheritdoc />
-internal partial class AllowFormerStatusUpdateAuthors : Migration
+internal partial class AddImportedStatusUpdates : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -17,11 +17,22 @@ internal partial class AllowFormerStatusUpdateAuthors : Migration
             nullable: true,
             oldClrType: typeof(long),
             oldType: "bigint");
+
+        migrationBuilder.AddColumn<bool>(
+            name: "is_reopened",
+            table: "projects",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropColumn(
+            name: "is_reopened",
+            table: "projects");
+
         migrationBuilder.AlterColumn<long>(
             name: "author_id",
             table: "status_updates",

@@ -6370,7 +6370,7 @@
     <value>Import report</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>What the import dropped or changed in each project and portfolio.</value>
+    <value>What the import dropped or changed, overall and in each project and portfolio.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>This import dropped and changed nothing.</value>
