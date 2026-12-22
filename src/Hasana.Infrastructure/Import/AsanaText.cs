@@ -1,6 +1,6 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
@@ -9,19 +9,41 @@ internal static partial class AsanaText
 {
     private const string SPECIAL = "\\`*_[]<>#~|";
 
-    /// <summary><paramref name="text" /> with its special characters escaped and its line breaks kept, cut to <paramref name="maxLength" />; empty for no text.</summary>
-    public static string ToMarkdown(string? text, int maxLength)
+    /// <summary><paramref name="text" /> with its special characters escaped, its line breaks kept and its lists as lists; empty for no text.</summary>
+    public static string ToMarkdown(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return string.Empty;
 
         string[] paragraphs = Paragraphs().Split(text.Replace("\r\n", "\n").Trim());
-        string markdown = string.Join("\n\n", paragraphs.Select(paragraph => string.Join("\\\n", paragraph.Split('\n').Select(Escape))));
-        return markdown.CutTo(maxLength);
+        return string.Join("\n\n", paragraphs.Select(paragraph => WithBreaks(paragraph.Split('\n'))));
     }
 
     [GeneratedRegex("\n{2,}")]
     private static partial Regex Paragraphs();
+
+    /// <summary>The start of a list item, its number when it has one.</summary>
+    [GeneratedRegex(@"^\s*(?:[-+]|(?<number>\d{1,9})[.)])\s+\S")]
+    private static partial Regex ListItem();
+
+    /// <summary>The <paramref name="lines" /> of a paragraph, each on its own: a list item by its mark, any other by a hard break before it.</summary>
+    private static string WithBreaks(string[] lines)
+    {
+        StringBuilder markdown = new(Escape(lines[0]));
+        bool isInList = ListItem().IsMatch(lines[0]);
+        foreach (string line in lines.Skip(1))
+        {
+            bool isItem = IsItem(line, isInList);
+            markdown.Append(isItem ? "\n" : "\\\n").Append(Escape(line));
+            isInList |= isItem;
+        }
+
+        return markdown.ToString();
+    }
+
+    /// <summary>Whether Markdown reads <paramref name="line" /> as a list item; right under a line outside a list, a numbered one only when it is the first.</summary>
+    private static bool IsItem(string line, bool isInList) =>
+        ListItem().Match(line) is { Success: true } item && (isInList || !item.Groups["number"].Success || int.Parse(item.Groups["number"].Value, CultureInfo.InvariantCulture) == 1);
 
     private static string Escape(string line)
     {

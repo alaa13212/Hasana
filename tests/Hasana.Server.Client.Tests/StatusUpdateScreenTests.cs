@@ -148,6 +148,40 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         AssertFitsAPhone(none);
     }
 
+    [Theory]
+    [InlineData("en", "From Asana", "Former Asana user")]
+    [InlineData("ar", "من Asana", "مستخدم سابق في Asana")]
+    public void An_imported_update_says_so_shows_no_progress_and_names_a_Former_Asana_user_where_it_has_no_author(string code, string mark, string former)
+    {
+        UseLanguage(code);
+        StatusUpdateView latest = Imported(LATEST);
+        StatusUpdateSummary earlier = Imported(EARLIER).Summary with { Author = MONA };
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), new StatusUpdateList(true, latest, [earlier]));
+
+        IRenderedComponent<ProjectPage> page = ShowOverview();
+
+        page.WaitForAssertion(() => Assert.Equal(former, page.Find($"#status-update-{LATEST} .status-update-former").TextContent));
+        Assert.Equal(mark, page.Find($"#status-update-{LATEST} .status-update-imported").TextContent);
+        Assert.Empty(page.FindAll($"#status-update-progress-{LATEST}"));
+        Assert.Equal(mark, page.Find($"#status-update-open-{EARLIER} .status-update-imported").TextContent);
+        Assert.Contains("Mona Al-Saud", page.Find($"#status-update-open-{EARLIER}").TextContent);
+        Assert.Empty(page.FindAll($"#status-update-open-{EARLIER} .status-update-former"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Editing_an_imported_update_shows_no_progress(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IStatusUpdateService, StatusUpdateView>(service => service.GetStatusUpdateAsync(0, default), Imported(EARLIER));
+
+        IRenderedComponent<StatusUpdateComposerPage> page = Compose(EARLIER);
+
+        Assert.NotEmpty(page.FindAll("#status-update-form"));
+        Assert.Empty(page.FindAll("#status-update-snapshot"));
+    }
+
     [Fact]
     public void A_Backlog_shows_no_status_updates()
     {
@@ -264,6 +298,12 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         IRenderedComponent<StatusUpdateComposerPage> page = Compose(EARLIER);
 
         Assert.Equal("Status update not found", page.Find("h1").TextContent);
+    }
+
+    private static StatusUpdateView Imported(long id)
+    {
+        StatusUpdateView update = Update(id, StatusUpdateValue.OnTrack);
+        return update with { Progress = null, Summary = update.Summary with { Author = null, IsImported = true } };
     }
 
     private static StatusUpdateView Update(long id, StatusUpdateValue value) =>

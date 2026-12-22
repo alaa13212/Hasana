@@ -52,7 +52,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         StatusUpdateList seen = await Updates(_omar).GetStatusUpdatesAsync(_project, Ct);
 
         Assert.False(seen.CanPost);
-        Assert.Equal((second, "Week two", StatusUpdateValue.OnTrack, "Lina Farouk"), (seen.Latest!.Summary.Id, seen.Latest.Summary.Title, seen.Latest.Summary.Value, seen.Latest.Summary.Author.Name));
+        Assert.Equal((second, "Week two", StatusUpdateValue.OnTrack, "Lina Farouk"), (seen.Latest!.Summary.Id, seen.Latest.Summary.Title, seen.Latest.Summary.Value, seen.Latest.Summary.Author!.Name));
         Assert.Contains("<strong>Drafts</strong>", seen.Latest.CurrentProgressHtml);
         Assert.Equal(string.Empty, seen.Latest.CurrentProgress);
         Assert.Equal([first], seen.Earlier.Select(update => update.Id));
@@ -123,7 +123,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         StatusUpdateView edited = await Updates(_mona).GetStatusUpdateAsync(update, Ct);
         Assert.Equal(expected, edited.Progress);
         Assert.Equal((StatusUpdateValue.AtRisk, true, posted.PostedAt, "Mona Al-Saud", "Slower."),
-            (edited.Summary.Value, edited.Summary.IsEdited, edited.Summary.PostedAt, edited.Summary.Author.Name, edited.CurrentProgress));
+            (edited.Summary.Value, edited.Summary.IsEdited, edited.Summary.PostedAt, edited.Summary.Author!.Name, edited.CurrentProgress));
     }
 
     [Fact]

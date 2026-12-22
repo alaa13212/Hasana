@@ -350,6 +350,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return dropped;
     }
 
+    /// <summary>Marks the date of a Milestone that passed before <paramref name="today" /> as already told of.</summary>
+    public void CountPassedMilestoneDateAsTold(DateOnly today)
+    {
+        if (IsMilestone && DueDate < today)
+            MilestoneLateToldFor = DueDate;
+    }
+
     /// <summary>
     ///     Makes the Milestone an ordinary task again, its plain date becoming its Due date and its Original due date; one with a team and no person enters
     ///     that team's Intake at <paramref name="now" />. Answers whether it entered Intake.

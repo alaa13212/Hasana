@@ -72,6 +72,20 @@ public sealed class StatusScheduleTests
     }
 
     [Fact]
+    public void An_imported_Complete_update_stops_the_cadence_unless_the_project_was_reopened_since()
+    {
+        StatusMark imported = new(SET_AT.AddDays(-30), StatusUpdateValue.Complete, IsImported: true);
+        DateOnly late = new(2026, 12, 18);
+        Project reopened = Delivery();
+        reopened.Complete(null, SET_AT);
+        reopened.Reopen(SET_AT);
+
+        Assert.Null(At(StatusSchedule.Of(Delivery(), Calendar()), late).OwingAfter(imported));
+        Assert.Equal(new StatusOwing(new DateOnly(2026, 12, 17), IsLate: true, IsDueToday: false, SET_ON), At(StatusSchedule.Of(reopened, Calendar()), late).OwingAfter(imported));
+        Assert.NotNull(At(StatusSchedule.Of(Delivery(), Calendar()), late).OwingAfter(imported with { IsImported = false }));
+    }
+
+    [Fact]
     public void A_late_update_carried_over_a_cadence_change_is_owed_until_a_later_update_and_then_the_new_cadence_applies()
     {
         DateOnly carried = new(2026, 12, 3);
