@@ -12,6 +12,9 @@ public sealed record AsanaImportView(SavedAsanaToken? Token, AsanaWorkspace? Wor
     /// <summary>The latest load into Hasana; null before there is one.</summary>
     public ImportLoadView? Load { get; init; }
 
+    /// <summary>Whether a load runs.</summary>
+    public bool IsLoading => Load?.State == ImportLoadState.Running;
+
     /// <summary>Whether the bulk import has run, after which a crawled project not yet imported is imported on its own.</summary>
     public bool HasBulkImport { get; init; }
 

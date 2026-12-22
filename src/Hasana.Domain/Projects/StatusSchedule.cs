@@ -7,7 +7,7 @@ public sealed class StatusSchedule
 {
     private const int FORTNIGHT_DAYS = 2 * WorkingCalendar.DAYS_IN_WEEK;
 
-    /// <summary>The statuses that stop the cadence until a later update; Complete stops it by completing the project instead.</summary>
+    /// <summary>The statuses that stop the cadence until a later update, whoever gave them.</summary>
     private static readonly StatusUpdateValue[] STOPPING_VALUES = [StatusUpdateValue.OnHold, StatusUpdateValue.Dropped];
 
     private readonly StatusCadence _cadence;
@@ -19,6 +19,9 @@ public sealed class StatusSchedule
 
     /// <summary>The due day of an update missed under an earlier cadence and still owed when this one was set; null for none.</summary>
     public DateOnly? LateCarriedFor { get; init; }
+
+    /// <summary>Whether the project was reopened in Hasana, after which an imported Complete update stops nothing.</summary>
+    public bool IsReopened { get; init; }
 
     /// <param name="cadence">The cadence, <see cref="StatusCadence.Off" /> for a project that owes nothing.</param>
     /// <param name="setAt">When the cadence was set; its period owes nothing.</param>
@@ -38,12 +41,13 @@ public sealed class StatusSchedule
         new(project is { Kind: ProjectKind.Delivery, IsCompleted: false, IsArchived: false } ? project.StatusCadence : StatusCadence.Off, project.StatusCadenceSetAt, calendar)
         {
             LateCarriedFor = project.StatusLateCarriedFor,
+            IsReopened = project.IsReopened,
         };
 
     /// <summary>What the project owes today after its latest update <paramref name="latest" />, null for none; null when it owes nothing.</summary>
     public StatusOwing? OwingAfter(StatusMark? latest)
     {
-        if (_cadence == StatusCadence.Off || latest is { Value: var value } && IsStopping(value))
+        if (_cadence == StatusCadence.Off || (latest is { } last && IsStoppedBy(last)))
             return null;
 
         DateOnly today = _calendar.Today;
@@ -61,7 +65,8 @@ public sealed class StatusSchedule
         return isDueToday ? new StatusOwing(today, IsLate: false, IsDueToday: true, since) : null;
     }
 
-    private static bool IsStopping(StatusUpdateValue value) => STOPPING_VALUES.Contains(value);
+    /// <summary>Whether the latest update <paramref name="latest" /> stops the cadence: On hold, Dropped, or a Complete one from Asana in a project not reopened in Hasana.</summary>
+    private bool IsStoppedBy(StatusMark latest) => STOPPING_VALUES.Contains(latest.Value) || (latest is { Value: StatusUpdateValue.Complete, IsImported: true } && !IsReopened);
 
     private StatusPeriod PeriodOf(DateOnly day) => _cadence switch
     {

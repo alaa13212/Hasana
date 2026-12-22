@@ -78,7 +78,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         {
             AsanaImport import = await RequireOpenAsync(db.AsanaImports, cancellationToken);
             RefuseWhileRunning(import);
-            await RefuseWhileLoadingAsync(cancellationToken);
+            await db.RefuseWhileLoadingAsync(cancellationToken);
             if (import.WorkspaceGid != workspace.Gid)
             {
                 if (await db.RawItems.AnyAsync(item => item.IsStored, cancellationToken))
@@ -86,6 +86,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
                 await items.RemoveAsync(db.RawItems, cancellationToken);
                 db.AsanaProjects.RemoveRange(await db.AsanaProjects.ToListAsync(cancellationToken));
+                db.AsanaPortfolios.RemoveRange(await db.AsanaPortfolios.ToListAsync(cancellationToken));
                 db.AsanaUsers.RemoveRange(await db.AsanaUsers.ToListAsync(cancellationToken));
                 await db.SaveChangesAsync(cancellationToken);
                 import.State = CrawlState.NotStarted;
@@ -105,7 +106,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         await db.ChangeHoldingImportAsync(async () =>
         {
             await db.RequireOpenImportAsync(cancellationToken);
-            await RefuseWhileLoadingAsync(cancellationToken);
+            await db.RefuseWhileLoadingAsync(cancellationToken);
             AsanaProject project = await db.AsanaProjects.SingleOrDefaultAsync(candidate => candidate.Id == choice.ProjectId, cancellationToken)
                                    ?? throw new RefusedException(Refusal.UnknownAsanaProject);
             project.IsExcluded = !choice.IsIncluded;
@@ -127,7 +128,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 throw new RefusedException(Refusal.AsanaNotReady);
 
             RefuseWhileRunning(import);
-            await RefuseWhileLoadingAsync(cancellationToken);
+            await db.RefuseWhileLoadingAsync(cancellationToken);
             import.Start(admin.Id, clock.GetUtcNow());
             foreach (AsanaProject project in await db.AsanaProjects.Where(project => project.IsUnavailable).ToListAsync(cancellationToken))
                 project.IsUnavailable = false;
@@ -176,7 +177,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         {
             AsanaImport import = await RequireImportAsync(db.AsanaImports, cancellationToken);
             RefuseWhileRunning(import);
-            await RefuseWhileLoadingAsync(cancellationToken);
+            await db.RefuseWhileLoadingAsync(cancellationToken);
             if (deletion.ProjectId is not { } projectId)
             {
                 await RemoveEverythingAsync(import, cancellationToken);
@@ -218,12 +219,6 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     {
         if (import.State == CrawlState.Running)
             throw new RefusedException(Refusal.CrawlRunning);
-    }
-
-    private async Task RefuseWhileLoadingAsync(CancellationToken cancellationToken)
-    {
-        if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
-            throw new RefusedException(Refusal.ImportRunning);
     }
 
     /// <summary>Removes the whole Raw crawl, which leaves the crawl as before it was started.</summary>
@@ -306,11 +301,19 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         ImportAdded added = new(await db.Projects.CountAsync(project => project.ImportLoadId == load.Id, cancellationToken),
             await db.Tasks.CountAsync(task => task.ImportLoadId == load.Id, cancellationToken),
             await db.Comments.CountAsync(comment => comment.Task.ImportLoadId == load.Id, cancellationToken),
-            await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken));
+            await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken))
+        {
+            Portfolios = await db.Portfolios.CountAsync(portfolio => portfolio.ImportLoadId == load.Id, cancellationToken),
+        };
         UnmadeImportLinks unmade = load is { State: ImportLoadState.Failed, IsKept: true }
             ? await links.UnmadeAsync(load.Id, await visibility.GetScopeAsync(cancellationToken), cancellationToken)
             : UnmadeImportLinks.NONE;
-        return ImportLoadView.From(load, new ImportLoadReadout(added, unmade));
+        IQueryable<ImportLoadPortfolio> brought = db.ImportLoadPortfolios.Where(portfolio => portfolio.LoadId == load.Id && portfolio.TeamId != null);
+        return ImportLoadView.From(load, new ImportLoadReadout(added, unmade)
+        {
+            PortfolioCount = await brought.CountAsync(cancellationToken),
+            DonePortfolios = await brought.CountAsync(portfolio => portfolio.IsDone, cancellationToken),
+        });
     }
 
     /// <summary>The saved token in the clear; one that cannot be read, such as after the secret key changed, is as good as refused.</summary>

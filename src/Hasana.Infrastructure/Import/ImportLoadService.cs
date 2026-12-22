@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson currentPerson, IImportProgress progress, IImportedWork imported, IJobQueue jobs, TimeProvider clock) : IImportLoadService
+internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson currentPerson, IImportProgress progress, IImportedWork imported, IPortfolioRows portfolioRows, IJobQueue jobs, TimeProvider clock) : IImportLoadService
 {
     public async Task StartAsync(ImportLoadForm form, CancellationToken cancellationToken)
     {
@@ -25,13 +25,43 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
             if (rows.Any(row => row.TeamId is null))
                 throw new RefusedException(Refusal.ImportProjectsHaveNoTeam);
 
+            IReadOnlyList<PortfolioTeam> portfolios = await portfolioRows.ChooseAsync(form, cancellationToken);
+            if (portfolios.Any(row => row.IsTeamMissing))
+                throw new RefusedException(Refusal.ImportPortfoliosHaveNoTeam);
+
             db.ImportLoads.RemoveRange(await db.ImportLoads.Where(load => !load.IsKept).ToListAsync(cancellationToken));
             ImportLoad load = new() { Kind = form.Kind, State = ImportLoadState.Running, StartedById = admin.Id, StartedAt = clock.GetUtcNow() };
             load.Projects.AddRange(rows.Select((row, index) => new ImportLoadProject { ProjectId = row.ProjectId, Position = index + 1 }));
+            load.Portfolios.AddRange(portfolios.Select((row, index) => new ImportLoadPortfolio
+            {
+                PortfolioId = row.Portfolio.Id,
+                TeamId = row.Portfolio.IsLeftOut ? null : row.TeamId,
+                Position = index + 1,
+            }));
             db.ImportLoads.Add(load);
             await db.SaveChangesAsync(cancellationToken);
             await jobs.EnqueueAsync(new ImportSlice(load.Id, load.Slice), cancellationToken);
         });
+    }
+
+    public async Task<IReadOnlyList<string>> GetPortfoliosWithoutTeamAsync(ImportLoadForm form, CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        return (await portfolioRows.ChooseAsync(form, cancellationToken)).Where(row => row.IsTeamMissing).Select(row => row.Portfolio.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    public async Task<ImportReportView> GetReportAsync(ImportReportQuery query, CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        List<ImportReportLoad> loads = await db.ImportLoads.AsNoTracking().Where(load => load.IsKept).OrderByDescending(load => load.Id)
+            .Select(ImportReportLoad.FROM_LOAD).ToListAsync(cancellationToken);
+        if ((loads.FirstOrDefault(load => load.Id == query.LoadId) ?? loads.FirstOrDefault()) is not { } shown)
+            return ImportReportView.NONE;
+
+        IQueryable<ImportReportEntry> entries = db.ImportReportEntries.AsNoTracking().Where(entry => entry.LoadId == shown.Id);
+        ImportReportEntry? last = await entries.SingleOrDefaultAsync(entry => entry.Id == query.AfterId, cancellationToken);
+        List<ImportReportEntry> page = await (last is null ? entries : entries.After(last)).InReportOrder().Take(ImportReportQuery.PAGE_SIZE).ToListAsync(cancellationToken);
+        return ImportReportView.From(new ImportReportReadout(loads, shown, page, await entries.CountAsync(cancellationToken)));
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -49,9 +79,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         {
             db.ChangeTracker.Clear();
             await db.RequireOpenImportAsync(cancellationToken);
-            if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
-                throw new RefusedException(Refusal.ImportRunning);
-
+            await db.RefuseWhileLoadingAsync(cancellationToken);
             long trialId = await db.ImportLoads.AsNoTracking().Kept(ImportLoadKind.Trial).Select(load => (long?)load.Id)
                                .SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoTrial);
             await imported.RemoveAsync(new ImportRemoval(trialId), cancellationToken);
@@ -65,9 +93,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         if (import.State == CrawlState.Running)
             throw new RefusedException(Refusal.CrawlRunning);
 
-        if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
-            throw new RefusedException(Refusal.ImportRunning);
-
+        await db.RefuseWhileLoadingAsync(cancellationToken);
         if (import.State != CrawlState.Finished)
             throw new RefusedException(Refusal.CrawlNotFinished);
 

@@ -9,7 +9,11 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class RawCrawl(HasanaDbContext db, IAttachmentStorage storage) : IRawCrawl
 {
-    public RawProjectItems ItemsOf(long projectId) => new(db, storage, projectId);
+    public StoredRawItems SharedItems => new(db, storage, null);
+
+    public RawPortfolios Portfolios => new(db, this);
+
+    public StoredRawItems ItemsOf(long projectId) => new(db, storage, projectId);
 
     public async Task<IReadOnlyDictionary<string, JsonObject>> ReadDefinitionsAsync(RawItemKind kind, CancellationToken cancellationToken)
     {

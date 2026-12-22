@@ -15,6 +15,13 @@ internal static class AsanaImportQueryExtensions
             throw new RefusedException(Refusal.ImportClosed);
     }
 
+    /// <summary>Refuses with <see cref="Refusal.ImportRunning" /> while a load runs.</summary>
+    public static async Task RefuseWhileLoadingAsync(this HasanaDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.ImportLoads.Running().AnyAsync(cancellationToken))
+            throw new RefusedException(Refusal.ImportRunning);
+    }
+
     /// <summary>The Asana projects a kept bulk import or later import brought into Hasana, by their ids.</summary>
     public static IQueryable<long> ImportedProjectIds(this HasanaDbContext db) =>
         db.ImportLoadProjects.Where(project => project.IsDone && project.Load.IsKept && project.Load.Kind != ImportLoadKind.Trial).Select(project => project.ProjectId);

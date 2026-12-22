@@ -678,7 +678,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         await agent.CallOkAsync("delete_status_update", new { statusUpdateId = posted.LatestStatusUpdate!.Summary.Id });
         AgentProject left = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
 
-        Assert.Equal(("Week two", StatusUpdateValue.AtRisk, "Mona Al-Saud[bot]"), (posted.LatestStatusUpdate.Summary.Title, posted.LatestStatusUpdate.Summary.Value, posted.LatestStatusUpdate.Summary.Author.Name));
+        Assert.Equal(("Week two", StatusUpdateValue.AtRisk, "Mona Al-Saud[bot]"), (posted.LatestStatusUpdate.Summary.Title, posted.LatestStatusUpdate.Summary.Value, posted.LatestStatusUpdate.Summary.Author!.Name));
         Assert.NotNull(posted.LatestStatusUpdate.Progress);
         AgentStatusUpdate requested = edited.RequestedStatusUpdate!;
         Assert.Equal(("Week one, revised", StatusUpdateValue.OnTrack, true, "Print."), (requested.Summary.Title, requested.Summary.Value, requested.Summary.IsEdited, requested.NextSteps));
