@@ -13,7 +13,7 @@ public sealed class ProjectQuery
     /// <summary>Whether to read only what the page header shows, leaving the tasks out: the Overview lists none.</summary>
     public bool IsHeaderOnly { get; set; }
 
-    /// <summary>Whether to read what the caller may do to the dates of the tasks shown, as the Timeline does.</summary>
+    /// <summary>Whether to read what the caller may do to the dates of the project's tasks shown, as the Timeline does.</summary>
     public bool ShouldReadDateRights { get; set; }
 
     /// <summary>Whether to also read what the tasks wait on.</summary>

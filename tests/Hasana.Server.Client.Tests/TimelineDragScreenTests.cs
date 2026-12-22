@@ -232,6 +232,24 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
         Assert.Equal((Day(start), Day(due)), (form.Start?.Date, form.Due?.Date));
     }
 
+    [Theory]
+    [InlineData(TimelineGrip.Bar)]
+    [InlineData(TimelineGrip.Start)]
+    [InlineData(TimelineGrip.Due)]
+    public async Task A_bar_brought_back_to_where_its_drag_began_leaves_the_dates_someone_else_saved_meanwhile(TimelineGrip grip)
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        await DragAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Moved, 2, 0, 0));
+        await ChangeMeanwhileAsync(page, WORK.Tasks[0] with { StartDate = START.AddDays(14), DueDate = DUE.AddDays(20) });
+
+        await DropAsync(page, new TimelineDrag(SPAN, grip, TimelineDragStage.Dropped, 0, 0, 0));
+
+        Assert.Empty(Sent());
+        Assert.Empty(_offers);
+        Assert.Empty(page.FindAll(".is-moving"));
+    }
+
     [Fact]
     public async Task A_bar_that_may_no_longer_move_during_its_drag_goes_back_to_the_dates_it_has()
     {
@@ -248,22 +266,26 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
         Assert.Equal("A closed task's dates cannot be changed.", page.Find("#timeline-note").TextContent.Trim());
     }
 
-    [Fact]
-    public async Task A_task_outside_the_project_drags_for_whoever_may_change_its_dates()
+    [Theory]
+    [InlineData("en", WorkStatus.InProgress, "This task belongs to another project. Open it to change its dates.")]
+    [InlineData("ar", WorkStatus.InProgress, "هذه المهمة تابعة لمشروع آخر. افتحها لتغيير تواريخها.")]
+    [InlineData("en", WorkStatus.Done, "A closed task's dates cannot be changed.")]
+    public async Task A_task_outside_the_project_stays_still_and_says_why(string code, WorkStatus status, string words)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         const long ENGINE = 50;
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with
         {
-            Dependencies = new ProjectDependencies { OutsideTasks = [new TaskRow(ENGINE, "Engine upgrade", WorkStatus.InProgress, 0, DueDate: DUE)] },
-            DateRights = [new TaskDateRights(ENGINE, true, true, "Engines")],
+            Dependencies = new ProjectDependencies { OutsideTasks = [new TaskRow(ENGINE, "Engine upgrade", status, 0, MONA, StartDate: START, DueDate: DUE)] },
         });
         IRenderedComponent<ProjectPage> page = ShowTimeline();
 
-        await DropAsync(page, new TimelineDrag(ENGINE, TimelineGrip.Bar, TimelineDragStage.Dropped, 1, 0, 0));
+        await DragAsync(page, new TimelineDrag(ENGINE, TimelineGrip.Bar, TimelineDragStage.Refused, 1, 400, 300));
 
-        Assert.False(page.Find("#timeline-task-50").HasAttribute("data-timeline-fixed"));
-        Assert.Equal((ENGINE, DUE.AddDays(1)), (Assert.Single(Sent()).TaskId, Sent()[0].Due!.Date));
+        Assert.True(page.Find("#timeline-task-50").HasAttribute("data-timeline-fixed"));
+        Assert.Empty(Grips(page, ENGINE));
+        Assert.Equal(words, page.Find("#timeline-note").TextContent.Trim());
+        Assert.Empty(Sent());
     }
 
     [Fact]

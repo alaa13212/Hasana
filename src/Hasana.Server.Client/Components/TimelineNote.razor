@@ -56,6 +56,7 @@
     private RenderFragment WordsOf(TimelineTask task) => task switch
     {
         { Row.Status: var status } when status.IsClosed() => Plain(Localizer.Name(Refusal.ClosedTaskDatesNotChanged)),
+        { IsOutside: true } => Plain(Localizer["TimelineOtherProject"]),
         { Rights.CanChange: true } => Plain(Localizer["TimelineTooFar"]),
         { Row.IsMilestone: true } => Plain(Localizer["TimelineMilestoneHeld"]),
         { Rights.TeamName: { } team, Row.Assignee: { } assignee } => Localizer.WithUserText("TimelineDatesHeldByAssignee", assignee.Name, team),

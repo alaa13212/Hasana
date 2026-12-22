@@ -4,7 +4,7 @@
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(IsOutside ? "is-outside" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(Task.IsOutside ? "is-outside" : null)}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
         aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-changeable="@CanChange" data-timeline-fixed="@(!CanMove)"
         @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="timeline-bar" aria-hidden="true">
@@ -60,10 +60,6 @@
     /// <summary>Whether the task's pane is open.</summary>
     [Parameter]
     public bool IsOpen { get; set; }
-
-    /// <summary>Whether the task is in other projects only.</summary>
-    [Parameter]
-    public bool IsOutside { get; set; }
 
     /// <summary>Whether the task waits on an open one the person may not read.</summary>
     [Parameter]

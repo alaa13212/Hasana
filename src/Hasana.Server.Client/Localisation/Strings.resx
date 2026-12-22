@@ -6390,6 +6390,9 @@
   <data name="TimelineDatesNotSaved" xml:space="preserve">
     <value>The dates were not saved. Try again.</value>
   </data>
+  <data name="TimelineOtherProject" xml:space="preserve">
+    <value>This task belongs to another project. Open it to change its dates.</value>
+  </data>
   <data name="TimelineTooFar" xml:space="preserve">
     <value>This bar reaches too far from today to drag. Open the task to change its dates.</value>
   </data>

@@ -72,19 +72,6 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task A_dated_task_of_another_project_that_blocks_one_shown_says_who_may_change_its_dates()
-    {
-        long other = await _cast.Mona.CreateProjectAsync("Engine", _cast.ArtId);
-        long engine = await _cast.Mona.QuickAddAsync(other, "Engine upgrade");
-        await _cast.Mona.AssignAsync(engine, _cast.Mona.Id);
-        await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(engine, TUESDAY), Ct);
-        await _cast.Workspace.Server.Api<IDependencyService>(_cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = engine, Direction = DependencyDirection.BlockedBy }, Ct);
-
-        Assert.Equal(new TaskDateRights(engine, true, true, "Art"), await RightAsync(_cast.Mona, engine));
-        Assert.Equal(new TaskDateRights(engine, false, false, "Art"), await RightAsync(_huda, engine));
-    }
-
-    [Fact]
     public async Task A_Milestone_moves_for_whoever_may_change_it_and_a_task_in_Intake_takes_no_Start_date()
     {
         long beta = await DatedAsync("Beta", THURSDAY);
@@ -100,11 +87,15 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Only_open_dated_tasks_the_view_lists_are_read_and_only_when_asked()
+    public async Task Only_the_projects_own_open_dated_tasks_the_view_lists_are_read_and_only_when_asked()
     {
         await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Someday");
         long done = await DatedAsync("Rig", THURSDAY);
         await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done }, Ct);
+        long engine = await _cast.Mona.QuickAddAsync(await _cast.Mona.CreateProjectAsync("Engine", _cast.ArtId), "Engine upgrade");
+        await _cast.Mona.AssignAsync(engine, _cast.Mona.Id);
+        await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(engine, TUESDAY), Ct);
+        await _cast.Workspace.Server.Api<IDependencyService>(_cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = engine, Direction = DependencyDirection.BlockedBy }, Ct);
 
         Assert.Equal([_sketch], (await RightsAsync(_cast.Mona)).Select(right => right.TaskId));
         Assert.Empty((await _cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId }, Ct)).DateRights);
