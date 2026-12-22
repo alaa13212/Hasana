@@ -1,0 +1,53 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<section id="@Id" class="timeline-unscheduled" aria-labelledby="timeline-unscheduled-heading" tabindex="0">
+    <h2 id="timeline-unscheduled-heading" class="agenda-heading">@Localizer["Unscheduled"]</h2>
+    <ul>
+        @foreach (TimelineTask task in Tasks)
+        {
+            string taskId = task.Row.Id.ToInvariantString();
+            <li @key="taskId" class="@(taskId == LandingId ? "is-landing" : null)" data-timeline-unscheduled="@taskId" data-timeline-fixed="@(!task.CanSchedule)">
+                <TimelineAgendaTask Id="@($"timeline-unscheduled-task-{taskId}")" Task="task" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
+                @if (task.Parent is { } parent)
+                {
+                    <ExpandButton Id="@($"timeline-unscheduled-fold-{taskId}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Row.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
+                }
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>The panel's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The tasks with no Due date, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TimelineTask> Tasks { get; set; } = [];
+
+    /// <summary>The task being dragged onto the calendar; null for none.</summary>
+    [Parameter]
+    public TimelineLanding? Landing { get; set; }
+
+    /// <summary>The id of the task whose pane is open; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Runs with the id of the task that is clicked.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs with the id of the task whose name is clicked.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpenName { get; set; }
+
+    /// <summary>Runs with the subtasks to expand or fold.</summary>
+    [Parameter]
+    public EventCallback<ParentTask> OnToggle { get; set; }
+
+    private string? LandingId => Landing?.Task.Row.Id.ToInvariantString();
+}

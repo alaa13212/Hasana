@@ -72,6 +72,47 @@ export function scrollIntoView(elementId) {
     document.getElementById(elementId)?.scrollIntoView({ block: "nearest" });
 }
 
+/** Scrolls the element with this id sideways until this many pixels of what it holds are past its left edge. */
+export function scrollSidewaysTo(elementId, left) {
+    document.getElementById(elementId)?.scrollTo({ left });
+}
+
+/** Scrolls the element with this id sideways by this many pixels, to the left when negative. */
+export function scrollSidewaysBy(elementId, left) {
+    document.getElementById(elementId)?.scrollBy({ left });
+}
+
+/**
+ * Scrolls the element with this id to its opening once, as soon as it is in sight and has one: the element its data-opens-on
+ * names at its top, or as many pixels as its data-opens-at says past its left edge.
+ */
+export function scrollToOpening(elementId) {
+    const element = document.getElementById(elementId);
+    if (!element)
+        return;
+
+    const sizes = new ResizeObserver(open);
+    const openings = new MutationObserver(open);
+    sizes.observe(element);
+    openings.observe(element, { attributeFilter: ["data-opens-on", "data-opens-at"] });
+
+    function open() {
+        const { opensOn, opensAt } = element.dataset;
+        const item = opensOn && document.getElementById(opensOn);
+        if (!element.clientHeight || !(item || opensAt))
+            return;
+
+        sizes.disconnect();
+        openings.disconnect();
+        if (item)
+            element.scrollBy({ top: item.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop });
+        else
+            element.scrollTo({ left: Number(opensAt) });
+    }
+
+    open();
+}
+
 /** Closes the dialog with this id. */
 export function closeDialog(elementId) {
     document.getElementById(elementId)?.close();

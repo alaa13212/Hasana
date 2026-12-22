@@ -20,13 +20,15 @@ namespace Hasana.Infrastructure.Reviews;
 
 internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, TimeProvider clock) : IReviewFollowUp
 {
-    public async Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
+    public Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken) =>
+        ApplyAsync(new TracedTransition(task, transition, Record: null), cancellationToken);
+
+    public async Task ApplyAsync(TracedTransition traced, CancellationToken cancellationToken)
     {
+        (TaskItem task, ReviewTransition transition, StatusChange? record) = traced;
         activity.Record(task, transition.Activity);
-        task.PendingTypeName = transition.Reviews.PendingTypeName(task.Status);
         bool didAwait = task.IsWithReviewers;
-        transition.Reviews.NoteAwaited();
-        task.IsWithReviewers = transition.Reviews.IsWithReviewers && !task.IsClosed;
+        transition.Reviews.NoteAwaitedOn(task);
         if (task.IsWithReviewers && !didAwait)
             await places.ForgetBackAsync(task, cancellationToken);
 
@@ -35,7 +37,11 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         if (pause is null && isPaused)
             db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
         else if (pause is not null && !isPaused)
+        {
             await ResumeAsync(new Resumption(task, pause, transition.IsCalledOff), cancellationToken);
+            if (record is not null)
+                record.EndedPauseId = pause.Id;
+        }
 
         if (transition.Return is { } back)
             await ReturnAsync(task, back, cancellationToken);
@@ -45,16 +51,16 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await places.BringBackAsync(task, cancellationToken);
 
         bool isReopened = transition.PreviousStatus.IsClosed() && !transition.Status.IsClosed();
-        if (isReopened && (transition.Reviews.Work?.Deliverables.Any(deliverable => deliverable.PullRequest is not null) ?? false))
+        if (isReopened && (transition.Reviews.Work?.HasPullRequest ?? false))
             await jobs.EnqueueAsync(new PullRequestRefresh(task.Id), cancellationToken);
 
         if (isReopened)
-            await dependencies.HoldAgainAsync(task, cancellationToken);
+            await dependencies.HoldAgainAsync(task, record, cancellationToken);
 
         if (!transition.PreviousStatus.IsClosed() && task.IsClosed)
         {
             await repeats.MakeNextAsync(task, cancellationToken);
-            await dependencies.ReleaseAsync(task, cancellationToken);
+            await dependencies.ReleaseAsync(task, record, cancellationToken);
         }
     }
 

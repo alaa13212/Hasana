@@ -7,8 +7,10 @@
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject IProjectOverviewService OverviewService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -99,6 +101,10 @@ else
                         <a id="view-overview" role="tab" class="@TabClass(IsOverview)" aria-selected="@(IsOverview ? "true" : "false")" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["ViewOverview"]</a>
                         <a id="view-list" role="tab" class="@TabClass(IsList)" aria-selected="@(IsList ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
                         <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
+                        @if (detail.Kind == ProjectKind.Delivery)
+                        {
+                            <a id="view-timeline" role="tab" class="@TabClass(IsTimeline)" aria-selected="@(IsTimeline ? "true" : "false")" href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))">@Localizer["ViewTimeline"]</a>
+                        }
                         <a id="view-decisions" role="tab" class="@TabClass(IsDecisions)" aria-selected="@(IsDecisions ? "true" : "false")" href="@ProjectLink.DecisionsPathOf(ProjectId)">@Localizer["ViewDecisions"]</a>
                     </div>
                     @if (!IsDecisions)
@@ -112,15 +118,25 @@ else
                     {
                         <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                     }
-                    @if (IsList || IsBoard)
+                    @if (IsList || IsBoard || IsTimeline)
                     {
                         string completion = CompletionFilters.SummaryOf(detail, Localizer);
                         <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
                                        Summary="@completion" ToggleLabel="@Localizer["FilterTasks", completion]">
-                            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                               OnGroupDone="GroupDone"/>
+                            @if (IsTimeline)
+                            {
+                                <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>
+                            }
+                            else
+                            {
+                                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
+                                                   OnGroupDone="GroupDone"/>
+                            }
                         </FilterBuilder>
-                        <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                        @if (!IsTimeline)
+                        {
+                            <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                        }
                     }
                 </div>
             </div>
@@ -140,6 +156,10 @@ else
             else if (IsDecisions)
             {
                 <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => OpenAsync(id, false)"/>
+            }
+            else if (IsTimeline)
+            {
+                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsBoard)
             {
@@ -167,6 +187,12 @@ else
     /// <summary>Where a project's List view lives.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}";
 
+    /// <summary>The completion filters the Timeline offers.</summary>
+    private static readonly IReadOnlyList<TaskFilter> TIMELINE_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
+
+    private readonly HashSet<long> _expandedHere = [];
+    private readonly HashSet<long> _foldedHere = [];
+
     private ProjectDetail? _detail;
     private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
@@ -187,7 +213,7 @@ else
     [Parameter]
     public long ProjectId { get; set; }
 
-    /// <summary>The view the address names: <see cref="ProjectLink.BOARD_VIEW" /> for the Board, anything else for the List.</summary>
+    /// <summary>The view the address names: one of <see cref="ProjectLink" />'s view values, anything else for the List.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
     public string? View { get; set; }
 
@@ -215,22 +241,20 @@ else
             await OpenAsync(taskId, false);
 
         _namedTaskId = OpenTask;
+        if (!IsTimeline)
+            ForgetExpandedHere();
+
         await LoadAsync();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _detail = await ProjectService.GetProjectAsync(new ProjectQuery
-        {
-            ProjectId = ProjectId,
-            Filter = _filter,
-            WindowDays = _windowDays,
-            Since = _since,
-            Sort = Sort,
-            IsSortDescending = IsSortDescending,
-            Where = Filter,
-            IsHeaderOnly = IsOverview || IsDecisions,
-        }, cancellationToken);
+        bool isTimeline = IsTimeline;
+        ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(isTimeline), cancellationToken);
+        if (isTimeline && detail.Kind == ProjectKind.Backlog)
+            detail = await ProjectService.GetProjectAsync(QueryFor(false), cancellationToken);
+
+        _detail = detail;
         _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
         if (IsOverview || IsDecisions)
             return;
@@ -241,6 +265,24 @@ else
         if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
             _ownWindowDays = _detail.WindowDays;
     }
+
+    /// <summary>What the page asks of its project, for the Timeline or for any other layout.</summary>
+    private ProjectQuery QueryFor(bool isTimeline) => new()
+    {
+        ProjectId = ProjectId,
+        Filter = isTimeline && _filter is not (null or TaskFilter.Incomplete) ? TaskFilter.All : _filter,
+        WindowDays = _windowDays,
+        Since = _since,
+        Sort = isTimeline ? TaskSort.Position : Sort,
+        IsSortDescending = !isTimeline && IsSortDescending,
+        Where = Filter,
+        IsHeaderOnly = IsOverview || IsDecisions,
+        ShouldReadDateRights = isTimeline,
+        ShouldReadDependencies = isTimeline,
+        ShouldReadSubtasks = isTimeline,
+        ExpandedTaskIds = _expandedHere.ToList(),
+        FoldedTaskIds = _foldedHere.ToList(),
+    };
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
     private void ShowAfresh()
@@ -257,13 +299,21 @@ else
         _since = null;
         ApplySort(TaskSort.Position, false);
         _isDoneGrouped = false;
+        ForgetExpandedHere();
+    }
+
+    /// <summary>Shows subtasks as everyone else has them again.</summary>
+    private void ForgetExpandedHere()
+    {
+        _expandedHere.Clear();
+        _foldedHere.Clear();
     }
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Project, ProjectId = ProjectId };
 
     protected override SavedViewSettings Current => new()
     {
-        Layout = LayoutAddress.Read(View),
+        Layout = Layout,
         CompletionFilter = _filter == _ownFilter ? null : _filter,
         WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
         Since = _since,
@@ -291,19 +341,24 @@ else
         return query;
     }
 
-    private bool IsBoard => LayoutAddress.Read(View) == ViewLayout.Board;
+    /// <summary>The layout the address names, or the List in place of the Timeline a Backlog has none of.</summary>
+    private ViewLayout Layout => LayoutAddress.Read(View) is var named && named == ViewLayout.Timeline && _detail?.Kind == ProjectKind.Backlog ? ViewLayout.List : named;
 
-    private bool IsOverview => LayoutAddress.Read(View) == ViewLayout.Overview;
+    private bool IsBoard => Layout == ViewLayout.Board;
+
+    private bool IsOverview => Layout == ViewLayout.Overview;
+
+    private bool IsTimeline => Layout == ViewLayout.Timeline;
 
     private bool IsDecisions => View == ProjectLink.DECISIONS_VIEW;
 
-    private bool IsList => !IsBoard && !IsOverview && !IsDecisions;
+    private bool IsList => Layout == ViewLayout.List && !IsDecisions;
 
     private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
+        ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
 
     private Task SetArchivedAsync(bool isArchived)
     {
@@ -315,6 +370,15 @@ else
     {
         _isMenuOpen = false;
         return ActAsync(() => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None));
+    }
+
+    /// <summary>Expands or folds a task's subtasks on this screen alone, until the reader leaves the Timeline.</summary>
+    private Task ExpandHereAsync(ExpandSubtasksForm form)
+    {
+        (HashSet<long> chosen, HashSet<long> other) = form.IsExpanded ? (_expandedHere, _foldedHere) : (_foldedHere, _expandedHere);
+        chosen.Add(form.TaskId);
+        other.Remove(form.TaskId);
+        return LoadAsync();
     }
 
     private Task FilterAsync(TaskFilter filter)

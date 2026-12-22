@@ -1,5 +1,5 @@
 import Sortable from "./sortable.esm.js";
-import { NARROW } from "./page.js";
+import { DRAG_THRESHOLD_PX, NARROW, TOUCH_HOLD_MS } from "./page.js";
 
 const LIST = "[data-drop-list]";
 const ITEM = "[data-drag-id]";
@@ -7,9 +7,7 @@ const HANDLE = "[data-drag-handle]";
 const SECTION_LIST = "[data-section-list]";
 const LISTS = `${LIST}, ${SECTION_LIST}`;
 const MOVE_KEYS = ["ArrowUp", "ArrowDown"];
-const TOUCH_HOLD_MS = 200;
 const ANIMATION_MS = 120;
-const TOUCH_START_THRESHOLD_PX = 4;
 const DROPPED_CALLBACK = "OnDropped";
 const SLOT_LIST = "[data-slot-list]";
 const SLOT_ITEM = "[data-slot-item]";
@@ -29,7 +27,7 @@ export function enableDragging(root, receiver) {
             animation: ANIMATION_MS,
             delay: TOUCH_HOLD_MS,
             delayOnTouchOnly: true,
-            touchStartThreshold: TOUCH_START_THRESHOLD_PX,
+            touchStartThreshold: DRAG_THRESHOLD_PX,
             onEnd: event => report(event, receiver),
         });
     });
@@ -87,7 +85,7 @@ export function enableSlotDragging(root, receiver) {
                     forceFallback: true,
                     delay: TOUCH_HOLD_MS,
                     delayOnTouchOnly: true,
-                    touchStartThreshold: TOUCH_START_THRESHOLD_PX,
+                    touchStartThreshold: DRAG_THRESHOLD_PX,
                     onChoose: event => {
                         point = pointOf(event.originalEvent);
                         heldDay = dayAt(list, point.x) ?? 0;

@@ -1,0 +1,67 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="timeline-grid">
+    <div id="timeline-grid" role="table" aria-label="@Localizer["ViewTimeline"]" dir="@Language.Current.HtmlDirection">
+        <div class="timeline-grid-head" role="row">
+            <span role="columnheader">@Localizer["TaskNameColumn"]</span>
+            <span role="columnheader">@Localizer["Assignee"]</span>
+            <span role="columnheader">@Localizer["StartDate"]</span>
+            <span role="columnheader">@Localizer["DueDate"]</span>
+        </div>
+        <div class="timeline-body" role="rowgroup">
+            @foreach (TimelineRow row in Rows)
+            {
+                @if (row is { Kind: TimelineRowKind.Task, Task.Row: { } task })
+                {
+                    <div @key="row.Key" id="@($"timeline-grid-task-{task.Id}")" class="@($"{row.Class} {(task.Status.IsClosed() ? "is-completed" : null)}")" role="row" style="@row.Place">
+                        <span role="cell" class="timeline-grid-name">
+                            <button type="button" class="timeline-task-name" title="@task.Name" aria-current="@(task.Id == OpenTaskId ? "true" : null)" @onclick="() => OnOpenName.InvokeAsync(task.Id)">
+                                <UserText Text="@task.Name"/>
+                                @if (row.Task.ParentName is { } parentName)
+                                {
+                                    <span class="@(row.Task.IsUnderParent ? "sr-only" : "timeline-parent text-muted")">@Localizer.WithUserText("SubtaskOf", parentName)</span>
+                                }
+                                <TimelineProjectName Name="@row.Task.ProjectName"/>
+                            </button>
+                            @if (row.Task.Parent is { } parent)
+                            {
+                                <ExpandButton Id="@($"timeline-grid-fold-{task.Id}")" Class="timeline-fold" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", task.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
+                            }
+                        </span>
+                        <span role="cell"><UserText Text="@(task.Assignee?.Name ?? string.Empty)"/></span>
+                        <span role="cell">@task.StartDate?.ToShortDate()</span>
+                        <span role="cell" class="@(task.IsLate ? "text-error" : null)">@task.DueDate?.ToShortDate()</span>
+                    </div>
+                }
+                else
+                {
+                    <div @key="row.Key" class="@row.Class" role="row" style="@row.Place">
+                        <span role="cell" class="timeline-section"><TimelineSectionName Section="row.Section"/></span>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The rows of the canvas the grid stands beside.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TimelineRow> Rows { get; set; } = [];
+
+    /// <summary>The id of the task whose pane is open; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Runs with the id of the task whose name is clicked.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpenName { get; set; }
+
+    /// <summary>Runs with the subtasks to expand or fold.</summary>
+    [Parameter]
+    public EventCallback<ParentTask> OnToggle { get; set; }
+}

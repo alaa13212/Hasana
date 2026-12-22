@@ -4207,10 +4207,10 @@
     <value>Projects and teams</value>
   </data>
   <data name="AsanaMappingHint" xml:space="preserve">
-    <value>Each crawled project goes to a Hasana team. The team's lead signs its row off, or sends it back with a note. Sign-off advises the admin and never stops an import.</value>
+    <value>Each crawled project goes to a Hasana team. It arrives as a Delivery project with its dates, or as a Backlog without them. The team's lead signs its row off, or sends it back with a note. Sign-off advises the admin and never stops an import.</value>
   </data>
   <data name="AsanaMappingLeadHint" xml:space="preserve">
-    <value>These projects wait for your sign-off. Approve a row, or send it back with a note for the workspace admins.</value>
+    <value>These projects wait for your sign-off. Check each one's kind: a Backlog drops its dates and Status updates. Approve a row, or send it back with a note for the workspace admins.</value>
   </data>
   <data name="AsanaMappingNoProjects" xml:space="preserve">
     <value>No crawled project is waiting to be mapped.</value>
@@ -4336,7 +4336,7 @@
     <value>Import into Hasana</value>
   </data>
   <data name="AsanaImportHint" xml:space="preserve">
-    <value>Load the crawl into Hasana. A trial of a few projects can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
+    <value>Load the crawl into Hasana. A trial of a few projects, with the portfolios holding them, can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
   </data>
   <data name="AsanaImportStartTrial" xml:space="preserve">
     <value>Start trial import</value>
@@ -4351,7 +4351,7 @@
     <value>Remove trial</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>This removes the trial's projects, tasks, comments, attachments and tags. The people it brought in stay.</value>
+    <value>This removes the trial's projects, tasks, comments, attachments, tags and Import report. The people it brought in stay.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>This stops the import and removes everything it has added so far. The people it brought in stay.</value>
@@ -4387,7 +4387,7 @@
     <value>{0} of {1} projects imported</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>Added: {0}, {1}, {2}, {3}</value>
+    <value>Added: {0}, {1}, {2}, {3}, {4}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
     <value>The tasks were kept, but the links between them could not be written as mentions. These tasks still hold their Asana links:</value>
@@ -5229,6 +5229,12 @@
   <data name="StatusUpdateEdited" xml:space="preserve">
     <value>Edited</value>
   </data>
+  <data name="StatusUpdateImported" xml:space="preserve">
+    <value>From Asana</value>
+  </data>
+  <data name="FormerAsanaUser" xml:space="preserve">
+    <value>Former Asana user</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
@@ -5360,6 +5366,15 @@
   </data>
   <data name="StartDateCleared" xml:space="preserve">
     <value>Start date cleared</value>
+  </data>
+  <data name="TaskMarkedComplete" xml:space="preserve">
+    <value>Marked complete</value>
+  </data>
+  <data name="TaskReopened" xml:space="preserve">
+    <value>Reopened</value>
+  </data>
+  <data name="TaskDeclined" xml:space="preserve">
+    <value>Declined</value>
   </data>
   <data name="Undo" xml:space="preserve">
     <value>Undo</value>
@@ -6192,6 +6207,12 @@
   <data name="PortfolioMilestonesReached" xml:space="preserve">
     <value>{0} of {1}</value>
   </data>
+  <data name="PortfolioCardKind" xml:space="preserve">
+    <value>Portfolio</value>
+  </data>
+  <data name="MoreFields" xml:space="preserve">
+    <value>More fields</value>
+  </data>
   <data name="PortfolioColumns" xml:space="preserve">
     <value>Columns</value>
   </data>
@@ -6359,5 +6380,194 @@
   </data>
   <data name="InboxMoreWaitingOther" xml:space="preserve">
     <value>and {0} more</value>
+  </data>
+  <data name="ImportReport" xml:space="preserve">
+    <value>Import report</value>
+  </data>
+  <data name="ImportReportHint" xml:space="preserve">
+    <value>What the import dropped or changed, overall and in each project and portfolio.</value>
+  </data>
+  <data name="ImportReportEmpty" xml:space="preserve">
+    <value>This import dropped and changed nothing.</value>
+  </data>
+  <data name="ImportReportLoad" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="ImportReportLoadOn" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="ImportReportLoadOfProject" xml:space="preserve">
+    <value>{0}, {1}: {2}</value>
+  </data>
+  <data name="ImportReportKindStartDateDropped" xml:space="preserve">
+    <value>Start date dropped</value>
+  </data>
+  <data name="ImportReportKindTargetFinishDropped" xml:space="preserve">
+    <value>Target finish dropped</value>
+  </data>
+  <data name="ImportReportKindCompletionDropped" xml:space="preserve">
+    <value>Completion dropped</value>
+  </data>
+  <data name="ImportReportKindOwnerDropped" xml:space="preserve">
+    <value>Not made Project owner</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateDropped" xml:space="preserve">
+    <value>Status update dropped</value>
+  </data>
+  <data name="ImportReportKindMilestoneMadeTask" xml:space="preserve">
+    <value>Milestone became a task</value>
+  </data>
+  <data name="AsanaMappingPortfolios" xml:space="preserve">
+    <value>Portfolios and teams</value>
+  </data>
+  <data name="AsanaMappingPortfoliosHint" xml:space="preserve">
+    <value>Each portfolio goes to the team that owns most of its projects, unless you choose another. Choose one where teams tie or none of its projects goes to a team: an import cannot start without it. Portfolios archived in Asana, or that Asana does not show, are left out.</value>
+  </data>
+  <data name="AsanaImportPortfoliosNoTeam" xml:space="preserve">
+    <value>These portfolios have no team yet:</value>
+  </data>
+  <data name="RefusalImportPortfoliosHaveNoTeam" xml:space="preserve">
+    <value>Some portfolios have no team yet. Choose a team for each first.</value>
+  </data>
+  <data name="ImportReportKindPortfolioArchived" xml:space="preserve">
+    <value>Archived portfolio left out</value>
+  </data>
+  <data name="ImportReportKindPortfolioItemDropped" xml:space="preserve">
+    <value>Left out of the portfolio</value>
+  </data>
+  <data name="ImportReportKindPortfolioEditingLost" xml:space="preserve">
+    <value>Can no longer edit the portfolio</value>
+  </data>
+  <data name="ImportReportKindPortfolioTeamDropped" xml:space="preserve">
+    <value>Team not added to the portfolio</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosZero" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosOne" xml:space="preserve">
+    <value>{0} portfolio</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosTwo" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosFew" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosMany" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosOther" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="ImportReportKindPortfolioUnavailable" xml:space="preserve">
+    <value>Left out: Asana did not show it</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressZero" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressOne" xml:space="preserve">
+    <value>{0} of {1} portfolio imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressTwo" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressFew" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressMany" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressOther" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="ImportReportKindTaskStartDateDropped" xml:space="preserve">
+    <value>Start date of a task dropped</value>
+  </data>
+  <data name="ImportReportKindDependencyEndMissing" xml:space="preserve">
+    <value>Dependency dropped, this import did not bring in both tasks</value>
+  </data>
+  <data name="ImportReportKindDependencyCircleDropped" xml:space="preserve">
+    <value>Dependency dropped, a task would wait on itself</value>
+  </data>
+  <data name="ImportReportKindDependencyPastLimitDropped" xml:space="preserve">
+    <value>Dependency dropped, a task already has 30 dependencies</value>
+  </data>
+  <data name="ImportReportKindDependencyEndDeleted" xml:space="preserve">
+    <value>Dependency dropped, one of its tasks was deleted</value>
+  </data>
+  <data name="ImportReportWaitsOn" xml:space="preserve">
+    <value>waits on</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateShortened" xml:space="preserve">
+    <value>Status update shortened</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateAuthorDropped" xml:space="preserve">
+    <value>Status update author shown as Former Asana user</value>
+  </data>
+  <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
+    <value>Comments on Asana status updates are not brought in</value>
+  </data>
+  <data name="ViewTimeline" xml:space="preserve">
+    <value>Timeline</value>
+  </data>
+  <data name="TimelineZoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="TimelineZoomDays" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="TimelineZoomWeeks" xml:space="preserve">
+    <value>Weeks</value>
+  </data>
+  <data name="TimelineZoomMonths" xml:space="preserve">
+    <value>Months</value>
+  </data>
+  <data name="TimelineEmpty" xml:space="preserve">
+    <value>No tasks with a date to show.</value>
+  </data>
+  <data name="TimelineDatesHeldByAssignee" xml:space="preserve">
+    <value>Only {0}, or a lead or Dispatcher of {1}, can change these dates.</value>
+  </data>
+  <data name="TimelineDatesHeldByTeam" xml:space="preserve">
+    <value>Only a lead or Dispatcher of {0} can change these dates.</value>
+  </data>
+  <data name="TimelineMilestoneHeld" xml:space="preserve">
+    <value>Only someone who may change this milestone can change its date.</value>
+  </data>
+  <data name="TimelineDatesNotSaved" xml:space="preserve">
+    <value>The dates were not saved. Try again.</value>
+  </data>
+  <data name="TimelineOtherProject" xml:space="preserve">
+    <value>This task belongs to another project. Open it to change its dates.</value>
+  </data>
+  <data name="TimelineTooFar" xml:space="preserve">
+    <value>This bar reaches too far from today to drag. Open the task to change its dates.</value>
+  </data>
+  <data name="TimelineFlagTooFar" xml:space="preserve">
+    <value>This date is too far from today to drag. Change it in the project's dates.</value>
+  </data>
+  <data name="Unscheduled" xml:space="preserve">
+    <value>Unscheduled</value>
+  </data>
+  <data name="DatesBreakDependency" xml:space="preserve">
+    <value>Its dates break a dependency on a task it waits on</value>
+  </data>
+  <data name="DatedOnceCommitted" xml:space="preserve">
+    <value>In intake: dated once the team commits</value>
+  </data>
+  <data name="TaskBlocksTask" xml:space="preserve">
+    <value>“{0}” blocks “{1}”</value>
+  </data>
+  <data name="DependencyInConflict" xml:space="preserve">
+    <value>The dates break this dependency</value>
+  </data>
+  <data name="OutsideThisProject" xml:space="preserve">
+    <value>Outside this project</value>
+  </data>
+  <data name="WaitsOnPrivateTask" xml:space="preserve">
+    <value>Waits on a Private task</value>
+  </data>
+  <data name="DrawDependency" xml:space="preserve">
+    <value>Drag onto another bar to make that task wait on this one</value>
   </data>
 </root>

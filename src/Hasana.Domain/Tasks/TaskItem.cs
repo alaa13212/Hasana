@@ -2,6 +2,7 @@ using Hasana.Domain.Import;
 using Hasana.Domain.Comments;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Deletion;
@@ -29,6 +30,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The longest description as a person sends it, with the names in its mentions.</summary>
     public const int MAX_TYPED_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
+
+    /// <summary>Whether the task waits in a team's Intake: open, with a team and no person, and no Milestone, which belongs to its team without landing in Intake.</summary>
+    public static readonly Expression<Func<TaskItem, bool>> IS_IN_INTAKE =
+        task => task.AssigneeTeamId != null && task.AssigneeId == null && task.ClosedAt == null && !task.IsMilestone;
+
+    private static readonly Func<TaskItem, bool> WAITS_IN_INTAKE = IS_IN_INTAKE.Compile();
 
     /// <summary>Whether a task is an open Milestone whose date is before the given day, with nobody told yet of that date passing.</summary>
     private static readonly Expression<Func<TaskItem, DateOnly, bool>> MILESTONE_LATE_NEWS =
@@ -190,17 +197,23 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the task is a Milestone completed, by hand or by an approved Work review.</summary>
     public bool IsReachedMilestone => IsMilestone && Status.IsReached();
 
-    /// <summary>Whether the task waits in a team's Intake: open, with a team and no person, and no Milestone, which belongs to its team without landing in Intake.</summary>
-    public bool IsInIntake => AssigneeTeamId is not null && AssigneeId is null && !IsClosed && !IsMilestone;
+    /// <summary>Whether the task waits in a team's Intake, by the rule of <see cref="IS_IN_INTAKE" />.</summary>
+    public bool IsInIntake => WAITS_IN_INTAKE(this);
 
-    /// <summary>Whether the task may carry a Start date: it has a committed Due date, is not waiting in Intake and is no Milestone.</summary>
-    public bool CanHaveStartDate => IsStartDateRequirementMet(DueDate);
+    /// <summary>Whether the task may carry a Start date, as <see cref="TaskDateStanding.CanHaveStartDate" /> says.</summary>
+    public bool CanHaveStartDate => DateStanding.CanHaveStartDate;
 
     /// <summary>Whether the task may be given a Repeat: it is open and has a Due date to schedule from.</summary>
     public bool CanHaveRepeat => !IsClosed && DueDate is not null;
 
+    /// <summary>Whether closing the task makes its next copy.</summary>
+    [MemberNotNullWhen(true, nameof(Repeat), nameof(DueDate))]
+    public bool HasNextCopy => Repeat is not null && DueDate is not null;
+
     /// <summary>The team whose rules say who assigns the task: the one it is assigned to, else the owning project's, which needs <see cref="Project" /> loaded.</summary>
     public long AssigningTeamId => AssigneeTeamId ?? Project.TeamId;
+
+    private TaskDateStanding DateStanding => new(AssigneeId, IsClosed, IsMilestone, IsInIntake, DueDate is not null);
 
     /// <summary>Whether the task has waited in Intake longer than <paramref name="targetWorkingDays" /> working days in <paramref name="calendar" />.</summary>
     public bool IsPastTriageTarget(WorkingCalendar calendar, int targetWorkingDays) =>
@@ -284,16 +297,11 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public bool MayChangeRequestedDate(TaskChanger changer) =>
         !IsClosed && (RequesterId is { } requesterId ? requesterId == changer.PersonId : changer.CanChangeTask);
 
-    /// <summary>
-    ///     Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may change its dates: a Milestone's plain date anyone who
-    ///     may change it, else as <see cref="MayChangeDueDate" /> says.
-    /// </summary>
-    public bool MayChangeDates(TaskChanger changer, TeamRights teamRights) =>
-        IsMilestone ? !IsClosed && changer.CanChangeTask : MayChangeDueDate(changer.PersonId, teamRights);
+    /// <summary>Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may change its dates, as <see cref="TaskDateStanding.MayChange" /> says.</summary>
+    public bool MayChangeDates(TaskChanger changer, TeamRights teamRights) => DateStanding.MayChange(changer, teamRights);
 
-    /// <summary>Whether <paramref name="personId" /> with <paramref name="teamRights" /> in the task's team may change or clear the Due date: on an open task, its assignee or a lead or Dispatcher.</summary>
-    public bool MayChangeDueDate(long personId, TeamRights teamRights) =>
-        !IsClosed && (AssigneeId == personId || teamRights.Has(TeamRight.Dispatch));
+    /// <summary>Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may give it a Start date or change the one it has.</summary>
+    public bool MayChangeStartDate(TaskChanger changer, TeamRights teamRights) => DateStanding.MayChangeStartDate(changer, teamRights);
 
     /// <summary>
     ///     Whether <paramref name="changer" /> may change or stop the Repeat: anyone who may change the task, and the Requester who first set it.
@@ -340,6 +348,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         OriginalDueDate = null;
         MilestoneLateToldFor = null;
         return dropped;
+    }
+
+    /// <summary>Marks the date of a Milestone that passed before <paramref name="today" /> as already told of.</summary>
+    public void CountPassedMilestoneDateAsTold(DateOnly today)
+    {
+        if (IsMilestone && DueDate < today)
+            MilestoneLateToldFor = DueDate;
     }
 
     /// <summary>
@@ -462,6 +477,19 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             StartDate = change.StartDateBefore;
     }
 
+    /// <summary>Puts back the status, close time, Intake waiting time, unanswered question and dropped Start date that <paramref name="change" /> replaced.</summary>
+    public void UndoStatusChange(StatusChange change)
+    {
+        Status = change.StatusBefore;
+        ClosedAt = change.ClosedAtBefore;
+        QuestionAskedById = change.QuestionAskedByIdBefore;
+        IntakeEnteredAt = change.IntakeEnteredAtBefore;
+        TriageTargetRemindedAt = change.TriageTargetRemindedAtBefore;
+        MilestoneLateToldFor = change.MilestoneLateToldForBefore;
+        if (change.DidDropStartDate)
+            StartDate = change.StartDateBefore;
+    }
+
     /// <summary>Puts back the dates <paramref name="change" /> changed, with the Original due date, push and Repeat it took.</summary>
     public void UndoDateChange(DateChange change)
     {
@@ -571,7 +599,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return due < start && from is { } was ? new DateMove(start, start.AddDays(due.DayNumber - was.DayNumber)) : new DateMove(start, start);
     }
 
-    private bool IsStartDateRequirementMet(DateOnly? due) => due is not null && !IsInIntake && !IsMilestone;
+    private bool IsStartDateRequirementMet(DateOnly? due) => (DateStanding with { HasDueDate = due is not null }).CanHaveStartDate;
 
     private bool StopRepeatWithoutDueDate()
     {

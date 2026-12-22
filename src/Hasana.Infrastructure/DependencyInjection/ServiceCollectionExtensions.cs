@@ -165,6 +165,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
         services.AddScoped<IWorkloadAccess, WorkloadAccess>();
         services.AddScoped<ITaskHands, TaskHands>();
+        services.AddScoped<ITaskStatuses, TaskStatuses>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IMemberLoadReader, MemberLoadReader>();
         services.AddScoped<IIntakeService, IntakeService>();
@@ -173,6 +174,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStaleConditions, StaleConditions>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
+        services.AddScoped<IProjectDependencyLines, ProjectDependencyLines>();
+        services.AddScoped<IProjectSubtasks, ProjectSubtasks>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
         services.AddScoped<IPortfolioService, PortfolioService>();
@@ -227,6 +230,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskDateService, TaskDateService>();
         services.AddScoped<ITaskUndoPart, AssignmentChangeUndoPart>();
         services.AddScoped<ITaskUndoPart, DateChangeUndoPart>();
+        services.AddScoped<ITaskUndoPart, StatusChangeUndoPart>();
         services.AddScoped<ITaskUndoService, TaskUndoService>();
         services.AddScoped<ITaskUndoCoordinator, TaskUndoService>();
         services.AddJob<TaskUndoExpiry, TaskUndoExpiryHandler>();
@@ -248,6 +252,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMentionFollowing, MentionFollowing>();
         services.AddScoped<IMentionRelating, MentionRelating>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
@@ -347,6 +352,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMappingSigners, MappingSigners>();
         services.AddScoped<IMappingNotices, MappingNotices>();
         services.AddScoped<IMappingRows, MappingRows>();
+        services.AddScoped<IPortfolioRows, PortfolioRows>();
         services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
         services.AddJob<CrawlSlice, CrawlSliceHandler>();
         services.AddScoped<IImportLoadService, ImportLoadService>();
@@ -356,8 +362,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportTags, ImportTags>();
         services.AddScoped<IImportFiles, ImportFiles>();
         services.AddScoped<IImportTasks, ImportTasks>();
+        services.AddScoped<IImportStatusUpdates, ImportStatusUpdates>();
         services.AddScoped<IRawCrawl, RawCrawl>();
         services.AddScoped<IProjectLoader, ProjectLoader>();
+        services.AddScoped<IPortfolioLoader, PortfolioLoader>();
+        services.AddScoped<IImportMilestones, ImportMilestones>();
+        services.AddScoped<IImportDependencies, ImportDependencies>();
         services.AddScoped<IImportLinks, ImportLinks>();
         services.AddJob<ImportSlice, ImportSliceHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();

@@ -38,6 +38,9 @@ internal interface ILiveReach
     /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 
+    /// <summary>Every project that lists one of the tasks with <paramref name="taskIds" /> or a task above it, as live-update items, deleted ones included.</summary>
+    Task<IReadOnlyList<LiveItem>> ProjectsListingAsync(HasanaDbContext db, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
+
     /// <summary>Drops any items buffered for an uncommitted transaction.</summary>
     void Clear();
 

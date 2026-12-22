@@ -20,6 +20,9 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>Whether it takes a request for content and never answers it.</summary>
     public bool IsSilent { get; set; }
 
+    /// <summary>The key a request for whose content is taken and not answered until it is cancelled; null for none.</summary>
+    public string? SilentKey { get; set; }
+
     /// <summary>Whether a request for content fails.</summary>
     public bool IsFailing { get; set; }
 
@@ -36,6 +39,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         FailingDeletes = 0;
         IsFailingSaves = false;
         IsSilent = false;
+        SilentKey = null;
         IsFailing = false;
         Opens = 0;
     }
@@ -57,6 +61,8 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
             throw new IOException("Open failed.");
         if (IsSilent)
             return new TaskCompletionSource<Stream?>().Task;
+        if (key == SilentKey)
+            return new TaskCompletionSource<Stream?>().Task.WaitAsync(cancellationToken);
 
         return Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new MemoryStream(content, false) : null);
     }

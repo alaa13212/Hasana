@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Attachments;
 using Hasana.Domain.Import;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -8,12 +9,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage, IMappingNotices notices, TimeProvider clock) : IMappingRows
+internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage, IPortfolioRows portfolios, IMappingNotices notices, TimeProvider clock) : IMappingRows
 {
     public async Task AddAsync(long starterId, CancellationToken cancellationToken)
     {
         await AddProjectRowsAsync(cancellationToken);
         await AddUserRowsAsync(cancellationToken);
+        await portfolios.SyncAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await notices.SyncAsync(starterId, isActorTold: true, cancellationToken);
     }
@@ -21,7 +23,7 @@ internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage
     private async Task AddProjectRowsAsync(CancellationToken cancellationToken)
     {
         var records = await db.RawItems.Where(item => item.Kind == RawItemKind.Project && item.IsStored && item.Project!.Mapping == null && !item.Project.IsExcluded && !item.Project.IsUnavailable)
-            .Select(item => new { ProjectId = item.ProjectId!.Value, item.StorageKey }).ToListAsync(cancellationToken);
+            .Select(item => new { ProjectId = item.ProjectId!.Value, item.StorageKey, HasPlan = item.Project!.Items.Any(other => other.IsStored && other.HasPlan) }).ToListAsync(cancellationToken);
         if (records.Count == 0)
             return;
 
@@ -39,6 +41,7 @@ internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage
                 ProjectId = record.ProjectId,
                 AsanaTeamName = teamName?.CutTo(AsanaImport.MAX_NAME_LENGTH),
                 TeamId = TeamNameMatch.Best(teamName, teams)?.Id,
+                Kind = record.HasPlan ? ProjectKind.Delivery : ProjectKind.Backlog,
                 CreatedAt = now,
             });
         }

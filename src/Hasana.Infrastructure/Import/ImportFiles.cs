@@ -9,7 +9,7 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class ImportFiles(IAttachmentStorage storage, MalwareScanSettings scanning, ILogger<ImportFiles> logger) : IImportFiles
 {
-    public async Task<IReadOnlyDictionary<string, StoredFile>> CopyAsync(IEnumerable<TaskNode> nodes, RawProjectItems items, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, StoredFile>> CopyAsync(IEnumerable<TaskNode> nodes, StoredRawItems items, CancellationToken cancellationToken)
     {
         Dictionary<string, StoredFile> files = new();
         foreach (JsonObject attachment in nodes.SelectMany(node => node.WithDescendants()).SelectMany(node => node.Attachments.RecordsOf()))

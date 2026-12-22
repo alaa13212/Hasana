@@ -14,7 +14,7 @@
             <div class="flex items-center gap-1">
                 @if (_parent is { } parent)
                 {
-                    <a id="portfolio-back" class="btn btn-ghost btn-sm btn-square" href="@PortfolioLink.PathOf(parent.Id)" title="@Localizer["BackToPortfolio", parent.Name]"
+                    <a id="portfolio-back" class="btn btn-ghost btn-sm btn-square" href="@PathOf(parent)" title="@Localizer["BackToPortfolio", parent.Name]"
                        aria-label="@Localizer["BackToPortfolio", parent.Name]">
                         <Icon Name="IconName.ChevronLeft" Class="size-4 rtl:rotate-180"/>
                     </a>
@@ -71,7 +71,7 @@
         <PrivateItemsBanner PortfolioId="PortfolioId" Source="detail"/>
 
         <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)">
-            <PortfolioRows Detail="detail" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
+            <PortfolioRows Detail="detail" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
                            OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync"/>
         </PortfolioTable>
     </div>
@@ -85,16 +85,20 @@
     private PortfolioSummary? _parent;
     private bool _isCompletedShown;
 
-    /// <summary>The id of the portfolio whose page this nested portfolio was opened from, which the back arrow leads to; null for none.</summary>
+    /// <summary>The ids of the portfolios opened on the way to this nested one, the outermost first; the back arrow leads to the last. Null or empty for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = PortfolioLink.FROM_QUERY)]
-    public long? FromPortfolioId { get; set; }
+    public long[]? FromPortfolioIds { get; set; }
+
+    private long[] OpenedFrom => FromPortfolioIds ?? [];
+
+    private long? ParentId => OpenedFrom.Length > 0 ? OpenedFrom[^1] : null;
 
     private int CompletedCount => Detail?.Projects.Count(row => row.IsCompletedDelivery) ?? 0;
 
     private IReadOnlyList<Crumb> Crumbs =>
     [
         new(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false),
-        .. _parent is { } parent ? [new Crumb(PortfolioLink.PathOf(parent.Id), parent.Name, IsTyped: true)] : Array.Empty<Crumb>(),
+        .. _parent is { } parent ? [new Crumb(PathOf(parent), parent.Name, IsTyped: true)] : Array.Empty<Crumb>(),
     ];
 
     protected override IEnumerable<LiveItem> WatchingOf(PortfolioDetail detail) =>
@@ -104,13 +108,16 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (_parent?.Id != ParentId)
+            _parent = null;
+
         await base.OnParametersSetAsync();
-        if (_parent?.Id == FromPortfolioId)
+        if (_parent is not null || ParentId is not { } parentId)
             return;
 
-        _parent = null;
-        if (FromPortfolioId is { } parentId)
-            _parent = await ReadParentAsync(parentId);
+        PortfolioSummary? parent = await ReadParentAsync(parentId);
+        if (ParentId == parentId)
+            _parent = parent;
     }
 
     /// <summary>The portfolio with <paramref name="parentId" /> as the reader may read it, or null when they may not.</summary>
@@ -125,6 +132,9 @@
             return null;
         }
     }
+
+    /// <summary>The page of <paramref name="parent" />, which this nested portfolio was opened from, as it was reached.</summary>
+    private string PathOf(PortfolioSummary parent) => PortfolioLink.PathWithTrailOf(parent.Id, OpenedFrom[..^1]);
 
     /// <summary>What the table shows of <paramref name="detail" />.</summary>
     private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown);

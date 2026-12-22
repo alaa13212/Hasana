@@ -8,7 +8,13 @@
 }
 else if (Refusal is { } shown)
 {
-    <div role="alert" class="alert alert-error">@Localizer.Name(shown)</div>
+    <div role="alert" class="alert alert-error">
+        @Localizer.Name(shown)
+        @if (OnClose.HasDelegate)
+        {
+            <ActionButton Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="OnClose"/>
+        }
+    </div>
 }
 
 @code {
@@ -19,4 +25,8 @@ else if (Refusal is { } shown)
     /// <summary>Whether the refusal shows as small text under a control instead of an alert box.</summary>
     [Parameter]
     public bool IsSmall { get; set; }
+
+    /// <summary>Runs when the person closes the alert box, which has a button for it only when this is given.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
 }

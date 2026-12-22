@@ -65,10 +65,14 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>Reads the component's data from the server.</summary>
     protected virtual Task ReadAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    /// <summary>Keeps <paramref name="owned" /> until the component leaves the screen, then disposes it.</summary>
+    /// <summary>Keeps <paramref name="owned" /> until the component leaves the screen, then disposes it; at once when the component has left already.</summary>
     protected T DisposeWithComponent<T>(T owned) where T : IAsyncDisposable
     {
-        _ownedUntilDisposed.Add(owned);
+        if (_isDisposed)
+            _ = owned.DisposeAsync().AsTask();
+        else
+            _ownedUntilDisposed.Add(owned);
+
         return owned;
     }
 
@@ -146,6 +150,13 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         {
             acting.TrySetResult();
         }
+    }
+
+    /// <summary>Forgets what the last change was refused for.</summary>
+    protected void ForgetRefusal()
+    {
+        if (!_isLoadRefusal)
+            Refusal = null;
     }
 
     private async Task QueueReloadAfterInFlightAsync(long requestedVersion)

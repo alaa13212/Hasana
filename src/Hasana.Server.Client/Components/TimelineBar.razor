@@ -1,0 +1,136 @@
+@using Hasana.Application.Projects
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(Task.IsOutside ? "is-outside" : null)} {(Task.Parent is null ? null : "has-subtasks")}")" style="@Place" title="@($"{Task.Row.Name} · {Task.Dates}")"
+        aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-changeable="@CanChange" data-timeline-fixed="@(!CanMove)"
+        @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
+    <span class="timeline-bar" aria-hidden="true">
+        @if (CanMove && Task.CanMoveStart)
+        {
+            <i class="timeline-edge is-start" data-timeline-grip="@TimelineGrip.Start"></i>
+            @if (Task.StartDate is not null)
+            {
+                <i class="timeline-edge is-end" data-timeline-grip="@TimelineGrip.Due"></i>
+            }
+        }
+    </span>
+    @if (Moved is { } moved)
+    {
+        <span class="timeline-moving" aria-hidden="true"><bdi class="timeline-moving-dates">@moved.Dates</bdi></span>
+    }
+    <span class="timeline-label">
+        <span class="timeline-task-name" @onclick="() => OnOpenName.InvokeAsync(Task.Row.Id)" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
+        <bdi class="@(IsBeyond ? "text-muted" : "sr-only")">@Task.Dates</bdi>
+        @if (Task.Row.Assignee is { } assignee)
+        {
+            <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+        }
+        <span class="timeline-badges" dir="@Language.Current.HtmlDirection">
+            @if (Task.ParentName is { } parentName)
+            {
+                <span class="@(Task.IsUnderParent ? "sr-only" : "timeline-parent text-muted")">@Localizer.WithUserText("SubtaskOf", parentName)</span>
+            }
+            <TimelineProjectName Name="@Task.ProjectName"/>
+            @if (Task.Row.IsMilestone)
+            {
+                <span class="sr-only">@Localizer["Milestone"]</span>
+            }
+            @if (IsWaitingOnPrivate)
+            {
+                <TimelineIconBadge Class="timeline-lock" Icon="IconName.Lock" Text="@Localizer["WaitsOnPrivateTask"]"/>
+            }
+            <TimelineBadges Task="Task.Row"/>
+        </span>
+    </span>
+</button>
+@if (CanDraw)
+{
+    <span class="timeline-dot" aria-hidden="true" title="@Localizer["DrawDependency"]" style="@End" @onpointerdown="OnDrawing"></span>
+}
+@if (Task.Parent is { } parent)
+{
+    <ExpandButton Id="@($"timeline-fold-{Task.Row.Id}")" Class="timeline-fold" Style="@End" IsExpanded="parent.IsExpanded" Count="parent.SubtaskCount" AriaLabel="@Localizer["SubtasksOf", Task.Row.Name]" OnClick="() => OnToggle.InvokeAsync(parent)"/>
+}
+
+@code {
+    private TimelineTask? _held;
+
+    /// <summary>The dated task the bar, or the diamond of a milestone, stands for.</summary>
+    [Parameter, EditorRequired]
+    public TimelineTask Task { get; set; } = null!;
+
+    /// <summary>The days the chart shows and where they stand.</summary>
+    [Parameter, EditorRequired]
+    public TimelineScale Scale { get; set; } = null!;
+
+    /// <summary>Whether the task's pane is open.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Whether the task waits on an open one the person may not read.</summary>
+    [Parameter]
+    public bool IsWaitingOnPrivate { get; set; }
+
+    /// <summary>Whether the person may change the task, and so link it to any other.</summary>
+    [Parameter]
+    public bool CanChange { get; set; }
+
+    /// <summary>Whether the bar has a dot at its end to draw a dependency from.</summary>
+    [Parameter]
+    public bool CanDraw { get; set; }
+
+    /// <summary>Runs when the person starts to draw from the dot.</summary>
+    [Parameter]
+    public EventCallback OnDrawing { get; set; }
+
+    /// <summary>Runs with the task's id when its bar is clicked.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs with the task's id when its name is clicked.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpenName { get; set; }
+
+    /// <summary>Runs with the task's subtasks to expand or fold.</summary>
+    [Parameter]
+    public EventCallback<ParentTask> OnToggle { get; set; }
+
+    /// <summary>The task on the days a drag has brought it to, which the bar is drawn on; null while none has.</summary>
+    public TimelineTask? Moved { get; private set; }
+
+    /// <summary>Draws the bar where <paramref name="drag" /> takes it from the days it was on when the drag began, its dates written over it.</summary>
+    public void Follow(TimelineDrag drag)
+    {
+        _held ??= Task;
+        Moved = _held.MovedBy(drag, Scale);
+        StateHasChanged();
+    }
+
+    /// <summary>Draws the bar where its task has it again.</summary>
+    public void LetGo()
+    {
+        _held = null;
+        Moved = null;
+        StateHasChanged();
+    }
+
+    private bool CanMove => Task.CanMoveOn(Scale);
+
+    private bool IsBeyond => Task.IsBeyond(Scale);
+
+    /// <summary>Where the bar ends.</summary>
+    private string End => $"--x: {(Moved ?? Task).EndsOn(Scale).Right.ToPixels()}";
+
+    /// <summary>Where the bar starts and how wide it is.</summary>
+    private string Place
+    {
+        get
+        {
+            TimelineEdges edges = (Moved ?? Task).EdgesOn(Scale);
+            return $"--x: {edges.Left.ToPixels()}; --w: {edges.Width.ToPixels()}";
+        }
+    }
+}

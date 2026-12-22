@@ -4,7 +4,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<tr id="@Id" class="@(Depth > 0 ? "is-nested" : null)" style="--depth: @Depth">
+<tr id="@Id" class="@($"{(Depth > 0 ? "is-nested" : null)} {(_isUnfolded ? "is-unfolded" : null)}".Trim())" style="--depth: @Depth">
     <th scope="row" class="portfolio-name row-linked">
         <div class="portfolio-name-content">
             @Lead
@@ -27,19 +27,32 @@
         </div>
     </th>
     <td class="portfolio-summary">@Summary</td>
-    @foreach (PortfolioColumn column in Shape.Columns)
+    @CellsOf(Shape.ColumnsThroughSummary)
+    @if (Depth == 0 && HasMoreFields)
     {
-        <td @key="column" data-column="@column">@Cell(column)</td>
+        <td class="portfolio-more">
+            <ActionButton Id="@($"{Id}-more")" Class="btn-ghost btn-sm" Text="@Localizer["MoreFields"]" aria-expanded="@(_isUnfolded ? "true" : "false")" OnClick="ToggleFields">
+                @Localizer["MoreFields"]
+                <Icon Name="IconName.ChevronDown" Class="size-4"/>
+            </ActionButton>
+        </td>
     }
+    @CellsOf(Shape.ColumnsAfterSummary)
     @foreach (PortfolioFieldSummary field in Shape.Fields)
     {
-        <td @key="field.Id" data-field="@field.Id">
-            <PortfolioFieldCell ItemId="ListingId" ItemName="@Name" Field="field" Answer="Values.FirstOrDefault(value => value.FieldId == field.Id)" CanEdit="CanEdit" OnSet="OnSetValue"/>
+        <td @key="field.Id" class="is-more" data-field="@field.Id">
+            <span class="portfolio-label"><UserText Text="@field.Name"/></span>
+            <div class="portfolio-cell">
+                <PortfolioFieldCell ItemId="ListingId" ItemName="@Name" Field="field" Answer="Values.FirstOrDefault(value => value.FieldId == field.Id)" CanEdit="CanEdit"
+                                    OnSet="OnSetValue"/>
+            </div>
         </td>
     }
 </tr>
 
 @code {
+    private bool _isUnfolded;
+
     /// <summary>The row's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -94,6 +107,10 @@
     [Parameter, EditorRequired]
     public RenderFragment<PortfolioColumn> Cell { get; set; } = null!;
 
+    /// <summary>Whether a column applies to the item; on a phone its card leaves out the others.</summary>
+    [Parameter, EditorRequired]
+    public Func<PortfolioColumn, bool> IsColumnApplicable { get; set; } = null!;
+
     /// <summary>The values the item has for the table's Portfolio fields.</summary>
     [Parameter]
     public IReadOnlyList<PortfolioFieldAnswer> Values { get; set; } = [];
@@ -101,4 +118,23 @@
     /// <summary>Runs with the value the person gives the item for a Portfolio field.</summary>
     [Parameter]
     public EventCallback<PortfolioFieldValueForm> OnSetValue { get; set; }
+
+    /// <summary>Whether the item's card on a phone has anything to show beyond its summary.</summary>
+    private bool HasMoreFields => Shape.Fields.Count > 0 || Shape.Columns.Any(column => !PortfolioTableShape.IsInSummary(column) && IsColumnApplicable(column));
+
+    private RenderFragment CellsOf(IEnumerable<PortfolioColumn> columns) =>
+        @<text>
+            @foreach (PortfolioColumn column in columns)
+            {
+                <td @key="column" class="@ClassOf(column)" data-column="@column">
+                    <span class="portfolio-label">@Localizer.Name(column)</span>
+                    <div class="portfolio-cell">@Cell(column)</div>
+                </td>
+            }
+        </text>;
+
+    private string ClassOf(PortfolioColumn column) =>
+        $"{(PortfolioTableShape.IsInSummary(column) ? null : "is-more")} {(IsColumnApplicable(column) ? null : "is-inapplicable")}".Trim();
+
+    private void ToggleFields() => _isUnfolded = !_isUnfolded;
 }

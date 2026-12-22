@@ -21,21 +21,21 @@ internal static class TaskPageExtensions
         IQueryable<TaskItem> readableTasks = source.AsNoTracking().Where(scope.Tasks);
         List<ReadableTask> tasks = await readableTasks.Select(task => new ReadableTask(task.Id, task.Name, task.ProjectId)).ToListAsync(cancellationToken);
         IQueryable<TaskListing> listings = db.TaskListings(readableTasks);
-        ILookup<long, long> readable = (await (
+        ILookup<long, ReadableProject> readable = (await (
                 from listing in listings
                 join project in db.Projects.AsNoTracking().Where(scope.Projects) on listing.ProjectId equals project.Id
-                select new { listing.TaskId, listing.ProjectId })
-            .ToListAsync(cancellationToken)).ToLookup(listing => listing.TaskId, listing => listing.ProjectId);
-        return tasks.Select(task => new TaskPage(task.Id, task.Name, PageProjectOf(task, readable[task.Id].ToList()))).ToList();
+                select new { listing.TaskId, listing.ProjectId, project.Name })
+            .ToListAsync(cancellationToken)).ToLookup(listing => listing.TaskId, listing => new ReadableProject(listing.ProjectId, listing.Name));
+        return tasks.Select(task => PageOf(task, readable[task.Id].ToList())).ToList();
     }
 
-    private static long? PageProjectOf(ReadableTask task, List<long> readableProjectIds)
+    private static TaskPage PageOf(ReadableTask task, List<ReadableProject> projects)
     {
-        if (readableProjectIds.Count == 0)
-            return null;
-
-        return readableProjectIds.Contains(task.OwnerProjectId) ? task.OwnerProjectId : readableProjectIds.Min();
+        ReadableProject? shownOn = projects.Find(project => project.Id == task.OwnerProjectId) ?? projects.MinBy(project => project.Id);
+        return new TaskPage(task.Id, task.Name, shownOn?.Id, shownOn?.Name);
     }
+
+    private sealed record ReadableProject(long Id, string Name);
 
     private sealed record ReadableTask(long Id, string Name, long OwnerProjectId);
 }

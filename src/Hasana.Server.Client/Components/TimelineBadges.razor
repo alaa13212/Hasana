@@ -1,0 +1,31 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Task.IsToReassign)
+{
+    <ReassignmentFlag/>
+}
+@if (Task.IsPaused)
+{
+    <TimelineIconBadge Class="timeline-pause" Icon="IconName.Pause" Text="@Localizer["DueDatePaused"]"/>
+}
+@if (!Task.IsMilestone)
+{
+    <PushCountBadges PushCount="Task.PushCount" ShiftPushCount="Task.ShiftPushCount"/>
+}
+@if (Task.IsLate)
+{
+    <span class="sr-only">@Localizer["Late"]</span>
+}
+@if (Task.Status.IsClosed())
+{
+    <span class="sr-only">@Localizer.Name(Task.Status)</span>
+}
+
+@code {
+    /// <summary>The task whose reassignment, pause, pushes, lateness and closed status the badges tell.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+}

@@ -1,0 +1,71 @@
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@using Hasana.Server.Client.Undo
+@inject IUndoableDates UndoableDates
+
+@if (Landing is { IsHeld: true } carried)
+{
+    <div class="timeline-carried" dir="ltr" aria-hidden="true">
+        <p dir="@Language.Current.HtmlDirection"><UserText Text="@carried.Task.Row.Name"/><bdi class="timeline-carried-day">@carried.Due?.ToShortDate()</bdi></p>
+    </div>
+}
+
+@code {
+    /// <summary>The tasks with no Due date, which people drag onto the calendar.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TimelineTask> Tasks { get; set; } = [];
+
+    /// <summary>The days the chart shows and where they stand.</summary>
+    [Parameter, EditorRequired]
+    public TimelineScale Scale { get; set; } = null!;
+
+    /// <summary>The task on its way onto the calendar, which the pointer carries or whose day is being saved; null for none.</summary>
+    [Parameter]
+    public TimelineLanding? Landing { get; set; }
+
+    /// <summary>Runs with the task as it comes to another day, and with null once it is on its way no more.</summary>
+    [Parameter]
+    public EventCallback<TimelineLanding?> LandingChanged { get; set; }
+
+    /// <summary>Runs a save of what was dropped at a place, saying there when it could not be saved.</summary>
+    [Parameter, EditorRequired]
+    public Func<Func<Task>, TimelinePoint, Task> Save { get; set; } = null!;
+
+    /// <summary>Runs with a task that stays still when someone tries to drag it.</summary>
+    [Parameter]
+    public EventCallback<TimelineLanding> OnRefused { get; set; }
+
+    /// <summary>Shows the day <paramref name="drag" /> brings its task over, and gives the task that Due date once it is dropped there.</summary>
+    public async Task ScheduleAsync(TimelineScheduling drag)
+    {
+        if (Tasks.FirstOrDefault(item => item.Row.Id == drag.TaskId) is not { } task)
+        {
+            await LandingChanged.InvokeAsync(null);
+            return;
+        }
+
+        TimelineLanding landing = new(task, drag.Day is { } day ? Scale.NearestInReach(day) : null, drag.Stage == TimelineDragStage.Moved, drag.Point);
+        bool isLanding = drag.Stage == TimelineDragStage.Dropped && landing.Due is not null;
+        await LandingChanged.InvokeAsync(landing.IsHeld || isLanding ? landing : null);
+        if (isLanding)
+            await LandAsync(landing);
+        else if (drag.Stage == TimelineDragStage.Refused)
+            await OnRefused.InvokeAsync(landing);
+    }
+
+    /// <summary>Saves the day of <paramref name="landing" />, which stays marked until then.</summary>
+    private async Task LandAsync(TimelineLanding landing)
+    {
+        try
+        {
+            await Save(() => UndoableDates.ChangeAsync(landing.Task.Row.Name, ChangeDatesForm.ForDueDate(landing.Task.Row.Id, landing.Due)), landing.At);
+        }
+        finally
+        {
+            if (ReferenceEquals(Landing, landing))
+                await LandingChanged.InvokeAsync(null);
+        }
+    }
+}

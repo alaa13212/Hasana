@@ -7,7 +7,7 @@
 <div id="filter-panel" class="filter-panel flex flex-col">
     <section>
         <h3>@Localizer["ShowTasks"]</h3>
-        <ChoiceChips TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="Localizer.Name" IsPicked="filter => filter == Detail.Filter"
+        <ChoiceChips TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="Filters" ItemText="Localizer.Name" IsPicked="filter => filter == Detail.Filter"
                      ValueChanged="OnFilter"/>
     </section>
     @if (IsWindowed)
@@ -23,15 +23,17 @@
             <CompletionSince Value="Detail.Since" ValueChanged="SinceAsync"/>
         </section>
     }
-    <section>
-        <ToggleField Id="group-done" Class="toggle-sm" Label="@Localizer["GroupDone"]" Value="IsDoneGrouped" ValueChanged="OnGroupDone" ValueExpression="() => IsDoneGrouped"/>
-    </section>
+    @if (OnGroupDone.HasDelegate)
+    {
+        <section>
+            <ToggleField Id="group-done" Class="toggle-sm" Label="@Localizer["GroupDone"]" Value="IsDoneGrouped" ValueChanged="OnGroupDone" ValueExpression="() => IsDoneGrouped"/>
+        </section>
+    }
 </div>
 
 @code {
     private const string CUSTOM_KEY = "custom";
 
-    private static readonly IReadOnlyList<TaskFilter> FILTERS = Enum.GetValues<TaskFilter>();
     private static readonly IReadOnlyList<int?> WINDOWS = [7, 14, 30, 90, null];
 
     private bool _isCustomPicked;
@@ -39,6 +41,10 @@
     /// <summary>The project view whose completion filter, window and sort order these choices show.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>The modes offered; every one unless told otherwise.</summary>
+    [Parameter]
+    public IReadOnlyList<TaskFilter> Filters { get; set; } = Enum.GetValues<TaskFilter>();
 
     /// <summary>Whether closed tasks are grouped under Done.</summary>
     [Parameter]
@@ -56,11 +62,9 @@
     [Parameter]
     public EventCallback<DateOnly?> OnSince { get; set; }
 
-    /// <summary>Runs with whether closed tasks are now grouped under Done.</summary>
+    /// <summary>Runs with whether closed tasks are now grouped under Done; left out, that is not offered.</summary>
     [Parameter]
     public EventCallback<bool> OnGroupDone { get; set; }
-
-
 
     private bool IsWindowed => IsWindowedBy(Detail);
 

@@ -4,15 +4,16 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.MyWork;
 using Hasana.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Dependencies;
 
-internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IMyTaskPlaces places) : IDependencyLinks
+internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IMyTaskPlaces places, ILiveReach reach) : IDependencyLinks
 {
-    public async Task ReleaseAsync(TaskItem closed, CancellationToken cancellationToken)
+    public async Task ReleaseAsync(TaskItem closed, StatusChange? record, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> waiting = OpenDependentsOf(closed.Id);
         if (!await waiting.AnyAsync(cancellationToken))
@@ -22,44 +23,56 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
         await db.HoldDependenciesAsync(cancellationToken);
         List<TaskItem> dependents = await waiting.AsNoTracking().OrderBy(task => task.Id).ToListAsync(cancellationToken);
         HashSet<long> free = (await waiting.Where(TaskWaits.IS_WAITING_ON_A_PERSON.Not()).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        if (record is { IsNoticeHeld: true })
+            record.HeldReleasedTaskIds = dependents.Select(dependent => dependent.Id).ToArray();
+
         foreach (TaskItem dependent in dependents)
         {
-            await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
-            if (free.Contains(dependent.Id))
-                await places.BringBackAsync(dependent, cancellationToken);
+            if (record is not { IsNoticeHeld: true })
+                await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
+
+            if (free.Contains(dependent.Id) && await places.BringBackAsync(dependent, cancellationToken) is { } moved)
+                record?.MovedPlaces.Add(moved);
         }
     }
 
-    public async Task HoldAgainAsync(TaskItem reopened, CancellationToken cancellationToken)
+    public async Task TellReleasedAsync(StatusChange change, CancellationToken cancellationToken)
+    {
+        long[] released = change.HeldReleasedTaskIds;
+        if (released.Length == 0)
+            return;
+
+        foreach (TaskItem dependent in await OpenDependentsOf(change.TaskId).AsNoTracking().Where(task => released.Contains(task.Id)).OrderBy(task => task.Id).ToListAsync(cancellationToken))
+            await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
+    }
+
+    public async Task HoldAgainAsync(TaskItem reopened, StatusChange? record, CancellationToken cancellationToken)
     {
         foreach (TaskItem dependent in await OpenDependentsOf(reopened.Id).AsNoTracking().OrderBy(task => task.Id).ToListAsync(cancellationToken))
-            await places.ForgetBackAsync(dependent, cancellationToken);
+        {
+            if (await places.ForgetBackAsync(dependent, cancellationToken) is { } unmarked)
+                record?.MovedPlaces.Add(unmarked);
+        }
     }
 
-    public async Task<bool> WouldCircleAsync(long blockingTaskId, long blockedTaskId, CancellationToken cancellationToken)
+    public async Task<DependencyFault> CheckNewAsync(long blockingTaskId, long blockedTaskId, CancellationToken cancellationToken)
     {
-        if (blockingTaskId == blockedTaskId)
-            return true;
+        if (await WouldCircleAsync(blockingTaskId, blockedTaskId, cancellationToken))
+            return DependencyFault.Circle;
 
-        await db.HoldDependenciesAsync(cancellationToken);
-        return await db.Database.SqlQuery<bool>($"""
-            WITH RECURSIVE downstream(id) AS (
-                SELECT blocked_task_id FROM dependencies WHERE blocking_task_id = {blockedTaskId}
-                UNION
-                SELECT link.blocked_task_id FROM dependencies link JOIN downstream ON link.blocking_task_id = downstream.id)
-            SELECT EXISTS (SELECT 1 FROM downstream WHERE id = {blockingTaskId}) AS "Value"
-            """).SingleAsync(cancellationToken);
+        return await HasMostAsync(blockingTaskId, cancellationToken) || await HasMostAsync(blockedTaskId, cancellationToken) ? DependencyFault.PastLimit : DependencyFault.None;
     }
-
-    public Task<int> CountOfAsync(long taskId, CancellationToken cancellationToken) =>
-        db.Dependencies.CountAsync(link => link.BlockingTaskId == taskId || link.BlockedTaskId == taskId, cancellationToken);
 
     public async Task RemoveOfAsync(long[] taskIds, CancellationToken cancellationToken)
     {
         IQueryable<Dependency> links = db.Dependencies.Where(link => taskIds.Contains(link.BlockingTaskId) || taskIds.Contains(link.BlockedTaskId));
-        long[] reached = await links.Select(link => link.BlockingTaskId).Concat(links.Select(link => link.BlockedTaskId)).Distinct().ToArrayAsync(cancellationToken);
-        if (reached.Length > 0)
-            await changes.DeleteInBulkAsync(links, reached.Select(id => new LiveItem(LiveItemKind.Task, id)).ToList(), cancellationToken);
+        List<Dependency> removed = await links.AsNoTracking().ToListAsync(cancellationToken);
+        if (removed.Count == 0)
+            return;
+
+        long[] blockedIds = removed.Select(link => link.BlockedTaskId).Distinct().ToArray();
+        IEnumerable<LiveItem> tasks = removed.Select(link => link.BlockingTaskId).Union(blockedIds).Select(id => new LiveItem(LiveItemKind.Task, id));
+        await changes.DeleteInBulkAsync(links, [.. tasks, .. await reach.ProjectsListingAsync(db, blockedIds, cancellationToken)], cancellationToken);
     }
 
     public async Task MoveAsync(long fromTaskId, long toTaskId, CancellationToken cancellationToken)
@@ -76,7 +89,7 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
             long blockingId = link.BlockingTaskId == fromTaskId ? toTaskId : link.BlockingTaskId;
             long blockedId = link.BlockedTaskId == fromTaskId ? toTaskId : link.BlockedTaskId;
             Dependency moved = new() { BlockingTaskId = blockingId, BlockedTaskId = blockedId, Type = link.Type };
-            if (await CanKeepAsync(moved, toTaskId, cancellationToken))
+            if (await CanKeepAsync(moved, cancellationToken))
             {
                 db.Dependencies.Add(moved);
                 gainedIds.Add(blockedId);
@@ -94,10 +107,28 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
         db.Tasks.Where(task => task.ClosedAt == null
                                && task.LinksToBlockingTasks.AsQueryable().Where(Dependency.IS_FINISH_TO_START).Any(link => link.BlockingTaskId == blockingTaskId));
 
-    /// <summary>Whether <paramref name="candidate" />, which gives <paramref name="survivorId" /> one more dependency, is new, within the limit and no circle.</summary>
-    private async Task<bool> CanKeepAsync(Dependency candidate, long survivorId, CancellationToken cancellationToken) =>
-        candidate.BlockingTaskId != candidate.BlockedTaskId
-        && !await db.Dependencies.AnyAsync(link => link.BlockingTaskId == candidate.BlockingTaskId && link.BlockedTaskId == candidate.BlockedTaskId, cancellationToken)
-        && await CountOfAsync(survivorId, cancellationToken) < Dependency.MAX_PER_TASK
-        && !await WouldCircleAsync(candidate.BlockingTaskId, candidate.BlockedTaskId, cancellationToken);
+    /// <summary>Whether <paramref name="candidate" /> is new and may be added.</summary>
+    private async Task<bool> CanKeepAsync(Dependency candidate, CancellationToken cancellationToken) =>
+        !await db.Dependencies.AnyAsync(link => link.BlockingTaskId == candidate.BlockingTaskId && link.BlockedTaskId == candidate.BlockedTaskId, cancellationToken)
+        && await CheckNewAsync(candidate.BlockingTaskId, candidate.BlockedTaskId, cancellationToken) == DependencyFault.None;
+
+    /// <summary>Whether a dependency of <paramref name="blockedTaskId" /> on <paramref name="blockingTaskId" /> would make a task wait on itself, directly or through others.</summary>
+    private async Task<bool> WouldCircleAsync(long blockingTaskId, long blockedTaskId, CancellationToken cancellationToken)
+    {
+        if (blockingTaskId == blockedTaskId)
+            return true;
+
+        await db.HoldDependenciesAsync(cancellationToken);
+        return await db.Database.SqlQuery<bool>($"""
+            WITH RECURSIVE downstream(id) AS (
+                SELECT blocked_task_id FROM dependencies WHERE blocking_task_id = {blockedTaskId}
+                UNION
+                SELECT link.blocked_task_id FROM dependencies link JOIN downstream ON link.blocking_task_id = downstream.id)
+            SELECT EXISTS (SELECT 1 FROM downstream WHERE id = {blockingTaskId}) AS "Value"
+            """).SingleAsync(cancellationToken);
+    }
+
+    /// <summary>Whether the task has the most dependencies it may, as blocked and as blocking task together.</summary>
+    private async Task<bool> HasMostAsync(long taskId, CancellationToken cancellationToken) =>
+        await db.Dependencies.CountAsync(link => link.BlockingTaskId == taskId || link.BlockedTaskId == taskId, cancellationToken) >= Dependency.MAX_PER_TASK;
 }

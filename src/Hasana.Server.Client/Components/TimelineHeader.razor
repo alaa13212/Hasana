@@ -1,0 +1,70 @@
+@using System.Globalization
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="timeline-head">
+    <div class="timeline-marks">
+        @foreach (TimelineSpan span in Scale.Upper)
+        {
+            <span class="timeline-upper" style="@Place(span)"><span class="timeline-name"><bdi>@span.First.ToString(Scale.Zoom == TimelineZoom.Months ? YEAR_FORMAT : MONTH_AND_YEAR_FORMAT, CultureInfo.CurrentCulture)</bdi></span></span>
+        }
+    </div>
+    <div class="timeline-marks">
+        @foreach (TimelineSpan span in Scale.Lower)
+        {
+            <span class="@($"timeline-lower {(span.IsToday ? "is-today" : null)} {(Scale.Zoom == TimelineZoom.Days ? null : "is-long")}")" style="@Place(span)">
+                @if (Scale.Zoom == TimelineZoom.Months)
+                {
+                    <span class="timeline-name"><bdi>@span.First.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</bdi></span>
+                }
+                else
+                {
+                    <span class="timeline-name"><bdi>@span.First.Day.ToString(CultureInfo.CurrentCulture)</bdi></span>
+                }
+                @if (Scale.Zoom == TimelineZoom.Days)
+                {
+                    <bdi class="timeline-weekday">@CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(span.First.DayOfWeek)</bdi>
+                }
+            </span>
+        }
+    </div>
+    <div class="timeline-flags">
+        @foreach (TimelineNamePlace place in TimelineNamePlace.ListOf(Lines, Scale))
+        {
+            <div @key="place.Lines[0].Id" class="@($"timeline-flag-place {(place.IsBefore ? "is-before" : null)}")" style="@($"--x: {place.X.ToPixels()}")">
+                @foreach (TimelineLine line in place.Lines)
+                {
+                    <span @key="line.Id" class="@($"timeline-flag {line.Class} {(line.IsMoving ? "is-moving" : null)}")" dir="@Language.Current.HtmlDirection" title="@line.Date.ToShortDate()"
+                          data-timeline-flag="@line.Flag" data-timeline-fixed="@(!CanMove || !Scale.IsInReach(line.Date))">
+                        <bdi>@Localizer[line.TextKey]</bdi>
+                        @if (line.IsMoving || !Scale.IsInReach(line.Date))
+                        {
+                            <bdi>@line.Date.ToShortDate()</bdi>
+                        }
+                    </span>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private const string YEAR_FORMAT = "yyyy";
+    private const string MONTH_FORMAT = "MMMM";
+    private const string MONTH_AND_YEAR_FORMAT = "MMMM yyyy";
+
+    /// <summary>The days the chart shows and where they stand.</summary>
+    [Parameter, EditorRequired]
+    public TimelineScale Scale { get; set; } = null!;
+
+    /// <summary>The lines of the project's dates, each named over it.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TimelineLine> Lines { get; set; } = [];
+
+    /// <summary>Whether the reader may drag the project's dates.</summary>
+    [Parameter]
+    public bool CanMove { get; set; }
+
+    private static string Place(TimelineSpan span) => $"--x: {span.X.ToPixels()}; --w: {span.Width.ToPixels()}";
+}

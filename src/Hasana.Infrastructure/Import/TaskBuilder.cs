@@ -4,7 +4,9 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Import;
 using Hasana.Domain.Names;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
@@ -22,8 +24,13 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private readonly ImportedReview _reviews = new(scope);
 
+    private readonly ImportReport _report = new(scope.Source);
+
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
     public IReadOnlyList<IWorkRecord> Rows => _rows;
+
+    /// <summary>What did not arrive as Asana held it among what was built so far.</summary>
+    public IReadOnlyList<ImportReportEntry> Report => _report.Entries;
 
     /// <summary>Builds a task listed in the project, in the section Asana puts it in, and its subtasks.</summary>
     public void AddListed(TaskNode node)
@@ -49,7 +56,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     /// <summary>The id of the section of the project that Asana puts the task in; null for none.</summary>
     private long? SectionOf(JsonObject task)
     {
-        string? sectionGid = task["memberships"].RecordsOf().FirstOrDefault(membership => membership["project"].GidOf() == scope.ProjectGid)?["section"].GidOf();
+        string? sectionGid = task["memberships"].RecordsOf().FirstOrDefault(membership => membership["project"].GidOf() == scope.Source.Gid)?["section"].GidOf();
         return sectionGid is not null && scope.SectionIds.TryGetValue(sectionGid, out long id) ? id : null;
     }
 
@@ -67,11 +74,17 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             CreatedAt = created,
             ClosedAt = isCompleted ? json["completed_at"].AsMoment() ?? created : null,
             DueDate = DueDayOf(json),
-            ImportLoadId = scope.LoadId,
+            ImportLoadId = scope.Source.LoadId,
             AsanaGid = node.Gid,
         };
         task.OriginalDueDate = task.DueDate;
-        task.Describe(StoredText.Of(AsanaText.ToMarkdown(json["notes"].AsText(), TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
+        if (node.IsMilestone)
+            ArriveAsMilestone(task);
+
+        if (StartDayOf(json) is { } start && task.SetStartDate(start) != StartDateFault.None)
+            _report.Add(new ReportedLoss(ImportReportKind.TaskStartDateDropped, task.Name, start));
+
+        task.Describe(StoredText.Of(AsanaText.ToMarkdown(json["notes"].AsText()).CutTo(TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
         if (parent is not null)
             task.Ancestors = parent.Ancestors.Select(above => new TaskAncestor { Ancestor = above.Ancestor }).Append(new TaskAncestor { Ancestor = parent }).ToList();
 
@@ -87,6 +100,21 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         AddComments(new CommentBatch(task, node.Comments, null));
         AddAttachments(task, node);
         return task;
+    }
+
+    /// <summary>Marks <paramref name="task" /> a Milestone in a Delivery project, telling nobody of a date already passed; a Backlog keeps it an ordinary task, which the report lists once.</summary>
+    private void ArriveAsMilestone(TaskItem task)
+    {
+        if (scope.ProjectKind == ProjectKind.Backlog)
+        {
+            if (scope.ReportedMilestones.Add(task.AsanaGid!))
+                _report.Add(new ReportedLoss(ImportReportKind.MilestoneMadeTask, task.Name, task.DueDate) { Gid = task.AsanaGid });
+
+            return;
+        }
+
+        task.MarkMilestone();
+        task.CountPassedMilestoneDateAsTold(scope.Calendar.Today);
     }
 
     private void AddSubtasks(TaskItem parent, TaskNode node)
@@ -150,43 +178,13 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         }
     }
 
-    private IEnumerable<TaskFieldValue> FieldValuesOf(JsonObject json)
+    private IEnumerable<TaskFieldValue> FieldValuesOf(JsonObject json) => FieldMap.AnswersIn(json, scope.Fields).Select(value => new TaskFieldValue
     {
-        foreach (JsonObject value in json["custom_fields"].RecordsOf())
-        {
-            if (value.GidOf() is { } gid && scope.Fields.TryGetValue(gid, out FieldMap? field) && ValueOf(value, field) is { } row)
-                yield return row;
-        }
-    }
-
-    private static TaskFieldValue? ValueOf(JsonObject value, FieldMap field)
-    {
-        TaskFieldValue row = new() { CustomFieldId = field.Id };
-        switch (field.Kind)
-        {
-            case CustomFieldKind.Number:
-                row.Number = value["number_value"].AsNumber();
-                return row.Number is null ? null : row;
-            case CustomFieldKind.Dropdown:
-                row.OptionId = OptionOf(value["enum_value"] as JsonObject, field);
-                return row.OptionId is null ? null : row;
-            default:
-                string text = (value["text_value"].AsText() ?? value["display_value"].AsText() ?? string.Empty).Trim();
-                row.Text = text.CutTo(CustomField.MAX_TEXT_LENGTH);
-                return row.Text.Length == 0 ? null : row;
-        }
-    }
-
-    private static long? OptionOf(JsonObject? chosen, FieldMap field)
-    {
-        if (chosen is null)
-            return null;
-
-        if (chosen.GidOf() is { } gid && field.OptionsByGid.TryGetValue(gid, out long byGid))
-            return byGid;
-
-        return chosen["name"].AsText() is { } name && field.OptionsByName.TryGetValue(name.Trim().ToLowerInvariant(), out long byName) ? byName : null;
-    }
+        CustomFieldId = value.FieldId,
+        Text = value.Answer.Text,
+        Number = value.Answer.Number,
+        OptionId = value.Answer.OptionId,
+    });
 
     /// <summary>The comments of an approval that its review does not use, on the approval's parent task.</summary>
     private void AddApprovalComments(TaskItem parent, TaskNode approval)
@@ -200,7 +198,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         (TaskItem task, IEnumerable<JsonObject> stories, string? approval) = batch;
         foreach (JsonObject story in stories)
         {
-            string body = AsanaText.ToMarkdown(story["text"].AsText(), Comment.MAX_BODY_LENGTH);
+            string body = AsanaText.ToMarkdown(story["text"].AsText()).CutTo(Comment.MAX_BODY_LENGTH);
             if (body.Length == 0)
                 continue;
 
@@ -248,8 +246,12 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         return attachment;
     }
 
-    private static DateOnly? DueDayOf(JsonObject task) =>
-        task["due_on"].AsDay() ?? (task["due_at"].AsMoment() is { } dueAt ? DateOnly.FromDateTime(dueAt.UtcDateTime) : null);
+    private static DateOnly? DueDayOf(JsonObject task) => DayOf(task["due_on"], task["due_at"]);
+
+    private static DateOnly? StartDayOf(JsonObject task) => DayOf(task["start_on"], task["start_at"]);
+
+    /// <summary>The day <paramref name="day" /> writes, else the one <paramref name="moment" /> falls on; null for neither.</summary>
+    private static DateOnly? DayOf(JsonNode? day, JsonNode? moment) => day.AsDay() ?? (moment.AsMoment() is { } at ? DateOnly.FromDateTime(at.UtcDateTime) : null);
 
     private long? PersonOf(string? gid) => gid is not null && scope.People.TryGetValue(gid, out long id) ? id : null;
 

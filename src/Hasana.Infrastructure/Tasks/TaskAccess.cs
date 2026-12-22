@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
@@ -25,6 +26,22 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
             throw new RefusedException(Refusal.DueDateNotAllowed);
     }
 
+    public async Task<IReadOnlyList<TaskDateRights>> ReadDateRightsAsync(IQueryable<TaskItem> tasks, long? projectId, CancellationToken cancellationToken)
+    {
+        IQueryable<TaskItem> open = tasks.Where(task => task.ClosedAt == null);
+        IQueryable<TaskItem> waiting = db.Tasks.Where(TaskItem.IS_IN_INTAKE);
+        List<OwnedTask> owned = await open.Select(task => new OwnedTask(
+            new OpenTask(task.Id, new TaskDateStanding(task.AssigneeId, false, task.IsMilestone, waiting.Any(item => item.Id == task.Id), task.DueDate != null),
+                task.AssigneeTeamId ?? task.Project.TeamId, task.AssigneeTeam != null ? task.AssigneeTeam.Name : task.ProjectId == projectId ? task.Project.Team.Name : null),
+            task.Project.TeamId)).ToListAsync(cancellationToken);
+        long callerId = session.RequirePersonId();
+        IReadOnlyDictionary<long, TeamRights> teamRights = await rights.GetEachAsync(callerId, owned.SelectMany(task => new[] { task.Task.TeamId, task.OwningTeamId }), cancellationToken);
+        IReadOnlySet<long> changeable = owned.Exists(task => task.Task.Standing.IsMilestone)
+            ? await FindChangeableAsync(open.Where(task => task.IsMilestone), teamRights, cancellationToken)
+            : new HashSet<long>();
+        return owned.Select(task => TaskDateRights.From(task.Task, new TaskDateReadout(new TaskChanger(callerId, changeable.Contains(task.Task.Id)), teamRights[task.Task.TeamId]))).ToList();
+    }
+
     public async Task<TaskItem> RequireReadAsync(long taskId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -47,29 +64,28 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
         return await db.Tasks.Where(scope.HeldTasks).AnyAsync(held => held.Id == task.Id, cancellationToken);
     }
 
-    public async Task<IReadOnlySet<long>> FindChangeableAsync(IReadOnlyList<TaskItem> tasks, CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<long>> FindChangeableAsync(IQueryable<TaskItem> tasks, CancellationToken cancellationToken)
     {
-        HashSet<long> workableTeams = [];
-        foreach (long teamId in tasks.Select(task => task.Project.TeamId).Distinct())
-        {
-            if (await projects.CanWorkAsync(teamId, cancellationToken))
-                workableTeams.Add(teamId);
-        }
-
-        HashSet<long> changeable = tasks.Where(task => workableTeams.Contains(task.Project.TeamId)).Select(task => task.Id).ToHashSet();
-        long[] rest = tasks.Select(task => task.Id).Except(changeable).ToArray();
-        if (rest.Length == 0)
-            return changeable;
-
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        changeable.UnionWith(await db.Tasks.Where(scope.HeldTasks).Where(task => rest.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken));
-        return changeable;
+        List<long> owningTeams = await tasks.Select(task => task.Project.TeamId).Distinct().ToListAsync(cancellationToken);
+        return await FindChangeableAsync(tasks, await rights.GetEachAsync(session.RequirePersonId(), owningTeams, cancellationToken), cancellationToken);
     }
 
     public async Task<IReadOnlySet<long>> FindLinkableAsync(TaskItem task, IReadOnlyList<long> otherIds, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<TaskItem> readable = await db.Tasks.Include(other => other.Project).Where(scope.Tasks).Where(other => otherIds.Contains(other.Id)).ToListAsync(cancellationToken);
-        return await CanChangeAsync(task, cancellationToken) ? readable.Select(other => other.Id).ToHashSet() : await FindChangeableAsync(readable, cancellationToken);
+        IQueryable<TaskItem> readable = db.Tasks.Where(scope.Tasks).Where(other => otherIds.Contains(other.Id));
+        return await CanChangeAsync(task, cancellationToken) ? (await readable.Select(other => other.Id).ToListAsync(cancellationToken)).ToHashSet() : await FindChangeableAsync(readable, cancellationToken);
     }
+
+    /// <summary>The ids of the <paramref name="tasks" /> the caller, who has <paramref name="teamRights" /> in the teams that own them, may change.</summary>
+    private async Task<IReadOnlySet<long>> FindChangeableAsync(IQueryable<TaskItem> tasks, IReadOnlyDictionary<long, TeamRights> teamRights, CancellationToken cancellationToken)
+    {
+        long[] workableTeams = teamRights.Where(team => team.Value.Has(TeamRight.WorkOnProjects)).Select(team => team.Key).ToArray();
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<TaskItem> held = db.Tasks.Where(scope.HeldTasks);
+        return (await tasks.Where(task => workableTeams.Contains(task.Project.TeamId) || held.Any(mine => mine.Id == task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
+    /// <summary>An open task, and the team whose project owns it.</summary>
+    private sealed record OwnedTask(OpenTask Task, long OwningTeamId);
 }

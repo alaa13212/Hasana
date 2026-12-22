@@ -70,7 +70,7 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Full", "0 of 6 open tasks", "6 of 6 open tasks, full")]
     [InlineData("ar", "ممتلئ", "0 من 6 مهام مفتوحة", "6 من 6 مهام مفتوحة، ممتلئ")]
-    public void Accept_dialog_picker_opens_at_once_fills_counts_and_submits_picked_assignee(
+    public async Task Accept_dialog_picker_opens_at_once_fills_counts_and_submits_picked_assignee(
         string code, string fullWord, string zeroSr, string fullSr)
     {
         UseLanguage(code);
@@ -102,8 +102,8 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
         Assert.Equal(fullWord, monaBadge.QuerySelector(".assignee-load-full")!.TextContent.Trim());
         Assert.Equal(fullSr, monaBadge.QuerySelector(".sr-only")!.TextContent.Trim());
 
-        pane.Find("#accept-assignee-option-1").Click();
-        pane.Find("#accept-task-form").Submit();
+        await pane.Find("#accept-assignee-option-1").ClickAsync();
+        await pane.Find("#accept-task-form").SubmitAsync();
 
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.Equal(mona.Id, sent.PersonId);
@@ -125,7 +125,7 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Hanging_load_read_times_out_and_leaves_the_picker_usable()
+    public async Task Hanging_load_read_times_out_and_leaves_the_picker_usable()
     {
         UseLanguage("en");
         PersonSummary huda = new(7, "Huda Karim", "huda@alnoor.example");
@@ -138,13 +138,15 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
         Assert.Single(pane.FindAll("#task-assignee-options"));
         Assert.Single(Server.CallsTo<ITaskService>(service => service.GetAssigneeLoadsAsync(0, default)));
 
+        int renders = pane.RenderCount;
         _clock.Advance(READ_LIMIT);
+        pane.WaitForState(() => pane.RenderCount > renders);
         held.SetResult(new AssigneeLoads(6, new Dictionary<long, int> { [huda.Id] = 2 }));
 
-        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#task-assignee-options .assignee-load")));
+        Assert.Empty(pane.FindAll("#task-assignee-options .assignee-load"));
         Assert.Empty(pane.FindAll("#task-pane [role=alert]"));
 
-        pane.Find("#task-assignee-option-1").Click();
+        await pane.Find("#task-assignee-option-1").ClickAsync();
 
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.Equal(huda.Id, sent.PersonId);

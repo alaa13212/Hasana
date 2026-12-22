@@ -44,7 +44,7 @@ internal sealed class ImportTags(HasanaDbContext db, IImportedWork imported, IRa
         }
 
         if (made.Count > 0)
-            await imported.AddAsync(loadId, made, cancellationToken);
+            await imported.AddAsync(new ImportAddition(loadId, made), cancellationToken);
 
         foreach ((string gid, Tag tag) in matched)
             _tagIds[gid] = tag.Id;

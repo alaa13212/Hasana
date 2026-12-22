@@ -41,7 +41,7 @@ internal sealed class IntakeService(
     ICommentWriter comments,
     IActivityLog activity,
     IRelatedTaskLinks relatedTasks,
-    IReviewFollowUp followUp,
+    ITaskStatuses statuses,
     INoticeProducer notices,
     IWorkingCalendarService calendars,
     ITeamRights rights,
@@ -61,8 +61,8 @@ internal sealed class IntakeService(
         long[] teamIds = subtree.Ids;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<TaskItem> waitingTasks = db.Tasks.AsNoTracking().Where(scope.Tasks)
-            .Where(task => task.AssigneeId == null && task.ClosedAt == null && task.AssigneeTeamId != null && !task.IsMilestone && teamIds.Contains(task.AssigneeTeamId.Value));
+        IQueryable<TaskItem> waitingTasks = db.Tasks.AsNoTracking().Where(scope.Tasks).Where(TaskItem.IS_IN_INTAKE)
+            .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value));
         if (await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken) is { } passes)
             waitingTasks = waitingTasks.Where(passes);
 
@@ -104,16 +104,17 @@ internal sealed class IntakeService(
         }, cancellationToken);
     }
 
-    public async Task DeclineAsync(DeclineForm form, CancellationToken cancellationToken)
+    public async Task<StatusChangeResult> DeclineAsync(DeclineForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        StatusChangeResult result = StatusChangeResult.NONE;
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             await RequireTriageAsync(task, cancellationToken);
-            activity.Record(task, new ActivityChange(ActivityKind.Declined, To: form.Reason.Trim()));
-            await RejectAsync(task, cancellationToken);
-            await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
+            TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
+            result = await statuses.SetByHandAsync(new StatusByHand(task, state, WorkStatus.Rejected) { DeclineReason = form.Reason.Trim(), IsNoticeHeld = form.IsNoticeHeld }, cancellationToken);
         }, cancellationToken);
+        return result;
     }
 
     public async Task<IReadOnlyList<OriginalChoice>> GetOriginalsAsync(long taskId, CancellationToken cancellationToken)
@@ -197,8 +198,7 @@ internal sealed class IntakeService(
     private async Task RejectAsync(TaskItem task, CancellationToken cancellationToken)
     {
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-        ReviewTransition transition = new ReviewedTask(task, state).SetStatusByHand(WorkStatus.Rejected, clock.GetUtcNow());
-        await followUp.ApplyAsync(task, transition, cancellationToken);
+        await statuses.SetByHandAsync(new StatusByHand(task, state, WorkStatus.Rejected), cancellationToken);
     }
 
     private async Task<TeamLoads> ReadTeamLoadsAsync(IReadOnlyList<Team> shown, WorkingCalendar calendar, CancellationToken cancellationToken)

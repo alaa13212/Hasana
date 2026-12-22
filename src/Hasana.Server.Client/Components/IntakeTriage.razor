@@ -125,7 +125,7 @@
                                                @bind-Value="ask.Question"/>
                                 </FormDialog>
                                 <FormDialog Id="@($"intake-decline-{row.Id}")" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm"
-                                            Model="decline" Send="form => Intake.DeclineAsync(form, CancellationToken.None)" OnAccepted="() => LeaveAsync(row.Id, ChangedAsync)">
+                                            Model="decline" Send="form => UndoOffers.DeclineAsync(Intake, new TaskDecline(row.Name, form))" OnAccepted="() => LeaveAsync(row.Id, ChangedAsync)">
                                     <TextField Id="@($"intake-decline-reason-{row.Id}")" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true"
                                                @bind-Value="decline.Reason"/>
                                 </FormDialog>

@@ -9,12 +9,19 @@ internal sealed class StubBrowserDragging : IBrowserDragging
     private Func<ItemDrop, Task>? _onDropped;
     private Func<ItemDrop, Task>? _onFirstDropped;
     private Func<SlotDrop, Task>? _onSlotDropped;
+    private TimelineGestures? _gestures;
 
     /// <summary>How many times dragging was switched on.</summary>
     public int Enabled { get; private set; }
 
     /// <summary>How many times dragging onto slots was switched on.</summary>
     public int SlotsEnabled { get; private set; }
+
+    /// <summary>How many times dragging and drawing on a Timeline were switched on.</summary>
+    public int TimelinesEnabled { get; private set; }
+
+    /// <summary>Whether bars can be dragged and lines drawn on a Timeline now.</summary>
+    public bool IsTimelineOn => _gestures is not null;
 
     /// <summary>Whether dragging is on now.</summary>
     public bool IsDragging => _onDropped is not null;
@@ -33,6 +40,25 @@ internal sealed class StubBrowserDragging : IBrowserDragging
         _onSlotDropped = onDropped;
         return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onSlotDropped = _onSlotDropped == onDropped ? null : _onSlotDropped));
     }
+
+    public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference timeline, TimelineGestures gestures)
+    {
+        TimelinesEnabled++;
+        _gestures = gestures;
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _gestures = _gestures == gestures ? null : _gestures));
+    }
+
+    /// <summary>Drags a bar on the Timeline as the browser would.</summary>
+    public Task DragOnTimelineAsync(TimelineDrag drag) => _gestures!.OnDragged(drag);
+
+    /// <summary>Drags one of the project's dates on the Timeline as the browser would.</summary>
+    public Task DragDateAsync(TimelineFlagDrag drag) => _gestures!.OnFlagDragged(drag);
+
+    /// <summary>Drags an undated task onto the Timeline as the browser would.</summary>
+    public Task ScheduleAsync(TimelineScheduling drag) => _gestures!.OnScheduled(drag);
+
+    /// <summary>Draws a line between two bars as the browser would.</summary>
+    public Task DrawAsync(DrawnLine line) => _gestures!.OnDrawn(line);
 
     /// <summary>Drops an item on a slot as the browser would.</summary>
     public Task DropOnSlotAsync(SlotDrop drop) => _onSlotDropped!(drop);

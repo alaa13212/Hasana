@@ -37,6 +37,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPendingAgentRequest, PendingAgentRequest>();
         services.AddSingleton<LanguageSelection>();
         services.AddScoped<IUndoOffers, UndoOffers>();
+        services.AddScoped<IUndoableDependencies, UndoableDependencies>();
+        services.AddScoped<IUndoableDates, UndoableDates>();
         services.AddSingleton<IChangeFeed>(provider =>
         {
             Uri hubUrl = provider.GetRequiredService<NavigationManager>().ToAbsoluteUri(LiveUpdateMessages.PATH);

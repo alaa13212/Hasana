@@ -1,0 +1,52 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<section id="@Id">
+    <h2 class="agenda-heading" aria-current="@(IsThisWeek ? "date" : null)">
+        @Heading
+        @if (IsThisWeek)
+        {
+            <span class="badge badge-primary badge-sm">@Localizer["RelativeDayThisWeek"]</span>
+        }
+    </h2>
+    <ul>
+        @foreach (AgendaEntry entry in Entries)
+        {
+            long taskId = entry.Task.Row.Id;
+            <li @key="taskId">
+                <TimelineAgendaTask Id="@($"{Id}-task-{taskId.ToInvariantString()}")" Task="entry.Task" Span="entry.Span" IsInConflict="TaskIdsInConflict.Contains(taskId)" IsOpen="taskId == OpenTaskId" OnOpen="OnOpen"/>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>The section's element id, which starts those of its tasks.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The name of the week or of the unscheduled tasks.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>Whether the section is the week it is now.</summary>
+    [Parameter]
+    public bool IsThisWeek { get; set; }
+
+    /// <summary>The id of the task whose pane is open; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>The tasks listed, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AgendaEntry> Entries { get; set; } = [];
+
+    /// <summary>The ids of the tasks whose dates break a dependency.</summary>
+    [Parameter]
+    public IReadOnlySet<long> TaskIdsInConflict { get; set; } = new HashSet<long>();
+
+    /// <summary>Runs with the id of the task that is tapped.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+}

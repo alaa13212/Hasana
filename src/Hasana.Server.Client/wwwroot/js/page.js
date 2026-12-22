@@ -1,5 +1,11 @@
-/** A screen narrower than this shows panes over the page, the Workload's week pane as a sheet from the bottom, and drags no Workload bars; input.css uses the same width. */
+/** A screen narrower than this shows panes over the page, the Workload's week pane as a sheet from the bottom, and drags nothing on a Workload or Timeline; input.css uses the same width. */
 export const NARROW = "(width < 64rem)";
+
+/** How long a finger rests on an item before it drags it. */
+export const TOUCH_HOLD_MS = 200;
+
+/** How far a pointer goes before it drags what it pressed, or a finger that has not rested scrolls instead. */
+export const DRAG_THRESHOLD_PX = 4;
 
 /** Whether the screen is narrower than where panes sit beside the page. */
 export function isNarrow() {

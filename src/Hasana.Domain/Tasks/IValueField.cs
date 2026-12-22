@@ -7,7 +7,7 @@ public interface IValueField<TOption> : INamed, IPositioned where TOption : IFie
 {
     new string Name { get; set; }
 
-    CustomFieldKind Kind { get; }
+    CustomFieldKind Kind { get; set; }
 
     /// <summary>The options of a Dropdown field, in the order they are offered; empty for the other kinds.</summary>
     List<TOption> Options { get; }

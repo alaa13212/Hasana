@@ -19,8 +19,8 @@ internal sealed class TriageReminderWorker(IServiceScopeFactory scopes, TimeProv
         Dictionary<long, int> targets = await db.Teams.AsNoTracking()
             .ToDictionaryAsync(team => team.Id, team => team.TriageTargetWorkingDays, cancellationToken);
         List<TaskItem> candidates = await db.Tasks.AsNoTracking()
-            .Where(task => task.AssigneeTeamId != null && task.AssigneeId == null && task.ClosedAt == null && !task.IsMilestone
-                           && task.IntakeEnteredAt != null && task.TriageTargetRemindedAt == null)
+            .Where(TaskItem.IS_IN_INTAKE)
+            .Where(task => task.IntakeEnteredAt != null && task.TriageTargetRemindedAt == null)
             .ToListAsync(cancellationToken);
         long[] overdueIds = candidates
             .Where(task => targets.TryGetValue(task.AssigneeTeamId!.Value, out int target) && task.IsPastTriageTarget(calendar, target))
