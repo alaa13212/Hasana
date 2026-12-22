@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. For "Start date in the due date picker prototype" (alaa13212/Hasana#401).
+     Three ways for one picker to hold the Due date and the Start date, switched by #a, #b, #c or the black bar:
+       A  two boxes: a Due date box and a "+ Start date" button that opens a second box; saves once when it closes
+       B  switch and Save: Single date or Date range, two months side by side, reason and history inside, Save button
+       C  one line and drag: one typing box, drag over days or step the working days, every change saves at once
+     Invented data, in memory only: every change resets on reload. "Today" is always 23 December 2026. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Due date picker prototype</title>
+<meta name="claude:search" content="Throwaway prototype of a task app's date picker that sets a due date and, if wanted, a start date. Three layouts switched from a black bar at the bottom, in English and Arabic, at desktop and phone width. Sample data only.">
+<style>
+:root{color-scheme:light dark;
+--b1:light-dark(oklch(100% 0 0),oklch(21.5% .006 250));--b2:light-dark(oklch(97.2% .003 160),oklch(18.5% .006 250));--b3:light-dark(oklch(90% .004 160),oklch(32% .008 250));
+--fg:light-dark(oklch(24% .012 250),oklch(93% .006 250));--mut:light-dark(oklch(48% .01 250),oklch(72% .01 250));
+--pri:light-dark(oklch(47% .085 172),oklch(70% .1 172));--pric:light-dark(oklch(98.5% .01 172),oklch(18% .03 172));--pris:light-dark(oklch(92.5% .04 172),oklch(33% .05 172));
+--ok:light-dark(oklch(45% .11 155),oklch(76% .13 155));--err:light-dark(oklch(52% .19 25),oklch(74% .15 25));--warn:light-dark(oklch(96% .04 85),oklch(29% .04 80));--off:light-dark(oklch(94.5% .003 160),oklch(26.5% .006 250))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--b2);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.stage{flex:1;min-height:0;display:flex;justify-content:center;align-items:center}
+.app{width:100%;height:100%;background:var(--b1);position:relative;overflow:hidden}
+#view{display:flex;height:100%}
+.main{flex:1;padding:16px 20px;overflow:auto}
+h1{font-size:21px;margin:0 0 10px}h2{font-size:14px;margin:22px 0 4px}
+.row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--b3);background:none;text-align:start;padding:10px 6px;min-height:44px}
+.row:hover{background:var(--b2)}.row.on{background:var(--pris)}.row .nm{flex:1}
+.rd{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px;color:var(--mut)}
+.late{color:var(--err);font-weight:550}
+.bdg{font-size:12.5px;background:var(--b2);border:1px solid var(--b3);border-radius:6px;padding:0 6px;color:var(--mut);white-space:nowrap}
+.was{font-size:12.5px;color:var(--mut);white-space:nowrap}
+.dia{width:11px;height:11px;rotate:45deg;background:var(--pri);border-radius:2px;flex:none}.dia.l{background:var(--err)}
+.log{font-size:13px;color:var(--mut);margin:0;padding-inline-start:18px}
+.pane{width:52%;max-width:660px;flex:none;border-inline-start:1px solid var(--b3);display:flex;flex-direction:column}
+.ph{padding:12px 20px;border-bottom:1px solid var(--b3)}.ttl{font-size:21px;font-weight:650;text-wrap:balance}
+.back{display:none}.pb{flex:1;overflow:auto;padding:14px 20px 40px}
+.prop{display:grid;grid-template-columns:118px 1fr;gap:4px 12px;align-items:start}
+.prop>span{color:var(--mut);padding-top:6px}.prop>div{display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center;min-height:36px}
+.fld{border:1px solid transparent;background:none;border-radius:6px;padding:4px 8px;margin-inline-start:-8px;min-height:34px;display:inline-flex;gap:7px;align-items:center}
+.fld:hover,.fld[aria-expanded=true]{border-color:var(--b3);background:var(--b2)}.fld.none{color:var(--mut)}
+.fld svg,.rd svg{width:16px;height:16px;flex:none;opacity:.75}.pz{color:var(--mut)}
+.sub{flex-basis:100%;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:3px 10px}
+.lnk{border:0;background:none;padding:0;color:var(--pri);text-decoration:underline;text-underline-offset:3px}
+.btn{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:3px 11px;min-height:32px}
+.btn:hover{background:var(--b2)}.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pric);font-weight:600}
+.btn.soft{background:var(--b2);border-color:transparent;font-size:13.5px}.btn.ghost{border-color:transparent;background:none}
+.btn:disabled{opacity:.45}
+/* the picker */
+.veil{position:absolute;inset:0;z-index:19}
+.pop{position:absolute;z-index:20;background:var(--b1);border:1px solid var(--b3);border-radius:12px;box-shadow:0 14px 40px #0005;padding:12px;width:316px;max-height:calc(100% - 16px);overflow:auto;display:flex;flex-direction:column;gap:9px}
+.pop.wide{width:612px}
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box{display:flex;align-items:center;border:1px solid var(--b3);border-radius:7px;min-height:36px;background:var(--b1)}
+.box.act{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.box input{flex:1;width:100%;border:0;background:none;padding:5px 9px;outline:0}
+.box button{border:0;background:none;padding:4px 9px;color:var(--mut)}
+.lab{font-size:12.5px;color:var(--mut);display:block;margin-bottom:2px}
+.add{border:1px dashed var(--b3);background:none;border-radius:7px;min-height:36px;color:var(--mut);text-align:start;padding:4px 10px}.add:hover{color:var(--fg);background:var(--b2)}
+.short{display:flex;flex-wrap:wrap;gap:6px}
+.hint{font-size:13px;color:var(--mut);min-height:19px}.hint.bad{color:var(--err)}.hint .w{display:block;background:var(--warn);color:var(--fg);border-radius:6px;padding:3px 8px;margin-top:4px}
+.mons{display:grid;gap:18px}.pop.wide .mons{grid-template-columns:1fr 1fr}
+.mh{display:flex;align-items:center;justify-content:space-between;min-height:32px;font-weight:600}
+.mh button{border:0;background:none;width:32px;height:32px;border-radius:6px;font-size:18px}.mh button:hover{background:var(--b2)}.mh i{width:32px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;touch-action:none;user-select:none}
+.wk small{text-align:center;color:var(--mut);font-size:12px;padding:2px}
+.d{border:0;background:none;height:35px;position:relative;padding:0;z-index:0;border-radius:0}
+.d b{display:grid;place-items:center;width:33px;height:33px;margin:auto;border-radius:8px;font-weight:400;position:relative}
+.d.off b{background:var(--off);color:var(--mut)}.d.past b{color:var(--mut)}.d:hover b{box-shadow:inset 0 0 0 1px var(--pri)}
+.d.today b{font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.d.mid{background:var(--pris)}.d.mid.off b{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--b3) 3px 4px)}
+.d.s.r{background:linear-gradient(to right,transparent 50%,var(--pris) 50%)}.d.e.r{background:linear-gradient(to left,transparent 50%,var(--pris) 50%)}
+[dir=rtl] .d.s.r{background:linear-gradient(to left,transparent 50%,var(--pris) 50%)}[dir=rtl] .d.e.r{background:linear-gradient(to right,transparent 50%,var(--pris) 50%)}
+.d.e b{background:var(--pri)!important;color:var(--pric);font-weight:650}.d.s:not(.e) b{background:var(--b1);box-shadow:inset 0 0 0 2px var(--pri);font-weight:650}
+.d.orig b::before{content:"";position:absolute;inset:-1px;border:1.5px dashed var(--mut);border-radius:9px}
+.d.req b::after{content:"";position:absolute;bottom:2px;width:6px;height:6px;border-radius:50%;background:oklch(68% .16 60)}
+.d:disabled{cursor:not-allowed}.d:disabled b{opacity:.35}
+.key{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12.5px;color:var(--mut)}.key span{display:inline-flex;gap:5px;align-items:center}
+.ko{width:12px;height:12px;border:1.5px dashed var(--mut);border-radius:3px}.kr{width:7px;height:7px;border-radius:50%;background:oklch(68% .16 60)}
+.foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sp{margin-inline-start:auto}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--b2);border-radius:8px;padding:3px;border:1px solid var(--b3)}
+.seg button{border:0;background:none;border-radius:6px;min-height:30px;color:var(--mut)}.seg [aria-pressed=true]{background:var(--b1);color:var(--fg);font-weight:600;box-shadow:0 1px 3px #0003}
+.step{display:flex;align-items:center;gap:8px;border-top:1px solid var(--b3);padding-top:9px;flex-wrap:wrap}.step .btn{width:36px;padding:0;font-size:17px}.step output{min-width:104px;text-align:center;font-weight:600}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--b2);border-radius:8px;padding:9px}.why p{grid-column:1/-1;margin:0;font-size:13.5px;font-weight:600}
+.why select,.why input{border:1px solid var(--b3);background:var(--b1);border-radius:6px;min-height:34px;padding:3px 8px;width:100%}
+/* the message after a change */
+.toast{position:absolute;z-index:30;bottom:14px;inset-inline-end:14px;width:min(320px,calc(100% - 28px));background:var(--b1);border:1px solid var(--b3);border-radius:12px;box-shadow:0 14px 40px #0005;padding:12px;display:flex;flex-direction:column;gap:8px}
+.toast p{margin:0}.toast .why{grid-template-columns:1fr}
+/* phone */
+.phone .main{padding:12px 14px}.phone .pane{position:absolute;inset:0;width:auto;max-width:none;border:0;background:var(--b1);z-index:10}
+.phone .back{display:inline-block;margin:0 0 6px}.phone .ph,.phone .pb{padding-inline:16px}.phone .prop{grid-template-columns:104px 1fr}
+.phone .row{flex-wrap:wrap;gap:2px 10px}.phone .row .nm{flex-basis:100%}
+.phone .pop,.phone .pop.wide{inset:auto 0 0 0!important;width:auto;border-radius:18px 18px 0 0;padding:14px 16px 20px;max-height:94%;z-index:26}
+.phone .veil{background:#0006;z-index:25}.phone .pop.wide .mons{grid-template-columns:1fr;gap:6px}
+.phone .pop.wide .foot{position:sticky;bottom:-20px;background:var(--b1);padding:8px 0;margin-bottom:-12px;z-index:2}.phone .d{height:42px}.phone .d b{width:39px;height:39px}.phone .btn,.phone .box,.phone .add,.phone .fld{min-height:42px}.phone .pop input,.phone .pop select{font-size:16px}
+.framed .app{width:390px;height:min(812px,98%);border:8px solid #222;border-radius:32px}
+/* control bar */
+.sw{flex:none;background:#111;color:#fff;padding:7px 12px;display:flex;flex-wrap:wrap;gap:6px 8px;justify-content:center;align-items:center;font:13px system-ui;border-top:1px solid #444;z-index:80}
+.sw button,.sw select{background:#333;color:#fff;border:0;border-radius:7px;padding:5px 9px;font:inherit;min-height:28px}
+.sw .l{font-weight:700;min-width:190px;text-align:center}.sw label{display:flex;gap:5px;align-items:center;color:#c8c8c8}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="app" id="app"><div id="view"></div><div id="popup"></div><div id="toast"></div></div></div>
+<div class="sw" id="sw"></div>
+<script>
+{
+const TODAY='2026-12-23',DAY=864e5,OFF=[5,6];
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const T0=()=>[
+ {id:1,nm:['Write the volunteer handbook','كتابة دليل المتطوعين'],due:'2026-12-30',orig:'2026-12-30',req:'2027-01-03',can:1},
+ {id:2,nm:['Design the fair booth','تصميم جناح المعرض'],start:'2026-12-20',due:'2026-12-29',orig:'2026-12-29',req:'2026-12-31',can:1},
+ {id:3,nm:['Renew the hall booking (late, moved before)','تجديد حجز القاعة (متأخرة وأُجّلت)'],start:'2026-12-14',due:'2026-12-21',orig:'2026-12-10',push:2,can:1},
+ {id:4,nm:['Translate the invitation (waiting on a review)','ترجمة الدعوة (بانتظار مراجعة)'],start:'2026-12-15',due:'2026-12-22',orig:'2026-12-22',pause:1,can:1},
+ {id:5,nm:['Order the banners (you may only read)','طلب اللافتات (للقراءة فقط)'],start:'2026-12-21',due:'2026-12-28',orig:'2026-12-24',push:1,req:'2026-12-30'},
+ {id:6,nm:['Booth ready (Milestone)','الجناح جاهز (معلم)'],due:'2027-01-05',ms:1,can:1},
+ {id:7,nm:["Collect last year's photos (no date)",'جمع صور العام الماضي (بدون تاريخ)'],can:1},
+ {id:8,nm:['Send the weekly figures (repeats)','إرسال الأرقام الأسبوعية (تتكرر)'],due:'2026-12-24',orig:'2026-12-24',rep:1,can:1}];
+const EN={h:'Spring fair',due:'Due date',ms:'Milestone date',req:'Requested date',start:'Start date',dates:'Dates',ndue:'No due date',nreq:'No requested date',as:'Assignee',rep:'Repeat',weekly:'Every Thursday',desc:'Description',dtx:'Click the date above to open the picker.',
+ was:d=>`was ${d}`,push:n=>`${n} pushed`,orig:'Original due date',late:'Late',paused:'Paused',pausedBy:'Due date paused: waiting on Huda since 21 Dec',today:'Today',tom:'Tomorrow',next:'Next week',yest:'Yesterday',ind:n=>`in ${n} days`,ago:n=>`${n} days ago`,
+ add:'+ Start date',rmS:'Remove the start date',clr:'Clear dates',save:'Save',cancel:'Cancel',done:'Done',one:'Single date',rng:'Date range',from:'Start',to:'Due',type:'Type a date: 28 dec, fri, +3',type2:'fri, or 20 - 28 dec',
+ bad:'Not a date I can read',wd:n=>n===1?'1 working day':`${n} working days`,off:'Outside the work week',needDue:'Pick a Due date too: a Start date needs one',pickS:'Pick the start day',pickE:'Pick the due day',
+ pass:d=>`After the Requested date, ${d}: Omar, who asked for it, and the team's lead will be told.`,stopRep:'Clearing the date also stops the Repeat.',goesPause:'The clock is stopped while Huda reviews. The Due date moves out by itself afterwards.',
+ later:n=>`Moved ${n} later. Why?`,why:'Reason',det:'Details (optional)',rs:['No reason','Higher priority work','Absence','Blocked by another team','Scope grew','Waiting on the Requester','Other'],sr:'Save reason',srd:'Reason saved',undo:'Undo',
+ chg:d=>`Dates changed to ${d}`,chg1:d=>`Due date changed to ${d}`,chgM:d=>`Milestone date changed to ${d}`,chgR:d=>`Requested date changed to ${d}`,cleared:'Dates cleared',starts:'Takes',noStart:'No start date',drag:'Click a day for the Due date. Drag over days for a range.',
+ hist:(o,n)=>`Original ${o}, moved later ${n===1?'once':n+' times'}`,ro:'Set by the assignee and the leads of Design',see:'See calendar',close:'Close',back:'← List',log:'What each change saved (prototype only)',none:'No changes yet',
+ fin:'Set',told:'tells Omar (Requester)',toldL:"tells Omar and the team's lead",toldN:'tells nobody'};
+const AR={h:'معرض الربيع',due:'تاريخ الاستحقاق',ms:'تاريخ المعلم',req:'التاريخ المطلوب',start:'تاريخ البدء',dates:'التواريخ',ndue:'بدون تاريخ استحقاق',nreq:'بدون تاريخ مطلوب',as:'المكلّف',rep:'التكرار',weekly:'كل خميس',desc:'الوصف',dtx:'اضغط على التاريخ أعلاه لفتح المنتقي.',
+ was:d=>`كان ${d}`,push:n=>`تأجيل ${n}`,orig:'تاريخ الاستحقاق الأصلي',late:'متأخرة',paused:'متوقف مؤقتًا',pausedBy:'تاريخ الاستحقاق متوقف مؤقتًا: بانتظار هدى منذ 21 ديسمبر',today:'اليوم',tom:'غدًا',next:'الأسبوع التالي',yest:'أمس',ind:n=>n===2?'بعد يومين':`بعد ${n} أيام`,ago:n=>n===2?'قبل يومين':`قبل ${n} أيام`,
+ add:'+ تاريخ البدء',rmS:'إزالة تاريخ البدء',clr:'مسح التواريخ',save:'حفظ',cancel:'إلغاء',done:'تم',one:'تاريخ واحد',rng:'فترة',from:'البدء',to:'الاستحقاق',type:'اكتب تاريخًا: 28 ديسمبر، الأحد، +3',type2:'الأحد، أو 20 - 28 ديسمبر',
+ bad:'لم أفهم هذا التاريخ',wd:n=>n===1?'يوم عمل واحد':n===2?'يوما عمل':n<=10?`${n} أيام عمل`:`${n} يوم عمل`,off:'خارج أسبوع العمل',needDue:'اختر تاريخ الاستحقاق أيضًا: لا تاريخ بدء بدونه',pickS:'اختر يوم البدء',pickE:'اختر يوم الاستحقاق',
+ pass:d=>`بعد التاريخ المطلوب، ${d}: سيُبلَّغ عمر، صاحب الطلب، وقائد الفريق.`,stopRep:'مسح التاريخ يوقف التكرار أيضًا.',goesPause:'الوقت متوقف أثناء مراجعة هدى، ويتأخر تاريخ الاستحقاق وحده بعدها.',
+ later:n=>`تأخّر ${n}. ما السبب؟`,why:'السبب',det:'تفاصيل (اختياري)',rs:['بدون سبب','عمل أهم','غياب','بانتظار فريق آخر','زاد نطاق العمل','بانتظار صاحب الطلب','أخرى'],sr:'حفظ السبب',srd:'حُفظ السبب',undo:'تراجع',
+ chg:d=>`تغيّرت التواريخ إلى ${d}`,chg1:d=>`تغيّر تاريخ الاستحقاق إلى ${d}`,chgM:d=>`تغيّر تاريخ المعلم إلى ${d}`,chgR:d=>`تغيّر التاريخ المطلوب إلى ${d}`,cleared:'أُزيلت التواريخ',starts:'تستغرق',noStart:'بدون تاريخ بدء',drag:'اضغط يومًا لتاريخ الاستحقاق، أو اسحب فوق الأيام لاختيار فترة.',
+ hist:(o,n)=>`الأصلي ${o}، أُجّل ${n===1?'مرة':n===2?'مرتين':n+' مرات'}`,ro:'يحدده المكلّف وقادة فريق التصميم',see:'عرض التقويم',close:'إغلاق',back:'→ القائمة',log:'ما حفظه كل تغيير (للنموذج فقط)',none:'لا تغييرات بعد',
+ fin:'ضُبط',told:'يُبلَّغ عمر (صاحب الطلب)',toldL:'يُبلَّغ عمر وقائد الفريق',toldN:'لا يُبلَّغ أحد'};
+const NAMES={a:'A: Two boxes',b:'B: Switch and Save',c:'C: One line and drag'};
+let S={v:'a',lang:'en',phone:innerWidth<700,theme:'',fmt:'range',sel:2},T=T0(),P=null,LOG=[],timer;
+const L=()=>S.lang==='ar'?AR:EN,li=()=>S.lang==='ar'?1:0,loc=()=>S.lang==='ar'?'ar-u-nu-latn-ca-gregory':'en-GB';
+const D=s=>new Date(s+'T00:00Z'),iso=d=>d.toISOString().slice(0,10),plus=(s,n)=>iso(new Date(+D(s)+n*DAY)),dow=s=>D(s).getUTCDay(),diff=(a,b)=>(D(b)-D(a))/DAY;
+const work=s=>!OFF.includes(dow(s));
+const wdays=(a,b)=>{let n=0;for(let d=a;d<=b;d=plus(d,1))n+=work(d);return n};
+const backWd=(due,n)=>{let d=due;while(n>1||!work(d)){if(work(d))n--;d=plus(d,-1);if(n<=1&&work(d))break}return d};
+const F=(s,o)=>new Intl.DateTimeFormat(loc(),{timeZone:'UTC',...o}).format(D(s));
+const yr=s=>s.slice(0,4)!==TODAY.slice(0,4)?{year:'numeric'}:{};
+const NUM=s=>S.lang==='ar'?`${+s.slice(8)}/${+s.slice(5,7)}/${s.slice(0,4)}`:`${+s.slice(5,7)}/${+s.slice(8)}/${s.slice(0,4)}`;
+const one=s=>S.fmt==='num'?NUM(s):F(s,{day:'numeric',month:'short',...yr(s)});
+const range=(a,b)=>!a||a===b?one(b):S.fmt==='num'?`${NUM(a)} – ${NUM(b)}`:a.slice(0,7)===b.slice(0,7)?`${+a.slice(8)} – ${one(b)}`:`${one(a)} – ${one(b)}`;
+const near=s=>{const n=diff(TODAY,s),l=L();return n===0?l.today:n===1?l.tom:n===-1?l.yest:Math.abs(n)>7?'':n>0?l.ind(n):l.ago(-n)};
+const isLate=t=>t.due&&t.due<TODAY&&!t.pause;
+const cal='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>',pz='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',bars='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h12M4 7v10M20 7v10"/></svg>';
+const cur=()=>T.find(t=>t.id===S.sel);
+
+/* reading typed dates */
+const WD=[['sun','sunday','الأحد','الاحد'],['mon','monday','الاثنين','الإثنين'],['tue','tues','tuesday','الثلاثاء'],['wed','wednesday','الأربعاء','الاربعاء'],['thu','thur','thurs','thursday','الخميس'],['fri','friday','الجمعة'],['sat','saturday','السبت']];
+const MO=[['jan','january','يناير'],['feb','february','فبراير'],['mar','march','مارس'],['apr','april','أبريل','ابريل'],['may','مايو'],['jun','june','يونيو'],['jul','july','يوليو'],['aug','august','أغسطس','اغسطس'],['sep','sept','september','سبتمبر'],['oct','october','أكتوبر','اكتوبر'],['nov','november','نوفمبر'],['dec','december','ديسمبر']];
+const find=(a,w)=>a.findIndex(x=>x.includes(w)),mk=(y,m,d)=>{const t=new Date(Date.UTC(y,m-1,d));return t.getUTCMonth()===m-1&&d>0?iso(t):null};
+function guess(m,d,y){if(y)return mk(y<100?2000+ +y:+y,m,d);const r=mk(2026,m,d);return r&&diff(r,TODAY)>180?mk(2027,m,d):r}
+function single(s,other){s=s.trim();let m;if(!s)return null;
+ if(['today','اليوم'].includes(s))return TODAY;if(['tomorrow','tom','غدا','غدًا'].includes(s))return plus(TODAY,1);if(['next week','الأسبوع التالي'].includes(s))return plus(TODAY,7-dow(TODAY));
+ if(m=s.match(/^(?:\+|in |بعد )(\d+)(?: ?(?:d|days?|أيام|ايام|يوم))?$/))return plus(TODAY,+m[1]);
+ const w=find(WD,s.replace(/^next /,''));if(w>=0)return plus(TODAY,((w-dow(TODAY)+6)%7)+1);
+ if(m=s.match(/^(\d{4})-(\d\d?)-(\d\d?)$/))return mk(+m[1],+m[2],+m[3]);
+ if(m=s.match(/^(\d\d?)[\/.](\d\d?)(?:[\/.](\d{2,4}))?$/))return guess(+m[2],+m[1],m[3]);
+ if(m=s.match(/^(\d\d?) ?([^\d\s]+)\.?,?(?: (\d{4}))?$/)){const i=find(MO,m[2]);return i<0?null:guess(i+1,+m[1],m[3])}
+ if(m=s.match(/^([^\d\s]+)\.? (\d\d?),?(?: (\d{4}))?$/)){const i=find(MO,m[1]);return i<0?null:guess(i+1,+m[2],m[3])}
+ if(m=s.match(/^(\d\d?)$/)){if(other){let r=mk(+other.slice(0,4),+other.slice(5,7),+s);if(r&&r>other)r=null;return r}const r=mk(2026,12,+s);return r&&r>=TODAY?r:mk(2027,1,+s)}
+ return null}
+function read(raw){const s=raw.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).toLowerCase().replace(/\s+/g,' ').trim();const w=single(s);if(w)return{due:w};
+ const m=s.match(/^(.+?)\s*(?:–|—|→| to | الى | إلى | - |-)\s*(.+)$/);if(!m)return null;const due=single(m[2]),start=due&&single(m[1],due);return start&&due&&start<=due?{start,due}:null}
+
+/* saving, with the rules as they are today */
+function commit(t,kind,n,reason){const l=L(),old={...t};
+ if(kind==='req'){if(n.due===t.req)return;t.req=n.due;toast(t,old,n.due?l.chgR(one(n.due)):l.cleared,0);return draw()}
+ let{start,due}=n;if(!due)start=undefined;if(start&&start>due)start=due;if((start||'')===(t.start||'')&&(due||'')===(t.due||''))return;
+ const later=!t.ms&&t.due&&due>t.due,moved=(due||'')!==(t.due||'');t.start=start;t.due=due;if(later)t.push=(t.push||0)+1;if(due&&!t.ms)t.orig??=due;if(!due)t.rep=0;
+ const passes=t.req&&due>t.req&&!(old.due>t.req);
+ LOG.unshift(`${esc(t.nm[li()])}: ${l.start} ${start?one(start):'-'}, ${l.due} ${due?one(due):'-'}, ${l.push(t.push||0)}${reason?`, ${l.why}: ${esc(reason)}`:''}; ${passes?l.toldL:moved&&t.req?l.told:l.toldN}`);
+ const msg=!due?l.cleared:t.ms?l.chgM(one(due)):start||old.start?l.chg(range(start,due)):l.chg1(one(due));
+ if(S.v!=='c'||!P)toast(t,old,msg,later&&S.v==='a'?wdays(plus(old.due,1),due):0);else P.last={old,later:t.due>P.first.due?wdays(plus(P.first.due,1),t.due):0};
+ draw()}
+const whyBox=(n,id)=>`<div class="why" id="${id}"><p>${L().later(L().wd(Math.max(1,n)))}</p><select aria-label="${L().why}">${L().rs.map(r=>`<option>${r}`).join('')}</select><input placeholder="${L().det}" aria-label="${L().det}"></div>`;
+function toast(t,old,msg,why){clearTimeout(timer);const l=L(),e=$('toast');
+ e.innerHTML=`<div class="toast" role="status"><p><b>${msg}</b><br><small>${t.nm[li()]}</small></p>${why?whyBox(why,'tw')+`<button class="btn" id="tsave">${l.sr}</button>`:''}<div class="foot"><button class="btn" id="tundo">${l.undo}</button><button class="btn ghost sp" id="tclose">${l.close}</button></div></div>`;
+ const bye=()=>e.innerHTML='',arm=()=>{clearTimeout(timer);timer=setTimeout(bye,10000)};arm();
+ e.firstChild.onfocusin=()=>clearTimeout(timer);e.firstChild.onfocusout=arm;
+ $('tclose').onclick=bye;$('tundo').onclick=()=>{Object.keys(t).forEach(k=>delete t[k]);Object.assign(t,old);LOG.shift();bye();draw()};
+ if(why)$('tsave').onclick=()=>{LOG[0]+=`; ${l.why}: ${esc(e.querySelector('select').value)}`;e.querySelector('.why').outerHTML=`<p>${l.srd}</p>`;$('tsave').remove();draw()}}
+
+/* list and pane */
+function rowDates(t){const l=L();if(!t.due)return'';const late=isLate(t);
+ const main=S.fmt==='due'?`<span class="${late?'late':''}" ${t.start?`title="${l.start}: ${one(t.start)}"`:''}>${one(t.due)}</span>${t.start?`<span title="${l.start}: ${one(t.start)}">${bars}</span>`:''}`
+  :t.start&&t.start!==t.due?(()=>{const r=range(t.start,t.due),i=r.indexOf('–');return`<span>${r.slice(0,i)}–<span class="${late?'late':''}">${r.slice(i+1)}</span></span>`})():`<span class="${late?'late':''}">${one(t.due)}</span>`;
+ return`${t.ms?`<i class="dia ${late?'l':''}"></i>`:''}<span class="rd">${t.pause?pz:''}${main}</span>${t.orig&&t.orig!==t.due&&!t.ms?`<span class="was" title="${l.orig}">(${one(t.orig)})</span>`:''}${t.push?`<span class="bdg">${l.push(t.push)}</span>`:''}`}
+function paneDates(t){const l=L(),v=S.v,late=isLate(t),label=t.ms?l.ms:l.due;
+ const txt=t.due?range(t.start,t.due):l.ndue,cls=late?'late':!t.due||t.pause?'none':'';
+ const btn=t.can?`<button class="fld ${cls}" data-open="due" aria-haspopup="dialog" aria-expanded="${!!(P&&P.kind==='due')}">${cal}${txt}</button>`:v==='b'?`<button class="fld ${cls}" data-open="due">${cal}${txt}</button>`:`<span class="${cls}" ${v==='c'?`title="${l.ro}"`:''}>${txt}</span>`;
+ const rel=t.pause?`<span class="pz">${l.paused}</span>`:t.due&&near(t.due)?`<span class="pz">${near(t.due)}</span>`:'';
+ const hist=!t.ms&&t.orig&&t.due&&t.orig!==t.due,badge=late?`<span class="bdg late">${l.late}</span>`:'';
+ let x=`<span>${label}</span><div>${btn}${rel}${badge}`;
+ if(v==='a')x+=(hist?`<span class="was" title="${l.orig}">${l.was(one(t.orig))}</span>`:'')+(t.push?`<span class="bdg">${l.push(t.push)}</span>`:'');
+ if(v==='c')x+=`<div class="sub">${t.start?`<span>${l.wd(wdays(t.start,t.due))}</span>`:''}${hist?`<span>${l.hist(one(t.orig),t.push||1)}</span>`:''}${t.can?'':`<span>${l.ro}</span>`}</div>`;
+ if(v==='b'&&(t.req||t.can&&!t.ms))x+=`<div class="sub"><span>${l.req}: ${t.can?`<button class="lnk" data-open="req">${t.req?one(t.req):l.nreq}</button>`:one(t.req)}</span></div>`;
+ x+='</div>';
+ if(v!=='b'&&(t.req||t.can&&!t.ms))x+=`<span>${l.req}</span><div>${t.can?`<button class="fld ${t.req?'':'none'}" data-open="req">${cal}${t.req?one(t.req):l.nreq}</button>`:one(t.req)}</div>`;
+ return x}
+function draw(){const l=L(),t=cur(),r=document.documentElement;r.lang=S.lang;r.dir='ltr';$('app').dir=S.lang==='ar'?'rtl':'ltr';if(S.theme)r.dataset.theme=S.theme;
+ $('app').className='app'+(S.phone?' phone':'');$('stage').className='stage'+(S.phone&&innerWidth>=700?' framed':'');
+ $('view').innerHTML=`<div class="main"><h1>${l.h}</h1>${T.map(t=>`<button class="row ${t.id===S.sel?'on':''}" data-task="${t.id}"><span class="nm">${t.nm[li()]}</span>${rowDates(t)}</button>`).join('')}<h2>${l.log}</h2>${LOG.length?`<ul class="log">${LOG.slice(0,6).map(x=>`<li>${x}</li>`).join('')}</ul>`:`<p class="log">${l.none}</p>`}</div>`+
+ (t?`<div class="pane"><div class="ph"><button class="btn back" data-back>${l.back}</button><div class="ttl">${t.nm[li()]}</div>${t.pause?`<span class="was">${l.pausedBy}</span>`:''}</div><div class="pb"><div class="prop"><span>${l.as}</span><div>${t.can?(li()?'أنت':'You'):(li()?'سارة':'Sara')}</div>${paneDates(t)}${t.rep?`<span>${l.rep}</span><div>${l.weekly}</div>`:''}</div><h2>${l.desc}</h2><p class="pz">${l.dtx}</p></div></div>`:'');
+ $('sw').innerHTML=`<button data-v="-1" aria-label="Previous">←</button><span class="l">${NAMES[S.v]}</span><button data-v="1" aria-label="Next">→</button>
+ <button data-set="lang">${S.lang==='ar'?'English':'العربية'}</button>${innerWidth<700?'':`<button data-set="phone">${S.phone?'Desktop':'Phone'}</button>`}<button data-set="theme">Light / dark</button>
+ <label>Dates in rows <select id="fmt"><option value="range">19 – 26 Dec</option><option value="due">Due date and a mark</option><option value="num">Numbers, as today</option></select></label><button data-set="reset">Reset</button>`;
+ $('fmt').value=S.fmt}
+
+/* the picker */
+function open(kind){const t=cur(),k=kind==='req';P={kind,t,ro:!t.can,start:k?undefined:t.start,due:k?t.req:t.due,range:!k&&!!t.start,act:'due',hint:''};P.first={due:P.due,start:P.start};P.month=(P.due||TODAY).slice(0,7);P.focus=P.due||TODAY;pop(true)}
+function close(save){const p=P;if(!p)return;P=null;$('popup').innerHTML='';if(save&&!p.ro&&!(S.v==='c'&&p.kind==='due'))commit(p.t,p.kind,p,p.reason);if(p.last)toast(p.t,p.origTask||p.last.old,L().chg(range(p.t.start,p.t.due)),0);draw();$('view').querySelector(`[data-open=${p.kind}]`)?.focus()}
+const mshift=(m,n)=>iso(new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+n,1))).slice(0,7);
+function month(m,prev,next){const l=L(),p=P,t=p.t,first=m+'-01',lead=dow(first),len=new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).getUTCDate();
+ let{start,due}=p;if(p.drag){start=p.drag[0]<p.drag[1]?p.drag[0]:p.drag[1];due=p.drag[0]<p.drag[1]?p.drag[1]:p.drag[0];if(start===due)start=undefined}
+ const heads=[0,1,2,3,4,5,6].map(i=>`<small>${F(plus('2026-12-20',i),{weekday:S.lang==='ar'?'narrow':'short'}).slice(0,3)}</small>`).join('');
+ let x='';for(let i=1;i<=len;i++){const d=`${m}-${String(i).padStart(2,'0')}`,c=['d'];const r=start&&due&&start<due;
+  if(!work(d))c.push('off');if(d===TODAY)c.push('today');else if(d<TODAY)c.push('past');if(d===start&&p.kind==='due')c.push('s');if(d===due)c.push('e');if(r&&(d===start||d===due))c.push('r');if(r&&d>start&&d<due)c.push('mid');
+  if(p.kind==='due'&&!t.ms){if(t.orig&&t.orig!==t.due&&d===t.orig)c.push('orig');if(d===t.req)c.push('req')}
+  const dis=S.v==='a'&&p.range&&p.act==='start'&&p.due&&d>p.due;
+  x+=`<button class="${c.join(' ')}" data-d="${d}" tabindex="${d===p.focus?0:-1}" ${dis||p.ro?'disabled':''} ${i===1?`style="grid-column:${lead+1}"`:''} aria-label="${F(d,{dateStyle:'full'})}" title="${[c.includes('orig')?l.orig:'',c.includes('req')?l.req:'',work(d)?'':l.off].filter(Boolean).join(', ')}"><b>${i}</b></button>`}
+ return`<div><div class="mh">${prev?`<button data-m="-1" aria-label="Previous month"><span>‹</span></button>`:'<i></i>'}<span>${F(first,{month:'long',year:'numeric'})}</span>${next?`<button data-m="1" aria-label="Next month"><span>›</span></button>`:'<i></i>'}</div><div class="wk">${heads}${x}</div></div>`}
+function hint(){const l=L(),p=P,t=p.t;let h='',w='';
+ if(p.ro)return`<div class="hint">${l.ro}</div>`;if(p.bad)return`<div class="hint bad">${l.bad}</div>`;
+ if(p.kind==='req')h=p.due?F(p.due,{weekday:'long',day:'numeric',month:'long'}):'';
+ else if(p.range&&!p.due)h=S.v==='b'?(p.start?l.pickE:l.pickS):p.start?l.needDue:p.act==='start'?l.pickS:l.pickE;
+ else if(p.range&&!p.start)h=l.pickS;
+ else if(p.start&&p.due)h=`${F(p.start,{weekday:'short',day:'numeric',month:'short'})} – ${F(p.due,{weekday:'short',day:'numeric',month:'short'})}, ${l.wd(wdays(p.start,p.due))}`;
+ else if(p.due)h=F(p.due,{weekday:'long',day:'numeric',month:'long',...yr(p.due)});else if(S.v==='c')h=l.drag;
+ if(p.due&&!work(p.due)&&p.kind==='due')h+=`. ${l.off}`;
+ if(p.kind==='due'&&t.req&&p.due>t.req)w=l.pass(one(t.req));else if(!p.due&&t.rep&&p.kind==='due')w=l.stopRep;else if(t.pause)w=l.goesPause;
+ return`<div class="hint" aria-live="polite">${h}${w?`<span class="w">${w}</span>`:''}</div>`}
+const val=s=>s?F(s,{day:'numeric',month:'short',...yr(s)}):'';
+function body(){const l=L(),p=P,t=p.t,v=S.v,req=p.kind==='req',ms=t.ms;
+ const short=()=>`<div class="short">${[[l.today,TODAY],[l.tom,plus(TODAY,1)],[l.next,plus(TODAY,7-dow(TODAY))]].map(([n,d])=>`<button class="btn soft" data-q="${d}" title="${one(d)}">${n}</button>`).join('')}</div>`;
+ const key=!req&&!ms&&(t.orig&&t.orig!==t.due||t.req)?`<div class="key">${t.orig&&t.orig!==t.due?`<span><i class="ko"></i>${l.orig}</span>`:''}${t.req?`<span><i class="kr"></i>${l.req}</span>`:''}</div>`:'';
+ const box=(f,x)=>`<div class="box ${p.act===f&&(p.range||req||ms)||p.act===f?'act':''}"><input id="in-${f}" data-in="${f}" value="${val(p[f])}" placeholder="${f==='due'?l.type:l.start}" aria-label="${f==='start'?l.start:req?l.req:ms?l.ms:l.due}" autocomplete="off">${x&&(p[f]||f==='start')?`<button data-x="${f}" aria-label="${f==='start'?l.rmS:l.clr}" title="${f==='start'?l.rmS:l.clr}">✕</button>`:''}</div>`;
+ const mons=n=>`<div class="mons" id="mons">${month(p.month,1,n===1)}${n===2?month(mshift(p.month,1),0,1):''}</div>`;
+ if(req||ms||v==='a'&&!p.ro){const single=req||ms;
+  return`${single?box('due',1):`<div class="boxes"><div><span class="lab">${l.start}</span>${p.range?box('start',1):`<button class="add" data-on style="width:100%">${l.add}</button>`}</div><div><span class="lab">${l.due}</span>${box('due',1)}</div></div>`}
+  ${short()}<div id="hint">${hint()}</div>${mons(1)}${key}${p.range?`<div class="foot"><button class="btn pri sp" data-save>${l.done}</button></div>`:''}`}
+ if(v==='b'){const later=p.due&&p.first.due&&p.due>p.first.due;
+  return`${p.ro?'':`<div class="seg"><button data-seg="0" aria-pressed="${!p.range}">${l.one}</button><button data-seg="1" aria-pressed="${p.range}">${l.rng}</button></div><div class="boxes" ${p.range?'':'style="grid-template-columns:1fr"'}>${p.range?`<div><span class="lab">${l.start}</span>${box('start')}</div>`:''}<div><span class="lab">${l.due}</span>${box('due')}</div></div>`}
+  <div id="hint">${hint()}</div>${mons(2)}${key}${t.orig&&t.due&&t.orig!==t.due?`<div class="was">${l.hist(one(t.orig),t.push||1)}</div>`:''}
+  <div id="why">${later?whyBox(wdays(plus(p.first.due,1),p.due),'bw'):''}</div>
+  <div class="foot">${p.ro?`<button class="btn sp" data-cancel>${l.close}</button>`:`<button class="btn ghost" data-clear>${l.clr}</button><button class="btn sp" data-cancel>${l.cancel}</button><button class="btn pri" data-save ${p.range&&p.start&&!p.due?'disabled':''}>${l.save}</button>`}</div>`}
+ const n=p.start&&p.due?wdays(p.start,p.due):0,late=p.last?.later;
+ return`<div class="box act"><input id="in-line" data-in="line" value="${p.due?(p.start&&p.start!==p.due?`${val(p.start)} - ${val(p.due)}`:val(p.due)):''}" placeholder="${l.type2}" aria-label="${l.dates}" autocomplete="off">${p.due?`<button data-clear aria-label="${l.clr}" title="${l.clr}">✕</button>`:''}</div>
+ <div id="hint">${hint()}</div>${mons(1)}${key}
+ <div class="step"><span>${l.starts}</span><button class="btn" data-n="-1" ${n&&p.due?'':'disabled'} aria-label="-">−</button><output>${n?l.wd(n):l.noStart}</output><button class="btn" data-n="1" ${p.due?'':'disabled'} aria-label="+">+</button></div>
+ ${late?whyBox(late,'cw'):''}${p.last?`<div class="foot"><button class="btn" data-undo>${l.undo}</button><button class="btn pri sp" data-cancel>${l.close}</button></div>`:''}`}
+function pop(focus){const wide=S.v==='b'&&P.kind==='due'&&!P.t.ms,old=$('popup').querySelector('.pop'),why=[...$('popup').querySelectorAll('.why select,.why input')].map(e=>e.value),top=old?.scrollTop;
+ $('popup').innerHTML=`<div class="veil"></div><div class="pop ${wide?'wide':''}" role="dialog" aria-label="${L().dates}">${body()}</div>`;
+ const e=$('popup').lastChild;[...e.querySelectorAll('.why select,.why input')].forEach((x,i)=>{if(why[i])x.value=why[i]});if(top)e.scrollTop=top;
+ if(!S.phone){const A=$('app').getBoundingClientRect(),b=$('view').querySelector(`[data-open=${P.kind}]`).getBoundingClientRect(),w=e.offsetWidth;let x=S.lang==='ar'?b.right-A.left-w:b.left-A.left;x=Math.max(8,Math.min(x,A.width-w-8));e.style.left=x+'px';e.style.top=Math.max(8,Math.min(b.bottom-A.top+4,A.height-e.offsetHeight-8))+'px'}
+ if(focus)(S.phone?e.querySelector('.d[tabindex="0"]'):e.querySelector('#in-due,#in-line')||e.querySelector('[tabindex="0"]'))?.focus({preventScroll:true});if(focus&&!S.phone)e.querySelector('#in-due,#in-line')?.select()}
+function soft(){$('mons').innerHTML=month(P.month,1,S.v!=='b'||!!P.t.ms||P.kind==='req')+(S.v==='b'&&!P.t.ms&&P.kind==='due'?month(mshift(P.month,1),0,1):'');$('hint').innerHTML=hint()}
+function live(){/* C saves every change at once */const p=P;p.origTask??={...p.t};if(p.last){LOG.shift();Object.keys(p.t).forEach(k=>delete p.t[k]);Object.assign(p.t,p.origTask);p.last=null}commit(p.t,'due',{start:p.start,due:p.due});if(!p.last)draw();pop()}
+function show(d){const m=d.slice(0,7);if(m!==P.month&&!(S.v==='b'&&m===mshift(P.month,1)))P.month=m;P.focus=d}
+function pick(d){const p=P,simple=p.kind==='req'||p.t.ms;P.bad=0;show(d);
+ if(simple){p.due=d;return close(true)}
+ if(S.v==='a'){if(!p.range){p.due=d;return close(true)}
+  if(p.act==='start'){p.start=d;p.act='due'}else{p.due=d;if(p.start>d)p.start=d;if(!p.start)p.act='start'}return pop()}
+ if(S.v==='b'){if(!p.range)p.due=d;else if(p.due&&!p.start&&d<=p.due)p.start=d;else if(p.start&&!p.due&&d>=p.start)p.due=d;else{p.start=d;p.due=undefined}return pop()}
+ p.start=undefined;p.due=d;live()}
+$('app').addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
+ if(q('.veil'))return S.v==='b'&&P.kind==='due'&&!P.t.ms?close(false):close(true);
+ if(b=q('[data-task]')){S.sel=+b.dataset.task;return draw()}if(q('[data-back]')){S.sel=0;return draw()}
+ if(b=q('[data-open]')){open(b.dataset.open);return}if(!P)return;
+ if(b=q('[data-m]')){P.month=mshift(P.month,+b.dataset.m);P.focus=P.month+'-01';return soft()}
+ if(b=q('[data-q]'))return pick(b.dataset.q);
+ if(q('[data-on]')){P.range=true;P.act='start';pop();$('in-start').focus();return}
+ if(b=q('[data-x]')){if(b.dataset.x==='start'){P.range=false;P.start=undefined;P.act='due';return pop()}P.due=P.start=undefined;return close(true)}
+ if(b=q('[data-seg]')){P.range=b.dataset.seg==='1';if(!P.range)P.start=undefined;P.act=P.range?'start':'due';return pop()}
+ if(q('[data-clear]')){P.start=P.due=undefined;P.range=false;return S.v==='c'?live():pop()}
+ if(q('[data-cancel]'))return close(false);
+ if(q('[data-save]')){const w=$('bw');if(w)P.reason=[w.querySelector('select').selectedIndex?w.querySelector('select').value:'',w.querySelector('input').value].filter(Boolean).join(', ');return close(true)}
+ if(b=q('[data-n]')){const n=(P.start?wdays(P.start,P.due):0)+ +b.dataset.n;P.start=n<1?undefined:backWd(P.due,n);return live()}
+ if(q('[data-undo]')){const t=P.t,o=P.origTask;Object.keys(t).forEach(k=>delete t[k]);Object.assign(t,o);LOG=[];P=null;$('popup').innerHTML='';draw();return}
+ if((b=q('[data-d]'))&&!P.skip&&(S.v!=='c'||P.kind==='req'||P.t.ms||e.detail===0))pick(b.dataset.d)});
+/* C: drag over days */
+const at=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest?.('[data-d]')?.dataset.d;
+$('app').addEventListener('pointerdown',e=>{if(P&&S.v==='c'&&P.kind==='due'&&!P.t.ms&&at(e)){e.preventDefault();P.drag=[at(e),at(e)]}});
+addEventListener('pointermove',e=>{const d=P?.drag&&at(e);if(d&&d!==P.drag[1]){P.drag[1]=d;soft()}});
+addEventListener('pointerup',()=>{if(!P?.drag)return;const[a,b]=P.drag.sort();P.drag=null;P.due=b;P.start=a<b?a:undefined;show(b);live()});
+/* typing */
+$('app').addEventListener('focusin',e=>{const f=e.target.dataset?.in;if(P&&f&&f!=='line'&&P.act!==f){P.act=f;document.querySelectorAll('.box').forEach(b=>b.classList.toggle('act',b.contains(e.target)));soft()}});
+$('app').addEventListener('input',e=>{const f=e.target.dataset?.in;if(!f)return;const r=read(e.target.value),p=P;p.bad=e.target.value.trim()&&!r;p.typed=1;
+ if(r){if(r.start&&p.kind==='due'&&!p.t.ms){p.start=r.start;p.due=r.due;p.range=true}else if(f==='start'){if(p.due&&r.due>p.due)p.bad=1;else p.start=r.due}else{p.due=r.due;if(f==='line'||p.start>p.due)p.start=f==='line'?undefined:p.due}show(r.due)}soft()});
+$('app').addEventListener('keydown',e=>{if(!P)return;if(e.key==='Escape'){e.preventDefault();return close(false)}
+ const f=e.target.dataset?.in;if(f&&e.key==='Enter'){e.preventDefault();if(P.bad)return;if(f==='line')return live();if(P.kind==='due'&&P.range&&!(P.start&&P.due)){P.act=P.start?'due':'start';pop();return $('in-'+P.act).focus()}if(S.v==='b'&&P.kind==='due'&&!P.t.ms)return pop();return close(true)}
+ if(f&&e.key==='ArrowDown'){e.preventDefault();return $('mons').querySelector('[tabindex="0"]')?.focus()}
+ const d=e.target.dataset?.d;if(!d)return;const s=S.lang==='ar'?-1:1,m={ArrowRight:s,ArrowLeft:-s,ArrowDown:7,ArrowUp:-7}[e.key];if(m){e.preventDefault();show(plus(d,m));soft();$('mons').querySelector('[tabindex="0"]').focus()}});
+/* control bar */
+const turn=n=>{const k='abc';S.v=k[(k.indexOf(S.v)+n+3)%3];location.hash=S.v;P=null;$('popup').innerHTML=$('toast').innerHTML='';draw()};
+$('sw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v)return turn(+b.dataset.v);P=null;$('popup').innerHTML=$('toast').innerHTML='';
+ const k=b.dataset.set;if(k==='lang')S.lang=S.lang==='ar'?'en':'ar';if(k==='phone'){S.phone=!S.phone}if(k==='theme'){S.theme=(S.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))==='dark'?'light':'dark'}if(k==='reset'){T=T0();LOG=[]}draw()});
+$('sw').addEventListener('change',e=>{if(e.target.id==='fmt'){S.fmt=e.target.value;draw()}});
+addEventListener('keydown',e=>{if(P||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1);if(e.key.toLowerCase()==='d'&&cur()?.can){e.preventDefault();open('due')}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(NAMES[h]&&h!==S.v){S.v=h;P=null;$('popup').innerHTML='';draw()}});
+addEventListener('resize',()=>{if(innerWidth<700&&!S.phone)S.phone=true;if(!P)draw()});
+if(NAMES[location.hash.slice(1)])S.v=location.hash.slice(1);if(S.phone)S.sel=0;draw();
+}
+</script>
+</body>
+</html>
