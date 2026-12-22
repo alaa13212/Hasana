@@ -43,6 +43,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectMapping> ProjectMappings => Set<ProjectMapping>();
 
+    public DbSet<AsanaPortfolio> AsanaPortfolios => Set<AsanaPortfolio>();
+
+    public DbSet<AsanaPortfolioItem> AsanaPortfolioItems => Set<AsanaPortfolioItem>();
+
     public DbSet<AsanaUser> AsanaUsers => Set<AsanaUser>();
 
     public DbSet<RawItem> RawItems => Set<RawItem>();
@@ -50,6 +54,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ImportLoad> ImportLoads => Set<ImportLoad>();
 
     public DbSet<ImportLoadProject> ImportLoadProjects => Set<ImportLoadProject>();
+
+    public DbSet<ImportLoadPortfolio> ImportLoadPortfolios => Set<ImportLoadPortfolio>();
 
     public DbSet<ImportReportEntry> ImportReportEntries => Set<ImportReportEntry>();
 

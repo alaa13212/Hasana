@@ -43,6 +43,27 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Archived portfolio left out|Left out of the portfolio|Can no longer edit the portfolio|Team not added to the portfolio")]
+    [InlineData("ar", "محفظة مؤرشفة لم تُستورد|لم يُضف إلى المحفظة|فقد صلاحية تعديل المحفظة|فريق لم يُضف إلى المحفظة")]
+    public void What_a_portfolio_lost_is_listed_under_its_name(string code, string kinds)
+    {
+        IReadOnlyList<ImportReportRow> entries =
+        [
+            new(1, ImportReportKind.PortfolioArchived, "4001", "Launches", null, null),
+            new(2, ImportReportKind.PortfolioItemDropped, "4001", "Launches", "Lobby", null),
+            new(3, ImportReportKind.PortfolioEditingLost, "4001", "Launches", "Omar Said", null),
+            new(4, ImportReportKind.PortfolioTeamDropped, "4001", "Launches", "Sales", null),
+        ];
+
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Count));
+
+        Assert.Equal("Launches", report.Find("h3").TextContent.Trim());
+        Assert.Equal(kinds.Split('|'), report.FindAll("#import-report-4001 li .text-muted").Select(kind => kind.TextContent));
+        Assert.Contains("Omar Said", report.FindAll("#import-report-4001 li")[2].TextContent);
+        AssertFitsAPhone(report);
+    }
+
+    [Theory]
     [InlineData("en", "Start date of a task dropped|Dependency dropped, this import did not bring in both tasks|Dependency dropped, a task would wait on itself|Dependency dropped, a task already has 30 links")]
     [InlineData("ar", "حُذف تاريخ بدء مهمة|حُذف اعتماد لم يجلب هذا الاستيراد مهمتيه كلتيهما|حُذف اعتماد يجعل مهمة تنتظر نفسها|حُذف اعتماد لأن لإحدى مهمتيه 30 رابطًا بالفعل")]
     public void A_dropped_dependency_names_the_task_that_waits_and_the_one_it_waits_on(string code, string kinds)

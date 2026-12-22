@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,8 @@ namespace Hasana.Domain.Portfolios;
 
 /// <summary>A named collection of projects and other portfolios owned by one team, which grants nothing on what it lists.</summary>
 [Index(nameof(TeamId))]
-public sealed class Portfolio : INamed
+[Index(nameof(ImportLoadId), nameof(AsanaGid))]
+public sealed class Portfolio : INamed, IImported
 {
     private static readonly PortfolioColumn[] DEFAULT_COLUMNS =
         [PortfolioColumn.OwningTeam, PortfolioColumn.ProjectOwner, PortfolioColumn.MilestoneProgress, PortfolioColumn.LateTasks, PortfolioColumn.LastStatusUpdate];
@@ -28,7 +30,13 @@ public sealed class Portfolio : INamed
     /// <summary>The columns the portfolio's table shows, in the order of <see cref="PortfolioColumn" />.</summary>
     public PortfolioColumn[] Columns { get; private set; } = DEFAULT_COLUMNS;
 
+    public long? ImportLoadId { get; set; }
+
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
     public Team Team { get; set; } = null!;
+
+    public ImportLoad? ImportLoad { get; set; }
 
     /// <summary>The people added to the portfolio, who may read it.</summary>
     public List<PortfolioMember> Members { get; set; } = new();

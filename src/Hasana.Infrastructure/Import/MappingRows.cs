@@ -9,12 +9,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage, IMappingNotices notices, TimeProvider clock) : IMappingRows
+internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage, IPortfolioRows portfolios, IMappingNotices notices, TimeProvider clock) : IMappingRows
 {
     public async Task AddAsync(long starterId, CancellationToken cancellationToken)
     {
         await AddProjectRowsAsync(cancellationToken);
         await AddUserRowsAsync(cancellationToken);
+        await portfolios.SyncAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await notices.SyncAsync(starterId, isActorTold: true, cancellationToken);
     }

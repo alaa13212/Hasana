@@ -1,7 +1,7 @@
 namespace Hasana.Application.Import;
 
 /// <summary>
-///     An Import report as its page shows it: the loads that left one, latest first, the one shown, and some of its entries in order, project by project, of which there are
+///     An Import report as its page shows it: the loads that left one, latest first, the one shown, and some of its entries in order, by the project or portfolio they are about, of which there are
 ///     <paramref name="Count" />.
 /// </summary>
 public sealed record ImportReportView(IReadOnlyList<ImportReportLoad> Loads, ImportReportLoad? Load, IReadOnlyList<ImportReportRow> Entries, int Count)

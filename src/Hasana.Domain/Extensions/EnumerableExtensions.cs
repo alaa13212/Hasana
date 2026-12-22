@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Extensions;
 
-/// <summary>Helpers for sequences.</summary>
+/// <summary>Helpers for sequences and counts.</summary>
 public static class EnumerableExtensions
 {
     /// <summary>The items in order, less each one whose key is that of the item kept just before it.</summary>
@@ -14,5 +14,12 @@ public static class EnumerableExtensions
         }
 
         return kept;
+    }
+
+    /// <summary>The key with the highest count; null when two share it or there is none.</summary>
+    public static TKey? KeyWithMost<TKey>(this IReadOnlyDictionary<TKey, int> counts) where TKey : struct
+    {
+        TKey[] leading = counts.Where(count => count.Value == counts.Values.Max()).Select(count => count.Key).ToArray();
+        return leading.Length == 1 ? leading[0] : null;
     }
 }

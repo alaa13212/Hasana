@@ -20,7 +20,9 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
 
         long? next = await db.ImportLoadProjects.Where(project => project.LoadId == load.Id && !project.IsDone).OrderBy(project => project.Position)
             .Select(project => (long?)project.ProjectId).FirstOrDefaultAsync(cancellationToken);
-        return new ImportStep(load.Id, load.Slice, load.StartedById, next);
+        long? nextPortfolio = next is not null ? null : await db.ImportLoadPortfolios.Where(portfolio => portfolio.LoadId == load.Id && !portfolio.IsDone).OrderBy(portfolio => portfolio.Position)
+            .Select(portfolio => (long?)portfolio.PortfolioId).FirstOrDefaultAsync(cancellationToken);
+        return new ImportStep(load.Id, load.Slice, load.StartedById, next) { AsanaPortfolioId = nextPortfolio };
     }
 
     public Task DoneAsync(ImportStep step, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
@@ -30,8 +32,11 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
         if (load is null)
             throw new ImportEndedException();
 
-        ImportLoadProject project = await db.ImportLoadProjects.SingleAsync(row => row.LoadId == load.Id && row.ProjectId == step.AsanaProjectId, cancellationToken);
-        project.IsDone = true;
+        if (step.AsanaPortfolioId is { } portfolioId)
+            (await db.ImportLoadPortfolios.SingleAsync(row => row.LoadId == load.Id && row.PortfolioId == portfolioId, cancellationToken)).IsDone = true;
+        else
+            (await db.ImportLoadProjects.SingleAsync(row => row.LoadId == load.Id && row.ProjectId == step.AsanaProjectId, cancellationToken)).IsDone = true;
+
         load.Slice++;
         await jobs.EnqueueAsync(new ImportSlice(load.Id, load.Slice), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);

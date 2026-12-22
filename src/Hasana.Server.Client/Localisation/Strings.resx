@@ -4336,7 +4336,7 @@
     <value>Import into Hasana</value>
   </data>
   <data name="AsanaImportHint" xml:space="preserve">
-    <value>Load the crawl into Hasana. A trial of a few projects can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
+    <value>Load the crawl into Hasana. A trial of a few projects, with the portfolios holding them, can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
   </data>
   <data name="AsanaImportStartTrial" xml:space="preserve">
     <value>Start trial import</value>
@@ -4387,7 +4387,7 @@
     <value>{0} of {1} projects imported</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>Added: {0}, {1}, {2}, {3}</value>
+    <value>Added: {0}, {1}, {2}, {3}, {4}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
     <value>The tasks were kept, but the links between them could not be written as mentions. These tasks still hold their Asana links:</value>
@@ -6364,7 +6364,7 @@
     <value>Import report</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>What the import dropped or changed on its way into Hasana.</value>
+    <value>What the import dropped or changed in each project and portfolio.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>This import dropped and changed nothing.</value>
@@ -6395,6 +6395,69 @@
   </data>
   <data name="ImportReportKindMilestoneMadeTask" xml:space="preserve">
     <value>Milestone became a task</value>
+  </data>
+  <data name="AsanaMappingPortfolios" xml:space="preserve">
+    <value>Portfolios and teams</value>
+  </data>
+  <data name="AsanaMappingPortfoliosHint" xml:space="preserve">
+    <value>Each portfolio goes to the team that owns most of its projects, unless you choose another. Choose one where teams tie or none of its projects goes to a team: an import cannot start without it. Portfolios archived in Asana, or that Asana does not show, are left out.</value>
+  </data>
+  <data name="AsanaImportPortfoliosNoTeam" xml:space="preserve">
+    <value>These portfolios have no team yet:</value>
+  </data>
+  <data name="RefusalImportPortfoliosHaveNoTeam" xml:space="preserve">
+    <value>Some portfolios have no team yet. Choose a team for each first.</value>
+  </data>
+  <data name="ImportReportKindPortfolioArchived" xml:space="preserve">
+    <value>Archived portfolio left out</value>
+  </data>
+  <data name="ImportReportKindPortfolioItemDropped" xml:space="preserve">
+    <value>Left out of the portfolio</value>
+  </data>
+  <data name="ImportReportKindPortfolioEditingLost" xml:space="preserve">
+    <value>Can no longer edit the portfolio</value>
+  </data>
+  <data name="ImportReportKindPortfolioTeamDropped" xml:space="preserve">
+    <value>Team not added to the portfolio</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosZero" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosOne" xml:space="preserve">
+    <value>{0} portfolio</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosTwo" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosFew" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosMany" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosOther" xml:space="preserve">
+    <value>{0} portfolios</value>
+  </data>
+  <data name="ImportReportKindPortfolioUnavailable" xml:space="preserve">
+    <value>Left out: Asana did not show it</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressZero" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressOne" xml:space="preserve">
+    <value>{0} of {1} portfolio imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressTwo" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressFew" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressMany" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
+  </data>
+  <data name="AsanaImportPortfolioProgressOther" xml:space="preserve">
+    <value>{0} of {1} portfolios imported</value>
   </data>
   <data name="ImportReportKindTaskStartDateDropped" xml:space="preserve">
     <value>Start date of a task dropped</value>

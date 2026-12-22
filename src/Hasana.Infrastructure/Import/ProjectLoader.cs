@@ -20,7 +20,7 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
     {
         AsanaProject asana = await db.AsanaProjects.AsNoTracking().SingleAsync(project => project.Id == load.AsanaProjectId, cancellationToken);
         await imported.RemoveAsync(new ImportRemoval(load.LoadId, asana.Gid), cancellationToken);
-        RawProjectItems items = crawl.ItemsOf(asana.Id);
+        StoredRawItems items = crawl.ItemsOf(asana.Id);
         JsonObject record = await items.ReadAsync(RawItemKind.Project, asana.Gid, cancellationToken) as JsonObject ?? throw new InvalidOperationException($"The crawl holds no record of the project {asana.Gid}.");
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         ProjectStructure structure = await AddStructureAsync(new ProjectFacts(asana, record, await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken), load.LoadId)

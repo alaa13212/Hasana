@@ -19,6 +19,9 @@ internal sealed class FakeAsana : HttpMessageHandler
     private const string API_PATH = "/api/1.0/";
     private const string DOWNLOAD_HOST = "asanausercontent.example";
 
+    /// <summary>What Asana gives of each project and portfolio a portfolio lists, whatever is asked for.</summary>
+    private static readonly string[] COMPACT_FIELDS = ["name", "resource_subtype"];
+
     private static readonly Dictionary<string, bool> KNOWN_TOKENS = new() { [TOKEN] = true, [SECOND_TOKEN] = true };
     private static readonly Dictionary<string, string> KNOWN_FILES = new() { ["3001"] = "a picture", ["3003"] = "the plan" };
 
@@ -140,35 +143,41 @@ internal sealed class FakeAsana : HttpMessageHandler
 
         if (Errors.TryGetValue(asked, out HttpStatusCode error))
             return Reply(error, """{"errors":[]}""");
-        if (Changed.TryGetValue(page, out string? changed))
-            return Reply(HttpStatusCode.OK, OnlyAsked(changed, query["opt_fields"]));
-        if (asked.EndsWith("/custom_fields", StringComparison.Ordinal))
+        Changed.TryGetValue(page, out string? changed);
+        if (changed is null && asked.EndsWith("/custom_fields", StringComparison.Ordinal))
             return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
 
-        string json = Recorded(NameOf(asked.Split('/'), query["offset"])) ?? """{"data":[]}""";
-        return Reply(HttpStatusCode.OK, OnlyAsked(json, query["opt_fields"]));
+        string json = changed ?? Recorded(NameOf(asked.Split('/'), query["offset"])) ?? """{"data":[]}""";
+        string[]? fields = asked.Split('/') is ["portfolios", _, "items"] ? COMPACT_FIELDS : query["opt_fields"]?.Split(',');
+        return Reply(HttpStatusCode.OK, fields is null ? json : Only(json, fields));
     }
 
-    /// <summary>The reply <paramref name="json" /> with each record cut to its id, its type and the fields <paramref name="asked" /> names; whole when none are named or it is no list or record.</summary>
-    private static string OnlyAsked(string json, string? asked)
+    /// <summary><paramref name="reply" /> with only <paramref name="fields" /> and what Asana always gives.</summary>
+    private static string Only(string reply, string[] fields)
     {
-        if (asked is null || JsonNode.Parse(json) is not JsonObject reply)
-            return json;
+        if (JsonNode.Parse(reply) is not JsonObject answer)
+            return reply;
 
-        HashSet<string> fields = asked.Split(',').Select(field => field.Split('.')[0]).Concat(["gid", "resource_type"]).ToHashSet();
-        IEnumerable<JsonObject> records = reply["data"] switch
+        Keep(answer["data"], fields);
+        return answer.ToJsonString();
+    }
+
+    /// <summary>Removes from <paramref name="node" /> what <paramref name="fields" /> do not name, but for what Asana always gives.</summary>
+    private static void Keep(JsonNode? node, string[] fields)
+    {
+        foreach (JsonNode? item in node as JsonArray ?? [])
+            Keep(item, fields);
+
+        if (node is not JsonObject record)
+            return;
+
+        foreach (string name in record.Select(property => property.Key).Where(key => key is not ("gid" or "resource_type")).ToList())
         {
-            JsonArray list => list.OfType<JsonObject>(),
-            JsonObject record => [record],
-            _ => [],
-        };
-        foreach (JsonObject record in records)
-        {
-            foreach (string left in record.Select(field => field.Key).Where(field => !fields.Contains(field)).ToList())
-                record.Remove(left);
+            if (!fields.Any(field => field == name || field.StartsWith($"{name}.", StringComparison.Ordinal)))
+                record.Remove(name);
+            else
+                Keep(record[name], fields.Where(field => field.StartsWith($"{name}.", StringComparison.Ordinal)).Select(field => field[(name.Length + 1)..]).ToArray());
         }
-
-        return reply.ToJsonString();
     }
 
     /// <summary>The name of the recording of what <paramref name="path" /> asks for.</summary>

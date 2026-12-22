@@ -22,7 +22,7 @@ internal interface IImportedWork
     Task HoldTasksAsync(long[] taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Removes the projects, tasks, tags, dependencies still to be made and Import report entries of <paramref name="removal" /> with all that belongs to them and queues the release of their files in the same transaction, in pages.
+    ///     Removes the projects, portfolios, tasks, tags, dependencies still to be made and Import report entries of <paramref name="removal" /> with all that belongs to them and queues the release of their files in the same transaction, in pages.
     ///     The context forgets everything it tracked, so a caller reads again what it still needs.
     /// </summary>
     Task RemoveAsync(ImportRemoval removal, CancellationToken cancellationToken);

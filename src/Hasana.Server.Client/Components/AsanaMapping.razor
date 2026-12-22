@@ -17,6 +17,11 @@
     <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnChangeKind="ChangeKindAsync" OnSignOff="SignOffAsync"
                       OnSentBack="() => ReloadAsync()" OnShowMore="ShowMoreProjectsAsync"/>
 
+    @if (view.PortfolioCount > 0 && Import is not { HasBulkImport: true })
+    {
+        <AsanaPortfolioRows Rows="view.Portfolios" TotalCount="view.PortfolioCount" IsClosed="view.IsClosed" IsLoading="Import is { IsLoading: true }" Teams="_teams" OnChangeTeam="ChangePortfolioTeamAsync" OnShowMore="ShowMorePortfoliosAsync"/>
+    }
+
     @if (Person.IsWorkspaceAdmin)
     {
         <AsanaPeopleTable IsClosed="view.IsClosed" Users="view.Users" TotalCount="view.UserCount" OnChooseArrival="ChooseArrivalAsync" OnShowMore="ShowMoreUsersAsync"/>
@@ -32,6 +37,10 @@
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
 
+    /// <summary>The import as its page reads it for a workspace admin; null for anyone else.</summary>
+    [Parameter]
+    public AsanaImportView? Import { get; set; }
+
     protected override IEnumerable<LiveItem> Watching => [LiveItem.ImportMapping];
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -45,6 +54,8 @@
 
     private Task ChangeTeamAsync(ProjectTeamChoice choice) => ActAsync(() => Mapping.ChangeTeamAsync(choice, CancellationToken.None));
 
+    private Task ChangePortfolioTeamAsync(PortfolioTeamChoice choice) => ActAsync(() => Mapping.ChangePortfolioTeamAsync(choice, CancellationToken.None));
+
     private Task ChangeKindAsync(ProjectKindChoice choice) => ActAsync(() => Mapping.ChangeKindAsync(choice, CancellationToken.None));
 
     private Task SignOffAsync(ProjectSignOff signOff) => ActAsync(() => Mapping.SignOffAsync(signOff, CancellationToken.None));
@@ -56,6 +67,12 @@
     private Task ShowMoreProjectsAsync() => ActAsync(() =>
     {
         _query.ProjectPages++;
+        return Task.CompletedTask;
+    });
+
+    private Task ShowMorePortfoliosAsync() => ActAsync(() =>
+    {
+        _query.PortfolioPages++;
         return Task.CompletedTask;
     });
 
