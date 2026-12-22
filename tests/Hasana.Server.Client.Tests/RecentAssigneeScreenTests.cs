@@ -133,7 +133,7 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_late_answer_leaves_an_open_list_as_it_is_until_it_opens_again()
+    public async Task A_late_answer_leaves_an_open_list_as_it_is_until_it_opens_again()
     {
         TaskCompletionSource<IReadOnlyList<RecentAssignee>> held = Server.Hold<ITaskService, IReadOnlyList<RecentAssignee>>(service => service.GetRecentAssigneesAsync(0, false, default));
         IRenderedComponent<TaskPane> pane = ShowPane();
@@ -145,8 +145,8 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
         pane.WaitForState(() => pane.RenderCount > renders);
         Assert.Equal(before, Listed(pane, "task-assignee"));
 
-        pane.Find("#task-assignee").Click();
-        pane.Find("#task-assignee").Click();
+        await pane.Find("#task-assignee").ClickAsync();
+        await pane.Find("#task-assignee").ClickAsync();
         Assert.Contains($"[{Text("RecentAssignees")}]", Listed(pane, "task-assignee"));
     }
 
