@@ -5361,6 +5361,15 @@
   <data name="StartDateCleared" xml:space="preserve">
     <value>أُزيل تاريخ البدء</value>
   </data>
+  <data name="TaskMarkedComplete" xml:space="preserve">
+    <value>حُدّدت المهمة كمكتملة</value>
+  </data>
+  <data name="TaskReopened" xml:space="preserve">
+    <value>أُعيد فتح المهمة</value>
+  </data>
+  <data name="TaskDeclined" xml:space="preserve">
+    <value>رُفض الطلب</value>
+  </data>
   <data name="Undo" xml:space="preserve">
     <value>تراجع</value>
   </data>
@@ -6191,6 +6200,12 @@
   </data>
   <data name="PortfolioMilestonesReached" xml:space="preserve">
     <value>{0} من {1}</value>
+  </data>
+  <data name="PortfolioCardKind" xml:space="preserve">
+    <value>محفظة</value>
+  </data>
+  <data name="MoreFields" xml:space="preserve">
+    <value>حقول أخرى</value>
   </data>
   <data name="PortfolioColumns" xml:space="preserve">
     <value>الأعمدة</value>

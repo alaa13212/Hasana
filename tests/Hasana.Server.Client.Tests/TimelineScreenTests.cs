@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
@@ -140,7 +141,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Assert.Equal("Mona Al-Saud", page.Find("#timeline-task-20 .avatar-initials").GetAttribute("aria-label"));
         Assert.Contains("2", page.Find("#timeline-task-20 .badge").TextContent);
         Assert.Equal(direction, page.Find("#timeline-task-20 .timeline-badges").GetAttribute("dir"));
-        Assert.Contains(new DateOnly(2026, 12, 10).ToString("d"), page.Find("#timeline-task-20").GetAttribute("title"));
+        Assert.Contains(new DateOnly(2026, 12, 10).ToString("d", CultureInfo.CurrentCulture), page.Find("#timeline-task-20").GetAttribute("title"));
     }
 
     [Fact]
@@ -284,7 +285,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Assert.Equal("ltr", page.Find(".timeline-grid").Closest("[dir]")?.GetAttribute("dir"));
         Assert.All(page.FindAll(".timeline-name"), name => Assert.Equal("ltr", name.Closest("[dir], bdi")?.GetAttribute("dir")));
         Assert.Equal(columns, page.FindAll("#timeline-grid [role=columnheader]").Select(head => head.TextContent.Trim()));
-        Assert.Equal(["Sketch the hero", "Mona Al-Saud", new DateOnly(2026, 12, 6).ToString("d"), new DateOnly(2026, 12, 10).ToString("d")],
+        Assert.Equal(["Sketch the hero", "Mona Al-Saud", new DateOnly(2026, 12, 6).ToString("d", CultureInfo.CurrentCulture), new DateOnly(2026, 12, 10).ToString("d", CultureInfo.CurrentCulture)],
             page.FindAll("#timeline-grid-task-20 [role=cell]").Select(cell => cell.TextContent.Trim()));
         Assert.Equal(page.FindAll(".timeline-canvas .timeline-row").Count, page.FindAll("#timeline-grid .timeline-row").Count);
     }

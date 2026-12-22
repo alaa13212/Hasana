@@ -2,6 +2,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Settings
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @inject IUndoOffers UndoOffers
@@ -28,6 +29,10 @@
                     else if (offer.Dates is { } dates)
                     {
                         <p class="text-sm font-semibold">@DateSentence(dates)</p>
+                    }
+                    else if (offer.Status is { } status)
+                    {
+                        <p class="text-sm font-semibold">@StatusSentence(status)</p>
                     }
                     <p class="text-muted text-xs"><UserText Text="@offer.TaskName"/></p>
                 </div>
@@ -128,6 +133,13 @@
 
         return Localizer.WithUserText("AssignedToPerson", assignment.TeamName ?? string.Empty);
     }
+
+    private string StatusSentence(WorkStatus status) => status switch
+    {
+        WorkStatus.Done => Localizer["TaskMarkedComplete"],
+        WorkStatus.Rejected => Localizer["TaskDeclined"],
+        _ => Localizer["TaskReopened"],
+    };
 
     private string DateSentence(DateChangeResult change)
     {

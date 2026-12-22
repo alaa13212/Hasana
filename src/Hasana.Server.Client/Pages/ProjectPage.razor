@@ -7,8 +7,10 @@
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject IProjectOverviewService OverviewService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -356,7 +358,7 @@ else
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
+        ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
 
     private Task SetArchivedAsync(bool isArchived)
     {

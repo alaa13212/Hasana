@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222134644_AddExpandedSubtasks";
+    public override string LastMigrationId => "20261222175114_AddExpandedSubtasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4384,6 +4384,140 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("related_tasks");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.StatusChange", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.PrimitiveCollection<long[]>("ActivityIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("activity_ids");
+
+                b.Property<long>("ActorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("actor_id");
+
+                b.Property<long?>("AssigneeId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("assignee_id");
+
+                b.Property<long?>("AssigneeTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("assignee_team_id");
+
+                b.Property<DateTimeOffset?>("ClosedAtAfter")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at_after");
+
+                b.Property<DateTimeOffset?>("ClosedAtBefore")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at_before");
+
+                b.Property<bool>("DidDropStartDate")
+                    .HasColumnType("boolean")
+                    .HasColumnName("did_drop_start_date");
+
+                b.Property<long?>("EndedPauseId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("ended_pause_id");
+
+                b.PrimitiveCollection<long[]>("EndedRoundIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("ended_round_ids");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<DateOnly?>("HeldMilestoneLateFor")
+                    .HasColumnType("date")
+                    .HasColumnName("held_milestone_late_for");
+
+                b.PrimitiveCollection<long[]>("HeldReleasedTaskIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("held_released_task_ids");
+
+                b.Property<DateTimeOffset?>("IntakeEnteredAtAfter")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("intake_entered_at_after");
+
+                b.Property<DateTimeOffset?>("IntakeEnteredAtBefore")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("intake_entered_at_before");
+
+                b.Property<bool>("IsDecline")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_decline");
+
+                b.Property<bool>("IsMilestone")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_milestone");
+
+                b.Property<bool>("IsNoticeHeld")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_notice_held");
+
+                b.Property<long?>("MilestoneActivityId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("milestone_activity_id");
+
+                b.Property<DateOnly?>("MilestoneLateToldForBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("milestone_late_told_for_before");
+
+                b.Property<long?>("QuestionAskedByIdBefore")
+                    .HasColumnType("bigint")
+                    .HasColumnName("question_asked_by_id_before");
+
+                b.Property<DateOnly?>("StartDateBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("start_date_before");
+
+                b.Property<int>("StatusAfter")
+                    .HasColumnType("integer")
+                    .HasColumnName("status_after");
+
+                b.Property<int>("StatusBefore")
+                    .HasColumnType("integer")
+                    .HasColumnName("status_before");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("uuid")
+                    .HasColumnName("token");
+
+                b.Property<DateTimeOffset?>("TriageTargetRemindedAtBefore")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("triage_target_reminded_at_before");
+
+                b.PrimitiveCollection<long[]>("WithdrawnRequestIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("withdrawn_request_ids");
+
+                b.HasKey("Id")
+                    .HasName("pk_status_changes");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_status_changes_task_id");
+
+                b.HasIndex("Token")
+                    .IsUnique()
+                    .HasDatabaseName("ix_status_changes_token");
+
+                b.ToTable("status_changes");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.SubtaskSection", b =>
             {
                 var id = b.Property<long>("Id")
@@ -6685,6 +6819,50 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_related_tasks_tasks_task_id");
 
                 b.Navigation("Related");
+
+                b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.StatusChange", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_status_changes_tasks_task_id");
+
+                b.OwnsMany("Hasana.Domain.Tasks.MovedTaskPlace", "MovedPlaces", b1 =>
+                    {
+                        b1.Property<long>("StatusChangeId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<bool>("IsBackBefore");
+
+                        b1.Property<long>("PersonId");
+
+                        b1.Property<long>("RankAfter");
+
+                        b1.Property<long?>("RankBefore");
+
+                        b1.Property<long>("TaskId");
+
+                        b1.HasKey("StatusChangeId", "__synthesizedOrdinal");
+
+                        b1.ToTable("status_changes");
+
+                        b1
+                            .ToJson("moved_places")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("StatusChangeId")
+                            .HasConstraintName("fk_status_changes_status_changes_status_change_id");
+                    });
+
+                b.Navigation("MovedPlaces");
 
                 b.Navigation("Task");
             });
