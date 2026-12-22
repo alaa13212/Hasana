@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession session, ICurrentPerson currentPerson, IMappingSigners signers, IMappingNotices notices, TimeProvider clock) : IAsanaMappingService
+internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession session, ICurrentPerson currentPerson, IMappingSigners signers, IMappingNotices notices, IPortfolioRows portfolioRows, TimeProvider clock) : IAsanaMappingService
 {
     public async Task<AsanaMappingView> GetAsync(AsanaMappingQuery query, CancellationToken cancellationToken)
     {
@@ -37,14 +37,29 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         {
             await db.RequireOpenImportAsync(cancellationToken);
             ProjectMapping row = await FindAsync(choice.ProjectId, cancellationToken);
-            if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-                throw new RefusedException(Refusal.UnknownTeam);
-
+            await RequireTeamAsync(teamId, cancellationToken);
             if (row.TeamId == teamId)
                 return;
 
             row.ChangeTeam(teamId);
             await SaveAndSyncNoticesAsync(admin.Id, cancellationToken);
+        });
+        return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);
+    }
+
+    public async Task<AsanaMappingView> ChangePortfolioTeamAsync(PortfolioTeamChoice choice, CancellationToken cancellationToken)
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        RefusalRules.Enforce(choice);
+        long teamId = choice.TeamId!.Value;
+        await db.ChangeHoldingImportAsync(async () =>
+        {
+            await db.RequireOpenImportAsync(cancellationToken);
+            AsanaPortfolio portfolio = await db.AsanaPortfolios.SingleOrDefaultAsync(row => row.Id == choice.PortfolioId && !row.IsArchived, cancellationToken)
+                                       ?? throw new RefusedException(Refusal.UnknownPortfolio);
+            await RequireTeamAsync(teamId, cancellationToken);
+            portfolio.TeamId = teamId;
+            await db.SaveChangesAsync(cancellationToken);
         });
         return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);
     }
@@ -144,6 +159,12 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
                ?? throw new RefusedException(Refusal.NotWorkspaceAdmin);
     }
 
+    private async Task RequireTeamAsync(long teamId, CancellationToken cancellationToken)
+    {
+        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownTeam);
+    }
+
     private async Task<ProjectMapping> FindAsync(long projectId, CancellationToken cancellationToken) =>
         await db.ProjectMappings.Include(row => row.Project).SingleOrDefaultAsync(row => row.ProjectId == projectId, cancellationToken)
         ?? throw new RefusedException(Refusal.UnknownAsanaProject);
@@ -197,12 +218,16 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             .ToDictionary(person => person.Id, PersonSummary.From);
         AsanaMappingProjects projects = new(rows.Select(row => RowOf(row, new SigningContext(signersOf, named, caller))).ToList(), projectCount, isClosed);
         if (!caller.IsWorkspaceAdmin)
-            return AsanaMappingView.From(projects, AsanaMappingPeople.HIDDEN);
+            return AsanaMappingView.From(projects, AsanaMappingAdminPart.HIDDEN);
 
         List<UnmatchedAsanaTeam> unmatched = (await shown.Where(row => row.TeamId == null && row.AsanaTeamName != null).GroupBy(row => row.AsanaTeamName!)
                 .Select(group => new UnmatchedAsanaTeam(group.Key, group.Count())).ToListAsync(cancellationToken))
             .OrderBy(team => team.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        return AsanaMappingView.From(projects, new AsanaMappingPeople(unmatched, await ReadUsersAsync(query, cancellationToken), await db.AsanaUsers.CountAsync(cancellationToken)));
+        return AsanaMappingView.From(projects, new AsanaMappingAdminPart(unmatched, await ReadUsersAsync(query, cancellationToken), await db.AsanaUsers.CountAsync(cancellationToken))
+        {
+            Portfolios = await ReadPortfoliosAsync(query, cancellationToken),
+            PortfolioCount = await db.AsanaPortfolios.CountAsync(portfolio => !portfolio.IsArchived, cancellationToken),
+        });
     }
 
     /// <summary>The teams among those of <paramref name="rows" /> whose rows <paramref name="caller" /> signs.</summary>
@@ -221,6 +246,16 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         MappingSigner? signer = row.TeamId is { } teamId ? signersOf[teamId] : null;
         IReadOnlyList<PersonSummary> leads = signer is { IsAdmins: false } ? signer.Value.PersonIds.Select(id => named[id]).OrderBy(lead => lead.Name, StringComparer.CurrentCultureIgnoreCase).ToList() : [];
         return ProjectMappingRow.From(row, new MappingRowSigners(leads, signer is { IsAdmins: true }, signer?.PersonIds.Contains(caller.Id) ?? false));
+    }
+
+    private async Task<IReadOnlyList<PortfolioMappingRow>> ReadPortfoliosAsync(AsanaMappingQuery query, CancellationToken cancellationToken)
+    {
+        List<AsanaPortfolio> portfolios = await db.AsanaPortfolios.AsNoTracking().Where(portfolio => !portfolio.IsArchived)
+            .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).Take(PagesOf(query.PortfolioPages)).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, long?> teamIds = await portfolioRows.ReadTeamsAsync(portfolios, cancellationToken);
+        long[] given = teamIds.Values.OfType<long>().Distinct().ToArray();
+        Dictionary<long, Team> teams = await db.Teams.AsNoTracking().Where(team => given.Contains(team.Id)).ToDictionaryAsync(team => team.Id, cancellationToken);
+        return portfolios.Select(portfolio => PortfolioMappingRow.From(portfolio, teamIds[portfolio.Id] is { } teamId ? teams[teamId] : null)).ToList();
     }
 
     private async Task<IReadOnlyList<AsanaUserRow>> ReadUsersAsync(AsanaMappingQuery query, CancellationToken cancellationToken)

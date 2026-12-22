@@ -3,7 +3,10 @@
 @using Hasana.Application.Projects
 @using Hasana.Domain.Import
 @using Hasana.Server.Client.Extensions
+@using Microsoft.Extensions.Logging
 @inject IImportLoadService Loads
+@inject TimeProvider Clock
+@inject ILogger<AsanaImportLoad> Logger
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="asana-import" Heading="@Localizer["AsanaImportSection"]">
@@ -24,6 +27,17 @@
         </p>
     }
 
+    @if (Refusal == Application.Refusals.Refusal.ImportPortfoliosHaveNoTeam && _portfoliosWithoutTeam.Count > 0)
+    {
+        <p id="import-portfolios-no-team" class="flex flex-wrap items-center gap-2 text-sm">
+            <span>@Localizer["AsanaImportPortfoliosNoTeam"]</span>
+            @foreach (string portfolio in _portfoliosWithoutTeam)
+            {
+                <span class="badge badge-soft badge-warning h-auto whitespace-normal"><UserText Text="@portfolio"/></span>
+            }
+        </p>
+    }
+
     @if (View.Load is { } load)
     {
         <div id="import-load" class="flex flex-col gap-2">
@@ -39,7 +53,7 @@
             }
             @if (load.State == ImportLoadState.Running || load.IsKept)
             {
-                <p id="import-added" class="text-muted text-sm">@Localizer["AsanaImportAdded", Localizer["AsanaImportAddedProjects".PluralKey(load.Added.Projects), load.Added.Projects], Localizer["AsanaImportAddedTasks".PluralKey(load.Added.Tasks), load.Added.Tasks], Localizer["AsanaImportAddedComments".PluralKey(load.Added.Comments), load.Added.Comments], Localizer["AsanaImportAddedAttachments".PluralKey(load.Added.Attachments), load.Added.Attachments]]</p>
+                <p id="import-added" class="text-muted text-sm">@Localizer["AsanaImportAdded", Localizer["AsanaImportAddedProjects".PluralKey(load.Added.Projects), load.Added.Projects], Localizer["AsanaImportAddedPortfolios".PluralKey(load.Added.Portfolios), load.Added.Portfolios], Localizer["AsanaImportAddedTasks".PluralKey(load.Added.Tasks), load.Added.Tasks], Localizer["AsanaImportAddedComments".PluralKey(load.Added.Comments), load.Added.Comments], Localizer["AsanaImportAddedAttachments".PluralKey(load.Added.Attachments), load.Added.Attachments]]</p>
             }
             @if (load is { State: ImportLoadState.Failed, IsKept: true })
             {
@@ -122,7 +136,11 @@
 </PageSection>
 
 @code {
+    /// <summary>How long the names of the portfolios with no team may take to read.</summary>
+    public static readonly TimeSpan NAMES_LIMIT = TimeSpan.FromSeconds(5);
+
     private readonly HashSet<long> _picked = new();
+    private IReadOnlyList<string> _portfoliosWithoutTeam = [];
     private ImportLoadKind _lastKind;
 
     /// <summary>The import as its page reads it.</summary>
@@ -145,14 +163,35 @@
             _picked.Add(project.Id);
     }
 
-    private Task StartAsync(ImportLoadKind kind)
+    private async Task StartAsync(ImportLoadKind kind)
     {
         _lastKind = kind;
-        return ActAsync(async () =>
+        _portfoliosWithoutTeam = [];
+        ImportLoadForm form = new() { Kind = kind, ProjectIds = _picked.ToList() };
+        await ActAsync(async () =>
         {
-            await Loads.StartAsync(new ImportLoadForm { Kind = kind, ProjectIds = _picked.ToList() }, CancellationToken.None);
+            await Loads.StartAsync(form, CancellationToken.None);
             _picked.Clear();
         });
+        if (Refusal != Application.Refusals.Refusal.ImportPortfoliosHaveNoTeam)
+            return;
+
+        StateHasChanged();
+        await ReadPortfoliosWithoutTeamAsync(form);
+    }
+
+    /// <summary>Reads the names shown under the refusal; a read that fails or outlasts <see cref="NAMES_LIMIT" /> leaves the refusal without them.</summary>
+    private async Task ReadPortfoliosWithoutTeamAsync(ImportLoadForm form)
+    {
+        using CancellationTokenSource limit = new(NAMES_LIMIT, Clock);
+        try
+        {
+            _portfoliosWithoutTeam = await Loads.GetPortfoliosWithoutTeamAsync(form, limit.Token).WaitAsync(limit.Token);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Import page: reading the portfolios with no team failed or timed out; showing the refusal without their names. Load={Kind}", form.Kind);
+        }
     }
 
     private Task StartLaterAsync(AsanaProjectView project)

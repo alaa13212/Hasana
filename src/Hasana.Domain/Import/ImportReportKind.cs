@@ -20,4 +20,16 @@ public enum ImportReportKind
 
     /// <summary>A milestone arrived in a Backlog as an ordinary task, its date as the Due date.</summary>
     MilestoneMadeTask,
+
+    /// <summary>The portfolio is archived in Asana and was left out.</summary>
+    PortfolioArchived,
+
+    /// <summary>The portfolio listed a project or portfolio in Asana that the load did not bring in.</summary>
+    PortfolioItemDropped,
+
+    /// <summary>Someone who could edit the portfolio in Asana does not work on the owning team's projects, so may no longer change it.</summary>
+    PortfolioEditingLost,
+
+    /// <summary>An Asana team the private portfolio was shared with, whose people were not made Portfolio members.</summary>
+    PortfolioTeamDropped,
 }

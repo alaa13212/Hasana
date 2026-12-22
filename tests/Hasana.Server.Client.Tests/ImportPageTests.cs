@@ -7,7 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 using Hasana.Domain.Import;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -208,6 +210,58 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Some portfolios have no team yet. Choose a team for each first.", "These portfolios have no team yet:")]
+    [InlineData("ar", "بعض المحافظ بلا فريق بعد. اختر فريقًا لكل منها أولًا.", "هذه المحافظ بلا فريق بعد:")]
+    public void An_import_refused_for_portfolios_with_no_team_names_them(string code, string refusal, string intro)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED] });
+        Server.Refuse<IImportLoadService>(service => service.StartAsync(default!, default), Refusal.ImportPortfoliosHaveNoTeam);
+        Server.Answer<IImportLoadService, IReadOnlyList<string>>(service => service.GetPortfoliosWithoutTeamAsync(default!, default), ["Launches", "Tied"]);
+
+        page.Find("#import-pick-1").Change(true);
+        page.Find("#start-trial").Click();
+
+        page.WaitForAssertion(() => Assert.Equal([intro, "Launches", "Tied"], page.FindAll("#import-portfolios-no-team > span").Select(part => part.TextContent.Trim())));
+        Assert.Equal(refusal, page.Find("#asana-import [role=alert]").TextContent.Trim());
+        System.Text.Json.JsonElement asked = Assert.Single(Server.CallsTo<IImportLoadService>(service => service.GetPortfoliosWithoutTeamAsync(default!, default))).Arguments[0];
+        Assert.Equal((nameof(ImportLoadKind.Trial), 1L), (asked.GetProperty("kind").GetString(), asked.GetProperty("projectIds")[0].GetInt64()));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_refusal_stands_alone_when_the_portfolios_with_no_team_cannot_be_read(string code)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED] });
+        Server.Refuse<IImportLoadService>(service => service.StartAsync(default!, default), Refusal.ImportPortfoliosHaveNoTeam);
+        Server.Refuse<IImportLoadService, IReadOnlyList<string>>(service => service.GetPortfoliosWithoutTeamAsync(default!, default), Refusal.NotWorkspaceAdmin);
+
+        page.Find("#start-bulk").Click();
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.Find("#asana-import [role=alert]").TextContent));
+        Assert.Empty(page.FindAll("#import-portfolios-no-team"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_refusal_shows_while_the_portfolios_with_no_team_are_read_and_a_read_that_never_answers_is_given_up(string code)
+    {
+        FakeTimeProvider clock = new(LOAD.StartedAt);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED] });
+        Server.Refuse<IImportLoadService>(service => service.StartAsync(default!, default), Refusal.ImportPortfoliosHaveNoTeam);
+        TaskCompletionSource<IReadOnlyList<string>> held = Server.Hold<IImportLoadService, IReadOnlyList<string>>(service => service.GetPortfoliosWithoutTeamAsync(default!, default));
+
+        page.Find("#start-bulk").Click();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.Find("#asana-import [role=alert]").TextContent));
+        clock.Advance(AsanaImportLoad.NAMES_LIMIT);
+        held.SetResult(["Launches"]);
+
+        page.WaitForAssertion(() => Assert.False(page.Find("#start-bulk").HasAttribute("disabled")));
+        Assert.Empty(page.FindAll("#import-portfolios-no-team"));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void A_running_load_shows_its_progress_and_offers_only_to_stop(string code)
     {
@@ -220,13 +274,13 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", 1, 3, 1, 1, "Added: 1 project, 3 tasks, 1 comment, 1 attachment", "1 of 2 projects imported")]
-    [InlineData("en", 0, 2, 5, 0, "Added: 0 projects, 2 tasks, 5 comments, 0 attachments", "1 of 2 projects imported")]
-    [InlineData("ar", 1, 3, 2, 11, "المضاف: مشروع واحد، و3 مهام، وتعليقان، و11 مرفقًا", "استُورد 1 من مشروعين")]
-    [InlineData("ar", 2, 1, 4, 100, "المضاف: مشروعان، ومهمة واحدة، و4 تعليقات، و100 مرفق", "استُورد 1 من مشروعين")]
-    public void The_counts_of_a_load_agree_in_number_with_what_they_count(string code, int projects, int tasks, int comments, int attachments, string added, string progress)
+    [InlineData("en", 1, 1, 3, 1, 1, "Added: 1 project, 1 portfolio, 3 tasks, 1 comment, 1 attachment", "1 of 2 projects imported")]
+    [InlineData("en", 0, 0, 2, 5, 0, "Added: 0 projects, 0 portfolios, 2 tasks, 5 comments, 0 attachments", "1 of 2 projects imported")]
+    [InlineData("ar", 1, 2, 3, 2, 11, "المضاف: مشروع واحد، ومحفظتان، و3 مهام، وتعليقان، و11 مرفقًا", "استُورد 1 من مشروعين")]
+    [InlineData("ar", 2, 3, 1, 4, 100, "المضاف: مشروعان، و3 محافظ، ومهمة واحدة، و4 تعليقات، و100 مرفق", "استُورد 1 من مشروعين")]
+    public void The_counts_of_a_load_agree_in_number_with_what_they_count(string code, int projects, int portfolios, int tasks, int comments, int attachments, string added, string progress)
     {
-        ImportLoadView load = LOAD with { State = ImportLoadState.Running, Added = new ImportAdded(projects, tasks, comments, attachments) };
+        ImportLoadView load = LOAD with { State = ImportLoadState.Running, Added = new ImportAdded(projects, tasks, comments, attachments) { Portfolios = portfolios } };
 
         IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
 

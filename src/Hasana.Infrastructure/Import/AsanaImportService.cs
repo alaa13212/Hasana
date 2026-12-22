@@ -86,6 +86,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
                 await items.RemoveAsync(db.RawItems, cancellationToken);
                 db.AsanaProjects.RemoveRange(await db.AsanaProjects.ToListAsync(cancellationToken));
+                db.AsanaPortfolios.RemoveRange(await db.AsanaPortfolios.ToListAsync(cancellationToken));
                 db.AsanaUsers.RemoveRange(await db.AsanaUsers.ToListAsync(cancellationToken));
                 await db.SaveChangesAsync(cancellationToken);
                 import.State = CrawlState.NotStarted;
@@ -306,7 +307,10 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         ImportAdded added = new(await db.Projects.CountAsync(project => project.ImportLoadId == load.Id, cancellationToken),
             await db.Tasks.CountAsync(task => task.ImportLoadId == load.Id, cancellationToken),
             await db.Comments.CountAsync(comment => comment.Task.ImportLoadId == load.Id, cancellationToken),
-            await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken));
+            await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken))
+        {
+            Portfolios = await db.Portfolios.CountAsync(portfolio => portfolio.ImportLoadId == load.Id, cancellationToken),
+        };
         UnmadeImportLinks unmade = load is { State: ImportLoadState.Failed, IsKept: true }
             ? await links.UnmadeAsync(load.Id, await visibility.GetScopeAsync(cancellationToken), cancellationToken)
             : UnmadeImportLinks.NONE;

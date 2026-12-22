@@ -4336,7 +4336,7 @@
     <value>الاستيراد إلى Hasana</value>
   </data>
   <data name="AsanaImportHint" xml:space="preserve">
-    <value>حمّل ما جُلب إلى Hasana. يمكن إزالة استيراد تجريبي لبعض المشاريع مع كل ما أضافه، أما الاستيراد الكامل فيجري مرة واحدة في مساحة عمل لا مهام فيها.</value>
+    <value>حمّل ما جُلب إلى Hasana. يمكن إزالة استيراد تجريبي لبعض المشاريع والمحافظ التي تضمها مع كل ما أضافه، أما الاستيراد الكامل فيجري مرة واحدة في مساحة عمل لا مهام فيها.</value>
   </data>
   <data name="AsanaImportStartTrial" xml:space="preserve">
     <value>ابدأ الاستيراد التجريبي</value>
@@ -4387,7 +4387,7 @@
     <value>استُورد {0} من {1} مشروع</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>المضاف: {0}، و{1}، و{2}، و{3}</value>
+    <value>المضاف: {0}، و{1}، و{2}، و{3}، و{4}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
     <value>بقيت المهام، لكن تعذّرت كتابة الروابط بينها إشاراتٍ، فما زالت هذه المهام تحمل روابط Asana:</value>
@@ -6364,7 +6364,7 @@
     <value>تقرير الاستيراد</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>ما حذفه الاستيراد أو غيّره ليناسب نوع كل مشروع وفريقه.</value>
+    <value>ما حذفه الاستيراد أو غيّره في كل مشروع ومحفظة.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>لم يحذف هذا الاستيراد شيئًا ولم يغيّر شيئًا.</value>
@@ -6395,5 +6395,47 @@
   </data>
   <data name="ImportReportKindMilestoneMadeTask" xml:space="preserve">
     <value>أصبح المعلم مهمة</value>
+  </data>
+  <data name="AsanaMappingPortfolios" xml:space="preserve">
+    <value>المحافظ والفرق</value>
+  </data>
+  <data name="AsanaMappingPortfoliosHint" xml:space="preserve">
+    <value>تذهب كل محفظة إلى الفريق الذي يملك معظم مشاريعها ما لم تختر غيره. اختر فريقًا حين تتعادل الفرق أو لا يذهب أي من مشاريعها إلى فريق، فلا يبدأ الاستيراد بدونه. أما المحافظ المؤرشفة في Asana فلا تُستورد.</value>
+  </data>
+  <data name="AsanaImportPortfoliosNoTeam" xml:space="preserve">
+    <value>هذه المحافظ بلا فريق بعد:</value>
+  </data>
+  <data name="RefusalImportPortfoliosHaveNoTeam" xml:space="preserve">
+    <value>بعض المحافظ بلا فريق بعد. اختر فريقًا لكل منها أولًا.</value>
+  </data>
+  <data name="ImportReportKindPortfolioArchived" xml:space="preserve">
+    <value>محفظة مؤرشفة لم تُستورد</value>
+  </data>
+  <data name="ImportReportKindPortfolioItemDropped" xml:space="preserve">
+    <value>لم يُضف إلى المحفظة</value>
+  </data>
+  <data name="ImportReportKindPortfolioEditingLost" xml:space="preserve">
+    <value>فقد صلاحية تعديل المحفظة</value>
+  </data>
+  <data name="ImportReportKindPortfolioTeamDropped" xml:space="preserve">
+    <value>فريق لم يُضف إلى المحفظة</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosZero" xml:space="preserve">
+    <value>لا محافظ</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosOne" xml:space="preserve">
+    <value>محفظة واحدة</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosTwo" xml:space="preserve">
+    <value>محفظتان</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosFew" xml:space="preserve">
+    <value>{0} محافظ</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosMany" xml:space="preserve">
+    <value>{0} محفظة</value>
+  </data>
+  <data name="AsanaImportAddedPortfoliosOther" xml:space="preserve">
+    <value>{0} محفظة</value>
   </data>
 </root>

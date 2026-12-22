@@ -1,0 +1,26 @@
+@using Hasana.Application.Teams
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionPicker TValue="long?" Id="@Id" Class="select-sm w-44" Label="@Localizer["Team"]" IsLabelHidden="true" Items="Choices" ItemText="TextOf" Value="TeamId" ValueChanged="OnChoose"/>
+
+@code {
+    /// <summary>The picker's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the team the row goes to; null while it has none, which the picker then offers as its first option.</summary>
+    [Parameter, EditorRequired]
+    public long? TeamId { get; set; }
+
+    /// <summary>The teams to pick from.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+
+    /// <summary>Runs with the id of the team picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long?> OnChoose { get; set; }
+
+    private IReadOnlyList<long?> Choices => [.. TeamId is null ? [null] : Array.Empty<long?>(), .. Teams.Select(team => (long?)team.Id)];
+
+    private string TextOf(long? teamId) => teamId is { } id ? Teams.FirstOrDefault(team => team.Id == id)?.Name ?? string.Empty : Localizer["AsanaChooseTeam"];
+}

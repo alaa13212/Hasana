@@ -22,7 +22,7 @@ Hasana reads Asana and never writes to it.
 
 ## 1. Crawl while people still work
 
-1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The crawl also keeps portfolios, with their items and members, and each project's status updates in the Raw crawl; no import loads them yet. Asana lists a personal access token only the portfolios its owner owns (a service account token lists all of them), and a portfolio it does not list is kept only when a listed one holds it.
+1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The crawl also reads portfolios, with their items and members, and keeps each project's status updates in the Raw crawl; no import loads the status updates yet. **Asana lists a personal access token only the portfolios its owner owns** (a service account token lists all of them), and a portfolio it does not list arrives only when a listed one holds it. A plan without portfolios crawls and imports as usual, with none.
 2. **Skip projects by unticking them** in the Projects list **before the crawl**. A skipped project is neither crawled nor imported. Tick it and crawl again to bring it in later (see [Later projects](#later-projects)).
 3. **Start crawl.** It runs on the server at the pace Asana's rate limit allows and shows how many minutes are left; when Asana asks it to wait, it says until when. One crawl runs at a time, and any workspace admin may stop it. If it stops or fails, crawling again skips what is stored.
 
@@ -34,10 +34,11 @@ On the same page:
 
 - **Projects and teams** (the Project rows): check each project's team and kind. Only a workspace admin changes the team. Every crawled project needs a team: **an import refuses while a crawled project has no team.**
 - **Kind:** a project arrives as a Delivery project or as a Backlog. Hasana pre-fills Delivery project when the Asana project has a start or due date, a milestone or a status update, and Backlog for the rest, also when Asana had it completed. Crawling again never changes the kind of a row that is already there. A workspace admin or the row's signer changes it; a change by anyone but a signer of the row clears its sign-off, as a change of team does. Check it before the load, because **a Backlog drops its planning**: its dates, its completion and its status updates.
+- **Portfolios and teams** (the Portfolio rows), when the crawl holds portfolios: Hasana pre-fills the team that gets most of the projects a portfolio lists itself, not counting those in portfolios inside it, and the choice follows the Project rows until a workspace admin picks another team. **An import refuses while a portfolio it would bring in has no team**, because teams tie or none of its projects goes to a team, and names those portfolios. Portfolios archived in Asana have no row: they are left out.
 - **People from Asana** (the People table): shows how each user will arrive. A user joins the Hasana person with the same email, ignoring case, or arrives as a new person. Guests, leavers and users with no email arrive deactivated; someone matching a deactivated person stays deactivated.
 - **Sign-off:** the signer of a Project row, a lead of the project's team (or, while it has none, of the nearest team above with one, else any workspace admin), approves the row or sends it back with a note. It advises the admin and **never blocks** an import, apart from a project having no team. Each signer has one Inbox notice that counts the rows awaiting them; a row sent back is told to the workspace admins until it is signed or a change of its team or kind clears the sign-off.
-- **Trial import:** pick any crawled projects that have a team and start it. It loads them into the live workspace to check the mapping. **One trial stands at a time**; a second waits until the first is removed. **Remove trial** takes away everything the trial added, its Import report too.
-- **Import report:** each load that stays lists, project by project, what did not arrive as it was in Asana. Read it after the trial, change kinds and teams where it shows a loss you do not want, and run another trial.
+- **Trial import:** pick any crawled projects that have a team and start it. It loads them into the live workspace to check the mapping, with every portfolio that holds one of them, directly or in a portfolio inside it. **One trial stands at a time**; a second waits until the first is removed. **Remove trial** takes away everything the trial added, its Import report too.
+- **Import report:** each load that stays lists, project by project and portfolio by portfolio, what did not arrive as it was in Asana. Read it after the trial, change kinds and teams where it shows a loss you do not want, and run another trial.
 
 Run the Trial import, and have each lead open a sample of their team's projects and check them: tasks, sections, assignees, comments, attachments, tags, approvals. Then they sign off their rows.
 
@@ -51,6 +52,10 @@ Things to expect in the result:
 - Asana's project owner becomes the Project owner only when they are already in Hasana, active, and work on the projects of the team the project goes to as it arrives. Otherwise the project has no owner and the Import report lists it. The people a trial brings in stay, so **put them in their teams after the trial and before the Bulk import** to keep the owners.
 - Nobody is told of a Target finish that passed before the import; the project still shows late. One that passes later, or is moved and passes again, is told of as usual, and so is one that a completed project is reopened past.
 - Milestones of a Delivery project arrive as ordinary tasks with their due dates, and its status updates stay in the Raw crawl: no import loads them yet.
+- A portfolio lists the projects and portfolios that came in with it. Whatever else it held in Asana is dropped from it and listed in the Import report: a project you skipped or did not pick for the trial, or an archived portfolio. The Bulk import brings in every portfolio that is not archived, the empty ones too.
+- When Asana has portfolios holding each other, the listing that would close the loop is dropped and listed.
+- The custom fields of a portfolio become its Portfolio fields, with the value of each project and portfolio in it. Text, number and single-choice fields keep their type; any other type arrives as Text. A portfolio's dates, colour and Asana owner are not kept.
+- A portfolio open to the whole Asana workspace arrives Public, any other Private. In Hasana only people who work on the owning team's projects change a portfolio. Anyone else Asana shared a Private one with becomes a Portfolio member, who reads it; those who could edit it are listed in the Import report, and so are the Asana teams it was shared with that did not become its team. **Put people in their teams before the Bulk import** to keep their editing.
 - A task that is in several projects is imported once and gains each project as a home.
 
 Fix what the trial shows (teams, kinds, team names, the People table), remove the trial and run another if you want. **Stopping a load or removing a trial removes everything it added**, except people ([Imported people](#imported-people)).
@@ -68,7 +73,7 @@ All teams switch at once, because the Bulk import loads every crawled project in
 ## 4. The weekend load
 
 1. At the freeze, **crawl again** so the Raw crawl matches Asana as it now stands. Crawling after a finished crawl reads Asana afresh and keeps the files already held, so it is faster than the first.
-2. Check that the Trial import is removed, every Project row has a team, the leads have signed off, and the workspace has no tasks.
+2. Check that the Trial import is removed, every Project row and Portfolio row has a team, the leads have signed off, and the workspace has no tasks.
 3. **Start bulk import.** It runs once. While it runs you can see progress; you may stop it, and a stopped or failed load removes everything it added.
 4. When it finishes, read its Import report, open a few projects in each team and check.
 
@@ -83,7 +88,7 @@ A failed load removes what it added (the people stay). Fix the cause (the page s
 
 ## Later projects
 
-A project you skipped, or created in Asana later, can be imported on its own after the Bulk import. Tick it, crawl again, then use **Import** under **Import a project on its own**. It is imported fresh. A task already imported through another project only gains this project as another home; its content is not changed. A failed or stopped later import removes what it added, but **one that finished stays and cannot be removed.** It leaves an Import report of its own; pick the load above the list to read an earlier one.
+A project you skipped, or created in Asana later, can be imported on its own after the Bulk import. Tick it, crawl again, then use **Import** under **Import a project on its own**. It is imported fresh. A task already imported through another project only gains this project as another home; its content is not changed. **A later import brings in no portfolio and adds its project to none**; add it by hand on the portfolio's page. A failed or stopped later import removes what it added, but **one that finished stays and cannot be removed.** It leaves an Import report of its own; pick the load above the list to read an earlier one.
 
 ## Imported people
 

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222103725_AddImportReport";
+    public override string LastMigrationId => "20261222113912_AddPortfolioImport";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1059,6 +1059,68 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("asana_imports");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaPortfolio", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Gid")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("gid");
+
+                b.Property<bool>("IsArchived")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_archived");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("name");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_asana_portfolios");
+
+                b.HasIndex("Gid")
+                    .IsUnique()
+                    .HasDatabaseName("ix_asana_portfolios_gid");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_asana_portfolios_team_id");
+
+                b.ToTable("asana_portfolios");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaPortfolioItem", b =>
+            {
+                b.Property<long>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<string>("Gid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("gid");
+
+                b.HasKey("PortfolioId", "Gid")
+                    .HasName("pk_asana_portfolio_items");
+
+                b.HasIndex("Gid")
+                    .HasDatabaseName("ix_asana_portfolio_items_gid");
+
+                b.ToTable("asana_portfolio_items");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Import.AsanaProject", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1197,6 +1259,40 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_import_loads_started_by_id");
 
                 b.ToTable("import_loads");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportLoadPortfolio", b =>
+            {
+                b.Property<long>("LoadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("load_id");
+
+                b.Property<long>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<bool>("IsDone")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_done");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("LoadId", "PortfolioId")
+                    .HasName("pk_import_load_portfolios");
+
+                b.HasIndex("PortfolioId")
+                    .HasDatabaseName("ix_import_load_portfolios_portfolio_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_import_load_portfolios_team_id");
+
+                b.ToTable("import_load_portfolios");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.ImportLoadProject", b =>
@@ -1990,6 +2086,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("AsanaGid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("asana_gid");
+
                 b.PrimitiveCollection<int[]>("Columns")
                     .IsRequired()
                     .HasColumnType("integer[]")
@@ -1998,6 +2099,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<long?>("ImportLoadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("import_load_id");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -2020,6 +2125,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_portfolios_team_id");
+
+                b.HasIndex("ImportLoadId", "AsanaGid")
+                    .HasDatabaseName("ix_portfolios_import_load_id_asana_gid");
 
                 b.ToTable("portfolios");
             });
@@ -5548,6 +5656,28 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("TokenSavedBy");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaPortfolio", b =>
+            {
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .HasConstraintName("fk_asana_portfolios_teams_team_id");
+
+                b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaPortfolioItem", b =>
+            {
+                b.HasOne("Hasana.Domain.Import.AsanaPortfolio", "Portfolio")
+                    .WithMany("Items")
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_asana_portfolio_items_asana_portfolios_portfolio_id");
+
+                b.Navigation("Portfolio");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "StartedBy")
@@ -5558,6 +5688,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_import_loads_people_started_by_id");
 
                 b.Navigation("StartedBy");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.ImportLoadPortfolio", b =>
+            {
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "Load")
+                    .WithMany("Portfolios")
+                    .HasForeignKey("LoadId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_import_load_portfolios_import_loads_load_id");
+
+                b.HasOne("Hasana.Domain.Import.AsanaPortfolio", "Portfolio")
+                    .WithMany()
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_import_load_portfolios_asana_portfolios_portfolio_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .HasConstraintName("fk_import_load_portfolios_teams_team_id");
+
+                b.Navigation("Load");
+
+                b.Navigation("Portfolio");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.ImportLoadProject", b =>
@@ -5820,12 +5978,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
             {
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
+                    .WithMany()
+                    .HasForeignKey("ImportLoadId")
+                    .HasConstraintName("fk_portfolios_import_loads_import_load_id");
+
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_portfolios_teams_team_id");
+
+                b.Navigation("ImportLoad");
 
                 b.Navigation("Team");
             });
@@ -7089,6 +7254,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Attachments");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaPortfolio", b =>
+            {
+                b.Navigation("Items");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Import.AsanaProject", b =>
             {
                 b.Navigation("Items");
@@ -7098,6 +7268,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>
             {
+                b.Navigation("Portfolios");
+
                 b.Navigation("Projects");
             });
 

@@ -27,6 +27,8 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     private static readonly AsanaMappingView ADMIN_VIEW = new([AWAITING, SENT_BACK, NO_TEAM], 3, [new UnmatchedAsanaTeam("Brand", 1)], [NEW_PERSON, NO_EMAIL, JOINS], 3);
 
+    private static readonly AsanaMappingView PORTFOLIO_VIEW = ADMIN_VIEW with { Portfolios = [new PortfolioMappingRow(21, "Launches", ART, "Art"), new PortfolioMappingRow(22, "Tied", null, null)], PortfolioCount = 2 };
+
     private string _code = "en";
 
     [Theory]
@@ -86,6 +88,58 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         ProjectKindChoice byLead = Server.Sent<IAsanaMappingService, ProjectKindChoice>(service => service.ChangeKindAsync(default!, default))[^1];
         Assert.Equal((1L, ProjectKind.Delivery), (byLead.ProjectId, byLead.Kind));
         AssertFitsAPhone(ofLead);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_sees_the_team_of_each_portfolio_and_chooses_one_for_a_portfolio_with_none(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW);
+
+        Assert.Equal(Localise("Portfolios and teams", "المحافظ والفرق"), page.Find("#asana-portfolios h2").TextContent.Trim());
+        Assert.Equal("Art", page.Find("#portfolio-team-21 option[selected]").TextContent);
+        Assert.Empty(page.FindAll("#portfolio-mapping-21 .badge-warning, #show-more-portfolios"));
+        Assert.Equal(Localise("No team", "بلا فريق"), page.Find("#portfolio-mapping-22 .badge-warning").TextContent);
+        page.Find("#portfolio-team-22").Change("3");
+
+        PortfolioTeamChoice choice = Assert.Single(Server.Sent<IAsanaMappingService, PortfolioTeamChoice>(service => service.ChangePortfolioTeamAsync(default!, default)));
+        Assert.Equal((22L, (long?)ENGINEERING), (choice.PortfolioId, choice.TeamId));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_refused_choice_of_a_portfolio_team_is_shown(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW);
+        Server.Refuse<IAsanaMappingService, AsanaMappingView>(service => service.ChangePortfolioTeamAsync(default!, default), Refusal.ImportClosed);
+
+        page.Find("#portfolio-team-22").Change("3");
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.Find("[role=alert]").TextContent.Trim()));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_reads_the_next_page_of_portfolios_while_more_exist(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW with { PortfolioCount = 3 });
+
+        page.Find("#show-more-portfolios").Click();
+
+        AsanaMappingQuery asked = Server.Sent<IAsanaMappingService, AsanaMappingQuery>(service => service.GetAsync(default!, default))[^1];
+        Assert.Equal((1, 2, 1), (asked.ProjectPages, asked.PortfolioPages, asked.UserPages));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_portfolios_are_read_only_once_the_import_is_closed_and_absent_when_the_crawl_has_none(string code)
+    {
+        IRenderedComponent<ImportPage> closed = ShowAsAdmin(code, PORTFOLIO_VIEW with { IsClosed = true });
+        Assert.Contains("Art", closed.Find("#portfolio-mapping-21").TextContent);
+        Assert.Empty(closed.FindAll("#asana-portfolios select"));
+
+        Assert.Empty(ShowAsAdmin(code).FindAll("#asana-portfolios"));
     }
 
     [Theory]
@@ -191,6 +245,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeTeamAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeKindAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangePortfolioTeamAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.CreateTeamAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChooseArrivalAsync(default!, default), view);
         IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));

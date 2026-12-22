@@ -5,18 +5,18 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>
-///     Brings the next crawled project of a load into Hasana and queues the slice after it, ending the load failed when one cannot be brought in; once none is left, runs the link step,
+///     Brings the next crawled project of a load, or once they are in its next crawled portfolio, into Hasana and queues the slice after it, ending the load failed when one cannot be brought in; once none is left, runs the link step,
 ///     which turns the links to Asana tasks the load brought in into Mentions, and ends the load. A failed link step keeps what the load brought in and is run again with the job, until
 ///     it has failed every try and the load ends failed, still keeping it.
 /// </summary>
-internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoader loader, IImportLinks links, ILogger<ImportSliceHandler> logger) : IJobHandler<ImportSlice>
+internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoader projects, IPortfolioLoader portfolios, IImportLinks links, ILogger<ImportSliceHandler> logger) : IJobHandler<ImportSlice>
 {
     public async Task HandleAsync(ImportSlice job, CancellationToken cancellationToken)
     {
         if (await progress.NextAsync(job, cancellationToken) is not { } step)
             return;
 
-        if (step.AsanaProjectId is not { } projectId)
+        if (step is { AsanaProjectId: null, AsanaPortfolioId: null })
         {
             await LinkAsync(step, cancellationToken);
             return;
@@ -24,7 +24,11 @@ internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoade
 
         try
         {
-            await loader.LoadAsync(new ProjectLoad(step.LoadId, step.StarterId, projectId), cancellationToken);
+            if (step.AsanaProjectId is { } projectId)
+                await projects.LoadAsync(new ProjectLoad(step.LoadId, step.StarterId, projectId), cancellationToken);
+            else if (step.AsanaPortfolioId is { } portfolioId)
+                await portfolios.LoadAsync(new PortfolioLoad(step.LoadId, portfolioId), cancellationToken);
+
             await progress.DoneAsync(step, cancellationToken);
         }
         catch (ImportEndedException)
@@ -32,7 +36,8 @@ internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoade
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogError(exception, "Asana import: loading a crawled project failed, so the load fails and what it added is removed. Load={LoadId} Project={ProjectId}", step.LoadId, projectId);
+            logger.LogError(exception, "Asana import: loading a crawled project or portfolio failed, so the load fails and what it added is removed. Load={LoadId} Project={ProjectId} Portfolio={PortfolioId}",
+                step.LoadId, step.AsanaProjectId, step.AsanaPortfolioId);
             await progress.EndAsync(step.LoadId, ImportLoadState.Failed, cancellationToken);
         }
     }

@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>The stored items of one crawled project, each found and read from storage when asked for.</summary>
-internal sealed class RawProjectItems(HasanaDbContext db, IAttachmentStorage storage, long projectId)
+/// <summary>The stored items of one crawled project, or, with no project, those every project shares, each found and read from storage when asked for.</summary>
+internal sealed class RawProjectItems(HasanaDbContext db, IAttachmentStorage storage, long? projectId)
 {
     /// <summary>The content of the item of <paramref name="kind" /> about <paramref name="gid" />; null when none is stored.</summary>
     public async Task<JsonNode?> ReadAsync(RawItemKind kind, string gid, CancellationToken cancellationToken)

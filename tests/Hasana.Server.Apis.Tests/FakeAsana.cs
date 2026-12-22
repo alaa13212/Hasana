@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Web;
 
 namespace Hasana.Server.Apis.Tests;
@@ -139,13 +140,40 @@ internal sealed class FakeAsana : HttpMessageHandler
 
         if (Errors.TryGetValue(asked, out HttpStatusCode error))
             return Reply(error, """{"errors":[]}""");
-        if (Changed.TryGetValue(page, out string? changed))
-            return Reply(HttpStatusCode.OK, changed);
-        if (asked.EndsWith("/custom_fields", StringComparison.Ordinal))
+        Changed.TryGetValue(page, out string? changed);
+        if (changed is null && asked.EndsWith("/custom_fields", StringComparison.Ordinal))
             return Reply(HttpStatusCode.PaymentRequired, Recorded("payment-required")!);
 
-        string json = Recorded(NameOf(asked.Split('/'), query["offset"])) ?? """{"data":[]}""";
-        return Reply(HttpStatusCode.OK, json);
+        string json = changed ?? Recorded(NameOf(asked.Split('/'), query["offset"])) ?? """{"data":[]}""";
+        return Reply(HttpStatusCode.OK, asked.Contains("portfolios", StringComparison.Ordinal) ? OnlyAsked(json, query["opt_fields"]) : json);
+    }
+
+    /// <summary><paramref name="reply" /> with only the fields asked for, as Asana answers.</summary>
+    private static string OnlyAsked(string reply, string? fields)
+    {
+        if (JsonNode.Parse(reply) is not JsonObject answer)
+            return reply;
+
+        Keep(answer["data"], fields?.Split(',') ?? []);
+        return answer.ToJsonString();
+    }
+
+    /// <summary>Removes from <paramref name="node" /> what <paramref name="fields" /> do not name, but for what Asana always gives.</summary>
+    private static void Keep(JsonNode? node, string[] fields)
+    {
+        foreach (JsonNode? item in node as JsonArray ?? [])
+            Keep(item, fields);
+
+        if (node is not JsonObject record)
+            return;
+
+        foreach (string name in record.Select(property => property.Key).Where(key => key is not ("gid" or "resource_type")).ToList())
+        {
+            if (!fields.Any(field => field == name || field.StartsWith($"{name}.", StringComparison.Ordinal)))
+                record.Remove(name);
+            else
+                Keep(record[name], fields.Where(field => field.StartsWith($"{name}.", StringComparison.Ordinal)).Select(field => field[(name.Length + 1)..]).ToArray());
+        }
     }
 
     /// <summary>The name of the recording of what <paramref name="path" /> asks for.</summary>
