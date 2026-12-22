@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. For "My Tasks sections prototype" (alaa13212/Hasana#369).
+     Three variants of My Tasks with a person's own sections, switched by #a, #b, #c or the floating bar:
+       A  sections inside Your move (what the app does today, tidied)
+       B  sections as a second grouping beside "Who must act"
+       C  sections replace the groups; waiting and completed tasks fold at the foot of each section
+     Invented data, in memory only: every change resets on reload. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Tasks sections prototype</title>
+<meta name="claude:search" content="Throwaway prototype of a task app's My Tasks page with personal sections. Three layouts switched from a black bar at the bottom, in English and Arabic, at desktop and phone width, with buttons that simulate new tasks and answers arriving. Sample data only.">
+<style>
+:root{color-scheme:light dark;
+--b1:light-dark(oklch(100% 0 0),oklch(21.5% .006 250));--b2:light-dark(oklch(97.2% .003 160),oklch(18.5% .006 250));--b3:light-dark(oklch(91.5% .004 160),oklch(30% .008 250));
+--fg:light-dark(oklch(24% .012 250),oklch(93% .006 250));--mut:light-dark(oklch(50% .01 250),oklch(70% .01 250));
+--pri:light-dark(oklch(47% .085 172),oklch(70% .1 172));--pric:light-dark(oklch(98.5% .01 172),oklch(18% .03 172));--pris:light-dark(oklch(94% .03 172),oklch(28% .04 172));
+--err:light-dark(oklch(54% .19 25),oklch(72% .16 25));--warn:light-dark(oklch(50% .12 60),oklch(80% .14 75))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--b2);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.stage{display:flex;justify-content:center;padding-bottom:110px}
+.app{display:flex;width:100%;min-height:calc(100vh - 110px);background:var(--b1);position:relative}
+.side{width:200px;flex:none;background:var(--b2);border-inline-end:1px solid var(--b3);padding:14px 10px}
+.side b{display:block;padding:2px 8px 12px}.side span{display:block;padding:5px 8px;border-radius:6px;color:var(--mut)}
+.side .on{background:var(--b1);color:var(--fg);font-weight:600;box-shadow:inset 0 0 0 1px var(--b3)}
+.main{flex:1;padding:16px 24px 40px}
+h1{font-size:21px;margin:0 0 8px}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid var(--b3);padding-bottom:8px;margin-bottom:12px}
+.vtabs{display:flex;gap:4px;margin-inline-end:auto}
+.vtabs button{border:0;background:none;padding:6px 10px;border-bottom:2px solid transparent;color:var(--mut)}
+.vtabs .on{border-color:var(--fg);color:var(--fg);font-weight:600}
+.btn{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:4px 10px;min-height:32px}
+.btn.on{background:var(--pri);border-color:var(--pri);color:var(--pric)}
+select.btn{padding-inline-end:4px}
+.seg{display:inline-flex;border:1px solid var(--b3);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--b1);padding:4px 10px;min-height:30px}.seg .on{background:var(--pris);font-weight:600}
+.hint{color:var(--mut);font-size:13px;margin:0 0 10px}
+.list{max-width:900px}
+.move{border:1px solid var(--b3);border-radius:10px;padding:4px 12px 12px;margin-bottom:16px}
+.move>h2{font-size:16px;margin:8px 0 2px}
+.sec{margin:0 0 16px}
+.sh{display:flex;align-items:center;gap:6px;min-height:36px;border-bottom:1px solid var(--b3)}
+.sh h2,.sh h3{margin:0;font-size:15px;font-weight:650}
+.sh .n{color:var(--mut);font-size:13px}.sh .sp{margin-inline-start:auto}
+.ic{border:0;background:none;border-radius:6px;min-width:30px;min-height:30px;padding:0;color:var(--mut);display:inline-grid;place-items:center}
+.ic:hover{background:var(--b3);color:var(--fg)}
+.tw{transition:transform .12s}.tw.f{transform:rotate(-90deg)}[dir=rtl] .tw.f{transform:rotate(90deg)}
+.grab{cursor:grab;touch-action:none}
+.rows{min-height:36px}
+.row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--b3);background:var(--b1)}
+.ck{width:19px;height:19px;border:1.5px solid var(--mut);border-radius:50%;background:none;flex:none;padding:0;color:var(--pric);font-size:12px;line-height:1}
+.ck.x{background:var(--pri);border-color:var(--pri)}.ck.none{visibility:hidden}
+.tt{flex:1;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
+.pj{color:var(--mut);font-size:13px;width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.du{font-size:13px;width:86px}.du.late{color:var(--err);font-weight:600}.du.now{color:var(--pri);font-weight:600}
+.tag{font-size:12px;border-radius:5px;padding:1px 7px;border:1px solid var(--b3);white-space:nowrap}
+.tag.back{background:var(--pri);color:var(--pric);border-color:var(--pri)}.tag.owed{border-color:var(--fg)}
+.tag.wait{color:var(--warn);border-color:currentColor}.tag.mem{border-style:dashed;color:var(--mut)}
+.row.w .nm{color:var(--mut)}.row.d .nm{color:var(--mut);text-decoration:line-through}
+.flash{animation:fl 2.2s}@keyframes fl{0%,40%{background:var(--pris)}}
+.empty{color:var(--mut);font-size:13px;padding:8px 6px}
+.fold{border:0;background:none;color:var(--mut);font-size:13px;padding:6px 4px;display:flex;gap:6px;align-items:center;min-height:32px}
+.over{box-shadow:inset 0 0 0 2px var(--pri);border-radius:6px}.ins{height:0;border-top:3px solid var(--pri)}
+.dragging{opacity:.4}
+.add{display:flex;gap:8px;margin:4px 0 20px}.add input,.ren{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:4px 8px;min-height:32px;max-width:220px}
+.board{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;scroll-snap-type:x proximity;padding-bottom:12px}
+.col{width:270px;flex:none;background:var(--b2);border-radius:10px;padding:8px;scroll-snap-align:start}
+.col .sh{border:0}.col .rows{min-height:60px}
+.col .row{flex-wrap:wrap;border:1px solid var(--b3);border-radius:8px;margin-bottom:8px;padding:10px}
+.col .row .tt{flex:1 1 150px}.col .pj,.col .du{width:auto}.col .pj{order:5}.col .du{order:6;margin-inline-start:auto}
+.col.mv{box-shadow:inset 0 3px 0 var(--pri)}
+.menu{position:fixed;z-index:50;background:var(--b1);border:1px solid var(--b3);border-radius:10px;box-shadow:0 10px 30px #0004;padding:6px;width:250px;max-height:60vh;overflow:auto}
+.menu button{display:flex;gap:8px;width:100%;border:0;background:none;text-align:start;padding:7px 10px;border-radius:6px}
+.menu button:hover{background:var(--b2)}.menu p{margin:6px 10px 2px;font-size:12px;color:var(--mut)}.menu .on::after{content:"✓";margin-inline-start:auto}
+.menu button:disabled{opacity:.4}
+.jump{display:none}
+.phone .side{display:none}
+.phone .main{padding:12px 14px 60px}
+.framed .app{width:390px;height:780px;min-height:0;margin-top:16px;border:8px solid #222;border-radius:30px;overflow:hidden}
+.framed .main{overflow-y:auto}
+.phone .row{flex-wrap:wrap;padding:8px 0}.phone .list .tt{flex:1 1 200px}
+.phone .list .pj{order:5;width:auto;margin-inline-start:35px}.phone .list .du{order:6;width:auto;margin-inline-start:auto}
+.phone .list .grab.rowgrab{display:none}
+.phone .ic{min-width:40px;min-height:40px}.phone .ck{width:24px;height:24px}
+.phone .jump{display:flex;gap:6px;overflow-x:auto;position:sticky;top:-12px;background:var(--b1);padding:8px 0;z-index:5}
+.phone .jump button{flex:none}.jump,.phone .main,.menu{scrollbar-width:none}
+.phone .menu{position:fixed;inset:auto 0 0 0!important;width:auto;border-radius:16px 16px 0 0;padding-bottom:20px}
+.framed .menu{position:absolute}
+.phone .menu button{min-height:44px}
+.phone .col{width:290px}.phone .move{padding:4px 8px 8px}
+.toast{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);background:#222;color:#fff;border-radius:8px;padding:8px 14px;z-index:90;max-width:92vw;font-size:14px;box-shadow:0 0 0 1px #555}
+.toast button{border:0;background:none;color:#8fe0c8;font-weight:600}
+.sw{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:80;background:#111;color:#fff;border-radius:16px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;font:13px system-ui;width:max-content;max-width:97vw;box-shadow:0 0 0 1px #555,0 8px 24px #0008}
+.sw button,.sw select{background:#333;color:#fff;border:0;border-radius:8px;padding:5px 9px;font:inherit}
+.sw .l{font-weight:700;min-width:235px;text-align:center}.sw i{width:1px;height:18px;background:#555}
+.sw .ev{background:#1c5f50}.sw label{display:flex;gap:5px;align-items:center;color:#bbb}
+@media(max-width:640px){.sw{max-height:33vh;overflow:auto;justify-content:flex-start}.sw .l{min-width:0}.stage{padding-bottom:260px}.toast{bottom:36vh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div><div id="toast" role="status"></div><div class="sw" id="sw"></div>
+<script>
+{
+const L={
+ en:{my:'My tasks',home:'Home',inbox:'Inbox',projects:'Projects',list:'List',board:'Board',move:'Your move',wait:'Waiting on others',done:'Completed this week',back:'Back to you',
+  rev:'Your review',dec:'Your decision',late:'Late',week:'Due this week',group:'Group by',court:'Who must act',mine:'My sections',sort:'Sort',own:'My order',due:'Due date',view:'View',
+  v0:'My default',v1:'Late first look',v2:'This week by due date',add:'Add section',addph:'Section name',none:'No tasks here. Move or drag one in.',nomatch:'Nothing matches the filter.',
+  noorder:'Clear the filter and sort by My order to reorder. Moving a task to another section still works.',up:'Move up',down:'Move down',to:'Move to section',demo:'Demo only: make something happen',
+  send:'Send for review',ans:'Its answer arrives',give:'Give my answer',ren:'Rename',del:'Delete section',bring:'Bring in tasks by due date',off:'Off',b1:'Due today or late',b7:'Due in the next 7 days',
+  returns:'returns to',nw:'waiting',nd:'completed',on:'Waiting on',today:'Today',tom:'Tomorrow',nodate:'No date',New:'New',Recent:'Recently assigned',No:'No section',more:'More',all:'All'},
+ ar:{my:'مهامي',home:'الرئيسية',inbox:'الوارد',projects:'المشاريع',list:'قائمة',board:'لوحة',move:'دورك',wait:'بانتظار الآخرين',done:'المكتمل هذا الأسبوع',back:'عادت إليك',
+  rev:'مراجعتك',dec:'قرارك',late:'متأخرة',week:'تستحق هذا الأسبوع',group:'تجميع حسب',court:'من عليه الدور',mine:'أقسامي',sort:'ترتيب',own:'ترتيبي',due:'تاريخ الاستحقاق',view:'العرض',
+  v0:'الافتراضي',v1:'المتأخرة أولاً',v2:'هذا الأسبوع حسب الاستحقاق',add:'إضافة قسم',addph:'اسم القسم',none:'لا مهام هنا. انقل مهمة أو اسحبها إلى هنا.',nomatch:'لا شيء يطابق عامل التصفية.',
+  noorder:'امسح عامل التصفية واختر «ترتيبي» لإعادة الترتيب. ما زال نقل المهمة إلى قسم آخر ممكناً.',up:'نقل لأعلى',down:'نقل لأسفل',to:'نقل إلى قسم',demo:'للتجربة فقط: اجعل شيئاً يحدث',
+  send:'إرسال للمراجعة',ans:'وصول الرد',give:'تقديم ردّي',ren:'إعادة تسمية',del:'حذف القسم',bring:'جلب المهام حسب الاستحقاق',off:'إيقاف',b1:'تستحق اليوم أو متأخرة',b7:'تستحق خلال 7 أيام',
+  returns:'تعود إلى',nw:'بالانتظار',nd:'مكتملة',on:'بانتظار',today:'اليوم',tom:'غداً',nodate:'بلا تاريخ',New:'جديد',Recent:'المسندة حديثاً',No:'بلا قسم',more:'المزيد',all:'الكل'}};
+const PJ={a:['Store revamp','تجديد المتجر'],b:['Autumn campaign','حملة الخريف'],c:['Mobile app','تطبيق الجوال'],d:['Support backlog','طلبات الدعم']};
+const W={s:['Sara','سارة'],o:['Omar','عمر'],m:['Maha','مها']};
+const NAMES={a:'Sections inside Your move',b:'Sections as a second grouping',c:'Sections replace the groups'};
+const fresh=()=>({day:0,secs:[{id:1,n:['Today','اليوم'],bring:'off'},{id:2,n:['This week','هذا الأسبوع'],bring:'off'},{id:3,n:['Later','لاحقاً'],bring:'off'}],next:100,fold:{wait:1},
+ tasks:[
+ T(1,'Pick the checkout banner','اختيار لافتة الدفع','a',2,0,{owed:'dec'}),
+ T(2,'Write alt text for the product photos','كتابة النص البديل لصور المنتجات','b',5,0),
+ T(3,'Fix the broken returns link','إصلاح رابط الإرجاع المعطّل','d',0,1),
+ T(4,'Final homepage copy','النص النهائي للصفحة الرئيسية','a',-1,1),
+ T(5,'Lobby poster, second draft','ملصق البهو، المسودة الثانية','b',1,1,{wait:'s'}),
+ T(6,'Review the login screens','مراجعة شاشات تسجيل الدخول','c',0,1,{owed:'rev'}),
+ T(7,'Prepare the size guide','إعداد دليل المقاسات','a',2,2),
+ T(8,'Price list for the campaign','قائمة أسعار الحملة','b',3,2,{wait:'o'}),
+ T(9,'Test push notices on Android','اختبار الإشعارات على أندرويد','c',4,2),
+ T(10,'Tidy the icon library','ترتيب مكتبة الأيقونات','c',null,3),
+ T(11,'Compare two search tools','مقارنة أداتي بحث','d',14,3),
+ T(12,'Rewrite the delivery FAQ','إعادة كتابة أسئلة التوصيل','d',9,3,{wait:'m'}),
+ T(13,'Crop the team photos','قص صور الفريق','a',-2,1,{done:1}),
+ T(14,'Send the font licence','إرسال رخصة الخط','b',-3,2,{done:1})]});
+function T(id,en,ar,p,due,sec,x={}){return{id,n:[en,ar],p,due,sec,...x}}
+let S=fresh(),hist=[],ui={v:'a',lang:'en',phone:0,layout:'list',group:'mine',filter:'',sort:'own',view:'0',tab:'all',back:'sec',land:'new',nm:'New',nav:'list',ren:null,flash:null,menu:null,msg:''};
+const h0=(location.hash.slice(1)||new URLSearchParams(location.search).get('variant')||'a').toLowerCase();if(NAMES[h0])ui.v=h0;
+const t=k=>L[ui.lang][k],li=()=>ui.lang=='ar'?1:0,esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const $=q=>document.querySelector(q),narrow=()=>innerWidth<=640,isPhone=()=>ui.phone||narrow();
+const sec=id=>S.secs.find(s=>s.id==id),secName=id=>id?sec(id).n[li()]:t(ui.nm),task=id=>S.tasks.find(x=>x.id==id);
+const isWait=x=>!!x.wait&&!x.owed&&!x.done,canOrder=()=>!ui.filter&&ui.sort=='own';
+const left=x=>x.due==null?null:x.due-S.day;
+const pass=x=>!ui.filter||(x.due!=null&&(ui.filter=='late'?left(x)<0&&!x.done&&!x.wait:left(x)<=5&&left(x)>=-2));
+const srt=r=>ui.sort=='due'?[...r].sort((a,b)=>(a.due??1e9)-(b.due??1e9)):r;
+const rows=f=>srt(S.tasks.filter(x=>pass(x)&&f(x)));
+function dueTxt(x){const l=left(x);if(l==null)return `<span class="du">${t('nodate')}</span>`;
+ const d=new Date(2026,11,22+x.due),s=l==0?t('today'):l==1?t('tom'):new Intl.DateTimeFormat(ui.lang=='ar'?'ar-u-nu-latn':'en-GB',{day:'numeric',month:'short'}).format(d);
+ return `<span class="du ${x.done||x.wait?'':l<0?'late':l==0?'now':''}">${s}</span>`}
+function row(x,o={}){const w=isWait(x),dr=canOrder()&&!x.done&&!o.fix;
+ return `<div class="row ${w?'w':''} ${x.done?'d':''} ${ui.flash==x.id?'flash':''}" data-id="${x.id}" ${dr?'data-dr':''}>
+ ${o.card?'':`<button class="ic grab rowgrab" style="${dr?'':'visibility:hidden'}" data-grab="${x.id}" aria-label="${t('up')} / ${t('down')}" tabindex="-1">⠿</button>`}
+ <button class="ck ${x.done?'x':''} ${x.owed?'none':''}" data-a="check:${x.id}" aria-label="✓">${x.done?'✓':''}</button>
+ <div class="tt"><span class="nm">${esc(x.n[li()])}</span>${x.back?`<span class="tag back">${t('back')}</span>`:''}${x.owed?`<span class="tag owed">${t(x.owed)}</span>`:''}${w?`<span class="tag wait">${t('on')} ${W[x.wait][li()]}</span>`:''}${w&&o.mem&&x.sec&&ui.back=='sec'?`<span class="tag mem">${t('returns')} ${esc(secName(x.sec))}</span>`:''}</div>
+ <span class="pj">${PJ[x.p][li()]}</span>${dueTxt(x)}
+ ${x.done?'':`<button class="ic" data-m="t:${x.id}" aria-label="${t('more')}">⋯</button>`}</div>`}
+/* every variant is a list of blocks; what goes in a block and how it is framed differs */
+function blocks(){const open=x=>!x.done,v=ui.v,mk=(id)=>({id,key:'s'+(id||0),title:id?sec(id).n[li()]:t(ui.nm),own:!!id,drop:1});
+ const all=[null,...S.secs.map(s=>s.id)],W_={key:'wait',title:t('wait'),rows:rows(isWait),opt:{fix:1,mem:1}},D={key:'done',title:t('done'),rows:rows(x=>x.done),opt:{fix:1}};
+ const at=(id,f)=>rows(x=>(x.sec||null)==id&&f(x));
+ if(v=='b'&&ui.group=='court')return[{key:'mv',title:t('move'),drop:1,flat:1,rows:rows(x=>open(x)&&!isWait(x))},{...W_,opt:{fix:1}},D];
+ if(v=='a')return[...all.map(id=>({...mk(id),in:1,rows:at(id,x=>open(x)&&!isWait(x))})),W_,D];
+ if(v=='b')return[...all.map(id=>({...mk(id),rows:at(id,open)})),D];
+ return all.map(id=>({...mk(id),rows:at(id,x=>open(x)&&!isWait(x)),wr:at(id,isWait),dr:at(id,x=>x.done)}))}
+function head(b,card){const f=S.fold[b.key],s=b.own&&sec(b.id);
+ if(s&&ui.ren==b.id)return `<div class="sh"><input class="ren" id="ren" value="${esc(s.n[li()])}" maxlength="80" aria-label="${t('ren')}"></div>`;
+ return `<div class="sh">${s&&!card&&!isPhone()?`<button class="ic grab" data-sgrab="${b.id}" tabindex="-1" aria-label="${t('up')} / ${t('down')}">⠿</button>`:''}${card?'':`<button class="ic" data-a="fold:${b.key}" aria-expanded="${!f}" aria-label="${esc(b.title)}"><span class="tw ${f?'f':''}">▾</span></button>`}
+ <h3>${esc(b.title)}</h3><span class="n">${b.rows.length}</span>${s&&s.bring!='off'?`<span title="${t('bring')}">⚡</span>`:''}<span class="sp"></span>${s?`<button class="ic" data-m="s:${b.id}" aria-label="${t('more')}">⋯</button>`:''}</div>`}
+const sub=(b,k,r,lbl,card)=>{if(!r?.length)return'';const key=b.key+k,o=S.fold[key]===0;return `<button class="fold" data-a="open:${key}" aria-expanded="${o}"><span class="tw ${o?'':'f'}">▾</span>${r.length} ${lbl}</button>${o?r.map(x=>row(x,{fix:1,card})).join(''):''}`};
+function block(b,card){if(ui.filter&&!b.rows.length&&!b.wr?.length&&!b.dr?.length&&b.key!='s0'&&b.key!='mv')return'';
+ const f=!card&&S.fold[b.key];
+ return `<section class="${card?'col':'sec'} ${card&&b.in?'mv':''}" data-sec="${b.own?b.id:''}">${head(b,card)}${f?'':`<div class="rows" ${b.drop?`data-drop="${b.flat?'flat':b.id||0}"`:''}>${b.rows.map(x=>row(x,{...b.opt,card})).join('')||`<div class="empty">${ui.filter?t('nomatch'):t('none')}</div>`}</div>${sub(b,'w',b.wr,t('nw'),card)}${sub(b,'d',b.dr,t('nd'),card)}`}</section>`}
+const addF=()=>ui.v=='b'&&ui.group=='court'?'':`<form class="add" id="add"><input id="addn" placeholder="${t('addph')}" aria-label="${t('addph')}" maxlength="80"><button class="btn">+ ${t('add')}</button></form>`;
+function body(){let b=blocks(),jump='';
+ if(isPhone()&&ui.nav=='tabs'&&ui.layout=='list'){if(ui.tab!='all'&&!b.some(x=>x.key==ui.tab))ui.tab='all';
+  jump=`<div class="jump">${[{key:'all',title:t('all')},...b].map(x=>`<button class="btn ${ui.tab==x.key?'on':''}" data-a="tab:${x.key}">${esc(x.title)}${x.rows?' '+x.rows.length:''}</button>`).join('')}</div>`;
+  if(ui.tab!='all')b=b.filter(x=>x.key==ui.tab)}
+ const hint=canOrder()?'':`<p class="hint">${t('noorder')}</p>`;
+ if(ui.layout=='board')return hint+`<div class="board">${b.map(x=>block(x,1)).join('')}</div>`+addF();
+ const inn=b.filter(x=>x.in),out=b.filter(x=>!x.in);
+ return jump+hint+`<div class="list">${inn.length?`<div class="move"><h2>${t('move')} <span class="n" style="color:var(--mut);font-weight:400">${inn.reduce((n,x)=>n+x.rows.length,0)}</span></h2>${inn.map(x=>block(x)).join('')}${addF()}</div>`:''}${out.map(x=>block(x)).join('')}${inn.length?'':addF()}</div>`}
+const opt=(v,c,l)=>`<option value="${v}" ${v==c?'selected':''}>${l}</option>`;
+function render(){const keep=$('.main')?.scrollTop||0,bx=$('.board')?.scrollLeft||0,p=isPhone();
+ document.documentElement.lang=ui.lang;
+ $('#stage').className='stage'+(p?' phone':'')+(ui.phone&&!narrow()?' framed':'');
+ $('#stage').innerHTML=`<div class="app" dir="${ui.lang=='ar'?'rtl':'ltr'}"><nav class="side"><b>Hasana</b><span>${t('home')}</span><span>${t('inbox')}</span><span class="on">${t('my')}</span><span>${t('projects')}</span></nav>
+ <main class="main"><h1>${t('my')}</h1><div class="vbar"><div class="vtabs"><button class="${ui.layout=='list'?'on':''}" data-a="layout:list">${t('list')}</button><button class="${ui.layout=='board'?'on':''}" data-a="layout:board">${t('board')}</button></div>
+ ${ui.v=='b'?`<div class="seg" role="group" aria-label="${t('group')}"><button class="${ui.group=='court'?'on':''}" data-a="group:court">${t('court')}</button><button class="${ui.group=='mine'?'on':''}" data-a="group:mine">${t('mine')}</button></div>`:''}
+ <select class="btn" id="view" aria-label="${t('view')}">${[0,1,2].map(i=>opt(i,ui.view,t('v'+i))).join('')}</select>
+ <button class="btn ${ui.filter=='late'?'on':''}" data-a="filter:late">${t('late')}</button><button class="btn ${ui.filter=='week'?'on':''}" data-a="filter:week">${t('week')}</button>
+ <select class="btn" id="sort" aria-label="${t('sort')}">${opt('own',ui.sort,t('own'))}${opt('due',ui.sort,t('due'))}</select></div>${body()}</main>${menu()}</div>`;
+ $('#sw').innerHTML=`<button data-a="var:-1" aria-label="Previous">◀</button><span class="l">${ui.v.toUpperCase()}: ${NAMES[ui.v]}</span><button data-a="var:1" aria-label="Next">▶</button><i></i><button data-a="lang">${ui.lang=='en'?'العربية':'English'}</button>${narrow()?'':`<button data-a="phone">${ui.phone?'Desktop':'Phone'}</button>`}<button data-a="undo" ${hist.length?'':'disabled'}>Undo</button><button data-a="reset">Reset</button><i></i>
+ <button class="ev" data-a="ev:new">New task for me</button><button class="ev" data-a="ev:rev">Review asked of me</button><button class="ev" data-a="ev:ans">An answer arrives</button><button class="ev" data-a="ev:day">Next morning</button><i></i>
+ <label>Back to you lands <select data-r="back">${opt('sec',ui.back,'in its section')}${opt('new',ui.back,'in the top group')}</select></label><label>New lands <select data-r="land">${opt('new',ui.land,'in the top group')}${opt('first',ui.land,'in my first section')}</select></label><label>Top group name <select data-r="nm">${opt('New',ui.nm,'New')}${opt('Recent',ui.nm,'Recently assigned')}${opt('No',ui.nm,'No section')}</select></label><label>Phone <select data-r="nav">${opt('list',ui.nav,'one long list')}${opt('tabs',ui.nav,'section chips')}</select></label>`;
+ $('#toast').innerHTML=ui.msg?`<div class="toast" dir="auto">${esc(ui.msg)}</div>`:'';
+ if($('.main'))$('.main').scrollTop=keep;if($('.board'))$('.board').scrollLeft=bx;
+ const m=$('.menu');if(m&&!p){const r=m.getBoundingClientRect(),k=ui.menu;m.style.top=Math.max(8,Math.min(k.y,innerHeight-r.height-120))+'px';m.style.left=Math.max(8,Math.min(k.x-(ui.lang=='ar'?0:250),innerWidth-260))+'px'}
+ const r=$('#ren');if(r){r.focus();r.select();let ended=0;const end=ok=>{if(ended)return;ended=1;const n=r.value.trim(),id=ui.ren;ui.ren=null;if(ok&&n)act(()=>{sec(id).n=[n,n]});else render()};r.onkeydown=e=>{if(e.key=='Enter')end(1);if(e.key=='Escape')end(0)};r.onblur=()=>end(1)}}
+function menu(){const m=ui.menu;if(!m)return'';const b=(a,l,o='')=>`<button data-a="${a}" ${o}>${esc(l)}</button>`;
+ if(m.k=='t'){const x=task(m.id),flat=ui.v=='b'&&ui.group=='court',o=canOrder()&&(!isWait(x)||ui.v=='b'&&!flat)?'':'disabled';
+  return `<div class="menu" role="menu">${b('up:'+x.id,t('up'),o)}${b('down:'+x.id,t('down'),o)}<p>${t('to')}</p>${[0,...S.secs.map(s=>s.id)].map(i=>b(`to:${x.id}:${i}`,secName(i),(x.sec||0)==i?'class="on"':'')).join('')}<p>${t('demo')}</p>${x.owed?b('give:'+x.id,t('give')):x.wait?b('ans:'+x.id,t('ans')):b('send:'+x.id,t('send'))}</div>`}
+ const s=sec(m.id),i=S.secs.indexOf(s);return `<div class="menu" role="menu">${b('ren:'+s.id,t('ren'))}${b('sup:'+s.id,t('up'),i?'':'disabled')}${b('sdn:'+s.id,t('down'),i<S.secs.length-1?'':'disabled')}<p>${t('bring')}</p>${[['off','off'],['day','b1'],['week','b7']].map(([k,l])=>b(`bring:${s.id}:${k}`,t(l),s.bring==k?'class="on"':'')).join('')}<p></p>${b('del:'+s.id,t('del'))}</div>`}
+let timer;
+function act(f,msg){hist.push(JSON.stringify(S));ui.menu=null;ui.flash=null;f();ui.msg=msg||'';clearTimeout(timer);if(msg)timer=setTimeout(()=>{ui.msg='';$('#toast').innerHTML=''},5000);render()}
+const top_=x=>{S.tasks=S.tasks.filter(y=>y!=x);S.tasks.unshift(x);ui.flash=x.id};
+function place(id,sc,before){const x=task(id);S.tasks=S.tasks.filter(y=>y!=x);if(sc!=='flat')x.sec=+sc||0;x.back=0;let i=before?S.tasks.findIndex(y=>y.id==before):-1;
+ if(i<0){i=S.tasks.findLastIndex(y=>sc==='flat'||(y.sec||0)==x.sec&&!y.done);i=i<0?S.tasks.length:i+1}S.tasks.splice(i,0,x);ui.flash=x.id}
+function nudge(id,d){const el=$(`.row[data-id="${id}"]`),r=[...el.parentElement.querySelectorAll('.row[data-dr]')].map(e=>+e.dataset.id),i=r.indexOf(id),j=i+d;if(j<0||j>=r.length)return act(()=>{});
+ const rest=r.filter(y=>y!=id);act(()=>place(id,el.parentElement.dataset.drop,rest[j]))}
+function answer(x){act(()=>{x.wait=null;x.back=1;if(ui.back=='new')x.sec=0;top_(x)},`An answer arrived on "${x.n[0]}". It is your move again, at the top of ${ui.v=='b'&&ui.group=='court'?'Your move':'"'+(x.sec&&ui.back=='sec'?sec(x.sec).n[0]:L.en[ui.nm])+'"'}.`)}
+const NEW=[['Order the sample prints','طلب عينات الطباعة','b',3],['Check the refund wording','مراجعة نص الاسترداد','d',1],['Name the new filters','تسمية عوامل التصفية الجديدة','c',6]],REV=[['Approve the winter icons','اعتماد أيقونات الشتاء','c',1],['Approve the store map','اعتماد خريطة المتجر','a',2]];
+function arrive(src,x){const n=src[S.next%src.length];act(()=>{const y=T(S.next++,n[0],n[1],n[2],S.day+n[3],ui.land=='first'&&S.secs[0]?S.secs[0].id:0,x);top_(y)},`"${n[0]}" ${x.owed?'asks for your review':'was assigned to you'}. It is at the top of its group.`)}
+function morning(){let n=0;act(()=>{S.day++;for(const x of[...S.tasks].reverse()){if(x.done||x.due==null)continue;const l=left(x),s=S.secs.find(s=>s.bring=='day'&&l<=0)||S.secs.find(s=>s.bring=='week'&&l<=7);if(!s||x.sec==s.id||x.br==s.id+':'+x.due)continue;x.sec=s.id;x.br=s.id+':'+x.due;top_(x);n++}},'');
+ ui.msg=S.secs.some(s=>s.bring!='off')?`A day later: ${n} task(s) moved by their due date.`:'A day later. No section brings tasks in: turn it on in a section\'s menu.';render()}
+const A={var:d=>{const k=['a','b','c'];ui.v=k[(k.indexOf(ui.v)+ +d+3)%3];history.replaceState(null,'','#'+ui.v);ui.menu=null;render()},
+ lang:()=>{ui.lang=ui.lang=='en'?'ar':'en';render()},phone:()=>{ui.phone=!ui.phone;ui.menu=null;render()},undo:()=>{if(hist.length)S=JSON.parse(hist.pop());ui.menu=null;ui.msg='';render()},reset:()=>{S=fresh();hist=[];Object.assign(ui,{filter:'',sort:'own',view:'0',menu:null,msg:''});render()},
+ layout:v=>{ui.layout=v;render()},group:v=>{ui.group=v;render()},filter:v=>{ui.filter=ui.filter==v?'':v;render()},tab:v=>{ui.tab=v;render()},
+ fold:k=>{S.fold[k]=S.fold[k]?0:1;render()},open:k=>{S.fold[k]=S.fold[k]===0?1:0;render()},
+ check:i=>{const x=task(i);act(()=>{x.done=x.done?0:1;x.back=0},x.done?'Reopened.':`"${x.n[0]}" is completed.`)},
+ up:i=>nudge(+i,-1),down:i=>nudge(+i,1),to:(i,s)=>{const x=task(i);act(()=>{x.sec=+s;x.back=0;ui.flash=x.id;if(!isWait(x)||ui.v!='a')top_(x)},isWait(x)&&ui.v=='a'?'It keeps waiting, and will come back to that section.':'')},
+ send:i=>{const x=task(i);act(()=>{x.wait='s';x.back=0;ui.flash=x.id},`"${x.n[0]}" now waits on Sara. `+{a:'It left its section for Waiting on others.',b:'By section it stays in place, dimmed.',c:'It folded under "waiting" at the foot of its section.'}[ui.v])},
+ ans:i=>answer(task(i)),give:i=>{const x=task(i);act(()=>{S.tasks=S.tasks.filter(y=>y!=x)},'You answered, so it left My Tasks.')},
+ ren:i=>{ui.menu=null;ui.ren=+i;render()},sup:i=>mvSec(+i,-1),sdn:i=>mvSec(+i,1),bring:(i,k)=>act(()=>{sec(i).bring=k},k=='off'?'':'It will happen each morning. Press "Next morning" to see it.'),
+ del:i=>act(()=>{S.tasks.forEach(x=>{if(x.sec==i)x.sec=0});S.secs=S.secs.filter(s=>s.id!=i)},'Section deleted. Its tasks moved to the top group. Undo is on the bar.'),
+ ev:k=>k=='new'?arrive(NEW,{}):k=='rev'?arrive(REV,{owed:'rev'}):k=='day'?morning():(x=>x?answer(x):(ui.msg='Nothing is waiting. Use a task\'s menu to send one for review.',render()))(S.tasks.find(isWait))};
+const mvSec=(i,d)=>act(()=>{const k=S.secs.findIndex(s=>s.id==i),s=S.secs.splice(k,1)[0];S.secs.splice(k+d,0,s)});
+document.addEventListener('click',e=>{const m=e.target.closest('[data-m]'),a=e.target.closest('[data-a]');
+ if(m){const[k,id]=m.dataset.m.split(':'),r=m.getBoundingClientRect();ui.menu=ui.menu&&ui.menu.id==id&&ui.menu.k==k?null:{k,id:+id,x:ui.lang=='ar'?r.left:r.right,y:r.bottom+4};return render()}
+ if(a){const[k,...v]=a.dataset.a.split(':');return A[k](...v)}
+ if(ui.menu&&!e.target.closest('.menu')){ui.menu=null;render()}});
+document.addEventListener('change',e=>{const r=e.target.dataset.r;if(r){ui[r]=e.target.value;return render()}
+ if(e.target.id=='sort'){ui.sort=e.target.value;render()}
+ if(e.target.id=='view'){ui.view=e.target.value;Object.assign(ui,[{filter:'',sort:'own',group:'mine'},{filter:'late',sort:'own',group:'court'},{filter:'week',sort:'due',group:'mine'}][ui.view]);render()}});
+document.addEventListener('submit',e=>{e.preventDefault();const n=$('#addn').value.trim();if(n)act(()=>S.secs.push({id:S.next++,n:[n,n],bring:'off'}))});
+document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;if(e.key=='Escape'&&ui.menu){ui.menu=null;render()}if(e.key=='ArrowLeft')A.var(-1);if(e.key=='ArrowRight')A.var(1)});
+/* dragging: tasks by their handle (list) or the card (board); sections by their handle */
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-grab]'),s=e.target.closest('[data-sgrab]'),c=!g&&!s&&e.pointerType=='mouse'&&!e.target.closest('button')&&e.target.closest('.col .row[data-dr]');
+ if(!g&&!s&&!c)return;e.preventDefault();const id=+(g?g.dataset.grab:s?s.dataset.sgrab:c.dataset.id),el=(s||g||c).closest(s?'.sec':'.row');let to=null,moved=0;const ins=document.createElement('div');ins.className='ins';
+ const mv=ev=>{if(!moved&&Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<5)return;moved=1;el.classList.add('dragging');document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));
+  const u=document.elementFromPoint(ev.clientX,ev.clientY);
+  if(s){const o=u?.closest('.sec[data-sec]:not([data-sec=""])');if(!o||o==el){return}const r=o.getBoundingClientRect(),af=ev.clientY>r.top+r.height/2;to={o:+o.dataset.sec,af};af?o.after(ins):o.before(ins);return}
+  const z=u?.closest('[data-drop]')||u?.closest('.sec,.col')?.querySelector('[data-drop]');if(!z){to=null;ins.remove();return}z.classList.add('over');
+  const nx=[...z.querySelectorAll('.row[data-dr]')].filter(r=>r!=el).find(r=>{const q=r.getBoundingClientRect();return ev.clientY<q.top+q.height/2});nx?nx.before(ins):z.append(ins);to={z:z.dataset.drop,b:nx?+nx.dataset.id:null}};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!moved)return;if(!to)return render();
+  if(s)act(()=>{const x=S.secs.splice(S.secs.findIndex(y=>y.id==id),1)[0];S.secs.splice(S.secs.findIndex(y=>y.id==to.o)+(to.af?1:0),0,x)});else act(()=>place(id,to.z,to.b))};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+let wasN=narrow();addEventListener('resize',()=>{if(narrow()!=wasN){wasN=narrow();render()}});addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(NAMES[v]){ui.v=v;render()}});
+render();
+}
+</script>
+</body>
+</html>
