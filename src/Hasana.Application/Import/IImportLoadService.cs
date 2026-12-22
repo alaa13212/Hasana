@@ -15,7 +15,7 @@ public interface IImportLoadService
     Task StartAsync(ImportLoadForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The Import report of the load asked for among those whose work stays in Hasana, else of the latest of them, with the first of its entries;
+    ///     The Import report of the load asked for among those whose work stays in Hasana, else of the latest of them, with the entries that follow the one asked after, else the first;
     ///     <see cref="ImportReportView.NONE" /> while no load's work stays.
     /// </summary>
     Task<ImportReportView> GetReportAsync(ImportReportQuery query, CancellationToken cancellationToken);

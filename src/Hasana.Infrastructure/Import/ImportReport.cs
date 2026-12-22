@@ -4,7 +4,7 @@ using Hasana.Infrastructure.Extensions;
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>Gathers the Import report entries about one source, which are saved with the rows they tell of.</summary>
-internal sealed class ImportReport(ImportReportSource source)
+internal sealed class ImportReport(ImportSource source)
 {
     private readonly List<ImportReportEntry> _entries = new();
 

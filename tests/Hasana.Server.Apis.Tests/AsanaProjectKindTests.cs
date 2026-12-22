@@ -2,6 +2,7 @@ using Hasana.Application.Import;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 
@@ -82,6 +83,27 @@ public sealed class AsanaProjectKindTests(PostgresContainer postgres) : IAsyncLi
 
         ProjectMappingRow changedByAdmin = (await ChooseAsync(_workspace.Admin, ("Spring release", ProjectKind.Backlog))).Projects.Single(row => row.ProjectName == "Spring release");
         Assert.Equal((ProjectKind.Backlog, MappingSignOff.Awaiting, null, null), (changedByAdmin.Kind, changedByAdmin.SignOff, changedByAdmin.DecidedBy, changedByAdmin.DecidedAt));
+    }
+
+    [Fact]
+    public async Task An_admin_changing_the_kind_tells_the_signers_that_the_row_awaits_them_again_and_ends_the_notice_that_it_was_sent_back()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        await _crawl.CrawlAsync();
+        await SignOffAsync("Spring release");
+        Assert.Equal(0, await _workspace.ToldAsync(_lead, NoticeKind.MappingAwaitsSignOff));
+
+        await ChooseAsync(_workspace.Admin, ("Spring release", ProjectKind.Delivery));
+
+        Assert.Equal(1, await _workspace.ToldAsync(_lead, NoticeKind.MappingAwaitsSignOff));
+        Assert.Equal(0, await _workspace.ToldAsync(_workspace.Admin, NoticeKind.MappingAwaitsSignOff));
+
+        await MappingOf(_lead).SendBackAsync(new ProjectSendBack { ProjectId = await ProjectIdAsync("Spring release"), Note = "This is a backlog" }, Ct);
+        Assert.Equal((0, 1), (await _workspace.ToldAsync(_lead, NoticeKind.MappingAwaitsSignOff), await _workspace.ToldAsync(_workspace.Admin, NoticeKind.MappingSentBack)));
+
+        await ChooseAsync(_workspace.Admin, ("Spring release", ProjectKind.Backlog));
+
+        Assert.Equal((1, 0), (await _workspace.ToldAsync(_lead, NoticeKind.MappingAwaitsSignOff), await _workspace.ToldAsync(_workspace.Admin, NoticeKind.MappingSentBack)));
     }
 
     [Fact]

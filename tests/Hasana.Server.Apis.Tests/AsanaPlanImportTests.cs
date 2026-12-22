@@ -139,6 +139,37 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task An_owner_who_leads_a_team_above_becomes_Project_owner()
+    {
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        long art = await TeamIdAsync("Art");
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            await db.Teams.Where(team => team.Id == art).ExecuteUpdateAsync(set => set.SetProperty(team => team.ParentId, studio), Ct);
+
+        TestWorkspace.Member above = await _workspace.AddPersonToAsync("Huda Salem", (studio, TeamRole.Lead));
+        _crawl.Staff([("600", "Huda Salem", above.Email)]);
+        _crawl.Describe("1001", LINA);
+
+        await ImportAsync();
+
+        Assert.Equal(above.Id, await OwnerIdAsync());
+        Assert.Empty((await ReportAsync()).Entries);
+    }
+
+    [Fact]
+    public async Task An_owner_who_is_a_guest_of_the_team_is_listed_and_the_project_has_none()
+    {
+        TestWorkspace.Member guest = await _workspace.AddPersonToAsync("Nour Aziz", (await TeamIdAsync("Art"), TeamRole.Guest));
+        _crawl.Staff([("600", "Nour Aziz", guest.Email)]);
+        _crawl.Describe("1001", """{"owner":{"gid":"600","name":"Nour Aziz"}}""");
+
+        await ImportAsync();
+
+        Assert.Null(await OwnerIdAsync());
+        Assert.Equal([(ImportReportKind.OwnerDropped, "Nour Aziz")], (await ReportAsync()).Entries.Select(entry => (entry.Kind, entry.Subject)));
+    }
+
+    [Fact]
     public async Task An_owner_who_is_not_in_the_team_is_listed_and_the_project_has_none()
     {
         TestWorkspace.Member outsider = await _workspace.AddPersonAsync("Nour Aziz");
@@ -181,7 +212,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task An_owner_leaving_the_team_as_the_project_arrives_never_stays_its_owner()
     {
-        TestWorkspace.Member member = await _workspace.AddPersonToAsync("Nour Aziz", (await TeamIdAsync(), TeamRole.Member));
+        TestWorkspace.Member member = await _workspace.AddPersonToAsync("Nour Aziz", (await TeamIdAsync("Art"), TeamRole.Member));
         _crawl.Staff([("600", "Nour Aziz", member.Email)]);
         _crawl.Describe("1001", LINA);
         await _crawl.CrawlAsync();
@@ -216,6 +247,36 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await _workspace.Server.RunCheckAsync<PastTargetFinishWorker>();
 
         Assert.Equal(1, await _workspace.ToldAsync(_lead, NoticeKind.PastTargetFinish));
+    }
+
+    [Fact]
+    public async Task Whether_a_Target_finish_passed_before_the_import_goes_by_the_day_in_the_organisation_time_zone()
+    {
+        _crawl.Describe("1001", $$"""{"due_on":"{{TODAY:yyyy-MM-dd}}"}""");
+        _workspace.Server.Clock.Advance(new DateTimeOffset(TODAY, new TimeOnly(21, 30), TimeSpan.Zero) - _workspace.Server.Clock.GetUtcNow());
+
+        ProjectDetail project = await ImportAsync();
+        await _workspace.Server.RunCheckAsync<PastTargetFinishWorker>();
+
+        Assert.Equal(TODAY, DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime));
+        Assert.True(project.Dates.IsLate);
+        Assert.Equal(0, await _workspace.ToldAsync(_lead, NoticeKind.PastTargetFinish));
+    }
+
+    [Fact]
+    public async Task Reopening_a_project_that_arrived_completed_past_its_Target_finish_tells_of_it()
+    {
+        TestWorkspace.Member member = await _workspace.AddPersonToAsync("Nour Aziz", (await TeamIdAsync("Art"), TeamRole.Member));
+        _crawl.Describe("1001", """{"due_on":"2025-02-28","completed":true,"completed_at":"2025-03-01T10:00:00.000Z"}""");
+        ProjectDetail project = await ImportAsync();
+        await _workspace.Server.RunCheckAsync<PastTargetFinishWorker>();
+        Assert.Equal(0, await _workspace.ToldAsync(_lead, NoticeKind.PastTargetFinish));
+
+        await member.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = project.Id, IsCompleted = false }, Ct);
+        await _workspace.Server.RunCheckAsync<PastTargetFinishWorker>();
+
+        Assert.Equal(1, await _workspace.ToldAsync(_lead, NoticeKind.PastTargetFinish));
+        Assert.Equal(0, await _workspace.ToldAsync(member, NoticeKind.PastTargetFinish));
     }
 
     [Fact]
@@ -266,9 +327,9 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
     private Task SetTargetFinishAsync(long project, DateOnly targetFinish) =>
         _lead.Projects.SetDatesAsync(new ProjectDatesForm { ProjectId = project, TargetFinish = new DateUpdate(targetFinish) }, Ct);
 
-    private async Task<long> TeamIdAsync()
+    private async Task<long> TeamIdAsync(string name)
     {
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        return await db.Teams.Select(team => team.Id).SingleAsync(Ct);
+        return await db.Teams.Where(team => team.Name == name).Select(team => team.Id).SingleAsync(Ct);
     }
 }

@@ -8,9 +8,7 @@ namespace Hasana.Infrastructure.Import;
 /// <summary>What Asana planned of a crawled project: a Delivery project takes it, and a Backlog drops it into the Import report.</summary>
 internal sealed class ProjectPlan(ProjectFacts facts)
 {
-    private readonly DateOnly? _startDate = facts.Record["start_on"].AsDay();
-
-    private readonly DateOnly? _dueDate = facts.Record["due_on"].AsDay();
+    private readonly PlannedDates _dates = PlannedDates.Of(facts.Record);
 
     private readonly bool _isCompleted = facts.Record["completed"].AsFlag() ?? false;
 
@@ -28,19 +26,19 @@ internal sealed class ProjectPlan(ProjectFacts facts)
             return;
         }
 
-        project.Plan(_startDate, _dueDate);
-        project.ArriveOn(facts.Calendar.Today);
+        project.Plan(_dates.Start, _dates.Due);
+        project.CountPassedTargetFinishAsTold(facts.Calendar.Today);
         if (_isCompleted)
             project.Complete(null, facts.Record["completed_at"].AsMoment() ?? project.CreatedAt);
     }
 
     private void ReportDropped(ImportReport report)
     {
-        if (_startDate is not null)
-            report.Add(new ReportedLoss(ImportReportKind.StartDateDropped, Date: _startDate));
+        if (_dates.Start is not null)
+            report.Add(new ReportedLoss(ImportReportKind.StartDateDropped, Date: _dates.Start));
 
-        if (_dueDate is not null)
-            report.Add(new ReportedLoss(ImportReportKind.TargetFinishDropped, Date: _dueDate));
+        if (_dates.Due is not null)
+            report.Add(new ReportedLoss(ImportReportKind.TargetFinishDropped, Date: _dates.Due));
 
         if (_isCompleted)
             report.Add(new ReportedLoss(ImportReportKind.CompletionDropped, Date: DayOf(facts.Record["completed_at"])));

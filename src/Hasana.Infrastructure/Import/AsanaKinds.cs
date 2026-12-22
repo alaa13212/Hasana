@@ -57,7 +57,7 @@ internal static class AsanaKinds
         new(RawItemKind.Project, AsanaScope.Project, AsanaReading.Record, gid => Fields($"projects/{gid}", PROJECT_FIELDS))
         {
             ZipPath = _ => "project.json",
-            HasPlan = project => (project["start_on"].AsDay() ?? project["due_on"].AsDay()) is not null,
+            HasPlan = project => PlannedDates.Of(project).HasAny,
         },
         new(RawItemKind.Sections, AsanaScope.Project, AsanaReading.List, gid => Fields($"projects/{gid}/sections", "name,created_at")) { ZipPath = _ => "sections.json" },
         new(RawItemKind.Tasks, AsanaScope.Project, AsanaReading.List, gid => Fields($"projects/{gid}/tasks", TASK_FIELDS))

@@ -4,6 +4,7 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Import;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -120,21 +121,29 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task A_milestone_that_is_a_subtask_and_is_listed_in_a_project_too_is_reported_once()
+    {
+        _crawl.Asana.Changed["projects/1001/tasks"] = """
+            {"data":[{"gid":"2100","name":"Launch","num_subtasks":2},{"gid":"2101","name":"Alpha","resource_subtype":"milestone","num_subtasks":0}]}
+            """;
+        _crawl.Asana.Changed["tasks/2100/subtasks"] = """
+            {"data":[{"gid":"2101","name":"Alpha","resource_subtype":"milestone","num_subtasks":0},{"gid":"2102","name":"Beta","resource_subtype":"milestone","num_subtasks":0}]}
+            """;
+        _crawl.Asana.Changed["projects/1002/tasks"] = """{"data":[{"gid":"2102","name":"Beta","resource_subtype":"milestone","num_subtasks":0}]}""";
+        await CrawlAsBacklogsAsync("Spring release", "Old site");
+
+        await _crawl.LoadEverythingAsync();
+
+        Assert.Equal(["Alpha", "Beta"], (await ReportAsync()).Entries.Where(entry => entry.Kind == ImportReportKind.MilestoneMadeTask).Select(entry => entry.Subject).Order());
+    }
+
+    [Fact]
     public async Task A_project_loaded_again_after_its_load_broke_off_is_reported_once()
     {
         await CrawlAsBacklogsAsync("Spring release");
-        await StartAsync(ImportLoadKind.Trial, "Spring release");
-        await _crawl.UntilLoadedAsync();
-        ImportLoad load;
-        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
-        {
-            await db.ImportLoads.ExecuteUpdateAsync(set => set.SetProperty(row => row.State, ImportLoadState.Running), Ct);
-            await db.ImportLoadProjects.ExecuteUpdateAsync(set => set.SetProperty(project => project.IsDone, false), Ct);
-            load = await db.ImportLoads.SingleAsync(Ct);
-        }
+        ImportSlice slice = await BreakOffTrialAsync("Spring release");
 
-        await using (AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope())
-            await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(new ImportSlice(load.Id, load.Slice), Ct);
+        await RunAsync(slice);
 
         await using HasanaDbContext check = _workspace.Server.OpenDatabase();
         Assert.True(await check.ImportLoadProjects.AllAsync(project => project.IsDone, Ct));
@@ -142,20 +151,53 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task The_report_comes_a_page_at_a_time()
+    public async Task A_kind_and_team_changed_as_the_project_arrives_are_those_it_arrives_with()
     {
-        string updates = string.Join(',', Enumerable.Range(1, ImportReportQuery.PAGE_SIZE).Select(number => $$"""{"gid":"{{7000 + number}}","title":"Week {{number}}"}"""));
+        long games = await _workspace.CreateTeamAsync("Games");
+        await _crawl.CrawlAsync();
+        ImportSlice slice = await BreakOffTrialAsync("Spring release");
+        long asanaProject = await ProjectIdAsync("Spring release");
+        await using HasanaDbContext rival = _workspace.Server.OpenDatabase();
+        Task loading = Task.CompletedTask;
+
+        await rival.ChangeHoldingImportAsync(async () =>
+        {
+            await rival.ProjectMappings.Where(row => row.ProjectId == asanaProject)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.Kind, ProjectKind.Backlog).SetProperty(row => row.TeamId, games), Ct);
+            loading = RunAsync(slice);
+            await _workspace.WaitForBlockedAsync(1);
+        });
+        await loading;
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Project arrived = await db.Projects.SingleAsync(Ct);
+        Assert.Equal((ProjectKind.Backlog, games), (arrived.Kind, arrived.TeamId));
+        Assert.Equal([ImportReportKind.TargetFinishDropped], await db.ImportReportEntries.Select(entry => entry.Kind).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task The_report_is_read_to_its_end_each_read_going_on_after_the_last_entry_of_the_one_before()
+    {
+        const int UPDATES = (2 * ImportReportQuery.PAGE_SIZE) + 10;
+        string updates = string.Join(',', Enumerable.Range(1, UPDATES).Select(number =>
+            $$"""{"gid":"{{7000 + number}}","title":"Week {{number}}"{{(number % 2 == 0 ? string.Empty : $",\"created_at\":\"2025-03-{(number % 28) + 1:00}T09:00:00.000Z\"")}}}"""));
         _crawl.Asana.Changed["status_updates/1001"] = $$"""{"data":[{{updates}}]}""";
-        await CrawlAsBacklogsAsync("Spring release");
-        await StartAsync(ImportLoadKind.Trial, "Spring release");
-        await _crawl.UntilLoadedAsync();
+        await CrawlAsBacklogsAsync("Spring release", "Old site");
+        await _crawl.LoadEverythingAsync();
 
-        ImportReportView first = await ReportAsync();
-        ImportReportView second = await _crawl.Load.GetReportAsync(new ImportReportQuery { Pages = 2 }, Ct);
+        List<ImportReportView> pages = [await ReportAsync()];
+        while (pages[^1].Entries.Count > 0)
+            pages.Add(await _crawl.Load.GetReportAsync(new ImportReportQuery { AfterId = pages[^1].Entries[^1].Id }, Ct));
 
-        Assert.Equal((ImportReportQuery.PAGE_SIZE, ImportReportQuery.PAGE_SIZE + 1), (first.Entries.Count, first.Count));
-        Assert.Equal(ImportReportQuery.PAGE_SIZE + 1, second.Entries.Count);
-        Assert.Equal(first.Entries, second.Entries.Take(ImportReportQuery.PAGE_SIZE));
+        const int ALL = UPDATES + 2;
+        Assert.Equal([50, 50, 12, 0], pages.Select(page => page.Entries.Count));
+        Assert.All(pages, page => Assert.Equal(ALL, page.Count));
+        List<ImportReportRow> read = pages.SelectMany(page => page.Entries).ToList();
+        Assert.Equal(ALL, read.DistinctBy(entry => entry.Id).Count());
+        Assert.Equal(["Old site", "Spring release"], read.Select(entry => entry.SourceName).Distinct());
+        List<DateOnly?> days = read.Where(entry => entry.Kind == ImportReportKind.StatusUpdateDropped).Select(entry => entry.Date).ToList();
+        Assert.Equal(days.OrderBy(day => day ?? DateOnly.MaxValue), days);
+        Assert.Equal(pages[0].Entries, (await _crawl.Load.GetReportAsync(new ImportReportQuery { AfterId = TestWorkspace.UNKNOWN_ID }, Ct)).Entries);
     }
 
     private async Task CrawlAsBacklogsAsync(params string[] names)
@@ -174,6 +216,23 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
     private async Task StartAsync(ImportLoadKind kind, string name) => await _crawl.Load.StartAsync(new ImportLoadForm { Kind = kind, ProjectIds = [await ProjectIdAsync(name)] }, Ct);
 
     private Task<ImportReportView> ReportAsync(long? load = null) => _crawl.Load.GetReportAsync(new ImportReportQuery { LoadId = load }, Ct);
+
+    /// <summary>Loads the project <paramref name="name" /> as a trial, puts the trial back to running with the project still to load, and returns the slice that loads it.</summary>
+    private async Task<ImportSlice> BreakOffTrialAsync(string name)
+    {
+        await StartAsync(ImportLoadKind.Trial, name);
+        await _crawl.UntilLoadedAsync();
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        await db.ImportLoads.ExecuteUpdateAsync(set => set.SetProperty(load => load.State, ImportLoadState.Running), Ct);
+        await db.ImportLoadProjects.ExecuteUpdateAsync(set => set.SetProperty(project => project.IsDone, false), Ct);
+        return await db.ImportLoads.Select(load => new ImportSlice(load.Id, load.Slice)).SingleAsync(Ct);
+    }
+
+    private async Task RunAsync(ImportSlice slice)
+    {
+        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IJobHandler<ImportSlice>>().HandleAsync(slice, Ct);
+    }
 
     /// <summary>Moves the clock on until the load that runs has written to its report.</summary>
     private async Task UntilEntriesAsync()

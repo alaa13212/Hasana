@@ -18,33 +18,27 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
 
     public async Task LoadAsync(ProjectLoad load, CancellationToken cancellationToken)
     {
-        AsanaProject asana = await db.AsanaProjects.AsNoTracking().Include(project => project.Mapping).SingleAsync(project => project.Id == load.AsanaProjectId, cancellationToken);
-        if (asana.Mapping is not { TeamId: { } teamId } mapping)
-            throw new InvalidOperationException($"The crawled project {asana.Gid} has no team.");
-
+        AsanaProject asana = await db.AsanaProjects.AsNoTracking().SingleAsync(project => project.Id == load.AsanaProjectId, cancellationToken);
         await imported.RemoveAsync(new ImportRemoval(load.LoadId, asana.Gid), cancellationToken);
         RawProjectItems items = crawl.ItemsOf(asana.Id);
         JsonObject record = await items.ReadAsync(RawItemKind.Project, asana.Gid, cancellationToken) as JsonObject ?? throw new InvalidOperationException($"The crawl holds no record of the project {asana.Gid}.");
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        ProjectStructure structure = await AddStructureAsync(new ProjectFacts(asana, mapping, record, await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken), load.LoadId)
+        ProjectStructure structure = await AddStructureAsync(new ProjectFacts(asana, record, await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken), load.LoadId)
         {
             Sections = await items.ReadAsync(RawItemKind.Sections, asana.Gid, cancellationToken) as JsonArray,
             StatusUpdates = await items.ReadAsync(RawItemKind.StatusUpdates, asana.Gid, cancellationToken) as JsonArray,
-            TeamId = teamId,
             Now = clock.GetUtcNow(),
             Calendar = calendar,
         }, cancellationToken);
         BuildScope scope = new()
         {
-            LoadId = load.LoadId,
+            Source = structure.Source,
             StarterId = load.StarterId,
             Now = clock.GetUtcNow(),
             Calendar = calendar,
             ProjectId = structure.Project.Id,
-            ProjectGid = asana.Gid,
             ProjectKind = structure.Project.Kind,
-            ReportSource = structure.ReportSource,
-            TeamId = teamId,
+            TeamId = structure.Project.TeamId,
             SectionIds = structure.SectionIds,
             Fields = structure.Fields,
         };
@@ -61,7 +55,8 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
         ProjectStructure structure = null!;
         await db.ChangeHoldingImportAsync(async () =>
         {
-            structure = new ProjectStructure(facts);
+            ProjectMapping mapping = await db.ProjectMappings.AsNoTracking().SingleAsync(row => row.ProjectId == facts.Asana.Id, cancellationToken);
+            structure = new ProjectStructure(facts, mapping);
             structure.Project.Members.AddRange(members.Values.Distinct().Select(personId => new ProjectMember { PersonId = personId }));
             await NameOwnerAsync(structure, AsanaPerson.Of(facts.Record["owner"]), cancellationToken);
             await imported.AddAsync(new ImportAddition(facts.LoadId, structure.Rows()) { Report = structure.Report.Entries }, cancellationToken);

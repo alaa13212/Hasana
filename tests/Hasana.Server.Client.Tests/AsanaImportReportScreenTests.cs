@@ -24,7 +24,7 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         new(6, ImportReportKind.MilestoneMadeTask, "1002", "Old site", "Alpha", null),
     ];
 
-    private static readonly AsanaImportView IMPORT = new(null, null, [], new CrawlView(CrawlState.Finished, 12, 0, null, null, null, null, true));
+    private static readonly ImportLoadView LATEST = new(ImportLoadKind.Bulk, ImportLoadState.Finished, 2, 2, ENDED, ENDED, new ImportAdded(2, 6, 0, 0));
 
     [Theory]
     [InlineData("en", "Start date dropped|Target finish dropped|Completion dropped", "Not made Project owner|Status update dropped|Milestone became a task")]
@@ -55,19 +55,54 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
 
         report.Find("#import-report-load").Change("1");
 
-        Assert.Equal((7L, 1), (Asked()[^1].LoadId, Asked()[^1].Pages));
+        Assert.Equal((7L, null), (Asked()[^1].LoadId, Asked()[^1].AfterId));
         AssertFitsAPhone(report);
     }
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void More_entries_are_read_while_there_are_more(string code)
+    public void More_entries_are_read_after_the_last_one_shown_and_added_to_the_list_until_all_are_shown(string code)
     {
-        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, ENTRIES, ENTRIES.Count + 1));
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, ENTRIES.Take(4).ToList(), ENTRIES.Count));
+        Answer(new ImportReportView([BULK], BULK, ENTRIES.Skip(4).ToList(), ENTRIES.Count));
 
         report.Find("#show-more-report").Click();
 
-        Assert.Equal(2, Asked()[^1].Pages);
+        report.WaitForAssertion(() => Assert.Empty(report.FindAll("#show-more-report")));
+        Assert.Equal(4L, Asked()[^1].AfterId);
+        Assert.Equal(["Spring release", "Old site"], report.FindAll("h3").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal((3, 3), (report.FindAll("#import-report-1001 li").Count, report.FindAll("#import-report-1002 li").Count));
+        AssertFitsAPhone(report);
+    }
+
+    [Fact]
+    public void The_report_is_read_again_only_when_another_load_has_ended()
+    {
+        IRenderedComponent<AsanaImportReport> report = Show("en", new ImportReportView([BULK], BULK, ENTRIES, ENTRIES.Count));
+        report.Render(parameters => parameters.Add(component => component.LatestLoad, LATEST with { Added = new ImportAdded(2, 6, 0, 0) }));
+        Assert.Single(Asked());
+        Answer(new ImportReportView([LATER, BULK], LATER, ENTRIES.Skip(3).ToList(), 3));
+
+        report.Render(parameters => parameters.Add(component => component.LatestLoad, LATEST with { EndedAt = ENDED.AddDays(1) }));
+
+        report.WaitForAssertion(() => Assert.Equal(["Old site"], report.FindAll("h3").Select(heading => heading.TextContent.Trim())));
+        Assert.Equal(2, Asked().Count);
+    }
+
+    [Fact]
+    public void Entries_already_shown_stay_when_a_later_load_ends_while_an_earlier_report_is_read()
+    {
+        IRenderedComponent<AsanaImportReport> report = Show("en", new ImportReportView([LATER, BULK], LATER, ENTRIES, ENTRIES.Count));
+        Answer(new ImportReportView([LATER, BULK], BULK, ENTRIES.Take(4).ToList(), ENTRIES.Count));
+        report.Find("#import-report-load").Change("1");
+        Answer(new ImportReportView([LATER, BULK], BULK, ENTRIES.Skip(4).ToList(), ENTRIES.Count));
+        report.WaitForElement("#show-more-report").Click();
+        report.WaitForAssertion(() => Assert.Equal(ENTRIES.Count, report.FindAll("li").Count));
+
+        report.Render(parameters => parameters.Add(component => component.LatestLoad, LATEST with { EndedAt = ENDED.AddDays(1) }));
+
+        report.WaitForAssertion(() => Assert.Equal(4, Asked().Count));
+        Assert.Equal(ENTRIES.Count, report.FindAll("li").Count);
     }
 
     [Theory]
@@ -78,19 +113,21 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, [], 0));
         Assert.Equal(words, report.Find("#import-report-empty").TextContent);
 
-        Server.Answer<IImportLoadService, ImportReportView>(service => service.GetReportAsync(default!, default), ImportReportView.NONE);
-        report.Render(parameters => parameters.Add(component => component.View, IMPORT with { HasTasks = true }));
+        Answer(ImportReportView.NONE);
+        report.Render(parameters => parameters.Add(component => component.LatestLoad, null));
 
         report.WaitForAssertion(() => Assert.Empty(report.FindAll("#import-report")));
     }
 
     private IReadOnlyList<ImportReportQuery> Asked() => Server.Sent<IImportLoadService, ImportReportQuery>(service => service.GetReportAsync(default!, default));
 
+    private void Answer(ImportReportView view) => Server.Answer<IImportLoadService, ImportReportView>(service => service.GetReportAsync(default!, default), view);
+
     private IRenderedComponent<AsanaImportReport> Show(string code, ImportReportView view)
     {
         UseLanguage(code);
-        Server.Answer<IImportLoadService, ImportReportView>(service => service.GetReportAsync(default!, default), view);
-        IRenderedComponent<AsanaImportReport> report = Render<AsanaImportReport>(parameters => parameters.Add(component => component.View, IMPORT));
+        Answer(view);
+        IRenderedComponent<AsanaImportReport> report = Render<AsanaImportReport>(parameters => parameters.Add(component => component.LatestLoad, LATEST));
         report.WaitForAssertion(() => Assert.NotNull(report.Find("#import-report")));
         return report;
     }

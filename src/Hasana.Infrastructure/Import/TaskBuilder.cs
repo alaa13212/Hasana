@@ -24,7 +24,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private readonly ImportedReview _reviews = new(scope);
 
-    private readonly ImportReport _report = new(scope.ReportSource);
+    private readonly ImportReport _report = new(scope.Source);
 
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
     public IReadOnlyList<IWorkRecord> Rows => _rows;
@@ -56,7 +56,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     /// <summary>The id of the section of the project that Asana puts the task in; null for none.</summary>
     private long? SectionOf(JsonObject task)
     {
-        string? sectionGid = task["memberships"].RecordsOf().FirstOrDefault(membership => membership["project"].GidOf() == scope.ProjectGid)?["section"].GidOf();
+        string? sectionGid = task["memberships"].RecordsOf().FirstOrDefault(membership => membership["project"].GidOf() == scope.Source.Gid)?["section"].GidOf();
         return sectionGid is not null && scope.SectionIds.TryGetValue(sectionGid, out long id) ? id : null;
     }
 
@@ -74,11 +74,11 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             CreatedAt = created,
             ClosedAt = isCompleted ? json["completed_at"].AsMoment() ?? created : null,
             DueDate = DueDayOf(json),
-            ImportLoadId = scope.LoadId,
+            ImportLoadId = scope.Source.LoadId,
             AsanaGid = node.Gid,
         };
         task.OriginalDueDate = task.DueDate;
-        if (node.IsMilestone && scope.ProjectKind == ProjectKind.Backlog)
+        if (node.IsMilestone && scope.ProjectKind == ProjectKind.Backlog && scope.ReportedMilestones.Add(node.Gid))
             _report.Add(new ReportedLoss(ImportReportKind.MilestoneMadeTask, task.Name, task.DueDate));
 
         task.Describe(StoredText.Of(AsanaText.ToMarkdown(json["notes"].AsText(), TaskItem.MAX_DESCRIPTION_LENGTH), markdown));

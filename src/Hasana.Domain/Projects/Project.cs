@@ -182,8 +182,8 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
         FirstTargetFinish ??= targetFinish;
     }
 
-    /// <summary>Counts a Target finish that passed before the project arrived on <paramref name="today" /> as told of, so nobody is told of it.</summary>
-    public void ArriveOn(DateOnly today)
+    /// <summary>Marks a Target finish that passed before <paramref name="today" /> as already told of.</summary>
+    public void CountPassedTargetFinishAsTold(DateOnly today)
     {
         if (TargetFinish < today)
             PastTargetFinishToldFor = TargetFinish;

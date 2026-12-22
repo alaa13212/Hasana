@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Hasana.Domain;
+using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -32,8 +33,8 @@ internal sealed class ProjectStructure
 
     public Project Project { get; }
 
-    /// <summary>What the Import report entries of the project are about.</summary>
-    public ImportReportSource ReportSource { get; }
+    /// <summary>What the load brings in.</summary>
+    public ImportSource Source { get; }
 
     /// <summary>What the project does not keep as Asana held it.</summary>
     public ImportReport Report { get; }
@@ -44,13 +45,14 @@ internal sealed class ProjectStructure
     /// <summary>The custom fields by their Asana ids.</summary>
     public IReadOnlyDictionary<string, FieldMap> Fields { get; private set; } = new Dictionary<string, FieldMap>();
 
-    public ProjectStructure(ProjectFacts facts)
+    /// <summary>Makes the project of <paramref name="facts" /> in the team and of the kind that <paramref name="mapping" /> gives it.</summary>
+    public ProjectStructure(ProjectFacts facts, ProjectMapping mapping)
     {
         Project = new Project
         {
             Name = facts.Record["name"].AsName(DisplayName.MAX_LENGTH) is { Length: > 0 } name ? name : facts.Asana.Name.AsPlainName(DisplayName.MAX_LENGTH),
-            Kind = facts.Mapping.Kind,
-            TeamId = facts.TeamId,
+            Kind = mapping.Kind,
+            TeamId = mapping.TeamId ?? throw new InvalidOperationException($"The crawled project {facts.Asana.Gid} has no team."),
             Visibility = IsPrivate(facts.Record) ? ItemVisibility.Private : ItemVisibility.Public,
             CreatedAt = facts.Record["created_at"].AsMoment() ?? facts.Now,
             ShiftMode = ShiftMode.None,
@@ -59,8 +61,8 @@ internal sealed class ProjectStructure
             ImportLoadId = facts.LoadId,
             AsanaGid = facts.Asana.Gid,
         };
-        ReportSource = new ImportReportSource(facts.LoadId, facts.Asana.Gid, Project.Name);
-        Report = new ImportReport(ReportSource);
+        Source = new ImportSource(facts.LoadId, facts.Asana.Gid, Project.Name);
+        Report = new ImportReport(Source);
         new ProjectPlan(facts).ApplyTo(Project, Report);
         AddSections(facts.Sections);
         AddFields(facts);

@@ -11,7 +11,7 @@
         <p class="text-muted text-sm">@Localizer["ImportReportHint"]</p>
         @if (report.Loads.Count > 1)
         {
-            <OptionPicker TValue="ImportReportLoad" Id="import-report-load" Class="w-full max-w-md" Label="@Localizer["ImportReportLoad"]" Items="report.Loads" ItemText="LoadText" Value="shown"
+            <OptionPicker TValue="ImportReportLoad" Id="import-report-load" Class="select-wrap w-full max-w-md" Label="@Localizer["ImportReportLoad"]" Items="report.Loads" ItemText="LoadText" Value="shown"
                           ValueChanged="ShowLoadAsync"/>
         }
         @if (report.Entries.Count == 0)
@@ -49,18 +49,33 @@
 @code {
     private readonly ImportReportQuery _query = new();
     private ImportReportView? _report;
+    private DateTimeOffset? _latestEnd;
 
-    /// <summary>The import as its page reads it; a new one reads the report again.</summary>
+    /// <summary>The latest load, null for none; the report is read again when another load is the latest to have ended.</summary>
     [Parameter, EditorRequired]
-    public AsanaImportView View { get; set; } = null!;
+    public ImportLoadView? LatestLoad { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        _latestEnd = LatestLoad?.EndedAt;
+        return LoadAsync();
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        await ReadForAsync(View);
+        if (LatestLoad?.EndedAt == _latestEnd)
+            return;
+
+        _latestEnd = LatestLoad?.EndedAt;
+        await ReloadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _report = await Loads.GetReportAsync(_query, cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        ImportReportView read = await Loads.GetReportAsync(_query, cancellationToken);
+        _report = _report?.ContinuedBy(read) ?? read;
+    }
 
     private string LoadText(ImportReportLoad load)
     {
@@ -73,13 +88,13 @@
     private Task ShowLoadAsync(ImportReportLoad load)
     {
         _query.LoadId = load.Id;
-        _query.Pages = 1;
+        _query.AfterId = null;
         return ReloadAsync();
     }
 
     private Task ShowMoreAsync()
     {
-        _query.Pages++;
+        _query.AfterId = _report!.Entries[^1].Id;
         return ReloadAsync();
     }
 }
