@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. For "Rule builder prototype" (alaa13212/Hasana#363).
+     Three variants of reading, making and switching off rules, switched by #a, #b, #c or the floating bar:
+       A  sentences: the list is the rules in words, and a rule is edited in place by pressing its words
+       B  list and pane: short rows beside a pane with a form and a Runs tab
+       C  step by step: a table, then a full page with the steps on one side and the choices on the other
+     Each shows a project's rules, a team's Intake rules and a person's My Tasks rules.
+     Invented data, in memory only: every change resets on reload. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rule builder prototype</title>
+<meta name="claude:search" content="Throwaway prototype of a task app's automation rules: the list, the builder and the run history, in three layouts switched from a black bar, in English and Arabic, at desktop and phone width. Sample data only.">
+<style>
+:root{color-scheme:light dark;
+--b1:light-dark(oklch(100% 0 0),oklch(21.5% .006 250));--b2:light-dark(oklch(97.2% .003 160),oklch(18.5% .006 250));--b3:light-dark(oklch(89% .004 160),oklch(33% .008 250));
+--fg:light-dark(oklch(24% .012 250),oklch(93% .006 250));--mut:light-dark(oklch(48% .01 250),oklch(72% .01 250));
+--pri:light-dark(oklch(47% .085 172),oklch(70% .1 172));--pric:light-dark(oklch(98.5% .01 172),oklch(18% .03 172));--pris:light-dark(oklch(94% .03 172),oklch(28% .04 172));
+--err:light-dark(oklch(52% .19 25),oklch(74% .15 25));--errs:light-dark(oklch(96% .02 25),oklch(27% .05 25));--warn:light-dark(oklch(48% .12 60),oklch(80% .14 75));--warns:light-dark(oklch(96% .03 80),oklch(27% .04 75))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--b2);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[dir=rtl] svg.flip{transform:scaleX(-1)}
+.stage{display:flex;justify-content:center;padding-bottom:90px}
+.app{display:flex;width:100%;min-height:calc(100vh - 90px);background:var(--b1);position:relative}
+.side{width:200px;flex:none;background:var(--b2);border-inline-end:1px solid var(--b3);padding:14px 10px}
+.side b{display:block;padding:2px 8px 12px}.side span{display:block;padding:5px 8px;border-radius:6px;color:var(--mut)}
+.side .on{background:var(--b1);color:var(--fg);font-weight:600;box-shadow:inset 0 0 0 1px var(--b3)}
+.main{flex:1;padding:16px 24px 40px}
+.crumb{color:var(--mut);font-size:13px}
+.hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:2px 0 4px}h1{font-size:21px;margin:0;margin-inline-end:auto}
+h2,h3{margin:0;font-size:15px}
+.hint{color:var(--mut);font-size:13px;margin:0 0 14px;max-width:70ch}
+.btn{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:4px 12px;min-height:34px;display:inline-flex;gap:6px;align-items:center;vertical-align:middle}
+.btn:hover{border-color:var(--mut)}.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pric);font-weight:600}.btn.bad{background:var(--err);border-color:var(--err);color:var(--b1)}
+.btn.gh{border-color:transparent;background:none}.btn.gh:hover{background:var(--b2)}
+.ic{border:0;background:none;border-radius:6px;width:32px;height:32px;padding:0;color:var(--mut);display:inline-grid;place-items:center;flex:none}
+.ic:hover{background:var(--b3);color:var(--fg)}
+.grab{cursor:grab;touch-action:none}
+.sw2{width:36px;height:21px;border-radius:12px;border:0;background:var(--mut);padding:2px;flex:none;display:flex}
+.sw2 i{width:17px;height:17px;border-radius:50%;background:var(--b1);transition:margin .12s}.sw2[aria-checked=true]{background:var(--pri)}.sw2[aria-checked=true] i{margin-inline-start:15px}
+.mk{font-size:12px;border-radius:5px;padding:1px 7px;border:1px solid var(--b3);white-space:nowrap;display:inline-block}
+.mk.err{color:var(--err);border-color:currentColor;background:var(--errs)}.mk.warn{color:var(--warn);border-color:currentColor;background:var(--warns)}
+.box{border-radius:8px;padding:8px 12px;font-size:14px;margin:8px 0}.box.err{background:var(--errs);color:var(--err)}.box.info{background:var(--b2);color:var(--mut);font-size:13px}
+ol,ul{list-style:none;margin:0;padding:0}
+.over{box-shadow:0 -3px 0 var(--pri)}.overb{box-shadow:0 3px 0 var(--pri)}.dragging{opacity:.4}
+/* tokens */
+.sent{line-height:2.15}
+.seg{border:0;background:none;padding:2px 1px;border-bottom:1px dotted transparent}.seg:hover{border-color:var(--fg)}
+.tok{border:1px solid color-mix(in oklab,var(--pri) 35%,var(--b3));background:var(--pris);border-radius:6px;padding:2px 8px;line-height:1.4;margin:0 2px;font-weight:550;text-align:start}
+.tok:hover{border-color:var(--pri)}.tok.nil{background:none;border-style:dashed;border-color:var(--warn);color:var(--warn)}.tok.gone,.gone{background:var(--errs);border-color:var(--err);color:var(--err)}
+.v{font-weight:600}.v.gone{padding:0 4px;border-radius:4px}.v.priv{color:var(--mut);font-style:italic;font-weight:400}
+.kw{color:var(--mut);font-size:13px;font-weight:600;flex:none;width:52px}
+input.t,select.t,textarea.t{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:5px 8px;min-height:34px;max-width:100%}
+input.num{width:68px}textarea.t{width:100%;min-height:64px;resize:vertical;line-height:1.45}select.t.nil{border-color:var(--warn);color:var(--warn)}select.t.gone{color:var(--err);border-color:var(--err)}
+/* parts of a rule */
+.part{display:flex;gap:8px;padding:3px 0}.part>div{flex:1}
+.cg{border:1px solid var(--b3);border-radius:8px;padding:8px;margin:6px 0}
+.cr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:3px 0}.cr .ic{margin-inline-start:auto}
+.chips{display:inline-flex;border:1px solid var(--b3);border-radius:6px;overflow:hidden}.chips button{border:0;background:var(--b1);padding:4px 10px;font-size:13px}.chips .on{background:var(--pris);font-weight:600}
+.act{display:flex;gap:6px;align-items:flex-start;padding:4px 0}.act .no{color:var(--mut);min-width:16px;padding-top:5px;text-align:end}.act>.bd{flex:1}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:7px 0}.opt small{display:block;color:var(--mut);font-size:13px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--b3)}.foot .sp{margin-inline-start:auto}
+.nm{width:100%;font-weight:600;font-size:16px}
+.fld{display:block;margin:8px 0}.fld>span{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}.fld>.t{width:100%}
+.flds{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 10px;align-items:end}
+.sub{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;align-items:center}.sub input.t:first-child{flex:1 1 140px}
+/* runs */
+.run{border-bottom:1px solid var(--b3);padding:8px 0}.run .rh{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.run .rh b{margin-inline-end:auto}
+.run small,.mut{color:var(--mut);font-size:13px}
+.rs{display:flex;gap:6px;font-size:14px;padding:2px 0}.rs svg{width:15px;height:15px;margin-top:3px;color:var(--pri)}.rs.no svg{color:var(--warn)}.rs small{display:block;color:var(--warn)}
+/* A */
+.A .list{max-width:860px}
+.card{border:1px solid var(--b3);border-radius:10px;padding:10px 14px 10px 8px;margin-bottom:10px;background:var(--b1);display:flex;gap:6px}
+[dir=rtl] .card{padding:10px 8px 10px 14px}
+.card.bad{border-color:var(--err)}.card.ed{box-shadow:0 0 0 1px var(--pri);border-color:var(--pri)}
+.card .cb{flex:1}.card .ch{display:flex;gap:8px;align-items:center;min-height:32px;flex-wrap:wrap}.card .ch b{margin-inline-end:auto}
+.off .cb>.rd,.off .ch b{color:var(--mut)}
+.rd p{margin:1px 0;display:flex;gap:8px}.rd ol{flex:1}
+.st{border:0;background:none;color:var(--mut);font-size:13px;padding:6px 0 2px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.st svg{width:14px;height:14px;transition:transform .12s}.st[aria-expanded=false] svg{transform:rotate(-90deg)}[dir=rtl] .st[aria-expanded=false] svg{transform:rotate(90deg)}
+/* B */
+.split{display:flex;gap:0;border:1px solid var(--b3);border-radius:10px;min-height:560px}
+.split>.l{width:350px;flex:none;border-inline-end:1px solid var(--b3);padding:6px}
+.split>.r{flex:1;padding:14px 20px 20px;max-width:700px}
+.rw{display:flex;align-items:center;gap:4px;padding:6px 8px 6px 0;border-radius:8px}[dir=rtl] .rw{padding:6px 0 6px 8px}
+.rw.on{background:var(--pris)}.rw>button.nmb{flex:1;border:0;background:none;text-align:start;padding:2px}.rw small{display:block;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw.off b{color:var(--mut)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--b3);margin:6px 0 12px}.tabs button{border:0;background:none;padding:7px 10px;border-bottom:2px solid transparent;color:var(--mut)}.tabs .on{border-color:var(--fg);color:var(--fg);font-weight:600}
+.blk{border:1px solid var(--b3);border-radius:10px;padding:12px 14px;margin-bottom:12px}.blk>h3{margin-bottom:6px}
+.back,.pk{display:none}
+/* C */
+.tb{width:100%;border-collapse:collapse}.tb th{text-align:start;font-weight:600;color:var(--mut);font-size:13px;border-bottom:1px solid var(--b3);padding:6px}
+.tb td{border-bottom:1px solid var(--b3);padding:8px 6px;vertical-align:top;font-size:14px}.tb td.nn button{border:0;background:none;text-align:start;font-weight:600;padding:0}.tb td.nn button:hover{text-decoration:underline}
+.tb tr.off td{color:var(--mut)}
+.flow{display:flex;gap:28px;align-items:flex-start}.steps{flex:1;max-width:560px}
+.panel{width:370px;flex:none;border:1px solid var(--b3);border-radius:10px;padding:14px;background:var(--b1);position:sticky;top:12px;max-height:calc(100vh - 110px);overflow:auto}
+.step{width:100%;display:flex;gap:10px;text-align:start;border:1px solid var(--b3);background:var(--b1);border-radius:10px;padding:11px 14px;align-items:flex-start}
+.stepw{display:flex;gap:4px;align-items:center}.stepw .step{flex:1}
+.step.on{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}.step small{display:block;color:var(--mut);font-size:13px}.step.gonebox{border-color:var(--err)}.step.okk{border-color:var(--pri)}.step.noo{border-color:var(--warn);background:var(--warns)}
+.step>svg{margin-top:2px;color:var(--mut)}
+.con{width:2px;height:16px;background:var(--b3);margin-inline-start:24px}
+.dash{border:1px dashed var(--mut);background:none;border-radius:10px;padding:8px 14px;width:100%;text-align:start;display:flex;gap:8px;align-items:center}
+.cat h4{margin:12px 0 2px;font-size:13px;color:var(--mut)}.cat button{display:block;width:100%;border:0;background:none;text-align:start;padding:8px;border-radius:6px}.cat button:hover{background:var(--b2)}.cat .on{background:var(--pris);font-weight:600}
+.runb{width:100%;border:1px solid transparent;border-bottom-color:var(--b3);background:none;text-align:start;padding:8px 6px;display:block}.runb.on{background:var(--pris);border-radius:8px}
+/* empty state */
+.ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:12px;max-width:860px}.ex button{border:1px solid var(--b3);background:var(--b1);border-radius:10px;padding:12px;text-align:start}.ex button:hover{border-color:var(--pri)}.ex b{display:block}
+/* menus, dialog */
+.shade{position:fixed;inset:0;z-index:40}.shade.dk{background:#0007}
+.menu{position:fixed;z-index:50;background:var(--b1);border:1px solid var(--b3);border-radius:10px;box-shadow:0 10px 30px #0004;padding:6px;width:290px;max-height:46vh;overflow:auto}
+.menu button{display:flex;gap:8px;width:100%;border:0;background:none;text-align:start;padding:7px 10px;border-radius:6px}.menu button:hover{background:var(--b2)}.menu p{margin:8px 10px 2px;font-size:12px;color:var(--mut);font-weight:600}.menu .on::after{content:"✓";margin-inline-start:auto}.menu .bad{color:var(--err);background:none;border:0}
+.dlg{position:fixed;z-index:60;top:18%;left:50%;transform:translateX(-50%);width:min(460px,94vw);background:var(--b1);border-radius:12px;padding:18px 20px;box-shadow:0 20px 60px #0007}.dlg h2{font-size:18px;margin-bottom:8px}.dlg li{padding:6px 0;border-bottom:1px solid var(--b3)}
+/* phone */
+.phone .side{display:none}.phone .main{padding:12px 14px 60px}
+.framed .app{width:390px;height:800px;min-height:0;margin-top:14px;border:8px solid #222;border-radius:30px;overflow:hidden;transform:translate(0)}
+.framed .main{overflow-y:auto}
+.phone .ic{width:42px;height:42px}.phone .btn{min-height:42px}.phone .grab{display:none}.phone .sw2{width:44px;height:26px}.phone .sw2 i{width:22px;height:22px}.phone .sw2[aria-checked=true] i{margin-inline-start:18px}
+.phone .t{min-height:42px;font-size:16px}.phone .card{padding:10px 12px}.phone .tok{padding:5px 9px;margin:2px}.phone .sent{line-height:2.5}
+.phone .part,.phone .rd p{flex-direction:column;gap:0}.phone .kw{width:auto}
+.phone .menu{inset:auto 0 0 0!important;width:auto;border-radius:16px 16px 0 0;padding-bottom:20px;max-height:65%}.phone .menu button{min-height:46px;align-items:center}
+.phone .split{border:0;display:block;min-height:0}.phone .split>.l{width:auto;border:0;padding:0}.phone .split>.r{padding:0}
+.phone .split.has>.l,.phone .split:not(.has)>.r{display:none}.phone .back{display:inline-grid}
+.phone .rw{border-bottom:1px solid var(--b3);border-radius:0;padding:8px 0}.phone .rw.on{background:none}
+.phone .foot{position:sticky;bottom:-60px;background:var(--b1);padding-bottom:12px;z-index:5}
+.phone .flow{display:block}.phone .panel{position:fixed;z-index:50;inset:auto 0 0 0;top:auto;width:auto;max-height:72%;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px #0004}
+.phone .tb,.phone .tb tbody{display:block}.phone .tb thead{display:none}.phone .tb tr{display:grid;grid-template-columns:1fr auto auto;gap:0 6px;border-bottom:1px solid var(--b3);padding:8px 0}
+.phone .tb td{border:0;padding:2px 0}.phone .tb td.g{display:none}.phone .tb td.nn{grid-column:1}.phone .tb td.s{grid-column:2;grid-row:1}.phone .tb td.m{grid-column:3;grid-row:1}.phone .tb td.w,.phone .tb td.th,.phone .tb td.lr{grid-column:1/-1}
+.phone .pk{display:block;color:var(--mut);font-size:13px;font-weight:600}.phone .tb td.w,.phone .tb td.th,.phone .tb td.lr{margin-top:4px}
+.phone .cn{order:3;flex:1 0 100%!important}
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#222;color:#fff;border-radius:8px;padding:8px 14px;z-index:90;max-width:92vw;font-size:14px;box-shadow:0 0 0 1px #555}
+.sw{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:80;background:#111;color:#fff;border-radius:16px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;font:13px system-ui;width:max-content;max-width:97vw;box-shadow:0 0 0 1px #555,0 8px 24px #0008}
+.sw button,.sw select{background:#333;color:#fff;border:0;border-radius:8px;padding:5px 9px;font:inherit}.sw .l{font-weight:700;min-width:150px;text-align:center}.sw i{width:1px;height:18px;background:#555}.sw .ev{background:#1c5f50}
+@media(max-width:640px){.sw{max-height:26vh;overflow:auto;justify-content:flex-start}.sw .l{min-width:0}.stage{padding-bottom:210px}.toast{bottom:29vh}.sw .fr{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div><div id="toast" role="status"></div><div class="sw" id="sw" dir="ltr"></div>
+<script>
+{
+const I=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const IC={grab:I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>'),dots:I('<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/>'),down:I('<path d="M6 9l6 6 6-6"/>'),x:I('<path d="M6 6l12 12M18 6L6 18"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),ok:I('<path d="M5 12l5 5L20 7"/>'),no:I('<path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/>'),bolt:I('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'),fil:I('<path d="M4 6h16M7 12h10M10 18h4"/>'),go:I('<path d="M5 12h14M13 6l6 6-6 6"/>').replace('<svg','<svg class="flip"'),back:I('<path d="M19 12H5M11 6l-6 6 6 6"/>').replace('<svg','<svg class="flip"')};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let ui={v:'a',sc:'p',lang:'en',phone:0,role:'edit',open:null,tab:'rule',draft:null,step:null,run:0,pop:null,dlg:null,hist:null,empty:0,tried:0};
+const T=(en,ar)=>ui.lang=='ar'?ar:en, P=a=>a[ui.lang=='ar'?1:0];
+/* ---- what can be chosen: [id, en, ar, group] ---- */
+const tm='Teams|فرق',pp='People|أشخاص',ot='From the task|من المهمة';
+const V={
+ secA:[['any','any section','أي قسم'],['todo','To do','للعمل'],['build','In build','قيد التنفيذ'],['qa','QA','الجودة'],['done','Released','تم الإصدار']],
+ statA:[['any','anything','أي حالة'],['todo','To do','للعمل'],['prog','In progress','قيد العمل'],['rev','In review','قيد المراجعة'],['app','Approved','معتمدة'],['chg','Changes requested','تعديلات مطلوبة'],['done','Done','منجزة'],['anyc','any completed status','أي حالة مكتملة']],
+ stat3:[['todo','To do','للعمل'],['prog','In progress','قيد العمل'],['done','Done','منجزة']],
+ whoA:[['any','anyone','أي شخص'],['omar','Omar','عمر',pp],['lina','Lina','لينا',pp],['sara','Sara','سارة',pp],['design','Design','التصميم',tm],['quality','Quality','الجودة والاختبار',tm],['secret','Board office','مكتب الإدارة',tm]],
+ mem:[['omar','Omar','عمر'],['lina','Lina','لينا']],
+ team:[['quality','Quality','الجودة والاختبار'],['store','Store','المتجر']],
+ field:[['prio','Priority','الأولوية'],['size','Size','الحجم'],['chan','Channel','القناة']],
+ 'f:prio':[['any','any value','أي قيمة'],['high','High','عالية'],['low','Low','منخفضة'],['nil','empty','فارغة']],
+ 'f:size':[['any','any value','أي قيمة'],['big','Large','كبير'],['small','Small','صغير'],['nil','empty','فارغة']],
+ 'f:chan':[['any','any value','أي قيمة'],['web','Web','الويب'],['app','App','التطبيق'],['nil','empty','فارغة']],
+ tag:[['urgent','Urgent','عاجل'],['client','Client','عميل'],['blocked','Print','طباعة'],['launch','Autumn launch','إطلاق الخريف']],
+ ar:[['add','added','إضافته'],['rem','removed','إزالته']], doT:[['add','Add','أضِف'],['rem','Remove','أزِل']],
+ date:[['due','Due date','تاريخ الاستحقاق'],['start','Start date','تاريخ البدء'],['req','Requested date','التاريخ المطلوب']],
+ dhow:[['any','set, changed or cleared','يُحدَّد أو يتغيّر أو يُمسح'],['set','set','يُحدَّد'],['chg','changed','يتغيّر'],['clr','cleared','يُمسح']],
+ unit:[['d','days','أيام'],['w','Working days','أيام عمل']], rel:[['before','before','قبل'],['on','the day of','يوم'],['after','after','بعد']],
+ lat:[['later','later','إلى الأمام'],['sooner','sooner','إلى الوراء']],
+ base:[['run','the day the rule runs','يوم تشغيل القاعدة'],['due','the Due date','تاريخ الاستحقاق'],['start','the Start date','تاريخ البدء'],['req','the Requested date','التاريخ المطلوب']],
+ form:[['any','any form','أي نموذج'],['bug','Report a problem','الإبلاغ عن مشكلة'],['banner','Ask for a banner','طلب لافتة']],
+ proj:[['mobile','Mobile app','تطبيق الجوال'],['brand','Brand library','مكتبة الهوية']],
+ foll:[['asg','the assignee','المكلّف',ot],['rq','the Requester','مقدّم الطلب',ot],['omar','Omar','عمر',pp],['lina','Lina','لينا',pp],['sara','Sara','سارة',pp]],
+ how:[['any','in any way','بأي طريقة'],['asg','by assignment','بالإسناد'],['form','from a form','من نموذج'],['fwd','by Forward','بالتحويل'],['hand','by Hand-off','بالتسليم'],['ret','returned by its assignee','أعادها المكلّف']],
+ kind:[['any','task or review','مهمة أو مراجعة'],['task','task','مهمة'],['rev','review','مراجعة']],
+ mysec:[['recent','Recently assigned','المسندة حديثاً'],['today','Today','اليوم'],['week','This week','هذا الأسبوع'],['later','Later','لاحقاً']],
+ what:[['stat','status','الحالة'],['date','date','التاريخ'],['field','Custom field','الحقل المخصص'],['tag','Tag','الوسم']],
+ myd:[['due','Due date','تاريخ الاستحقاق'],['rdue','Review due date','تاريخ استحقاق المراجعة']]
+};
+const LB={sec:['Section','القسم'],stat:['Status','الحالة'],st3:['Status','الحالة'],who:['Person or team','شخص أو فريق'],mem:['Person','الشخص'],team:['Team','الفريق'],field:['Field','الحقل'],fval:['Value','القيمة'],tag:['Tag','الوسم'],ar:['Is','يتم'],doT:['Add or remove','إضافة أو إزالة'],date:['Date','التاريخ'],dhow:['Is','التغيير'],n:['How many','العدد'],unit:['Counted in','بوحدة'],rel:['When','متى'],lat:['Which way','الاتجاه'],base:['After','بعد'],form:['Form','النموذج'],proj:['Project','المشروع'],foll:['Who','من'],how:['How','كيف'],kind:['What','النوع'],mysec:['Section','القسم'],what:['What','ماذا'],myd:['Date','التاريخ'],text:['Text','النص'],subs:['Subtasks','المهام الفرعية']};
+const LISTOF={sec:'secA',stat:'statA',st3:'stat3',who:'whoA'};
+const g1=['Tasks','المهام'],g2=['People','الأشخاص'],g3=['Fields and Tags','الحقول والوسوم'],g4=['Dates','التواريخ'],g5=['Comments and projects','التعليقات والمشاريع'];
+const COMING=(d='date')=>['It is {n} {unit} {rel} the {'+d+'}','الموعد {n} {unit} {rel} {'+d+'}',g4];
+const TR={
+ p:{add:['A task is added to this project','أُضيفت مهمة إلى هذا المشروع',g1],form:['A task is made by {form}','أُنشئت مهمة من {form}',g1],move:['A task moves to {sec}','انتقلت مهمة إلى {sec}',g1],stat:['The status changes to {stat}','تغيّرت الحالة إلى {stat}',g1],asg:['A task is assigned to {who}','أُسندت مهمة إلى {who}',g2],fld:['The field {field} changes to {fval}','تغيّر الحقل {field} إلى {fval}',g3],tag:['The Tag {tag} is {ar}','الوسم {tag} تمت {ar}',g3],dset:['A date changes: {date} is {dhow}','تغيّر تاريخ: {date} {dhow}',g4],com:COMING()},
+ i:{land:['A task lands in the Intake {how}','وصلت مهمة إلى صندوق الطلبات {how}',g1],late:['A task has waited past the Triage target','تجاوزت مهمة مدة الفرز المستهدفة',g1],fld:['The field {field} changes to {fval}','تغيّر الحقل {field} إلى {fval}',g3],tag:['The Tag {tag} is {ar}','الوسم {tag} تمت {ar}',g3],rdate:['The Requested date is {dhow}','التاريخ المطلوب {dhow}',g4]},
+ m:{newly:['Newly mine: a {kind}','جديدة لدي: {kind}',g1],back:['A task comes back to me','عادت إليّ مهمة',g1],what:['A task of mine changes its {what}','تغيّر في إحدى مهامي: {what}',g1],com:COMING('myd')}};
+const SETF=['Set the field {field} to {fval}','اجعل الحقل {field} بقيمة {fval}',g3],TAGA=['Tags: {doT} {tag}','الوسوم: {doT} {tag}',g3],DS=['Set the {date} to {n} {unit} after {base}','اجعل {date} بعد {n} {unit} من {base}',g4],DM=['Move the {date} {n} {unit} {lat}','انقل {date} {n} {unit} {lat}',g4],DC=['Clear the {date}','امسح {date}',g4],CM=['Comment: {text}','علّق: {text}',g5],FO=['Add {foll} as a Follower','أضِف {foll} متابعاً',g2],AP=['Add it to the project {proj}','أضِفها إلى المشروع {proj}',g5];
+const AC={
+ p:{move:['Move it to {sec}','انقلها إلى {sec}',g1],stat:['Set the status to {st3}','اجعل الحالة {st3}',g1],subs:['Add subtasks: {subs}','أضِف مهام فرعية: {subs}',g1],make:['Create a separate task: {text}','أنشئ مهمة مستقلة: {text}',g1],asg:['Assign it to {who}','أسندها إلى {who}',g2],foll:FO,fld:SETF,tag:TAGA,dset:DS,dmove:DM,dclr:DC,com:CM,proj:AP,unp:['Remove it from this project','أزِلها من هذا المشروع',g5]},
+ i:{asg:['Assign it to {mem}','أسندها إلى {mem}',g2],fwd:['Forward it to {team}','حوّلها إلى {team}',g2],foll:FO,ask:['Ask the Requester: {text}','اسأل مقدّم الطلب: {text}',g5],com:CM,proj:AP,fld:SETF,tag:TAGA,dset:DS,dclr:DC},
+ m:{move:['Move it to {mysec}','انقلها إلى {mysec}',g1]}};
+/* short names for the menus, where the sentence alone would be all gaps */
+const SH={'t.p':{form:['A form makes a task','نموذج ينشئ مهمة'],fld:['A field changes','يتغيّر حقل'],tag:['A Tag is added or removed','يُضاف وسم أو يُزال'],dset:['A date is set, changed or cleared','يُحدَّد تاريخ أو يتغيّر أو يُمسح'],com:['A date is coming, today or passed','تاريخ قادم أو اليوم أو مضى']},'t.i':{land:['A task lands in the Intake','تصل مهمة إلى صندوق الطلبات'],fld:['A field changes','يتغيّر حقل'],tag:['A Tag is added or removed','يُضاف وسم أو يُزال'],rdate:['The Requested date changes','يتغيّر التاريخ المطلوب']},'t.m':{newly:['A task or review is newly mine','مهمة أو مراجعة جديدة لدي'],what:['A task of mine changes','تتغيّر إحدى مهامي'],com:['A date is coming, today or passed','تاريخ قادم أو اليوم أو مضى']}};
+const AS={fld:['Set a field','تحديد حقل'],tag:['Add or remove a Tag','إضافة وسم أو إزالته'],dset:['Set a date','تحديد تاريخ'],dmove:['Move a date','نقل تاريخ'],dclr:['Clear a date','مسح تاريخ'],com:['Add a comment','إضافة تعليق'],foll:['Add a Follower','إضافة متابع'],proj:['Add it to another project','إضافتها إلى مشروع آخر'],subs:['Add subtasks','إضافة مهام فرعية'],make:['Create a separate task','إنشاء مهمة مستقلة'],ask:['Ask the Requester a question','سؤال مقدّم الطلب']};
+const label=(kind,k,l)=>((kind=='t'?SH['t.'+ui.sc]:AS)[k]||[0,1].map(i=>defs(kind)[k][i].replace(/\s*\{\w+\}\s*/g,' … ').trim()))[l];
+/* conditions: field -> operators and values */
+const isop=[['is','is','يساوي'],['not','is not','لا يساوي']];
+const CF={name:['Name','الاسم',[['has','contains','يحتوي']],'text'],sec:['Section','القسم',isop,'secA'],stat:['Status','الحالة',isop,'statA'],who:['Assignee','المكلّف',isop,'whoA'],due:['Due date','تاريخ الاستحقاق',[['late','is late','متأخر'],['wk','is in the next 7 days','خلال 7 أيام'],['none','is empty','فارغ']],null],tag:['Tag','الوسم',isop,'tag'],prio:['Priority','الأولوية',isop,'f:prio'],size:['Size','الحجم',isop,'f:size']};
+const C=(f,op,v)=>({f,op,v}),none=()=>({any:0,items:[]});
+const R=(id,en,ar,on,t,c,a,o={})=>({id,name:[en,ar],on,t,c,a,sub:0,chain:0,runs:[],...o});
+const run=(en,ar,ago,by,res,x={})=>({n:[en,ar],ago,by,res,...x});
+const W=[["The task's team is Quality. This rule may change the Due date only on tasks of Design.",'فريق المهمة هو الجودة والاختبار. لا تغيّر هذه القاعدة تاريخ الاستحقاق إلا لمهام فريق التصميم.'],['Done needs an approval first on this task.','تحتاج هذه المهمة إلى اعتماد قبل جعلها منجزة.'],['An open Decision request would be withdrawn, so the status was left as it is.','سيُسحب طلب قرار مفتوح، لذلك تُركت الحالة كما هي.'],['The Tag Autumn launch was removed from this project.','أُزيل الوسم «إطلاق الخريف» من هذا المشروع.'],['Omar stopped following this task.','أوقف عمر متابعة هذه المهمة.']];
+const h=[['2 hours ago','قبل ساعتين'],['Yesterday, 16:10','أمس، 16:10'],['3 days ago','قبل 3 أيام'],['Today, 06:00','اليوم، 06:00'],['20 minutes ago','قبل 20 دقيقة']];
+const fresh=()=>({gone:new Set(['tag:launch']),next:50,
+ p:[
+  R(1,'Send to QA','إرسال إلى الجودة',1,{k:'move',sec:'qa'},{any:0,items:[C('prio','is','high'),{any:1,items:[C('size','is','big'),C('tag','is','client')]}]},[{k:'asg',who:'quality'},{k:'dset',date:'due',n:2,unit:'w',base:'run'},{k:'com',text:['Ready to test. @Requester, we will write here.','جاهزة للاختبار. @مقدّم الطلب، سنكتب هنا.']}],{chain:1,runs:[
+   run('New product filter','مرشح المنتجات الجديد',h[0],['Omar moved it to QA','نقلها عمر إلى الجودة'],[0,W[0],0]),run('Checkout on small phones','الدفع على الهواتف الصغيرة',h[1],['Lina moved it to QA','نقلتها لينا إلى الجودة'],[0,0,0]),run('Hidden','مخفية',h[2],['Omar moved it to QA','نقلها عمر إلى الجودة'],[0,0,0],{priv:1})]}),
+  R(2,'Close what is released','إغلاق ما صدر',1,{k:'move',sec:'done'},none(),[{k:'stat',st3:'done'}],{runs:[run('Size guide page','صفحة دليل المقاسات',h[4],['Sara moved it to Released','نقلتها سارة إلى تم الإصدار'],[W[1]]),run('New icons','أيقونات جديدة',h[1],['Rule: Send to QA','القاعدة: إرسال إلى الجودة'],[0])]}),
+  R(3,'Remind before the Due date','تذكير قبل الاستحقاق',1,{k:'com',n:2,unit:'w',rel:'before',date:'due'},{any:0,items:[C('stat','not','rev')]},[{k:'com',text:['@Assignee, this is due in two Working days.','@المكلّف، تستحق خلال يومي عمل.']},{k:'foll',foll:'omar'}],{sub:1,runs:[run('Autumn price tags','بطاقات أسعار الخريف',h[3],['The date came','حلّ الموعد'],[0,W[4]]),run('Gift card art','تصميم بطاقة الهدية',h[3],['The date came','حلّ الموعد'],[0,0])]}),
+  R(4,'Mark launch work','وسم أعمال الإطلاق',1,{k:'form',form:'banner'},none(),[{k:'tag',doT:'add',tag:'launch'},{k:'move',sec:'todo'}],{runs:[run('Homepage banner','لافتة الصفحة الرئيسية',h[1],['Form: Ask for a banner','نموذج: طلب لافتة'],[W[3],0])]}),
+  R(5,'Launch Tag goes to the board office','وسم الإطلاق إلى مكتب الإدارة',1,{k:'tag',tag:'launch',ar:'add'},none(),[{k:'asg',who:'secret'}]),
+  R(6,'Break big work down','تقسيم الأعمال الكبيرة',0,{k:'fld',field:'size',fval:'big'},none(),[{k:'subs',subs:[{n:['Sketch','مخطط أولي'],w:'omar',d:2},{n:['Copy','النصوص'],w:'lina',d:4},{n:['Check in Arabic','مراجعة بالعربية'],w:null,d:null}]}])],
+ i:[
+  R(11,'Problems go to Omar','المشكلات إلى عمر',1,{k:'land',how:'form'},{any:0,items:[C('prio','is','high')]},[{k:'asg',mem:'omar'},{k:'tag',doT:'add',tag:'urgent'}],{runs:[run('Search finds nothing','البحث لا يجد شيئاً',h[0],['A form was sent','أُرسل نموذج'],[0,0])]}),
+  R(12,'Print work is not ours','الطباعة ليست لنا',1,{k:'land',how:'any'},{any:0,items:[C('tag','is','blocked')]},[{k:'fwd',team:'store'}]),
+  R(13,'Ask when nothing says the size','السؤال عند غياب الحجم',1,{k:'land',how:'any'},{any:0,items:[C('size','is','nil')]},[{k:'ask',text:['How large is it, and where will it be shown?','ما حجمها وأين ستُعرض؟']}],{runs:[run('Lobby screen','شاشة البهو',h[2],['Maha assigned it to the team','أسندتها مها إلى الفريق'],[0])]}),
+  R(14,'Waited too long','انتظرت طويلاً',0,{k:'late'},none(),[{k:'foll',foll:'lina'}])],
+ m:[
+  R(21,'Reviews first','المراجعات أولاً',1,{k:'newly',kind:'rev'},none(),[{k:'move',mysec:'today'}],{runs:[run('Login screens','شاشات الدخول',h[0],['Lina asked for a review','طلبت لينا مراجعة'],[0])]}),
+  R(22,'Due today','تستحق اليوم',1,{k:'com',n:0,unit:'d',rel:'on',myd:'due'},none(),[{k:'move',mysec:'today'}],{runs:[run('Fix the returns link','إصلاح رابط الإرجاع',h[3],['The date came','حلّ الموعد'],[0])]}),
+  R(23,'Nothing due soon','لا استحقاق قريب',1,{k:'newly',kind:'task'},{any:0,items:[C('due','none')]},[{k:'move',mysec:'later'}])]});
+let S=fresh();
+/* ---- lookups ---- */
+const listId=(p,o)=>p=='fval'?'f:'+(o.field||'prio'):LISTOF[p]||p;
+const goneKey=(p,id)=>({secA:'sec',whoA:'per',mem:'per',foll:'per'}[p]||p)+':'+id;
+const isGone=(p,o)=>o[p]!=null&&S.gone.has(goneKey(listId(p,o),o[p]));
+const opts=(p,o,act)=>{let l=V[listId(p,o)].filter(x=>!S.gone.has(goneKey(listId(p,o),x[0]))&&x[0]!='secret');return act||p=='what'?l.filter(x=>x[0]!='any'):l};
+const nameOf=(lid,id)=>{const x=V[lid].find(x=>x[0]==id);return x?T(x[1],x[2]):id};
+const defs=(kind)=>(kind=='t'?TR:AC)[ui.sc];
+const params=(d,o)=>[...d[0].matchAll(/\{(\w+)\}/g)].map(m=>m[1]).filter(p=>!(o.rel=='on'&&(p=='n'||p=='unit')));
+const tpl=(d,o,fn,sf=x=>esc(x))=>P(d).split(/(\{\w+\})/).map(s=>{const m=s.match(/^\{(\w+)\}$/);if(!m)return s.trim()?sf(s):s;const p=m[1];if(o.rel=='on'&&(p=='n'||p=='unit'))return'';return fn(p)}).join('');
+const plainVal=(p,o)=>{
+ if(p=='n')return`<span class="v">${o.n??'…'}</span>`;
+ if(p=='text')return`<span class="v">“<bdi>${esc(o.text?(Array.isArray(o.text)?P(o.text):o.text):'…')}</bdi>”</span>`;
+ if(p=='subs')return`<span class="v">${o.subs.map(s=>esc(Array.isArray(s.n)?P(s.n):s.n)||'…').join(T(', ','، '))}</span>`;
+ if(o[p]==null)return`<span class="v">…</span>`;
+ if(o[p]=='secret'&&ui.role=='read')return`<span class="v priv">${T('something private','شيء خاص')}</span>`;
+ const g=isGone(p,o);return`<span class="v ${g?'gone':''}"><bdi>${esc(nameOf(listId(p,o),o[p]))}</bdi>${g?' '+T('(removed)','(أُزيل)'):''}</span>`};
+const say=(kind,o)=>o.k?tpl(defs(kind)[o.k],o,p=>plainVal(p,o)):'…';
+const txt=html=>html.replace(/<[^>]+>/g,'').replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&amp;/g,'&');
+const cval=c=>CF[c.f][3]=='text'?`<span class="v">“${esc(c.v||'…')}”</span>`:CF[c.f][3]?plainVal('v',{v:c.v,get _(){return 0}}):'';
+const csay=c=>{const d=CF[c.f],o=d[2].find(x=>x[0]==c.op)||d[2][0];let v='';if(d[3]=='text')v=`<span class="v">“${esc(c.v||'…')}”</span>`;else if(d[3]&&c.v!=null){const g=S.gone.has(goneKey(d[3],c.v));v=`<span class="v ${g?'gone':''}">${esc(nameOf(d[3],c.v))}${g?' '+T('(removed)','(أُزيل)'):''}</span>`}else if(d[3])v='…';return`${esc(T(d[0],d[1]))} ${T(o[1],o[2])} ${v}`};
+const gsay=(g,top)=>{const s=g.items.map(i=>i.items?gsay(i):csay(i)).join(` <span class="mut">${g.any?T('or','أو'):T('and','و')}</span> `);return top||g.items.length<2?s:`(${s})`};
+const cgone=g=>g.items.some(i=>i.items?cgone(i):CF[i.f][3]&&S.gone.has(goneKey(CF[i.f][3],i.v)));
+const ogone=(kind,o)=>o.k&&params(defs(kind)[o.k],o).some(p=>isGone(p,o));
+const subgone=o=>o.k=='subs'&&o.subs.some(s=>S.gone.has('per:'+s.w));
+const health=r=>ogone('t',r.t)||cgone(r.c)?'stop':r.a.some(a=>ogone('a',a)||subgone(a))?'skip':'';
+const autoName=r=>r.t.k?txt(say('t',r.t))+(r.a[0]&&r.a[0].k?' '+T('→','←')+' '+txt(say('a',r.a[0])):''):T('New rule','قاعدة جديدة');
+const rname=r=>P(r.name)||autoName(r);
+const skipped=r=>r.runs.filter(x=>x.res.some(y=>y)).length;
+const canEdit=()=>ui.role=='edit'||ui.sc=='m';
+/* ---- events: handlers are registered while drawing ---- */
+let H=[];const on=f=>H.push(f)-1;
+const B=(cls,html,f,x='')=>`<button type="button" class="${cls}" data-h="${on(f)}" ${x}>${html}</button>`;
+const ib=(icon,label,f,x='')=>B('ic',IC[icon],f,`aria-label="${label}" title="${label}" ${x}`);
+const tog=(v,label,f)=>canEdit()?B('sw2','<i></i>',f,`role="switch" aria-checked="${!!v}" aria-label="${esc(label)}"`):`<span class="mk">${v?T('On','مفعّلة'):T('Off','متوقفة')}</span>`;
+/* one chooser: words you press in A, a select in B and C, plain text for a reader */
+function choose(k,list,val,cb,o={}){
+ const cur=list.find(x=>x[0]==val),label=cur?T(cur[1],cur[2]):o.goneName?o.goneName+' '+T('(removed)','(أُزيل)'):null;
+ if(ui.v=='a')return B(`tok ${label?'':'nil'} ${o.goneName?'gone':''}`,`<bdi>${esc(label||o.ph||T('choose','اختر'))}</bdi>`,e=>openPop(e,list.map(x=>({t:T(x[1],x[2]),g:x[3],on:x[0]==val,f:()=>cb(x[0])})),k),`data-k="${k}" aria-haspopup="menu"`);
+ let gs='',last=null;for(const x of list){const g=x[3]||'';if(g!==last){if(last)gs+='</optgroup>';if(g)gs+=`<optgroup label="${P(g.split('|'))}">`;last=g}gs+=`<option value="${x[0]}" ${x[0]==val?'selected':''}>${esc(T(x[1],x[2]))}</option>`}if(last)gs+='</optgroup>';
+ return`<select class="t ${label?'':'nil'} ${o.goneName?'gone':''}" data-c="${on(v=>cb(v))}" data-k="${k}" aria-label="${esc(o.label||'')}">${cur?'':`<option value="" selected disabled>${esc(label||o.ph||T('Choose','اختر'))}</option>`}${gs}</select>`}
+function input(k,val,cb,o={}){const v=Array.isArray(val)?P(val):val??'';return o.area?`<textarea class="t" data-i="${on(cb)}" data-k="${k}" aria-label="${o.label||''}" placeholder="${o.ph||''}" dir="auto">${esc(v)}</textarea>`:`<input class="t ${o.num?'num':''} ${o.cls||''}" ${o.num?'type="number" min="0" inputmode="numeric"':'dir="auto"'} data-i="${on(cb)}" data-k="${k}" value="${esc(v)}" placeholder="${esc(o.ph||'')}" aria-label="${esc(o.label||'')}">`}
+function pctl(kind,o,p,k){
+ const kk=k+p,L=P(LB[p]),act=kind=='a';
+ if(p=='n')return input(kk,o.n,v=>{o.n=v===''?null:+v},{num:1,label:L});
+ if(p=='text')return(ui.v=='a'?'<br>':'')+input(kk,o.text,v=>{o.text=v},{area:1,label:L,ph:o.k=='ask'?T('The question to ask','السؤال'):o.k=='make'?T('Name of the new task','اسم المهمة الجديدة'):T('Write a comment. @ mentions a person, a team, the Assignee, the Requester or whoever set the rule off.','اكتب تعليقاً. يشير @ إلى شخص أو فريق أو المكلّف أو مقدّم الطلب أو من شغّل القاعدة.')});
+ if(p=='subs')return`<div style="line-height:1.45">${o.subs.map((s,i)=>`<div class="sub">${input(kk+i,s.n,v=>{s.n=v},{ph:T('Name','الاسم'),label:T('Name','الاسم')})}${choose(kk+'w'+i,[['none','nobody','لا أحد'],...opts('who',{},1)],s.w||'none',v=>{s.w=v=='none'?null:v;draw()},{label:T('Assignee','المكلّف')})}<span class="mut">${T('due after','تستحق بعد')}</span>${input(kk+'d'+i,s.d,v=>{s.d=v===''?null:+v},{num:1,label:T('Days','أيام')})}<span class="mut">${T('Working days','أيام عمل')}</span>${ib('x',T('Remove','إزالة'),()=>{o.subs.splice(i,1);draw()})}</div>`).join('')}${B('btn gh',IC.plus+T('Add a subtask','أضِف مهمة فرعية'),()=>{o.subs.push({n:'',w:null,d:null});draw()})}</div>`;
+ const g=isGone(p,o);return choose(kk,opts(p,o,act&&p!='fval').filter(x=>!(act&&x[0]=='any')),o[p],v=>{o[p]=v;if(p=='field')o.fval=null;draw()},{label:L,ph:T('choose: ','اختر: ')+L,goneName:g?nameOf(listId(p,o),o[p]):null})}
+const start=(kind,k)=>{const o={k};if(kind){for(const p of params(kind[k],{})){if(p=='n')o.n=1;if(p=='unit')o.unit='w';if(p=='rel')o.rel='before';if(p=='base')o.base='run';if(p=='ar'||p=='doT')o[p]='add';if(p=='lat')o.lat='later';if(p=='subs')o.subs=[{n:'',w:null,d:null}];if(['sec','stat','who','form','dhow','how','kind'].includes(p)&&kind==TR[ui.sc])o[p]='any'}}return o};
+const kindMenu=(kind,cur,cb)=>Object.entries(defs(kind)).map(([k,d])=>({t:label(kind,k,ui.lang=='ar'?1:0),g:P(d[2]),on:k==cur,f:()=>cb(k)}));
+const pickKind=(kind,o)=>k=>{for(const x in o)delete o[x];Object.assign(o,start(defs(kind),k));draw()};
+/* the hints that explain rights where they matter */
+function hintOf(o){if(ui.sc=='p'){if(o.k=='asg'&&o.who=='sara')return T("Sara is in Quality. The task goes to Quality's Intake with Sara as Suggested assignee.",'سارة من فريق الجودة. تذهب المهمة إلى صندوق طلبات الجودة وتكون سارة المكلّف المقترح.');if(o.k=='asg'&&o.who=='quality')return T("Goes to Quality's Intake. They choose the person and the Due date.",'تذهب إلى صندوق طلبات الجودة، وهم يختارون الشخص وتاريخ الاستحقاق.');if(/^d/.test(o.k||'')&&o.date=='due')return T("Works only on tasks of Design, this project's team, and counts as a push.",'يعمل فقط على مهام فريق التصميم مالك المشروع، ويُحسب تأجيلاً.');if(o.k=='stat'&&o.st3=='done')return T('Skipped where a person could not mark the task Done, such as before an approval.','يُتخطى حيث لا يستطيع شخص جعلها منجزة، مثل ما قبل الاعتماد.')}
+ if(ui.sc=='i'&&o.k=='asg')return T('The Due date starts as the Requested date.','يبدأ تاريخ الاستحقاق من التاريخ المطلوب.');return''}
+const hint=o=>{const x=hintOf(o);return x?`<div class="mut" style="line-height:1.4;padding-bottom:4px">${x}</div>`:''};
+/* conditions: the filter builder the lists already have */
+function group(g,k,depth,rm){const a=ui.v=='a';
+ return`<div class="${depth?'cg':''}">${g.items.length>1||depth?`<div class="chips" role="group">${[[0,T('All of these','كل ما يلي')],[1,T('Any of these','أيّ مما يلي')]].map(([v,t])=>B(g.any==v?'on':'',t,()=>{g.any=v;draw()},`aria-pressed="${g.any==v}"`)).join('')}</div>`:''}
+ ${g.items.map((c,i)=>c.items?group(c,k+'g'+i,depth+1,()=>{g.items.splice(i,1);draw()}):`<div class="cr">${choose(k+i+'f',Object.entries(CF).map(([f,d])=>[f,d[0],d[1]]),c.f,v=>{c.f=v;c.op=CF[v][2][0][0];c.v=null;draw()},{label:T('Field','الحقل')})}${choose(k+i+'o',CF[c.f][2],c.op,v=>{c.op=v;draw()},{label:T('Condition','الشرط')})}${CF[c.f][3]=='text'?input(k+i+'v',c.v,v=>{c.v=v},{label:T('Value','القيمة')}):CF[c.f][3]?choose(k+i+'v',V[CF[c.f][3]].filter(x=>x[0]!='any'&&x[0]!='secret'&&!S.gone.has(goneKey(CF[c.f][3],x[0]))),c.v,v=>{c.v=v;draw()},{label:T('Value','القيمة'),goneName:S.gone.has(goneKey(CF[c.f][3],c.v))?nameOf(CF[c.f][3],c.v):null}):''}${ib('x',T('Remove','إزالة'),()=>{g.items.splice(i,1);draw()})}</div>`).join('')}
+ <div>${B('btn gh',IC.plus+(g.items.length?T('Add condition','أضِف شرطاً'):T('Only when… add a condition','فقط عندما… أضِف شرطاً')),()=>{g.items.push(C('prio','is',null));draw()})}${depth<2&&g.items.length?B('btn gh',T('Add group','أضِف مجموعة'),()=>{g.items.push({any:g.any?0:1,items:[C('tag','is',null)]});draw()}):''}${rm?B('btn gh',T('Remove group','أزِل المجموعة'),rm):''}</div></div>`}
+const count=d=>{const n=JSON.stringify(d.c).length*7%23;return d.c.items.length?`<p class="mut" style="margin:4px 0">${T(`${n} open tasks match right now. They stay as they are: the rule starts with the next change.`,`${n} مهمة مفتوحة تطابق الآن. ستبقى كما هي: تبدأ القاعدة مع التغيير التالي.`)}</p>`:''};
+const switches=d=>ui.sc=='m'?'':`<div>${ui.sc=='p'?opt(d,'sub',T('Run on subtasks too','التشغيل على المهام الفرعية أيضاً'),T('Subtasks at every depth. A subtask added to the project itself always counts.','المهام الفرعية بكل مستوياتها. المهمة الفرعية المضافة إلى المشروع نفسه تُحسب دائماً.')):''}${opt(d,'chain',T('Let other rules set it off','السماح لقواعد أخرى بتشغيلها'),T('It never runs again because of its own change.','لا تعمل مرة أخرى بسبب تغييرها هي.'))}</div>`;
+const opt=(d,f,t,s)=>`<div class="opt">${tog(d[f],t,()=>{d[f]=d[f]?0:1;draw()})}<span>${t}<small>${s}</small></span></div>`;
+/* ---- building: check, save, leave ---- */
+const miss=d=>{const m=(kind,o)=>!o.k||params(defs(kind)[o.k],o).some(p=>p=='subs'?!o.subs.length||o.subs.some(s=>!s.n):o[p]==null||o[p]==='');const c=g=>g.items.some(i=>i.items?c(i):CF[i.f][3]&&(i.v==null||i.v===''));return m('t',d.t)||c(d.c)||!d.a.length||d.a.some(a=>m('a',a))};
+const orig=()=>S[ui.sc].find(r=>r.id==ui.open);
+const dirty=()=>ui.draft&&JSON.stringify(ui.draft)!=JSON.stringify(orig()||0);
+function openRule(id,tab='rule'){ui.open=id;ui.tab=tab;ui.step=null;ui.run=0;ui.tried=0;ui.draft=id=='new'?ui.draft:structuredClone(orig());draw();const m=document.querySelector('.main');m&&(m.scrollTop=0)}
+function fresh1(ex){ui.draft=ex||R('new','','',1,{},none(),[ui.sc=='m'?start(AC.m,'move'):{}]);ui.draft.id='new';ui.empty=0;openRule('new');ui.step=ui.v=='c'?'t':null;draw();document.querySelector('.card.ed')?.scrollIntoView({block:'start'})}
+function leave(){const go=()=>{ui.open=ui.draft=ui.dlg=null;draw()};if(dirty()&&(ui.open!='new'||ui.draft.t.k)){ui.dlg={t:T('Leave without saving?','المغادرة دون حفظ؟'),b:T('Your changes to this rule will be lost.','ستفقد تغييراتك على هذه القاعدة.'),ok:T('Leave','مغادرة'),f:go};draw()}else go()}
+function save(){const d=ui.draft;if(miss(d)){ui.tried=1;draw();toast(T('Choose what is still missing first.','اختر ما ينقص أولاً.'));return}
+ if(!P(d.name))d.name=[autoName(d),autoName(d)];const L=S[ui.sc];if(ui.open=='new'){d.id=S.next++;d.on=1;L.push(d);toast(T('Saved and switched on. It starts with the next change.','حُفظت وفُعّلت. تبدأ مع التغيير التالي.'))}else{L[L.findIndex(r=>r.id==d.id)]=d;toast(T('Saved.','حُفظت.'))}
+ if(ui.v=='b'){ui.open=d.id;ui.draft=structuredClone(d)}else ui.open=ui.draft=null;ui.tried=0;draw()}
+function del(r){ui.dlg={t:T('Delete this rule?','حذف هذه القاعدة؟'),b:T(`“${rname(r)}” and its run history go for good. What it already did stays. Switch it off instead to keep it.`,`ستُحذف «${rname(r)}» وسجل تشغيلها نهائياً. ما فعلته يبقى. أوقفها بدلاً من ذلك للاحتفاظ بها.`),ok:T('Delete rule','حذف القاعدة'),bad:1,alt:r.on?[T('Switch off','إيقاف'),()=>{r.on=0;ui.dlg=null;if(ui.draft)ui.draft.on=0;draw()}]:null,f:()=>{S[ui.sc]=S[ui.sc].filter(x=>x!=r);ui.dlg=ui.open=ui.draft=null;draw()}};draw()}
+const flip=r=>()=>{r.on=r.on?0:1;if(ui.draft&&ui.draft.id==r.id)ui.draft.on=r.on;draw()};
+const shift=(L,i,d)=>()=>{const j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];draw()};
+const more=(r,i)=>e=>{const L=S[ui.sc];openPop(e,[{t:T('Edit','تعديل'),f:()=>openRule(r.id)},{t:T('Runs','مرات التشغيل'),f:()=>{if(ui.v=='a'){ui.hist=r.id;draw()}else openRule(r.id,'runs')}},{t:T('Duplicate','تكرار'),f:()=>{const c=structuredClone(r);c.id=S.next++;c.on=0;c.runs=[];c.name=c.name.map((n,j)=>n+(j?' (نسخة)':' (copy)'));L.splice(i+1,0,c);draw();toast(T('The copy starts switched off.','تبدأ النسخة متوقفة.'))}},{t:T('Move up','نقل لأعلى'),f:shift(L,i,-1)},{t:T('Move down','نقل لأسفل'),f:shift(L,i,1)},{t:T('Delete','حذف'),bad:1,f:()=>del(r)}])};
+function openPop(e,items,k){const b=e.getBoundingClientRect();ui.pop={items,k,x:b.left,r:b.right,y:b.bottom,ty:b.top};draw()}
+/* ---- pieces shared by all three ---- */
+const fixbox=r=>{const h=health(r);return h?`<div class="box err"><b>${T('Needs fixing.','تحتاج إلى إصلاح.')}</b> ${h=='stop'?T('Stopped: something it waits for or checks was removed (in red). Choose another to start it again.','متوقفة: أُزيل شيء تنتظره أو تتحقق منه (بالأحمر). اختر غيره لتعمل من جديد.'):T('Still runs, but skips the action in red until you choose another.','ما زالت تعمل، لكنها تتخطى الإجراء الأحمر حتى تختار غيره.')}</div>`:''};
+const last=r=>{const h=health(r);if(h=='stop')return`<span class="mk err">${T('Needs fixing: stopped','تحتاج إلى إصلاح: متوقفة')}</span>`;const s=skipped(r);return`${h?`<span class="mk err">${T('Needs fixing','تحتاج إلى إصلاح')}</span> `:''}${r.runs.length?`${T('Last ran','آخر تشغيل:')} ${P(r.runs[0].ago)}${s?` <span class="mk warn">${T(`Skipped an action in ${s} ${s==1?'run':'runs'}`,`تخطّت إجراءً، المرات: ${s}`)}</span>`:''}`:T('Has not run yet','لم تعمل بعد')}`};
+const rtitle=x=>x.priv?`<i class="mut">${T('Private task','مهمة خاصة')}</i>`:`<bdi>${esc(P(x.n))}</bdi>`;
+const results=(r,x)=>r.a.map((a,i)=>`<div class="rs ${x.res[i]?'no':''}">${x.res[i]?IC.no:IC.ok}<span>${x.priv?T('Action','إجراء')+' '+(i+1):say('a',a)}${x.res[i]?`<small>${T('Skipped: ','تُخطّي: ')}${esc(P(x.res[i]))}</small>`:''}</span></div>`).join('');
+const runs=r=>r.runs.length?`<p class="mut" style="margin:0">${T('The last 30 days, newest first.','آخر 30 يوماً، الأحدث أولاً.')}</p>`+r.runs.map(x=>`<div class="run"><div class="rh"><b>${rtitle(x)}</b><small>${P(x.ago)}</small></div><small>${x.priv?'':esc(P(x.by))}</small>${results(r,x)}</div>`).join(''):`<p class="mut">${T('No runs in the last 30 days.','لا تشغيل في آخر 30 يوماً.')}</p>`;
+const nameIn=d=>input('name',d.name,v=>{d.name=[v,v]},{cls:'nm',ph:autoName(d),label:T('Name of the rule','اسم القاعدة')});
+const foot=(d,x='')=>`${ui.tried&&miss(d)?`<div class="box err">${T('Something is still missing: look for “choose”.','ما زال شيء ناقصاً: ابحث عن «اختر».')}</div>`:''}<div class="foot">${B('btn pri',ui.open=='new'?T('Save and switch on','حفظ وتفعيل'):T('Save','حفظ'),save)}${B('btn',T('Cancel','إلغاء'),leave)}${x}</div>`;
+const readRule=r=>`<div class="rd"><p><span class="kw">${T('When','عندما')}</span><span>${say('t',r.t)}</span></p>${r.c.items.length?`<p><span class="kw">${T('Only if','فقط إذا')}</span><span>${gsay(r.c,1)}</span></p>`:''}<p><span class="kw">${T('Then','عندها')}</span><ol>${r.a.map((a,i)=>`<li>${r.a.length>1?i+1+'. ':''}${say('a',a)}</li>`).join('')}</ol></p></div>`.replace(/<p>(<span class="kw">[^<]*<\/span>)<ol>(.*?)<\/ol><\/p>/s,'<div style="display:flex;gap:8px;flex-wrap:nowrap">$1<ol>$2</ol></div>')+(ui.v!='a'&&(r.sub||r.chain)?`<p class="mut">${[r.sub?T('Runs on subtasks too.','تعمل على المهام الفرعية أيضاً.'):'',r.chain?T('Other rules may set it off.','قد تشغّلها قواعد أخرى.'):''].join(' ')}</p>`:'');
+const grab=(i,l)=>canEdit()?`<span class="ic grab" data-g="${l}" data-gi="${i}" title="${T('Drag to reorder','اسحب لتغيير الترتيب')}">${IC.grab}</span>`:'';
+const actTools=(d,i)=>ui.sc=='m'?'':ib('dots',T('More','المزيد'),e=>openPop(e,[{t:T('Move up','نقل لأعلى'),f:shift(d.a,i,-1)},{t:T('Move down','نقل لأسفل'),f:shift(d.a,i,1)},{t:T('Remove action','إزالة الإجراء'),bad:1,f:()=>{d.a.splice(i,1);ui.step=null;draw()}}]));
+/* ---- A: sentences ---- */
+function sentEdit(kind,o,k){const m=e=>openPop(e,kindMenu(kind,o.k,pickKind(kind,o)));if(!o.k)return B('tok nil',kind=='t'?T('choose what sets it off','اختر ما يشغّلها'):T('choose what it does','اختر ما تفعله'),m);
+ return tpl(defs(kind)[o.k],o,p=>pctl(kind,o,p,k),s=>ui.sc=='m'&&kind=='a'?esc(s):B('seg',esc(s),m,`title="${T('Change','تغيير')}"`))+(ui.sc=='m'&&kind=='a'?'':B('ic',IC.down,m,`aria-label="${T('Change','تغيير')}" style="vertical-align:middle;width:24px;height:24px"`))}
+function vA(L){const card=(r,i)=>{if(ui.open==r.id)return edA(ui.draft,r);const bad=health(r);return`<li class="card ${bad?'bad':''} ${r.on?'':'off'}" data-l="rules" data-n="${i}">${grab(i,'rules')}<div class="cb"><div class="ch"><b><bdi>${esc(rname(r))}</bdi></b>${canEdit()?B('btn gh',T('Edit','تعديل'),()=>openRule(r.id)):''}${tog(r.on,rname(r),flip(r))}${canEdit()?ib('dots',T('More','المزيد'),more(r,i)):''}</div>${readRule(r)}${bad?fixbox(r):''}
+  ${B('st',IC.down+`<span>${last(r)}</span>`,()=>{ui.hist=ui.hist==r.id?null:r.id;draw()},`aria-expanded="${ui.hist==r.id}"`)}${ui.hist==r.id?runs(r):''}</div></li>`};
+ return`<div class="list"><ol>${L.map(card).join('')}${ui.open=='new'?edA(ui.draft):''}</ol></div>`}
+function edA(d,r){return`<li class="card ed"><div class="cb">${nameIn(d)}${r?fixbox(d):''}
+ <div class="part sent" style="margin-top:8px"><span class="kw">${T('When','عندما')}</span><div>${sentEdit('t',d.t,'t')}</div></div>
+ <div class="part"><span class="kw" style="padding-top:8px">${T('Only if','فقط إذا')}</span><div>${group(d.c,'c',0)}${count(d)}</div></div>
+ <div class="part"><span class="kw" style="padding-top:8px">${T('Then','عندها')}</span><div>${d.a.map((a,i)=>`<div class="act" data-l="acts" data-n="${i}">${ui.sc=='m'?'':grab(i,'acts')+`<span class="no">${i+1}.</span>`}<div class="bd sent">${sentEdit('a',a,'a'+i)}${hint(a)}</div>${actTools(d,i)}</div>`).join('')}${ui.sc=='m'?'':B('btn gh',IC.plus+T('Add action','أضِف إجراءً'),()=>{d.a.push({});draw()})}</div></div>
+ ${switches(d)}${foot(d)}</div></li>`}
+/* ---- B: list and pane ---- */
+function formEdit(kind,o,k){const kinds=Object.entries(defs(kind)).map(([key,d])=>[key,label(kind,key,0),label(kind,key,1),d[2].join('|')]);
+ return`${ui.sc=='m'&&kind=='a'?'':`<div class="fld">${choose(k+'k',kinds,o.k,pickKind(kind,o),{label:kind=='t'?T('What sets it off','ما يشغّلها'):T('Action','الإجراء'),ph:kind=='t'?T('Choose what sets it off','اختر ما يشغّلها'):T('Choose an action','اختر إجراءً')}).replace('class="t','style="width:100%;font-weight:600" class="t')}</div>`}
+ ${o.k?`<div class="flds">${params(defs(kind)[o.k],o).map(p=>p=='subs'||p=='text'?`<div class="fld" style="grid-column:1/-1"><span>${P(LB[p])}</span>${pctl(kind,o,p,k)}</div>`:`<label class="fld"><span>${P(LB[p])}</span>${pctl(kind,o,p,k)}</label>`).join('')}</div>`:''}${hint(o)}`}
+function vB(L){const d=ui.draft,r=orig();return`<div class="split ${d?'has':''}"><ol class="l">${L.map((r,i)=>{const h=health(r),s=skipped(r);return`<li class="rw ${ui.open==r.id?'on':''} ${r.on?'':'off'}" data-l="rules" data-n="${i}">${grab(i,'rules')}${B('nmb',`<b><bdi>${esc(rname(r))}</bdi></b><small>${txt(say('t',r.t))}</small>${h?`<span class="mk err">${T('Needs fixing','تحتاج إلى إصلاح')}</span>`:''}${s&&!h?`<span class="mk warn">${T(`Skipped an action in ${s} ${s==1?'run':'runs'}`,`تخطّت إجراءً، المرات: ${s}`)}</span>`:''}`,()=>openRule(r.id))}${tog(r.on,rname(r),flip(r))}</li>`}).join('')}</ol>
+ <div class="r">${!d?`<p class="mut">${T('Choose a rule to read or change it.','اختر قاعدة لقراءتها أو تغييرها.')}</p>`:`<div class="hd">${B('ic back',IC.back,leave,`aria-label="${T('Back','رجوع')}"`)}${canEdit()?`<div style="flex:1">${nameIn(d)}</div>`:`<h2 style="flex:1;font-size:17px">${esc(rname(d))}</h2>`}${r&&canEdit()?ib('dots',T('More','المزيد'),more(r,L.indexOf(r))):''}</div>
+ ${r?`<div class="tabs" role="tablist">${[['rule',T('Rule','القاعدة')],['runs',`${T('Runs','مرات التشغيل')} (${r.runs.length})`]].map(([k,t])=>B(ui.tab==k?'on':'',t,()=>{ui.tab=k;draw()},`role="tab" aria-selected="${ui.tab==k}"`)).join('')}</div>`:''}
+ ${ui.tab=='runs'&&r?runs(r):!canEdit()?readRule(r)+fixbox(r):`${r?fixbox(d):''}<div class="blk"><h3>${T('When','عندما')}</h3>${formEdit('t',d.t,'t')}</div><div class="blk"><h3>${T('Only if','فقط إذا')}</h3>${group(d.c,'c',0)}${count(d)}</div>
+ <div class="blk"><h3>${T('Then','عندها')}</h3>${d.a.map((a,i)=>`<div class="act" data-l="acts" data-n="${i}">${ui.sc=='m'?'':grab(i,'acts')+`<span class="no">${i+1}.</span>`}<div class="bd">${formEdit('a',a,'a'+i)}</div>${actTools(d,i)}</div>`).join('')}${ui.sc=='m'?'':B('btn gh',IC.plus+T('Add action','أضِف إجراءً'),()=>{d.a.push({});draw()})}</div>${switches(d)}${foot(d)}`}`}</div></div>`}
+/* ---- C: step by step ---- */
+function vC(L){if(!ui.draft)return`<table class="tb"><thead><tr><th></th><th>${T('Rule','القاعدة')}</th><th>${T('When','عندما')}</th><th>${T('Then','عندها')}</th><th>${T('Runs','التشغيل')}</th><th>${T('On','مفعّلة')}</th><th></th></tr></thead><tbody>${L.map((r,i)=>`<tr class="${r.on?'':'off'}" data-l="rules" data-n="${i}"><td class="g">${grab(i,'rules')}</td><td class="nn">${B('',`<bdi>${esc(rname(r))}</bdi>`,()=>openRule(r.id))}</td><td class="w"><span class="pk">${T('When','عندما')}</span>${say('t',r.t)}${r.c.items.length?`<br><span class="mut">${T('only if ','فقط إذا ')}${gsay(r.c,1)}</span>`:''}</td><td class="th"><span class="pk">${T('Then','عندها')}</span>${r.a.map(a=>say('a',a)).join('<br>')}</td><td class="lr">${last(r)}</td><td class="s">${tog(r.on,rname(r),flip(r))}</td><td class="m">${canEdit()?ib('dots',T('More','المزيد'),more(r,i)):''}</td></tr>`).join('')}</tbody></table>`;
+ const d=ui.draft,r=orig(),ed=canEdit()&&ui.tab!='runs',x=ui.tab=='runs'&&r&&r.runs[ui.run],s=ui.step;
+ const st=(k,icon,h,body,cls='')=>`<div class="stepw" ${/^a/.test(k)?`data-l="acts" data-n="${k.slice(1)}"`:''}>${B(`step ${s==k&&ed?'on':''} ${cls}`,`${IC[icon]}<span style="flex:1"><small>${h}</small>${body}</span>`,()=>{if(ed){ui.step=k;draw()}})}${/^a/.test(k)&&ed?actTools(d,+k.slice(1)):''}</div>`;
+ const con='<div class="con"></div>';
+ const steps=`<div class="steps">${st('t','bolt',T('When','عندما'),d.t.k?say('t',d.t):T('Choose what sets it off','اختر ما يشغّلها'),ogone('t',d.t)?'gonebox':x?'okk':'')}${con}${st('c','fil',T('Only if','فقط إذا'),d.c.items.length?gsay(d.c,1):`<span class="mut">${T('Always. No conditions.','دائماً. لا شروط.')}</span>`,cgone(d.c)?'gonebox':x?'okk':'')}${d.a.map((a,i)=>con+st('a'+i,x?x.res[i]?'no':'ok':'go',T('Then','عندها')+(d.a.length>1?' '+(i+1):''),(a.k?say('a',a):T('Choose what it does','اختر ما تفعله'))+(x&&x.res[i]?`<small style="color:var(--warn)">${T('Skipped: ','تُخطّي: ')}${esc(P(x.res[i]))}</small>`:''),ogone('a',a)?'gonebox':x?x.res[i]?'noo':'okk':'')).join('')}${ed&&ui.sc!='m'?con+B('dash',IC.plus+T('Add action','أضِف إجراءً'),()=>{d.a.push({});ui.step='a'+(d.a.length-1);draw()}):''}${ed?switches(d)+foot(d):''}</div>`;
+ const cat=(kind,o)=>{const menu=kindMenu(kind,o.k,pickKind(kind,o));let g='';return`${o.k?`<div>${params(defs(kind)[o.k],o).map(p=>`<div class="fld"><span>${P(LB[p])}</span>${pctl(kind,o,p,s)}</div>`).join('')}${hint(o)}</div>`:''}${ui.sc=='m'&&kind=='a'?'':`<div class="cat">${o.k?`<h3 style="margin-top:14px">${T('Or something else','أو شيء آخر')}</h3>`:''}${menu.map(m=>{const hh=m.g!=g?`<h4>${m.g}</h4>`:'';g=m.g;return hh+B(m.on?'on':'',esc(m.t),m.f)}).join('')}</div>`}`};
+ let panel='';
+ if(ui.tab=='runs')panel=`<div class="panel" ${ui.phone?'style="position:static;max-height:none;box-shadow:none;margin-top:16px;border-radius:10px"':''}><h3>${T('Runs of the last 30 days','مرات التشغيل في آخر 30 يوماً')}</h3>${r.runs.map((x,i)=>B(`runb ${ui.run==i?'on':''}`,`${rtitle(x)} ${x.res.some(y=>y)?`<span class="mk warn">${T('skipped','تخطٍّ')}</span>`:''}<br><small class="mut">${P(x.ago)}${x.priv?'':' · '+esc(P(x.by))}</small>`,()=>{ui.run=i;draw()})).join('')||`<p class="mut">${T('No runs yet.','لا تشغيل بعد.')}</p>`}</div>`;
+ else if(ed&&s)panel=`${ui.phone?`<div class="shade dk" data-h="${on(()=>{ui.step=null;draw()})}"></div>`:''}<div class="panel"><div class="hd"><h3 style="margin-inline-end:auto">${s=='t'?T('What sets it off','ما يشغّلها'):s=='c'?T('Conditions','الشروط'):T('What it does','ما تفعله')}</h3>${ib('x',T('Close','إغلاق'),()=>{ui.step=null;draw()})}</div>${s=='t'?cat('t',d.t):s=='c'?group(d.c,'c',0)+count(d):d.a[+s.slice(1)]?cat('a',d.a[+s.slice(1)]):''}</div>`;
+ else if(ed&&!ui.phone)panel=`<div class="panel"><p class="mut" style="margin:0">${T('Press a step to change it.','اضغط خطوة لتغييرها.')}</p></div>`;
+ return`<div class="hd">${B('ic',IC.back,leave,`aria-label="${T('Back','رجوع')}"`)}<div class="cn" style="flex:1;max-width:460px">${canEdit()?nameIn(d):`<h2>${esc(rname(d))}</h2>`}</div>${r?`<div class="chips">${[['rule',T('Rule','القاعدة')],['runs',`${T('Runs','مرات التشغيل')} (${r.runs.length})`]].map(([k,t])=>B(ui.tab==k?'on':'',t,()=>{ui.tab=k;draw()})).join('')}</div>${tog(r.on,rname(r),flip(r))}`:''}</div>${fixbox(d)}<div class="flow">${steps}${panel}</div>`}
+/* ---- the page around it ---- */
+const EX=()=>({p:[R(0,'Finished work closes itself','العمل المنتهي يُغلق نفسه',1,{k:'move',sec:'done'},none(),[{k:'stat',st3:'done'}]),R(0,'Remind before the Due date','تذكير قبل الاستحقاق',1,{k:'com',n:1,unit:'w',rel:'before',date:'due'},none(),[{k:'com',text:['@Assignee, this is due tomorrow.','@المكلّف، تستحق غداً.']}]),R(0,'New work gets an owner','العمل الجديد له مكلّف',1,{k:'add'},none(),[{k:'asg',who:null}])],
+ i:[R(0,'One kind of request, one person','نوع من الطلبات لشخص واحد',1,{k:'land',how:'form'},{any:0,items:[C('prio','is','high')]},[{k:'asg',mem:null}]),R(0,'Ask for what is missing','السؤال عما ينقص',1,{k:'land',how:'any'},{any:0,items:[C('size','is','nil')]},[{k:'ask',text:['How large is it?','ما الحجم؟']}])],
+ m:[R(0,'Due today goes to Today','المستحق اليوم إلى «اليوم»',1,{k:'com',n:0,unit:'d',rel:'on',myd:'due'},none(),[{k:'move',mysec:'today'}]),R(0,'Reviews first','المراجعات أولاً',1,{k:'newly',kind:'rev'},none(),[{k:'move',mysec:'today'}])]})[ui.sc];
+function draw(){
+ const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.k:null,ms=document.querySelector('.main'),sc=ms?ms.scrollTop:0,pn=document.querySelector('.panel'),ps=pn?pn.scrollTop:0;H=[];
+ const narrow=innerWidth<=640,phone=ui.phone||narrow;const keep=ui.phone;ui.phone=phone?1:0;
+ document.documentElement.lang=ui.lang;
+ const L=ui.empty?[]:S[ui.sc],host={p:[T('Projects','المشاريع')+' / '+T('Store revamp','تجديد المتجر'),T('Rules','القواعد'),T('Read by everyone who may read the project. They run from top to bottom; when two set the same thing, the later one wins.','يقرؤها كل من يستطيع قراءة المشروع. تعمل من الأعلى إلى الأسفل، وإذا غيّرت قاعدتان الشيء نفسه فالأخيرة تغلب.')],i:[T('Teams','الفرق')+' / '+T('Design','التصميم')+' / '+T('Intake','صندوق الطلبات'),T('Intake rules','قواعد صندوق الطلبات'),T('For tasks waiting in the Intake of Design. Changed by its lead and Dispatchers.','للمهام المنتظرة في صندوق طلبات التصميم. يغيّرها قائد الفريق وموزّعو الطلبات.')],m:[T('My tasks','مهامي'),T('My rules','قواعدي'),T('Only you see these. They move tasks between your own sections and never change a task.','لا يراها غيرك. تنقل المهام بين أقسامك ولا تغيّر أي مهمة.')]}[ui.sc];
+ const inC=ui.v=='c'&&ui.draft,hideNew=ui.open=='new'||!canEdit()||inC||(phone&&ui.draft&&ui.v=='b');
+ let body=!L.length&&!ui.draft?(ui.v=='a'||1)&&`<p>${T('No rules yet. A rule waits for something to happen to a task, then does the next step for you.','لا قواعد بعد. تنتظر القاعدة حدوث شيء لمهمة، ثم تقوم بالخطوة التالية عنك.')}</p>${canEdit()?`<div class="ex">${EX().map(e=>B('',`<b>${esc(P(e.name))}</b><span class="mut">${txt(say('t',e.t))} ${T('→','←')} ${txt(say('a',e.a[0]))}</span>`,()=>fresh1(structuredClone(e)))).join('')}</div>`:''}`:{a:vA,b:vB,c:vC}[ui.v](L);
+ const N=[['Home','الرئيسية'],['My tasks','مهامي'],['Inbox','الوارد'],['Design Intake','صندوق طلبات التصميم'],['Store revamp','تجديد المتجر']],nav={p:4,i:3,m:1}[ui.sc];
+ let pop='';if(ui.pop){const p=ui.pop,up=p.y>innerHeight*.55,rt=ui.lang=='ar';let g='';pop=`<div class="shade ${phone?'dk':''}" data-h="${on(()=>{ui.pop=null;draw()})}"></div><div class="menu" role="menu" style="${up?`bottom:${innerHeight-p.ty+4}px`:`top:${p.y+4}px`};${rt?`right:${Math.max(8,Math.min(innerWidth-300,innerWidth-p.r))}px`:`left:${Math.max(8,Math.min(p.x,innerWidth-300))}px`}">${p.items.map(m=>{const gg=(m.g||'').includes('|')?P(m.g.split('|')):m.g||'',hh=gg&&gg!=g?`<p>${gg}</p>`:'';g=gg;return hh+B((m.on?'on ':'')+(m.bad?'bad':''),esc(m.t),()=>{ui.pop=null;m.f();draw()},'role="menuitem"')}).join('')}</div>`}
+ if(ui.dlg){const q=ui.dlg;pop+=`<div class="shade dk" style="z-index:55" data-h="${on(()=>{ui.dlg=null;draw()})}"></div><div class="dlg" role="dialog" aria-modal="true"><h2>${esc(q.t)}</h2>${q.html||`<p>${esc(q.b)}</p>`}<div class="foot">${B('btn '+(q.bad?'bad':'pri'),q.ok,()=>q.f())}${q.alt?B('btn',q.alt[0],q.alt[1]):''}${B('btn',T('Cancel','إلغاء'),()=>{ui.dlg=null;draw()})}</div></div>`}
+ stage.innerHTML=`<div class="stage ${ui.v.toUpperCase()} ${phone?'phone':''} ${phone&&!narrow?'framed':''}" dir="${ui.lang=='ar'?'rtl':'ltr'}"><div class="app"><nav class="side"><b>${T('Sample','مثال')}</b>${N.map((n,i)=>`<span class="${i==nav?'on':''}">${P(n)}</span>`).join('')}</nav><main class="main"><div class="crumb">${host[0]}</div>${inC?'':`<div class="hd"><h1>${host[1]}</h1>${hideNew?'':B('btn pri',IC.plus+T('New rule','قاعدة جديدة'),()=>fresh1())}</div><p class="hint">${host[2]}</p>`}${body}</main>${pop}</div></div>`;
+ const NM={a:'Sentences',b:'List and pane',c:'Step by step'},vs=['a','b','c'],go=v=>{ui.v=v;ui.open=ui.draft=ui.pop=ui.dlg=null;ui.tab='rule';location.hash=v;draw()};
+ const sel=(o,v,f)=>`<select data-c="${on(f)}">${o.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${b}</option>`).join('')}</select>`;
+ sw.innerHTML=B('','←',()=>go(vs[(vs.indexOf(ui.v)+2)%3]),'aria-label="Previous layout"')+`<span class="l">${ui.v.toUpperCase()}: ${NM[ui.v]}</span>`+B('','→',()=>go(vs[(vs.indexOf(ui.v)+1)%3]),'aria-label="Next layout"')+'<i></i>'+sel([['p','Project rules'],['i','Intake rules'],['m','My Tasks rules']],ui.sc,v=>{ui.sc=v;ui.open=ui.draft=ui.hist=null;ui.tab='rule';draw()})+B('',ui.lang=='ar'?'English':'العربية',()=>{ui.lang=ui.lang=='ar'?'en':'ar';ui.pop=null;draw()})+`<span class="fr">${B('',phone?'Desktop':'Phone',()=>{ui.phone=ui.phone?0:1;ui.pop=null;draw()})}</span>`+B('','Light / dark',()=>{const d=document.documentElement,dk=d.dataset.theme?d.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;d.dataset.theme=dk?'light':'dark'})+'<i></i>'+sel([['edit','I may change rules'],['read','I may only read']],ui.role,v=>{ui.role=v;ui.open=ui.draft=null;draw()})+B('ev',{p:'Try: delete section QA',i:'Try: Omar leaves the team',m:'Try: delete section Today'}[ui.sc],remove)+B('ev','Try: no rules yet',()=>{ui.empty=1;ui.open=ui.draft=null;draw()})+B('','Reset',()=>{S=fresh();ui.empty=0;ui.open=ui.draft=ui.hist=null;draw()});
+ const m2=document.querySelector('.main');if(m2)m2.scrollTop=sc;const p2=document.querySelector('.panel');if(p2)p2.scrollTop=ps;
+ if(f){const e=document.querySelector(`[data-k="${f}"]`);e&&e.focus({preventScroll:true})}
+ if(ui.pop||ui.dlg){const e=document.querySelector('.dlg .foot button:last-child,.menu button');e&&e.focus({preventScroll:true})}
+}
+/* removing something a rule uses: warn, name the rules, do not block */
+function remove(){const key={p:'sec:qa',i:'per:omar',m:'mysec:today'}[ui.sc],thing={p:T('QA','الجودة'),i:T('Omar','عمر'),m:T('Today','اليوم')}[ui.sc];ui.open=ui.draft=null;ui.empty=0;
+ if(S.gone.has(key)){toast(T('Already removed. Press Reset to bring it back.','أُزيل من قبل. اضغط Reset لإعادته.'));return draw()}
+ const before=S[ui.sc].map(health);S.gone.add(key);const hit=S[ui.sc].map((r,i)=>[r,before[i],ogone('t',r.t)||cgone(r.c),r.a.some(a=>ogone('a',a)||subgone(a))]).filter(([r,b,t,a])=>{const st=JSON.stringify([r.t,r.c,r.a]);return st.includes('"'+key.split(':')[1]+'"')&&(t||a)});S.gone.delete(key);
+ ui.dlg={t:ui.sc=='i'?T('Take Omar out of Design?','إخراج عمر من فريق التصميم؟'):T(`Delete the section ${thing}?`,`حذف القسم «${thing}»؟`),html:`<p>${T(hit.length==1?'1 rule uses it:':`${hit.length} rules use it:`,`قواعد تستخدمه: ${hit.length}`)}</p><ul>${hit.map(([r,b,t])=>`<li><b>${esc(rname(r))}</b><br><span class="mut">${t?T('will stop, because it waits for this or checks it','ستتوقف لأنها تنتظره أو تتحقق منه'):T('will go on, but skip the action that needs it','ستستمر لكنها تتخطى الإجراء الذي يحتاجه')}</span></li>`).join('')}</ul>`,ok:ui.sc=='i'?T('Take out','إخراج'):T('Delete section','حذف القسم'),bad:1,f:()=>{S.gone.add(key);ui.dlg=null;draw();toast(ui.sc=='m'?T('You get one notice that your rules need fixing.','يصلك إشعار واحد بأن قواعدك تحتاج إلى إصلاح.'):T("The team's lead and Dispatchers get one notice for each rule.",'يصل قائد الفريق وموزّعي الطلبات إشعار واحد لكل قاعدة.'))}};draw()}
+let tt;function toast(s){const e=document.getElementById('toast');e.innerHTML=`<div class="toast" dir="auto">${esc(s)}</div>`;clearTimeout(tt);tt=setTimeout(()=>e.innerHTML='',4200)}
+const stage=document.getElementById('stage'),sw=document.getElementById('sw');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b){const f=H[+b.dataset.h];f&&f(b)}});
+document.addEventListener('change',e=>{const c=e.target.dataset.c;if(c!=null)H[+c](e.target.value);else if(e.target.dataset.i!=null&&e.target.type=='number')draw()});
+document.addEventListener('input',e=>{const i=e.target.dataset.i;if(i!=null)H[+i](e.target.value)});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&(ui.pop||ui.dlg)){ui.pop=ui.dlg=null;draw()}if((e.key=='ArrowLeft'||e.key=='ArrowRight')&&!ui.pop&&!ui.dlg&&!ui.draft&&!e.target.closest('input,textarea,select'))sw.querySelectorAll('button')[e.key=='ArrowLeft'?0:1].click()});
+/* dragging rules and actions into order */
+let dr=null;const clr=()=>document.querySelectorAll('.over,.overb').forEach(x=>x.classList.remove('over','overb'));
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grab');if(!g)return;e.preventDefault();dr={l:g.dataset.g,i:+g.dataset.gi,to:null};g.closest('[data-l]').classList.add('dragging')});
+document.addEventListener('pointermove',e=>{if(!dr)return;clr();dr.to=null;const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(`[data-l="${dr.l}"]`);if(!t)return;const r=t.getBoundingClientRect(),aft=e.clientY>r.top+r.height/2;t.classList.add(aft?'overb':'over');dr.to=+t.dataset.n+(aft?1:0)});
+document.addEventListener('pointerup',()=>{if(!dr)return;const L=dr.l=='rules'?S[ui.sc]:ui.draft.a,{i,to}=dr;dr=null;if(to!=null){const[x]=L.splice(i,1);L.splice(to>i?to-1:to,0,x)}draw()});
+let wasN=innerWidth<=640;addEventListener('resize',()=>{const n=innerWidth<=640;if(n!=wasN){wasN=n;ui.phone=0;draw()}});
+addEventListener('hashchange',()=>{const v=location.hash[1];if('abc'.includes(v)&&v&&v!=ui.v){ui.v=v;ui.open=ui.draft=null;draw()}});
+if(/^#[abc]$/.test(location.hash))ui.v=location.hash[1];
+window.__p={get ui(){return ui},draw};
+draw();
+}
+</script>
+</body>
+</html>
