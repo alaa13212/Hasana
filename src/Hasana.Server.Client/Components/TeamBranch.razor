@@ -12,7 +12,7 @@
                 <span class="text-muted text-sm">
                     @if (team.Leads is { Count: > 0 } leads)
                     {
-                        <span>@Localizer["LedBy"] <UserText Text="@string.Join(Localizer["ListSeparator"], leads.Select(lead => lead.Name))"/></span>
+                        <span>@Localizer["LedBy"] <UserTextList Texts="leads.Select(lead => lead.Name)"/></span>
                         <span aria-hidden="true"> · </span>
                     }
                     <span>@Localizer["MemberCount", team.MemberCount]</span>

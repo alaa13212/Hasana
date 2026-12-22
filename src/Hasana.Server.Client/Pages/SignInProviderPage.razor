@@ -2,6 +2,7 @@
 @inherits ActingComponentBase
 @using Hasana.Domain.SignIn
 @using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
 @inject ISignInProviderService ProviderService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -18,7 +19,7 @@ else
             <p id="provider-status">
                 @if (_settings.Provider is { } provider)
                 {
-                    @Localizer["ProviderConnectedTo", provider.Issuer]
+                    @Localizer.WithUserText("ProviderConnectedTo", new LeftToRightText(provider.Issuer))
                 }
                 else
                 {

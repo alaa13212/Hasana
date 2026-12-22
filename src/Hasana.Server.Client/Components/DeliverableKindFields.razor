@@ -3,7 +3,7 @@
 @using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<TextField Id="@($"{Id}-name")" Label="@Localizer["DeliverableKindName"]" Hint="@(DefaultName is null ? null : Localizer["DeliverableKindDefaultNameHint", DefaultName].Value)"
+<TextField Id="@($"{Id}-name")" Label="@Localizer["DeliverableKindName"]" HintWords="@(DefaultName is null ? null : Localizer.WithUserText("DeliverableKindDefaultNameHint", DefaultName))"
            MaxLength="DeliverableKind.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
 @if (Form.Id is null)
 {

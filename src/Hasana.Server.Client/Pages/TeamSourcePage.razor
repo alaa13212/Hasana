@@ -2,6 +2,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Teams
 @using Hasana.Application.TeamSources
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
 @inject ITeamSourceService TeamSourceService
@@ -38,9 +39,9 @@ else
         <PageSection Heading="@Localizer["GroupMappings"]">
             <ItemList TItem="MappedGroup" Id="group-mappings" Items="_settings.Mappings" EmptyText="@Localizer["NoGroupMappings"]">
                 <ItemTemplate Context="mapping">
-                    <span class="list-col-grow" dir="auto">@MappingText(mapping)</span>
+                    <span class="list-col-grow">@MappingText(mapping)</span>
                     <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
-                                  AriaLabel="@Localizer["RemoveMapping", mapping.Group]" OnClick="() => UnmapAsync(mapping)"/>
+                                  AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]" OnClick="() => UnmapAsync(mapping)"/>
                 </ItemTemplate>
             </ItemList>
 
@@ -109,9 +110,9 @@ else
     private string TeamText(long? teamId) =>
         _teams!.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
 
-    private string MappingText(MappedGroup mapping) => mapping.Role is { } role
-        ? Localizer["GroupMappedToRole", mapping.Group, Localizer.Name(role), mapping.TeamName ?? string.Empty]
-        : Localizer["GroupMappedToAdmin", mapping.Group];
+    private RenderFragment MappingText(MappedGroup mapping) => mapping.Role is { } role
+        ? Localizer.WithUserText("GroupMappedToRole", mapping.Group, Localizer.Name(role), mapping.TeamName ?? string.Empty)
+        : Localizer.WithUserText("GroupMappedToAdmin", mapping.Group);
 
     private async Task MapAsync(GroupMappingForm form) => _settings = await TeamSourceService.MapGroupAsync(form, CancellationToken.None);
 

@@ -1,5 +1,6 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -10,7 +11,7 @@
 else
 {
     <a class="@($"link link-hover font-medium {Class}")" href="@ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(Filter))"
-       aria-label="@Localizer["OverviewCountLink", Text, Count]">@Count</a>
+       aria-label="@Localizer["OverviewCountLink", Text.Isolated(), Count]">@Count</a>
 }
 
 @code {

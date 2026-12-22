@@ -48,10 +48,10 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         IReadOnlyList<CommentView> comments = await _omarComments.GetCommentsAsync(_task, Ct);
 
         Assert.Equal([first, second], comments.Select(comment => comment.Id));
-        Assert.Equal(("Mona Al-Saud", "<p>Looks <strong>good</strong></p>\n", HasanaServer.START.AddHours(1)), (comments[0].Author.Name, comments[0].BodyHtml, comments[0].CreatedAt));
-        Assert.Equal("<p>Looks <strong>good</strong></p>\n", comments[0].BodyHtml);
+        Assert.Equal(("Mona Al-Saud", "<p dir=\"ltr\">Looks <strong>good</strong></p>\n", HasanaServer.START.AddHours(1)), (comments[0].Author.Name, comments[0].BodyHtml, comments[0].CreatedAt));
+        Assert.Equal("<p dir=\"ltr\">Looks <strong>good</strong></p>\n", comments[0].BodyHtml);
         Assert.Equal(("Omar Haddad", HasanaServer.START.AddHours(1).AddMinutes(5)), (comments[1].Author.Name, comments[1].CreatedAt));
-        Assert.Equal("<p>&lt;script&gt;x&lt;/script&gt; Agreed</p>\n", comments[1].BodyHtml);
+        Assert.Equal("<p dir=\"ltr\">&lt;script&gt;x&lt;/script&gt; Agreed</p>\n", comments[1].BodyHtml);
     }
 
     [Fact]
@@ -63,8 +63,8 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
 
         string html = (await _monaComments.GetCommentsAsync(_task, Ct)).Single().BodyHtml;
         Assert.Equal(
-            $"<p><span class=\"mention\">Omar Haddad</span> <a href=\"/projects/{project}\" class=\"mention\">#{_task} Sketch the hero</a> " +
-            $"<a href=\"/teams/{_art}\" class=\"mention\">Art</a> <a href=\"/projects/{project}\" class=\"mention\">Spring release</a></p>\n",
+            $"<p dir=\"ltr\"><span class=\"mention\" dir=\"auto\">Omar Haddad</span> <a href=\"/projects/{project}\" class=\"mention\" dir=\"auto\">#{_task} Sketch the hero</a> " +
+            $"<a href=\"/teams/{_art}\" class=\"mention\" dir=\"auto\">Art</a> <a href=\"/projects/{project}\" class=\"mention\" dir=\"auto\">Spring release</a></p>\n",
             html);
     }
 
@@ -83,7 +83,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         string gone = await _omarComments.PreviewCommentAsync(absent, Ct);
 
         Assert.Equal(
-            "<p><span class=\"mention mention-private\" data-kind=\"person\"></span> <span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"team\"></span> " +
+            "<p dir=\"ltr\"><span class=\"mention mention-private\" data-kind=\"person\"></span> <span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"team\"></span> " +
             "<span class=\"mention mention-private\" data-kind=\"project\"></span> <span class=\"mention mention-private\" data-kind=\"portfolio\"></span></p>\n",
             unreadable);
         Assert.Equal(unreadable, gone);
@@ -103,7 +103,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains($"#{secretTask} Merge teams", asMember);
         Assert.Contains("Reorganisation", asMember);
         Assert.Equal(
-            $"<p><span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"project\"></span> <a href=\"/projects/{(await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId}\" class=\"mention\">#{_task} Sketch the hero</a></p>\n",
+            $"<p dir=\"ltr\"><span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"project\"></span> <a href=\"/projects/{(await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId}\" class=\"mention\" dir=\"auto\">#{_task} Sketch the hero</a></p>\n",
             asOutsider);
     }
 
@@ -120,7 +120,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         CommentView comment = Assert.Single(await _omarComments.GetCommentsAsync(secretTask, Ct));
         Assert.Equal(id, comment.Id);
         Assert.Equal(
-            $"<p>See <a href=\"/projects/{open}\" class=\"mention\">#{secretTask} Merge teams</a> in <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n",
+            $"<p dir=\"ltr\">See <a href=\"/projects/{open}\" class=\"mention\" dir=\"auto\">#{secretTask} Merge teams</a> in <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n",
             comment.BodyHtml);
     }
 
@@ -150,7 +150,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     {
         string html = await _monaComments.PreviewCommentAsync($"**hi** [@x](hasana:person/{_omar.Id}) <script>x</script>", Ct);
 
-        Assert.Equal("<p><strong>hi</strong> <span class=\"mention\">Omar Haddad</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
+        Assert.Equal("<p dir=\"ltr\"><strong>hi</strong> <span class=\"mention\" dir=\"auto\">Omar Haddad</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
         await TestWorkspace.AssertRefusedAsync(Refusal.CommentTooLong, () => _monaComments.PreviewCommentAsync(new string('x', Comment.MAX_BODY_LENGTH + 1), Ct));
     }
 

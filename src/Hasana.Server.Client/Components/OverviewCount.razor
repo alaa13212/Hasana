@@ -1,6 +1,7 @@
+@using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<a id="@Id" class="btn btn-ghost h-auto w-full justify-between py-3 text-start" href="@Href" aria-label="@Localizer["OverviewCountLink", Text, Count]">
+<a id="@Id" class="btn btn-ghost h-auto w-full justify-between py-3 text-start" href="@Href" aria-label="@Localizer["OverviewCountLink", Text.Isolated(), Count]">
     <span>@Text</span>
     <span class="text-2xl font-semibold" aria-hidden="true">@Count</span>
 </a>

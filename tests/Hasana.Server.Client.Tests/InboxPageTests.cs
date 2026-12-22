@@ -215,7 +215,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         IElement link = page.Find("#inbox-item-1 a");
         Assert.Equal("\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", link.TextContent);
         Assert.Equal("/inbox?view=all&item=1", link.GetAttribute("href"));
-        Assert.Equal("auto", link.GetAttribute("dir"));
+        Assert.False(link.HasAttribute("dir"));
         Assert.Equal("an hour ago", page.Find("#inbox-item-1 time").TextContent);
     }
 

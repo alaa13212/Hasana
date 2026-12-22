@@ -265,7 +265,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
         SentInvite sent = await server.Api<IInviteService>(browser).InviteAsync(new InviteForm { Name = "Omar Haddad", Email = "omar@alnoor.example" }, Ct);
 
         EmailMessage message = Assert.Single(outbox.Sent);
-        Assert.Equal("Al-Noor Studio على Hasana", message.SenderName);
+        Assert.Equal("\u2068Al-Noor Studio\u2069 على Hasana", message.SenderName);
         Assert.Contains($"href=\"{Outbox.PUBLIC_URL}{InviteLink.PathOf(sent.Token)}\"", message.Html);
         Assert.Contains("dir=\"rtl\"", message.Html);
         Assert.Contains("background:#0b5cad;color:#ffffff", message.Html);

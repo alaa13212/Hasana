@@ -6,7 +6,7 @@
     <select id="@Id" value="@SelectedIndex" disabled="@IsDisabled" @onchange="ChangeAsync">
         @for (int index = 0; index < Items.Count; index++)
         {
-            <option value="@index">@ItemText(Items[index])</option>
+            <option value="@index" dir="auto">@ItemText(Items[index])</option>
         }
     </select>
 </label>

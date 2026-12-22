@@ -8,6 +8,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.LiveUpdates
@@ -86,7 +87,7 @@
                         <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name"/>
                     }
                     <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                        <a id="@LinkIdOf(item.Id)" class="@($"row-link {(item.IsNew ? "font-semibold" : null)}")" dir="auto" href="@PathOf(Shown, item.Id)"
+                        <a id="@LinkIdOf(item.Id)" class="@($"row-link {(item.IsNew ? "font-semibold" : null)}")" href="@PathOf(Shown, item.Id)"
                            aria-current="@(item.Id == Item ? "true" : null)">@item.Text</a>
                         @if (!string.IsNullOrEmpty(item.Asked))
                         {
@@ -131,12 +132,12 @@
                         }
                         else
                         {
-                            <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text]"
+                            <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text.Isolated()]"
                                           OnClick="() => PutAwayAsync(item, () => Inbox.RestoreAsync(item.Id, CancellationToken.None))"/>
                         }
                         @if (Shown != InboxView.Archived)
                         {
-                            <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text]"
+                            <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text.Isolated()]"
                                           OnClick="() => PutAwayAsync(item, () => Inbox.ArchiveAsync(item.Id, CancellationToken.None))"/>
                         }
                     </div>

@@ -3,6 +3,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Search
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @inject IProjectOverviewService Overviews
 @inject IProjectDecisionsService DecisionsOfProject
@@ -23,7 +24,7 @@
         <ItemTemplate Context="taskId">
             <span class="list-col-grow"><UserText Text="@TaskName(taskId)"/></span>
             <ActionButton Id="@($"{Id}-unlink-{taskId}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
-                          AriaLabel="@Localizer["RecordedDecisionUnlink", TaskName(taskId)]" OnClick="() => Unlink(taskId)"/>
+                          AriaLabel="@Localizer["RecordedDecisionUnlink", TaskName(taskId).Isolated()]" OnClick="() => Unlink(taskId)"/>
         </ItemTemplate>
     </ItemList>
 }
@@ -43,7 +44,7 @@
         <ItemTemplate Context="earlier">
             <span class="list-col-grow wrap-break-word"><SupersededDecisionName Decision="earlier"/></span>
             <ActionButton Id="@($"{Id}-unsupersede-{earlier.Key}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
-                          AriaLabel="@Localizer["RecordedDecisionUnsupersede", earlier.What ?? string.Empty]" OnClick="() => Unsupersede(earlier)"/>
+                          AriaLabel="@Localizer["RecordedDecisionUnsupersede", (earlier.What ?? string.Empty).Isolated()]" OnClick="() => Unsupersede(earlier)"/>
         </ItemTemplate>
     </ItemList>
 }

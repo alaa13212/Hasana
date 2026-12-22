@@ -39,7 +39,7 @@
                         @if (related.CanRemove)
                         {
                             <ActionButton Id="@($"related-remove-{related.LinkId}")" Class="btn-ghost btn-xs btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close"
-                                          AriaLabel="@Localizer["RemoveRelatedTask", related.Name ?? Localizer["PrivateTask"]]" OnClick="() => UnrelateAsync(related.LinkId)"/>
+                                          AriaLabel="@Localizer["RemoveRelatedTask", (related.Name ?? Localizer["PrivateTask"]).Isolated()]" OnClick="() => UnrelateAsync(related.LinkId)"/>
                         }
                     </ItemTemplate>
                 </ItemList>

@@ -72,16 +72,15 @@
     private bool IsCustom => Detail.Since is null && (_isCustomPicked || !WINDOWS.Contains(Detail.WindowDays));
 
     /// <summary>Which tasks <paramref name="detail" /> shows by their completion, in words.</summary>
-    public static string SummaryOf(ProjectDetail detail, IStringLocalizer<Strings> localizer)
+    public static LocalizedString SummaryOf(ProjectDetail detail, IStringLocalizer<Strings> localizer)
     {
-        string filter = localizer.Name(detail.Filter);
         if (!IsWindowedBy(detail))
-            return filter;
+            return localizer[EnumStringExtensions.KeyOf(detail.Filter)];
 
-        string window = detail.Since is { } since
+        LocalizedString window = detail.Since is { } since
             ? localizer["FilterSince", since.ToString("d MMM yyyy", CultureInfo.CurrentCulture)]
             : localizer["FilterLastDays", detail.WindowDays];
-        return localizer["FilterSummary", filter, window];
+        return localizer["FilterSummary", localizer.Name(detail.Filter), window];
     }
 
     private static bool IsWindowedBy(ProjectDetail detail) => detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;

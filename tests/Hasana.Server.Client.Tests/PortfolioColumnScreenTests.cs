@@ -67,8 +67,8 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Start date", "Next milestone", "Waiting in Intake", "Waiting in Intake: 4 tasks")]
-    [InlineData("ar", "تاريخ البدء", "المعلم التالي", "بانتظار طلبات الفريق", "بانتظار طلبات الفريق: 4 مهمة")]
+    [InlineData("en", "Start date", "Next milestone", "Waiting in Intake", "\u2068Waiting in Intake\u2069: 4 tasks")]
+    [InlineData("ar", "تاريخ البدء", "المعلم التالي", "بانتظار طلبات الفريق", "\u2068بانتظار طلبات الفريق\u2069: 4 مهمة")]
     public void The_optional_columns_show_the_start_date_the_next_milestone_and_the_tasks_in_Intake(string code, string start, string next, string intake, string count)
     {
         UseLanguage(code);
@@ -108,8 +108,8 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Budget for Launch", "None")]
-    [InlineData("ar", "Budget في Launch", "بلا")]
+    [InlineData("en", "\u2068Budget\u2069 for \u2068Launch\u2069", "None")]
+    [InlineData("ar", "\u2068Budget\u2069 في \u2068Launch\u2069", "بلا")]
     public void An_editor_sets_a_value_of_each_kind_in_place_on_a_project_and_a_nested_portfolio(string code, string label, string none)
     {
         UseLanguage(code);
@@ -211,8 +211,8 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Remove Launch from the portfolio", "Launch has field values in this portfolio. Removing it from the portfolio deletes them for good.")]
-    [InlineData("ar", "إزالة Launch من المحفظة", "للعنصر Launch قيم في حقول هذه المحفظة، وإزالته منها تحذف هذه القيم نهائيًا.")]
+    [InlineData("en", "Remove \u2068Launch\u2069 from the portfolio", "Launch has field values in this portfolio. Removing it from the portfolio deletes them for good.")]
+    [InlineData("ar", "إزالة \u2068Launch\u2069 من المحفظة", "للعنصر Launch قيم في حقول هذه المحفظة، وإزالته منها تحذف هذه القيم نهائيًا.")]
     public void Removing_an_item_that_has_field_values_asks_first_and_one_without_goes_at_once(string code, string title, string intro)
     {
         UseLanguage(code);

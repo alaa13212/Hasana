@@ -2,6 +2,8 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @inject ICustomFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -27,7 +29,7 @@
                    Edit="EditAsync" OnEdited="ReloadAsync" OnMove="MoveAsync">
             <RowAction Context="field">
                 <ActionButton Id="@($"unlist-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["TakeOffList"]" Icon="IconName.Archive"
-                              AriaLabel="@Localizer["TakeFieldOffList", field.Name]" OnClick="() => SetListedAsync(field.Id, false)"/>
+                              AriaLabel="@Localizer["TakeFieldOffList", field.Name.Isolated()]" OnClick="() => SetListedAsync(field.Id, false)"/>
             </RowAction>
         </FieldList>
         @if (CanEdit && Unlisted.Any())
@@ -39,7 +41,7 @@
                         @if (CanEdit)
                         {
                             <ActionButton Id="@($"relist-field-{field.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["PutBack"]"
-                                          AriaLabel="@Localizer["PutFieldBack", field.Name]" OnClick="() => SetListedAsync(field.Id, true)"/>
+                                          AriaLabel="@Localizer["PutFieldBack", field.Name.Isolated()]" OnClick="() => SetListedAsync(field.Id, true)"/>
                         }
                     </ItemTemplate>
                 </ItemList>
@@ -90,7 +92,7 @@
     }
 
     private string CloneableText(long? fieldId) =>
-        _cloneable.FirstOrDefault(item => item.Id == fieldId) is { } chosen ? Localizer["FieldOfProject", chosen.Name, chosen.ProjectName] : Localizer["ChooseField"];
+        _cloneable.FirstOrDefault(item => item.Id == fieldId) is { } chosen ? Localizer.OptionText(new OptionWords("FieldOfProject", chosen.Name), chosen.ProjectName) : Localizer["ChooseField"];
 
     private async Task CreateAsync(NewCustomFieldForm form)
     {

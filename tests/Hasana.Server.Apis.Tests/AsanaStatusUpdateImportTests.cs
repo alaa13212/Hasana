@@ -98,7 +98,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         StatusUpdateView update = (await Updates.GetStatusUpdatesAsync(await ImportAsync(), Ct)).Latest!;
 
         Assert.Equal(markdown, update.CurrentProgress);
-        Assert.Equal((5, 1, 1), (Count("<li>"), Count("<ul>"), Count("<ol>")));
+        Assert.Equal((5, 1, 1), (Count("<li>"), Count("<ul dir=\"ltr\">"), Count("<ol dir=\"ltr\">")));
         Assert.DoesNotContain('\\', update.CurrentProgressHtml);
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal(markdown, (await db.Tasks.SingleAsync(Ct)).Description);

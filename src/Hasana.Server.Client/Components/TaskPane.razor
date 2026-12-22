@@ -123,7 +123,7 @@
         {
             <button id="subtask-of" type="button" class="subtask-of" @onclick="() => OnOpen.InvokeAsync(parentId)">
                 <Icon Name="IconName.ArrowBackUp" Class="size-4 shrink-0"/>
-                <span dir="auto">@Localizer["SubtaskOf", _parent.Name]</span>
+                <span>@Localizer.WithUserText("SubtaskOf", _parent.Name)</span>
             </button>
         }
         @if (_task is { } titled)

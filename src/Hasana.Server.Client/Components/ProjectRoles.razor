@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.People
 @using Hasana.Application.Projects
@@ -31,14 +32,14 @@
                 {
                     ProjectRoleForm form = _forms[role.Person.Id];
                     <div class="flex">
-                        <FormDialog Id="@($"edit-project-role-{role.Person.Id}")" Title="@Localizer["EditProjectRole", role.Person.Name]" SubmitText="@Localizer["Save"]"
+                        <FormDialog Id="@($"edit-project-role-{role.Person.Id}")" Title="@Localizer["EditProjectRole", role.Person.Name.Isolated()]" SubmitText="@Localizer["Save"]"
                                     ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="form" Send="SetAsync" OnAccepted="ChangedAsync"
                                     OnClosed="() => Restore(role)">
                             <TextField Id="@($"project-role-label-{role.Person.Id}")" Label="@Localizer["ProjectRoleLabel"]" MaxLength="ProjectRole.MAX_LABEL_LENGTH"
                                        @bind-Value="form.Label"/>
                         </FormDialog>
                         <ActionButton Id="@($"remove-project-role-{role.Person.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash"
-                                      Text="@Localizer["RemoveProjectRole", role.Person.Name]" AriaLabel="@Localizer["RemoveProjectRole", role.Person.Name]"
+                                      Text="@Localizer["RemoveProjectRole", role.Person.Name.Isolated()]" AriaLabel="@Localizer["RemoveProjectRole", role.Person.Name.Isolated()]"
                                       OnClick="() => RemoveAsync(role.Person.Id)"/>
                     </div>
                 }

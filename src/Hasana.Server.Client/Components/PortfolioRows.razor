@@ -1,5 +1,6 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -15,7 +16,7 @@
                       ListingId="row.ItemId" IsColumnApplicable="NestedPortfolioRow.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
         <Lead>
             <ExpandButton Id="@($"{IdPrefix}-open-{row.PortfolioId}")" Class="portfolio-open" IsExpanded="_opened.Contains(row.PortfolioId)"
-                          AriaLabel="@Localizer["ShowNestedPortfolio", row.Name]" OnClick="() => Toggle(row.PortfolioId)"/>
+                          AriaLabel="@Localizer["ShowNestedPortfolio", row.Name.Isolated()]" OnClick="() => Toggle(row.PortfolioId)"/>
         </Lead>
         <Summary>
             <span class="portfolio-kind text-muted text-sm">@Localizer["PortfolioCardKind"]</span>

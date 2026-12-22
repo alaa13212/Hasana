@@ -96,8 +96,8 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Back to Launches", "Back to Roadmap")]
-    [InlineData("ar", "العودة إلى Launches", "العودة إلى Roadmap")]
+    [InlineData("en", "Back to \u2068Launches\u2069", "Back to \u2068Roadmap\u2069")]
+    [InlineData("ar", "العودة إلى \u2068Launches\u2069", "العودة إلى \u2068Roadmap\u2069")]
     public void Going_back_from_a_portfolio_two_levels_down_still_leads_back_to_the_first(string code, string toLaunches, string toRoadmap)
     {
         UseLanguage(code);

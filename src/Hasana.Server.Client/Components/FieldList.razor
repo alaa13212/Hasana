@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @using System.Text.Json
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
@@ -27,7 +28,7 @@
                 </span>
                 @if (CanEdit)
                 {
-                    <FormDialog Id="@($"edit-field-{field.Id}")" Title="@Localizer["EditNamed", field.Name]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
+                    <FormDialog Id="@($"edit-field-{field.Id}")" Title="@Localizer["EditNamed", field.Name.Isolated()]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
                                 IsIconOnly="true" Model="edit" Send="Edit" OnAccepted="() => EditedAsync(field.Id)" OnClosed="() => Abandon(field)">
                         <TextField Id="@($"edit-field-{field.Id}-name")" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                         @if (field.Kind == CustomFieldKind.Dropdown)

@@ -3,6 +3,7 @@
 @using Hasana.Application.Sections
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @inject IProjectService ProjectService
 @inject ITaskHomeService HomeService
 @inject IStringLocalizer<Strings> Localizer
@@ -58,12 +59,12 @@
                         }
                         @if (hasFields)
                         {
-                            <ExpandButton Id="@($"task-home-fold-{home.ProjectId}")" IsExpanded="isOpen" AriaLabel="@Localizer["ShowProjectFields", home.ProjectName]" OnClick="() => Fold(home.ProjectId)"/>
+                            <ExpandButton Id="@($"task-home-fold-{home.ProjectId}")" IsExpanded="isOpen" AriaLabel="@Localizer["ShowProjectFields", home.ProjectName.Isolated()]" OnClick="() => Fold(home.ProjectId)"/>
                         }
                         @if (CanRemove(home))
                         {
                             <ActionButton Id="@($"remove-home-{home.ProjectId}")" Class="btn-ghost btn-xs btn-square task-home-remove" Text="@Localizer["Remove"]" Icon="IconName.Close"
-                                          AriaLabel="@Localizer["RemoveFromProject", home.ProjectName]" OnClick="() => RemoveAsync(home)"/>
+                                          AriaLabel="@Localizer["RemoveFromProject", home.ProjectName.Isolated()]" OnClick="() => RemoveAsync(home)"/>
                         }
                     </div>
                     @if (isOpen)

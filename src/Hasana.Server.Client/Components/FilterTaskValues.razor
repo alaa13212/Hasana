@@ -1,6 +1,7 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.Refusals
 @using Hasana.Application.Search
+@using Hasana.Domain.Extensions
 @inject ISearchService Searching
 @inject IStringLocalizer<Strings> Localizer
 
@@ -8,7 +9,7 @@
     @foreach (string value in Condition.Values)
     {
         string name = NameOf(value);
-        <SearchChip @key="value" RemoveLabel="@Localizer["FilterRemoveTask", name]" OnRemove="() => RemoveAsync(value)"><UserText Text="@name"/></SearchChip>
+        <SearchChip @key="value" RemoveLabel="@Localizer["FilterRemoveTask", name.Isolated()]" OnRemove="() => RemoveAsync(value)"><UserText Text="@name"/></SearchChip>
     }
     <div class="w-56">
         <TaskPicker Id="@($"{Id}-picker")" Label="@Localizer["FilterTaskPickerLabel"]" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Find="FindAsync" OnPick="PickAsync"/>

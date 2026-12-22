@@ -5,7 +5,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@($"{IdPrefix}check-{Task.Id}")" type="button" class="check-circle" data-status="@Task.Status" disabled="@(!CanToggle)"
-        aria-label="@Localizer[NameKey, Task.Name, Task.StatusName ?? Localizer.Name(Task.Status)]" @onclick:stopPropagation @onclick="ClickAsync">
+        aria-label="@Localizer[NameKey, Task.Name.Isolated(), Task.StatusName is { } named ? named.Isolated() : Localizer.Name(Task.Status)]" @onclick:stopPropagation @onclick="ClickAsync">
     <Icon Name="IconOf(Task.Status)" Class="stroke-3"/>
 </button>
 

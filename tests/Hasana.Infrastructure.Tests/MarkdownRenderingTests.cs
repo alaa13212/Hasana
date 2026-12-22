@@ -9,14 +9,14 @@ public sealed class MarkdownRenderingTests
     [Fact]
     public void CommonMark_renders_as_html()
     {
-        Assert.Equal("<p>Use <strong>bold</strong>, <em>italic</em> and <code>code</code></p>\n", Render("Use **bold**, *italic* and `code`"));
-        Assert.Equal("<h2>Plan</h2>\n<ul>\n<li>one</li>\n<li>two</li>\n</ul>\n<blockquote>\n<p>quote</p>\n</blockquote>\n", Render("## Plan\n\n- one\n- two\n\n> quote"));
+        Assert.Equal("<p dir=\"ltr\">Use <strong>bold</strong>, <em>italic</em> and <code dir=\"ltr\">code</code></p>\n", Render("Use **bold**, *italic* and `code`"));
+        Assert.Equal("<h2 dir=\"ltr\">Plan</h2>\n<ul dir=\"ltr\">\n<li>one</li>\n<li>two</li>\n</ul>\n<blockquote dir=\"ltr\">\n<p dir=\"ltr\">quote</p>\n</blockquote>\n", Render("## Plan\n\n- one\n- two\n\n> quote"));
     }
 
     [Fact]
     public void Tables_strikethrough_and_task_lists_render()
     {
-        Assert.Contains("<table>", Render("| a | b |\n|---|---|\n| 1 | 2 |"));
+        Assert.Contains("<table dir=\"ltr\">", Render("| a | b |\n|---|---|\n| 1 | 2 |"));
         Assert.Contains("<del>gone</del>", Render("~~gone~~"));
         Assert.Contains("type=\"checkbox\"", Render("- [x] done\n- [ ] open"));
     }
@@ -51,14 +51,14 @@ public sealed class MarkdownRenderingTests
     }
 
     [Theory]
-    [InlineData("[x](javascript:alert(1))", "<p>x</p>\n")]
-    [InlineData("[x](JaVaScRiPt:alert(1))", "<p>x</p>\n")]
-    [InlineData("[x](data:text/html;base64,PHNjcmlwdD4=)", "<p>x</p>\n")]
-    [InlineData("![pic](data:image/png;base64,AAAA)", "<p>pic</p>\n")]
-    [InlineData("![pic](javascript:alert(1))", "<p>pic</p>\n")]
-    [InlineData("[x](vbscript:run)", "<p>x</p>\n")]
-    [InlineData("[x](/relative)", "<p>x</p>\n")]
-    [InlineData("[x](file:///etc/passwd)", "<p>x</p>\n")]
+    [InlineData("[x](javascript:alert(1))", "<p dir=\"ltr\">x</p>\n")]
+    [InlineData("[x](JaVaScRiPt:alert(1))", "<p dir=\"ltr\">x</p>\n")]
+    [InlineData("[x](data:text/html;base64,PHNjcmlwdD4=)", "<p dir=\"ltr\">x</p>\n")]
+    [InlineData("![pic](data:image/png;base64,AAAA)", "<p dir=\"ltr\">pic</p>\n")]
+    [InlineData("![pic](javascript:alert(1))", "<p dir=\"ltr\">pic</p>\n")]
+    [InlineData("[x](vbscript:run)", "<p dir=\"ltr\">x</p>\n")]
+    [InlineData("[x](/relative)", "<p dir=\"ltr\">x</p>\n")]
+    [InlineData("[x](file:///etc/passwd)", "<p dir=\"ltr\">x</p>\n")]
     public void A_link_with_a_scheme_that_is_not_allowed_is_its_text(string markdown, string expected) => Assert.Equal(expected, Render(markdown));
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("See <hasana:task/5> now");
 
-        Assert.Equal("<p>See hasana:task/5 now</p>\n", html);
+        Assert.Equal("<p dir=\"ltr\">See hasana:task/5 now</p>\n", html);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class MarkdownRenderingTests
     [InlineData("[x](https://example.com/a?b=1)", "<a href=\"https://example.com/a?b=1\">x</a>")]
     [InlineData("[x](http://example.com)", "<a href=\"http://example.com\">x</a>")]
     [InlineData("[x](mailto:sara@example.com)", "<a href=\"mailto:sara@example.com\">x</a>")]
-    [InlineData("<https://example.com>", "<a href=\"https://example.com\">https://example.com</a>")]
+    [InlineData("<https://example.com>", "<a href=\"https://example.com\" dir=\"ltr\">https://example.com</a>")]
     public void A_link_with_an_allowed_scheme_stays(string markdown, string expected) => Assert.Contains(expected, Render(markdown));
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("[@old name](hasana:person/42)", (new MentionLink(MentionKind.Person, 42), new LinkedItem("Sara Ali", null)));
 
-        Assert.Equal("<p><span class=\"mention\">Sara Ali</span></p>\n", html);
+        Assert.Equal("<p dir=\"ltr\"><span class=\"mention\" dir=\"auto\">Sara Ali</span></p>\n", html);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("[#118 old](hasana:task/118)", (new MentionLink(MentionKind.Task, 118), new LinkedItem("#118 Fix login", "/projects/7")));
 
-        Assert.Equal("<p><a href=\"/projects/7\" class=\"mention\">#118 Fix login</a></p>\n", html);
+        Assert.Equal("<p dir=\"ltr\"><a href=\"/projects/7\" class=\"mention\" dir=\"auto\">#118 Fix login</a></p>\n", html);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("[old](hasana:project/7)", (new MentionLink(MentionKind.Project, 7), new LinkedItem("Q1 <Launch>", "/projects/7")));
 
-        Assert.Equal("<p><a href=\"/projects/7\" class=\"mention\">Q1 &lt;Launch&gt;</a></p>\n", html);
+        Assert.Equal("<p dir=\"ltr\"><a href=\"/projects/7\" class=\"mention\" dir=\"auto\">Q1 &lt;Launch&gt;</a></p>\n", html);
     }
 
     [Theory]
@@ -126,7 +126,7 @@ public sealed class MarkdownRenderingTests
     [InlineData("[Q1 Launch](hasana:project/5)", "project")]
     [InlineData("[Plan](hasana:portfolio/2)", "portfolio")]
     public void A_mention_that_does_not_resolve_is_a_private_element_of_its_kind_with_no_words_and_never_its_bracket_text(string markdown, string kind) =>
-        Assert.Equal($"<p>{PrivateElement(kind)}</p>\n", Render(markdown));
+        Assert.Equal($"<p dir=\"ltr\">{PrivateElement(kind)}</p>\n", Render(markdown));
 
     [Theory]
     [InlineData("[@Sara](hasana:person/abc)", "person")]
@@ -136,27 +136,27 @@ public sealed class MarkdownRenderingTests
     [InlineData("[@Sara](hasana:person/99999999999999999999)", "person")]
     [InlineData("![Sara](hasana:task/5)", "task")]
     public void A_mention_address_with_a_known_kind_but_no_usable_id_is_still_a_private_element(string markdown, string kind) =>
-        Assert.Equal($"<p>{PrivateElement(kind)}</p>\n", Render(markdown));
+        Assert.Equal($"<p dir=\"ltr\">{PrivateElement(kind)}</p>\n", Render(markdown));
 
     [Theory]
     [InlineData("[@Sara](hasana:unknown/1)", "@Sara")]
     [InlineData("[Sara](hasana:)", "Sara")]
     [InlineData("[Sara](hasana:1/3)", "Sara")]
     public void A_hasana_address_of_an_unknown_kind_is_not_a_mention_and_shows_its_bracket_text(string markdown, string expected) =>
-        Assert.Equal($"<p>{expected}</p>\n", Render(markdown));
+        Assert.Equal($"<p dir=\"ltr\">{expected}</p>\n", Render(markdown));
 
     [Fact]
     public void A_visible_mention_is_not_private_and_the_same_text_can_hold_both()
     {
         string html = Render("[a](hasana:person/1) [b](hasana:person/2)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null)));
 
-        Assert.Equal($"<p><span class=\"mention\">Sara</span> {PrivateElement("person")}</p>\n", html);
+        Assert.Equal($"<p dir=\"ltr\"><span class=\"mention\" dir=\"auto\">Sara</span> {PrivateElement("person")}</p>\n", html);
     }
 
     [Fact]
     public void An_attachment_the_reader_has_none_of_is_a_private_attachment()
     {
-        Assert.Equal($"<p>{PrivateElement("attachment")} {PrivateElement("attachment")}</p>\n", Render("![wireframe.png](hasana:attachment/9) [brief](hasana:attachment/x)"));
+        Assert.Equal($"<p dir=\"ltr\">{PrivateElement("attachment")} {PrivateElement("attachment")}</p>\n", Render("![wireframe.png](hasana:attachment/9) [brief](hasana:attachment/x)"));
     }
 
     [Fact]
@@ -164,13 +164,13 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("![a](hasana:person/1)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null)));
 
-        Assert.Equal($"<p>{PrivateElement("person")}</p>\n", html);
+        Assert.Equal($"<p dir=\"ltr\">{PrivateElement("person")}</p>\n", html);
     }
 
     [Fact]
     public void A_hasana_link_inside_code_is_code()
     {
-        Assert.Equal("<p><code>[a](hasana:person/1)</code></p>\n", Render("`[a](hasana:person/1)`", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null))));
+        Assert.Equal("<p dir=\"ltr\"><code dir=\"ltr\">[a](hasana:person/1)</code></p>\n", Render("`[a](hasana:person/1)`", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null))));
     }
 
     private static string PrivateElement(string kind) => $"<span class=\"mention mention-private\" data-kind=\"{kind}\"></span>";

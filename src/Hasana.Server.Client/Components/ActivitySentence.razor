@@ -107,19 +107,19 @@
         ActivityKind.MilestoneMarked => Words(Localizer["ActivityMilestoneMarked"]),
         ActivityKind.MilestoneUnmarked => Words(Localizer["ActivityMilestoneUnmarked"]),
         ActivityKind.MilestoneDateChanged => DateChange("MilestoneDate"),
-        ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", FormatDate(Entry.From!), FormatDate(Entry.To!)]),
+        ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", Entry.From!.ParseIsoDate().ToShortDate(), Entry.To!.ParseIsoDate().ToShortDate()]),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };
 
     private RenderFragment DateChange(string prefix)
     {
         if (Entry.From is null)
-            return Words(Localizer[$"Activity{prefix}Set", FormatDate(Entry.To!)]);
+            return Words(Localizer[$"Activity{prefix}Set", Entry.To!.ParseIsoDate().ToShortDate()]);
 
         if (Entry.To is null)
-            return Words(Localizer[$"Activity{prefix}Cleared", FormatDate(Entry.From)]);
+            return Words(Localizer[$"Activity{prefix}Cleared", Entry.From.ParseIsoDate().ToShortDate()]);
 
-        return Words(Localizer[$"Activity{prefix}Changed", FormatDate(Entry.From), FormatDate(Entry.To)]);
+        return Words(Localizer[$"Activity{prefix}Changed", Entry.From.ParseIsoDate().ToShortDate(), Entry.To.ParseIsoDate().ToShortDate()]);
     }
 
     /// <summary>A dependency change: the sentence naming the other task, "Private task" when the reader may not read it, and the dependency's type after it.</summary>
@@ -133,8 +133,8 @@
     /// <summary>A shift: the dates it moved between and the blocking task behind it, linked, or Private task when the reader may not read it.</summary>
     private RenderFragment Shift(string key) =>
         Entry.Reason is { } name && Entry.ReasonTaskId is { } taskId
-            ? Localizer.WithUserText(key, new LeftToRightText(FormatDate(Entry.From!)), new LeftToRightText(FormatDate(Entry.To!)), new LinkedText(name, Home.PathOf(taskId)))
-            : Words(Localizer[key, FormatDate(Entry.From!), FormatDate(Entry.To!), Localizer["PrivateTask"]]);
+            ? Localizer.WithUserText(key, new LeftToRightText(Entry.From!.ParseIsoDate().ToShortDate()), new LeftToRightText(Entry.To!.ParseIsoDate().ToShortDate()), new LinkedText(name, Home.PathOf(taskId)))
+            : Words(Localizer[key, Entry.From!.ParseIsoDate().ToShortDate(), Entry.To!.ParseIsoDate().ToShortDate(), Localizer["PrivateTask"]]);
 
     private RenderFragment DueDateChangeSentence() => builder =>
     {
@@ -147,8 +147,6 @@
             builder.CloseComponent();
         }
     };
-
-    private static string FormatDate(string iso) => iso.ParseIsoDate().ToShortDate();
 
     private static RenderFragment Words(string words) => builder => builder.AddContent(0, words);
 }

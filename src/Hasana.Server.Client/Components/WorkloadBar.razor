@@ -1,6 +1,7 @@
 @using System.Globalization
 @using Hasana.Application.Workload
 @using Hasana.Domain.Capacity
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -45,8 +46,8 @@
     private bool IsOver => Week.Total > Capacity;
 
     private string Description => Capacity is { } capacity
-        ? Localizer["WorkloadFieldCell", Localizer.MeasureLabel(Measure), Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()]
-        : Localizer["WorkloadUncappedCell", Localizer.MeasureLabel(Measure), Week.Total.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()];
+        ? Localizer["WorkloadFieldCell", Localizer.MeasureLabel(Measure).Isolated(), Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()]
+        : Localizer["WorkloadUncappedCell", Localizer.MeasureLabel(Measure).Isolated(), Week.Total.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()];
 
     /// <summary>Each kind of work up to the capacity, then what runs past it, as shares of a bar holding the capacity, or the peak with none, or all the work.</summary>
     private IEnumerable<(string Kind, decimal Start, decimal Length)> Segments()

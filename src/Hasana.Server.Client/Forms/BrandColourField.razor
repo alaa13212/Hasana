@@ -1,10 +1,12 @@
 @using System.Linq.Expressions
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Organisations
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="flex flex-col gap-1">
     <div class="flex items-end gap-2">
-        <input type="color" id="@($"{Id}-picker")" class="colour-swatch" aria-label="@Localizer["PickColour", Label]" value="@Picked" @onchange="PickAsync"/>
+        <input type="color" id="@($"{Id}-picker")" class="colour-swatch" aria-label="@Localizer["PickColour", Label.Isolated()]" value="@Picked" @onchange="PickAsync"/>
         <div class="flex min-w-0 flex-1 flex-col">
             <TextField Id="@Id" Label="@Label" Direction="TextDirection.Ltr" MaxLength="BrandColour.HEX_LENGTH" Placeholder="#rrggbb"
                        Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
@@ -15,7 +17,9 @@
         BrandColour shade = colour.ReadableShadeIn(Mode);
         <div id="@($"{Id}-contrast")" class="flex flex-wrap items-center gap-2 text-sm text-error" role="alert">
             <span>@Localizer["ColourContrast", Measured(colour), BrandColour.MIN_CONTRAST]</span>
-            <ActionButton Id="@($"{Id}-use-shade")" Class="btn-sm" Text="@Localizer["UseShade", shade.Hex]" OnClick="() => ValueChanged.InvokeAsync(shade.Hex)"/>
+            <ActionButton Id="@($"{Id}-use-shade")" Class="btn-sm" Text="@Localizer["UseShade", shade.Hex.Isolated()]" OnClick="() => ValueChanged.InvokeAsync(shade.Hex)">
+                @Localizer.WithUserText("UseShade", new LeftToRightText(shade.Hex))
+            </ActionButton>
         </div>
     }
 </div>

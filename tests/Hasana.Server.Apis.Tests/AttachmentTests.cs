@@ -385,8 +385,8 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         string source = AttachmentRoutes.ContentPathOf(picture);
         string html = (await DetailAsync()).DescriptionHtml;
-        Assert.Contains($"<a href=\"{source}\" class=\"mention\" target=\"_blank\" rel=\"noopener\"><img src=\"{source}\" loading=\"lazy\" alt=\"hero.png\"></a>", html);
-        Assert.Contains($"<a href=\"{AttachmentRoutes.ContentPathOf(document)}\" class=\"mention\" target=\"_blank\" rel=\"noopener\">brief.pdf</a>", html);
+        Assert.Contains($"<a href=\"{source}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\"><img src=\"{source}\" loading=\"lazy\" alt=\"hero.png\"></a>", html);
+        Assert.Contains($"<a href=\"{AttachmentRoutes.ContentPathOf(document)}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">brief.pdf</a>", html);
         Assert.Contains($"rel=\"noopener\">hero.png</a>", html);
 
         string elsewhere = await Comments(_omar).PreviewCommentAsync(markdown, Ct);

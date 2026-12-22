@@ -76,7 +76,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         await AskAsync(_cast.Lina, "  Which hero?  ");
 
         CommentView comment = Assert.Single(await _cast.Workspace.Server.Api<ICommentService>(_cast.Mona.Browser).GetCommentsAsync(_task, Ct));
-        Assert.Equal(("<p>Which hero?</p>\n", "Lina Haddad"), (comment.BodyHtml, comment.Author.Name));
+        Assert.Equal(("<p dir=\"ltr\">Which hero?</p>\n", "Lina Haddad"), (comment.BodyHtml, comment.Author.Name));
         InboxItemView item = Assert.Single(await Inbox(_cast.Mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct));
         Assert.Equal((NoticeKind.QuestionAsked, _task, "⁨Lina Haddad⁩ asked you about ⁨Sketch the hero⁩"), (item.Kind, item.TaskId, item.Text));
         Assert.Equal(ActivityKind.AskedRequester, (await ActivityAsync(_cast.Mona, _task))[0].Kind);
