@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Server.Client.Components;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 
 namespace Hasana.Server.Client.Tests;
@@ -55,6 +56,19 @@ public sealed class PropertyPickerTests : LocalisedContextBase
         Assert.Empty(picker.FindAll("#person-options"));
         Assert.Equal("false", picker.Find("#person").GetAttribute("aria-expanded"));
         Assert.Null(_picked);
+    }
+
+    [Fact]
+    public void Enter_in_the_search_box_does_not_also_click_the_button_that_gets_focus_back()
+    {
+        UseLanguage("en");
+        BunitJSModuleInterop keyboard = JSInterop.SetupModule("./js/keyboard.js");
+        IRenderedComponent<PropertyPicker<string>> picker = Open(isSearched: true);
+
+        JSRuntimeInvocation call = keyboard.VerifyInvoke("preventKeyDefaults", 2)[1];
+
+        Assert.Equal(picker.Find("#person-search").GetAttribute("blazor:elementReference"), Assert.IsType<ElementReference>(call.Arguments[0]).Id);
+        Assert.Equal(["Enter"], Assert.IsAssignableFrom<IEnumerable<string>>(call.Arguments[1]));
     }
 
     private static IEnumerable<string> Offered(IRenderedComponent<PropertyPicker<string>> picker) => picker.FindAll(".picker-option").Select(option => option.TextContent.Trim());

@@ -1,24 +1,36 @@
 @inherits ActingComponentBase
+@using Hasana.Application.SignIn
 @using Hasana.Application.Comments
 @using Hasana.Application.Projects
 @inject IStatusUpdateCommentService CommentService
 @inject IStringLocalizer<Strings> Localizer
 
 <section id="status-update-comments-@StatusUpdateId" class="flex flex-col gap-2" aria-labelledby="status-update-comments-heading-@StatusUpdateId">
-    <h4 id="status-update-comments-heading-@StatusUpdateId" class="text-sm font-semibold">@Localizer["StatusUpdateCommentsHeading"]</h4>
+    <h4 id="status-update-comments-heading-@StatusUpdateId" class="update-heading">@Localizer["StatusUpdateCommentsHeading"]</h4>
     <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="CommentView" Id="@($"status-update-comment-list-{StatusUpdateId}")" Items="Comments" IsPlain="true" EmptyText="@Localizer["NoComments"]"
-              ItemClass="@(_ => "feed-comment")" ItemKey="@(comment => comment.Id)">
-        <ItemTemplate Context="comment">
-            <CommentEntry Comment="comment" IdPrefix="status-update-comment" OnDelete="DeleteAsync" OnRestore="RestoreAsync"/>
-        </ItemTemplate>
-    </ItemList>
-    <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
-        <FormSection>
-            <RichTextField Id="@($"status-update-comment-body-{StatusUpdateId}")" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
-                           Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
-        </FormSection>
-    </RefusalForm>
+    @if (Comments.Count > 0)
+    {
+        <ItemList TItem="CommentView" Id="@($"status-update-comment-list-{StatusUpdateId}")" Items="Comments" IsPlain="true" EmptyText="@Localizer["NoComments"]"
+                  ItemClass="@(_ => "feed-comment")" ItemKey="@(comment => comment.Id)">
+            <ItemTemplate Context="comment">
+                <CommentEntry Comment="comment" IdPrefix="status-update-comment" OnDelete="DeleteAsync" OnRestore="RestoreAsync"/>
+            </ItemTemplate>
+        </ItemList>
+    }
+    <div class="composer-line">
+        @if (Me is { } me)
+        {
+            <PersonAvatar PersonId="me.Id" Name="@me.Name" IsSmall="true"/>
+        }
+        <div class="composer-box is-plain">
+            <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
+                <FormSection>
+                    <RichTextField Id="@($"status-update-comment-body-{StatusUpdateId}")" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
+                                   Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
+                </FormSection>
+            </RefusalForm>
+        </div>
+    </div>
 </section>
 
 @code {
@@ -35,6 +47,10 @@
     /// <summary>The update's comments, oldest first, as the list of updates read them; a change runs <see cref="ActingComponentBase.OnChanged" /> to read them again.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<CommentView> Comments { get; set; } = [];
+
+    /// <summary>The person writing; null where nobody is signed in.</summary>
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {

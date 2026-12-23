@@ -14,7 +14,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string FOCUS = "focus";
     private const string FOCUS_IF_LOST = "focusIfLost";
     private const string CLOSE_DIALOG = "closeDialog";
-    private const string SCROLL_INTO_VIEW = "scrollIntoView";
+    private const string SHOW_MENU = "showMenu";
     private const string SCROLL_SIDEWAYS_TO = "scrollSidewaysTo";
     private const string SCROLL_SIDEWAYS_BY = "scrollSidewaysBy";
     private const string SCROLL_TO_OPENING = "scrollToOpening";
@@ -32,7 +32,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
 
     public Task FocusIfLostAsync(string elementId) => CallAsync(FOCUS_IF_LOST, elementId);
 
-    public Task ScrollIntoViewAsync(string elementId) => CallAsync(SCROLL_INTO_VIEW, elementId);
+    public Task ShowMenuAsync(string elementId) => CallAsync(SHOW_MENU, elementId);
 
     public Task ScrollSidewaysToAsync(string elementId, int left) => CallAsync(SCROLL_SIDEWAYS_TO, elementId, left);
 

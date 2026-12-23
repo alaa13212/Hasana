@@ -13,7 +13,7 @@
     <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="@($"btn btn-sm {(CountOf(_filter) > 0 || IsNarrowed || Of == FilterOf.Projects ? "btn-active filter-on" : "btn-ghost")}")"
             aria-expanded="@(_isOpen ? "true" : "false")" aria-label="@ToggleLabel" @onclick="ToggleAsync">
         <Icon Name="IconName.Filter" Class="size-4"/>
-        @ToggleWords
+        <span class="btn-words">@ToggleWords</span>
     </button>
     @if (_isOpen)
     {

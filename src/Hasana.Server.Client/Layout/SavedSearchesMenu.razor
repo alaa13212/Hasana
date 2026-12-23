@@ -29,10 +29,10 @@
                         </a>
                         <MoreActionsMenu Id="@($"saved-search-actions-{search.Id}")" IsOpen="_openMenu == search.Id" IsOpenChanged="isOpen => ToggleMenu(search.Id, isOpen)">
                             <FormDialog Id="@($"rename-saved-search-{search.Id}")" Title="@Localizer["RenameSavedSearch"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                        ButtonClass="btn-ghost btn-sm w-full justify-start" Model="rename" Send="RenameAsync" OnAccepted="RenamedAsync">
+                                        ButtonClass="btn-ghost btn-sm justify-start" Model="rename" Send="RenameAsync" OnAccepted="RenamedAsync">
                                 <TextField Id="@($"rename-saved-search-{search.Id}-name")" Label="@Localizer["SearchName"]" MaxLength="SavedSearch.MAX_NAME_LENGTH" @bind-Value="rename.Name"/>
                             </FormDialog>
-                            <ConfirmButton Id="@($"delete-saved-search-{search.Id}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteSavedSearch"]" Title="@Localizer["DeleteSavedSearch"]"
+                            <ConfirmButton Id="@($"delete-saved-search-{search.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteSavedSearch"]" Title="@Localizer["DeleteSavedSearch"]"
                                            OnConfirm="() => DeleteAsync(search.Id)">
                                 <Message>@Localizer.WithUserText("DeleteSavedSearchIntro", search.Name)</Message>
                             </ConfirmButton>

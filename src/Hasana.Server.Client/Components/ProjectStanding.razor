@@ -1,0 +1,17 @@
+@using Hasana.Application.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Project.IsCompleted)
+{
+    <span class="badge badge-success badge-soft badge-sm project-completed">@Localizer["ProjectCompleted"]</span>
+}
+else if (Project.Status is { } status)
+{
+    <StatusUpdateValueBadge Value="status"/>
+}
+
+@code {
+    /// <summary>The project shown as completed, else as its latest Status update says it is going; nothing shows before the first.</summary>
+    [Parameter, EditorRequired]
+    public ProjectSummary Project { get; set; } = null!;
+}

@@ -6,11 +6,13 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -30,6 +32,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         [new MyTaskRow(new TaskRow(31, "Block the shot", WorkStatus.Done, 0), null, true)]);
 
     private readonly StubBrowserDragging _dragging = new();
+    private readonly StubBrowserStorage _storage = new();
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
@@ -37,12 +40,14 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(_dragging);
+        Services.AddSingleton<IBrowserStorage>(_storage);
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(DUE.AddDays(-2), new TimeOnly(9, 0), TimeSpan.Zero)));
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE);
     }
 
     [Theory]
-    [InlineData("en", "My tasks", "Your move", "Waiting on others (1)", "Completed this week", "Back to you")]
-    [InlineData("ar", "مهامي", "دورك", "بانتظار الآخرين (1)", "المكتمل هذا الأسبوع", "عادت إليك")]
+    [InlineData("en", "My tasks", "Your move", "Waiting on others", "Completed this week", "Back to you")]
+    [InlineData("ar", "مهامي", "دورك", "بانتظار الآخرين", "المكتمل هذا الأسبوع", "عادت إليك")]
     public void My_tasks_groups_by_who_must_act_with_waiting_folded(string code, string title, string yourMove, string waiting, string completed, string back)
     {
         UseLanguage(code);
@@ -51,8 +56,10 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
         Assert.Equal(yourMove, page.Find("#your-move h2").TextContent.Trim());
-        Assert.Equal(waiting, page.Find("#waiting-on-others summary").TextContent.Trim());
-        Assert.False(page.Find("#waiting-on-others").HasAttribute("open"));
+        Assert.Equal(waiting, page.Find("#waiting-on-others h2").TextContent.Trim());
+        Assert.Equal("1", page.Find("#waiting-on-others .section-count").TextContent);
+        Assert.Equal("false", page.Find("#waiting-on-others-fold").GetAttribute("aria-expanded"));
+        Assert.True(page.Find("div:has(> #waiting-tasks)").HasAttribute("hidden"));
         Assert.Equal(completed, page.Find("#completed-this-week h2").TextContent.Trim());
         Assert.Equal(["my-task-11", "my-task-12", "my-task-13"], page.FindAll("#your-move-tasks > li").Select(item => item.Id));
         Assert.Equal(["my-task-21"], page.FindAll("#waiting-tasks > li").Select(item => item.Id));
@@ -63,20 +70,54 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "", "#my-task-12", "Review you owe, due 10 Dec 2026", "2 decisions you owe, due 14 Dec 2026")]
-    [InlineData("ar", "", "#my-task-12", "مراجعة مطلوبة منك، الموعد 10/12/2026", "قراران مطلوبان منك، الموعد 14/12/2026")]
-    [InlineData("en", "?view=board", "#my-card-12", "Review you owe, due 10 Dec 2026", "2 decisions you owe, due 14 Dec 2026")]
-    [InlineData("ar", "?view=board", "#my-card-12", "مراجعة مطلوبة منك، الموعد 10/12/2026", "قراران مطلوبان منك، الموعد 14/12/2026")]
-    public void A_task_names_the_review_and_the_decisions_owed_on_it_each_with_its_date(string code, string layout, string row, string review, string decisions)
+    [InlineData("en", "", "#my-task-12", "Review due Thursday", "2 · Answer by Monday", "2 decisions you owe")]
+    [InlineData("ar", "", "#my-task-12", "المراجعة مطلوبة بحلول الخميس", "2 · الرد بحلول الاثنين", "قراران مطلوبان منك")]
+    [InlineData("en", "?view=board", "#my-card-12", "Review due Thursday", "2 · Answer by Monday", "2 decisions you owe")]
+    [InlineData("ar", "?view=board", "#my-card-12", "المراجعة مطلوبة بحلول الخميس", "2 · الرد بحلول الاثنين", "قراران مطلوبان منك")]
+    public void A_task_names_the_review_and_the_decisions_owed_on_it_each_with_its_date(string code, string layout, string row, string review, string decisions, string inFull)
     {
         UseLanguage(code);
         Navigation.NavigateTo($"/my-tasks{layout}");
 
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.Equal([review, decisions], page.FindAll($"{row} .owed-mark").Select(mark => mark.TextContent.Replace("\u200f", string.Empty, StringComparison.Ordinal)));
+        Assert.Equal([review, decisions], page.FindAll($"{row} .owed-mark").Select(mark => mark.TextContent.Replace("\u200f", string.Empty, StringComparison.Ordinal).Trim()));
+        Assert.Contains(DUE.ToShortDate(), page.Find($"{row} .owed-mark").GetAttribute("title"));
+        Assert.StartsWith(inFull, page.FindAll($"{row} .owed-mark")[1].GetAttribute("title"));
         Assert.Equal(2, page.FindAll(".owed-mark").Count);
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Name", "Project", "Due date", "Status")]
+    [InlineData("ar", "الاسم", "المشروع", "تاريخ الاستحقاق", "الحالة")]
+    public void The_list_heads_its_columns_and_names_the_project_of_each_task(string code, string name, string project, string due, string status)
+    {
+        UseLanguage(code);
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
+            MINE with { YourMove = [MINE.YourMove[0] with { ProjectId = 1, ProjectName = "Spring release" }, MINE.YourMove[1]] });
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal([name, project, due, status], page.FindAll(".task-table-head > *").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal("Spring release", page.Find("#my-task-11 .task-cell-lead").TextContent.Trim());
+        Assert.Empty(page.Find("#my-task-12 .task-cell-lead").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_group_unfolded_or_folded_stays_so_the_next_time_the_page_opens()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        page.Find("#waiting-on-others-fold").Click();
+        page.Find("#your-move-fold").Click();
+
+        Assert.All([page, Show()], shown =>
+        {
+            Assert.False(shown.Find("div:has(> #waiting-tasks)").HasAttribute("hidden"));
+            Assert.True(shown.Find("div:has(> #your-move-tasks)").HasAttribute("hidden"));
+        });
     }
 
     [Theory]

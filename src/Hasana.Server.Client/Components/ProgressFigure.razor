@@ -1,0 +1,19 @@
+<span class="progress-figure" title="@Text">
+    <progress class="progress progress-primary" value="@DoneCount" max="@Math.Max(1, Count)" aria-hidden="true"></progress>
+    <span aria-hidden="true">@DoneCount/@Count</span>
+    <span class="sr-only">@Text</span>
+</span>
+
+@code {
+    /// <summary>How many of the counted are done.</summary>
+    [Parameter, EditorRequired]
+    public int DoneCount { get; set; }
+
+    /// <summary>How many there are.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>The figures in words, such as "4 of 10 tasks completed".</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+}

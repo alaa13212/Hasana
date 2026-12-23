@@ -1,15 +1,35 @@
 <PageTitle>@Text</PageTitle>
-@if (Actions is null)
+@if (IsBare)
 {
     @Heading
 }
 else
 {
     <div class="page-head">
-        @Heading
-        <div class="page-actions">
-            @Actions
+        @if (TileId is { } tileId)
+        {
+            <NameTile ItemId="tileId" Name="@Text"/>
+        }
+        <div class="page-head-text">
+            @if (Crumbs is { Count: > 0 } crumbs)
+            {
+                <Breadcrumbs Items="crumbs"/>
+            }
+            <div class="page-head-name">
+                @Heading
+                @Beside
+            </div>
+            @if (Facts is not null)
+            {
+                <div class="page-facts text-muted">@Facts</div>
+            }
         </div>
+        @if (Actions is not null)
+        {
+            <div class="page-actions">
+                @Actions
+            </div>
+        }
     </div>
 }
 
@@ -26,9 +46,27 @@ else
     [Parameter]
     public RenderFragment? Title { get; set; }
 
+    /// <summary>The id of the project, portfolio or team the page is about, which colours the tile before its name; null for no tile.</summary>
+    [Parameter]
+    public long? TileId { get; set; }
+
+    /// <summary>The pages above this one, the furthest first; null for none.</summary>
+    [Parameter]
+    public IReadOnlyList<Crumb>? Crumbs { get; set; }
+
+    /// <summary>What stands right after the name, such as the button that pins it; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Beside { get; set; }
+
+    /// <summary>One quiet line under the name: whose it is, what it is, when it runs; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Facts { get; set; }
+
     /// <summary>What can be made or done on the page, at the end of the heading's line; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Actions { get; set; }
+
+    private bool IsBare => TileId is null && Crumbs is null && Beside is null && Facts is null && Actions is null;
 
     private RenderFragment Heading => @<h1 class="page-title">
         @if (Title is not null)

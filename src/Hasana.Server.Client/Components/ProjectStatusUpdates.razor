@@ -9,11 +9,11 @@
     <RefusalAlert Refusal="Refusal"/>
     @if (_list is null)
     {
-        <p>@Localizer["Loading"]</p>
+        <Loading/>
     }
     else if (_list.Latest is not { } latest)
     {
-        <p class="text-muted">@Localizer["NoStatusUpdates"]</p>
+        <EmptyLine Text="@Localizer["NoStatusUpdates"]"/>
         @if (_list.IsStatusLate)
         {
             <LateBadge Text="@Localizer["StatusLate"]" Class="status-late self-start"/>
@@ -60,7 +60,7 @@
     [Parameter]
     public string? Class { get; set; }
 
-    private RenderFragment NewLink => @<a id="new-status-update" class="btn btn-primary btn-sm" href="@ProjectLink.NewStatusUpdatePathOf(ProjectId)">@Localizer["NewStatusUpdate"]</a>;
+    private RenderFragment NewLink => @<a id="new-status-update" class="btn btn-sm" href="@ProjectLink.NewStatusUpdatePathOf(ProjectId)">@Localizer["NewStatusUpdate"]</a>;
 
     protected override async Task OnParametersSetAsync()
     {

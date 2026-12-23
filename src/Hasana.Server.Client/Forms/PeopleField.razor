@@ -4,7 +4,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="people-field">
-    <OptionPicker TValue="long?" @key="Value.Count" Id="@Id" Label="@Label" Items="Candidates" ItemText="PersonText" ValueChanged="AddAsync" Class="w-full"/>
+    <OptionPicker TValue="long?" @key="Value.Count" Id="@Id" Label="@Label" Items="Candidates" ItemText="PersonText" ValueChanged="AddAsync" IsFocused="IsFocused" Class="w-full"/>
     @if (Value.Count > 0)
     {
         <ul id="@($"{Id}-picked")" class="people-chips">
@@ -49,6 +49,10 @@
 
     [Parameter]
     public EventCallback<IReadOnlyList<long>> ValueChanged { get; set; }
+
+    /// <summary>Whether a dialog that holds the field opens with it in focus.</summary>
+    [Parameter]
+    public bool IsFocused { get; set; }
 
     /// <summary>The ids of the picked people who cannot be taken off.</summary>
     [Parameter]

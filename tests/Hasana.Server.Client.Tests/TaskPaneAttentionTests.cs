@@ -30,7 +30,7 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_review_leads_the_pane_only_for_the_person_it_waits_for(bool canAnswer)
+    public async Task A_pending_review_leads_the_pane_and_only_calls_on_the_person_it_waits_for(bool canAnswer)
     {
         UseLanguage("en");
         PersonSummary sara = DefaultServerAnswers.SARA;
@@ -38,9 +38,10 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
 
         Answer(DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InReview, Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
 
-        IRenderedComponent<TaskPane> pane = AssertLeads("#task-review", canAnswer);
+        IRenderedComponent<TaskPane> pane = AssertCallsOn("#task-review", canAnswer);
+        Assert.Single(pane.FindAll("#task-review ~ .task-properties"));
 
-        Answer(DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InReview, Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable with { CanAnswer = false }]) });
+        Answer(DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InProgress, Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable with { CanAnswer = false }]) });
         await AssertStepsBackAsync(pane, "#task-review");
     }
 
@@ -96,11 +97,19 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
     /// <summary>Checks that <paramref name="section" /> comes before the properties when it <paramref name="isAwaited" />, and after them otherwise.</summary>
     private IRenderedComponent<TaskPane> AssertLeads(string section, bool isAwaited)
     {
+        IRenderedComponent<TaskPane> pane = AssertCallsOn(section, isAwaited);
+
+        Assert.Equal(isAwaited, pane.FindAll(".pane-attention, .task-properties")[0].Id == section.TrimStart('#'));
+        return pane;
+    }
+
+    /// <summary>Checks that <paramref name="section" /> is marked as the person's own to act on when it <paramref name="isAwaited" />, and stands back as a card otherwise.</summary>
+    private IRenderedComponent<TaskPane> AssertCallsOn(string section, bool isAwaited)
+    {
         IRenderedComponent<TaskPane> pane = Show();
 
         IElement shown = Assert.Single(pane.FindAll(section));
         Assert.Equal(isAwaited, shown.ClassList.Contains("pane-attention"));
-        Assert.Equal(isAwaited, pane.FindAll(".pane-attention, .task-properties")[0] == shown);
         Assert.Equal(isAwaited, pane.FindAll("#request-approval-open").Count == 0);
         AssertFitsAPhone(pane);
         return pane;

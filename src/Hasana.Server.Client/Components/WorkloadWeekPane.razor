@@ -12,19 +12,19 @@
     <Bar>
         <div class="min-w-0">
             <h2 class="font-semibold wrap-anywhere"><UserText Text="@(Member?.Person.Name ?? string.Empty)"/></h2>
-            <p class="text-muted text-sm">@Localizer["WorkloadWeekOf", Pick.Week.ToShortDate()]</p>
+            <p class="text-muted text-sm">@Localizer["WorkloadWeekOf", Pick.Week.ToDayAndMonth(Workload.CurrentWeek)]</p>
         </div>
     </Bar>
     <ChildContent>
-        <div class="task-pane-body flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+        <div class="task-pane-body flex flex-1 flex-col overflow-y-auto px-4 pb-4">
             <RefusalAlert Refusal="Refusal"/>
             @if (Tasks.Count == 0)
             {
-                <p id="workload-week-empty" class="text-muted text-sm">@Localizer["WorkloadWeekNoTasks"]</p>
+                <EmptyLine Id="workload-week-empty" Text="@Localizer["WorkloadWeekNoTasks"]"/>
             }
             @foreach (WorkloadTask task in Tasks)
             {
-                <WorkloadTaskCard @key="@KeyOf(task)" Id="@(task.TaskId is { } id ? $"workload-week-task-{id}" : null)" Task="task">
+                <WorkloadTaskCard @key="@KeyOf(task)" Id="@(task.TaskId is { } id ? $"workload-week-task-{id}" : null)" Task="task" Today="Workload.CurrentWeek">
                     @if (task.Kind == WorkloadTaskKind.Other)
                     {
                         <p class="text-muted text-xs">

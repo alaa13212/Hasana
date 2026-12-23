@@ -1,7 +1,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<span id="@Id" class="text-muted whitespace-nowrap text-xs" title="@Title">@Localizer["WasDate", Date.ToShortDate()]</span>
+<span id="@Id" class="text-muted whitespace-nowrap text-xs" title="@($"{Title}: {Date.ToShortDate()}")">@Localizer["WasDate", Today is { } today ? Date.ToDayAndMonth(today) : Date.ToShortDate()]</span>
 
 @code {
     /// <summary>The element id.</summary>
@@ -12,7 +12,11 @@
     [Parameter, EditorRequired]
     public DateOnly Date { get; set; }
 
-    /// <summary>What the kept date is, shown on hover.</summary>
+    /// <summary>The date it is now, which a date of this year is written from; null to write the whole date.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    /// <summary>What the kept date is, shown on hover with the whole date.</summary>
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
 }

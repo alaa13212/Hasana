@@ -1,0 +1,19 @@
+@using Hasana.Application.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Task.Assignee is { } assignee)
+{
+    <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true"/>
+    <span class="truncate" title="@assignee.Name"><UserText Text="@assignee.Name"/></span>
+}
+else if (Task.AssigneeTeamName is { } team)
+{
+    <span class="team-mark" title="@team"><Icon Name="IconName.Teams" Class="size-3.5"/></span>
+    <span class="truncate" title="@team"><UserText Text="@team"/></span>
+}
+
+@code {
+    /// <summary>The task whose assignee is named, or the team it is assigned to while nobody in it has the task.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+}

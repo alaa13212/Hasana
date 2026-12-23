@@ -1,11 +1,12 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)">
-    <ButtonFace Text="@Text" Icon="Icon"/>
+    <ButtonFace Text="@Text" Icon="Icon" LeadingIcon="LeadingIcon"/>
 </button>
 <Modal Id="@DialogId" Title="@Title">
-    <div class="flex flex-col gap-3">
-        <p>@Message</p>
+    <p>@Message</p>
+    <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" commandfor="@DialogId" command="close">@Localizer["Cancel"]</button>
         <button id="@($"{Id}-confirm")" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="OnConfirm">@Text</button>
     </div>
 </Modal>
@@ -34,6 +35,10 @@
     /// <summary>An icon the button shows in place of <see cref="Text" />, which only screen readers then get; null to show the text.</summary>
     [Parameter]
     public IconName? Icon { get; set; }
+
+    /// <summary>An icon shown before <see cref="Text" />, as the items of a menu have; null for none.</summary>
+    [Parameter]
+    public IconName? LeadingIcon { get; set; }
 
     /// <summary>The words a screen reader says for the button instead of <see cref="Text" />; null to read the text.</summary>
     [Parameter]

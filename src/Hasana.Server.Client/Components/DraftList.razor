@@ -6,33 +6,36 @@
 @inject IDraftService Drafts
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="drafts" Heading="@Localizer["Drafts"]" Class="max-w-3xl">
-    <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="DraftSummary" Id="draft-list" Items="_drafts" EmptyText="@Localizer["NoDrafts"]" ItemKey="draft => KeyOf(draft)" ItemId="@(draft => $"draft-{KeyOf(draft)}")" ItemClass="@(_ => "row-linked")">
-        <ItemTemplate Context="draft">
-            <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                <a class="row-link font-medium" href="@Home.PathOf(draft.TaskId)"><UserText Text="@draft.TaskName"/></a>
-                @if (draft.Excerpt.Length > 0)
-                {
-                    <div class="line-clamp-2 text-sm"><UserText Text="@draft.Excerpt" IsBlock="true"/></div>
-                }
-                <p class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
-                    <span>@Localizer.Name(draft.Kind)</span>
-                    @if (draft.AttachmentCount > 0)
+<RefusalAlert Refusal="Refusal"/>
+@if (_drafts is { Count: > 0 } drafts)
+{
+    <PageSection Id="drafts" Heading="@Localizer["Drafts"]" Class="is-tabled">
+        <ItemList TItem="DraftSummary" Id="draft-list" Items="drafts" EmptyText="@string.Empty" IsPlain="true" ItemKey="draft => KeyOf(draft)" ItemId="@(draft => $"draft-{KeyOf(draft)}")" ItemClass="@(_ => "row-linked")">
+            <ItemTemplate Context="draft">
+                <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                    <a class="row-link" href="@Home.PathOf(draft.TaskId)"><UserText Text="@draft.TaskName"/></a>
+                    @if (draft.Excerpt.Length > 0)
                     {
-                        <span aria-hidden="true">·</span>
-                        <span>@Localizer["DraftAttachmentCount", draft.AttachmentCount]</span>
+                        <div class="line-clamp-1 text-sm"><UserText Text="@draft.Excerpt" IsBlock="true"/></div>
                     }
-                    <span aria-hidden="true">·</span>
-                    <RelativeTime At="draft.UpdatedAt"/>
-                </p>
-            </div>
-            <div class="relative">
-                <DiscardDraftButton Id="@($"discard-{KeyOf(draft)}")" Kind="draft.Kind" OnDiscard="() => DiscardAsync(draft)"/>
-            </div>
-        </ItemTemplate>
-    </ItemList>
-</PageSection>
+                    <p class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
+                        <span>@Localizer.Name(draft.Kind)</span>
+                        @if (draft.AttachmentCount > 0)
+                        {
+                            <span aria-hidden="true">·</span>
+                            <span>@Localizer["DraftAttachmentCount", draft.AttachmentCount]</span>
+                        }
+                        <span aria-hidden="true">·</span>
+                        <RelativeTime At="draft.UpdatedAt"/>
+                    </p>
+                </div>
+                <div class="relative">
+                    <DiscardDraftButton Id="@($"discard-{KeyOf(draft)}")" Kind="draft.Kind" OnDiscard="() => DiscardAsync(draft)"/>
+                </div>
+            </ItemTemplate>
+        </ItemList>
+    </PageSection>
+}
 
 @code {
     private IReadOnlyList<DraftSummary>? _drafts;

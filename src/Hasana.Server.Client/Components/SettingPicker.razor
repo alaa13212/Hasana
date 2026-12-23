@@ -1,10 +1,6 @@
 @typeparam TValue
 
-<PageSection Id="@($"{Id}-section")" Heading="@Heading">
-    @if (Intro is not null)
-    {
-        <p class="text-muted text-sm">@Intro</p>
-    }
+<PageSection Id="@($"{Id}-section")" Heading="@Heading" Hint="@Intro">
     @if (CanEdit)
     {
         <OptionPicker TValue="TValue" Id="@Id" Label="@Heading" IsLabelHidden="true" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ValueChanged"

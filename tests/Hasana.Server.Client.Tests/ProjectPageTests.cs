@@ -476,13 +476,81 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_tasks_name_is_only_as_wide_as_its_words_so_the_rest_of_the_row_is_empty_space()
+    public void A_tasks_name_shares_its_line_with_empty_space_and_is_whole_on_hover()
     {
         UseLanguage("en");
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Contains("self-start", page.Find("#task-name-21").ClassList);
+        Assert.Contains("task-name-line", page.Find("#task-name-21").ParentElement!.ClassList);
+        Assert.DoesNotContain("flex-1", page.Find("#task-name-21").ClassList);
+        Assert.Equal("Set up the rig", page.Find("#task-name-21").GetAttribute("title"));
+    }
+
+    [Theory]
+    [InlineData("en", "Name", "Assignee", "Due date", "Status", "Tomorrow")]
+    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "غدًا")]
+    public void The_list_heads_its_columns_and_names_the_person_or_else_the_team_of_each_task(string code, string name, string assignee, string due, string status, string tomorrow)
+    {
+        UseLanguage(code);
+        TaskRow row = new(21, "Set up the rig", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 12, 9), AssigneeTeamName: "Rigging");
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with
+        {
+            Sections = [new SectionView(null, null, [row, row with { Id = 22, Assignee = DefaultServerAnswers.SARA }, new TaskRow(23, "Nobody's", WorkStatus.ToDo, 0)])],
+        });
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal([name, assignee, due, status], page.FindAll(".task-table-head > *").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal("Rigging", page.Find("#task-21 .task-cell-lead").TextContent.Trim());
+        Assert.Contains(DefaultServerAnswers.SARA.Name, page.Find("#task-22 .task-cell-lead").TextContent);
+        Assert.DoesNotContain("Rigging", page.Find("#task-22 .task-cell-lead").TextContent);
+        Assert.Empty(page.Find("#task-23 .task-cell-lead").TextContent.Trim());
+        Assert.Equal(tomorrow, page.Find("#task-21 .task-cell-due").TextContent.Trim());
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_folded_section_keeps_its_count_and_stays_folded_the_next_time_the_project_opens()
+    {
+        UseLanguage("en");
+        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.False(page.Find("div:has(> #tasks-none)").HasAttribute("hidden"));
+
+        page.Find("section:has(#tasks-none) .section-heading .expand-button").Click();
+
+        Assert.All([page, Show()], shown =>
+        {
+            Assert.True(shown.Find("div:has(> #tasks-none)").HasAttribute("hidden"));
+            Assert.Equal("1", shown.Find("section:has(#tasks-none) .section-count").TextContent);
+        });
+    }
+
+    [Theory]
+    [InlineData("en", "Add task")]
+    [InlineData("ar", "إضافة مهمة")]
+    public void Add_task_unfolds_the_first_section_and_puts_the_cursor_on_its_new_line(string code, string words)
+    {
+        UseLanguage(code);
+        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("section:has(#tasks-none) .section-heading .expand-button").Click();
+        Assert.Equal(words, page.Find("#add-task").TextContent.Trim());
+
+        page.Find("#add-task").Click();
+
+        Assert.False(page.Find("div:has(> #tasks-none)").HasAttribute("hidden"));
+        Assert.Equal("quick-add-none", _elements.Focused[^1]);
+    }
+
+    [Fact]
+    public void A_reader_is_offered_no_Add_task()
+    {
+        UseLanguage("en");
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
+
+        Assert.Empty(Show().FindAll("#add-task"));
     }
 
     [Fact]

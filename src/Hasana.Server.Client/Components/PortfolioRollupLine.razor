@@ -8,14 +8,14 @@
     {
         <span class="rollup-count flex items-center gap-1.5 whitespace-nowrap" data-update="@value">
             <StatusUpdateValueBadge Value="value"/>
-            <span class="rollup-value font-medium">@count</span>
+            <span class="rollup-value">@count</span>
         </span>
     }
     @if (Rollup.LatestFinish is { } finish)
     {
         <span class="rollup-finish flex items-center gap-1 whitespace-nowrap">
             <span class="text-muted">@Localizer["LatestFinish"]</span>
-            <span class="font-medium">@finish.ToShortDate()</span>
+            <span title="@finish.ToShortDate()">@(Today is { } today ? Localizer.ShortDate(finish, today) : finish.ToShortDate())</span>
         </span>
     }
 </div>
@@ -24,6 +24,10 @@
     /// <summary>What a nested portfolio sums up of the projects the reader may read in it at any depth.</summary>
     [Parameter, EditorRequired]
     public PortfolioRollup Rollup { get; set; } = null!;
+
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
 
     private IEnumerable<(StatusUpdateValue Value, int Count)> Counts =>
         [(StatusUpdateValue.OnTrack, Rollup.OnTrackCount), (StatusUpdateValue.AtRisk, Rollup.AtRiskCount), (StatusUpdateValue.OffTrack, Rollup.OffTrackCount)];

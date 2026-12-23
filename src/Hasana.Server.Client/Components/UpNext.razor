@@ -12,13 +12,13 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="up-next" Heading="@Localizer["UpNext"]" Class="max-w-3xl">
+<PageSection Id="up-next" Heading="@Localizer["UpNext"]" Class="is-tabled">
     @{
         IReadOnlyList<AttentionLine>? lines = Lines;
         IReadOnlyList<AttentionLine>? shown = Shown;
     }
     <RefusalAlert Refusal="Refusal"/>
-    <AttentionList Id="up-next-list" Lines="shown" EmptyText="@Localizer["NothingNext"]" Today="Today" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+    <AttentionList Id="up-next-list" Lines="shown" EmptyText="@Localizer["NothingNext"]" Today="Today" OpenTaskId="OpenTaskId" Mine="_mine" OnOpen="OnOpen" OnStatus="OnStatus"/>
     @if (lines?.Count > shown?.Count)
     {
         <ActionButton Id="up-next-all" Class="btn-ghost btn-sm self-start" Text="@Localizer["ShowAllCount", lines.Count]" OnClick="() => ShowAllAsync(lines[SHOWN_FIRST])"/>
@@ -47,6 +47,14 @@
     /// <summary>Runs with the line a person opens.</summary>
     [Parameter]
     public EventCallback<AttentionLine> OnOpen { get; set; }
+
+    /// <summary>Runs with the status the person's tick asks for.</summary>
+    [Parameter]
+    public EventCallback<StatusRequest> OnStatus { get; set; }
+
+    /// <summary>Runs with the person's My Tasks each time they are read.</summary>
+    [Parameter]
+    public EventCallback<MyTasks> OnRead { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -93,6 +101,7 @@
         await Task.WhenAll(mine, intake);
         _mine = await mine;
         _intake = await intake ?? [];
+        await OnRead.InvokeAsync(_mine);
     }
 
     /// <summary>Shows every line and moves on to <paramref name="first" />, the first that was left out.</summary>

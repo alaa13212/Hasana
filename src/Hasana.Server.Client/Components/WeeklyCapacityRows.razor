@@ -8,14 +8,14 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="_unreadable ?? Refusal"/>
-<ItemList TItem="WeeklyCapacityLine" Id="@Id" Items="Lines" EmptyText="@Localizer["NoWeeklyCapacityMeasures"]" ItemId="RowId">
+<ItemList TItem="WeeklyCapacityLine" Id="@Id" Items="Lines" EmptyText="@Localizer["NoWeeklyCapacityMeasures"]" ItemId="RowId" IsPlain="true">
     <ItemTemplate Context="line">
         <div class="list-col-grow flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div class="min-w-32 flex-1">
                 <p class="font-medium"><UserText Text="@Localizer.MeasureLabel(line.Measure)"/></p>
                 @if (IsOverride)
                 {
-                    <p class="text-sm opacity-70">@(line.Default is { } fallback ? Localizer["WeeklyCapacityDefaultOf", fallback] : Localizer["WeeklyCapacityNoDefault"])</p>
+                    <p class="text-muted text-sm">@(line.Default is { } fallback ? Localizer["WeeklyCapacityDefaultOf", fallback] : Localizer["WeeklyCapacityNoDefault"])</p>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-2">

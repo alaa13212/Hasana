@@ -96,9 +96,9 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Back to \u2068Launches\u2069", "Back to \u2068Roadmap\u2069")]
-    [InlineData("ar", "العودة إلى \u2068Launches\u2069", "العودة إلى \u2068Roadmap\u2069")]
-    public void Going_back_from_a_portfolio_two_levels_down_still_leads_back_to_the_first(string code, string toLaunches, string toRoadmap)
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Going_back_from_a_portfolio_two_levels_down_still_leads_back_to_the_first(string code)
     {
         UseLanguage(code);
         Server.Answer<IPortfolioService, long, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default),
@@ -107,32 +107,31 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
 
         IRenderedComponent<PortfolioPage> nested = Open($"/portfolios/{NESTED}?from=51", NESTED);
         string down = nested.Find($"#portfolio-portfolio-{DEEPER} a.row-link").GetAttribute("href")!;
-        IElement back = Open(down, DEEPER).Find("#portfolio-back");
-        Assert.Equal(($"/portfolios/{NESTED}?from=51", toLaunches), (back.GetAttribute("href"), back.GetAttribute("aria-label")));
+        IElement back = Open(down, DEEPER).FindAll(".breadcrumbs a")[^1];
+        Assert.Equal(($"/portfolios/{NESTED}?from=51", "Launches"), (back.GetAttribute("href"), back.TextContent));
 
-        IElement backAgain = Open(back.GetAttribute("href")!, NESTED).Find("#portfolio-back");
-        Assert.Equal(("/portfolios/51", toRoadmap), (backAgain.GetAttribute("href"), backAgain.GetAttribute("aria-label")));
+        IElement backAgain = Open(back.GetAttribute("href")!, NESTED).FindAll(".breadcrumbs a")[^1];
+        Assert.Equal(("/portfolios/51", "Roadmap"), (backAgain.GetAttribute("href"), backAgain.TextContent));
     }
 
     [Fact]
-    public void Leaving_the_trail_of_a_shown_portfolio_takes_its_back_arrow_away_while_it_is_read_again()
+    public void Leaving_the_trail_of_a_shown_portfolio_takes_its_way_back_away_while_it_is_read_again()
     {
         UseLanguage("en");
         Answer(DefaultServerAnswers.ROADMAP_DETAIL with { Id = NESTED });
         IRenderedComponent<PortfolioPage> page = Open($"/portfolios/{NESTED}?from=51", NESTED);
-        Assert.NotEmpty(page.FindAll("#portfolio-back"));
+        Assert.NotEmpty(page.FindAll(".breadcrumbs a"));
         TaskCompletionSource<PortfolioDetail> pending = Server.Hold<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default));
 
         Services.GetRequiredService<NavigationManager>().NavigateTo($"/portfolios/{NESTED}");
 
-        Assert.Empty(page.FindAll("#portfolio-back"));
-        Assert.Equal([PortfoliosPage.ROUTE], page.FindAll(".breadcrumbs a").Select(crumb => crumb.GetAttribute("href")));
+        Assert.Empty(page.FindAll(".breadcrumbs a"));
         pending.SetResult(DefaultServerAnswers.ROADMAP_DETAIL with { Id = NESTED });
-        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#portfolio-back")));
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".breadcrumbs a")));
     }
 
     [Fact]
-    public void A_parent_read_after_its_trail_was_left_brings_no_back_arrow()
+    public void A_parent_read_after_its_trail_was_left_brings_no_way_back()
     {
         UseLanguage("en");
         Answer(DefaultServerAnswers.ROADMAP_DETAIL with { Id = NESTED });
@@ -144,7 +143,7 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
         parent.SetResult(new PortfolioSummary(DefaultServerAnswers.ROADMAP, "Roadmap", ItemVisibility.Public, DefaultServerAnswers.ART, "Art"));
 
         page.WaitForState(() => page.RenderCount > renders);
-        Assert.Empty(page.FindAll("#portfolio-back"));
+        Assert.Empty(page.FindAll(".breadcrumbs a"));
     }
 
     private static IEnumerable<string> Labels(IRenderedComponent<PortfolioPage> page, string cells) =>

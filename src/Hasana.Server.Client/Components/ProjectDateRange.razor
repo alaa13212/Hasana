@@ -1,0 +1,60 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (CanEdit)
+{
+    <Dropdown ButtonId="project-dates-toggle" ContentId="project-dates-panel" IsStartAligned="true" Title="@FullText" AriaLabel="@FullText" ButtonClass="@($"btn-ghost btn-xs project-dates-toggle {Tone}")"
+              ContentClass="project-dates-panel" @bind-IsOpen="_isOpen">
+        <ButtonContent>
+            <Icon Name="IconName.Calendar" Class="size-3.5"/>
+            @ShortText
+        </ButtonContent>
+        <ChildContent>
+            <ProjectDateBar ProjectId="ProjectId" Dates="Dates" CanEdit="true" OnChanged="OnChanged"/>
+        </ChildContent>
+    </Dropdown>
+}
+else if (!IsUnset)
+{
+    <span id="project-dates-text" class="@($"inline-flex items-center gap-1 {Tone}")" title="@FullText"><Icon Name="IconName.Calendar" Class="size-3.5"/>@ShortText</span>
+}
+@if (Dates.IsLate)
+{
+    <LateBadge Id="project-late-mark" Text="@Localizer["ProjectLate"]"/>
+}
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>The id of the Delivery project whose dates are shown.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The project's start date and Target finish, on one quiet line that opens to change them.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDates Dates { get; set; } = null!;
+
+    /// <summary>Whether the caller may change the dates.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>The date it is now, which a near day is told from.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    /// <summary>Runs once a date was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private DateRange Range => new(Dates.Start, Dates.TargetFinish);
+
+    private bool IsUnset => Range is { Start: null, End: null };
+
+    private string? Tone => Dates.IsLate ? "text-error" : null;
+
+    private string ShortText => Localizer.ProjectDates(Range, Localizer.ShortDates(Range, Today));
+
+    private string FullText => IsUnset ? ShortText : Localizer["ProjectDatesOf", Localizer.ProjectDates(Range, Range.ToShortDates()).Isolated()];
+}

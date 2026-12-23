@@ -3,12 +3,12 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="ready-filters" class="flex flex-wrap items-center gap-2" role="group" aria-label="@Localizer["ReadyFilters"]">
+<div id="ready-filters" class="ready-filters" role="group" aria-label="@Localizer["ReadyFilters"]">
     @foreach (ReadyFilter ready in READY_FILTERS)
     {
         string? written = FilterAddress.Write(ReadyFilters.Of(ready));
         bool isShown = written == Shown;
-        <a id="@($"ready-{ready}")" class="@(isShown ? "btn btn-sm btn-primary" : "btn btn-sm")" aria-current="@(isShown ? "true" : null)"
+        <a id="@($"ready-{ready}")" class="@(isShown ? "ready-filter is-shown" : "ready-filter")" aria-current="@(isShown ? "true" : null)"
            href="@SearchAddress.Write(new SearchQuery(Text ?? string.Empty, ReadyFilters.Of(ready), Scope))">@Localizer.Name(ready)</a>
     }
 </div>

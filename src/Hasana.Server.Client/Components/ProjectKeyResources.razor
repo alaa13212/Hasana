@@ -3,15 +3,19 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="project-key-resources-card" Heading="@Localizer["KeyResources"]" Class="@Class">
-    @if (Overview.KeyResources.Count == 0)
-    {
-        <p class="text-muted">@Localizer["NoKeyResources"]</p>
-    }
-    <AttachmentList Id="key-resources" Items="Overview.KeyResources" OnChanged="OnChanged"/>
-    @if (Overview.CanEdit)
-    {
-        <AttachmentAdder Id="key-resource-attach" Place="@(new AttachmentPlace { ProjectId = ProjectId })" OnChanged="OnChanged"/>
-    }
+    <Actions>
+        @if (Overview.CanEdit)
+        {
+            <AttachmentAdder Id="key-resource-attach" Place="@(new AttachmentPlace { ProjectId = ProjectId })" IsCompact="true" OnChanged="OnChanged"/>
+        }
+    </Actions>
+    <ChildContent>
+        @if (Overview.KeyResources.Count == 0)
+        {
+            <EmptyLine Text="@Localizer["NoKeyResources"]"/>
+        }
+        <AttachmentList Id="key-resources" Items="Overview.KeyResources" OnChanged="OnChanged"/>
+    </ChildContent>
 </PageSection>
 
 @code {

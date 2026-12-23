@@ -12,7 +12,7 @@
 
 <PageSection Id="task-feed-section" Heading="@Localizer["Activity"]" HeadingLevel="3">
     <Actions>
-        <ChoiceChips TValue="FeedMode" Id="feed-mode" Label="@Localizer["Activity"]" Items="MODES" ItemText="Localizer.Name" IsPicked="mode => mode == _mode" ValueChanged="mode => _mode = mode"/>
+        <ChoiceChips TValue="FeedMode" Id="feed-mode" Class="is-segmented" Label="@Localizer["Activity"]" Items="MODES" ItemText="Localizer.Name" IsPicked="mode => mode == _mode" ValueChanged="mode => _mode = mode"/>
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>

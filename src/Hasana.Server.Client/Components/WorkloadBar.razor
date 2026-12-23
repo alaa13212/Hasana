@@ -5,7 +5,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"workload-load {(IsOver ? "is-over" : null)}")" dir="@Language.Current.HtmlDirection">
+<div class="@($"workload-load {LoadClass}")" dir="@Language.Current.HtmlDirection">
     <svg class="workload-bar" role="img" aria-label="@Description">
         <title>@Description</title>
         @foreach ((string kind, decimal start, decimal length) in Segments())
@@ -15,7 +15,7 @@
     </svg>
     @if (Week.Total > 0)
     {
-        <bdi class="workload-count" dir="ltr">@(Capacity is { } capacity ? $"{Week.Total.ToCapacityText()} / {capacity.ToCapacityText()}" : Week.Total.ToCapacityText())</bdi>
+        <bdi class="workload-count" dir="ltr">@(Capacity is { } capacity ? $"{Week.Total.ToCapacityText()}/{capacity.ToCapacityText()}" : Week.Total.ToCapacityText())</bdi>
     }
     @if (Week.Unvalued > 0)
     {
@@ -44,6 +44,8 @@
     public decimal Peak { get; set; }
 
     private bool IsOver => Week.Total > Capacity;
+
+    private string? LoadClass => IsOver ? "is-over" : Week is { Total: 0, Unvalued: 0 } ? "is-empty" : null;
 
     private string Description => Capacity is { } capacity
         ? Localizer["WorkloadFieldCell", Localizer.MeasureLabel(Measure).Isolated(), Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()]

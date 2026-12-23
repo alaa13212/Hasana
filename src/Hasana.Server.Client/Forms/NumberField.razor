@@ -8,7 +8,7 @@
              ParsingErrorMessage="@(UnreadableMessage ?? Localizer[IsWhole ? "WholeNumberNeeded" : "NumberNeeded"])" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 @if (Hint is not null)
 {
-    <p id="@HintId" class="label whitespace-normal">@Hint</p>
+    <p id="@HintId" class="field-hint">@Hint</p>
 }
 <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 

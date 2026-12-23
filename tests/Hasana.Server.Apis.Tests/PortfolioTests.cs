@@ -297,6 +297,20 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_portfolio_list_counts_only_the_projects_the_reader_may_read()
+    {
+        long portfolio = await CreateAsync("Launches");
+        long empty = await CreateAsync("Programmes");
+        long privateArt = await _mona.CreateProjectAsync("Quiet corner", (_art, ItemVisibility.Private));
+        await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, _release, privateArt), Ct);
+
+        Assert.Equal((2, 0), (await CountAsync(_mona, portfolio), await CountAsync(_mona, empty)));
+        Assert.Equal(1, await CountAsync(_omar, portfolio));
+
+        async Task<int?> CountAsync(TestWorkspace.Member reader, long id) => (await Portfolios(reader).GetPortfoliosAsync(Ct)).Single(item => item.Id == id).ProjectCount;
+    }
+
+    [Fact]
     public async Task The_owning_teams_lead_a_lead_above_or_an_admin_deletes_a_portfolio_leaving_its_projects_and_a_member_is_refused()
     {
         long first = await CreateAsync("Launches");

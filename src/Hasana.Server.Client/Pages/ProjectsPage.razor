@@ -1,58 +1,64 @@
 @inherits ActingComponentBase
 @attribute [Route(ProjectsPage.ROUTE)]
+@using Hasana.Application.Calendar
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @using Hasana.Domain.Visibility
 @inject IProjectService ProjectService
 @inject ITeamService TeamService
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["Projects"]">
-    <Actions>
-        <FormDialog Id="create-project" Title="@Localizer["CreateProject"]" Model="_newProject" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
-            <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newProject.Name"/>
-            <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
-                         @bind-Value="_newProject.TeamId"/>
-            <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
-            <VisibilityFields Kind="project" Label="@Localizer["ProjectVisibility"]" TeamHint="@Localizer["SharedWithTeam"]" Form="_newProject" People="_people"/>
-        </FormDialog>
-    </Actions>
-</PageHeading>
+<PaneLayout>
+    <ChildContent>
+        <PageHeading Text="@Localizer["Projects"]"/>
 
-<SegmentedTabs Id="project-list-views" Class="mb-3 self-start">
-    <SegmentedTab Id="projects-active" IsActive="!IsArchivedShown" Href="@ROUTE">@Localizer["ActiveProjects"]</SegmentedTab>
-    <SegmentedTab Id="projects-archived" IsActive="IsArchivedShown" Href="@ARCHIVED_ROUTE">@Localizer["ArchivedProjects"]</SegmentedTab>
-</SegmentedTabs>
+        <RefusalAlert Refusal="Refusal"/>
 
-<ItemList TItem="ProjectSummary" Id="projects" Items="Shown" EmptyText="@Localizer[IsArchivedShown ? "NoArchivedProjects" : "NoProjects"]" ItemClass="@(_ => "row-linked")">
-    <ItemTemplate Context="project">
-        <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
-        <div class="list-col-grow flex min-w-0 flex-col">
-            <a class="row-link font-medium" href="@ProjectPage.RouteOf(project.Id)"><UserText Text="@project.Name"/></a>
-            <span class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
-                <span class="project-owner">@Localizer.WithUserText("OwnedBy", project.TeamName)</span>
-                <span aria-hidden="true">·</span>
-                <span class="project-kind">@Localizer.Name(project.Kind)</span>
-                @if (project.IsCompleted)
-                {
-                    <span class="badge badge-success badge-soft badge-sm project-completed">@Localizer["ProjectCompleted"]</span>
-                }
-                @if (project.IsLate)
-                {
-                    <LateBadge Class="project-late" Text="@Localizer["ProjectLate"]"/>
-                }
-            </span>
+        <div class="view-toolbar">
+            <FormDialog Id="create-project" Title="@Localizer["CreateProject"]" Model="_newProject" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
+                <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newProject.Name"/>
+                <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
+                             @bind-Value="_newProject.TeamId"/>
+                <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
+                <VisibilityFields Kind="project" Label="@Localizer["ProjectVisibility"]" TeamHint="@Localizer["SharedWithTeam"]" Form="_newProject" People="_people"/>
+            </FormDialog>
+            <div class="view-tools">
+                <SegmentedTabs Id="project-list-views">
+                    <SegmentedTab Id="projects-active" IsActive="!IsArchivedShown" Href="@ROUTE">@Localizer["ActiveProjects"]</SegmentedTab>
+                    <SegmentedTab Id="projects-archived" IsActive="IsArchivedShown" Href="@ARCHIVED_ROUTE">@Localizer["ArchivedProjects"]</SegmentedTab>
+                </SegmentedTabs>
+            </div>
         </div>
-        <VisibilityBadge Visibility="project.Visibility"/>
-        <PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="ReloadAsync"/>
-    </ItemTemplate>
-</ItemList>
+
+        <ItemTable TItem="ProjectSummary" Id="projects" Class="@($"project-table {(IsKindShown ? null : "has-one-kind")}".TrimEnd())" Columns="Columns" Items="Shown" ItemKey="project => project.Id"
+                   EmptyText="@Localizer[IsArchivedShown ? "NoArchivedProjects" : "NoProjects"]" EmptyAction="@(IsArchivedShown ? null : CreateLink)">
+            <ItemTemplate Context="project">
+                <span class="item-name">
+                    <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+                    <a class="row-link font-medium" href="@ProjectPage.RouteOf(project.Id)" title="@project.Name"><UserText Text="@project.Name"/></a>
+                    <VisibilityBadge Visibility="project.Visibility" Class="badge-sm"/>
+                </span>
+                <span class="item-cell project-owner"><span class="truncate" title="@project.TeamName"><UserText Text="@project.TeamName"/></span></span>
+                @if (IsKindShown)
+                {
+                    <span class="item-cell is-wide project-kind">@Localizer.Name(project.Kind)</span>
+                }
+                <span class="item-cell"><ProjectStanding Project="project"/></span>
+                <span class="item-cell"><ProjectWhen Project="project" Today="_calendar?.Today"/></span>
+                <span class="@($"item-cell is-tool {(project.IsPinned ? null : "row-tools")}")"><PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="ReloadAsync"/></span>
+            </ItemTemplate>
+        </ItemTable>
+    </ChildContent>
+</PaneLayout>
 
 @code {
     /// <summary>Where the list of projects lives.</summary>
@@ -64,6 +70,7 @@
     private const string ARCHIVED_ROUTE = $"{ROUTE}?{ARCHIVED_QUERY}=true";
 
     private readonly NewProjectForm _newProject = new();
+    private WorkingCalendar? _calendar;
     private IReadOnlyList<ProjectSummary>? _projects;
     private IReadOnlyList<PersonSummary> _people = [];
     private TeamList? _teams;
@@ -77,14 +84,30 @@
 
     private IReadOnlyList<ProjectSummary>? Shown => _projects?.Where(project => project.IsArchived == IsArchivedShown).ToList();
 
+    /// <summary>Whether the projects listed are of more than one kind.</summary>
+    private bool IsKindShown => Shown?.DistinctBy(project => project.Kind).Skip(1).Any() == true;
+
     /// <summary>No team yet, then every team in the workspace.</summary>
     private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Select(team => (long?)team.Id) ?? []];
+
+    private IReadOnlyList<ItemColumn> Columns =>
+    [
+        new(Localizer["Name"]),
+        new(Localizer["Team"]),
+        .. IsKindShown ? [new ItemColumn(Localizer["ProjectKind"], "is-wide")] : Array.Empty<ItemColumn>(),
+        new(Localizer["Status"]),
+        new(Localizer["ProjectDatesColumn"]),
+        new(string.Empty, "is-tool"),
+    ];
+
+    private RenderFragment CreateLink => @<DialogLink DialogId="create-project" Text="@Localizer["CreateProject"]"/>;
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.ProjectList];
 
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
         _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
         _people = await TeamService.GetPeopleAsync(CancellationToken.None);
     }

@@ -1,3 +1,4 @@
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,4 +28,30 @@ public sealed class NearDayTextTests : LocalisedContextBase
 
         Assert.Equal(words, Services.GetRequiredService<IStringLocalizer<Strings>>().NearDay(TODAY.AddDays(days), TODAY));
     }
+
+    [Theory]
+    [InlineData("en", null, 0, "Today")]
+    [InlineData("en", null, -1, "Yesterday")]
+    [InlineData("en", null, 3, "Friday")]
+    [InlineData("en", null, -3, "5 Dec")]
+    [InlineData("en", null, 16, "24 Dec")]
+    [InlineData("en", null, 40, "17 Jan")]
+    [InlineData("en", null, 200, "26 Jun 2027")]
+    [InlineData("en", 12, 21, "20 – 29 Dec")]
+    [InlineData("en", 1, 6, "Tomorrow – Mon")]
+    [InlineData("en", 21, 27, "29 Dec – 4 Jan")]
+    [InlineData("en", 16, null, "24 Dec")]
+    [InlineData("en", null, null, "")]
+    [InlineData("ar", null, 1, "غدًا")]
+    [InlineData("ar", null, 3, "الجمعة")]
+    [InlineData("ar", 12, 21, "20 – 29 ديسمبر")]
+    public void Dates_are_told_on_one_short_line(string code, int? start, int? end, string words)
+    {
+        UseLanguage(code);
+        DateRange range = new(DayAfter(start), DayAfter(end));
+
+        Assert.Equal(words, Services.GetRequiredService<IStringLocalizer<Strings>>().ShortDates(range, TODAY));
+    }
+
+    private static DateOnly? DayAfter(int? days) => days is { } count ? TODAY.AddDays(count) : null;
 }

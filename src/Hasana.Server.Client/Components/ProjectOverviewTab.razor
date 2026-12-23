@@ -6,32 +6,70 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="project-overview" class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-    @if (Overview.Headline is { } headline)
-    {
-        <ProjectHeadlineLine Id="overview-headline" ProjectId="ProjectId" Headline="headline" Dates="DateBar"
-                             Class="rounded-box border border-base-300 bg-base-100 px-4 py-3 order-0 lg:col-span-2"/>
-    }
-    <div class="contents lg:flex lg:flex-col lg:gap-4">
+<div id="project-overview" class="overview">
+    <div class="overview-strip">
+        @if (Overview.Headline is { } headline)
+        {
+            @if (Kind == ProjectKind.Delivery)
+            {
+                <div id="overview-headline" class="contents">
+                    <div class="overview-fact headline-status">
+                        <span class="fact-name">@Localizer["Status"]</span>
+                        <span class="fact-value">
+                            @if (headline.IsCompleted)
+                            {
+                                <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
+                            }
+                            else if (headline.Status is { } status)
+                            {
+                                <StatusUpdateValueBadge Value="status"/>
+                            }
+                            else
+                            {
+                                <span class="text-muted">@Localizer["NoStatusYet"]</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="overview-fact headline-progress">
+                        <span class="fact-name">@Localizer["Progress"]</span>
+                        <span class="fact-value">
+                            <ProgressFigure DoneCount="headline.CompletedTaskCount" Count="headline.TaskCount" Text="@Localizer["ProgressTasks", headline.CompletedTaskCount, headline.TaskCount]"/>
+                        </span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <ProjectHeadlineLine Id="overview-headline" ProjectId="ProjectId" Headline="headline"/>
+            }
+        }
+        <div id="overview-counts-card" class="contents" role="group" aria-label="@Localizer["OverviewTaskCounts"]">
+            <OverviewCount Id="overview-count-late" Text="@Localizer["Late"]" Count="Overview.Counts.Late" Href="@LinkOf(OverviewCounts.LateFilter())" IsProblem="true"/>
+            <OverviewCount Id="overview-count-intake" Text="@Localizer["OverviewWaitingInIntake"]" Count="Overview.Counts.WaitingInIntake" Href="@LinkOf(OverviewCounts.IntakeFilter())"/>
+            <OverviewCount Id="overview-count-review" Text="@Localizer.Name(WorkStatus.InReview)" Count="Overview.Counts.InReview" Href="@LinkOf(OverviewCounts.ReviewFilter())"/>
+            <OverviewCount Id="overview-count-decision" Text="@Localizer.Name(WorkStatus.AwaitingDecision)" Count="Overview.Counts.AwaitingDecision" Href="@LinkOf(OverviewCounts.DecisionFilter())"/>
+        </div>
+    </div>
+    <div class="overview-main">
         @if (Kind == ProjectKind.Delivery)
         {
-            <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
+            <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" Class="order-1"/>
         }
         @if (Overview.Milestones is { } milestones)
         {
-            <ProjectMilestonesCard Milestones="milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
+            <ProjectMilestonesCard Milestones="milestones" Today="Today" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
         }
-        <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-1 lg:order-none"/>
-        <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="rounded-box border border-base-300 bg-base-100 p-4 order-5 lg:order-none"/>
-        <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="rounded-box border border-base-300 bg-base-100 p-4 order-8 lg:order-none"/>
+        <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
+        <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" Today="Today" OnOpen="OnOpen" Class="order-5"/>
+        <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="order-8"/>
     </div>
-    <div class="contents lg:flex lg:flex-col lg:gap-4">
-        <ProjectOwner ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-2 lg:order-none"/>
-        <ProjectRoles ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-3 lg:order-none"/>
-        <ProjectKeyResources ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="rounded-box border border-base-300 bg-base-100 p-4 order-4 lg:order-none"/>
+    <div class="overview-side">
+        <ProjectOwner ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-2"/>
+        <ProjectRoles ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-3"/>
+        <ProjectKeyResources ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-4"/>
         @if (Overview.Members is { } members)
         {
-            <PageSection Id="project-members-card" Heading="@Localizer["ProjectMembers"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-6 lg:order-none">
+            <PageSection Id="project-members-card" Heading="@Localizer["ProjectMembers"]" Class="order-6">
                 <ItemList TItem="ProjectMemberSummary" Id="overview-members" Items="members" IsPlain="true" EmptyText="@Localizer["NoProjectMembers"]">
                     <ItemTemplate Context="member">
                         <PersonAvatar PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
@@ -40,23 +78,19 @@
                 </ItemList>
             </PageSection>
         }
-        <PageSection Id="overview-portfolios-card" Heading="@Localizer["Portfolios"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-6 lg:order-none">
-            <ItemList TItem="PortfolioSummary" Id="overview-portfolios" Items="Overview.Portfolios" IsPlain="true" EmptyText="@Localizer["NoProjectPortfolios"]"
-                      ItemClass="@(_ => "row-linked")">
-                <ItemTemplate Context="portfolio">
-                    <Icon Name="IconName.Portfolio" Class="text-muted size-4"/>
-                    <a class="row-link list-col-grow" href="@PortfolioLink.PathOf(portfolio.Id)"><UserText Text="@portfolio.Name"/></a>
-                    <VisibilityBadge Visibility="portfolio.Visibility" Class="badge-sm"/>
-                </ItemTemplate>
-            </ItemList>
-        </PageSection>
-        <PageSection Id="overview-counts-card" Heading="@Localizer["OverviewTaskCounts"]" Class="rounded-box border border-base-300 bg-base-100 p-4 order-7 lg:order-none">
-            <ul class="flex flex-col gap-1">
-                <li><OverviewCount Id="overview-count-intake" Text="@Localizer["OverviewWaitingInIntake"]" Count="Overview.Counts.WaitingInIntake" Href="@LinkOf(OverviewCounts.IntakeFilter())"/></li>
-                <li><OverviewCount Id="overview-count-review" Text="@Localizer.Name(WorkStatus.InReview)" Count="Overview.Counts.InReview" Href="@LinkOf(OverviewCounts.ReviewFilter())"/></li>
-                <li><OverviewCount Id="overview-count-decision" Text="@Localizer.Name(WorkStatus.AwaitingDecision)" Count="Overview.Counts.AwaitingDecision" Href="@LinkOf(OverviewCounts.DecisionFilter())"/></li>
-            </ul>
-        </PageSection>
+        @if (Overview.Portfolios.Count > 0)
+        {
+            <PageSection Id="overview-portfolios-card" Heading="@Localizer["Portfolios"]" Class="order-6">
+                <ItemList TItem="PortfolioSummary" Id="overview-portfolios" Items="Overview.Portfolios" IsPlain="true" EmptyText="@Localizer["NoProjectPortfolios"]"
+                          ItemClass="@(_ => "row-linked")">
+                    <ItemTemplate Context="portfolio">
+                        <Icon Name="IconName.Portfolio" Class="text-muted size-4"/>
+                        <a class="row-link list-col-grow" href="@PortfolioLink.PathOf(portfolio.Id)"><UserText Text="@portfolio.Name"/></a>
+                        <VisibilityBadge Visibility="portfolio.Visibility" Class="badge-sm"/>
+                    </ItemTemplate>
+                </ItemList>
+            </PageSection>
+        }
     </div>
 </div>
 
@@ -65,13 +99,13 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The project's kind; a Delivery project shows its dates and Status updates, and a Backlog its Backlog health in the header.</summary>
+    /// <summary>The project's kind; a Delivery project shows its progress and Status updates, and a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]
     public ProjectKind Kind { get; set; }
 
-    /// <summary>A Delivery project's dates, which the Overview header shows and lets whoever may change the project change.</summary>
+    /// <summary>The date it is now, which a near day is told from; null until it is read.</summary>
     [Parameter, EditorRequired]
-    public ProjectDates Dates { get; set; } = null!;
+    public DateOnly? Today { get; set; }
 
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
@@ -84,11 +118,6 @@
     /// <summary>Runs after a change, so the page reads the Overview again.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
-
-    /// <summary>A Delivery project's dates bar, shown in the header in place of its Target finish alone; null for a Backlog.</summary>
-    private RenderFragment? DateBar => Kind == ProjectKind.Delivery
-        ? @<ProjectDateBar @key="ProjectId" ProjectId="ProjectId" Dates="Dates" CanEdit="Overview.CanEdit" OnChanged="OnChanged"/>
-        : null;
 
     private string LinkOf(FilterGroup filter) => ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(filter));
 }

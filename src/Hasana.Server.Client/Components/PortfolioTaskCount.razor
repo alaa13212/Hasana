@@ -10,7 +10,7 @@
 }
 else
 {
-    <a class="@($"link link-hover font-medium {Class}")" href="@ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(Filter))"
+    <a class="@($"link link-hover {Class}")" href="@ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(Filter))"
        aria-label="@Localizer["OverviewCountLink", Text.Isolated(), Count]">@Count</a>
 }
 

@@ -1,7 +1,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <DropdownMenu IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" ButtonId="@($"{Id}-button")" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.Dots" ButtonText="@Localizer["MoreActions"]"
-              AriaLabel="@Localizer["MoreActions"]" ContentClass="w-56 p-2">
+              AriaLabel="@Localizer["MoreActions"]" ContentClass="action-menu">
     @ChildContent
 </DropdownMenu>
 

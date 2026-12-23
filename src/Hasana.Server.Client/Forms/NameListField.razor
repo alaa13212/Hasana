@@ -32,12 +32,12 @@
     {
         <ol class="flex flex-col gap-2" start="@(Value.Count + 1)">
             <li id="@($"{Id}-fixed")" class="flex items-center gap-2">
-                <span class="input min-w-0 flex-1 opacity-70">@FixedLast</span>
-                <span class="text-sm opacity-70">@Localizer["AlwaysLast"]</span>
+                <span class="name-list-fixed">@FixedLast</span>
+                <span class="text-muted text-sm">@Localizer["AlwaysLast"]</span>
             </li>
         </ol>
     }
-    <button id="@($"{Id}-add")" type="button" class="btn btn-sm self-start" @onclick="AddAsync">@AddText</button>
+    <button id="@($"{Id}-add")" type="button" class="btn btn-ghost btn-sm name-list-add" @onclick="AddAsync"><Icon Name="IconName.Plus" Class="size-4"/>@AddText</button>
     <FieldMessages Id="@MessageId" Field="Field"/>
 </fieldset>
 

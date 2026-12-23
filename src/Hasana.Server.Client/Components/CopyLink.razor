@@ -1,6 +1,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
-<label class="label" for="@Id">@Label</label>
+<label class="field-name" for="@Id">@Label</label>
 <div class="join w-full">
     <input id="@Id" type="url" class="input join-item w-full" dir="ltr" readonly value="@Link"/>
     <CopyButton Id="@($"{Id}-copy")" Class="join-item" Text="@Localizer["Copy"]" Link="@Link"/>

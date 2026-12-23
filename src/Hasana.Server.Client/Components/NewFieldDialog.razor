@@ -4,7 +4,7 @@
 @using Hasana.Domain.Tasks
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="new-field" Title="@Title" SubmitText="@Localizer["CreateField"]" Model="_form" Send="Send" OnAccepted="AcceptedAsync">
+<FormDialog Id="new-field" Title="@Title" SubmitText="@Localizer["CreateField"]" ButtonClass="@ButtonClass" Model="_form" Send="Send" OnAccepted="AcceptedAsync">
     <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
     <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_form.Kind"/>
     @if (_form.Kind == CustomFieldKind.Dropdown)
@@ -24,6 +24,10 @@
     /// <summary>Creates the field the answers describe.</summary>
     [Parameter, EditorRequired]
     public Func<TForm, Task> Send { get; set; } = null!;
+
+    /// <summary>The daisyUI classes of the button that opens the dialog.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost btn-sm";
 
     /// <summary>Runs once the field is created and the dialog closed.</summary>
     [Parameter]

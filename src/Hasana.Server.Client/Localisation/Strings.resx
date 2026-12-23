@@ -849,6 +849,9 @@
   <data name="Description" xml:space="preserve">
     <value>Description</value>
   </data>
+  <data name="NothingWritten" xml:space="preserve">
+    <value>Nothing written yet.</value>
+  </data>
   <data name="NoDescription" xml:space="preserve">
     <value>No description yet.</value>
   </data>
@@ -1556,9 +1559,6 @@
   </data>
   <data name="NoTeam" xml:space="preserve">
     <value>No team</value>
-  </data>
-  <data name="RequestedBy" xml:space="preserve">
-    <value>Requested by {0}</value>
   </data>
   <data name="SuggestedAssigneeIs" xml:space="preserve">
     <value>Suggested assignee: {0}</value>
@@ -2931,9 +2931,6 @@
   <data name="Drafts" xml:space="preserve">
     <value>Drafts</value>
   </data>
-  <data name="NoDrafts" xml:space="preserve">
-    <value>No drafts. Text you have not saved or posted yet is kept here.</value>
-  </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>Attachments: {0}</value>
   </data>
@@ -3728,9 +3725,6 @@
   </data>
   <data name="YourMove" xml:space="preserve">
     <value>Your move</value>
-  </data>
-  <data name="WaitingOnOthersCount" xml:space="preserve">
-    <value>Waiting on others ({0})</value>
   </data>
   <data name="CompletedThisWeek" xml:space="preserve">
     <value>Completed this week</value>
@@ -4659,18 +4653,6 @@
   <data name="LoadToReview" xml:space="preserve">
     <value>{0} to review</value>
   </data>
-  <data name="LoadLegendDue" xml:space="preserve">
-    <value>Due this week</value>
-  </data>
-  <data name="LoadLegendOpen" xml:space="preserve">
-    <value>Other open work</value>
-  </data>
-  <data name="LoadLegendReviews" xml:space="preserve">
-    <value>Reviews waiting on them</value>
-  </data>
-  <data name="LoadLegendCapacity" xml:space="preserve">
-    <value>Capacity, {0} open tasks</value>
-  </data>
   <data name="NeedsItBy" xml:space="preserve">
     <value>needs it by {0}</value>
   </data>
@@ -4690,16 +4672,13 @@
     <value>In intake</value>
   </data>
   <data name="IntakeAgeHours" xml:space="preserve">
-    <value>{0}h in intake</value>
+    <value>{0} h</value>
   </data>
   <data name="IntakeAgeDays" xml:space="preserve">
-    <value>{0}d in intake</value>
+    <value>{0} d</value>
   </data>
   <data name="IntakeOf" xml:space="preserve">
     <value>{0} intake</value>
-  </data>
-  <data name="IntakeIntro" xml:space="preserve">
-    <value>Requests waiting for someone in the team to take them.</value>
   </data>
   <data name="InboxViewAll" xml:space="preserve">
     <value>Everything</value>
@@ -6141,9 +6120,6 @@
   <data name="RefusalPortfolioCycle" xml:space="preserve">
     <value>A portfolio cannot list itself, directly or through the portfolios in it.</value>
   </data>
-  <data name="BackToPortfolio" xml:space="preserve">
-    <value>Back to {0}</value>
-  </data>
   <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
     <value>Every project in this portfolio is completed.</value>
   </data>
@@ -6197,9 +6173,6 @@
   </data>
   <data name="PortfolioColumnWaitingInIntake" xml:space="preserve">
     <value>Waiting in Intake</value>
-  </data>
-  <data name="PortfolioMilestonesReached" xml:space="preserve">
-    <value>{0} of {1}</value>
   </data>
   <data name="PortfolioCardKind" xml:space="preserve">
     <value>Portfolio</value>
@@ -6566,5 +6539,98 @@
   </data>
   <data name="DrawDependency" xml:space="preserve">
     <value>Drag onto another bar to make that task wait on this one</value>
+  </data>
+  <data name="SectionTasks" xml:space="preserve">
+    <value>Tasks in {0}</value>
+  </data>
+  <data name="AddProjectTask" xml:space="preserve">
+    <value>Add task</value>
+  </data>
+  <data name="ProjectColumn" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="ViewsUnsaved" xml:space="preserve">
+    <value>Views, with unsaved changes</value>
+  </data>
+  <data name="ProjectDatesOf" xml:space="preserve">
+    <value>Project dates: {0}</value>
+  </data>
+  <data name="ProjectFinishBy" xml:space="preserve">
+    <value>Target finish {0}</value>
+  </data>
+  <data name="ProjectStartsOn" xml:space="preserve">
+    <value>Starts {0}</value>
+  </data>
+  <data name="SetProjectDates" xml:space="preserve">
+    <value>Set project dates</value>
+  </data>
+  <data name="MoveOf" xml:space="preserve">
+    <value>{0}’s move</value>
+  </data>
+  <data name="VerdictCommentOnly" xml:space="preserve">
+    <value>Comment only</value>
+  </data>
+  <data name="Requester" xml:space="preserve">
+    <value>Requester</value>
+  </data>
+  <data name="PortfolioProjectCount" xml:space="preserve">
+    <value>Projects: {0}</value>
+  </data>
+  <data name="ProjectDatesColumn" xml:space="preserve">
+    <value>Dates</value>
+  </data>
+  <data name="YourRoleColumn" xml:space="preserve">
+    <value>Your role</value>
+  </data>
+  <data name="RoleOf" xml:space="preserve">
+    <value>Role of {0}</value>
+  </data>
+  <data name="RequestColumn" xml:space="preserve">
+    <value>Request</value>
+  </data>
+  <data name="RequestedByColumn" xml:space="preserve">
+    <value>Requested by</value>
+  </data>
+  <data name="NeededByColumn" xml:space="preserve">
+    <value>Needed by</value>
+  </data>
+  <data name="NeedsItByWords" xml:space="preserve">
+    <value>Needed by</value>
+  </data>
+  <data name="WaitingColumn" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Progress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="IntakeAgeMinutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="IntakeAgeNow" xml:space="preserve">
+    <value>Just now</value>
+  </data>
+  <data name="NoStatusYet" xml:space="preserve">
+    <value>No status yet</value>
+  </data>
+  <data name="EditProjectDescription" xml:space="preserve">
+    <value>Edit the description</value>
+  </data>
+  <data name="DecisionsOutcome" xml:space="preserve">
+    <value>Outcome</value>
+  </data>
+  <data name="AssigneeOfTask" xml:space="preserve">
+    <value>Assignee of {0}: {1}</value>
+  </data>
+  <data name="DueDateOfTask" xml:space="preserve">
+    <value>Due date of {0}: {1}</value>
+  </data>
+  <data name="MilestoneDateOfTask" xml:space="preserve">
+    <value>Milestone date of {0}: {1}</value>
+  </data>
+  <data name="NobodyToAssign" xml:space="preserve">
+    <value>There is nobody you can assign here.</value>
+  </data>
+  <data name="ShowOnTimeline" xml:space="preserve">
+    <value>Show {0} on the timeline</value>
   </data>
 </root>

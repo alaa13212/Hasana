@@ -1,33 +1,38 @@
+@using System.Globalization
 @using Hasana.Application.Teams
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @foreach (TeamSummary team in Teams.Where(team => team.ParentId == ParentId))
 {
-    <li @key="team.Id">
-        <a class="team-row" href="@TeamPage.RouteOf(team.Id)">
-            <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
-            <span class="team-name">
-                <UserText Text="@team.Name"/>
-                <span class="text-muted text-sm">
-                    @if (team.Leads is { Count: > 0 } leads)
-                    {
-                        <span>@Localizer["LedBy"] <UserTextList Texts="leads.Select(lead => lead.Name)"/></span>
-                        <span aria-hidden="true"> · </span>
-                    }
-                    <span>@Localizer["MemberCount", team.MemberCount]</span>
-                </span>
+    <li @key="team.Id" style="--team-depth: @Depth">
+        <a class="item-row" href="@TeamPage.RouteOf(team.Id)">
+            <span class="item-name team-name">
+                <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
+                <span class="item-words font-medium"><UserText Text="@team.Name"/></span>
             </span>
-            @if (team.Rights.Role is { } role)
-            {
-                <span class="badge">@Localizer.Name(role)</span>
-            }
-            <Icon Name="IconName.ChevronRight" Class="row-chevron size-4"/>
+            <span class="item-cell team-lead">
+                @if (team.Leads is { Count: > 0 } leads)
+                {
+                    <span class="truncate"><span class="cell-words">@Localizer["LedBy"]&nbsp;</span><UserTextList Texts="leads.Select(lead => lead.Name)"/></span>
+                }
+            </span>
+            <span class="item-cell team-size">
+                <span class="cell-value" aria-hidden="true">@team.MemberCount.ToString(CultureInfo.CurrentCulture)</span>
+                <span class="cell-words">@Localizer["MemberCount", team.MemberCount]</span>
+            </span>
+            <span class="item-cell team-role">
+                @if (team.Rights.Role is { } role)
+                {
+                    <span class="cell-words">@Localizer["YourRoleColumn"]:&nbsp;</span>
+                    @Localizer.Name(role)
+                }
+            </span>
         </a>
         @if (Teams.Any(child => child.ParentId == team.Id))
         {
             <ul>
-                <TeamBranch Teams="Teams" ParentId="team.Id"/>
+                <TeamBranch Teams="Teams" ParentId="team.Id" Depth="Depth + 1"/>
             </ul>
         }
     </li>
@@ -41,4 +46,8 @@
     /// <summary>The team whose sub-teams this branch lists; null for the teams at the top of the tree.</summary>
     [Parameter]
     public long? ParentId { get; set; }
+
+    /// <summary>How many teams above this branch the tree shows, which indents its names.</summary>
+    [Parameter]
+    public int Depth { get; set; }
 }

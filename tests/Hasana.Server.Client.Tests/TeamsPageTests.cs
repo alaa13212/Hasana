@@ -35,9 +35,9 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Equal(["Art", "Engineering"], page.FindAll("ul.team-tree > li > a .team-name > bdi").Select(name => name.TextContent));
-        Assert.Equal("الشخصيات", page.Find("ul.team-tree > li > ul > li > a .team-name > bdi[dir=auto]").TextContent);
-        Assert.Equal("Rigging", page.Find("ul.team-tree > li > ul > li > ul > li > a .team-name > bdi").TextContent);
+        Assert.Equal(["Art", "Engineering"], page.FindAll("ul.team-tree > li > a .team-name bdi").Select(name => name.TextContent));
+        Assert.Equal("الشخصيات", page.Find("ul.team-tree > li > ul > li > a .team-name bdi[dir=auto]").TextContent);
+        Assert.Equal("Rigging", page.Find("ul.team-tree > li > ul > li > ul > li > a .team-name bdi").TextContent);
         Assert.Equal("/teams/3", page.Find("ul.team-tree > li > ul > li > ul > li > a").GetAttribute("href"));
     }
 
@@ -52,7 +52,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Equal([leads, members], page.FindAll(".team-name .text-muted > span:not([aria-hidden])").Select(text => text.TextContent.Trim()));
+        Assert.Equal([leads, members], page.FindAll(".team-lead > span, .team-size > span:not([aria-hidden])").Select(text => text.TextContent.Replace('\u00a0', ' ').Trim()));
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Equal(lead, page.Find(".badge").TextContent);
+        Assert.Equal(lead, Assert.Single(page.FindAll(".team-role"), cell => cell.TextContent.Trim().Length > 0).TextContent.Trim().Split('\u00a0')[^1].Trim());
     }
 
     [Fact]

@@ -30,18 +30,28 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Projects", "Fields", "Tags", "Description", "Follow", "Add to project", "Attachments", "Subtasks", "Activity")]
-    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "الوصف", "متابعة", "إضافة إلى مشروع", "المرفقات", "المهام الفرعية", "النشاط")]
-    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string description, string follow, string addToProject, string attachments, string subtasks, string activity)
+    [InlineData("en", "Projects", "Fields", "Tags", "Followers", "Description", "Follow", "Add to project", "Attachments", "Subtasks", "Activity")]
+    [InlineData("ar", "المشاريع", "الحقول", "الوسوم", "المتابعون", "الوصف", "متابعة", "إضافة إلى مشروع", "المرفقات", "المهام الفرعية", "النشاط")]
+    public void The_pane_speaks_its_language_beyond_the_subtasks(string code, string projects, string fields, string tags, string followers, string description, string follow, string addToProject, string attachments, string subtasks, string activity)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.Equal(fields, pane.Find(".task-fields").GetAttribute("aria-label"));
-        Assert.Equal([tags, projects, description, subtasks, attachments, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != tags));
+        Assert.Equal([tags, followers, projects, description, subtasks, attachments, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != tags));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
         Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
+    }
+
+    [Fact]
+    public void The_subtasks_heading_counts_how_many_are_done()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal("1/2", pane.Find("#subtask-progress").TextContent.Trim());
     }
 
     [Fact]

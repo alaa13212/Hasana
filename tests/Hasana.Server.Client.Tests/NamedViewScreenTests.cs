@@ -81,6 +81,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Contains($"named={BOARD}", Navigation.Uri);
         Assert.Equal("Late board", page.Find("#view-menu-toggle").TextContent.Trim());
         Assert.Equal("Late board", page.Find("#view-menu-toggle bdi").TextContent);
+        Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
+        OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-view"));
         Assert.Empty(page.FindAll("#save-view"));
     }
@@ -94,12 +96,14 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = ShowProject();
 
         Assert.DoesNotContain("view=board", Navigation.Uri);
+        OpenViewMenu(page);
         Assert.Single(page.FindAll("#reset-view"));
         Assert.Single(page.FindAll("#save-view"));
         Assert.Empty(page.FindAll("#reset-default"));
         page.Find("#reset-view").Click();
         Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(ProjectLoads()[^1].Where));
         Assert.Contains("view=board", Navigation.Uri);
+        OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-view"));
     }
 
@@ -118,6 +122,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(sent.Where));
         Assert.Equal(TaskSort.DueDate, sent.Sort);
         Assert.DoesNotContain("view=board", Navigation.Uri);
+        Assert.Contains("has-changes", page.Find("#view-menu-toggle").ClassList);
+        OpenViewMenu(page);
         Assert.Single(page.FindAll("#reset-view"));
     }
 
@@ -146,6 +152,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
         IRenderedComponent<ProjectPage> page = ShowProject();
 
+        OpenViewMenu(page);
         page.Find("#new-view-name").Change("Mine");
         page.Find("#new-view-form").Submit();
 
@@ -164,6 +171,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         TaskCompletionSource<FoundView> first = Server.HoldNext<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default));
         TaskCompletionSource<FoundView> second = Server.HoldNext<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default));
 
+        OpenViewMenu(page);
         page.Find("#new-view-name").Change("Mine");
         page.Find("#new-view-form").Submit();
         page.WaitForAssertion(() => Assert.Equal(2, ViewsRead().Count));
@@ -209,6 +217,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Server.Answer<ISavedViewService, long>(service => service.CreateViewAsync(default!, default), () => throw new RefusedException(Refusal.ViewNameTaken));
         IRenderedComponent<ProjectPage> page = ShowProject();
 
+        OpenViewMenu(page);
         page.Find("#new-view-name").Change("plain");
         page.Find("#new-view-form").Submit();
 
@@ -222,12 +231,12 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?named={PLAIN}");
         IRenderedComponent<ProjectPage> page = ShowProject();
 
-        page.Find("#view-actions-button").Click();
+        OpenViewMenu(page);
         page.Find("#rename-view-name").Change("Plainer");
         page.Find("#rename-view-form").Submit();
-        page.Find("#view-actions-button").Click();
+        OpenViewMenu(page);
         page.Find("#make-default-view").Click();
-        page.Find("#view-actions-button").Click();
+        OpenViewMenu(page);
         page.Find("#delete-view-confirm").Click();
 
         RenameViewForm rename = Assert.Single(Server.Sent<ISavedViewService, RenameViewForm>(service => service.RenameViewAsync(default!, default)));
@@ -244,6 +253,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Navigation.NavigateTo($"{ProjectLink.BoardPathOf(PROJECT)}&named={PLAIN}");
         IRenderedComponent<ProjectPage> page = ShowProject();
 
+        OpenViewMenu(page);
         page.Find("#save-view").Click();
 
         ChangeViewForm form = Assert.Single(Server.Sent<ISavedViewService, ChangeViewForm>(service => service.ChangeViewAsync(default!, default)));
@@ -258,10 +268,10 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?named={PLAIN}");
 
         IRenderedComponent<ProjectPage> page = ShowProject();
+        OpenViewMenu(page);
 
-        Assert.Empty(page.FindAll("#new-view-open"));
-        Assert.Empty(page.FindAll("#view-actions-button"));
-        Assert.Single(page.FindAll("#view-menu-toggle"));
+        Assert.Equal(2, page.FindAll("#view-menu-list > *").Count);
+        Assert.Empty(page.FindAll("#new-view-open, #rename-view-open, #make-default-view, #delete-view"));
     }
 
     [Theory]
@@ -299,6 +309,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.DoesNotContain("named=", Navigation.Uri);
         Assert.Equal("Late board", page.Find("#view-menu-toggle bdi").TextContent);
         Assert.Single(page.FindAll("#my-board"));
+        OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-view"));
         AssertFitsAPhone(page);
     }
@@ -326,6 +337,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
 
         Assert.Contains("view=board", Navigation.Uri);
         Assert.Single(page.FindAll("#my-board"));
+        OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-default"));
     }
 
@@ -340,9 +352,11 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
 
         Assert.Equal(FilterAddress.Write(LATE), FilterAddress.Write(LastMyTasks().Where));
         Assert.DoesNotContain("view=board", Navigation.Uri);
+        OpenViewMenu(page);
         page.Find("#save-view").Click();
         ChangeViewForm form = Assert.Single(Server.Sent<ISavedViewService, ChangeViewForm>(service => service.ChangeViewAsync(default!, default)));
         Assert.Equal((BOARD, ViewLayout.List, SavedViewPage.MyTasks), (form.ViewId, form.Settings.Layout, form.Target.Page));
+        OpenViewMenu(page);
         page.Find("#reset-view").Click();
         Assert.Contains("view=board", Navigation.Uri);
     }
@@ -354,6 +368,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Navigation.NavigateTo($"{MyTasksPage.ROUTE}?view=board");
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
 
+        OpenViewMenu(page);
         page.Find("#new-view-name").Change("Mine");
         page.Find("#new-view-form").Submit();
 
@@ -372,19 +387,20 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
         PickView(page, PLAIN);
 
-        page.Find("#view-actions-button").Click();
+        OpenViewMenu(page);
         page.Find("#rename-view-name").Change("Plainer");
         page.Find("#rename-view-form").Submit();
-        page.Find("#view-actions-button").Click();
+        OpenViewMenu(page);
         page.Find("#make-default-view").Click();
-        page.Find("#view-actions-button").Click();
-        Assert.Contains(intro, page.Find("#view-actions-menu").TextContent);
+        OpenViewMenu(page);
+        Assert.Contains(intro, page.Find("#view-menu-panel").TextContent);
         page.Find("#delete-view-confirm").Click();
 
         Assert.Equal("Plainer", Assert.Single(Server.Sent<ISavedViewService, RenameViewForm>(service => service.RenameViewAsync(default!, default))).Name);
         Assert.Equal(PLAIN, Assert.Single(Server.Sent<ISavedViewService, ViewReference>(service => service.SetDefaultViewAsync(default!, default))).ViewId);
         Assert.Equal(PLAIN, Assert.Single(Server.Sent<ISavedViewService, ViewReference>(service => service.DeleteViewAsync(default!, default))).ViewId);
-        Assert.Empty(page.FindAll("#view-actions-button"));
+        OpenViewMenu(page);
+        Assert.Empty(page.FindAll("#rename-view-open, #delete-view"));
     }
 
     [Fact]

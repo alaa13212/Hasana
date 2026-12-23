@@ -1,0 +1,48 @@
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="section-heading">
+    <ExpandButton Id="@($"{Id}-fold")" IsExpanded="!IsFolded" AriaLabel="@Localizer["SectionTasks", Text.Isolated()]" OnClick="OnFold"/>
+    <h2 class="section-title">
+        @if (IsTyped)
+        {
+            <UserText Text="@Text"/>
+        }
+        else
+        {
+            @Text
+        }
+    </h2>
+    <span class="section-count">@Count</span>
+    @Actions
+</div>
+
+@code {
+    /// <summary>What the element ids of the heading start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the group.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether a person typed the group's name.</summary>
+    [Parameter]
+    public bool IsTyped { get; set; }
+
+    /// <summary>How many tasks the group holds.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>Whether the group's tasks are hidden.</summary>
+    [Parameter]
+    public bool IsFolded { get; set; }
+
+    /// <summary>Runs when the person folds or unfolds the group.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnFold { get; set; }
+
+    /// <summary>What changes the group, at the end of the heading's line; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+}

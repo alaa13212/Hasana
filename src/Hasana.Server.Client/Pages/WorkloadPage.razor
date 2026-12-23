@@ -11,6 +11,8 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Rebalancing
 @using Hasana.Server.Client.Undo
+@using Hasana.Application.Teams
+@inject ITeamService TeamService
 @inject IWorkloadService Workloads
 @inject IWorkloadMoveService Moves
 @inject IIntakeService Intake
@@ -24,35 +26,40 @@
 }
 else if (_workload is not { } workload)
 {
-    <p>@Localizer["Loading"]</p>
+    <Loading Shape="LoadingShape.Rows" RowCount="6" HasHeading="true" TabCount="@(TeamId is null ? 0 : TeamHead.TAB_COUNT)" HasToolbar="true"/>
 }
 else
 {
     <PaneLayout>
         <ChildContent>
-            <Breadcrumbs Items="Crumbs"/>
-            <div class="workload-head">
-                <PageHeading Text="@Localizer["Workload"]" Title="@Localizer.WithUserText("WorkloadOf", workload.Name)"/>
-                <div class="workload-tools">
-                    <WorkloadMeasureMenu Measure="workload.Measure" AddressOf="AddressOf"/>
-                    <div class="workload-weeks" dir="ltr">
-                        <ActionButton Id="workload-previous" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronLeft" Text="@Localizer["PreviousWeek"]"
-                                      AriaLabel="@Localizer["PreviousWeek"]" OnClick="() => Move(-1)"/>
-                        <span class="workload-range"><bdi>@workload.WeekStarts[0].ToShortDate() – @WorkingCalendar.EndOfWeek(workload.WeekStarts[^1]).ToShortDate()</bdi></span>
-                        <ActionButton Id="workload-next" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronRight" Text="@Localizer["NextWeek"]"
-                                      AriaLabel="@Localizer["NextWeek"]" OnClick="() => Move(1)"/>
-                    </div>
+            @if (_team is { } team)
+            {
+                <TeamHead Team="team" Teams="_teams" Selected="TeamView.Workload"/>
+            }
+            else
+            {
+                <PageHeading Text="@Localizer["Workload"]" Crumbs="Crumbs"/>
+            }
+            <PageTitle>@Localizer["WorkloadOf", workload.Name.Isolated()]</PageTitle>
+            <div class="view-toolbar workload-tools">
+                <div class="workload-weeks" dir="ltr">
+                    <ActionButton Id="workload-previous" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronLeft" Text="@Localizer["PreviousWeek"]"
+                                  AriaLabel="@Localizer["PreviousWeek"]" OnClick="() => Move(-1)"/>
+                    <span class="workload-range" title="@Range.ToShortDates()"><bdi>@Range.Join(day => day.ToDayAndMonth(workload.CurrentWeek))</bdi></span>
+                    <ActionButton Id="workload-next" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronRight" Text="@Localizer["NextWeek"]"
+                                  AriaLabel="@Localizer["NextWeek"]" OnClick="() => Move(1)"/>
                 </div>
+                <WorkloadMeasureMenu Measure="workload.Measure" AddressOf="AddressOf"/>
+                <p class="workload-legend">
+                    <span><i class="workload-swatch is-view"></i>@Localizer["WorkloadInView"]</span>
+                    <span><i class="workload-swatch is-other"></i>@Localizer["WorkloadOther"]</span>
+                    <span><i class="workload-swatch is-private"></i>@Localizer["WorkloadPrivate"]</span>
+                    @if (workload.Groups.SelectMany(group => group.Members).Any(member => member.Capacity is not null))
+                    {
+                        <span><i class="workload-swatch is-over"></i>@Localizer["WorkloadOver"]</span>
+                    }
+                </p>
             </div>
-            <p class="workload-legend">
-                <span><i class="workload-swatch is-view"></i>@Localizer["WorkloadInView"]</span>
-                <span><i class="workload-swatch is-other"></i>@Localizer["WorkloadOther"]</span>
-                <span><i class="workload-swatch is-private"></i>@Localizer["WorkloadPrivate"]</span>
-                @if (workload.Groups.SelectMany(group => group.Members).Any(member => member.Capacity is not null))
-                {
-                    <span><i class="workload-swatch is-over"></i>@Localizer["WorkloadOver"]</span>
-                }
-            </p>
             <RefusalAlert Refusal="Refusal"/>
             @if (_suggested is { } suggested)
             {
@@ -62,7 +69,7 @@ else
             }
             @if (workload.Groups.Count == 0)
             {
-                <p id="workload-empty" class="text-muted">@Localizer["WorkloadPortfolioEmpty"]</p>
+                <EmptyLine Id="workload-empty" Text="@Localizer["WorkloadPortfolioEmpty"]"/>
             }
             else
             {
@@ -94,6 +101,8 @@ else
     private const string FIELD_QUERY = "field";
 
     private WorkloadDetail? _workload;
+    private IReadOnlyList<TeamSummary> _teams = [];
+    private TeamSummary? _team;
     private WorkloadWeekPick? _picked;
     private WorkloadIntakePick? _intakePicked;
     private SuggestedMove? _suggested;
@@ -123,6 +132,9 @@ else
     private WorkloadScope Scope => Shown.Scope;
 
     private IReadOnlyList<Crumb> Crumbs => [Shown.Listing, new(Shown.PagePath, _workload!.Name, IsTyped: true)];
+
+    /// <summary>The days the weeks shown span.</summary>
+    private DateRange Range => new(_workload!.WeekStarts[0], WorkingCalendar.EndOfWeek(_workload.WeekStarts[^1]));
 
     protected override IEnumerable<LiveItem> Watching => [new LiveItem(Shown.Watched, Scope.Id)];
 
@@ -161,6 +173,8 @@ else
     {
         WorkloadDetail workload = await Workloads.GetAsync(
             new WorkloadQuery { Scope = Scope, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)), cancellationToken);
+        _teams = TeamId is null ? [] : (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
+        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
         _workload = workload;
         if (_intakePicked is { } intake && workload.GroupOf(intake.TeamId)?.Intake?.Tasks.Any(task => task.TaskId == intake.TaskId) != true)
             _intakePicked = null;

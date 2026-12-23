@@ -247,6 +247,18 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_found_task_tells_who_has_it_and_when_it_is_due()
+    {
+        long task = await _mona.QuickAddAsync(_public, "Shared kite");
+        DateOnly due = new(2031, 3, 3);
+        await _mona.AssignAsync(task, _mona.Id);
+        await _mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = task, Due = new DateUpdate(due) }, Ct);
+
+        TaskResult result = Assert.Single((await SearchAsync(_omar, "kite")).Tasks.Items);
+        Assert.Equal((task, _mona.Id, due), (result.Row?.Id, result.Row?.Assignee?.Id, result.Row?.DueDate));
+    }
+
+    [Fact]
     public async Task An_unposted_draft_attachment_is_not_found_until_its_comment_is_posted()
     {
         long task = await _mona.QuickAddAsync(_public, "Plain task");

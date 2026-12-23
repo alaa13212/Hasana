@@ -6,15 +6,13 @@
 @inject ISignInProviderService ProviderService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["SignInProvider"]"/>
-
-@if (_settings is null)
-{
-    <LoadingOrRefusal Refusal="Refusal"/>
-}
-else
-{
-    <div class="flex max-w-xl flex-col gap-6 py-4">
+<SettingsLayout Heading="@Localizer["SignInProvider"]">
+    @if (_settings is null)
+    {
+        <LoadingOrRefusal Refusal="Refusal"/>
+    }
+    else
+    {
         <section class="flex flex-col gap-2">
             <p id="provider-status">
                 @if (_settings.Provider is { } provider)
@@ -63,7 +61,7 @@ else
                               IsDisabled="!_settings.CanTurnPasswordSignInOff" OnClick="() => SwitchPasswordSignInAsync(false)"/>
                 @if (!_settings.CanTurnPasswordSignInOff)
                 {
-                    <p class="label whitespace-normal">@Localizer["TurnPasswordSignInOffHint"]</p>
+                    <p class="field-hint">@Localizer["TurnPasswordSignInOffHint"]</p>
                 }
             }
             @if (Refusal is { } switchRefusal)
@@ -71,8 +69,8 @@ else
                 <RefusalAlert Refusal="switchRefusal" IsSmall="true"/>
             }
         </PageSection>
-    </div>
-}
+    }
+</SettingsLayout>
 
 @code {
     /// <summary>Where a workspace admin manages the sign-in provider and password sign-in.</summary>

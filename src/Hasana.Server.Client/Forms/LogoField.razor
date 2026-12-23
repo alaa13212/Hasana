@@ -24,7 +24,7 @@
             <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm" Text="@RemoveText" OnClick="RemoveAsync"/>
         }
     </div>
-    <p id="@($"{Id}-hint")" class="label whitespace-normal">@Hint</p>
+    <p id="@($"{Id}-hint")" class="field-hint">@Hint</p>
     @if (_refusal is { } refusal)
     {
         <p id="@($"{Id}-refusal")" class="text-sm text-error" role="alert">@Localizer.Name(refusal)</p>

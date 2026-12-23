@@ -3,26 +3,44 @@
 @inject IProjectOverviewService Overviews
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="project-description-section" Heading="@Localizer["Description"]" Class="@Class">
-    @if (Overview.CanEdit)
-    {
-        <RefusalForm Id="project-description-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="ReadAcceptedAsync" OnRefused="RefreshRefusedAsync">
-            <FormSection>
+@if (_isEditing && Overview.CanEdit)
+{
+    <PageSection Id="project-description-section" Heading="@Localizer["Description"]" Class="@Class">
+        <RefusalForm Id="project-description-form" Model="_form" Send="SaveAsync" OnAccepted="ReadAcceptedAsync" OnRefused="RefreshRefusedAsync">
+            <ChildContent>
                 <RichTextField Id="project-description" Label="@Localizer["Description"]" IsLabelHidden="true" Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" Preview="PreviewAsync"
                                @bind-Value="_form.Description"/>
-            </FormSection>
+            </ChildContent>
+            <Buttons Context="isSending">
+                <button type="submit" class="btn btn-primary btn-sm" disabled="@isSending">@Localizer["Save"]</button>
+                <button id="project-description-cancel" type="button" class="btn btn-ghost btn-sm" @onclick="Cancel">@Localizer["Cancel"]</button>
+            </Buttons>
         </RefusalForm>
-    }
-    else
-    {
-        <RichTextView Html="@Overview.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" id="project-description-text" class="rich-text"/>
-    }
-</PageSection>
+    </PageSection>
+}
+else
+{
+    <section id="project-description-section" class="@($"description-text {Class}")" data-edit-by="@(Overview.CanEdit ? EDIT_ID : null)" aria-labelledby="project-description-heading">
+        <div class="section-head">
+            <h2 id="project-description-heading" class="section-title">@Localizer["Description"]</h2>
+            @if (Overview.CanEdit)
+            {
+                <ActionButton Id="@EDIT_ID" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditProjectDescription"]" AriaLabel="@Localizer["EditProjectDescription"]"
+                              OnClick="() => _isEditing = true"/>
+            }
+        </div>
+        <RichTextView Html="@Overview.DescriptionHtml" EmptyText="@Localizer[Overview.CanEdit ? "ProjectDescriptionPlaceholder" : "NoDescription"]" id="project-description-text"
+                      class="@($"task-description rich-text {(Overview.DescriptionHtml.Length == 0 ? "text-muted" : null)}")"/>
+    </section>
+}
 
 @code {
+    private const string EDIT_ID = "edit-project-description";
+
     private readonly ProjectDescriptionForm _form = new();
     private readonly LiveGuard<string> _guard = new();
     private bool _isRefused;
+    private bool _isEditing;
 
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
@@ -60,7 +78,16 @@
     private async Task ReadAcceptedAsync()
     {
         _guard.Forget();
+        _isEditing = false;
         await OnChanged.InvokeAsync();
+    }
+
+    private void Cancel()
+    {
+        _isEditing = false;
+        _guard.Forget();
+        _form.Description = Overview.Description;
+        _form.PreviousDescription = Overview.Description;
     }
 
     private async Task RefreshRefusedAsync(Application.Refusals.Refusal refusal)

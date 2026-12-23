@@ -4,20 +4,18 @@
 @inject IAgentConnectionService Connections
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="flex max-w-2xl flex-col gap-6">
-    <PageHeading Text="@Localizer["ConnectedAgents"]"/>
+<SettingsLayout Heading="@Localizer["ConnectedAgents"]" Intro="@Localizer["AgentAddressIntro"]" IsWide="true">
     <RefusalAlert Refusal="Refusal"/>
 
     @if (_agents is { } agents)
     {
-        <div class="flex flex-col gap-1">
-            <p>@Localizer["AgentAddressIntro"]</p>
+        <div class="copy-block">
             <CopyLink Id="mcp-address" Label="@Localizer["McpAddress"]" Link="@agents.McpAddress"/>
         </div>
     }
 
     <AgentConnectionList Connections="_agents?.Connections" OnRevoke="RevokeAsync"/>
-</div>
+</SettingsLayout>
 
 @code {
     /// <summary>Where a person sees and revokes their agents.</summary>

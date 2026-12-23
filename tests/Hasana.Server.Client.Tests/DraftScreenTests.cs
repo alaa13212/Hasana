@@ -294,16 +294,15 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Assert.Equal((22L, DraftKind.Comment), (sent.TaskId, sent.Kind));
     }
 
-    [Theory]
-    [InlineData("en", "No drafts. Text you have not saved or posted yet is kept here.")]
-    [InlineData("ar", "لا مسودات. ما تكتبه ولم تحفظه أو تنشره بعد يبقى هنا.")]
-    public void The_home_page_says_where_unsent_text_goes_when_there_is_none(string code, string empty)
+    [Fact]
+    public void The_home_page_gives_drafts_no_section_when_there_is_none()
     {
-        UseLanguage(code);
+        UseLanguage("en");
 
         IRenderedComponent<Home> home = ShowHome();
 
-        Assert.Equal(empty, home.Find("#drafts p").TextContent.Trim());
+        Assert.NotEmpty(home.FindAll("#today"));
+        Assert.Empty(home.FindAll("#drafts"));
     }
 
     [Fact]

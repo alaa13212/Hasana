@@ -1,30 +1,28 @@
 @using Hasana.Application.Inbox
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="inbox-views" role="tablist" class="tabs tabs-border">
-    <a id="@IdOf(InboxView.All)" role="tab" class="@TabClass(IsFeed) gap-2" aria-selected="@(IsFeed ? "true" : "false")" href="@InboxPage.PathOf(InboxView.All)">
+<ViewTabs Id="inbox-views">
+    <ViewTab Id="@IdOf(InboxView.All)" IsSelected="IsFeed" Href="@InboxPage.PathOf(InboxView.All)">
         <span class="tab-name">@Localizer["Inbox"]</span>
         @if (NewTotal > 0)
         {
             <span class="badge badge-primary badge-sm" aria-label="@Localizer["InboxNewCount", NewTotal]">@NewTotal</span>
         }
-    </a>
+    </ViewTab>
     @if (IntakeCount is { } waiting)
     {
-        <a id="@IdOf(InboxView.Intake)" role="tab" class="@TabClass(Selected == InboxView.Intake) gap-2" aria-selected="@(Selected == InboxView.Intake ? "true" : "false")"
-           href="@InboxPage.PathOf(InboxView.Intake)">
+        <ViewTab Id="@IdOf(InboxView.Intake)" IsSelected="Selected == InboxView.Intake" Href="@InboxPage.PathOf(InboxView.Intake)">
             <span class="tab-name">@Localizer["Intake"]</span>
             @if (waiting > 0)
             {
                 <span class="badge badge-sm" aria-label="@Localizer["IntakeWaitingCount", waiting]">@waiting</span>
             }
-        </a>
+        </ViewTab>
     }
-    <a id="@IdOf(InboxView.Archived)" role="tab" class="@TabClass(Selected is InboxView.Archived or InboxView.Snoozed) gap-2"
-       aria-selected="@(Selected is InboxView.Archived or InboxView.Snoozed ? "true" : "false")" href="@InboxPage.PathOf(InboxView.Archived)">
+    <ViewTab Id="@IdOf(InboxView.Archived)" IsSelected="Selected is InboxView.Archived or InboxView.Snoozed" Href="@InboxPage.PathOf(InboxView.Archived)">
         <span class="tab-name">@Localizer["InboxViewArchived"]</span>
-    </a>
-</div>
+    </ViewTab>
+</ViewTabs>
 
 @code {
     /// <summary>The queues, each with how many of its items are new.</summary>
@@ -51,6 +49,4 @@
     };
 
     private int NewTotal => Queues.Sum(summary => summary.NewCount);
-
-    private static string TabClass(bool isSelected) => isSelected ? "tab tab-active" : "tab";
 }

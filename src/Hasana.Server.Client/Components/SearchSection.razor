@@ -1,22 +1,21 @@
 @typeparam TItem
+@using System.Globalization
 @using Hasana.Application.Search
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Group.Total > 0)
 {
-    <PageSection Id="@SectionId" Heading="@Localizer.Name(Kind)">
+    <PageSection Id="@SectionId" Heading="@Localizer.Name(Kind)" Class="is-tabled">
+        <Facts><span class="section-count">@Group.Total.ToString(CultureInfo.CurrentCulture)</span></Facts>
         <Actions>
-            <div class="flex items-baseline gap-3">
-                <span class="badge badge-ghost">@Group.Total</span>
-                @if (SeeAllHref is not null && Group.Total > Group.Items.Count)
-                {
-                    <a id="@($"{SectionId}-all")" class="link text-sm" href="@SeeAllHref">@Localizer["SeeAll"]</a>
-                }
-            </div>
+            @if (SeeAllHref is not null && Group.Total > Group.Items.Count)
+            {
+                <a id="@($"{SectionId}-all")" class="link text-sm" href="@SeeAllHref">@Localizer["SeeAll"]</a>
+            }
         </Actions>
         <ChildContent>
-            <ItemList TItem="TItem" Id="@($"{SectionId}-items")" Items="Group.Items" EmptyText="@string.Empty" ItemTemplate="ItemTemplate" ItemId="ItemId" ItemClass="ItemClass"/>
+            <ItemTable TItem="TItem" Id="@($"{SectionId}-items")" Class="@TableClass" Columns="Columns" Items="Group.Items" EmptyText="@string.Empty" ItemTemplate="ItemTemplate" ItemId="ItemId" ItemClass="ItemClass"/>
             @if (SeeAllHref is null && Group.Total > Group.Items.Count)
             {
                 <p class="text-muted text-sm">@Localizer["SearchShowingFirst", Group.Items.Count, Group.Total]</p>
@@ -46,9 +45,17 @@
     [Parameter]
     public Func<TItem, string>? ItemId { get; set; }
 
-    /// <summary>Classes added to a result's row; null for none.</summary>
+    /// <summary>The class that sets how wide the columns of the results are.</summary>
+    [Parameter, EditorRequired]
+    public string TableClass { get; set; } = string.Empty;
+
+    /// <summary>The headings of the results; none where the cells speak for themselves.</summary>
     [Parameter]
-    public Func<TItem, string?>? ItemClass { get; set; }
+    public IReadOnlyList<ItemColumn> Columns { get; set; } = [];
+
+    /// <summary>Classes added to a result's row.</summary>
+    [Parameter]
+    public Func<TItem, string?> ItemClass { get; set; } = _ => "row-linked";
 
     private string SectionId => $"search-{Kind.ToString().ToLowerInvariant()}";
 }

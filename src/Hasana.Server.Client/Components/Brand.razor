@@ -1,7 +1,7 @@
 @inherits BrandedComponentBase
 
 <div class="@($"brand-block {Class}".TrimEnd())">
-    <span class="brand @NameClass">
+    <span class="brand">
         <span class="brand-mark" aria-hidden="true">
             <svg class="size-full" viewBox="0 0 32 32" fill="currentColor">
                 <path d="M 6.9 6.2 L 8.7 6.2 A 1.1 1.1 0 0 1 9.8 7.3 L 9.8 17.8 L 5.8 21.8 L 5.8 7.3 A 1.1 1.1 0 0 1 6.9 6.2 Z"/>
@@ -27,8 +27,4 @@
     /// <summary>Classes added around the whole.</summary>
     [Parameter]
     public string? Class { get; set; }
-
-    /// <summary>Classes added to Hasana's mark and name, such as their size.</summary>
-    [Parameter]
-    public string? NameClass { get; set; }
 }

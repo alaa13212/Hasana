@@ -20,7 +20,7 @@
 {
     if (_refusal is null)
     {
-        <p>@Localizer["Loading"]</p>
+        <Loading/>
     }
     else
     {
@@ -38,18 +38,14 @@ else
     <p id="consent-request" class="text-lg">@Localizer.WithUserText("AgentRequestFrom", _view.ClientName, _view.OrganisationName)</p>
     <p class="text-muted text-sm">@Localizer["AgentNameUnchecked"]</p>
 
-    <dl class="flex flex-col gap-2 rounded-box bg-base-200 p-4 text-sm">
+    <dl class="fact-list entry-long">
         @if (_view.ClientHost is { } host)
         {
-            <div>
-                <dt class="font-semibold">@Localizer["AgentDescribedBy"]</dt>
-                <dd id="consent-client-host" class="break-all" dir="ltr">@host</dd>
-            </div>
+            <dt>@Localizer["AgentDescribedBy"]</dt>
+            <dd id="consent-client-host" class="break-all" dir="ltr">@host</dd>
         }
-        <div>
-            <dt class="font-semibold">@Localizer["AgentReturnsTo"]</dt>
-            <dd id="consent-return-address" class="break-all" dir="ltr">@_view.ReturnAddress</dd>
-        </div>
+        <dt>@Localizer["AgentReturnsTo"]</dt>
+        <dd id="consent-return-address" class="break-all" dir="ltr">@_view.ReturnAddress</dd>
     </dl>
 
     @if (_view.IsReturnToThisComputer)
@@ -62,8 +58,8 @@ else
 
     <p class="text-sm">@Localizer.WithUserText("AgentActsAs", _view.PersonName)</p>
 
-    <div class="flex justify-end gap-2">
-        <ActionButton Id="consent-cancel" Text="@Localizer["Cancel"]" OnClick="() => AnswerAsync(() => Consent.DenyAsync(_query, CancellationToken.None))"/>
+    <div class="dialog-actions">
+        <ActionButton Id="consent-cancel" Class="btn-ghost" Text="@Localizer["Cancel"]" OnClick="() => AnswerAsync(() => Consent.DenyAsync(_query, CancellationToken.None))"/>
         <ActionButton Id="consent-allow" Class="btn-primary" Text="@Localizer["Allow"]" OnClick="AllowAsync"/>
     </div>
 }

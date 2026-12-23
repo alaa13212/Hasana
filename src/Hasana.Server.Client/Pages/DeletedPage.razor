@@ -6,18 +6,14 @@
 @inject IDeletionService Deletion
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="flex max-w-3xl flex-col gap-6">
-    <PageHeading Text="@Localizer["DeletedItems"]"/>
-
+<SettingsLayout Heading="@Localizer["DeletedItems"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeletedIntro", DeletionRetention.DAYS].Value : null)" IsWide="true">
     <AdminOnly Refused="Refusal">
-        <p>@Localizer["DeletedIntro", DeletionRetention.DAYS]</p>
-
-        <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items" EmptyText="@Localizer["NoDeletedItems"]" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
+        <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items" EmptyText="@Localizer["NoDeletedItems"]" IsPlain="true" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
             <ItemTemplate Context="item">
                 <div class="list-col-grow min-w-0">
                     <p class="flex flex-wrap items-center gap-2">
+                        <span class="font-medium"><UserText Text="@NameOf(item)"/></span>
                         <span class="badge badge-ghost badge-sm">@Localizer.Name(item.Kind)</span>
-                        <UserText Text="@NameOf(item)"/>
                     </p>
                     <p class="text-muted text-sm">@Localizer.WithUserText("DeletedIn", item.WithinName)</p>
                     <p class="text-muted text-sm">@Localizer.WithUserText("DeletedOnBy", item.DeletedAt.LocalDateTime, item.DeletedBy.Name, item.PurgeAt.LocalDateTime)</p>
@@ -26,14 +22,14 @@
                         <p class="text-sm">@WithinNote(item, container)</p>
                     }
                 </div>
-                <ActionButton Id="@($"restore-{item.Kind}-{item.Id}")" Class="btn-sm" Text="@Localizer["Restore"]" IsDisabled="item.IsWithinDeleted" OnClick="() => RestoreAsync(item)"/>
-                <ConfirmButton Id="@($"purge-{item.Kind}-{item.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Purge"]" Title="@Localizer["Purge"]" OnConfirm="() => PurgeAsync(item)">
+                <ActionButton Id="@($"restore-{item.Kind}-{item.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Restore"]" IsDisabled="item.IsWithinDeleted" OnClick="() => RestoreAsync(item)"/>
+                <ConfirmButton Id="@($"purge-{item.Kind}-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" AriaLabel="@Localizer["Purge"]" Text="@Localizer["Purge"]" Title="@Localizer["Purge"]" OnConfirm="() => PurgeAsync(item)">
                     <Message>@Localizer.WithUserText("PurgeIntro", NameOf(item))</Message>
                 </ConfirmButton>
             </ItemTemplate>
         </ItemList>
     </AdminOnly>
-</div>
+</SettingsLayout>
 
 @code {
     /// <summary>Where workspace admins restore or purge what was deleted.</summary>

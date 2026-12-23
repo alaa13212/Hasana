@@ -9,11 +9,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
-    <div class="flex max-w-3xl flex-col gap-8">
-        <div class="flex flex-col gap-2">
-            <Breadcrumbs Items="Crumbs(detail)"/>
-            <PageHeading Text="@Localizer["PortfolioSettings"]"/>
-        </div>
+    <SettingsLayout Heading="@Localizer["PortfolioSettings"]" Crumbs="Crumbs(detail)">
 
         <RefusalAlert Refusal="Refusal"/>
 
@@ -27,7 +23,7 @@
                            PersonIdOf="PersonIdOf" NameOf="NameOf" NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
         }
 
-        <PageSection Id="portfolio-fields-section" Heading="@Localizer["PortfolioFields"]">
+        <PageSection Id="portfolio-fields-section" Heading="@Localizer["PortfolioFields"]" Hint="@Localizer["PortfolioFieldsIntro"]">
             <Actions>
                 @if (detail.CanEdit)
                 {
@@ -35,7 +31,6 @@
                 }
             </Actions>
             <ChildContent>
-                <p class="text-muted text-sm">@Localizer["PortfolioFieldsIntro"]</p>
                 @if (!detail.CanEdit)
                 {
                     <SettingNote Id="portfolio-fields-note" Key="ProjectChangeNote" TeamName="@detail.TeamName"/>
@@ -43,7 +38,7 @@
                 <FieldList TField="PortfolioFieldSummary" TEdit="EditPortfolioFieldForm" Id="portfolio-fields" Fields="detail.Fields" CanEdit="detail.CanEdit"
                            EmptyText="@Localizer["NoPortfolioFields"]" Edit="EditFieldAsync" OnEdited="ReloadAsync" OnMove="MoveFieldAsync">
                     <RowAction Context="field">
-                        <ConfirmButton Id="@($"delete-field-{field.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeletePortfolioField"]" Title="@Localizer["DeletePortfolioField"]"
+                        <ConfirmButton Id="@($"delete-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" AriaLabel="@Localizer["DeletePortfolioField"]" Text="@Localizer["DeletePortfolioField"]" Title="@Localizer["DeletePortfolioField"]"
                                        OnConfirm="() => DeleteFieldAsync(field.Id)">
                             <Message>@Localizer.WithUserText("DeletePortfolioFieldIntro", field.Name)</Message>
                         </ConfirmButton>
@@ -52,21 +47,19 @@
             </ChildContent>
         </PageSection>
 
-        <PageSection Id="delete-portfolio-section" Heading="@Localizer["DeletePortfolio"]">
+        <PageSection Id="delete-portfolio-section" Class="danger-section" Heading="@Localizer["DeletePortfolio"]">
             @if (detail.CanDelete)
             {
-                <div>
-                    <ConfirmButton Id="delete-portfolio" Class="btn-error btn-outline" Text="@Localizer["DeletePortfolio"]" Title="@Localizer["DeletePortfolio"]" OnConfirm="DeleteAsync">
+                <ConfirmButton Id="delete-portfolio" Class="btn-error btn-outline self-start" Text="@Localizer["DeletePortfolio"]" Title="@Localizer["DeletePortfolio"]" OnConfirm="DeleteAsync">
                         <Message>@Localizer.WithUserText("DeletePortfolioIntro", detail.Name)</Message>
                     </ConfirmButton>
-                </div>
             }
             else
             {
                 <SettingNote Id="delete-portfolio-note" Key="DeletePortfolioChangeNote" TeamName="@detail.TeamName"/>
             }
         </PageSection>
-    </div>
+    </SettingsLayout>
 </PortfolioFrame>
 
 @code {

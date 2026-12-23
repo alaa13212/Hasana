@@ -40,7 +40,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
-        Assert.Equal($"{START.ToString("d", CultureInfo.CurrentCulture)} –", pane.Find("button#task-due-date #task-due-date-from").TextContent);
+        Assert.Equal($"{START.ToString("d", CultureInfo.CurrentCulture)} – {DUE.ToString("d", CultureInfo.CurrentCulture)}", pane.Find("button#task-due-date [title]").GetAttribute("title"));
         pane.Find("button#task-due-date").Click();
         Assert.Contains(label, pane.Find("#task-due-date-start").TextContent);
         Assert.Contains(START.ToString("d", CultureInfo.CurrentCulture), pane.Find("#task-due-date-start").TextContent);
@@ -54,7 +54,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
-        Assert.Equal($"{START.ToString("d", CultureInfo.CurrentCulture)} – {DUE.ToString("d", CultureInfo.CurrentCulture)}", pane.Find("span#task-due-date").TextContent);
+        Assert.Equal($"{START.ToString("d", CultureInfo.CurrentCulture)} – {DUE.ToString("d", CultureInfo.CurrentCulture)}", pane.Find("span#task-due-date").GetAttribute("title"));
         Assert.Empty(pane.FindAll("button#task-due-date"));
     }
 

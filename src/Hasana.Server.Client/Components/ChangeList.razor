@@ -6,7 +6,7 @@
 
 @if (Items.Count == 0)
 {
-    <p>@EmptyText</p>
+    <EmptyLine Text="@EmptyText"/>
 }
 else
 {
@@ -15,10 +15,10 @@ else
         {
             <li class="flex flex-col gap-1 py-3">
                 <p class="font-medium">@ItemTitle(item)</p>
-                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                    <dt class="opacity-70">@Localizer["ChangedFrom"]</dt>
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                    <dt class="text-muted">@Localizer["ChangedFrom"]</dt>
                     <dd>@FromValue(item)</dd>
-                    <dt class="opacity-70">@Localizer["ChangedTo"]</dt>
+                    <dt class="text-muted">@Localizer["ChangedTo"]</dt>
                     <dd>@ToValue(item)</dd>
                 </dl>
                 <p class="text-sm opacity-70">

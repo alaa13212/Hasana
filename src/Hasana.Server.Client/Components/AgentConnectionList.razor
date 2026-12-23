@@ -2,12 +2,12 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<ItemList TItem="AgentConnectionView" Id="agent-connections" Items="Connections" EmptyText="@Localizer["NoConnectedAgents"]"
+<ItemList TItem="AgentConnectionView" Id="agent-connections" Items="Connections" EmptyText="@Localizer["NoConnectedAgents"]" IsPlain="true"
           ItemId="@(connection => $"agent-connection-{connection.Id}")">
     <ItemTemplate Context="connection">
         <div class="list-col-grow flex min-w-0 flex-col gap-1">
             <p class="flex flex-wrap items-center gap-2">
-                <span class="font-semibold"><UserText Text="@connection.ClientName"/></span>
+                <span class="font-medium"><UserText Text="@connection.ClientName"/></span>
                 <span class="badge badge-ghost badge-sm">@Localizer.Name(connection.Access)</span>
             </p>
             @if (ShouldShowPerson)
@@ -24,7 +24,7 @@
         <div class="flex flex-wrap justify-end gap-2">
             <a class="btn btn-ghost btn-sm" href="@ActivityOf(connection)">@Localizer["AgentActivity"]</a>
             @Actions?.Invoke(connection)
-            <ActionButton Id="@($"revoke-{connection.Id}")" Class="btn-outline btn-error btn-sm" Text="@Localizer["Revoke"]" OnClick="() => OnRevoke.InvokeAsync(connection)"/>
+            <ActionButton Id="@($"revoke-{connection.Id}")" Class="btn-ghost btn-sm text-error" Text="@Localizer["Revoke"]" OnClick="() => OnRevoke.InvokeAsync(connection)"/>
         </div>
     </ItemTemplate>
 </ItemList>

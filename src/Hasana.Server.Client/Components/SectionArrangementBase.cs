@@ -40,7 +40,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     protected abstract SectionCalls Calls { get; }
 
     [Inject]
-    private IBrowserElements Elements { get; set; } = null!;
+    protected IBrowserElements Elements { get; set; } = null!;
 
     [Inject]
     private IBrowserDragging Dragging { get; set; } = null!;

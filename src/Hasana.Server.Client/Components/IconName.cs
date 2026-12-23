@@ -112,4 +112,14 @@ public enum IconName
     Milestone,
 
     Lock,
+
+    Bookmark,
+    Overview,
+    Timeline,
+    Decision,
+    Subtask,
+    Logout,
+    Language,
+    PlugConnected,
+    PersonOff,
 }

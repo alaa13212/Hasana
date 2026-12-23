@@ -1,0 +1,14 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="task-table-head" aria-hidden="true">
+    <span class="task-cell-name">@Localizer["TaskNameColumn"]</span>
+    <span class="task-cell task-cell-lead">@LeadText</span>
+    <span class="task-cell task-cell-due">@Localizer["DueDate"]</span>
+    <span class="task-cell task-cell-status">@Localizer["Status"]</span>
+</div>
+
+@code {
+    /// <summary>What the column after the names holds, such as the assignee or the project.</summary>
+    [Parameter, EditorRequired]
+    public string LeadText { get; set; } = string.Empty;
+}

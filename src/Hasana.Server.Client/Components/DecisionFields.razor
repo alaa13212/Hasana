@@ -10,34 +10,38 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <TextField Id="@($"{Id}-question")" Label="@Localizer["DecisionQuestion"]" IsWrapping="true" MaxLength="DecisionRound.MAX_QUESTION_LENGTH" @bind-Value="Form.Question"/>
-<TextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" IsMultiline="true" MaxLength="DecisionRound.MAX_CONTEXT_LENGTH" @bind-Value="Form.Context"/>
-@foreach ((int index, DecisionOptionForm option) in Form.Options.Index())
-{
-    <fieldset @key="option" id="@($"{Id}-option-{index}")" class="deliverable">
-        <TextField Id="@($"{Id}-option-name-{index}")" Label="@Localizer["OptionName", index + 1]" MaxLength="DecisionOption.MAX_NAME_LENGTH" @bind-Value="option.Name"/>
-        <TextField Id="@($"{Id}-option-trade-off-{index}")" Label="@Localizer["OptionTradeOff"]" IsWrapping="true" MaxLength="DecisionOption.MAX_TRADE_OFF_LENGTH" @bind-Value="option.TradeOff"/>
-        <button id="@($"{Id}-remove-option-{index}")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Remove(option)">
-            <Icon Name="IconName.Close" Class="size-4"/>
-            @Localizer["RemoveOption"]
-        </button>
-    </fieldset>
-}
-<button id="@($"{Id}-add-option")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Add(new DecisionOptionForm())">
-    <Icon Name="IconName.Plus" Class="size-4"/>
-    @Localizer["AddOption"]
-</button>
 <OptionField TValue="long?" Id="@($"{Id}-decider")" Label="@Localizer["Decider"]" Items="DeciderIds" ItemText="DeciderText"
              Value="Form.DeciderId" ValueChanged="SetDecider" ValueExpression="() => Form.DeciderId"/>
-@if (Teams.Count > 0)
-{
-    <OptionField TValue="long?" Id="@($"{Id}-team")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds" ItemText="TeamText"
-                 Value="Form.TeamId" ValueChanged="SetTeam" ValueExpression="() => Form.TeamId"/>
-}
-@if (_calendar is { } calendar)
-{
-    <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" Calendar="calendar" IsIconShown="true" @bind-Value="Form.AnswerBy"/>
-}
-<ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
+<div class="request-row">
+    @if (Teams.Count > 0)
+    {
+        <OptionField TValue="long?" Id="@($"{Id}-team")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds" ItemText="TeamText"
+                     Value="Form.TeamId" ValueChanged="SetTeam" ValueExpression="() => Form.TeamId"/>
+    }
+    @if (_calendar is { } calendar)
+    {
+        <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" Calendar="calendar" IsIconShown="true" @bind-Value="Form.AnswerBy"/>
+    }
+</div>
+<div class="request-extras">
+    <TextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" IsMultiline="true" MaxLength="DecisionRound.MAX_CONTEXT_LENGTH" @bind-Value="Form.Context"/>
+    @foreach ((int index, DecisionOptionForm option) in Form.Options.Index())
+    {
+        <fieldset @key="option" id="@($"{Id}-option-{index}")" class="deliverable">
+            <TextField Id="@($"{Id}-option-name-{index}")" Label="@Localizer["OptionName", index + 1]" MaxLength="DecisionOption.MAX_NAME_LENGTH" @bind-Value="option.Name"/>
+            <TextField Id="@($"{Id}-option-trade-off-{index}")" Label="@Localizer["OptionTradeOff"]" IsWrapping="true" MaxLength="DecisionOption.MAX_TRADE_OFF_LENGTH" @bind-Value="option.TradeOff"/>
+            <button id="@($"{Id}-remove-option-{index}")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Remove(option)">
+                <Icon Name="IconName.Close" Class="size-4"/>
+                @Localizer["RemoveOption"]
+            </button>
+        </fieldset>
+    }
+    <button id="@($"{Id}-add-option")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Add(new DecisionOptionForm())">
+        <Icon Name="IconName.Plus" Class="size-4"/>
+        @Localizer["AddOption"]
+    </button>
+    <ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
+</div>
 
 @code {
     private WorkingCalendar? _calendar;
