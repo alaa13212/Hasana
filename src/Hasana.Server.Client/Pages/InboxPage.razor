@@ -293,15 +293,12 @@
         : QueueOf(view) is { } queue ? _queues!.FirstOrDefault(summary => summary.Queue == queue)?.NewCount ?? 0
         : 0;
 
-    /// <summary>Whether a notice of <paramref name="kind" /> is about the import from Asana, which its page shows.</summary>
-    private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.ImportFinished or NoticeKind.ImportFailed or NoticeKind.ImportLinksFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
-
     /// <summary>The icon a notice shows in place of its actor's avatar; null to show the avatar.</summary>
     private static IconName? IconOf(NoticeKind kind) => kind switch
     {
         NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
         NoticeKind.FileInfected => IconName.File,
-        _ when IsAboutImport(kind) => IconName.Archive,
+        _ when NoticeFacts.Of(kind).Opens == InboxPlace.Import => IconName.Archive,
         NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
     };
@@ -456,18 +453,16 @@
             Navigation.NavigateTo(page);
     }
 
-    /// <summary>The page an item about no task opens; null for an Access request the recipient answers or was refused, which opens none.</summary>
-    private static string? PageOf(InboxItemView item) => item switch
+    /// <summary>The address of the page an item about no task opens; null when it opens none.</summary>
+    private static string? PageOf(InboxItemView item) => (NoticeFacts.Of(item.Kind).Opens, item) switch
     {
-        { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
-        { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject or NoticeKind.MentionedInStatusUpdate or NoticeKind.MentionedYourTeamInStatusUpdate or NoticeKind.CommentedOnStatusUpdate
-            or NoticeKind.MentionedInStatusUpdateComment or NoticeKind.MentionedYourTeamInStatusUpdateComment or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject or NoticeKind.StatusUpdateDue or NoticeKind.StatusLate or NoticeKind.PastTargetFinish, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
-        { Kind: NoticeKind.MentionedInRecordedDecision or NoticeKind.MentionedYourTeamInRecordedDecision, ProjectId: { } decisionsOf } => ProjectLink.DecisionsPathOf(decisionsOf),
-        { Kind: NoticeKind.AddedToPortfolio or NoticeKind.AccessGranted, PortfolioId: { } portfolioId } => PortfolioLink.PathOf(portfolioId),
-        { Kind: NoticeKind.AccessGranted, ProjectId: { } grantedProjectId } => ProjectLink.OverviewPathOf(grantedProjectId),
-        { Kind: NoticeKind.AccessRequested or NoticeKind.AccessGranted or NoticeKind.AccessDeclined } => null,
-        { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
-        _ => ConnectedAgentsPage.ROUTE,
+        (InboxPlace.Intake, { TeamId: { } teamId }) => IntakePage.PathOf(teamId),
+        (InboxPlace.Portfolio or InboxPlace.GrantedItem, { PortfolioId: { } portfolioId }) => PortfolioLink.PathOf(portfolioId),
+        (InboxPlace.ProjectOverview or InboxPlace.GrantedItem, { ProjectId: { } projectId }) => ProjectLink.OverviewPathOf(projectId),
+        (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
+        (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,
+        (InboxPlace.ConnectedAgents, _) => ConnectedAgentsPage.ROUTE,
+        _ => null,
     };
 
     private void Close()

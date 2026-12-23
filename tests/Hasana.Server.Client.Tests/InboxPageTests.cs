@@ -405,6 +405,72 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData(NoticeKind.AgentConnected, null, null, "/connected-agents")]
+    [InlineData(NoticeKind.LeftTeam, null, null, "/teams/1/intake")]
+    [InlineData(NoticeKind.FileInfected, 2, null, "/connected-agents")]
+    [InlineData(NoticeKind.CrawlFinished, null, null, "/admin/import")]
+    [InlineData(NoticeKind.CrawlFailed, null, null, "/admin/import")]
+    [InlineData(NoticeKind.ImportFinished, null, null, "/admin/import")]
+    [InlineData(NoticeKind.ImportFailed, null, null, "/admin/import")]
+    [InlineData(NoticeKind.MappingAwaitsSignOff, null, null, "/admin/import")]
+    [InlineData(NoticeKind.MappingSentBack, null, null, "/admin/import")]
+    [InlineData(NoticeKind.MentionedInProject, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.MentionedYourTeamInProject, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.NamedProjectOwner, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.AddedToProject, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.MentionedInStatusUpdate, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.MentionedYourTeamInStatusUpdate, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.ImportLinksFailed, null, null, "/admin/import")]
+    [InlineData(NoticeKind.CommentedOnStatusUpdate, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.MentionedInStatusUpdateComment, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.MentionedYourTeamInStatusUpdateComment, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.StatusUpdateDue, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.StatusLate, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.MentionedInRecordedDecision, 2, null, "/projects/2?view=decisions")]
+    [InlineData(NoticeKind.MentionedYourTeamInRecordedDecision, 2, null, "/projects/2?view=decisions")]
+    [InlineData(NoticeKind.PastTargetFinish, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.AddedToPortfolio, null, 3, "/portfolios/3")]
+    [InlineData(NoticeKind.AccessRequested, null, null, null)]
+    [InlineData(NoticeKind.AccessGranted, 2, null, "/projects/2?view=overview")]
+    [InlineData(NoticeKind.AccessGranted, null, 3, "/portfolios/3")]
+    [InlineData(NoticeKind.AccessDeclined, null, null, null)]
+    public void Opening_an_item_about_no_task_goes_to_the_place_of_its_kind(NoticeKind kind, int? projectId, int? portfolioId, string? address)
+    {
+        UseLanguage("en");
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = kind, TaskId = null, TeamId = 1, ProjectId = projectId, PortfolioId = portfolioId });
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        string opened = InboxPage.PathOf(InboxView.All, 5);
+
+        Show(opened);
+
+        Assert.EndsWith(address ?? opened, navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(NoticeKind.DueDateExtendedPastRequested, IconName.Pause)]
+    [InlineData(NoticeKind.PullRequestApproved, IconName.Link)]
+    [InlineData(NoticeKind.PullRequestChangesRequested, IconName.Link)]
+    [InlineData(NoticeKind.PullRequestClosed, IconName.Link)]
+    [InlineData(NoticeKind.FileInfected, IconName.File)]
+    [InlineData(NoticeKind.CrawlFinished, IconName.Archive)]
+    [InlineData(NoticeKind.CrawlFailed, IconName.Archive)]
+    [InlineData(NoticeKind.ImportFinished, IconName.Archive)]
+    [InlineData(NoticeKind.ImportFailed, IconName.Archive)]
+    [InlineData(NoticeKind.MappingAwaitsSignOff, IconName.Archive)]
+    [InlineData(NoticeKind.MappingSentBack, IconName.Archive)]
+    [InlineData(NoticeKind.ImportLinksFailed, IconName.Archive)]
+    public void A_notice_shows_the_icon_of_its_kind_in_place_of_a_persons_avatar(NoticeKind kind, IconName expected)
+    {
+        UseLanguage("en");
+        AnswerInbox(ItemAbout(6, kind));
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        IRenderedComponent<Icon> icon = Render<Icon>(parameters => parameters.Add(shown => shown.Name, expected));
+        Assert.Equal(icon.Find("svg").InnerHtml, page.Find("#inbox-item-6 .avatar-initials svg").InnerHtml);
+    }
+
+    [Theory]
     [InlineData("en", "Omar Salem added you to the portfolio Hiring")]
     [InlineData("ar", "أضافك Omar Salem إلى المحفظة Hiring")]
     public void Opening_word_of_being_added_to_a_portfolio_goes_to_the_portfolio(string code, string text)

@@ -15,24 +15,24 @@ internal sealed class InboxStandingReader(HasanaDbContext db) : IInboxStandingRe
 
     public async Task<IReadOnlyDictionary<long, AskedStanding>> ReadAsync(long personId, IReadOnlyList<InboxItem> items, CancellationToken cancellationToken)
     {
-        List<ItemConcern> concerns = items.Select(item => new ItemConcern(item, InboxItemConcern.Of(item.Kind))).ToList();
+        List<ItemFacts> facts = items.Select(item => new ItemFacts(item, NoticeFacts.Of(item.Kind))).ToList();
         List<LinkedRound> rounds =
         [
-            .. await ReadReviewRoundsAsync(personId, ItemIdsAbout(concerns, InboxSubject.Review), cancellationToken),
-            .. await ReadDecisionRoundsAsync(personId, ItemIdsAbout(concerns, InboxSubject.Decision), cancellationToken),
+            .. await ReadReviewRoundsAsync(personId, ItemIdsAbout(facts, InboxSubject.Review), cancellationToken),
+            .. await ReadDecisionRoundsAsync(personId, ItemIdsAbout(facts, InboxSubject.Decision), cancellationToken),
         ];
         StandingContext context = new(
             personId,
             rounds.ToLookup(round => round.InboxItemId),
-            await ReadPausedAsync(concerns.Where(entry => entry.Concern.Subject == InboxSubject.Assignment).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
-            concerns.Any(entry => entry.Concern.Answerer == InboxAnswerer.Team) ? await ReadDispatchedTeamsAsync(personId, cancellationToken) : []);
-        return concerns.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context));
+            await ReadPausedAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.Assignment).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
+            facts.Any(entry => entry.Facts.Answerer == InboxAnswerer.Team) ? await ReadDispatchedTeamsAsync(personId, cancellationToken) : []);
+        return facts.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context));
     }
 
-    private static long[] ItemIdsAbout(List<ItemConcern> concerns, InboxSubject subject) =>
-        concerns.Where(entry => entry.Concern.Subject == subject).Select(entry => entry.Item.Id).ToArray();
+    private static long[] ItemIdsAbout(List<ItemFacts> facts, InboxSubject subject) =>
+        facts.Where(entry => entry.Facts.Subject == subject).Select(entry => entry.Item.Id).ToArray();
 
-    private static AskedStanding StandingOf(ItemConcern entry, StandingContext context) => entry.Concern.Subject switch
+    private static AskedStanding StandingOf(ItemFacts entry, StandingContext context) => entry.Facts.Subject switch
     {
         InboxSubject.Review or InboxSubject.Decision => StandingOfRounds(entry, context),
         InboxSubject.Assignment => new AskedStanding(null, StandingOfAssignment(entry.Item.Task, context)),
@@ -41,9 +41,9 @@ internal sealed class InboxStandingReader(HasanaDbContext db) : IInboxStandingRe
     };
 
     /// <summary>The round still waiting that is due first and how many more wait, else the first round.</summary>
-    private static AskedStanding StandingOfRounds(ItemConcern entry, StandingContext context)
+    private static AskedStanding StandingOfRounds(ItemFacts entry, StandingContext context)
     {
-        InboxAnswerer answerer = entry.Concern.Answerer;
+        InboxAnswerer answerer = entry.Facts.Answerer;
         List<LinkedRound> rounds = context.Rounds[entry.Item.Id].OrderBy(round => round.DueDate).ThenBy(round => round.RoundId).ToList();
         List<LinkedRound> waiting = rounds.Where(round => context.IsWaiting(round, answerer)).ToList();
         int moreCount = Math.Max(waiting.Count - 1, 0);
@@ -118,7 +118,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db) : IInboxStandingRe
         return tree.TeamIds.Where(teamId => tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch)).ToHashSet();
     }
 
-    private readonly record struct ItemConcern(InboxItem Item, InboxItemConcern Concern);
+    private readonly record struct ItemFacts(InboxItem Item, NoticeFacts Facts);
 
     /// <summary>A Review or Decision round an item is about: whether it waits for an answer, and whether for the reader's own.</summary>
     private sealed record LinkedRound(long InboxItemId, long RoundId, string Label, DateOnly DueDate, long? TeamId, bool IsWaiting, bool IsWantedFromReader);

@@ -1,0 +1,29 @@
+namespace Hasana.Domain.Inbox;
+
+/// <summary>A kind of place an Inbox item about no task opens.</summary>
+public enum InboxPlace
+{
+    /// <summary>None: the item is about a task, or is read and answered in the Inbox.</summary>
+    Nothing,
+
+    /// <summary>The Overview of the item's project.</summary>
+    ProjectOverview,
+
+    /// <summary>The Decisions tab of the item's project.</summary>
+    ProjectDecisions,
+
+    /// <summary>The item's portfolio.</summary>
+    Portfolio,
+
+    /// <summary>The portfolio, or the Overview of the project, the recipient was given access to.</summary>
+    GrantedItem,
+
+    /// <summary>The Intake of the item's team.</summary>
+    Intake,
+
+    /// <summary>The import from Asana.</summary>
+    Import,
+
+    /// <summary>The recipient's Connected agents.</summary>
+    ConnectedAgents,
+}
