@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@implements IDisposable
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
 @using Hasana.Application.Search
@@ -143,7 +142,6 @@
     private readonly ProjectDecisionsQuery _query = new();
     private readonly TypingPause _typing = new();
     private ProjectDecisions? _shown;
-    private ProjectDetail? _readFor;
     private bool _isFilterOpen;
     private long? _openDecisionId;
 
@@ -159,6 +157,8 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
+    protected override ReadSource LoadsFor => new(Detail, ProjectId);
+
     private int FilterCount => (string.IsNullOrWhiteSpace(_query.Text) ? 0 : 1) + (_query.DeciderId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(_query.Source) ? 0 : 1);
 
     /// <summary>Whether there is a Decision to filter, or a filter to take off.</summary>
@@ -173,20 +173,17 @@
 
     private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
 
-    protected override async Task OnParametersSetAsync()
+    public override ValueTask DisposeAsync()
     {
-        await base.OnParametersSetAsync();
-        if (ReferenceEquals(_readFor, Detail))
-            return;
-
-        _readFor = Detail;
-        _query.ProjectId = ProjectId;
-        await LoadAsync();
+        _typing.Dispose();
+        return base.DisposeAsync();
     }
 
-    public void Dispose() => _typing.Dispose();
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _shown = await Decisions.GetAsync(_query, cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _query.ProjectId = ProjectId;
+        _shown = await Decisions.GetAsync(_query, cancellationToken);
+    }
 
     private static bool IsEmpty(ProjectDecisions shown) => shown.Items.Count == 0 && shown.Withdrawn.Items.Count == 0 && shown.Superseded.Items.Count == 0;
 

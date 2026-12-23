@@ -13,7 +13,6 @@
 
 @code {
     private IReadOnlyDictionary<long, TaskRowRights> _rights = new Dictionary<long, TaskRowRights>();
-    private object? _rightsFor;
 
     /// <summary>The read the rows came with; the reader's rights are read again when it is another object.</summary>
     [Parameter, EditorRequired]
@@ -31,27 +30,19 @@
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
 
+    protected override ReadSource LoadsFor => new(Source);
+
     /// <summary>What the reader may change of <paramref name="task" />; null while that is not known.</summary>
     public TaskRowRights? RightsTo(TaskRow task) => _rights.GetValueOrDefault(task.Id);
 
     /// <summary>Assigns <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it.</summary>
-    public Task AssignAsync(TaskRow task, AssignTaskForm form) => ActAsync(() => UndoableAssignments.AssignAsync(task.Name, form));
+    public Task AssignAsync(TaskRow task, AssignTaskForm form) => ActAsync(() => UndoableAssignments.AssignAsync(task.Name, form), shouldReload: false);
 
     /// <summary>Changes the dates of <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it.</summary>
-    public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form) => ActAsync(() => UndoableDates.ChangeAsync(task.Name, form));
-
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        if (ReferenceEquals(_rightsFor, Source))
-            return;
-
-        _rightsFor = Source;
-        await ReadRightsAsync(Source);
-    }
+    public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form) => ActAsync(() => UndoableDates.ChangeAsync(task.Name, form), shouldReload: false);
 
     /// <summary>Reads what the reader may change of the rows; the rows stay as they read when that fails.</summary>
-    private async Task ReadRightsAsync(object source)
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         TaskRowRightsQuery query = new() { TaskIds = Tasks.Select(task => task.Id).Distinct().ToList() };
         if (query.TaskIds.Count == 0)
@@ -59,11 +50,10 @@
 
         try
         {
-            IReadOnlyList<TaskRowRights> rights = await TaskService.GetRowRightsAsync(query, CancellationToken.None);
-            if (ReferenceEquals(_rightsFor, source))
-                _rights = rights.ToDictionary(right => right.TaskId);
+            IReadOnlyList<TaskRowRights> rights = await TaskService.GetRowRightsAsync(query, cancellationToken);
+            _rights = rights.ToDictionary(right => right.TaskId);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             Logger.LogWarning(exception, "Task list: reading the rights to {Count} rows failed.", query.TaskIds.Count);
         }

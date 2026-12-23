@@ -1,3 +1,4 @@
+@inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
@@ -7,7 +8,6 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
 <div class="subtask-rows" @onclick:stopPropagation>
     <TaskRowEditing Source="_subtasks ?? []" Tasks="_subtasks ?? []" Calendar="Editing?.Calendar" OnChanged="TellListAsync">
     <ItemList TItem="TaskRow" Id="@($"task-{TaskId}-subtasks")" Items="_subtasks" EmptyText="@Localizer["NoSubtasks"]" IsPlain="true"
@@ -30,7 +30,6 @@
 
 @code {
     private IReadOnlyList<TaskRow>? _subtasks;
-    private ProjectDetail? _shownWith;
 
     /// <summary>The id of the task whose subtasks are listed, without any of their own.</summary>
     [Parameter, EditorRequired]
@@ -56,23 +55,19 @@
     [Parameter]
     public EventCallback<(TaskRow Task, WorkStatus Status)> OnStatus { get; set; }
 
+    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Task, TaskId)];
+
+    protected override ReadSource LoadsFor => new(Project, TaskId);
+
     [CascadingParameter]
     private TaskRowEditing? Editing { get; set; }
 
-    protected override async Task OnParametersSetAsync()
-    {
-        if (ReferenceEquals(_shownWith, Project))
-            return;
-
-        _shownWith = Project;
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
+    /// <summary>Reads the subtasks; none when the person may no longer read the task.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         try
         {
-            _subtasks = (await TaskService.GetTaskAsync(TaskId, CancellationToken.None)).Subtasks;
+            _subtasks = (await TaskService.GetTaskAsync(TaskId, cancellationToken)).Subtasks;
         }
         catch (RefusedException)
         {
@@ -81,7 +76,7 @@
     }
 
     /// <summary>Has the list around the subtasks read again after one of them changed.</summary>
-    private Task TellListAsync() => Editing?.OnChanged.InvokeAsync() ?? LoadAsync();
+    private Task TellListAsync() => Editing?.OnChanged.InvokeAsync() ?? ReloadAsync();
 
     private string RowClass(TaskRow subtask) =>
         $"{(subtask.Id == OpenTaskId ? "task-row-open" : null)} {(subtask.Status.IsClosed() ? "task-done" : null)}";

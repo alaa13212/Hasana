@@ -65,13 +65,14 @@
     [Parameter]
     public string? Class { get; set; }
 
+    protected override ReadSource LoadsFor => new(Overview, ProjectId);
+
     /// <summary>No one yet, then each reader of the project who holds no role.</summary>
     private IReadOnlyList<long?> Choices =>
         [null, .. _candidates.Where(person => Overview.Roles.All(role => role.Person.Id != person.Id)).Select(person => (long?)person.Id)];
 
     protected override async Task OnParametersSetAsync()
     {
-        await base.OnParametersSetAsync();
         _new.ProjectId = ProjectId;
         foreach (ProjectRoleView role in Overview.Roles)
         {
@@ -82,7 +83,7 @@
                 form.Label = role.Label;
         }
 
-        await ReadForAsync(Overview);
+        await base.OnParametersSetAsync();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>

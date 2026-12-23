@@ -30,6 +30,7 @@
 
 @code {
     private IReadOnlyList<PersonSummary> _candidates = [];
+
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
@@ -42,14 +43,10 @@
     [Parameter]
     public string? Class { get; set; }
 
+    protected override ReadSource LoadsFor => new(Overview, ProjectId);
+
     /// <summary>No owner, then each person who may be named.</summary>
     private IReadOnlyList<long?> Choices => [null, .. _candidates.Select(person => (long?)person.Id)];
-
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        await ReadForAsync(Overview);
-    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _candidates = Overview.CanEdit ? await Projects.GetOwnerCandidatesAsync(ProjectId, cancellationToken) : [];

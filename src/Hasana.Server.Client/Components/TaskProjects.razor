@@ -5,6 +5,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskHomeService HomeService
 @inject IStringLocalizer<Strings> Localizer
@@ -95,6 +96,8 @@
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
+    protected override ReadSource LoadsFor => new(Detail);
+
     /// <summary>How many projects the task lives in.</summary>
     private RenderFragment HomeCount => @<span class="section-count">@Detail.Homes.Count.ToString(CultureInfo.CurrentCulture)</span>;
 
@@ -109,17 +112,17 @@
     /// <summary>Whether the project of <paramref name="home" /> gives the task custom fields.</summary>
     private bool HasFields(TaskHomeView home) => Detail.Fields.Any(field => field.ProjectId == home.ProjectId);
 
-    protected override async Task OnParametersSetAsync()
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _form.TaskId = Detail.Id;
         _candidates = Detail.CanAddToProject
-            ? (await ProjectService.GetActiveProjectsAsync(CancellationToken.None)).Where(project => Detail.Homes.All(home => home.ProjectId != project.Id)).ToList()
+            ? (await ProjectService.GetActiveProjectsAsync(cancellationToken).OrIfRefusedAsync([])).Where(project => Detail.Homes.All(home => home.ProjectId != project.Id)).ToList()
             : [];
         if (_form.ProjectId is { } picked && _candidates.All(project => project.Id != picked))
             await PickProjectAsync(null);
 
         foreach (TaskHomeView home in Detail.Homes.Where(home => home is { CanEdit: true, IsInherited: false } && IsStale(home)))
-            _homeSections[home.ProjectId] = await ReadSectionsAsync(home.ProjectId);
+            _homeSections[home.ProjectId] = await ReadSectionsAsync(home.ProjectId, cancellationToken);
     }
 
     /// <summary>Whether the sections read for <paramref name="home" /> are missing, or lack or misname the one the task is in now.</summary>
@@ -151,11 +154,11 @@
         ActAsync(() => HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = Detail.Id, ProjectId = home.ProjectId, SectionId = sectionId }, CancellationToken.None));
 
     /// <summary>The named sections of the project <paramref name="projectId" />, after no section; only no section when the person may not read them.</summary>
-    private async Task<IReadOnlyList<SectionView>> ReadSectionsAsync(long projectId)
+    private async Task<IReadOnlyList<SectionView>> ReadSectionsAsync(long projectId, CancellationToken cancellationToken)
     {
         try
         {
-            ProjectDetail project = await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = projectId }, CancellationToken.None);
+            ProjectDetail project = await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = projectId }, cancellationToken);
             return [SectionView.None, .. project.Sections.Where(section => section.Id is not null)];
         }
         catch (RefusedException)
@@ -174,7 +177,7 @@
     {
         _form.ProjectId = projectId;
         _form.SectionId = null;
-        _sections = projectId is { } picked ? await ReadSectionsAsync(picked) : [];
+        _sections = projectId is { } picked ? await ReadSectionsAsync(picked, CancellationToken.None) : [];
     }
 
     private Task AddAsync(AddHomeForm form) => HomeService.AddHomeAsync(form, CancellationToken.None);

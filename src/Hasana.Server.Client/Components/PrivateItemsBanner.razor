@@ -53,11 +53,7 @@
     [Parameter, EditorRequired]
     public object Source { get; set; } = null!;
 
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        await ReadForAsync(Source);
-    }
+    protected override ReadSource LoadsFor => new(Source, PortfolioId);
 
     /// <summary>Reads the unreadable items, showing none when the read fails, so the page around the banner still shows.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
