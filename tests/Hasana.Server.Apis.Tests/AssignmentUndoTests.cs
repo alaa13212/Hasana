@@ -287,7 +287,7 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
-    public async Task Reassigning_with_an_earlier_Due_date_counts_no_push_moves_no_dependent_and_tells_nobody_of_a_conflict()
+    public async Task Reassigning_with_an_earlier_Due_date_counts_no_push_moves_no_dependent_and_tells_the_new_assignee_of_the_conflict()
     {
         long blocking = await _mona.QuickAddAsync(_project, "Pick the hero");
         long dependent = await _mona.QuickAddAsync(_project, "Ink the hero");
@@ -305,7 +305,23 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
         Assert.Equal((earlier, 0), (detail.DueDate, detail.PushCount));
         Assert.Empty(moved.Dates!.Shifted);
         Assert.Equal(dependentDue, (await _lina.Tasks.GetTaskAsync(dependent, Ct)).DueDate);
+        Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task Accepting_from_Intake_with_a_Due_date_earlier_than_a_blocking_task_allows_tells_the_new_assignee_of_the_conflict()
+    {
+        long blocking = await _mona.QuickAddAsync(_project, "Pick the hero");
+        await AcceptAsync(blocking, DUE);
+        await AcceptAsync(_task, DUE);
+        await WaitOnAsync(_task, blocking);
         Assert.Equal(0, await _workspace.ToldAsync(_omar, NoticeKind.LeftInConflict));
+
+        await _lina.AssignTeamAsync(_task, _engineering);
+        Assert.True((await _lina.Tasks.GetTaskAsync(_task, Ct)).Triage.CanTriage);
+        await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, DueDate = DUE.AddDays(-1) }, Ct);
+
+        Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.LeftInConflict));
     }
 
     [Fact]

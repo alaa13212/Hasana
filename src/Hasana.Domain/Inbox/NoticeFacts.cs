@@ -51,7 +51,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.PullRequestApproved, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.PullRequestChangesRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.PullRequestClosed, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
-        { NoticeKind.FileInfected, new NoticeFacts(InboxQueue.Activity, InboxPlace.ConnectedAgents) },
+        { NoticeKind.FileInfected, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.CrawlFinished, new NoticeFacts(InboxQueue.Activity, InboxPlace.Import) },
         { NoticeKind.CrawlFailed, new NoticeFacts(InboxQueue.Activity, InboxPlace.Import) },
         { NoticeKind.ImportFinished, new NoticeFacts(InboxQueue.Activity, InboxPlace.Import) },

@@ -47,7 +47,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.PullRequestApproved, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.PullRequestChangesRequested, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.PullRequestClosed, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
-        { NoticeKind.FileInfected, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ConnectedAgents },
+        { NoticeKind.FileInfected, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
         { NoticeKind.CrawlFinished, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
         { NoticeKind.CrawlFailed, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
         { NoticeKind.ImportFinished, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
