@@ -1,0 +1,83 @@
+@using System.Text.Json
+@using Hasana.Application.Filtering
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Domain.Projects
+@using Hasana.Domain.Views
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="@Id" Title="@Title" SubmitText="@Localizer["SaveView"]" ButtonIcon="@(View is null ? IconName.Plus : IconName.Pencil)" IsIconOnly="@(View is not null)" Model="_draft" Send="SendAsync"
+            OnOpening="Start" OnAccepted="Start">
+    <TextField Id="@($"{Id}-name")" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_draft.Name"/>
+    <OptionField TValue="ViewLayout" Id="@($"{Id}-layout")" Label="@Localizer["ViewTab"]" Items="LAYOUTS_OF[Kind]" ItemText="LayoutText" @bind-Value="_draft.Settings.Layout"/>
+    <ToggleField Id="@($"{Id}-default")" Label="@Localizer["MakeDefaultView"]" @bind-Value="_draft.IsDefault"/>
+    @if (_draft.Settings.Layout != ViewLayout.Overview)
+    {
+        <OptionField TValue="TaskFilter?" Id="@($"{Id}-tasks")" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="FilterText" @bind-Value="_draft.Settings.CompletionFilter"/>
+        <EnumField TEnum="TaskSort" Id="@($"{Id}-sort")" Label="@Localizer["SortBy"]" @bind-Value="_draft.Settings.Sort"/>
+        @if (_draft.Settings.Sort != TaskSort.Position)
+        {
+            <ToggleField Id="@($"{Id}-descending")" Label="@Localizer["SortDescending"]" @bind-Value="_draft.Settings.IsSortDescending"/>
+        }
+        <ToggleField Id="@($"{Id}-done")" Label="@Localizer["GroupDone"]" @bind-Value="_draft.Settings.IsDoneGrouped"/>
+        <span class="label">@Localizer["FilterBuilder"]</span>
+        <FilterGroupEditor Id="@($"{Id}-filter")" Group="_where" Setup="Setup" OnChanged="StateHasChanged"/>
+    }
+</FormDialog>
+
+@code {
+    private static readonly IReadOnlyList<TaskFilter?> FILTERS = [null, .. Enum.GetValues<TaskFilter>().Select(filter => (TaskFilter?)filter)];
+
+    private static readonly IReadOnlyDictionary<ProjectKind, IReadOnlyList<ViewLayout>> LAYOUTS_OF = new Dictionary<ProjectKind, IReadOnlyList<ViewLayout>>
+    {
+        [ProjectKind.Delivery] = Enum.GetValues<ViewLayout>(),
+        [ProjectKind.Backlog] = Enum.GetValues<ViewLayout>().Where(layout => layout != ViewLayout.Timeline).ToList(),
+    };
+
+    private TemplateViewForm _draft = new();
+    private FilterGroup _where = new();
+
+    /// <summary>The dialog's element id, which its fields' ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words on the dialog's button and heading.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The view to change; null to make one.</summary>
+    [Parameter]
+    public TemplateViewForm? View { get; set; }
+
+    /// <summary>The kind of project the template is for, which says which tabs a view can open on.</summary>
+    [Parameter, EditorRequired]
+    public ProjectKind Kind { get; set; }
+
+    /// <summary>What the filter's conditions offer.</summary>
+    [Parameter, EditorRequired]
+    public FilterEditorSetup Setup { get; set; } = null!;
+
+    /// <summary>Takes the view as the person leaves it, or refuses it.</summary>
+    [Parameter, EditorRequired]
+    public Func<TemplateViewForm, Task> Send { get; set; } = null!;
+
+    protected override void OnInitialized() => Start();
+
+    /// <summary>Starts the answers from the view as it is.</summary>
+    private void Start()
+    {
+        _draft = View is null ? new TemplateViewForm() : JsonSerializer.Deserialize<TemplateViewForm>(JsonSerializer.Serialize(View))!;
+        _where = _draft.Settings.Where ?? new FilterGroup();
+    }
+
+    private Task SendAsync(TemplateViewForm form)
+    {
+        form.Name = form.Name.Trim();
+        form.Settings.Where = _where.IsEmpty ? null : _where;
+        return Send(form);
+    }
+
+    private string LayoutText(ViewLayout layout) => Localizer[$"View{layout}"];
+
+    private string FilterText(TaskFilter? filter) => filter is { } picked ? Localizer.Name(picked) : Localizer["ProjectsOwnFilter"];
+}

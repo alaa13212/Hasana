@@ -376,6 +376,16 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, project.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
+    public async Task ProduceMadeFromTemplateAsync(Project project, IReadOnlyList<long> memberIds, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.NamedProjectOwner, ActorId = actor.RequirePersonId(), ProjectId = project.Id, At = clock.GetUtcNow() };
+        long[] owner = project.OwnerId is { } ownerId ? [ownerId] : [];
+        long[] members = memberIds.Except(owner).ToArray();
+        Mentioning mentioning = new(notice with { Kind = NoticeKind.MentionedInProject }, project.Description.Mentions().ToList());
+        List<Delivery> mentioned = await MentionDeliveriesAsync(mentioning, [.. owner, .. members], cancellationToken);
+        await DeliverAsync([new Delivery(notice, owner), new Delivery(notice with { Kind = NoticeKind.AddedToProject }, members), .. mentioned], cancellationToken);
+    }
+
     public async Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInStatusUpdate, ActorId = actor.RequirePersonId(), ProjectId = update.ProjectId, At = clock.GetUtcNow() };

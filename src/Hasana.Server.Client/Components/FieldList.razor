@@ -36,7 +36,7 @@
                             <NameListField TItem="FieldOptionAnswer" Id="@($"edit-field-{field.Id}-options")" Legend="@Localizer["FieldOptions"]"
                                            AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" NameOf="option => option.Name"
                                            Rename="(option, name) => option with { Name = name }" NewItem="() => new FieldOptionAnswer(null, string.Empty)"
-                                           CanRemove="option => option.Id is null" @bind-Value="edit.Options"/>
+                                           CanRemove="option => CanRemoveOptions || option.Id is null" @bind-Value="edit.Options"/>
                         }
                     </FormDialog>
                     @RowAction(field)
@@ -67,6 +67,10 @@
     /// <summary>Whether the person may move and change the fields.</summary>
     [Parameter]
     public bool CanEdit { get; set; }
+
+    /// <summary>Whether an option a Dropdown has can be taken out, not only one just added.</summary>
+    [Parameter]
+    public bool CanRemoveOptions { get; set; }
 
     /// <summary>What shows when there is no field.</summary>
     [Parameter, EditorRequired]

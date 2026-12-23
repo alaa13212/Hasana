@@ -158,6 +158,10 @@ internal static class MarkdownExtensions
     /// <summary><paramref name="markdown" /> as it is stored: no Hasana link keeps the text in its brackets or a title.</summary>
     public static string WithoutMentionNames(this string markdown) => markdown.ParseMarkdown().RewriteMentions(markdown, (_, _) => string.Empty);
 
+    /// <summary><paramref name="markdown" />, as it is stored, without the attachments it links to or shows.</summary>
+    public static string WithoutAttachments(this string markdown) => markdown.ParseMarkdown().ReplaceMentions(markdown, (kind, link) =>
+        kind == MentionKind.Attachment ? string.Empty : $"[]({AddressOf(kind, link)})");
+
     /// <summary>The plain text of the document, with every Hasana link reading as the text <paramref name="textOf" /> answers.</summary>
     public static string PlainTextNamed(this MarkdownDocument document, MentionText textOf)
     {

@@ -1,0 +1,90 @@
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="template-fields-section" Heading="@Localizer["CustomFields"]">
+    <Actions>
+        <NewFieldDialog TForm="TemplateFieldForm" Title="@Localizer["NewCustomField"]" Send="AddAsync"/>
+    </Actions>
+    <ChildContent>
+        <FieldList TField="TemplateFieldDraft" TEdit="EditTemplateFieldForm" Id="template-fields" Fields="_drafts" CanEdit="true" CanRemoveOptions="true" EmptyText="@Localizer["NoTemplateFields"]"
+                   Edit="EditAsync" OnMove="MoveAsync">
+            <RowAction Context="field">
+                <ActionButton Id="@($"remove-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                              AriaLabel="@Localizer["RemoveMember", field.Name.Isolated()]" OnClick="() => ChangeAsync(_drafts.Where(draft => draft.Id != field.Id))"/>
+            </RowAction>
+        </FieldList>
+    </ChildContent>
+</PageSection>
+
+@code {
+    private IReadOnlyList<TemplateFieldDraft> _drafts = [];
+    private IReadOnlyList<TemplateFieldForm>? _shown;
+    private long _lastId;
+
+    /// <summary>The template's Custom fields, in the order they are offered.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TemplateFieldForm> Fields { get; set; } = [];
+
+    /// <summary>Runs with the fields as the person leaves them.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<TemplateFieldForm>> FieldsChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_shown, Fields))
+            return;
+
+        _shown = Fields;
+        _drafts = Fields.Select(field => TemplateFieldDraft.From(++_lastId, field)).ToList();
+    }
+
+    private Task AddAsync(TemplateFieldForm form)
+    {
+        RequireFreeName(form.Name, 0);
+        RequireOptions(form.Kind, form.OptionNames.Count);
+        return ChangeAsync(_drafts.Append(TemplateFieldDraft.From(++_lastId, form) with { Name = form.Name.Trim() }));
+    }
+
+    private Task EditAsync(EditTemplateFieldForm form)
+    {
+        RequireFreeName(form.Name, form.FieldId);
+        RequireOptions(_drafts.First(draft => draft.Id == form.FieldId).Kind, form.Options.Count);
+        return ChangeAsync(_drafts.Select(draft => draft.Id == form.FieldId
+            ? draft with { Name = form.Name.Trim(), Options = CustomFieldOptionSummary.Unsaved(form.Options.Select(option => option.Name)) }
+            : draft));
+    }
+
+    private Task MoveAsync(FieldMove move)
+    {
+        List<TemplateFieldDraft> drafts = _drafts.ToList();
+        int from = drafts.FindIndex(draft => draft.Id == move.FieldId);
+        TemplateFieldDraft moved = drafts[from];
+        drafts.RemoveAt(from);
+        drafts.Insert(Math.Clamp(from + move.Places, 0, drafts.Count), moved);
+        return ChangeAsync(drafts);
+    }
+
+    /// <summary>Refuses a name another field than the one with <paramref name="id" /> has.</summary>
+    private void RequireFreeName(string name, long id)
+    {
+        if (_drafts.Any(draft => draft.Id != id && string.Equals(draft.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
+            throw new RefusedException(Refusal.DuplicateFieldName);
+    }
+
+    private static void RequireOptions(CustomFieldKind kind, int count)
+    {
+        if (kind == CustomFieldKind.Dropdown && count == 0)
+            throw new RefusedException(Refusal.InvalidFieldOptions);
+    }
+
+    private Task ChangeAsync(IEnumerable<TemplateFieldDraft> drafts)
+    {
+        _drafts = drafts.ToList();
+        _shown = _drafts.Select(draft => draft.ToForm()).ToList();
+        return FieldsChanged.InvokeAsync(_shown);
+    }
+}

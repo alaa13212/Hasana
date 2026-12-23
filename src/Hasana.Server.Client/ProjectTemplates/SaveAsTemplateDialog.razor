@@ -1,0 +1,64 @@
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.Teams
+@using Hasana.Domain.Names
+@using Hasana.Domain.Teams
+@using Hasana.Domain.Visibility
+@inject IProjectTemplateService Templates
+@inject ITeamService TeamService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_teams.Count > 0)
+{
+    <FormDialog Id="save-as-template" Title="@Localizer["SaveAsTemplate"]" SubmitText="@Localizer["SaveTemplate"]" ButtonIcon="IconName.Copy" ButtonClass="btn-ghost btn-sm justify-start" Model="_form"
+                Send="SaveAsync" OnAccepted="OpenSaved">
+        <TextField Id="save-as-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
+        <OptionField TValue="long?" Id="save-as-template-team" Label="@Localizer["OwningTeam"]" Items="TeamIds" ItemText="TeamText" @bind-Value="_form.TeamId"/>
+        <TemplateVisibilityField Id="save-as-template-visibility" @bind-Value="_form.Visibility"/>
+        @if (ProjectVisibility == ItemVisibility.Private && _form.Visibility == ItemVisibility.Public)
+        {
+            <p id="save-as-template-warning" role="alert" class="alert alert-warning alert-soft text-base-content">@Localizer["PrivateProjectInPublicTemplate"]</p>
+        }
+        <p id="save-as-template-intro" class="field-hint">@Localizer["SaveAsTemplateIntro"]</p>
+    </FormDialog>
+}
+
+@code {
+    private readonly ProjectAsTemplateForm _form = new();
+    private IReadOnlyList<TeamSummary> _teams = [];
+    private long _savedId;
+
+    /// <summary>The id of the project to save.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The project's name, which the template starts with.</summary>
+    [Parameter, EditorRequired]
+    public string ProjectName { get; set; } = string.Empty;
+
+    /// <summary>The id of the team that owns the project, which the template goes to first.</summary>
+    [Parameter, EditorRequired]
+    public long TeamId { get; set; }
+
+    /// <summary>Who may read the project, which the template starts with.</summary>
+    [Parameter, EditorRequired]
+    public ItemVisibility ProjectVisibility { get; set; }
+
+    /// <summary>No team yet, then every team whose projects the person works on.</summary>
+    private IReadOnlyList<long?> TeamIds => [null, .. _teams.Select(team => (long?)team.Id)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _form.ProjectId = ProjectId;
+        _form.Name = ProjectName;
+        _form.Visibility = ProjectVisibility;
+        _teams = (await TeamService.GetTeamsAsync(CancellationToken.None)).Teams.Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).ToList();
+        _form.TeamId = _teams.FirstOrDefault(team => team.Id == TeamId || _teams.Count == 1)?.Id;
+    }
+
+    private async Task SaveAsync(ProjectAsTemplateForm form) => _savedId = await Templates.SaveProjectAsTemplateAsync(form, CancellationToken.None);
+
+    private void OpenSaved() => Navigation.NavigateTo(ProjectTemplateLink.PathOf(_savedId));
+
+    private string TeamText(long? teamId) => _teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
+}

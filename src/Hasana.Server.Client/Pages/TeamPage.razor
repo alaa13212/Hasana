@@ -10,6 +10,7 @@
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.ProjectTemplates
 @inject ITeamService TeamService
 @inject IWeeklyCapacityService CapacityService
 @inject IProjectService ProjectService
@@ -120,6 +121,8 @@ else
                             </ItemTemplate>
                         </ItemTable>
                     </PageSection>
+
+                    <TeamTemplates TeamId="TeamId" CanMake="team.Rights.Has(TeamRight.WorkOnProjects)"/>
 
                     @if (team.Rights.Has(TeamRight.CreateSubTeam) || _list.Teams.Any(other => other.ParentId == TeamId))
                     {

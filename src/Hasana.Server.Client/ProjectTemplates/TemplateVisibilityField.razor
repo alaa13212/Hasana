@@ -1,0 +1,22 @@
+@using System.Linq.Expressions
+@using Hasana.Domain.Visibility
+@inject IStringLocalizer<Strings> Localizer
+
+<EnumField TEnum="ItemVisibility" Id="@Id" Label="@Localizer["TemplateVisibility"]" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+<p id="@($"{Id}-hint")" class="field-hint">@Localizer[Value == ItemVisibility.Private ? "PrivateTemplateHint" : "PublicTemplateHint"]</p>
+
+@code {
+    /// <summary>The picker's element id, which its hint and refusal ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter]
+    public ItemVisibility Value { get; set; }
+
+    [Parameter]
+    public EventCallback<ItemVisibility> ValueChanged { get; set; }
+
+    /// <summary>The form property that says who may use the template.</summary>
+    [Parameter]
+    public Expression<Func<ItemVisibility>> ValueExpression { get; set; } = null!;
+}

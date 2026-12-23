@@ -8,4 +8,7 @@ public sealed record CustomFieldOptionSummary(long Id, string Name) : INamed
 {
     /// <summary>The summary of <paramref name="option" />.</summary>
     public static CustomFieldOptionSummary From(IFieldOption option) => new(option.Id, option.Name);
+
+    /// <summary>The options of a field that is not saved yet, with these names in order, each known by its place from 1.</summary>
+    public static IReadOnlyList<CustomFieldOptionSummary> Unsaved(IEnumerable<string> names) => names.Select((name, index) => new CustomFieldOptionSummary(index + 1, name)).ToList();
 }

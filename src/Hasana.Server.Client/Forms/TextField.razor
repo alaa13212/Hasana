@@ -14,7 +14,7 @@ else if (IsWrapping)
 else
 {
     <InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="@($"input w-full {InputClass}")" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
-               autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy"
+               autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy" autofocus="@IsFocused"
                Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 }
 @if (Suggestions is not null)
@@ -76,6 +76,10 @@ else
     /// <summary>Whether a long answer wraps onto more lines instead of running out of the box; it stays one line of text.</summary>
     [Parameter]
     public bool IsWrapping { get; set; }
+
+    /// <summary>Whether a dialog that holds the field opens with it in focus.</summary>
+    [Parameter]
+    public bool IsFocused { get; set; }
 
     /// <summary>Whether the answer is text of several lines.</summary>
     [Parameter]

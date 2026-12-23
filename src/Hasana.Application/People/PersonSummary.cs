@@ -22,6 +22,9 @@ public sealed record PersonSummary(long Id, string Name, string Email)
     /// <summary>The summary of a team member, with no email.</summary>
     public static PersonSummary From(TeamMember member) => new(member.PersonId, member.Name, string.Empty);
 
+    /// <summary>The summary of the person with <paramref name="id" />, known by name alone.</summary>
+    public static PersonSummary Named(long id, string name) => new(id, name, string.Empty);
+
     /// <summary>The summary of a person as the author of what they, or their agent, did.</summary>
     public static PersonSummary Of(Person actor, bool isByAgent) => new(actor.Id, actor.NameAs(isByAgent), actor.Email);
 }

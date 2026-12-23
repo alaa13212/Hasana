@@ -1,0 +1,57 @@
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.ProjectTemplates;
+
+/// <summary>
+///     Project templates: whoever works on a team's projects makes, changes and deletes its templates. Everyone reads and uses a Public one, and only
+///     whoever may change it a Private one, a workspace admin among everyone else. No project made from one keeps a tie to it, and nothing of a template is
+///     recorded in any activity.
+/// </summary>
+[RemoteService]
+public interface IProjectTemplateService
+{
+    /// <summary>Every project template the caller may use, ordered by name.</summary>
+    Task<IReadOnlyList<ProjectTemplateSummary>> GetTemplatesAsync(CancellationToken cancellationToken);
+
+    /// <summary>A project template with everything it holds; refuses with <see cref="Refusal.UnknownProjectTemplate" />.</summary>
+    Task<ProjectTemplateDetail> GetTemplateAsync(long templateId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Makes a project template that holds only the settings a new project of its kind starts with, and answers its id; refuses with <see cref="Refusal.UnknownTeam" /> and with
+    ///     <see cref="Refusal.ProjectTemplateChangeNotAllowed" /> unless the caller works on the team's projects.
+    /// </summary>
+    Task<long> CreateTemplateAsync(NewProjectTemplateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Makes a project template of a project's setup, without its tasks, dates, Key resources, attached files or history, and answers its id; refuses as
+    ///     <see cref="CreateTemplateAsync" /> does and with <see cref="Refusal.UnknownProject" /> for a project the caller may not read.
+    /// </summary>
+    Task<long> SaveProjectAsTemplateAsync(ProjectAsTemplateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Replaces what a project template holds and changes no project; refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.ProjectTemplateSavedMeanwhile" />
+    ///     when the template is at another version than the form names, and with <see cref="Refusal.UnknownPerson" /> and <see cref="Refusal.UnknownPortfolio" /> for a
+    ///     deactivated person or an unreadable portfolio it adds.
+    /// </summary>
+    Task ChangeTemplateAsync(ProjectTemplateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Deletes a project template for good, leaving the projects made from it as they are; refuses with <see cref="Refusal.UnknownProjectTemplate" /> and with
+    ///     <see cref="Refusal.ProjectTemplateChangeNotAllowed" /> unless the caller works on the owning team's projects.
+    /// </summary>
+    Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Makes a project from a project template, leaving out deactivated members and portfolios the caller may not change, and tells its owner and members. Refuses with
+    ///     <see cref="Refusal.UnknownProjectTemplate" /> and as making a project, naming its Project owner and setting its dates do.
+    /// </summary>
+    Task<ProjectFromTemplate> CreateProjectAsync(ProjectFromTemplateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The people who may be the Project owner of a new project of the team with <paramref name="teamId" />, by name; refuses with <see cref="Refusal.UnknownTeam" /> and with
+    ///     <see cref="Refusal.ProjectChangeNotAllowed" /> unless the caller works on the team's projects.
+    /// </summary>
+    Task<IReadOnlyList<PersonSummary>> GetOwnerCandidatesAsync(long teamId, CancellationToken cancellationToken);
+}

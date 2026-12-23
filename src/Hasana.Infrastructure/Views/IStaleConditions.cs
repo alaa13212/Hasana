@@ -11,4 +11,7 @@ internal interface IStaleConditions
     ///     field off it, and clears it on the others.
     /// </summary>
     Task MarkAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="MarkAsync" /> for a filter of the project template with <paramref name="templateId" />, which has its own sections, Tags and Custom fields and no tasks.</summary>
+    Task MarkInTemplateAsync(FilterGroup? filter, long templateId, CancellationToken cancellationToken);
 }

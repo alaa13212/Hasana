@@ -1,0 +1,14 @@
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Members.Any(member => member.IsDeactivated))
+{
+    <p id="deactivated-members" class="text-muted text-sm">@Localizer.WithUserText("DeactivatedTemplateMembers", new ListedText(Members.Where(member => member.IsDeactivated).Select(member => member.Name)))</p>
+}
+
+@code {
+    /// <summary>The project template's members, of whom the deactivated ones are named.</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<TemplateMemberSummary> Members { get; set; } = [];
+}

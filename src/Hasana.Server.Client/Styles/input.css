@@ -1337,6 +1337,29 @@
         border-block-start: 0;
     }
 
+    /* A project template's answers line up with the sections under them, and Save stays in sight below them all. */
+    .settings-page > .template-form,
+    .template-form .fieldset {
+        max-inline-size: none;
+    }
+
+    .template-form > .form-buttons {
+        margin: 0;
+    }
+
+    .template-save {
+        position: sticky;
+        inset-block-end: 0;
+        z-index: 5;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding-block: 0.75rem;
+        border-block-start: 1px solid var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
     .settings-page > :is(.btn, .link) {
         align-self: flex-start;
     }
@@ -2090,7 +2113,7 @@
     }
 
     /* A choice of which form the dialog holds sits under its title, lined up with the fields. */
-    .dialog-box > .choice-chips {
+    .dialog-box > :is(.choice-chips, .dialog-choice) {
         padding-block: 1rem 0.25rem;
         padding-inline: 1.25rem;
     }
