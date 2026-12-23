@@ -24,6 +24,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     [Parameter]
     public bool IsDoneGrouped { get; set; }
 
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
     /// <summary>The id of the task open beside the layout; null for none.</summary>
     [Parameter]
     public long? OpenTaskId { get; set; }
@@ -65,6 +69,19 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected override long OwnerId => Detail.Id;
 
     protected override SectionCalls Calls => new(ProjectService.RenameSectionAsync, ProjectService.MoveSectionAsync, ProjectService.RemoveSectionAsync);
+
+    /// <summary>Puts the cursor in the add-task row of the first section shown.</summary>
+    public async Task BeginAddAsync()
+    {
+        if (ShownSections.FirstOrDefault() is not { } first)
+            return;
+
+        await ShowSectionAsync(first);
+        await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
+    }
+
+    /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
+    protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
 
     protected override string DropListName(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
 

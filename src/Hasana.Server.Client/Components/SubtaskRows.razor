@@ -12,15 +12,16 @@
     <ItemList TItem="TaskRow" Id="@($"task-{TaskId}-subtasks")" Items="_subtasks" EmptyText="@Localizer["NoSubtasks"]" IsPlain="true"
               ItemId="@(subtask => $"task-{subtask.Id}")" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
         <ItemTemplate Context="subtask">
-            <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
-            <button type="button" class="list-col-grow link text-start" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
-                <UserText Text="@subtask.Name"/>
-            </button>
-            @if (subtask.IsToReassign)
-            {
-                <ReassignmentFlag/>
-            }
-            <TaskRowFacts Task="subtask"/>
+            <div class="task-cell-name">
+                <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
+                <div class="task-name-line">
+                    <button type="button" class="task-name link" title="@subtask.Name" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
+                        <UserText Text="@subtask.Name"/>
+                    </button>
+                    <TaskFlags Task="subtask"/>
+                </div>
+            </div>
+            <TaskRowCells Task="subtask" Today="Today"><Lead><TaskAssignee Task="subtask"/></Lead></TaskRowCells>
         </ItemTemplate>
     </ItemList>
 </div>
@@ -36,6 +37,10 @@
     /// <summary>The project view the rows sit in, with which they are read again.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Project { get; set; } = null!;
+
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
 
     /// <summary>The id of the task open beside the list; null for none.</summary>
     [Parameter]

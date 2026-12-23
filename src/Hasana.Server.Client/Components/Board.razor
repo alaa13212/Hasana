@@ -101,7 +101,7 @@
                     {
                         <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
                     }
-                    <TaskDateFacts Task="task"/>
+                    <TaskDateFacts Task="task" Today="Today"/>
                     @if (task.Assignee is { } assignee)
                     {
                         <span class="ms-auto"><PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/></span>

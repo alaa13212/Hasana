@@ -2,7 +2,7 @@
           ButtonClass="@($"btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}")" ContentClass="@ContentClass">
     <ButtonContent>
         <Icon Name="ButtonIcon" Class="size-4"/>
-        <span class="@(IsTextShown ? null : "sr-only")">@(ButtonWords ?? (RenderFragment)(builder => builder.AddContent(0, ButtonText)))</span>
+        <span class="@(IsTextShown ? "btn-words" : "sr-only")">@(ButtonWords ?? (RenderFragment)(builder => builder.AddContent(0, ButtonText)))</span>
     </ButtonContent>
     <ChildContent>
         @ChildContent

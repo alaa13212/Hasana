@@ -7,8 +7,8 @@
 
 <div class="drawer-side z-20">
     <label for="@MainLayout.DRAWER_ID" class="drawer-overlay" aria-label="@Localizer["CloseMenu"]"></label>
-    <div class="app-sidebar flex min-h-full w-64 flex-col gap-4 p-3">
-        <Brand Class="px-2 pt-1"/>
+    <div class="app-sidebar flex min-h-full w-64 flex-col gap-3 p-3">
+        <Brand Class="px-2 pt-0.5"/>
 
         @* Personal places first, then the shared work, then the workspace's own settings. *@
         <ul class="menu app-nav">
@@ -19,7 +19,7 @@
 
         <ul class="menu app-nav">
             <li class="menu-title">@Localizer["WorkMenu"]</li>
-            <SideNavLink Href="@ProjectsPage.ROUTE.TrimStart('/')" Text="@Localizer["Projects"]" Icon="IconName.Projects"/>
+            <ProjectsNavLink/>
             <SideNavLink Href="@PortfoliosPage.ROUTE.TrimStart('/')" Text="@Localizer["Portfolios"]" Icon="IconName.Portfolio"/>
             <SideNavLink Href="@TeamsPage.ROUTE.TrimStart('/')" Text="@Localizer["Teams"]" Icon="IconName.Teams"/>
         </ul>

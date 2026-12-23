@@ -3729,9 +3729,6 @@
   <data name="YourMove" xml:space="preserve">
     <value>دورك</value>
   </data>
-  <data name="WaitingOnOthersCount" xml:space="preserve">
-    <value>بانتظار الآخرين ({0})</value>
-  </data>
   <data name="CompletedThisWeek" xml:space="preserve">
     <value>المكتمل هذا الأسبوع</value>
   </data>
@@ -6566,5 +6563,29 @@
   </data>
   <data name="DrawDependency" xml:space="preserve">
     <value>اسحب إلى شريط آخر لتنتظر مهمته هذه المهمة</value>
+  </data>
+  <data name="SectionTasks" xml:space="preserve">
+    <value>المهام في {0}</value>
+  </data>
+  <data name="AddProjectTask" xml:space="preserve">
+    <value>إضافة مهمة</value>
+  </data>
+  <data name="ProjectColumn" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="ViewsUnsaved" xml:space="preserve">
+    <value>العروض، بتغييرات غير محفوظة</value>
+  </data>
+  <data name="ProjectDatesOf" xml:space="preserve">
+    <value>تواريخ المشروع: {0}</value>
+  </data>
+  <data name="ProjectFinishBy" xml:space="preserve">
+    <value>الانتهاء المستهدف {0}</value>
+  </data>
+  <data name="ProjectStartsOn" xml:space="preserve">
+    <value>يبدأ {0}</value>
+  </data>
+  <data name="SetProjectDates" xml:space="preserve">
+    <value>تحديد تواريخ المشروع</value>
   </data>
 </root>

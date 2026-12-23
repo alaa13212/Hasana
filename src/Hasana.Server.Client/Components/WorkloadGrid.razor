@@ -54,7 +54,7 @@
                 WorkloadSeat seat = new(group.TeamId, member.Person.Id);
                 <div @key="@($"name-{row}")" id="@($"workload-member-{row}")" class="workload-name" data-drop-slot="@row">
                     <button id="@($"workload-toggle-{row}")" type="button" class="workload-who workload-toggle" dir="@Language.Current.HtmlDirection"
-                            aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"workload-tasks-{row}")" title="@Localizer["WorkloadShowTasks"]" @onclick="() => ToggleAsync(row)">
+                            aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"workload-tasks-{row}")" title="@Localizer["WorkloadShowTasks"]" @onclick="() => _open.ToggleAsync(row)">
                         <Icon Name="IconName.ChevronRight" Class="size-4 shrink-0"/>
                         <PersonAvatar PersonId="member.Person.Id" Name="@member.Person.Name" IsSmall="true"/>
                         <span class="min-w-0">
@@ -91,10 +91,9 @@
 
 @code {
     private const string OPEN_ROWS_KEY = "hasana.workload-open-rows";
-    private const char ROW_SEPARATOR = ' ';
     private const string INTAKE_SLOT = "intake-";
 
-    private HashSet<string> _open = new();
+    private StoredNames _open = null!;
 
     private decimal _peak;
     private ElementReference _grid;
@@ -122,23 +121,17 @@
     [Parameter]
     public EventCallback<WorkloadMove> OnMove { get; set; }
 
-    protected override async Task OnInitializedAsync() =>
-        _open = (await Storage.GetAsync(OPEN_ROWS_KEY) ?? string.Empty).Split(ROW_SEPARATOR, StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+    protected override Task OnInitializedAsync()
+    {
+        _open = new StoredNames(Storage, OPEN_ROWS_KEY);
+        return _open.LoadAsync();
+    }
 
     /// <summary>The key of a member's row in a team's group, the same on every Workload that shows the team.</summary>
     private static string RowOf(WorkloadGroup group, WorkloadMember member) => $"{group.TeamId}-{member.Person.Id}";
 
     /// <summary>The name of a team's Intake row, which a bar dragged from it names.</summary>
     private static string IntakeSlotOf(long teamId) => INTAKE_SLOT + teamId.ToInvariantString();
-
-    /// <summary>Opens or closes a member's row and remembers the open rows in this browser.</summary>
-    private async Task ToggleAsync(string row)
-    {
-        if (!_open.Remove(row))
-            _open.Add(row);
-
-        await Storage.SetAsync(OPEN_ROWS_KEY, string.Join(ROW_SEPARATOR, _open));
-    }
 
     /// <summary>
     ///     Picks the week a bar was clicked in on a narrow screen, where its pane rises as a sheet, keeping the pane open when that week's already is, since a

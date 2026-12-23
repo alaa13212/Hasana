@@ -236,6 +236,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
 
         Assert.Contains("view=timeline", Navigation.Uri);
         Assert.Equal((TaskFilter.All, TaskSort.Position), (ProjectLoads()[^1].Filter, ProjectLoads()[^1].Sort));
+        OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-view, #sort-menu"));
 
         page.Find("#filter-menu").Click();

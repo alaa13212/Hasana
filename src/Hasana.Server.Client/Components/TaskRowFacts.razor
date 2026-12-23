@@ -1,6 +1,6 @@
 @using Hasana.Application.Tasks
 
-<TaskDateFacts Task="Task"/>
+<TaskDateFacts Task="Task" Today="Today"/>
 <span class="task-assignee">
     @if (Task.Assignee is { } assignee)
     {
@@ -13,4 +13,8 @@
     /// <summary>The task whose assignee, dates and status end its row.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
+
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
 }

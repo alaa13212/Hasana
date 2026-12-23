@@ -74,8 +74,9 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(component => component.ProjectId, 1));
 
-        AngleSharp.Dom.IElement date = page.Find($"[title='{paused}']");
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), date.TextContent);
+        AngleSharp.Dom.IElement date = page.Find("#task-1 .task-cell-due [title]");
+        Assert.StartsWith(paused, date.GetAttribute("title"), StringComparison.Ordinal);
+        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), date.GetAttribute("title"));
         Assert.Contains("text-muted", date.GetAttribute("class"));
         Assert.DoesNotContain("text-error", date.GetAttribute("class"));
         Assert.NotNull(date.QuerySelector("svg"));

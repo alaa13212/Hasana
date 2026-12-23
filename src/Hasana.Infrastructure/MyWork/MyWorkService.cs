@@ -58,7 +58,7 @@ internal sealed class MyWorkService(
             .Skip(Math.Max(query.Offset, 0)).Take(query.Count ?? int.MaxValue).ToArray();
         IQueryable<TaskItem> onPage = shown.Where(task => pageIds.Contains(task.Id));
         Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(onPage, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
-        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, onPage, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
+        Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, onPage, cancellationToken)).ToDictionary(page => page.Id);
         List<MyTaskSection> sections = await db.MyTaskSections.AsNoTracking().Where(section => section.PersonId == scope.PersonId)
             .OrderBy(section => section.Position).ToListAsync(cancellationToken);
         HashSet<long> sectionIds = sections.Select(section => section.Id).ToHashSet();
@@ -70,8 +70,14 @@ internal sealed class MyWorkService(
                 RowsOf(board.YourMove.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) == section.Id)))).ToList());
 
         List<MyTaskRow> RowsOf(IEnumerable<long> taskIds) => taskIds.Where(read.ContainsKey)
-            .Select(taskId => MyTaskRow.From(read[taskId], new MyTaskReadout(scope.PersonId, pages.GetValueOrDefault(taskId), board.Back.Contains(taskId), board.Owed.GetValueOrDefault(taskId, []))))
+            .Select(taskId => MyTaskRow.From(read[taskId], ReadoutOf(taskId)))
             .ToList();
+
+        MyTaskReadout ReadoutOf(long taskId)
+        {
+            TaskPage? page = pages.GetValueOrDefault(taskId);
+            return new MyTaskReadout(scope.PersonId, page?.PageProjectId, page?.PageProjectName, board.Back.Contains(taskId), board.Owed.GetValueOrDefault(taskId, []));
+        }
     }
 
     public Task MoveAsync(MoveMyTaskForm form, CancellationToken cancellationToken)

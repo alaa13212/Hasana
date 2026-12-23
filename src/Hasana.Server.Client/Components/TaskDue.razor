@@ -1,0 +1,37 @@
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Dates is not { Start: null, End: null })
+{
+    <span class="@($"inline-flex min-w-0 items-center gap-1 text-sm whitespace-nowrap {(Task.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Title">
+        @if (Task.IsPaused)
+        {
+            <Icon Name="IconName.Pause" Class="size-3.5 shrink-0"/>
+            <span class="sr-only">@Localizer["DueDatePaused"]</span>
+        }
+        <span class="truncate">@(Today is { } today ? Localizer.ShortDates(Dates, today) : Dates.ToShortDates())</span>
+    </span>
+}
+
+@code {
+    /// <summary>The task whose Start date and Due date are shown.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    private DateRange Dates => new(Task.StartDate, Task.DueDate);
+
+    /// <summary>Each of the task's dates in full, a line for each.</summary>
+    private string Title => string.Join('\n', new[]
+    {
+        Line("StartDate", Task.StartDate),
+        Line(Task.IsPaused ? "DueDatePaused" : Task.IsMilestone ? "MilestoneDate" : "DueDate", Task.DueDate),
+        Line("OriginalDueDate", Task.OriginalDueDate == Task.DueDate ? null : Task.OriginalDueDate),
+    }.OfType<string>());
+
+    private string? Line(string key, DateOnly? date) => date is { } day ? $"{Localizer[key]}: {day.ToShortDate()}" : null;
+}

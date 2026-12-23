@@ -3729,9 +3729,6 @@
   <data name="YourMove" xml:space="preserve">
     <value>Your move</value>
   </data>
-  <data name="WaitingOnOthersCount" xml:space="preserve">
-    <value>Waiting on others ({0})</value>
-  </data>
   <data name="CompletedThisWeek" xml:space="preserve">
     <value>Completed this week</value>
   </data>
@@ -6566,5 +6563,29 @@
   </data>
   <data name="DrawDependency" xml:space="preserve">
     <value>Drag onto another bar to make that task wait on this one</value>
+  </data>
+  <data name="SectionTasks" xml:space="preserve">
+    <value>Tasks in {0}</value>
+  </data>
+  <data name="AddProjectTask" xml:space="preserve">
+    <value>Add task</value>
+  </data>
+  <data name="ProjectColumn" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="ViewsUnsaved" xml:space="preserve">
+    <value>Views, with unsaved changes</value>
+  </data>
+  <data name="ProjectDatesOf" xml:space="preserve">
+    <value>Project dates: {0}</value>
+  </data>
+  <data name="ProjectFinishBy" xml:space="preserve">
+    <value>Target finish {0}</value>
+  </data>
+  <data name="ProjectStartsOn" xml:space="preserve">
+    <value>Starts {0}</value>
+  </data>
+  <data name="SetProjectDates" xml:space="preserve">
+    <value>Set project dates</value>
   </data>
 </root>

@@ -57,6 +57,25 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Empty(shell.FindAll("#pinned-projects"));
     }
 
+    [Fact]
+    public async Task Only_the_pinned_project_shows_as_current_on_its_page_and_Projects_does_on_any_other()
+    {
+        UseLanguage("en");
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default),
+            [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsPinned = true }]);
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(DefaultServerAnswers.LAUNCH, true));
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        navigation.NavigateTo(ProjectPage.RouteOf(DefaultServerAnswers.LAUNCH));
+        Assert.Equal(["projects/1"], CurrentPlaces());
+
+        navigation.NavigateTo(ProjectPage.RouteOf(DefaultServerAnswers.LAUNCH + 10));
+        Assert.Equal(["projects"], CurrentPlaces());
+
+        IEnumerable<string?> CurrentPlaces() => shell.FindAll(".app-sidebar a.active, .app-sidebar a.menu-active").Select(link => link.GetAttribute("href"));
+    }
+
     [Theory]
     [InlineData("en", "Inbox")]
     [InlineData("ar", "الوارد")]

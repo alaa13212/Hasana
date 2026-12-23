@@ -65,6 +65,17 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task My_Tasks_names_the_project_each_task_opens_in()
+    {
+        long sketch = await _mona.QuickAddOwnAsync(_project, "Sketch");
+        long trailer = await _mona.QuickAddOwnAsync(await _mona.CreateProjectAsync("Trailer", _art), "Cut");
+
+        MyTasks mine = await MineAsync(_mona);
+
+        Assert.Equal([(sketch, "Spring release"), (trailer, "Trailer")], mine.YourMove.Select(row => (row.Task.Id, row.ProjectName)).OrderBy(row => row.Id));
+    }
+
+    [Fact]
     public async Task A_task_under_review_waits_on_others_is_the_reviewers_move_and_returns_to_the_top_marked_when_a_verdict_arrives()
     {
         long reviewed = await _mona.QuickAddOwnAsync(_project, "Reviewed");

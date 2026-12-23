@@ -75,6 +75,9 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// <summary><paramref name="text" /> with each run of whitespace, such as markup's line breaks, made one space.</summary>
     protected static string Flat(string text) => Whitespace().Replace(text, " ");
 
+    /// <summary>Opens the Views menu of <paramref name="page" />, which holds what saves, resets and manages its views.</summary>
+    protected static void OpenViewMenu<TPage>(IRenderedComponent<TPage> page) where TPage : IComponent => page.Find("#view-menu-toggle").Click();
+
     /// <summary>Renders the page as the shell does for <paramref name="person" /> signed in.</summary>
     protected IRenderedComponent<TPage> RenderSignedIn<TPage>(SignedInPerson person) where TPage : IComponent =>
         Render<CascadingValue<SignedInPerson>>(parameters => parameters

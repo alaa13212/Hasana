@@ -112,4 +112,6 @@ public enum IconName
     Milestone,
 
     Lock,
+
+    Bookmark,
 }
