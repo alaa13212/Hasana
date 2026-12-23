@@ -40,14 +40,14 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     /// <summary>The named view the page shows, as the server holds it; null while the page shows none.</summary>
     protected SavedViewSummary? ActiveView { get; private set; }
 
-    /// <summary>Whether the address named a named view that is gone, so the page opened on its default.</summary>
+    /// <summary>Whether the address named a named view that is gone.</summary>
     protected bool IsViewGone { get; private set; }
 
     protected override bool IsAddressNaming => Where is not null || SortText is not null;
 
     protected sealed override object Named => (Target, NamedView);
 
-    protected sealed override object Asked => (FilterAddress.Write(Filter), Sort, IsSortDescending, AskedBesides);
+    protected override object Asked => (FilterAddress.Write(Filter), Sort, IsSortDescending, AskedBesides);
 
     /// <summary>What the page asks the server by besides its filter and sort order; null for nothing.</summary>
     protected virtual object? AskedBesides => null;
@@ -67,6 +67,8 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     {
         if (SortAddress.Read(SortText) is var (sort, isDescending))
             ApplySort(sort, isDescending);
+        else if (IsAddressBehind || (_appliedViewId is not null && NamedView != _appliedViewId))
+            ApplyOwnSort();
 
         if (_parsedText == Where)
             return;
@@ -76,23 +78,25 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     }
 
     /// <summary>Shows the named view whenever the address names another, or the default of a page newly shown. A named view that is gone opens the default.</summary>
-    protected sealed override async Task<bool> TryShowViewAsync(bool isNewPage)
+    protected sealed override async Task<bool> TryShowViewAsync(bool shouldShow)
     {
         if (!IsViewLinked)
-            return await base.TryShowViewAsync(isNewPage);
+            return await base.TryShowViewAsync(shouldShow);
 
         if (NamedView is not { } viewId)
         {
             _appliedViewId = null;
             ActiveView = null;
-            return await base.TryShowViewAsync(isNewPage);
+            return await base.TryShowViewAsync(shouldShow);
         }
 
-        if (viewId != _appliedViewId)
+        if (viewId != _appliedViewId || _showingView is { IsCompleted: true, IsCompletedSuccessfully: false })
         {
             _appliedViewId = viewId;
             _showingView = TryShowNamedViewAsync(viewId);
         }
+        else if (shouldShow)
+            ShowNamedView();
 
         return await _showingView;
     }
@@ -173,7 +177,7 @@ public abstract class NamedViewPageBase : DefaultedPageBase
         [SortAddress.QUERY] = settings.Sort == TaskSort.Position && !settings.IsSortDescending ? null : SortAddress.Write(settings.Sort, settings.IsSortDescending),
     };
 
-    /// <summary>Orders the page by <paramref name="sort" />, naming it in the address so that the page keeps it over its default.</summary>
+    /// <summary>Orders the page by <paramref name="sort" /> and names it in the address.</summary>
     protected Task SortAsync(TaskSort sort) => ChangeSortAsync(sort, sort != TaskSort.Position && IsSortDescending);
 
     protected Task SortDescendingAsync(bool isDescending) => ChangeSortAsync(Sort, isDescending);
@@ -195,13 +199,25 @@ public abstract class NamedViewPageBase : DefaultedPageBase
 
         ActiveView = view;
         IsViewGone = view is null;
-        SavedViewSettings? saved = view is null ? Default?.View?.Settings : view.Settings;
+        ShowNamedView();
+        return true;
+    }
+
+    /// <summary>Shows the page by the named view it read, or by its default once that is gone, unless the address names something else.</summary>
+    private void ShowNamedView()
+    {
+        SavedViewSettings? saved = ActiveView is null ? Default?.View?.Settings : ActiveView.Settings;
         if (saved is not null && !IsAddressNaming)
             ShowAndNavigate(saved);
         else if (IsViewGone)
             NavigateAfterRender(AddressOf(Current));
+    }
 
-        return true;
+    /// <summary>Orders the page by its default, or in its own order when it has none or the address names something else.</summary>
+    private void ApplyOwnSort()
+    {
+        SavedViewSettings? saved = IsAddressNaming ? null : Default?.View?.Settings;
+        ApplySort(saved?.Sort ?? TaskSort.Position, saved?.IsSortDescending ?? false);
     }
 
     private void ApplySort(TaskSort sort, bool isDescending)

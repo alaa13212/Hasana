@@ -172,6 +172,8 @@
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
 
+    protected override object Asked => FilterAddress.Write(Filter) ?? string.Empty;
+
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
     protected override SavedViewSettings Current => new() { Layout = IsBoard ? ViewLayout.Board : ViewLayout.List, Where = Filter };

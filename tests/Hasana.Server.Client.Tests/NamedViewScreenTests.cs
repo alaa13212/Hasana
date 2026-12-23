@@ -449,6 +449,49 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.DoesNotContain("view=board", Navigation.Uri);
     }
 
+    [Fact]
+    public async Task The_My_Tasks_board_picked_while_the_defaults_rows_load_stays_with_one_load()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<PageDefault> reading = Server.HoldNext<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
+        Server.HoldNext<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default));
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        reading.SetResult(new PageDefault(new SavedViewSummary(BOARD, "Late", true, new SavedViewSettings { Where = LATE }), true));
+        page.WaitForAssertion(() => Assert.Single(MyTasksLoads()));
+
+        await page.InvokeAsync(() => Navigation.NavigateTo(page.Find("#view-board").GetAttribute("href")!));
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#my-board")));
+        Assert.EndsWith("?view=board", Navigation.Uri);
+        Assert.Equal(2, MyTasksLoads().Count);
+        Assert.Null(LastMyTasks().Where);
+    }
+
+    [Fact]
+    public void A_sort_in_the_address_of_My_Tasks_loads_nothing()
+    {
+        UseLanguage("en");
+        Render<MyTasksPage>();
+
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}?sort=DueDate");
+
+        Assert.Single(MyTasksLoads());
+    }
+
+    [Fact]
+    public void The_Intake_tab_leaves_a_view_for_the_Intakes_own_order()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo($"{IntakePage.PathOf(TEAM)}?named={BY_DUE_DATE}");
+        IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
+        Server.ClearCalls();
+
+        Navigation.NavigateTo(page.Find("#team-intake").GetAttribute("href")!);
+
+        Assert.Equal(TaskSort.Position, Assert.Single(IntakeLoads()).Sort);
+        Assert.Equal("Views", page.Find("#view-menu-toggle").TextContent.Trim());
+    }
+
     private static void PickView(IRenderedComponent<MyTasksPage> page, long viewId)
     {
         page.Find("#view-menu-toggle").Click();
@@ -457,7 +500,9 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
 
     private IReadOnlyList<IntakeQuery> IntakeLoads() => Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default));
 
-    private MyTasksQuery LastMyTasks() => Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default)).Last();
+    private IReadOnlyList<MyTasksQuery> MyTasksLoads() => Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default));
+
+    private MyTasksQuery LastMyTasks() => MyTasksLoads()[^1];
 
     private IReadOnlyList<ViewReference> ViewsRead() => Server.Sent<ISavedViewService, ViewReference>(service => service.GetViewAsync(default!, default));
 
