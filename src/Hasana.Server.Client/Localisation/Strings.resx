@@ -283,10 +283,10 @@
     <value>No invites are waiting.</value>
   </data>
   <data name="InviteExpiresOn" xml:space="preserve">
-    <value>Expires {0:d}</value>
+    <value>Expires {0}</value>
   </data>
   <data name="InviteExpiredOn" xml:space="preserve">
-    <value>Expired {0:d}</value>
+    <value>Expired {0}</value>
   </data>
   <data name="Resend" xml:space="preserve">
     <value>Resend</value>
@@ -2827,7 +2827,7 @@
     <value>{0} and what goes with it are removed for good. This cannot be undone.</value>
   </data>
   <data name="DeletedOnBy" xml:space="preserve">
-    <value>Deleted {0:d} by {1}, purged {2:d}</value>
+    <value>Deleted {0} by {1}, purged {2}</value>
   </data>
   <data name="DeletedIn" xml:space="preserve">
     <value>In {0}</value>
@@ -3547,7 +3547,7 @@
     <value>A personal access token from the Asana developer console. It is stored encrypted.</value>
   </data>
   <data name="AsanaTokenSaved" xml:space="preserve">
-    <value>The token ending {0} was saved by {1} on {2:g}.</value>
+    <value>The token ending {0} was saved by {1} on {2}.</value>
   </data>
   <data name="AsanaReplaceToken" xml:space="preserve">
     <value>Replace token</value>

@@ -48,6 +48,18 @@ public sealed class FormatterTests : LocalisedContextBase
         _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("riyadh", TimeSpan.FromHours(3), "Riyadh", "Riyadh"));
         UseLanguage("en");
 
-        Assert.Equal("8 Dec 2026 3:00 PM", PlainSpaces(Services.GetRequiredService<IFormatter>().BrowserTime(NOW)));
+        Assert.Equal("8 Dec 3:00 PM", PlainSpaces(Services.GetRequiredService<IFormatter>().BrowserTime(NOW)));
+    }
+
+    [Theory]
+    [InlineData("en", 0, "8 Dec")]
+    [InlineData("en", 30, "7 Jan 2027")]
+    [InlineData("ar", 0, "8 ديسمبر")]
+    [InlineData("ar", 30, "7 يناير 2027")]
+    public void A_moments_date_has_its_year_only_when_that_is_not_the_current_one(string code, int days, string date)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(date, Services.GetRequiredService<IFormatter>().BrowserDate(NOW.AddDays(days)));
     }
 }

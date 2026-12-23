@@ -35,9 +35,9 @@ public sealed class UpNextTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Up next", "Review you owe", "Tomorrow", "Thursday", "Your task")]
-    [InlineData("ar", "التالي", "مراجعة مطلوبة منك", "غدًا", "الخميس", "مهمتك")]
-    public void What_waits_after_today_is_listed_the_soonest_first(string code, string title, string review, string tomorrow, string later, string own)
+    [InlineData("en", "Up next", "Review you owe", "9 Dec", "10 Dec", "Your task")]
+    [InlineData("ar", "التالي", "مراجعة مطلوبة منك", "9 ديسمبر", "10 ديسمبر", "مهمتك")]
+    public void What_waits_after_today_is_listed_the_soonest_first(string code, string title, string review, string reviewDue, string decisionDue, string own)
     {
         UseLanguage(code);
         AnswerMine(Assigned(14, null), Assigned(13, TODAY.AddDays(20)), Owed(12, OwedKind.Decision), Owed(11, OwedKind.Review));
@@ -47,8 +47,8 @@ public sealed class UpNextTests : LocalisedContextBase
         Assert.Equal(title, home.Find("#up-next h2").TextContent.Trim());
         Assert.Equal(["next-review-11", "next-decision-12", "next-task-13", "next-task-14"], RowIds(home));
         Assert.Contains(review, home.Find("#next-review-11").TextContent);
-        Assert.Equal(tomorrow, home.Find("#next-review-11 .due-when").TextContent);
-        Assert.Equal(later, home.Find("#next-decision-12 .due-when").TextContent);
+        Assert.Equal(reviewDue, home.Find("#next-review-11 .due-when").TextContent);
+        Assert.Equal(decisionDue, home.Find("#next-decision-12 .due-when").TextContent);
         Assert.Contains(own, home.Find("#next-task-14").TextContent);
         Assert.Empty(home.FindAll("#next-task-14 .due-when"));
         Assert.Equal(Home.PathOf(11), home.Find("#next-review-11 a").GetAttribute("href"));
@@ -76,7 +76,7 @@ public sealed class UpNextTests : LocalisedContextBase
         Assert.Equal(["next-review-11", "next-task-13", "next-decision-11"], RowIds(home));
         Assert.Contains("Review you owe", home.Find("#next-review-11").TextContent);
         Assert.Contains("2 decisions you owe", home.Find("#next-decision-11").TextContent);
-        Assert.Equal("Thursday", home.Find("#next-decision-11 .due-when").TextContent);
+        Assert.Equal("10 Dec", home.Find("#next-decision-11 .due-when").TextContent);
 
         AnswerMine(Owing(11, new OwedOfKind(OwedKind.Decision, 1, TODAY.AddDays(2))));
         await home.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id)));

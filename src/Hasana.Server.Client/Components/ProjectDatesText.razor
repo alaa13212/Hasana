@@ -1,0 +1,26 @@
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Range is { Start: not null, End: not null })
+{
+    <WrittenDates Range="Range" IsLate="IsLate"/>
+}
+else
+{
+    <span class="@(IsLate ? "text-error font-medium" : null)">@Localizer.ProjectDates(Range, Localizer.ShortDates(Range, Calendar))</span>
+}
+
+@code {
+    /// <summary>The project's start date and Target finish.</summary>
+    [Parameter, EditorRequired]
+    public DateRange Range { get; set; }
+
+    /// <summary>Whether the Target finish has passed, which shows it red.</summary>
+    [Parameter]
+    public bool IsLate { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+}

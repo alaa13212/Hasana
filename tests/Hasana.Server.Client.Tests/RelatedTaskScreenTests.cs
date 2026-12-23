@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Filtering;
@@ -49,7 +48,7 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         IReadOnlyList<string> rows = pane.FindAll("#related-tasks .list-row").Select(row => row.TextContent).ToList();
         Assert.Equal(4, rows.Count);
         Assert.Contains("Rig the cape", rows[0]);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), rows[0]);
+        Assert.Contains(Written(DUE), rows[0]);
         Assert.Contains("Colour the mask", rows[1]);
         Assert.Contains("Draw the boots", rows[2]);
         Assert.Contains(privateTask, rows[3]);

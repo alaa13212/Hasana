@@ -28,7 +28,7 @@
         <span class="item-cell home-when">
             @if (line.DueDate is { } due)
             {
-                <span class="@($"due-when {(line.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Localizer[line.IsRequestedDate ? "NeedsItBy" : "DueWhen", due.ToShortDate().Isolated()]">@Localizer.ShortDate(due, Calendar)</span>
+                <span class="@($"due-when {(line.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Localizer[line.IsRequestedDate ? "NeedsItBy" : "DueWhen", Localizer.ShortDate(due, Calendar).Isolated()]">@Localizer.ShortDate(due, Calendar)</span>
             }
         </span>
     </ItemTemplate>

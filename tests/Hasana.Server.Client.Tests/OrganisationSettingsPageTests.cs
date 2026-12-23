@@ -226,7 +226,7 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Member capacity", "From", "6 open tasks", "8 open tasks", "8 Dec 2026")]
+    [InlineData("en", "Member capacity", "From", "6 open tasks", "8 open tasks", "8 Dec")]
     [InlineData("ar", "سعة العضو", "من", "المهام المفتوحة: 6", "المهام المفتوحة: 8", "2026")]
     public void The_change_list_says_who_changed_what_from_what_to_what_and_when(
         string code, string setting, string from, string before, string after, string date)

@@ -422,7 +422,7 @@
     }
 
     private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
-        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.ShortDate(calendar.DayOf(item.At), calendar);
+        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.DayHeading(calendar.DayOf(item.At), calendar);
 
     /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
     private async Task OpenAsync()

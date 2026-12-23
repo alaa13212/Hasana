@@ -2,7 +2,6 @@ using Bunit;
 using Hasana.Application.Projects;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Pages;
 
 namespace Hasana.Server.Client.Tests;
@@ -31,10 +30,10 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
 
         Assert.Contains(start, page.Find("#project-dates").TextContent);
         Assert.Contains(targetFinish, page.Find("#project-dates").TextContent);
-        Assert.Equal(START.ToShortDate(), page.Find("#project-start-date").TextContent.Trim());
-        Assert.Equal(FINISH.ToShortDate(), page.Find("#project-target-finish").TextContent.Trim());
-        Assert.Contains("text-error", page.Find("#project-target-finish").ClassList);
-        Assert.Equal(string.Format(was, FIRST_FINISH.ToShortDate()), page.Find("#project-first-target-finish").TextContent);
+        Assert.Equal(Written(START), page.Find("#project-start-date").TextContent.Trim());
+        Assert.Equal(Written(FINISH), page.Find("#project-target-finish").TextContent.Trim());
+        Assert.Equal(Written(FINISH), page.Find("#project-target-finish .text-error").TextContent);
+        Assert.Equal(string.Format(was, Written(FIRST_FINISH)), page.Find("#project-first-target-finish").TextContent);
         Assert.Equal(late, page.Find("#project-late").TextContent);
         AssertFitsAPhone(page);
     }
@@ -95,16 +94,16 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "2 Nov – 3 Dec", "Project dates: {0} – {1}", "Set project dates")]
-    [InlineData("ar", "2 نوفمبر – 3 ديسمبر", "تواريخ المشروع: {0} – {1}", "تحديد تواريخ المشروع")]
-    public void The_header_says_both_dates_on_one_short_line_with_the_whole_dates_on_hover(string code, string shortDates, string whole, string unset)
+    [InlineData("en", "2 Nov – 3 Dec", "Project dates: {0}", "Set project dates")]
+    [InlineData("ar", "2 نوفمبر – 3 ديسمبر", "تواريخ المشروع: {0}", "تحديد تواريخ المشروع")]
+    public void The_header_says_both_dates_on_one_line_named_on_hover(string code, string dates, string named, string unset)
     {
         UseLanguage(code);
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Dates = new ProjectDates(START, FINISH, FINISH, IsLate: false) });
-        AngleSharp.Dom.IElement dates = Show().Find("#project-dates-toggle");
+        AngleSharp.Dom.IElement toggle = Show().Find("#project-dates-toggle");
 
-        Assert.Equal(shortDates, Plain(dates.TextContent));
-        Assert.Equal(string.Format(whole, START.ToShortDate(), FINISH.ToShortDate()).Replace("\u200f", string.Empty), Plain(dates.GetAttribute("title")!));
+        Assert.Equal(dates, Plain(toggle.TextContent));
+        Assert.Equal(string.Format(named, dates), Plain(toggle.GetAttribute("title")!));
 
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL);
         Assert.Equal(unset, Plain(Show().Find("#project-dates-toggle").TextContent));
@@ -144,9 +143,9 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
 
         Assert.Equal(
         [
-            $"Mona Al-Saud {string.Format(cleared, FINISH.ToShortDate())}",
-            $"Mona Al-Saud {string.Format(moved, FIRST_FINISH.ToShortDate(), FINISH.ToShortDate())}",
-            $"Mona Al-Saud {string.Format(set, START.ToShortDate())}",
+            $"Mona Al-Saud {string.Format(cleared, Written(FINISH))}",
+            $"Mona Al-Saud {string.Format(moved, Written(FIRST_FINISH), Written(FINISH))}",
+            $"Mona Al-Saud {string.Format(set, Written(START))}",
         ], list.FindAll(".activity-text").Select(text => text.TextContent.Trim()));
     }
 

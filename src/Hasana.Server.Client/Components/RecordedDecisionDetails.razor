@@ -5,6 +5,7 @@
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.Teams
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IRecordedDecisionService RecordedDecisions
@@ -49,7 +50,7 @@
             <div class="flex flex-col gap-1.5">
                 <p id="@($"{Id}-what")" class="text-lg font-semibold wrap-break-word"><UserText Text="@shown.Summary.What"/></p>
                 <p class="text-muted flex flex-wrap gap-x-3 text-sm">
-                    <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", shown.Summary.DecidedOn.ToShortDate()]</span>
+                    <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", Localizer.ShortDate(shown.Summary.DecidedOn, Calendar)]</span>
                     @if (shown.Summary.Deciders.Count > 0)
                     {
                         <span id="@($"{Id}-deciders")">@Localizer["RecordedDecisionDecidedBy"] <UserTextList Texts="shown.Summary.Deciders.Select(person => person.Name)"/></span>
@@ -144,7 +145,7 @@
                                     <span class="wrap-break-word"><UserText Text="@(change.FromWhat ?? string.Empty)"/></span>
                                     @if (change.FromDecidedOn is { } before)
                                     {
-                                        <span>@Localizer["RecordedDecisionDecidedOn", before.ToShortDate()]</span>
+                                        <span>@Localizer["RecordedDecisionDecidedOn", Localizer.ShortDate(before, Calendar)]</span>
                                     }
                                     @if (change.FromDeciders is [_, ..] deciders)
                                     {
@@ -210,6 +211,10 @@
     private bool _isEditing;
     private IReadOnlyList<PersonSummary> _people = [];
     private long? _readFor;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The dialog's element id, which buttons open it by.</summary>
     [Parameter, EditorRequired]

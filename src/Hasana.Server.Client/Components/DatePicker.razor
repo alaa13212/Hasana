@@ -29,7 +29,7 @@
                 <div class="date-ends">
                     <button id="@($"{Id}-start")" type="button" class="date-end" aria-pressed="@(_isPickingStart ? "true" : "false")" @onclick="() => TurnTo(true)">
                         <span class="text-muted">@Localizer["StartDate"]</span>
-                        <span>@(ShownStart?.ToShortDate() ?? Localizer["AddProperty"].Value)</span>
+                        <span>@(TextOf(ShownStart))</span>
                     </button>
                     @if (Start is not null)
                     {
@@ -38,7 +38,7 @@
                     }
                     <button id="@($"{Id}-end")" type="button" class="date-end" aria-pressed="@(_isPickingStart ? "false" : "true")" @onclick="() => TurnTo(false)">
                         <span class="text-muted">@Label</span>
-                        <span>@(ShownEnd?.ToShortDate() ?? Localizer["AddProperty"].Value)</span>
+                        <span>@(TextOf(ShownEnd))</span>
                     </button>
                 </div>
             }
@@ -47,7 +47,7 @@
                 <div class="date-shortcuts">
                     @foreach ((string key, DateOnly day) in Shortcuts)
                     {
-                        <button @key="key" type="button" class="btn btn-sm" title="@day.ToShortDate()" @onclick="() => PickAsync(day)">@Localizer[key]</button>
+                        <button @key="key" type="button" class="btn btn-sm" title="@Localizer.ShortDate(day, Calendar)" @onclick="() => PickAsync(day)">@Localizer[key]</button>
                     }
                 </div>
             }
@@ -104,7 +104,7 @@
     private const int UNREACHABLE_TAB_INDEX = -1;
     private const int FORWARD = 1;
     private const int BACKWARD = -1;
-    private const string DAY_NAME_FORMAT = "M";
+    private const string DAY_NAME_FORMAT = "d MMMM";
     private const string DAY_CLASS = "btn btn-ghost date-day";
     private const string NON_WORKING_DAY_CLASS = "non-working-day";
     private const string OUTSIDE_DAY_CLASS = "outside-day";
@@ -188,9 +188,9 @@
     [Parameter]
     public bool IsIconShown { get; set; }
 
-    /// <summary>Whether the trigger tells the date as read today, such as "Tomorrow" or "24 Dec", with the whole date on hover.</summary>
+    /// <summary>Whether the date picked has passed, which the trigger shows red.</summary>
     [Parameter]
-    public bool IsShort { get; set; }
+    public bool IsLate { get; set; }
 
     /// <summary>The words the trigger shows while no date is picked; "Pick a date" when null.</summary>
     [Parameter]
@@ -219,17 +219,13 @@
             {
                 <Icon Name="IconName.Calendar" Class="size-4 shrink-0 opacity-70"/>
             }
-            @if (IsShort && Value is not null)
+            @if (Value is null)
             {
-                <span title="@(new DateRange(Start, Value).ToShortDates())">@Localizer.ShortDates(new DateRange(Start, Value), Calendar)</span>
+                <span class="text-muted">@(Placeholder ?? Localizer["PickDate"].Value)</span>
             }
             else
             {
-                @if (Start is { } from && Value is not null)
-                {
-                    <span id="@($"{Id}-from")">@from.ToShortDate() –</span>
-                }
-                <span class="@(Value is null ? "text-muted" : null)">@(Value?.ToShortDate() ?? Placeholder ?? Localizer["PickDate"].Value)</span>
+                <WrittenDates Range="new DateRange(Start, Value)" IsLate="IsLate"/>
             }
         </text>;
 
@@ -298,6 +294,9 @@
         _shouldFocusDay = false;
         await day.FocusAsync();
     }
+
+    /// <summary><paramref name="day" /> in words, or the words that offer to add one.</summary>
+    private string TextOf(DateOnly? day) => day is { } known ? Localizer.ShortDate(known, Calendar) : Localizer["AddProperty"];
 
     /// <summary>What shades the cell of <paramref name="day" />: a day off, and its place in the range.</summary>
     private string CellClass(DateOnly day, bool isWorkingDay) => string.Join(' ', new[]

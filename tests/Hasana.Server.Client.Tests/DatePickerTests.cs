@@ -10,7 +10,6 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class DatePickerTests : LocalisedContextBase
 {
-    private const string RIGHT_TO_LEFT_MARK = "\u200f";
     private const string KEYBOARD_MODULE = "./js/keyboard.js";
 
     private static readonly DateOnly WEDNESDAY = new(2026, 12, 9);
@@ -37,8 +36,8 @@ public sealed class DatePickerTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "11 Dec 2026")]
-    [InlineData("ar", "11/12/2026")]
+    [InlineData("en", "11 Dec")]
+    [InlineData("ar", "11 ديسمبر")]
     public void A_non_working_day_can_still_be_picked(string code, string shown)
     {
         UseLanguage(code);
@@ -50,7 +49,7 @@ public sealed class DatePickerTests : LocalisedContextBase
 
         Assert.Equal(new DateOnly(2026, 12, 11), picked);
         Assert.Empty(Days(picker));
-        Assert.Equal(shown, picker.Find("#due-date").TextContent.Replace(RIGHT_TO_LEFT_MARK, string.Empty).Trim());
+        Assert.Equal(shown, picker.Find("#due-date").TextContent.Trim());
     }
 
     [Theory]
@@ -247,7 +246,7 @@ public sealed class DatePickerTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "January 1")]
+    [InlineData("en", "1 January")]
     [InlineData("ar", "1 يناير")]
     public void The_days_of_the_months_beside_it_fill_six_weeks_and_can_be_picked(string code, string name)
     {
