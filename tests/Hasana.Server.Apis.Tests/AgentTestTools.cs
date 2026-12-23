@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Hasana.Application.Comments;
+using Hasana.Application.Forms;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Tasks;
 using Microsoft.AspNetCore.Hosting;
@@ -14,7 +15,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     tool call passes.
 /// </summary>
 [McpServerToolType]
-internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches)
+internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
     public static void ConfigureWebOnly(IWebHostBuilder builder)
@@ -46,4 +47,9 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Saves a search under a name.")]
     public Task<long> SaveSearchAsync(string name, string text, CancellationToken cancellationToken) =>
         savedSearches.SaveSearchAsync(new NewSavedSearchForm { Name = name, Content = new SavedSearchContent { Text = text } }, cancellationToken);
+
+    [McpServerTool(Name = "test_make_form", ReadOnly = false)]
+    [Description("Makes a Form in a project.")]
+    public Task<long> MakeFormAsync(long projectId, string name, CancellationToken cancellationToken) =>
+        forms.CreateFormAsync(new NewFormForm { ProjectId = projectId, Name = name }, cancellationToken);
 }

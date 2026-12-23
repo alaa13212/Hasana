@@ -41,11 +41,20 @@ public static class ProjectLink
     /// <summary>The last segment of the path that edits a Status update.</summary>
     public const string EDIT_SEGMENT = "edit";
 
+    /// <summary>The segment of the path of a project's Forms page, which the page that edits a Form extends with its id.</summary>
+    public const string FORMS_SEGMENT = "forms";
+
     /// <summary>The path of a project's page.</summary>
     public static string PathOf(long projectId) => $"{ROOT}/{projectId}";
 
     /// <summary>The path of a project's settings page.</summary>
     public static string SettingsPathOf(long projectId) => $"{PathOf(projectId)}/{SETTINGS_SEGMENT}";
+
+    /// <summary>The path of a project's Forms page.</summary>
+    public static string FormsPathOf(long projectId) => $"{PathOf(projectId)}/{FORMS_SEGMENT}";
+
+    /// <summary>The path of the page that edits a Form of a project.</summary>
+    public static string FormPathOf(long projectId, long formId) => $"{FormsPathOf(projectId)}/{formId}";
 
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";

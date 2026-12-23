@@ -1,0 +1,93 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<ItemList TItem="FormQuestionForm" Id="form-questions" Label="@Localizer["FormQuestions"]" Items="Content.Questions" EmptyText="@string.Empty" ItemKey="question => question" ItemClass="RowClass">
+    <ItemTemplate Context="question">
+        <span class="list-col-grow flex flex-col">
+            <button id="@($"form-question-{Content.Questions.IndexOf(question)}")" type="button" class="row-link text-start font-medium wrap-anywhere" aria-pressed="@(question == Selected ? "true" : "false")"
+                    @onclick="() => OnOpened.InvokeAsync(question)"><QuestionWords Question="question"/></button>
+            <span class="text-muted text-sm">@Localizer.ListOfWords(FactsOf(question))</span>
+            @if (question != Selected)
+            {
+                <FieldMessages Field="new FieldIdentifier(question, nameof(FormQuestionForm.Label))"/>
+                <FieldMessages Field="new FieldIdentifier(question, nameof(FormQuestionForm.HelpText))"/>
+            }
+        </span>
+    </ItemTemplate>
+</ItemList>
+<FieldMessages Field="new FieldIdentifier(Content, nameof(FormContentForm.Questions))"/>
+<DropdownMenu ButtonId="add-question" ContentId="@MENU_ID" ButtonIcon="IconName.Plus" ButtonText="@Localizer["AddQuestion"]" AriaLabel="@Localizer["AddQuestion"]" IsTextShown="true"
+              IsStartAligned="true" ContentClass="action-menu question-menu" IsOpen="_isAdding" IsOpenChanged="ShowMenu">
+    @foreach (FormQuestionKind kind in KINDS)
+    {
+        <ActionButton Id="@($"add-question-{kind}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer.Name(kind)" OnClick="() => AddAsync(new FormQuestionForm { Kind = kind })"/>
+    }
+    @if (!Content.Questions.Any(question => question.Fills == FormAnswerPlace.RequestedDate))
+    {
+        <ActionButton Id="add-question-requested-date" Class="btn-ghost btn-sm justify-start" Text="@Localizer["WhenDoYouNeedIt"]" OnClick="AddRequestedDateAsync"/>
+    }
+</DropdownMenu>
+
+@code {
+    private const string MENU_ID = "add-question-menu";
+
+    private static readonly IReadOnlyList<FormQuestionKind> KINDS = Enum.GetValues<FormQuestionKind>();
+
+    private bool _isAdding;
+    private bool _shouldShowMenu;
+
+    /// <summary>The Form's texts and questions, which adding one changes.</summary>
+    [Parameter, EditorRequired]
+    public FormContentForm Content { get; set; } = null!;
+
+    /// <summary>The question whose settings are open; null for none.</summary>
+    [Parameter]
+    public FormQuestionForm? Selected { get; set; }
+
+    /// <summary>Runs with the question whose settings the person opens, a new one included.</summary>
+    [Parameter]
+    public EventCallback<FormQuestionForm> OnOpened { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_shouldShowMenu)
+            return;
+
+        _shouldShowMenu = false;
+        await Elements.ShowMenuAsync(MENU_ID);
+    }
+
+    /// <summary>Opens or closes the menu of new questions, scrolled whole into sight.</summary>
+    private void ShowMenu(bool isOpen)
+    {
+        _isAdding = isOpen;
+        _shouldShowMenu = isOpen;
+    }
+
+    private string RowClass(FormQuestionForm question) => question == Selected ? "row-linked is-selected" : "row-linked";
+
+    /// <summary>What a question asks for, whether it must be answered, and what it fills besides the description.</summary>
+    private IEnumerable<string> FactsOf(FormQuestionForm question)
+    {
+        yield return Localizer.Name(question.Kind);
+        if (question.IsRequired)
+            yield return Localizer["QuestionRequired"];
+
+        if (question.Fills != FormAnswerPlace.Description)
+            yield return Localizer.Name(question.Fills);
+    }
+
+    private Task AddRequestedDateAsync() =>
+        AddAsync(new FormQuestionForm { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = Localizer["WhenDoYouNeedIt"] });
+
+    private Task AddAsync(FormQuestionForm question)
+    {
+        _isAdding = false;
+        Content.Questions.Add(question);
+        return OnOpened.InvokeAsync(question);
+    }
+}

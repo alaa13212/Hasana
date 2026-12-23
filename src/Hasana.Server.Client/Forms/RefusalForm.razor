@@ -5,27 +5,21 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="Attributes">
-    @ChildContent
-    <FieldMessages Field="WholeForm"/>
-    @if (Buttons is not null)
+<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="Attributes"
+          @onmousedown="() => _isPressing = true" @onmouseup="Release" @onmouseleave="Release">
+    @if (Frame is not null)
     {
-        <div class="form-buttons" @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@Buttons(_isSending)</div>
-    }
-    else if (BesideSubmit is not null)
-    {
-        <div class="form-buttons">
-            @Submit
-            @BesideSubmit
-        </div>
+        @Frame(Ending)
     }
     else
     {
-        @Submit
+        @ChildContent
+        @Ending
     }
 </EditForm>
 
 @code {
+    private readonly List<FieldIdentifier> _changedWhilePressing = new();
     private EditContext _editContext = null!;
     private ValidationMessageStore _messages = null!;
     private bool _isSending;
@@ -55,9 +49,13 @@
     [Parameter]
     public RenderFragment? BesideSubmit { get; set; }
 
-    /// <summary>The form's fields.</summary>
-    [Parameter, EditorRequired]
-    public RenderFragment ChildContent { get; set; } = null!;
+    /// <summary>The form's fields, above its messages and buttons; null when a <see cref="Frame" /> holds them.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The form's fields around its messages and buttons, given those; null for fields above them.</summary>
+    [Parameter]
+    public RenderFragment<RenderFragment>? Frame { get; set; }
 
     /// <summary>Whether the form is one short line, such as adding a task: the field and a quiet button that shows while typing.</summary>
     [Parameter]
@@ -79,12 +77,44 @@
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
 
+    /// <summary>Whether answers are marked only once the form is sent, a mark leaving as its answer changes, instead of as soon as they change.</summary>
+    [Parameter]
+    public bool IsMarkedOnSend { get; set; }
+
+    /// <summary>Runs as an answer changes.</summary>
+    [Parameter]
+    public EventCallback OnAnswerChanged { get; set; }
+
+    /// <summary>Runs with the marks when answers are not sent for breaking their rules.</summary>
+    [Parameter]
+    public EventCallback<EditContext> OnMarked { get; set; }
+
     private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class ?? "field-form"}";
 
     private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start form-submit";
 
-    private RenderFragment Submit => @<button type="submit" class="@ButtonClass" disabled="@_isSending"
-                                              @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@SubmitText</button>;
+    private RenderFragment Submit => @<button type="submit" class="@ButtonClass" disabled="@_isSending">@SubmitText</button>;
+
+    /// <summary>What the form was refused for as a whole, then its buttons.</summary>
+    private RenderFragment Ending =>
+        @<text>
+            <FieldMessages Field="WholeForm"/>
+            @if (Buttons is not null)
+            {
+                <div class="form-buttons">@Buttons(_isSending)</div>
+            }
+            else if (BesideSubmit is not null)
+            {
+                <div class="form-buttons">
+                    @Submit
+                    @BesideSubmit
+                </div>
+            }
+            else
+            {
+                @Submit
+            }
+        </text>;
 
     /// <summary>Where refusals about no single answer show.</summary>
     private FieldIdentifier WholeForm => new(Model, string.Empty);
@@ -117,24 +147,44 @@
 
     private void CheckChangedAnswer(object? sender, FieldChangedEventArgs args)
     {
-        // Leaving a field to press the button commits it first. Clearing its refusal now would move the button
-        // between press and release, and the click would miss; submitting checks every answer anyway.
-        if (_isPressing)
-            return;
+        _ = OnAnswerChanged.InvokeAsync();
 
-        _messages.Clear(args.FieldIdentifier);
+        // A press elsewhere commits the field left; its mark waits for the release, and what is pressed stays in place.
+        if (_isPressing)
+            _changedWhilePressing.Add(args.FieldIdentifier);
+        else
+            CheckAnswer(args.FieldIdentifier);
+    }
+
+    private void CheckAnswer(FieldIdentifier answer)
+    {
+        _messages.Clear(answer);
         _messages.Clear(WholeForm);
-        foreach (FieldRefusal refusal in RefusalRules.Check(args.FieldIdentifier.Model).Where(refusal => refusal.Field == args.FieldIdentifier.FieldName))
-            _messages.Add(args.FieldIdentifier, Localizer.Name(refusal.Refusal));
+        IEnumerable<FieldRefusal> refusals = IsMarkedOnSend ? [] : RefusalRules.Check(answer.Model).Where(refusal => refusal.Field == answer.FieldName);
+        foreach (FieldRefusal refusal in refusals)
+            _messages.Add(answer, Localizer.Name(refusal.Refusal));
 
         _editContext.NotifyValidationStateChanged();
+    }
+
+    /// <summary>Checks the answers changed while the mouse button was down.</summary>
+    private void Release()
+    {
+        _isPressing = false;
+        foreach (FieldIdentifier answer in _changedWhilePressing)
+            CheckAnswer(answer);
+
+        _changedWhilePressing.Clear();
     }
 
     private async Task SubmitAsync()
     {
         _isPressing = false;
         if (!await _editContext.ValidateAsync())
+        {
+            await OnMarked.InvokeAsync(_editContext);
             return;
+        }
 
         Refusal? refusal = await SendAsync();
         if (refusal is null)

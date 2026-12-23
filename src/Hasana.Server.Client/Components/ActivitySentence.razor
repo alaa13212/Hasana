@@ -30,6 +30,8 @@
     private RenderFragment Change => Entry.Kind switch
     {
         ActivityKind.Created => Words(Localizer["ActivityCreated"]),
+        ActivityKind.CreatedThroughForm when Entry.To is null => Words(Localizer["ActivityCreatedThroughHiddenForm"]),
+        ActivityKind.CreatedThroughForm => Localizer.WithUserText("ActivityCreatedThroughForm", Entry.To),
         ActivityKind.ImportedFromAsana => Words(Localizer["ActivityImportedFromAsana"]),
         ActivityKind.Renamed => Localizer.WithUserText("ActivityRenamed", Entry.From!, Entry.To!),
         ActivityKind.DescriptionChanged => Words(Localizer["ActivityDescriptionChanged"]),

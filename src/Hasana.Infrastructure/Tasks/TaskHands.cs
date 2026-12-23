@@ -127,6 +127,9 @@ internal sealed class TaskHands(
         return result;
     }
 
+    public Task LandAsync(TaskItem task, long teamId, CancellationToken cancellationToken) =>
+        ApplyIntakeArrivalAsync(task, new IntakeArrival(new AssignmentPlacement(teamId)), cancellationToken);
+
     public Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken) =>
         intention switch
         {

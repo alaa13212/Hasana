@@ -1,6 +1,6 @@
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
-using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -29,6 +29,6 @@ internal sealed class DeletionRights(HasanaDbContext db, ITeamRights teams, ICur
         if (task.RequesterId is { } requesterId)
             return requesterId == personId;
 
-        return await db.TaskActivities.AnyAsync(entry => entry.TaskId == task.Id && (entry.Kind == ActivityKind.Created || entry.Kind == ActivityKind.CreatedByRepeat) && entry.ActorId == personId, cancellationToken);
+        return await db.TaskActivities.AnyAsync(entry => entry.TaskId == task.Id && ActivityKindExtensions.CREATION_KINDS.Contains(entry.Kind) && entry.ActorId == personId, cancellationToken);
     }
 }

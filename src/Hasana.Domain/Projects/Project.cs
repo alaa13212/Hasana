@@ -148,6 +148,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted => IS_COMPLETED(this);
 
+    /// <summary>Whether the project's open Forms take answers.</summary>
+    public bool IsTakingFormAnswers => !IsCompleted && !IsArchived;
+
     /// <summary>Replaces the Project description.</summary>
     public void Describe(StoredText description) => Description = description.Value;
 

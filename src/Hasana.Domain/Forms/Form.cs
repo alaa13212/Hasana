@@ -1,0 +1,52 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Names;
+using Hasana.Domain.Projects;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Domain.Forms;
+
+/// <summary>A set of questions that belongs to one project and turns each submission into a task there.</summary>
+[Index(nameof(ProjectId))]
+public sealed class Form : INamed, IWorkRecord
+{
+    public const int MAX_PER_PROJECT = 20;
+    public const int MAX_QUESTIONS = 100;
+    public const int MAX_INTRODUCTION_LENGTH = 20_000;
+    public const int MAX_AFTER_SENDING_LENGTH = 2000;
+
+    public long Id { get; set; }
+
+    public long ProjectId { get; set; }
+
+    [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
+
+    /// <summary>The Rich text above the questions as stored; empty for none.</summary>
+    [StringLength(MAX_INTRODUCTION_LENGTH)] public string Introduction { get; private set; } = string.Empty;
+
+    /// <summary>The plain text shown after sending; empty for none.</summary>
+    [StringLength(MAX_AFTER_SENDING_LENGTH)] public string AfterSending { get; set; } = string.Empty;
+
+    /// <summary>Whether the form takes answers.</summary>
+    public bool IsOpen { get; set; }
+
+    /// <summary>How many times the form's texts and questions were saved.</summary>
+    public int Version { get; set; } = 1;
+
+    public Project Project { get; set; } = null!;
+
+    /// <summary>The questions and headings, by <see cref="FormQuestion.Position" />.</summary>
+    public List<FormQuestion> Questions { get; set; } = new();
+
+    /// <summary>Replaces the text above the questions.</summary>
+    public void Introduce(StoredText introduction) => Introduction = introduction.Value;
+
+    /// <summary>
+    ///     Whether <paramref name="questions" /> suit a form: one required short text question for the task's name, at most one date question for the Requested
+    ///     date, and headings that fill nothing and require nothing.
+    /// </summary>
+    public static bool AreQuestionsValid(IReadOnlyCollection<FormQuestionShape> questions) =>
+        questions.Count(question => question.Fills == FormAnswerPlace.Name) == 1
+        && questions.Count(question => question.Fills == FormAnswerPlace.RequestedDate) <= 1
+        && questions.All(question => question.IsValid);
+}

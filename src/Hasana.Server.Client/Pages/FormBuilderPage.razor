@@ -1,0 +1,188 @@
+@attribute [Route(FormBuilderPage.ROUTE)]
+@inherits FormPageBase
+@using Hasana.Application.Forms
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Names
+
+@if (IsMissing || _form is not { } form || _content is not { } content)
+{
+    <PageInWaiting Refusal="Refusal"/>
+}
+else
+{
+    <RefusalForm @key="content" Id="form-builder" Model="content" Send="SaveAsync" SubmitText="@Localizer["Save"]" Class="form-builder" OnAnswerChanged="MarkChanged"
+                 OnMarked="OpenFirstMark" OnAccepted="ShowSaved">
+        <Frame Context="ending">
+            <PaneLayout>
+                <ChildContent>
+                    <PageHeading Text="@form.Name" IsTyped="true" Crumbs="Crumbs(form.Project)">
+                        <Facts>
+                            <span id="form-is-open">@Localizer[form.IsOpen ? "FormIsOpen" : "FormIsClosed"]</span>
+                        </Facts>
+                        <Actions>
+                            @if (form.IsOpen)
+                            {
+                                <a id="form-visit" class="btn btn-ghost btn-sm" href="@FormLink.PathOf(FormId)">@Localizer["VisitForm"]</a>
+                            }
+                            <ActionButton Id="form-settings" Class="btn-sm" LeadingIcon="IconName.Settings" Text="@Localizer["FormSettings"]" OnClick="OpenSettings"/>
+                        </Actions>
+                    </PageHeading>
+
+                    <RefusalAlert Refusal="Refusal"/>
+
+                    @if (!form.Project.IsTakingAnswers)
+                    {
+                        <div id="forms-take-nothing" role="status" class="alert alert-soft">@Localizer["FormsTakeNothing"]</div>
+                    }
+
+                    <div class="form-sides">
+                        <SegmentedTabs Id="form-side-tabs" Class="form-side-tabs" role="group" aria-label="@form.Name">
+                            <SegmentedTab Id="show-form-questions" IsActive="!_isTaskShown" OnClick="() => _isTaskShown = false">@Localizer["FormQuestions"]</SegmentedTab>
+                            <SegmentedTab Id="show-form-task" IsActive="_isTaskShown" OnClick="() => _isTaskShown = true">@Localizer["FormTask"]</SegmentedTab>
+                        </SegmentedTabs>
+                        <div class="form-side-columns">
+                            <div id="form-questions-side" class="@SideClass(_isTaskShown)">
+                                <div class="field-form">
+                                    <TextField Id="@NAME_ID" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="content.Name"/>
+                                    <RichTextField Id="form-introduction" Label="@Localizer["FormIntroduction"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId"
+                                                   @bind-Value="content.Introduction"/>
+                                </div>
+                                <FormQuestionList Content="content" Selected="_selected" OnOpened="Open"/>
+                            </div>
+                            <div id="form-task-side" class="@SideClass(!_isTaskShown)">
+                                <FormTaskOutline Content="content" TeamName="@form.Project.TeamName" OnOpened="Open"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-save-bar">
+                        @ending
+                        @if (_isSaved)
+                        {
+                            <p id="form-saved" class="text-success text-sm" role="status">@Localizer["ChangesSaved"]</p>
+                        }
+                    </div>
+                </ChildContent>
+                <Pane>
+                    @if (_selected is { } question)
+                    {
+                        <FormQuestionSettings Content="content" Question="question" OnClose="ClosePane" OnMoved="MarkChanged"/>
+                    }
+                    else if (_isInSettings)
+                    {
+                        <FormSettingsPane Form="form" Content="content" OnClose="ClosePane" OnToggled="ToggleAsync"/>
+                    }
+                </Pane>
+            </PaneLayout>
+        </Frame>
+    </RefusalForm>
+}
+
+@code {
+    /// <summary>Where a Form is made and changed.</summary>
+    public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.FORMS_SEGMENT + "/{FormId:long}";
+
+    private const string NAME_ID = "form-name";
+    private const string AFTER_SENDING_ID = "form-after-sending";
+
+    private FormBuilderView? _form;
+    private FormContentForm? _content;
+    private FormQuestionForm? _selected;
+    private bool _isInSettings;
+    private bool _isTaskShown;
+    private bool _isSaved;
+
+    /// <summary>The id of the project the Form belongs to.</summary>
+    [Parameter]
+    public long ProjectId { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => _form is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        FormBuilderView form = await FormService.GetFormAsync(FormId, cancellationToken);
+        if (form.Project.Id != ProjectId)
+            throw new RefusedException(Application.Refusals.Refusal.UnknownForm);
+
+        _content ??= FormContentForm.From(form);
+        _form = form;
+    }
+
+    protected override void Forget()
+    {
+        _form = null;
+        _content = null;
+        _isTaskShown = false;
+        _isSaved = false;
+        ClosePane();
+    }
+
+    private static string SideClass(bool isBehind) => isBehind ? "form-side is-behind" : "form-side";
+
+    private IReadOnlyList<Crumb> Crumbs(FormProject project) =>
+    [
+        new(ProjectsPage.ROUTE, Localizer["Projects"], IsTyped: false),
+        new(ProjectLink.PathOf(project.Id), project.Name, IsTyped: true),
+        new(ProjectLink.FormsPathOf(project.Id), Localizer["Forms"], IsTyped: false),
+    ];
+
+    /// <summary>Saves the Form, and takes the ids its new questions were given.</summary>
+    private async Task SaveAsync(FormContentForm content)
+    {
+        List<FormQuestionForm> sent = content.Questions.ToList();
+        IReadOnlyList<long> ids = await FormService.SaveFormAsync(content, CancellationToken.None);
+        foreach ((FormQuestionForm question, long id) in sent.Zip(ids))
+            question.Id = id;
+    }
+
+    private Task ShowSaved()
+    {
+        _isSaved = true;
+        return ReloadAsync();
+    }
+
+    private void MarkChanged() => _isSaved = false;
+
+    private void Open(FormQuestionForm question)
+    {
+        ClosePane();
+        _selected = question;
+        FocusOnceShown(FormQuestionSettings.LABEL_ID);
+    }
+
+    private void OpenSettings()
+    {
+        ClosePane();
+        _isInSettings = true;
+    }
+
+    private void ClosePane()
+    {
+        _selected = null;
+        _isInSettings = false;
+    }
+
+    private Task ToggleAsync() =>
+        ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = FormId, IsOpen = !_form!.IsOpen }, CancellationToken.None));
+
+    /// <summary>Goes to the first answer <paramref name="marks" /> hold, in the settings that change it.</summary>
+    private void OpenFirstMark(EditContext marks)
+    {
+        FormContentForm content = _content!;
+        if (!marks.IsValid(() => content.Name))
+        {
+            _isTaskShown = false;
+            FocusOnceShown(NAME_ID);
+        }
+        else if (content.Questions.FirstOrDefault(question => !marks.IsValid(() => question.Label) || !marks.IsValid(() => question.HelpText)) is { } marked)
+        {
+            Open(marked);
+        }
+        else if (!marks.IsValid(() => content.AfterSending))
+        {
+            OpenSettings();
+            FocusOnceShown(AFTER_SENDING_ID);
+        }
+    }
+}

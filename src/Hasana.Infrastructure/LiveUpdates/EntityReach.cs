@@ -6,6 +6,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
@@ -121,6 +122,8 @@ internal static class EntityReach
         [typeof(DecisionOption)] = typeof(DecisionRequest),
         [typeof(DescriptionRevision)] = typeof(TaskActivity),
         [typeof(DraftLink)] = typeof(Draft),
+        [typeof(Form)] = typeof(ProjectActivity),
+        [typeof(FormQuestion)] = typeof(ProjectActivity),
         [typeof(GitHubReview)] = typeof(WorkReview),
         [typeof(ImportLoadPortfolio)] = typeof(ImportLoad),
         [typeof(ImportLoadProject)] = typeof(ImportLoad),

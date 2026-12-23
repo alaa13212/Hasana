@@ -1220,6 +1220,160 @@
         max-inline-size: none;
     }
 
+    /* A form being made: its questions beside the task they fill, or either behind a tab where there is no room for both. */
+    .form-builder {
+        max-inline-size: none;
+        gap: 0;
+        min-block-size: 100%;
+    }
+
+    /* Words typed for a form, or into it, keep their own direction. */
+    .form-builder :is(input, textarea),
+    .form-question input {
+        unicode-bidi: plaintext;
+    }
+
+    @media (width < 40rem) {
+        .form-builder .page-head {
+            flex-wrap: wrap;
+        }
+
+        .form-builder .page-head-text {
+            flex-basis: 100%;
+        }
+    }
+
+    .form-sides {
+        container-type: inline-size;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .form-side {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        min-inline-size: 0;
+    }
+
+    .form-side-tabs {
+        align-self: flex-start;
+    }
+
+    #form-questions-side > .dropdown {
+        align-self: flex-start;
+    }
+
+    .form-side .list-row.is-selected {
+        background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    }
+
+    @container (width < 44rem) {
+        .form-side.is-behind {
+            display: none;
+        }
+    }
+
+    @container (width >= 44rem) {
+        .form-sides > .form-side-tabs {
+            display: none;
+        }
+
+        .form-side-columns {
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+            align-items: start;
+            gap: 2.5rem;
+        }
+    }
+
+    .form-task {
+        grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+        padding-block: 0;
+        border: 0;
+    }
+
+    .form-task dt {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    }
+
+    .form-task dd > span {
+        display: block;
+        margin-block-end: 0.375rem;
+    }
+
+    .form-task dd {
+        min-inline-size: 0;
+        font-weight: 400;
+    }
+
+    .form-filler {
+        display: block;
+        margin-block-end: 0.375rem;
+        max-inline-size: 100%;
+        padding: 0.25rem 0.625rem;
+        border: 1px solid color-mix(in oklab, var(--color-primary) 35%, var(--color-base-300));
+        border-radius: var(--radius-field);
+        text-align: start;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+    }
+
+    .form-filler:hover {
+        background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    }
+
+    .form-save-bar {
+        position: sticky;
+        inset-block-end: 0;
+        z-index: 10;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        margin-block-start: auto;
+        padding-block: 0.75rem;
+        border-block-start: 1px solid var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
+    .form-question {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .form-question > .label {
+        flex-wrap: wrap;
+    }
+
+    .question-help {
+        display: block;
+        flex-basis: 100%;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+
+    .form-heading {
+        margin-block-start: 0.75rem;
+    }
+
+    .form-heading h2 {
+        font-size: 1.0625rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    @media (pointer: coarse) {
+        .form-filler {
+            min-block-size: 2.75rem;
+        }
+    }
+
     .update-form .choice-chips {
         margin-block: 0.125rem 0.25rem;
     }
@@ -2468,12 +2622,12 @@
     }
 
     /* A menu opened near the bottom of the window grows upwards. */
-    .dropdown-content:is(.date-menu, .picker-menu).is-above {
+    .dropdown-content:is(.date-menu, .picker-menu, .question-menu).is-above {
         inset-block: auto 100%;
         margin-block: 0 0.25rem;
     }
 
-    .dropdown-content:is(.date-menu, .picker-menu).is-at-end {
+    .dropdown-content:is(.date-menu, .picker-menu, .question-menu).is-at-end {
         inset-inline: auto 0;
     }
 

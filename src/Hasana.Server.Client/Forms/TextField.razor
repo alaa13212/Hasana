@@ -1,6 +1,7 @@
+@inherits LabelledFieldBase
 @using System.Linq.Expressions
 
-<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
+<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label@LabelContent</label>
 @if (IsMultiline)
 {
     <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="3" placeholder="@Placeholder" dir="auto" maxlength="@MaxLength" aria-describedby="@DescribedBy"
@@ -33,14 +34,6 @@ else
 <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 
 @code {
-    /// <summary>The input's element id, which its hint and refusal ids start with.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
-    /// <summary>The words that name the answer.</summary>
-    [Parameter, EditorRequired]
-    public string Label { get; set; } = string.Empty;
-
     [Parameter]
     public string? Value { get; set; }
 

@@ -111,6 +111,10 @@
         ProjectActivityKind.MilestoneUnmarked => Localizer.WithUserText("ProjectActivityMilestoneUnmarked", entry.ToLabelOrName!),
         ProjectActivityKind.MilestoneReached => Localizer.WithUserText("ProjectActivityMilestoneReached", entry.ToLabelOrName!),
         ProjectActivityKind.MilestoneMoved => MilestoneSentence(entry),
+        ProjectActivityKind.FormMade => Localizer.WithUserText("ProjectActivityFormMade", entry.ToLabelOrName!),
+        ProjectActivityKind.FormChanged => Localizer.WithUserText("ProjectActivityFormChanged", entry.ToLabelOrName!),
+        ProjectActivityKind.FormOpened => Localizer.WithUserText("ProjectActivityFormOpened", entry.ToLabelOrName!),
+        ProjectActivityKind.FormClosed => Localizer.WithUserText("ProjectActivityFormClosed", entry.ToLabelOrName!),
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 

@@ -6633,4 +6633,232 @@
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>Show {0} on the timeline</value>
   </data>
+  <data name="Forms" xml:space="preserve">
+    <value>Forms</value>
+  </data>
+  <data name="FormsSendTo" xml:space="preserve">
+    <value>Each form sent becomes a task in the Intake of {0}</value>
+  </data>
+  <data name="CreateForm" xml:space="preserve">
+    <value>Create form</value>
+  </data>
+  <data name="FormName" xml:space="preserve">
+    <value>Name of the form</value>
+  </data>
+  <data name="NoForms" xml:space="preserve">
+    <value>No forms yet.</value>
+  </data>
+  <data name="NoOpenForms" xml:space="preserve">
+    <value>No open forms.</value>
+  </data>
+  <data name="FormsTakeNothing" xml:space="preserve">
+    <value>This project is completed or archived, so its forms take no answers.</value>
+  </data>
+  <data name="FormIsOpen" xml:space="preserve">
+    <value>Open to everyone in the organisation</value>
+  </data>
+  <data name="FormIsClosed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="VisitForm" xml:space="preserve">
+    <value>Open the form</value>
+  </data>
+  <data name="OpenFormForAnswers" xml:space="preserve">
+    <value>Open for answers</value>
+  </data>
+  <data name="CloseFormForAnswers" xml:space="preserve">
+    <value>Stop taking answers</value>
+  </data>
+  <data name="FormSettings" xml:space="preserve">
+    <value>Form settings</value>
+  </data>
+  <data name="FormIntroduction" xml:space="preserve">
+    <value>Text above the questions (optional)</value>
+  </data>
+  <data name="AfterSending" xml:space="preserve">
+    <value>After sending (optional)</value>
+  </data>
+  <data name="AfterSendingHint" xml:space="preserve">
+    <value>What people read once they have sent the form, above the link to their task.</value>
+  </data>
+  <data name="FormQuestions" xml:space="preserve">
+    <value>Questions</value>
+  </data>
+  <data name="FormTask" xml:space="preserve">
+    <value>The task</value>
+  </data>
+  <data name="FormTaskHeading" xml:space="preserve">
+    <value>The task it makes</value>
+  </data>
+  <data name="AddQuestion" xml:space="preserve">
+    <value>Add question</value>
+  </data>
+  <data name="QuestionWithoutWords" xml:space="preserve">
+    <value>Question without words yet</value>
+  </data>
+  <data name="HeadingWithoutWords" xml:space="preserve">
+    <value>Heading without words yet</value>
+  </data>
+  <data name="WhoeverSendsForm" xml:space="preserve">
+    <value>Whoever sends it</value>
+  </data>
+  <data name="NotAsked" xml:space="preserve">
+    <value>Not asked</value>
+  </data>
+  <data name="OnlyOtherAnswers" xml:space="preserve">
+    <value>The other answers go here, each under its question.</value>
+  </data>
+  <data name="QuestionLabel" xml:space="preserve">
+    <value>Question</value>
+  </data>
+  <data name="HeadingLabel" xml:space="preserve">
+    <value>Heading</value>
+  </data>
+  <data name="QuestionHelp" xml:space="preserve">
+    <value>Help text (optional)</value>
+  </data>
+  <data name="HeadingText" xml:space="preserve">
+    <value>Text (optional)</value>
+  </data>
+  <data name="QuestionKindLabel" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="QuestionFills" xml:space="preserve">
+    <value>Fills</value>
+  </data>
+  <data name="FormAnswerPlaceDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="FormAnswerPlaceName" xml:space="preserve">
+    <value>Name of the task</value>
+  </data>
+  <data name="FormAnswerPlaceRequestedDate" xml:space="preserve">
+    <value>Requested date</value>
+  </data>
+  <data name="FormQuestionKindShortText" xml:space="preserve">
+    <value>Short text</value>
+  </data>
+  <data name="FormQuestionKindLongText" xml:space="preserve">
+    <value>Long text</value>
+  </data>
+  <data name="FormQuestionKindNumber" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="FormQuestionKindDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="FormQuestionKindHeading" xml:space="preserve">
+    <value>Heading and text</value>
+  </data>
+  <data name="QuestionRequired" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="NameQuestionRequired" xml:space="preserve">
+    <value>Always required, because it names the task.</value>
+  </data>
+  <data name="WhenDoYouNeedIt" xml:space="preserve">
+    <value>When do you need it?</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="RemoveQuestion" xml:space="preserve">
+    <value>Remove question</value>
+  </data>
+  <data name="FormSentAs" xml:space="preserve">
+    <value>You send this as {0}</value>
+  </data>
+  <data name="OptionalQuestion" xml:space="preserve">
+    <value>(optional)</value>
+  </data>
+  <data name="SendForm" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="FormChangedNotice" xml:space="preserve">
+    <value>This form was changed while you were filling it in. Your answers are kept. Check them, then send again.</value>
+  </data>
+  <data name="FormSent" xml:space="preserve">
+    <value>Sent</value>
+  </data>
+  <data name="SendAnother" xml:space="preserve">
+    <value>Send another</value>
+  </data>
+  <data name="OpenSentTask" xml:space="preserve">
+    <value>Open the task</value>
+  </data>
+  <data name="ActivityCreatedThroughForm" xml:space="preserve">
+    <value>created the task through the form “{0}”</value>
+  </data>
+  <data name="ActivityCreatedThroughHiddenForm" xml:space="preserve">
+    <value>created the task through a form</value>
+  </data>
+  <data name="ProjectActivityFormMade" xml:space="preserve">
+    <value>made the form “{0}”</value>
+  </data>
+  <data name="ProjectActivityFormChanged" xml:space="preserve">
+    <value>changed the form “{0}”</value>
+  </data>
+  <data name="ProjectActivityFormOpened" xml:space="preserve">
+    <value>opened the form “{0}”</value>
+  </data>
+  <data name="ProjectActivityFormClosed" xml:space="preserve">
+    <value>closed the form “{0}”</value>
+  </data>
+  <data name="RefusalUnknownForm" xml:space="preserve">
+    <value>This form does not exist.</value>
+  </data>
+  <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
+    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make and change its forms. An agent cannot.</value>
+  </data>
+  <data name="RefusalFormClosed" xml:space="preserve">
+    <value>This form is closed and takes no answers now.</value>
+  </data>
+  <data name="RefusalFormChanged" xml:space="preserve">
+    <value>This form was changed. Open it again and check your answers.</value>
+  </data>
+  <data name="RefusalMissingFormName" xml:space="preserve">
+    <value>Enter the form's name.</value>
+  </data>
+  <data name="RefusalFormIntroductionTooLong" xml:space="preserve">
+    <value>The text above the questions is too long. Shorten it.</value>
+  </data>
+  <data name="RefusalAfterSendingTooLong" xml:space="preserve">
+    <value>That text is too long. Use at most 2000 characters.</value>
+  </data>
+  <data name="RefusalTooManyForms" xml:space="preserve">
+    <value>A project can have at most 20 forms.</value>
+  </data>
+  <data name="RefusalTooManyFormQuestions" xml:space="preserve">
+    <value>A form can have at most 100 questions and headings.</value>
+  </data>
+  <data name="RefusalInvalidFormQuestions" xml:space="preserve">
+    <value>A form needs one required short question that names the task, and at most one that sets the Requested date.</value>
+  </data>
+  <data name="RefusalMissingQuestionLabel" xml:space="preserve">
+    <value>Write the words, up to 500 characters.</value>
+  </data>
+  <data name="RefusalQuestionHelpTooLong" xml:space="preserve">
+    <value>That text is too long. Use at most 1000 characters.</value>
+  </data>
+  <data name="RefusalMissingAnswer" xml:space="preserve">
+    <value>This one needs an answer.</value>
+  </data>
+  <data name="RefusalAnswerTooLong" xml:space="preserve">
+    <value>That answer is too long.</value>
+  </data>
+  <data name="RefusalAnswersTooLong" xml:space="preserve">
+    <value>Together, the answers are too long for one task. Shorten them.</value>
+  </data>
+  <data name="RefusalUnreadableAnswer" xml:space="preserve">
+    <value>That answer does not fit its question.</value>
+  </data>
+  <data name="RefusalRequestedDateInPast" xml:space="preserve">
+    <value>Pick today or a later day.</value>
+  </data>
+  <data name="FormLinkLabel" xml:space="preserve">
+    <value>Link to the form</value>
+  </data>
 </root>

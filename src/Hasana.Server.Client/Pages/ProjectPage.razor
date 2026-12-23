@@ -52,6 +52,10 @@ else
                             <Icon Name="IconName.Settings" Class="size-4"/>
                             @Localizer["ProjectSettings"]
                         </a>
+                        <a id="project-forms" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.FormsPathOf(ProjectId)">
+                            <Icon Name="IconName.File" Class="size-4"/>
+                            @Localizer["Forms"]
+                        </a>
                         @if (detail is { CanEdit: true, IsCompleted: true })
                         {
                             <ActionButton Id="project-reopen" Class="btn-ghost btn-sm justify-start" Text="@Localizer["ReopenProject"]" OnClick="ReopenAsync">

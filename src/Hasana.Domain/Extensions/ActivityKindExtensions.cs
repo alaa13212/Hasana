@@ -4,6 +4,9 @@ namespace Hasana.Domain.Extensions;
 
 public static class ActivityKindExtensions
 {
+    /// <summary>The kinds of entry that say a task was made, and by whom.</summary>
+    public static readonly IReadOnlyList<ActivityKind> CREATION_KINDS = [ActivityKind.Created, ActivityKind.CreatedByRepeat, ActivityKind.CreatedThroughForm];
+
     /// <summary>What item an activity entry of this kind names.</summary>
     public static ActivityTarget Target(this ActivityKind kind) => kind switch
     {
@@ -71,6 +74,7 @@ public static class ActivityKindExtensions
         ActivityKind.DueDateShifted => ActivityTarget.ReasonTask,
         ActivityKind.DueDateShiftedByLink => ActivityTarget.ReasonTask,
         ActivityKind.MilestoneMarked or ActivityKind.MilestoneUnmarked or ActivityKind.MilestoneDateChanged => ActivityTarget.Task,
+        ActivityKind.CreatedThroughForm => ActivityTarget.Form,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }
