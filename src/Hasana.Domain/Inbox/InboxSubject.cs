@@ -1,7 +1,7 @@
-namespace Hasana.Infrastructure.Inbox;
+namespace Hasana.Domain.Inbox;
 
 /// <summary>What an Inbox item is about, as far as its standing goes.</summary>
-internal enum InboxSubject
+public enum InboxSubject
 {
     /// <summary>Nothing that waits for an answer.</summary>
     None,

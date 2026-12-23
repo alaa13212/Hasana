@@ -1,7 +1,7 @@
-namespace Hasana.Infrastructure.Inbox;
+namespace Hasana.Domain.Inbox;
 
 /// <summary>Whose answer an Inbox item waits for.</summary>
-internal enum InboxAnswerer
+public enum InboxAnswerer
 {
     /// <summary>Nobody's: it tells of an answer.</summary>
     Nobody,
