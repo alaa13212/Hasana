@@ -407,7 +407,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     [Theory]
     [InlineData(NoticeKind.AgentConnected, null, null, "/connected-agents")]
     [InlineData(NoticeKind.LeftTeam, null, null, "/teams/1/intake")]
-    [InlineData(NoticeKind.FileInfected, 2, null, "/connected-agents")]
+    [InlineData(NoticeKind.FileInfected, 2, null, "/projects/2?view=overview")]
     [InlineData(NoticeKind.CrawlFinished, null, null, "/admin/import")]
     [InlineData(NoticeKind.CrawlFailed, null, null, "/admin/import")]
     [InlineData(NoticeKind.ImportFinished, null, null, "/admin/import")]

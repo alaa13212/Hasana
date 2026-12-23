@@ -98,9 +98,6 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
 
     private async Task<ShiftList> ShiftAsync(DueDateMove move, SpanMove span, CancellationToken cancellationToken)
     {
-        if (move.Kind != DueDateMoveKind.ByHand && !span.IsLater)
-            return ShiftList.EMPTY;
-
         ShiftCause cause = new(move.Ticket ?? shifts.IssueTicket(isNoticeHeld: false), move.Downstream) { Moved = new Dictionary<long, SpanMove> { [move.Task.Id] = span } };
         return await shifts.ShiftAsync(cause, cancellationToken);
     }

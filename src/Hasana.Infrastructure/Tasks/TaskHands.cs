@@ -359,7 +359,7 @@ internal sealed class TaskHands(
         if (due is null)
             return null;
 
-        DateChangeResult moved = await moves.MoveAsync(new DueDateMove(task, assignment.IsInIntake ? DueDateMoveKind.Accepting : DueDateMoveKind.Assigning)
+        DateChangeResult moved = await moves.MoveAsync(new DueDateMove(task, assignment.IsInIntake ? DueDateMoveKind.Accepting : DueDateMoveKind.ByHand)
         {
             Due = new DateUpdate(due),
             Ticket = assignment.Trace?.Ticket,
