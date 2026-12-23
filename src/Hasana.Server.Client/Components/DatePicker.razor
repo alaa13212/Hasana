@@ -7,6 +7,11 @@
 @inject IBrowserElements Elements
 @implements IAsyncDisposable
 
+@if (Calendar is null)
+{
+    return;
+}
+
 <label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
 <div class="date-picker flex items-center gap-1">
     <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
@@ -71,7 +76,7 @@
                                 <button type="button" class="@DayClass(day)" tabindex="@(day == _focused ? REACHABLE_TAB_INDEX : UNREACHABLE_TAB_INDEX)"
                                         data-date="@day.ToString(DATA_DATE_FORMAT, CultureInfo.InvariantCulture)"
                                         aria-label="@(IsInMonth(day) ? null : day.ToString(DAY_NAME_FORMAT, CultureInfo.CurrentCulture))"
-                                        aria-current="@(day == Calendar.Today ? CURRENT_DATE : null)"
+                                        aria-current="@(day == Today ? CURRENT_DATE : null)"
                                         title="@(isWorkingDay ? null : Localizer["NonWorkingDay"].Value)"
                                         @ref="_days[day]" @onclick="() => PickAsync(day)">
                                     @day.Day.ToString(CultureInfo.CurrentCulture)
@@ -148,9 +153,9 @@
     [Parameter]
     public bool IsLabelHidden { get; set; }
 
-    /// <summary>The organisation's working calendar, which says which days to shade.</summary>
-    [Parameter, EditorRequired]
-    public WorkingCalendar Calendar { get; set; } = null!;
+    /// <summary>The organisation's working calendar, which says which days to shade; null while it is read, without which nothing shows.</summary>
+    [CascadingParameter]
+    public WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The date picked, or null for none yet.</summary>
     [Parameter]
@@ -203,6 +208,8 @@
     [Parameter]
     public string? ButtonLabel { get; set; }
 
+    private DateOnly Today => Calendar!.Today;
+
     private string MenuId => $"{Id}-menu";
 
     /// <summary>The date picked, or the words for none, behind the calendar icon.</summary>
@@ -214,7 +221,7 @@
             }
             @if (IsShort && Value is not null)
             {
-                <span title="@(new DateRange(Start, Value).ToShortDates())">@Localizer.ShortDates(new DateRange(Start, Value), Calendar.Today)</span>
+                <span title="@(new DateRange(Start, Value).ToShortDates())">@Localizer.ShortDates(new DateRange(Start, Value), Calendar)</span>
             }
             else
             {
@@ -229,9 +236,9 @@
     /// <summary>The days the buttons above the calendar pick, each with the key of its words.</summary>
     private IReadOnlyList<(string Key, DateOnly Day)> Shortcuts =>
     [
-        ("Today", Calendar.Today),
-        ("RelativeDayTomorrow", Calendar.Today.AddDays(1)),
-        ("NextWeek", Calendar.AddWorkingDays(WorkingCalendar.EndOfWeek(Calendar.StartOfWeek(Calendar.Today)), 1)),
+        ("Today", Today),
+        ("RelativeDayTomorrow", Today.AddDays(1)),
+        ("NextWeek", Calendar!.AddWorkingDays(WorkingCalendar.EndOfWeek(Calendar!.StartOfWeek(Today)), 1)),
     ];
 
     /// <summary>The Start date just picked and not sent yet, else the one held.</summary>
@@ -241,7 +248,7 @@
     private DateOnly? ShownEnd => _newStart > Value ? null : Value;
 
     /// <summary>The organisation's first day of the week, which the calendar's columns start from.</summary>
-    private DayOfWeek FirstDay => Calendar.StartOfWeek(Calendar.Today).DayOfWeek;
+    private DayOfWeek FirstDay => Calendar!.StartOfWeek(Today).DayOfWeek;
 
     public ValueTask DisposeAsync() => AllowScrollingAsync();
 
@@ -305,8 +312,8 @@
     {
         DAY_CLASS,
         IsPicked(day) ? SELECTED_DAY_CLASS : null,
-        day == Calendar.Today ? TODAY_CLASS : null,
-        day < Calendar.Today && !IsPicked(day) ? PAST_DAY_CLASS : null,
+        day == Today ? TODAY_CLASS : null,
+        day < Today && !IsPicked(day) ? PAST_DAY_CLASS : null,
         IsInMonth(day) ? null : OUTSIDE_DAY_CLASS,
     }.OfType<string>());
 
@@ -325,7 +332,7 @@
             return;
         }
 
-        _focused = Value ?? Calendar.Today;
+        _focused = Value ?? Today;
         _isPickingStart = false;
         _newStart = null;
         _isOpen = true;

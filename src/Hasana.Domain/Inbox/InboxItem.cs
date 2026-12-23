@@ -119,8 +119,8 @@ public sealed class InboxItem
     /// <summary>The queue a notice of <paramref name="kind" /> lands in for a recipient with <paramref name="stake" /> in its task.</summary>
     public static InboxQueue QueueOf(NoticeKind kind, NoticeStake stake)
     {
-        (InboxQueue queue, NoticeStake waiting) = RouteOf(kind);
-        return (stake & waiting) != NoticeStake.None ? InboxQueue.WaitingOnOthers : queue;
+        NoticeFacts facts = NoticeFacts.Of(kind);
+        return (stake & facts.WaitingStakes) != NoticeStake.None ? InboxQueue.WaitingOnOthers : facts.Queue;
     }
 
     /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>
@@ -150,23 +150,6 @@ public sealed class InboxItem
         SnoozedUntil = null;
         ArchivedAt = null;
     }
-
-    /// <summary>The queue of <paramref name="kind" />, and who gets it in <see cref="InboxQueue.WaitingOnOthers" /> instead.</summary>
-    private static (InboxQueue Queue, NoticeStake Waiting) RouteOf(NoticeKind kind) => kind switch
-    {
-        NoticeKind.Assigned or NoticeKind.StatusUpdateDue => (InboxQueue.AssignedToMe, NoticeStake.None),
-        NoticeKind.LandedInIntake or NoticeKind.LeftTeam or NoticeKind.TriageTargetPassed or NoticeKind.TeamReviewRequested or NoticeKind.TeamDecisionRequested
-            or NoticeKind.TeamReviewDueSoon or NoticeKind.TeamReviewLate or NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamDecisionLate or NoticeKind.AccessRequested => (InboxQueue.TeamIntake, NoticeStake.None),
-        NoticeKind.ReviewRequested or NoticeKind.DecisionRequested or NoticeKind.ReviewDueSoon or NoticeKind.ReviewLate or NoticeKind.DecisionDueSoon
-            or NoticeKind.DecisionLate => (InboxQueue.ReviewsForMe, NoticeStake.None),
-        NoticeKind.ReviewApproved or NoticeKind.ReviewChangesRequested or NoticeKind.ReviewRejected or NoticeKind.ReviewCommented or NoticeKind.ReviewHanded
-            or NoticeKind.ReviewDeclined or NoticeKind.DecisionMade or NoticeKind.DecisionRevisionAsked or NoticeKind.ProposalDeclined or NoticeKind.PullRequestApproved
-            or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed or NoticeKind.QuestionAnswered => (InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee),
-        NoticeKind.QuestionAsked or NoticeKind.Declined or NoticeKind.MergedAsDuplicate or NoticeKind.DueDateChanged or NoticeKind.DueDateChangeUndone or NoticeKind.DueDateExtendedPastRequested
-            or NoticeKind.WorkRejected or NoticeKind.ClosedAsRejected => (InboxQueue.Activity, NoticeStake.Requester),
-        NoticeKind.BlockingTaskCompleted => (InboxQueue.WaitingOnOthers, NoticeStake.None),
-        _ => (InboxQueue.Activity, NoticeStake.None),
-    };
 
     private static TimeSpan DurationOf(SnoozePeriod period) => period switch
     {

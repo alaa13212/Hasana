@@ -1,13 +1,15 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Jobs;
+using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Import;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs) : IRawCrawlItems
+internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs, ILiveReach reach) : IRawCrawlItems
 {
     /// <summary>How many items are deleted at once, their storage keys going to one deleting job.</summary>
     private const int ITEMS_PER_BATCH = 200;
@@ -81,6 +83,7 @@ internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs) : IRawCr
             await db.RawItems.Where(item => ids.Contains(item.Id)).ExecuteDeleteAsync(cancellationToken);
             string[] keys = batch.Select(item => item.StorageKey).Concat(batch.Select(item => item.PendingKey).OfType<string>()).Distinct().ToArray();
             await jobs.EnqueueAsync(new ReleaseRawCrawlContent(keys), cancellationToken);
+            reach.Record(db, [LiveItem.Import]);
         }
     }
 

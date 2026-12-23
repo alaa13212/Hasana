@@ -1,0 +1,103 @@
+using Hasana.Domain.Inbox;
+
+namespace Hasana.Domain.Tests;
+
+public sealed class NoticeFactsTests
+{
+    public static readonly TheoryData<NoticeKind, InboxQueue, NoticeStake, InboxSubject, InboxAnswerer, InboxPlace> KINDS = new()
+    {
+        { NoticeKind.Assigned, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.Assignment, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.MentionedYou, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.MentionedYourTeam, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.LandedInIntake, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Intake, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.ReviewRequested, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.ReviewApproved, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ReviewChangesRequested, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ReviewRejected, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ReviewCommented, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.QuestionAsked, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.Declined, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.MergedAsDuplicate, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.DecisionRequested, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.DecisionMade, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.Decision, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.DecisionRevisionAsked, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.Decision, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ProposalDeclined, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.Decision, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.AgentConnected, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ConnectedAgents },
+        { NoticeKind.LeftTeam, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Intake },
+        { NoticeKind.DueDateChanged, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.DueDatePassedRequested, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.TriageTargetPassed, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Intake, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.TeamReviewRequested, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.TeamDecisionRequested, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.ReviewHanded, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ReviewDeclined, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ReviewDueSoon, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.ReviewLate, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.ReviewLateForAuthor, InboxQueue.Activity, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Others, InboxPlace.Nothing },
+        { NoticeKind.TeamReviewDueSoon, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.TeamReviewLate, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.DecisionDueSoon, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.DecisionLate, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.DecisionLateForAuthor, InboxQueue.Activity, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Others, InboxPlace.Nothing },
+        { NoticeKind.TeamDecisionDueSoon, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.TeamDecisionLate, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.WorkRejected, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ClosedAsRejected, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.DueDateExtendedPastRequested, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.PullRequestApproved, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.PullRequestChangesRequested, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.PullRequestClosed, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.FileInfected, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.CrawlFinished, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
+        { NoticeKind.CrawlFailed, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
+        { NoticeKind.ImportFinished, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
+        { NoticeKind.ImportFailed, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
+        { NoticeKind.QuestionAnswered, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.MappingAwaitsSignOff, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
+        { NoticeKind.MappingSentBack, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
+        { NoticeKind.MentionedInProject, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.MentionedYourTeamInProject, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.BlockingTaskAdded, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.NamedProjectOwner, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.AddedToProject, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.MentionedInStatusUpdate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.MentionedYourTeamInStatusUpdate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.DueDateChangeUndone, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.BlockingTaskCompleted, InboxQueue.WaitingOnOthers, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.LeftInConflict, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.BlockingTaskAddedInConflict, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ImportLinksFailed, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Import },
+        { NoticeKind.CommentedOnStatusUpdate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.MentionedInStatusUpdateComment, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.MentionedYourTeamInStatusUpdateComment, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.StatusLate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.MentionedInRecordedDecision, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectDecisions },
+        { NoticeKind.MentionedYourTeamInRecordedDecision, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectDecisions },
+        { NoticeKind.PastTargetFinish, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.DecisionSuperseded, InboxQueue.Activity, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.DecisionStandsAgain, InboxQueue.Activity, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.AddedToPortfolio, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Portfolio },
+        { NoticeKind.MilestoneLate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.AccessRequested, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.AccessGranted, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.GrantedItem },
+        { NoticeKind.AccessDeclined, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+    };
+
+    [Theory]
+    [MemberData(nameof(KINDS))]
+    public void A_kind_keeps_its_queue_subject_answerer_and_place(NoticeKind kind, InboxQueue queue, NoticeStake waiting, InboxSubject subject, InboxAnswerer answerer, InboxPlace opens) =>
+        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind));
+
+    [Fact]
+    public void Every_kind_has_facts() =>
+        Assert.All(Enum.GetValues<NoticeKind>(), kind => Assert.NotNull(NoticeFacts.Of(kind)));
+
+    [Theory]
+    [InlineData(NoticeStake.None, InboxQueue.Activity)]
+    [InlineData(NoticeStake.Requester, InboxQueue.WaitingOnOthers)]
+    [InlineData(NoticeStake.Assignee, InboxQueue.Activity)]
+    [InlineData(NoticeStake.Requester | NoticeStake.Assignee, InboxQueue.WaitingOnOthers)]
+    public void Only_a_recipient_with_a_waiting_stake_gets_the_notice_in_Waiting_on_others(NoticeStake stake, InboxQueue queue) =>
+        Assert.Equal(queue, InboxItem.QueueOf(NoticeKind.Declined, stake));
+}

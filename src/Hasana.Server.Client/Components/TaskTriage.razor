@@ -1,11 +1,8 @@
 @inherits ActingComponentBase
-@implements IDisposable
-@using Hasana.Application.Calendar
 @using Hasana.Application.Intake
 @using Hasana.Application.People
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -14,7 +11,6 @@
 @inject IIntakeService Intake
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
-@inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject ILogger<TaskTriage> Logger
 @inject IStringLocalizer<Strings> Localizer
@@ -28,10 +24,10 @@
             <p id="triage-no-people" class="text-muted text-sm">@Localizer["TriageNoPeople"]</p>
         }
         <div class="triage-actions">
-            @if (Detail.Triage.CanTriage && _calendar is { } calendar && _assignable.Count > 0)
+            @if (Detail.Triage.CanTriage && _assignable.Count > 0)
             {
                 <FormDialog Id="accept-task" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
-                            Send="AcceptAsync" OnAccepted="OnChanged">
+                            Send="AcceptAsync" OnAccepted="OnChanged" OnClosed="AbandonAccept">
                     <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
                                  @bind-Value="_accept.PersonId">
                         <Control Context="choice">
@@ -50,7 +46,7 @@
                             </div>
                         </Control>
                     </OptionField>
-                    <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" HasShortcuts="true" @bind-Value="_accept.DueDate"/>
+                    <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" HasShortcuts="true" @bind-Value="_accept.DueDate"/>
                 </FormDialog>
             }
             @if (Detail.Triage.CanClaim)
@@ -89,11 +85,11 @@
     private readonly AskRequesterForm _question = new();
     private readonly MergeDuplicateForm _merge = new();
     private readonly DeclineForm _decline = new();
+    private readonly LiveGuard<long?> _assigneeGuard = new();
+    private readonly LiveGuard<DateOnly?> _dueDateGuard = new();
     private AssigneePickerReads _assigneeReads = null!;
     private IReadOnlyList<PersonSummary> _assignable = [];
     private IReadOnlyList<OriginalChoice> _originals = [];
-    private WorkingCalendar? _calendar;
-    private TaskDetail? _shown;
     private bool _areAssignableRead;
     private bool _isMenuOpen;
 
@@ -104,6 +100,8 @@
     /// <summary>Every team of the workspace, to forward to.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<TeamChoice> Teams { get; set; } = [];
+
+    protected override ReadSource LoadsFor => new(Detail);
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -128,32 +126,47 @@
     /// <summary>Whether the team has nobody the task could be accepted for.</summary>
     private bool IsWithoutPeople => Detail.Triage.CanTriage && _areAssignableRead && _assignable.Count == 0;
 
-    public void Dispose() => _assigneeReads.Dispose();
-
-    protected override async Task OnInitializedAsync()
+    public override ValueTask DisposeAsync()
     {
-        _assigneeReads = new AssigneePickerReads(TaskService, true, Clock, Logger, () => InvokeAsync(StateHasChanged));
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        _assigneeReads.Dispose();
+        return base.DisposeAsync();
     }
 
-    protected override async Task OnParametersSetAsync()
-    {
-        if (ReferenceEquals(_shown, Detail))
-            return;
+    protected override void OnInitialized() =>
+        _assigneeReads = new AssigneePickerReads(TaskService, true, Clock, Logger, () => InvokeAsync(StateHasChanged));
 
-        _shown = Detail;
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
         _assigneeReads.Follow(Detail);
         _accept.TaskId = _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
-        _accept.DueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopyInIntake).DueDateWhenNoneNamed;
-        _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, CancellationToken.None) : [];
-        _assignable = Detail.Triage.CanTriage ? await TaskService.GetAssignableAsync(Detail.Id, CancellationToken.None) : [];
+        _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]) : [];
+        _assignable = Detail.Triage.CanTriage ? await TaskService.GetAssignableAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]) : [];
         _areAssignableRead = true;
         if (_assignable.Count > 0)
             _ = _assigneeReads.BeginLoadIfNeededAsync(Detail.Id);
 
-        _accept.PersonId = Detail.SuggestedAssignee is { } suggested && _assignable.Any(person => person.Id == suggested.Id)
+        FillAccept();
+    }
+
+    /// <summary>Puts the suggested assignee and Due date in the accept form, leaving what the person picked there while it can still be picked.</summary>
+    private void FillAccept()
+    {
+        long? personId = Detail.SuggestedAssignee is { } suggested && _assignable.Any(person => person.Id == suggested.Id)
             ? suggested.Id
             : _assignable.FirstOrDefault()?.Id;
+        DateOnly? dueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopyInIntake).DueDateWhenNoneNamed;
+        if (_assigneeGuard.ShouldFill(personId, _accept.PersonId) || _assignable.All(person => person.Id != _accept.PersonId))
+            _accept.PersonId = personId;
+
+        if (_dueDateGuard.ShouldFill(dueDate, _accept.DueDate))
+            _accept.DueDate = dueDate;
+    }
+
+    private void AbandonAccept()
+    {
+        _assigneeGuard.Forget();
+        _dueDateGuard.Forget();
+        FillAccept();
     }
 
     private string AssignableText(long? personId) => _assignable.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["Unassigned"];

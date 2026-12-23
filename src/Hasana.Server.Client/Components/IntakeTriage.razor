@@ -1,6 +1,5 @@
 @inherits ActingComponentBase
 @using System.Globalization
-@using Hasana.Application.Calendar
 @using Hasana.Application.Intake
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
@@ -12,7 +11,6 @@
 @inject IIntakeService Intake
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
-@inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
@@ -73,7 +71,7 @@
                     <span class="item-cell">
                         @if (row.RequestedDate is { } requested)
                         {
-                            <span class="intake-requested" title="@Localizer["NeedsItBy", requested.ToShortDate()]"><span class="cell-words">@Localizer["NeedsItByWords"]&nbsp;</span>@ShortDay(requested)</span>
+                            <span class="intake-requested" title="@Localizer["NeedsItBy", requested.ToShortDate()]"><span class="cell-words">@Localizer["NeedsItByWords"]&nbsp;</span>@Localizer.ShortDate(requested, Calendar)</span>
                         }
                     </span>
                     <span class="item-cell">
@@ -153,7 +151,6 @@
     private const string EMPTY_ID = "intake-empty";
     private readonly Dictionary<long, AskRequesterForm> _asks = new();
     private readonly Dictionary<long, DeclineForm> _declines = new();
-    private WorkingCalendar? _calendar;
     private long? _menuTaskId;
 
     /// <summary>The Intakes shown, each with its members' load when the caller may triage it.</summary>
@@ -184,6 +181,10 @@
     [Parameter]
     public string EmptyText { get; set; } = string.Empty;
 
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     private static string TasksIdOf(long teamId) => $"intake-tasks-{teamId}";
 
     private IReadOnlyList<IntakeGroup> Quiet => AreQuietTeamsNamedOnly ? Groups.Where(group => group.Tasks.Count == 0 && group.ToReassign.Count == 0).ToList() : [];
@@ -192,12 +193,6 @@
 
     /// <summary>The element id of the link that opens the request <paramref name="taskId" />.</summary>
     public static string LinkIdOf(long taskId) => $"intake-open-{taskId}";
-
-    protected override async Task OnInitializedAsync()
-    {
-        await base.OnInitializedAsync();
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
-    }
 
     /// <summary>The members a request can be assigned to from its row; the picker names no one until one is picked.</summary>
     private static IReadOnlyList<long?> AssignChoices(IReadOnlyList<MemberLoad> members) => members.Select(member => (long?)member.Member.Id).ToList();
@@ -214,8 +209,6 @@
         new(Localizer["WaitingColumn"]),
         .. CanTriage(group) ? [new ItemColumn(Localizer["AssignMember"])] : Array.Empty<ItemColumn>(),
     ];
-
-    private string ShortDay(DateOnly day) => _calendar is { } calendar ? Localizer.ShortDate(day, calendar.Today) : day.ToShortDate();
 
     /// <summary>How long the task has waited in the Intake: minutes in its first hour, hours on its first day, days after.</summary>
     private string AgeText(IntakeRow row)

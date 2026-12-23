@@ -1,4 +1,5 @@
 using Hasana.Application.Import;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
@@ -172,6 +173,24 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
 
         await using HasanaDbContext after = _workspace.Server.OpenDatabase();
         Assert.False(await after.InboxItems.AnyAsync(item => item.Kind == NoticeKind.MappingAwaitsSignOff || item.Kind == NoticeKind.MappingSentBack, Ct));
+    }
+
+    [Fact]
+    public async Task Closing_the_import_refreshes_the_Inboxes_it_takes_notices_from()
+    {
+        await _crawl.CrawlAsync();
+        long recipient;
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            recipient = await db.InboxItems.Where(item => item.Kind == NoticeKind.MappingAwaitsSignOff).Select(item => item.RecipientId).FirstAsync(Ct);
+
+        Assert.Equal(_lead.Id, recipient);
+        ChangeSignal onInbox = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_lead.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _lead.Id), onInbox.SignalAsync);
+        await onInbox.DrainAsync();
+
+        await _crawl.Import.CloseImportAsync(Ct);
+
+        await onInbox.WaitAsync();
     }
 
     [Fact]

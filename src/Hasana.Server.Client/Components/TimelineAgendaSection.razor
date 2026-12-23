@@ -15,7 +15,7 @@
         {
             long taskId = entry.Task.Row.Id;
             <li @key="taskId">
-                <TimelineAgendaTask Id="@($"{Id}-task-{taskId.ToInvariantString()}")" Task="entry.Task" Span="entry.Span" Today="Today" IsInConflict="TaskIdsInConflict.Contains(taskId)" IsOpen="taskId == OpenTaskId" OnOpen="OnOpen"/>
+                <TimelineAgendaTask Id="@($"{Id}-task-{taskId.ToInvariantString()}")" Task="entry.Task" Span="entry.Span" IsInConflict="TaskIdsInConflict.Contains(taskId)" IsOpen="taskId == OpenTaskId" OnOpen="OnOpen"/>
             </li>
         }
     </ul>
@@ -29,10 +29,6 @@
     /// <summary>The name of the week or of the unscheduled tasks.</summary>
     [Parameter, EditorRequired]
     public string Heading { get; set; } = string.Empty;
-
-    /// <summary>The date it is now, which a near year is left out by.</summary>
-    [Parameter, EditorRequired]
-    public DateOnly Today { get; set; }
 
     /// <summary>Whether the section is the week it is now.</summary>
     [Parameter]

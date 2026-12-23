@@ -1,17 +1,14 @@
 @attribute [Route(Home.ROUTE)]
 @inherits ActingComponentBase
 @using System.Globalization
-@using Hasana.Application.Calendar
 @using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
-@inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject NavigationManager Navigation
 @inject IBrowserElements Elements
@@ -28,9 +25,9 @@
 
         <div class="home">
             <div class="home-main">
-                <TodayStrip @ref="_today" Mine="_mine" Today="_calendar?.Today" OpenTaskId="OpenTask" OnRead="view => _strip = view" OnOpen="Keep" OnStatus="request => _guard.RequestAsync(request)"/>
+                <TodayStrip @ref="_today" Mine="_mine" OpenTaskId="OpenTask" OnRead="view => _strip = view" OnOpen="Keep" OnStatus="request => _guard.RequestAsync(request)"/>
 
-                <UpNext @ref="_next" Strip="_strip" Today="_calendar?.Today" OpenTaskId="OpenTask" OnRead="mine => _mine = mine" OnOpen="Keep" OnStatus="request => _guard.RequestAsync(request)"/>
+                <UpNext @ref="_next" Strip="_strip" OpenTaskId="OpenTask" OnRead="mine => _mine = mine" OnOpen="Keep" OnStatus="request => _guard.RequestAsync(request)"/>
             </div>
             <div class="home-side">
                 <WaitingList Mine="_mine"/>
@@ -59,7 +56,6 @@
     private const int EVENING_HOUR = 17;
 
     private StatusGuard _guard = null!;
-    private WorkingCalendar? _calendar;
     private MyTasks? _mine;
     private DraftList? _drafts;
     private TodayStrip? _today;
@@ -95,9 +91,6 @@
 
     /// <summary>The address of the home page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
-
-    protected override async Task OnInitializedAsync() =>
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
 
     protected override void OnParametersSet()
     {

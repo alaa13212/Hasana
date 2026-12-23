@@ -7,7 +7,7 @@
                   Value="Current" ValueChanged="PickFieldAsync" Class="select-sm w-auto"/>
     <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="FilterFields.OperatorsOf(Condition)"
                   ItemText="Localizer.Name" Value="Condition.Operator" ValueChanged="PickOperatorAsync" Class="select-sm w-auto"/>
-    <FilterValueEditor Id="@Id" Condition="Condition" Choices="Setup.Choices" Calendar="Setup.Calendar" OnChanged="ChangedAsync"/>
+    <FilterValueEditor Id="@Id" Condition="Condition" Choices="Setup.Choices" OnChanged="ChangedAsync"/>
     @if (Condition.IsUnavailable)
     {
         <span id="@($"{Id}-unavailable")" class="badge badge-warning badge-sm">@Localizer["FilterUnavailable"]</span>

@@ -1,7 +1,8 @@
+@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<span id="@Id" class="text-muted whitespace-nowrap text-xs" title="@($"{Title}: {Date.ToShortDate()}")">@Localizer["WasDate", Today is { } today ? Date.ToDayAndMonth(today) : Date.ToShortDate()]</span>
+<span id="@Id" class="text-muted whitespace-nowrap text-xs" title="@($"{Title}: {Date.ToShortDate()}")">@Localizer["WasDate", IsShort && Calendar?.Today is { } today ? Date.ToDayAndMonth(today) : Date.ToShortDate()]</span>
 
 @code {
     /// <summary>The element id.</summary>
@@ -12,9 +13,13 @@
     [Parameter, EditorRequired]
     public DateOnly Date { get; set; }
 
-    /// <summary>The date it is now, which a date of this year is written from; null to write the whole date.</summary>
+    /// <summary>Whether the date is written as read today, such as "24 Dec", instead of whole.</summary>
     [Parameter]
-    public DateOnly? Today { get; set; }
+    public bool IsShort { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>What the kept date is, shown on hover with the whole date.</summary>
     [Parameter, EditorRequired]

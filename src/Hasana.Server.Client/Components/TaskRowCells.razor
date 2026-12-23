@@ -1,17 +1,13 @@
 @using Hasana.Application.Tasks
 
 <span class="task-cell task-cell-lead">@Lead</span>
-<span class="task-cell task-cell-due"><TaskDueCell Task="Task" Today="Today"/></span>
+<span class="task-cell task-cell-due"><TaskDueCell Task="Task"/></span>
 <span class="task-cell task-cell-status"><StatusBadge Status="Task.Status" TypeName="@Task.StatusName"/></span>
 
 @code {
     /// <summary>The task whose dates and status end its row, under their headings of <see cref="TaskTableHead" />.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
-
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
 
     /// <summary>What the column after the names holds for the task; null for nothing.</summary>
     [Parameter]

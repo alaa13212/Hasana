@@ -1,7 +1,6 @@
 @using Hasana.Domain.Extensions
 @using System.Globalization
 @using Hasana.Application.Filtering
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
@@ -29,7 +28,7 @@
             }
             else if (date.Kind == RelativeDay.On)
             {
-                <DatePicker Id="@($"{Id}-date")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Calendar="Calendar" Value="date.On" ValueChanged="SetDateAsync"/>
+                <DatePicker Id="@($"{Id}-date")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Value="date.On" ValueChanged="SetDateAsync"/>
             }
 
             break;
@@ -60,9 +59,6 @@
 
     [Parameter, EditorRequired]
     public FilterChoices Choices { get; set; } = null!;
-
-    [Parameter, EditorRequired]
-    public WorkingCalendar Calendar { get; set; } = null!;
 
     /// <summary>Runs once the value of <see cref="Condition" /> was changed.</summary>
     [Parameter]

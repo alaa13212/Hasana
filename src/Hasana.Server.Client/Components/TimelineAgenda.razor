@@ -13,12 +13,12 @@
     }
     @foreach (AgendaWeek week in _weeks)
     {
-        <TimelineAgendaSection @key="week.Id" Id="@week.Id" Heading="@Localizer["WorkloadWeekOf", week.First.ToDayAndMonth(Calendar.Today)]" IsThisWeek="week.FromThisWeek == 0" Today="Calendar.Today" Entries="week.Entries"
+        <TimelineAgendaSection @key="week.Id" Id="@week.Id" Heading="@Localizer["WorkloadWeekOf", week.First.ToDayAndMonth(Calendar.Today)]" IsThisWeek="week.FromThisWeek == 0" Entries="week.Entries"
                                TaskIdsInConflict="_taskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
     }
     @if (_unscheduled.Count > 0)
     {
-        <TimelineAgendaSection Id="agenda-unscheduled" Heading="@Localizer["Unscheduled"]" Today="Calendar.Today" Entries="_unscheduled" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+        <TimelineAgendaSection Id="agenda-unscheduled" Heading="@Localizer["Unscheduled"]" Entries="_unscheduled" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
     }
 </div>
 
@@ -37,8 +37,8 @@
     public ProjectDetail Detail { get; set; } = null!;
 
     /// <summary>The organisation's calendar, which says when a week starts and which one is now.</summary>
-    [Parameter, EditorRequired]
-    public WorkingCalendar Calendar { get; set; } = null!;
+    [CascadingParameter]
+    private WorkingCalendar Calendar { get; set; } = null!;
 
     /// <summary>The id of the task whose pane is open; null for none.</summary>
     [Parameter]

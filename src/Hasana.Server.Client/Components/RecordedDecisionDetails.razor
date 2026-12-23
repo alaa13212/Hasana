@@ -1,18 +1,14 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Attachments
-@using Hasana.Application.Calendar
 @using Hasana.Application.Decisions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.Teams
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IRecordedDecisionService RecordedDecisions
 @inject ITeamService Teams
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <Modal Id="@Id" Title="@Localizer["RecordedDecision"]" BoxClass="is-wide">
@@ -29,7 +25,7 @@
         {
             <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync">
                 <FormSection>
-                    <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="_people" Calendar="_calendar" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
+                    <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="_people" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
                                             HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)" DeletedTaskCount="shown.Tasks.Count(task => task.IsDeleted)"
                                             Supersedes="shown.Supersedes" DecisionId="shown.Summary.Id"/>
                 </FormSection>
@@ -213,7 +209,6 @@
     private RecordedDecisionEditForm? _edit;
     private bool _isEditing;
     private IReadOnlyList<PersonSummary> _people = [];
-    private WorkingCalendar? _calendar;
     private long? _readFor;
 
     /// <summary>The dialog's element id, which buttons open it by.</summary>
@@ -269,12 +264,8 @@
         foreach (long changeId in _whysWanted.Where(changeId => !_whysBefore.ContainsKey(changeId)).ToList())
             _whysBefore[changeId] = await RecordedDecisions.GetWhyBeforeAsync(changeId, cancellationToken);
 
-        if (_isEditing && _calendar is null)
-        {
-            IReadOnlyList<PersonSummary> people = await Teams.GetPeopleAsync(cancellationToken);
-            _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
-            _people = people;
-        }
+        if (_isEditing && _people.Count == 0)
+            _people = await Teams.GetPeopleAsync(cancellationToken);
 
         _shown = shown;
         _history = history;
@@ -288,7 +279,7 @@
     {
         _isEditing = true;
         await LoadAsync();
-        if (IsMissing || _shown is not { } shown || _calendar is null)
+        if (IsMissing || _shown is not { } shown || _people.Count == 0)
         {
             _isEditing = false;
             return;

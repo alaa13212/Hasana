@@ -5,7 +5,7 @@ using Hasana.Domain.Views;
 namespace Hasana.Application.Views;
 
 /// <summary>The page a default or its named views belong to: a project, a team's Intake, or the caller's own My Tasks or Inbox.</summary>
-public sealed class SavedViewTarget
+public sealed record SavedViewTarget
 {
     [DefinedValue(Refusal.InvalidSavedViewTarget)]
     public SavedViewPage Page { get; set; }

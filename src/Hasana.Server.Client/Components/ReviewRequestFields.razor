@@ -1,15 +1,12 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
-@using Hasana.Application.Calendar
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
@@ -48,10 +45,7 @@
                 <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
                              ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
             }
-            @if (_calendar is { } calendar)
-            {
-                <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" Calendar="calendar" IsIconShown="true" IsShort="true" @bind-Value="part.DueDate"/>
-            }
+            <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" IsIconShown="true" IsShort="true" @bind-Value="part.DueDate"/>
         </div>
         <div class="request-extras">
             @if (part.Id is null && AskedOf(part) is null && KindIdsFor(part) is { Count: > 1 } kindIds)
@@ -107,7 +101,9 @@
 }
 
 @code {
-    private WorkingCalendar? _calendar;
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -137,12 +133,6 @@
         @<TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
                     Placeholder="@(Request.Deliverables.Count > 1 ? null : Localizer["OptionalDeliverable"].Value)" @bind-Value="part.Name"/>;
 
-    protected override async Task OnInitializedAsync()
-    {
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
-        DateUndated();
-    }
-
     protected override void OnParametersSet()
     {
         foreach (DeliverableForm part in Request.Deliverables.Where(part => RequiredOn(part).Except(part.ReviewerIds).Any()))
@@ -158,7 +148,7 @@
             Prefill(() => part.DueDate = DefaultDue);
     }
 
-    private DateOnly? DefaultDue => _calendar?.AddWorkingDays(_calendar.Today, ReviewDue.DEFAULT_WORKING_DAYS);
+    private DateOnly? DefaultDue => Calendar?.AddWorkingDays(Calendar.Today, ReviewDue.DEFAULT_WORKING_DAYS);
 
     /// <summary>The required reviewers a deliverable cannot leave out: none when it is optional, and never whoever submitted its current round or is asking.</summary>
     private IReadOnlyList<long> RequiredOn(DeliverableForm part)

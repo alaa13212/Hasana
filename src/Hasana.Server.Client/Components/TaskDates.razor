@@ -1,6 +1,5 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
 @inject IUndoableDates UndoableDates
@@ -10,9 +9,9 @@
 
 @if (IsAdding)
 {
-    @if (Detail is { CanEditRequestedDate: true, RequestedDate: null } && Calendar is not null)
+    @if (Detail is { CanEditRequestedDate: true, RequestedDate: null })
     {
-        @RequestedPicker(Calendar)
+        @RequestedPicker
     }
 }
 else
@@ -21,7 +20,7 @@ else
     {
         <PageSection Heading="@Localizer[DateKey]" HeadingLevel="3" Class="task-property">
             <div class="due-date-line">
-                <DateField Id="task-due-date" Label="@Localizer[DateKey]" Calendar="Detail.CanEditDueDate ? Calendar : null" Today="Calendar?.Today" IsIconShown="true" HasShortcuts="true"
+                <DateField Id="task-due-date" Label="@Localizer[DateKey]" CanEdit="Detail.CanEditDueDate" IsShort="true" IsIconShown="true" HasShortcuts="true"
                            Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"
                            HasStart="Dated.CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDatesAsync"/>
                 @if (Detail.Pause is not null && Detail.DueDate is not null)
@@ -34,7 +33,7 @@ else
                 }
                 @if (Detail.OriginalDueDate is { } original && original != Detail.DueDate)
                 {
-                    <WasDate Id="task-original-due-date" Date="original" Today="Calendar?.Today" Title="@Localizer["OriginalDueDate"]"/>
+                    <WasDate Id="task-original-due-date" Date="original" IsShort="true" Title="@Localizer["OriginalDueDate"]"/>
                 }
                 @if (!Detail.IsMilestone)
                 {
@@ -46,14 +45,14 @@ else
     @if (Detail.RequestedDate is { } requested)
     {
         <PageSection Heading="@Localizer["RequestedDate"]" HeadingLevel="3" Class="task-property">
-            @if (Detail.CanEditRequestedDate && Calendar is not null)
+            @if (Detail.CanEditRequestedDate)
             {
-                @RequestedPicker(Calendar)
+                @RequestedPicker
             }
             else
             {
                 <div class="due-date-line">
-                    <DateField Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsIconShown="true" Today="Calendar?.Today" Value="requested"/>
+                    <DateField Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsIconShown="true" IsShort="true" Value="requested"/>
                 </div>
             }
         </PageSection>
@@ -67,18 +66,14 @@ else
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
-    /// <summary>The organisation's working calendar; null while it is read, without which no date can be picked.</summary>
-    [Parameter]
-    public WorkingCalendar? Calendar { get; set; }
-
     /// <summary>Whether only the button that sets a Requested date shows, and only while the task has none.</summary>
     [Parameter]
     public bool IsAdding { get; set; }
 
     private DatedTask Dated => DatedTask.From(Detail);
 
-    private RenderFragment<WorkingCalendar> RequestedPicker => calendar =>
-        @<DatePicker Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true" IsShort="true"
+    private RenderFragment RequestedPicker =>
+        @<DatePicker Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true" IsShort="true"
                      Placeholder="@Localizer["RequestedDate"]" Value="Detail.RequestedDate" ValueChanged="SetRequestedDateAsync"/>;
 
     /// <summary>The name of the date: a Milestone's plain date, or the Due date.</summary>

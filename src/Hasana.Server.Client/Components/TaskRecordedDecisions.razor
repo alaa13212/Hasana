@@ -35,7 +35,6 @@ else
     private const string DETAILS_ID = "task-recorded-decision-details";
 
     private IReadOnlyList<RecordedDecisionSummary> _linked = [];
-    private TaskDetail? _readFor;
     private long? _openDecisionId;
 
     /// <summary>The task whose Recorded decisions show.</summary>
@@ -54,18 +53,10 @@ else
     [Parameter]
     public bool IsAdding { get; set; }
 
+    protected override ReadSource? LoadsFor => IsAdding ? null : new ReadSource(Detail);
+
     /// <summary>The task's projects the person may change, the one viewed first.</summary>
     private IReadOnlyList<ProjectChoice> RecordIn => Detail.Homes.Where(home => home.CanEdit).OrderBy(home => home.ProjectId != ViewedProjectId).Select(ProjectChoice.From).ToList();
-
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        if (IsAdding || ReferenceEquals(_readFor, Detail))
-            return;
-
-        _readFor = Detail;
-        await LoadAsync();
-    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _linked = await RecordedDecisions.GetForTaskAsync(Detail.Id, cancellationToken);
 }

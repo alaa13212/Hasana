@@ -38,6 +38,12 @@ internal interface ILiveReach
     /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     The items reached when the projects, portfolios and tasks of <paramref name="imported" /> go: the import, the lists, each project and portfolio, the
+    ///     Intakes, Workloads and My Tasks that show the tasks, and the Inboxes with items about them; only the import when nothing goes.
+    /// </summary>
+    Task<IReadOnlyList<LiveItem>> ReachOfImportedAsync(HasanaDbContext db, ImportedReach imported, CancellationToken cancellationToken);
+
     /// <summary>Every project that lists one of the tasks with <paramref name="taskIds" /> or a task above it, as live-update items, deleted ones included.</summary>
     Task<IReadOnlyList<LiveItem>> ProjectsListingAsync(HasanaDbContext db, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
 

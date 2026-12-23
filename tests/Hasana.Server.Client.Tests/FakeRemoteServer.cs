@@ -15,6 +15,16 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     private readonly Dictionary<string, Func<JsonElement[], Task<object?>>> _handlers = new();
     private readonly Dictionary<string, Queue<Func<JsonElement[], Task<object?>>>> _queued = new();
 
+    /// <summary>The route of every recorded call, in arrival order.</summary>
+    public IReadOnlyList<string> Routes
+    {
+        get
+        {
+            lock (_gate)
+                return _calls.Select(recorded => recorded.Route).ToArray();
+        }
+    }
+
     /// <summary>Configures a <see cref="Task" /> call to succeed.</summary>
     public void Answer<TService>(Expression<Func<TService, Task>> call) =>
         SetHandler(RouteOf<TService>(call), _ => Task.FromResult<object?>(null));

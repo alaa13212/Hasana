@@ -310,12 +310,13 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Kind = ProjectKind.Backlog });
         Server.Answer<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default), new FoundView(new SavedViewSummary(VIEW, "Closed", false,
             new SavedViewSettings { Layout = ViewLayout.Timeline, CompletionFilter = TaskFilter.CompletedOnly, WindowDays = 7 })));
-        Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+        TaskCompletionSource<ProjectDetail> first = Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
         Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?named={VIEW}");
 
-        Show();
+        IRenderedComponent<ProjectPage> page = Show();
+        first.SetResult(LAUNCH with { Kind = ProjectKind.Backlog });
 
-        Assert.Equal((TaskFilter.CompletedOnly, 7), (ProjectLoads()[^1].Filter, ProjectLoads()[^1].WindowDays));
+        page.WaitForAssertion(() => Assert.Equal((TaskFilter.CompletedOnly, 7), (ProjectLoads()[^1].Filter, ProjectLoads()[^1].WindowDays)));
     }
 
     [Theory]

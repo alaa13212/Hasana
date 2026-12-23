@@ -1,6 +1,5 @@
 @attribute [Route(InboxPage.ROUTE)]
 @inherits DefaultedPageBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.Import
 @using Hasana.Application.Inbox
 @using Hasana.Application.Intake
@@ -10,6 +9,7 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
@@ -19,9 +19,8 @@
 @inject IInboxService Inbox
 @inject IIntakeService IntakeService
 @inject ITeamService Teams
-@inject IWorkingCalendarService CalendarService
+@inject IOrganisationCalendar OrganisationCalendar
 @inject IBrowserElements Elements
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -39,7 +38,7 @@
                 <div class="view-tools">
                     @if (IsFeed)
                     {
-                        <PageDefaultBar Default="Default" Target="Target" Current="Current" Fallback="Fallback" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                        <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="TryReadDefaultAsync"/>
                         <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" title="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync">
                             <Icon Name="IconName.Checks" Class="size-4"/>
                             <span>@Localizer["MarkQueueSeen"]</span>
@@ -109,7 +108,7 @@
                             }
                             else if (item.Standing.DueDate is { } due)
                             {
-                                <DueWhen Day="due" Today="_calendar?.Today" IsRequested="item.Standing.IsRequestedDate"/>
+                                <DueWhen Day="due" IsRequested="item.Standing.IsRequestedDate"/>
                             }
                             @if (item.Standing.MoreCount > 0)
                             {
@@ -178,7 +177,7 @@
     private readonly HashSet<long> _listedAsNew = [];
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
-    private InboxView? _loaded;
+    private InboxView? _listedView;
     private long? _openItemId;
     private long? _openTaskId;
     private long? _openProjectId;
@@ -243,7 +242,7 @@
 
     protected override SavedViewSettings Current => new() { Queue = Queue };
 
-    protected override SavedViewSettings Fallback => new();
+    protected override object Asked => Shown;
 
     protected override bool IsAddressNaming => View is not null;
 
@@ -293,15 +292,12 @@
         : QueueOf(view) is { } queue ? _queues!.FirstOrDefault(summary => summary.Queue == queue)?.NewCount ?? 0
         : 0;
 
-    /// <summary>Whether a notice of <paramref name="kind" /> is about the import from Asana, which its page shows.</summary>
-    private static bool IsAboutImport(NoticeKind kind) => kind is NoticeKind.CrawlFinished or NoticeKind.CrawlFailed or NoticeKind.ImportFinished or NoticeKind.ImportFailed or NoticeKind.ImportLinksFailed or NoticeKind.MappingAwaitsSignOff or NoticeKind.MappingSentBack;
-
     /// <summary>The icon a notice shows in place of its actor's avatar; null to show the avatar.</summary>
     private static IconName? IconOf(NoticeKind kind) => kind switch
     {
         NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
         NoticeKind.FileInfected => IconName.File,
-        _ when IsAboutImport(kind) => IconName.Archive,
+        _ when NoticeFacts.Of(kind).Opens == InboxPlace.Import => IconName.Archive,
         NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
     };
@@ -314,18 +310,8 @@
         : [new(LiveItemKind.Inbox, Me.Id), .. (_items ?? []).Select(item => item.TaskId).OfType<long>().Distinct().Select(id => new LiveItem(LiveItemKind.Task, id)),
             .. (_intake ?? []).Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId))];
 
-    protected override async Task OnParametersSetAsync()
+    protected override async Task OnLoadedAsync()
     {
-        await base.OnParametersSetAsync();
-        await ApplyDefaultOnceAsync(ROUTE);
-
-        if (_loaded != Shown)
-        {
-            _loaded = Shown;
-            _listedAsNew.Clear();
-            await LoadAsync();
-        }
-
         if (_openItemId != Item)
             await OpenAsync();
 
@@ -341,7 +327,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        _calendar = await OrganisationCalendar.ReadAsync(CancellationToken.None);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -355,8 +341,14 @@
         await Elements.FocusAsync(target);
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
+        if (_listedView != Shown)
+        {
+            _listedView = Shown;
+            _listedAsNew.Clear();
+        }
+
         Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
         Task<IReadOnlyList<IntakeGroup>?> intake = IntakeService.GetTriagedAsync(Teams, cancellationToken);
         await Task.WhenAll(queues, intake);
@@ -389,17 +381,7 @@
         return items.DistinctBy(item => item.Id).OrderByDescending(item => _listedAsNew.Contains(item.Id)).ThenByDescending(item => item.At).ToList();
     }
 
-    protected override void Show(SavedViewSettings settings)
-    {
-    }
-
     protected override string AddressOf(SavedViewSettings settings) => PathOf(settings.Queue is { } queue ? ViewOf(queue) : InboxView.All);
-
-    protected override Task ResetAsync(SavedViewSettings settings)
-    {
-        Navigation.NavigateTo(AddressOf(settings), replace: true);
-        return Task.CompletedTask;
-    }
 
     private static string LinkIdOf(long itemId) => $"inbox-open-{itemId}";
 
@@ -440,7 +422,7 @@
     }
 
     private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
-        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.ShortDate(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(item.At, Clock.LocalTimeZone).DateTime), calendar.Today);
+        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.ShortDate(calendar.DayOf(item.At), calendar);
 
     /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
     private async Task OpenAsync()
@@ -456,18 +438,16 @@
             Navigation.NavigateTo(page);
     }
 
-    /// <summary>The page an item about no task opens; null for an Access request the recipient answers or was refused, which opens none.</summary>
-    private static string? PageOf(InboxItemView item) => item switch
+    /// <summary>The address of the page an item about no task opens; null when it opens none.</summary>
+    private static string? PageOf(InboxItemView item) => (NoticeFacts.Of(item.Kind).Opens, item) switch
     {
-        { Kind: NoticeKind.LeftTeam, TeamId: { } teamId } => IntakePage.PathOf(teamId),
-        { Kind: NoticeKind.MentionedInProject or NoticeKind.MentionedYourTeamInProject or NoticeKind.MentionedInStatusUpdate or NoticeKind.MentionedYourTeamInStatusUpdate or NoticeKind.CommentedOnStatusUpdate
-            or NoticeKind.MentionedInStatusUpdateComment or NoticeKind.MentionedYourTeamInStatusUpdateComment or NoticeKind.NamedProjectOwner or NoticeKind.AddedToProject or NoticeKind.StatusUpdateDue or NoticeKind.StatusLate or NoticeKind.PastTargetFinish, ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
-        { Kind: NoticeKind.MentionedInRecordedDecision or NoticeKind.MentionedYourTeamInRecordedDecision, ProjectId: { } decisionsOf } => ProjectLink.DecisionsPathOf(decisionsOf),
-        { Kind: NoticeKind.AddedToPortfolio or NoticeKind.AccessGranted, PortfolioId: { } portfolioId } => PortfolioLink.PathOf(portfolioId),
-        { Kind: NoticeKind.AccessGranted, ProjectId: { } grantedProjectId } => ProjectLink.OverviewPathOf(grantedProjectId),
-        { Kind: NoticeKind.AccessRequested or NoticeKind.AccessGranted or NoticeKind.AccessDeclined } => null,
-        { Kind: var kind } when IsAboutImport(kind) => RawCrawlRoutes.PAGE,
-        _ => ConnectedAgentsPage.ROUTE,
+        (InboxPlace.Intake, { TeamId: { } teamId }) => IntakePage.PathOf(teamId),
+        (InboxPlace.Portfolio or InboxPlace.GrantedItem, { PortfolioId: { } portfolioId }) => PortfolioLink.PathOf(portfolioId),
+        (InboxPlace.ProjectOverview or InboxPlace.GrantedItem, { ProjectId: { } projectId }) => ProjectLink.OverviewPathOf(projectId),
+        (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
+        (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,
+        (InboxPlace.ConnectedAgents, _) => ConnectedAgentsPage.ROUTE,
+        _ => null,
     };
 
     private void Close()

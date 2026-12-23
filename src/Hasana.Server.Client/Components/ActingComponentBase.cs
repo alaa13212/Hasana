@@ -18,7 +18,8 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private long _loadVersion;
     private bool _isLoadRefusal;
     private bool _isDisposed;
-    private object? _readFor;
+    private bool _isReloadOwed;
+    private ReadSource? _readFor;
 
     /// <summary>Runs after a change was made, so the page reads what changed again.</summary>
     [Parameter]
@@ -32,6 +33,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
     /// <summary>The live items this component watches while it stays on screen.</summary>
     protected virtual IEnumerable<LiveItem> Watching => [];
+
+    /// <summary>What the data is read for: it is read once for each new source the parent hands down; null for a component that says itself when to read.</summary>
+    protected virtual ReadSource? LoadsFor => null;
 
     [Inject]
     private IChangeFeed Feed { get; set; } = null!;
@@ -60,7 +64,12 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 
-    protected override async Task OnParametersSetAsync() => await SyncWatchesAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        Task read = ReadForNewSourceAsync();
+        await SyncWatchesAsync();
+        await read;
+    }
 
     /// <summary>Reads the component's data from the server.</summary>
     protected virtual Task ReadAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -85,17 +94,6 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         return RunLoadAsync();
     }
 
-    /// <summary>Loads the first time and reads again each time <paramref name="source" /> is a new object, such as a fresh read the page passed down.</summary>
-    protected Task ReadForAsync(object source)
-    {
-        if (ReferenceEquals(_readFor, source))
-            return Task.CompletedTask;
-
-        bool isFirst = _readFor is null;
-        _readFor = source;
-        return isFirst ? LoadAsync() : ReloadAsync();
-    }
-
     /// <summary>Reads the component's data again, coalescing reloads that arrive while a change or another load is running.</summary>
     protected Task ReloadAsync()
     {
@@ -103,7 +101,10 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             return Task.CompletedTask;
 
         if (_actingFinished is { } acting)
-            return acting.Task;
+        {
+            _isReloadOwed = true;
+            return ReloadIfOwedAfterAsync(acting.Task);
+        }
 
         if (_inFlightLoad is null)
             return RunReloadAsync();
@@ -115,13 +116,18 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         return _pendingReload;
     }
 
-    /// <summary>Runs <paramref name="change" />, keeps the reason it is refused for, if any, reloads and tells its parent.</summary>
+    /// <summary>
+    ///     Runs <paramref name="change" />, keeps the reason it is refused for, if any, reads the changed data once and tells its parent.
+    ///     With <paramref name="shouldReload" /> false, only a reload asked for meanwhile is made, after the change has returned.
+    /// </summary>
     protected async Task ActAsync(Func<Task> change, bool shouldReload = true)
     {
         Refusal = null;
         _isLoadRefusal = false;
         TaskCompletionSource acting = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _actingFinished = acting;
+        bool isReadByParent = _readFor is not null && OnChanged.HasDelegate;
+        long changedVersion;
         try
         {
             try
@@ -133,8 +139,12 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
                 Refusal = refused.Reason;
             }
 
-            if (shouldReload)
+            changedVersion = _loadVersion;
+            if (shouldReload && !isReadByParent)
                 await RunReloadAsync();
+
+            if (shouldReload)
+                _isReloadOwed = false;
         }
         finally
         {
@@ -145,6 +155,8 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         try
         {
             await OnChanged.InvokeAsync();
+            if (shouldReload && isReadByParent)
+                await ReloadUnlessReadSinceAsync(changedVersion);
         }
         finally
         {
@@ -157,6 +169,31 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     {
         if (!_isLoadRefusal)
             Refusal = null;
+    }
+
+    /// <summary>Reloads once <paramref name="change" /> has finished, unless a read has begun since the reload was asked for.</summary>
+    private async Task ReloadIfOwedAfterAsync(Task change)
+    {
+        await change;
+        if (_isReloadOwed)
+            await ReloadAsync();
+    }
+
+    /// <summary>Waits for the renders asked for so far, then reads again unless a read began after the one numbered <paramref name="version" />.</summary>
+    private async Task ReloadUnlessReadSinceAsync(long version)
+    {
+        await Task.Yield();
+        if (_loadVersion == version)
+            await RunReloadAsync();
+    }
+
+    private Task ReadForNewSourceAsync()
+    {
+        if (LoadsFor is not { } source || source.IsSameAs(_readFor))
+            return Task.CompletedTask;
+
+        _readFor = source;
+        return RunLoadAsync();
     }
 
     private async Task QueueReloadAfterInFlightAsync(long requestedVersion)
@@ -191,6 +228,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         if (_isDisposed)
             return;
 
+        _isReloadOwed = false;
         long version = ++_loadVersion;
         CancelInFlightLoad();
         CancellationTokenSource cancellation = new();

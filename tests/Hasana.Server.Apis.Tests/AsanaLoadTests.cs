@@ -10,7 +10,9 @@ using Hasana.Domain.People;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -121,6 +123,70 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         IReadOnlyList<InboxItemView> notices = await _workspace.Server.Api<IInboxService>(_workspace.Admin.Browser).GetItemsAsync(InboxQueue.Activity, Ct);
         Assert.Single(notices, item => item.Kind == NoticeKind.ImportFinished);
         Assert.DoesNotContain(notices, item => item.Kind is NoticeKind.Assigned or NoticeKind.MentionedYou);
+    }
+
+    [Fact]
+    public async Task Removing_the_trial_reaches_the_import_the_lists_and_the_projects_it_added()
+    {
+        await _crawl.CrawlAsync();
+        await _crawl.Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await _crawl.UntilLoadedAsync();
+        long project;
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            project = await db.Projects.Where(added => added.ImportLoadId != null).Select(added => added.Id).SingleAsync(Ct);
+
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_workspace.Admin.Browser);
+        ChangeSignal onImport = new();
+        ChangeSignal onList = new();
+        ChangeSignal onPortfolios = new();
+        ChangeSignal onProject = new();
+        await using IAsyncDisposable importWatch = await feed.WatchAsync(LiveItem.Import, onImport.SignalAsync);
+        await using IAsyncDisposable listWatch = await feed.WatchAsync(LiveItem.ProjectList, onList.SignalAsync);
+        await using IAsyncDisposable portfoliosWatch = await feed.WatchAsync(LiveItem.PortfolioList, onPortfolios.SignalAsync);
+        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, project), onProject.SignalAsync);
+        await onImport.DrainAsync();
+        await onList.DrainAsync();
+        await onPortfolios.DrainAsync();
+        await onProject.DrainAsync();
+
+        await _crawl.Load.RemoveTrialAsync(Ct);
+
+        await onImport.WaitAsync();
+        await onList.WaitAsync();
+        await onPortfolios.WaitAsync();
+        await onProject.WaitAsync();
+    }
+
+    [Fact]
+    public async Task Removing_the_trial_reaches_the_team_the_assignee_and_the_reviewer_of_its_tasks()
+    {
+        await _crawl.CrawlAsync();
+        await _crawl.Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await _crawl.UntilLoadedAsync();
+        long team = await TeamIdAsync();
+        TestWorkspace.Member assignee = await _workspace.AddPersonToAsync("Aya", (team, TeamRole.Member));
+        TestWorkspace.Member reviewer = await _workspace.AddPersonToAsync("Rami", (team, TeamRole.Member));
+        long task;
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            task = await db.Tasks.Where(added => added.ImportLoadId != null && added.ParentId == null && added.ClosedAt == null).Select(added => added.Id).FirstAsync(Ct);
+
+        await _lead.AssignTeamAsync(task, team);
+        await _lead.AssignAsync(task, assignee.Id);
+        await _lead.RequestApprovalAsync(task, reviewer);
+
+        ChangeSignal[] signals = [new(), new(), new(), new(), new()];
+        await using IAsyncDisposable intakeWatch = await _workspace.Server.ChangeFeed(_lead.Browser).WatchAsync(new LiveItem(LiveItemKind.Intake, team), signals[0].SignalAsync);
+        await using IAsyncDisposable workloadWatch = await _workspace.Server.ChangeFeed(_lead.Browser).WatchAsync(new LiveItem(LiveItemKind.Workload, team), signals[1].SignalAsync);
+        await using IAsyncDisposable assigneeWatch = await _workspace.Server.ChangeFeed(assignee.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, assignee.Id), signals[2].SignalAsync);
+        await using IAsyncDisposable reviewerWatch = await _workspace.Server.ChangeFeed(reviewer.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, reviewer.Id), signals[3].SignalAsync);
+        await using IAsyncDisposable inboxWatch = await _workspace.Server.ChangeFeed(reviewer.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, reviewer.Id), signals[4].SignalAsync);
+        foreach (ChangeSignal signal in signals)
+            await signal.DrainAsync();
+
+        await _crawl.Load.RemoveTrialAsync(Ct);
+
+        foreach (ChangeSignal signal in signals)
+            await signal.WaitAsync();
     }
 
     [Fact]

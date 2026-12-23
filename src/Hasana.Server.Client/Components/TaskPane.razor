@@ -1,22 +1,20 @@
 @inherits ActingComponentBase
 @using System.Globalization
 @using Hasana.Application.Attachments
-@using Hasana.Application.Calendar
 @using Hasana.Application.Projects
 @using Hasana.Application.Decisions
 @using Hasana.Application.Deletion
 @using Hasana.Application.Drafts
 @using Hasana.Application.SignIn
-@using Hasana.Domain.Drafts
 @using Hasana.Server.Client.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
 @using Hasana.Server.Client.Undo
@@ -25,7 +23,7 @@
 @inject IUndoableAssignments UndoableAssignments
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
-@inject IWorkingCalendarService CalendarService
+@inject IOrganisationCalendar OrganisationCalendar
 @inject TimeProvider Clock
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
@@ -184,7 +182,7 @@
                 <TaskTriage Detail="task" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
                 @if (task.IsReviewAwaited())
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (task.IsDecisionAwaited())
                 {
@@ -193,7 +191,7 @@
 
                 @if (!task.IsReviewAwaited() && IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (!task.IsDecisionAwaited() && IsDecisionLeading(task))
                 {
@@ -261,7 +259,7 @@
                             }
                         </PageSection>
                     }
-                    <TaskDates Detail="task" Calendar="_calendar" OnChanged="ReloadPaneAsync"/>
+                    <TaskDates Detail="task" OnChanged="ReloadPaneAsync"/>
                     <TaskRepeat Detail="task" OnChanged="ReloadPaneAsync"/>
                     <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
@@ -293,7 +291,7 @@
                             <OverflowRow Id="task-add" Class="property-chips">
                                 <TaskTags Detail="task" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskDependencyLinks Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskDates Detail="task" Calendar="_calendar" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskDates Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRepeat Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 @if (task.CanEdit)
                                 {
@@ -308,54 +306,16 @@
 
                 @if (!IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (!IsDecisionLeading(task))
                 {
                     <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
 
-                @if (task.CanEdit && IsDescriptionEdited)
-                {
-                    <fieldset class="contents" disabled="@(!_keeper.CanTakeTyping)">
-                    <RefusalForm Id="task-form" Model="_description" Send="SaveDescriptionAsync" SubmitText="@Localizer["Save"]" Class="task-form autosave" Attributes="LeaveAttributes"
-                                 OnAccepted="ReloadDescriptionAsync" OnRefused="RefreshRefusedAsync">
-                        <FormSection>
-                            <DraftNotes IdPrefix="task-draft" Kind="DraftKind.Description" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
-                            @if (_isDescriptionOvertaken)
-                            {
-                                <div id="task-description-changed" class="alert alert-warning alert-soft flex flex-col items-stretch gap-2 text-sm" role="status">
-                                    <p>@Localizer[_isDraftOutdated ? "DraftDescriptionChangedNote" : "DescriptionChangedNote"]</p>
-                                    <RichTextView Html="@task.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" class="task-description rich-text"/>
-                                </div>
-                            }
-                            <RichTextField @ref="_descriptionEditor" Id="@DESCRIPTION_ID" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]" Preview="PreviewAsync"
-                                           ImagePlace="@(new AttachmentPlace { TaskId = TaskId })" OnImageSent="ReloadPaneAsync" @bind-Value="_description.Description"/>
-                        </FormSection>
-                    </RefusalForm>
-                    </fieldset>
-                    @if (_keeper.Version > 0 || _keeper.NotKept is not null)
-                    {
-                        <DraftBar Id="description-draft" Kind="DraftKind.Description" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
-                    }
-                }
-                else
-                {
-                    <section id="task-description-text" class="description-text" data-edit-by="@(task.CanEdit ? EDIT_DESCRIPTION_ID : null)" aria-labelledby="task-description-heading">
-                        <div class="section-head">
-                            <h3 id="task-description-heading" class="section-title">@Localizer["Description"]</h3>
-                            @if (task.CanEdit)
-                            {
-                                <ActionButton Id="@EDIT_DESCRIPTION_ID" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditDescription"]"
-                                              AriaLabel="@Localizer["EditDescription"]" IsDisabled="!_keeper.CanTakeTyping" OnClick="EditDescription"/>
-                            }
-                        </div>
-                        <RichTextView Html="@task.DescriptionHtml" EmptyText="@Localizer[task.CanEdit ? "DescriptionPlaceholder" : "NoDescription"]"
-                                      class="@($"task-description rich-text {(task.DescriptionHtml.Length == 0 ? "text-muted" : null)}")"/>
-                    </section>
-                }
+                <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
 
-                <SubtaskList Detail="task" Today="_calendar?.Today" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+                <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                 @if (task.CanEdit || task.Attachments is [_, ..])
                 {
                     <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
@@ -392,39 +352,27 @@
     private const string NAME_ID = "task-name";
     private const string PANE_ID = "task-pane";
     private const string RESIZER_ID = "task-pane-resizer";
-    private const string DESCRIPTION_ID = "task-description";
-    private const string EDIT_DESCRIPTION_ID = "edit-description";
     private const string REVIEW_KEY = "review";
     private const string DECISIONS_KEY = "decisions";
-
-    /// <summary>What makes the description's form send itself as focus leaves it, changed or not.</summary>
-    private static readonly IReadOnlyDictionary<string, object> SENT_ON_LEAVE = new Dictionary<string, object> { ["data-send-on-leave"] = true };
 
     /// <summary>What of each project of the task changes what the pane shows: its sections, custom fields and tags.</summary>
     private static readonly LiveItemKind[] HOME_KINDS = [LiveItemKind.Project, LiveItemKind.ProjectFields, LiveItemKind.ProjectTags];
 
     private readonly TaskRenameForm _name = new();
-    private readonly TaskDescriptionForm _description = new();
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
-    private readonly LiveGuard<string> _descriptionGuard = new();
     private LiveWatches _watches = null!;
-    private DraftKeeper _keeper = null!;
-    private WorkingCalendar? _calendar;
-    private bool _isDraftOutdated;
-    private string _storedDescription = string.Empty;
+    private DescriptionEditor _description = null!;
+    private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
-    private RichTextField? _descriptionEditor;
     private TaskDetail? _task;
     private TaskDetail? _parent;
     private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
     private bool _isMissing;
     private StatusGuard _guard = null!;
     private bool _isMenuOpen;
-    private bool _isDescriptionOvertaken;
     private bool _isNamePending;
     private bool _isEnterSubmitting;
-    private bool _isDescriptionOpen;
     private bool _isRelating;
     private string? _toFocus;
 
@@ -464,12 +412,6 @@
     /// <summary>The project whose tasks a mention can name: the one the pane was opened from, else the owning project when the person may read it, else the first project they may read that lists the task; null when they may read none.</summary>
     private long? MentionProjectId => ProjectId ?? (_task!.ProjectName is null ? _task.Homes.FirstOrDefault()?.ProjectId : _task.ProjectId);
 
-    /// <summary>Whether the description shows in its editor: the person opened it, or something typed or changed there still has to be settled.</summary>
-    private bool IsDescriptionEdited => _isDescriptionOpen || _isDescriptionOvertaken || _keeper.Version > 0 || _keeper.IsUnread || _keeper.NotKept is not null;
-
-    /// <summary>What marks the description's form to close as focus leaves it; nothing while a draft or another person's change stands.</summary>
-    private IReadOnlyDictionary<string, object>? LeaveAttributes => _keeper.Version == 0 && !_isDescriptionOvertaken ? SENT_ON_LEAVE : null;
-
     /// <summary>The signed-in person as a choice; null when the task cannot be theirs.</summary>
     private AssigneeChoice? OwnChoice => _candidates.ChoicesFor(_task!, Me?.Id).FirstOrDefault(choice => choice is { } offered && offered.PersonId == Me?.Id);
 
@@ -479,37 +421,34 @@
     public override async ValueTask DisposeAsync()
     {
         await _watches.DisposeAsync();
-        await _keeper.DisposeAsync();
+        await _description.DisposeAsync();
         await base.DisposeAsync();
     }
 
     protected override async Task OnInitializedAsync()
     {
-        DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Description };
-        _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, ShowDraft, ResetDescription, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        _description = new DescriptionEditor(TaskId, TaskService, Drafts, Clock, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
         if (Me is not null)
-            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
+            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, _description.FollowAsync));
 
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        await OrganisationCalendar.ReadAsync(CancellationToken.None);
         if (!await FetchAsync())
             return;
 
         ResetName();
-        ResetDescription();
-        await RestoreDraftAsync();
+        await _description.ReadAsync(_task);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _keeper.Notice();
         if (firstRender)
         {
             await Elements.EnableResizingAsync(RESIZER_ID);
             await Elements.AutoSaveAsync(PANE_ID);
-            await _keeper.SaveWhenHiddenAsync(Document);
+            await _description.Draft.SaveWhenHiddenAsync(Document);
         }
 
         if (_toFocus is { } target)
@@ -570,52 +509,13 @@
     private async Task RefreshAsync()
     {
         bool wasMissing = _isMissing;
-        bool couldEdit = _task is { CanEdit: true };
-        if (!await FetchAsync())
-            return;
-
-        if (_descriptionEditor is not null)
-            await _descriptionEditor.RefreshPreviewAsync();
-
-        if (wasMissing)
-        {
-            ResetName();
-            ResetDescription();
-            await RestoreDraftAsync();
-            return;
-        }
-
-        if (_nameGuard.ShouldFill(_task!.Name, _name.Name))
+        if (await FetchAsync() && (wasMissing || _nameGuard.ShouldFill(_task!.Name, _name.Name)))
             ResetName();
 
-        if (!couldEdit && _task.CanEdit)
-        {
-            ResetDescription();
-            await RestoreDraftAsync();
-            return;
-        }
+        if (_task is not null && _descriptionView is not null)
+            await _descriptionView.RefreshPreviewAsync();
 
-        if (!_task.CanEdit)
-        {
-            _keeper.Stop();
-            _isDescriptionOpen = false;
-        }
-
-        if (_task.StoredDescription == _storedDescription)
-            return;
-
-        if (_descriptionGuard.ShouldFill(_task.Description, _description.Description))
-        {
-            ResetDescription();
-            _keeper.Restart();
-        }
-        else
-        {
-            _description.PreviousDescription = _task.Description;
-            _storedDescription = _task.StoredDescription;
-            _isDescriptionOvertaken = true;
-            _isDraftOutdated = false;
-        }
+        await _description.ReadAsync(_task);
     }
 
     /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page; closes the pane when the change took the task out of the person's sight.</summary>
@@ -657,12 +557,7 @@
             _parent = null;
             _candidates = AssigneeCandidates.NONE;
             _name.Name = string.Empty;
-            _description.Description = string.Empty;
-            _description.PreviousDescription = string.Empty;
-            _isDescriptionOvertaken = false;
-            _isDescriptionOpen = false;
             _isRelating = false;
-            _keeper.Stop();
             _return.Note = string.Empty;
             _isMissing = true;
             return false;
@@ -696,27 +591,11 @@
         _nameGuard.Filled(_task.Name);
     }
 
-    private void ResetDescription()
-    {
-        _description.TaskId = _task!.Id;
-        _description.Description = _task.Description;
-        _description.PreviousDescription = _task.Description;
-        _descriptionGuard.Filled(_task.Description);
-        _storedDescription = _task.StoredDescription;
-        _isDescriptionOvertaken = false;
-    }
-
     /// <summary>Reloads after the name was saved, so it shows what the server kept.</summary>
     private async Task ReloadNameAsync()
     {
         await ReloadPaneAsync();
         ResetName();
-    }
-
-    private void EditDescription()
-    {
-        _isDescriptionOpen = true;
-        _toFocus = DESCRIPTION_ID;
     }
 
     private void AddRelated()
@@ -725,53 +604,7 @@
         _toFocus = TaskRelated.INPUT_ID;
     }
 
-    /// <summary>Goes back to reading after the description was saved, showing what the server kept.</summary>
-    private async Task ReloadDescriptionAsync()
-    {
-        try
-        {
-            await ReloadPaneAsync();
-            ResetDescription();
-            _isDescriptionOpen = false;
-        }
-        finally
-        {
-            _keeper.Start(0);
-            _keeper.Resume();
-        }
-
-        StateHasChanged();
-        await Elements.FocusIfLostAsync(EDIT_DESCRIPTION_ID);
-    }
-
-    /// <summary>Puts the person's draft of the description back in the editor.</summary>
-    private Task RestoreDraftAsync() => _task is { CanEdit: true } ? _keeper.RestoreAsync() : Task.CompletedTask;
-
-    private void ShowDraft(DraftView draft)
-    {
-        _description.Description = draft.Text;
-        _description.PreviousDescription = _task!.Description;
-        _isDescriptionOvertaken = draft.IsDescriptionChanged;
-        _isDescriptionOpen = true;
-        _isDraftOutdated = draft.IsDescriptionChanged;
-    }
-
-    private SaveDraftForm Snapshot() => new() { TaskId = TaskId, Kind = DraftKind.Description, Text = _description.Description };
-
-    /// <summary>Shows what another tab or device did to the draft.</summary>
-    private Task DraftChangedAsync() => _task is { CanEdit: true } ? _keeper.FollowAsync() : Task.CompletedTask;
-
-    private Task<string> PreviewAsync(string markdown) => TaskService.PreviewDescriptionAsync(markdown, CancellationToken.None);
-
     private Task SaveNameAsync(TaskRenameForm form) => TaskService.RenameTaskAsync(form, CancellationToken.None);
-
-    /// <summary>Saves the description; one that was only looked at is left as it is.</summary>
-    private Task SaveDescriptionAsync(TaskDescriptionForm form) => LeaveAttributes is not null && form.Description == form.PreviousDescription
-        ? Task.CompletedTask
-        : _keeper.PostAsync(() => TaskService.DescribeTaskAsync(form, CancellationToken.None));
-
-    /// <summary>Reads the task again when a save was refused for a description the person has not seen.</summary>
-    private Task RefreshRefusedAsync(Refusal refusal) => refusal == Application.Refusals.Refusal.DescriptionChanged ? RefreshAsync() : Task.CompletedTask;
 
     private Task DeleteAsync()
     {

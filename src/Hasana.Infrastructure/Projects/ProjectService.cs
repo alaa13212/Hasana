@@ -372,14 +372,18 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     public async Task PinProjectAsync(long projectId, CancellationToken cancellationToken)
     {
         await access.RequireReadAsync(projectId, cancellationToken);
-        await db.Database.ExecuteSqlAsync($"INSERT INTO project_pins (person_id, project_id) VALUES ({session.RequirePersonId()}, {projectId}) ON CONFLICT DO NOTHING", cancellationToken);
+        if (await db.Database.ExecuteSqlAsync($"INSERT INTO project_pins (person_id, project_id) VALUES ({session.RequirePersonId()}, {projectId}) ON CONFLICT DO NOTHING", cancellationToken) > 0)
+            RecordPin(projectId);
     }
 
     public async Task UnpinProjectAsync(long projectId, CancellationToken cancellationToken)
     {
         long callerId = session.RequirePersonId();
-        await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken);
+        if (await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken) > 0)
+            RecordPin(projectId);
     }
+
+    private void RecordPin(long projectId) => reach.Record(db, [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, projectId)]);
 
     private async Task<IReadOnlyList<ProjectSummary>> SummariesAsync(IQueryable<Project> projects, CancellationToken cancellationToken)
     {

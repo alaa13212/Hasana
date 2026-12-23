@@ -1,0 +1,414 @@
+using Hasana.Application.LiveUpdates;
+using Hasana.Domain.AccessRequests;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Agents;
+using Hasana.Domain.Attachments;
+using Hasana.Domain.Capacity;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
+using Hasana.Domain.GitHub;
+using Hasana.Domain.Import;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Invites;
+using Hasana.Domain.Jobs;
+using Hasana.Domain.Organisations;
+using Hasana.Domain.PasswordResets;
+using Hasana.Domain.People;
+using Hasana.Domain.Portfolios;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.SavedSearches;
+using Hasana.Domain.SignIn;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Hasana.Domain.Views;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.LiveUpdates;
+
+/// <summary>What a saved change of each entity reaches in live updates, or that it reaches nothing.</summary>
+internal static class EntityReach
+{
+    /// <summary>What a change of each entity adds to the reach of its save. An <see cref="ITaskScoped" /> entity without a rule here reaches its task.</summary>
+    private static readonly Dictionary<Type, Action<PendingChange, SaveReach>> RULES = new([
+        On<AsanaImport>((_, reach) => reach.Items.Add(LiveItem.Import)),
+        On<AsanaProject>((_, reach) => reach.Items.Add(LiveItem.Import)),
+        On<ImportLoad>((_, reach) => reach.Items.Add(LiveItem.Import)),
+        On<RawItem>((_, reach) => reach.Items.Add(LiveItem.Import)),
+        On<ProjectMapping>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
+        On<AsanaPortfolio>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
+        On<AsanaPortfolioItem>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
+        On<AsanaUser>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
+        On<Project>((project, reach) => AddProjectAccess(project.Id, reach)),
+        On<ProjectMember>((member, reach) => AddProjectAccess(member.ProjectId, reach)),
+        On<ProjectActivity>((entry, reach) => reach.Add(LiveItemKind.Project, entry.ProjectId)),
+        On<ProjectRequiredReviewer>((reviewer, reach) => reach.Add(LiveItemKind.Project, reviewer.ProjectId)),
+        On<ProjectRole>((role, reach) => reach.Add(LiveItemKind.Project, role.ProjectId)),
+        On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
+        On<StatusUpdate>(AddStatusUpdate),
+        On<StatusUpdateComment>(AddStatusUpdateComment),
+        On<Portfolio>((portfolio, reach) => AddPortfolioAccess(portfolio.Id, reach)),
+        On<PortfolioMember>((member, reach) => AddPortfolioAccess(member.PortfolioId, reach)),
+        On<PortfolioField>((field, reach) => reach.Add(LiveItemKind.Portfolio, field.PortfolioId)),
+        On<PortfolioFieldOption>((option, reach) => AddPortfolio(option.PortfolioField, reach)),
+        On<PortfolioFieldValue>((value, reach) => AddPortfolio(value.PortfolioField, reach)),
+        On<PortfolioItem>(AddPortfolioItem),
+        On<AccessRequest>(AddAccessRequest),
+        On<RecordedDecision>(AddRecordedDecision),
+        On<RecordedDecisionChange>((change, reach) => AddDecisionProject(change.Decision, reach)),
+        On<RecordedDecisionTask>(AddRecordedDecisionTask),
+        On<SupersededDecision>(AddSupersededDecision),
+        On<CustomField>(AddCustomField),
+        On<CustomFieldOption>(AddCustomFieldOption),
+        On<Tag>((tag, reach) => AddTagListings(tag, reach)),
+        On<ProjectTag>(AddProjectTag),
+        On<Draft>((draft, reach) => reach.Add(LiveItemKind.Drafts, draft.AuthorId)),
+        On<SavedSearch>((saved, reach) => reach.Add(LiveItemKind.SavedSearches, saved.OwnerId)),
+        On<SavedView>(AddSavedView),
+        On<InboxItem>((item, reach) => reach.Add(LiveItemKind.Inbox, item.RecipientId)),
+        On<Attachment>(AddAttachment),
+        OnChange<TaskItem>(AddTask),
+        On<TaskHome>(AddTaskHome),
+        On<Dependency>(AddDependency),
+        On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
+        On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
+        On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
+        On<MyTaskPlace>((place, reach) => reach.PersonIds.Add(place.PersonId)),
+        On<MyTaskSection>((section, reach) => reach.PersonIds.Add(section.PersonId)),
+        On<ReviewReviewer>(AddReviewReviewer),
+        OnChange<DeliverableKind>(AddDeliverableKind),
+        OnChange<Deliverable>(AddFormerRouting),
+        On<DecisionRequest>(AddDecisionRequest),
+        OnChange<DecisionRound>(AddFormerRouting),
+        OnChange<Team>(AddTeam),
+        On<TeamMembership>(AddTeamMembership),
+        OnChange<Person>(AddPerson),
+        OnChange<Organisation>(AddOrganisation),
+    ]);
+
+    /// <summary>
+    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, the histories of settings and team policies, the
+    ///     workings of an import, and what only the choices of a form being filled in show.
+    /// </summary>
+    private static readonly HashSet<Type> UNSEEN =
+    [
+        typeof(AdminSignInLink),
+        typeof(AgentAuthorizationCode),
+        typeof(AgentClient),
+        typeof(AgentConnection),
+        typeof(BrandLogo),
+        typeof(DataProtectionKey),
+        typeof(GitHubConnection),
+        typeof(GroupMapping),
+        typeof(HeldConflict),
+        typeof(ImportedDependency),
+        typeof(Invite),
+        typeof(Job),
+        typeof(OrganisationSettingChange),
+        typeof(PasswordReset),
+        typeof(ProviderTokenTrade),
+        typeof(ReviewType),
+        typeof(SeenGroup),
+        typeof(SignInProvider),
+        typeof(TeamPolicyChange),
+    ];
+
+    /// <summary>The entities whose every change a screen shows is saved with a row that reaches the screen, each with the entity of that row.</summary>
+    private static readonly Dictionary<Type, Type> SAVED_WITH_ANOTHER = new()
+    {
+        [typeof(CommentLike)] = typeof(Comment),
+        [typeof(DecisionOption)] = typeof(DecisionRequest),
+        [typeof(DescriptionRevision)] = typeof(TaskActivity),
+        [typeof(DraftLink)] = typeof(Draft),
+        [typeof(GitHubReview)] = typeof(WorkReview),
+        [typeof(ImportLoadPortfolio)] = typeof(ImportLoad),
+        [typeof(ImportLoadProject)] = typeof(ImportLoad),
+        [typeof(ImportReportEntry)] = typeof(ImportLoad),
+        [typeof(InboxItemDecisionRound)] = typeof(InboxItem),
+        [typeof(InboxItemReviewRound)] = typeof(InboxItem),
+        [typeof(Mention)] = typeof(Comment),
+        [typeof(MovedTaskPlace)] = typeof(StatusChange),
+        [typeof(ProgressSnapshot)] = typeof(StatusUpdate),
+        [typeof(ProjectDescriptionRevision)] = typeof(ProjectActivity),
+        [typeof(PullRequest)] = typeof(WorkReview),
+        [typeof(RecordedDecisionDecider)] = typeof(RecordedDecisionChange),
+        [typeof(ReviewRound)] = typeof(WorkReview),
+        [typeof(ReviewVerdict)] = typeof(WorkReview),
+        [typeof(TaskAncestor)] = typeof(TaskItem),
+    };
+
+    /// <summary>The entities whose services write them past the change tracker and record what they reach.</summary>
+    private static readonly HashSet<Type> RECORDED_BY_SERVICE =
+    [
+        typeof(ProjectPin),
+        typeof(WeeklyCapacityDefault),
+        typeof(WeeklyCapacityOverride),
+    ];
+
+    /// <summary>Adds what <paramref name="change" /> reaches to <paramref name="reach" />.</summary>
+    public static void Collect(PendingChange change, SaveReach reach)
+    {
+        if (RULES.TryGetValue(change.Entity.GetType(), out Action<PendingChange, SaveReach>? rule))
+            rule(change, reach);
+        else if (change.Entity is ITaskScoped scoped)
+            reach.Add(LiveItemKind.Task, scoped.TaskId);
+    }
+
+    /// <summary>Whether a change of <paramref name="entity" /> has a rule or is stated to reach nothing.</summary>
+    public static bool IsStated(Type entity) =>
+        HasRule(entity) || UNSEEN.Contains(entity) || RECORDED_BY_SERVICE.Contains(entity) || (SAVED_WITH_ANOTHER.TryGetValue(entity, out Type? saved) && HasRule(saved));
+
+    private static bool HasRule(Type entity) => RULES.ContainsKey(entity) || entity.IsAssignableTo(typeof(ITaskScoped));
+
+    private static KeyValuePair<Type, Action<PendingChange, SaveReach>> On<T>(Action<T, SaveReach> rule) where T : class =>
+        OnChange<T>((change, reach) => rule((T)change.Entity, reach));
+
+    private static KeyValuePair<Type, Action<PendingChange, SaveReach>> OnChange<T>(Action<PendingChange, SaveReach> rule) where T : class => new(typeof(T), rule);
+
+    private static void AddProject(long? projectId, SaveReach reach)
+    {
+        if (projectId is { } id)
+            reach.Add(LiveItemKind.Project, id);
+    }
+
+    private static void AddProjectAccess(long projectId, SaveReach reach)
+    {
+        reach.Items.Add(LiveItem.ProjectList);
+        reach.Add(LiveItemKind.Project, projectId);
+        reach.ListedProjectIds.Add(projectId);
+    }
+
+    private static void AddStatusUpdate(StatusUpdate update, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.Project, update.ProjectId);
+        reach.ListedProjectIds.Add(update.ProjectId);
+    }
+
+    private static void AddStatusUpdateComment(StatusUpdateComment comment, SaveReach reach)
+    {
+        if (comment.StatusUpdate is { } update)
+            reach.Add(LiveItemKind.Project, update.ProjectId);
+    }
+
+    private static void AddPortfolio(PortfolioField? field, SaveReach reach)
+    {
+        if (field is not null)
+            reach.Add(LiveItemKind.Portfolio, field.PortfolioId);
+    }
+
+    private static void AddPortfolioAccess(long portfolioId, SaveReach reach)
+    {
+        reach.Items.Add(LiveItem.PortfolioList);
+        reach.Add(LiveItemKind.Portfolio, portfolioId);
+        reach.ListingPortfolioIds.Add(portfolioId);
+    }
+
+    private static void AddPortfolioItem(PortfolioItem listing, SaveReach reach)
+    {
+        reach.ShownPortfolioIds.Add(listing.PortfolioId);
+        AddProject(listing.ProjectId, reach);
+    }
+
+    private static void AddAccessRequest(AccessRequest request, SaveReach reach)
+    {
+        if (request.ProjectId is { } projectId)
+            reach.ListedProjectIds.Add(projectId);
+        else if (request.PortfolioId is { } portfolioId)
+            reach.ShownPortfolioIds.Add(portfolioId);
+    }
+
+    private static void AddRecordedDecision(RecordedDecision decision, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.Project, decision.ProjectId);
+        foreach (RecordedDecisionTask link in decision.Tasks)
+            reach.Add(LiveItemKind.Task, link.TaskId);
+
+        foreach (SupersededDecision link in decision.Supersedes)
+            AddDecisionRequestTask(link.Request, reach);
+    }
+
+    private static void AddRecordedDecisionTask(RecordedDecisionTask link, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.Task, link.TaskId);
+        AddDecisionProject(link.Decision, reach);
+    }
+
+    private static void AddSupersededDecision(SupersededDecision link, SaveReach reach)
+    {
+        AddDecisionProject(link.Decision, reach);
+        AddDecisionRequestTask(link.Request, reach);
+    }
+
+    private static void AddDecisionProject(RecordedDecision? decision, SaveReach reach)
+    {
+        if (decision is not null)
+            reach.Add(LiveItemKind.Project, decision.ProjectId);
+    }
+
+    private static void AddDecisionRequestTask(DecisionRequest? request, SaveReach reach)
+    {
+        if (request is not null)
+            reach.Add(LiveItemKind.Task, request.TaskId);
+    }
+
+    private static void AddCustomField(CustomField field, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.ProjectFields, field.ProjectId);
+        reach.IsEveryWorkloadReached |= field.Kind == CustomFieldKind.Number;
+    }
+
+    private static void AddCustomFieldOption(CustomFieldOption option, SaveReach reach)
+    {
+        if (option.CustomField is { } field)
+            reach.Add(LiveItemKind.ProjectFields, field.ProjectId);
+    }
+
+    private static void AddTagListings(Tag tag, SaveReach reach)
+    {
+        foreach (ProjectTag listing in tag.Listings)
+            reach.Add(LiveItemKind.ProjectTags, listing.ProjectId);
+    }
+
+    private static void AddProjectTag(ProjectTag listing, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.ProjectTags, listing.ProjectId);
+        AddTagListings(listing.Tag, reach);
+    }
+
+    /// <summary>Adds the page the view is saved for.</summary>
+    private static void AddSavedView(SavedView view, SaveReach reach)
+    {
+        if (view.ProjectId is { } projectId)
+            reach.LoneItems.Add(new LiveItem(LiveItemKind.Project, projectId));
+        else if (view.TeamId is { } teamId)
+            reach.LoneItems.Add(new LiveItem(LiveItemKind.Intake, teamId));
+        else if (view.OwnerId is { } ownerId)
+            reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.Inbox ? LiveItemKind.Inbox : LiveItemKind.MyWork, ownerId));
+    }
+
+    private static void AddAttachment(Attachment file, SaveReach reach)
+    {
+        if (file.IsDraft)
+            reach.Add(LiveItemKind.Drafts, file.AddedById);
+        else if (file.ProjectId is { } keyResourceOf)
+            reach.Add(LiveItemKind.Project, keyResourceOf);
+        else
+            reach.Add(LiveItemKind.Task, file.TaskId!.Value);
+    }
+
+    private static void AddTask(PendingChange change, SaveReach reach)
+    {
+        TaskItem task = (TaskItem)change.Entity;
+        AddListedTask(task.Id, reach);
+        reach.Add(LiveItemKind.Project, task.ProjectId);
+        if (change.HasChanged(nameof(TaskItem.ClosedAt)))
+            reach.ClosedAtChangedTaskIds.Add(task.Id);
+
+        if (change.OriginalPersonId is { } oldAssigneeId)
+        {
+            reach.PersonIds.Add(oldAssigneeId);
+            reach.FormerAssigneeIds.Add(oldAssigneeId);
+        }
+
+        if (task.AssigneeTeamId is { } teamId)
+            reach.Add(LiveItemKind.Intake, teamId);
+
+        if (change.OriginalTeamId is { } oldTeamId)
+            reach.Add(LiveItemKind.Intake, oldTeamId);
+
+        if (task.ParentId is { } parentId)
+            AddListedTask(parentId, reach);
+
+        if (change.HasChanged(nameof(TaskItem.AssigneeId), nameof(TaskItem.AssigneeTeamId), nameof(TaskItem.RequesterId)))
+            reach.DescendantRoots.Add(task.Id);
+    }
+
+    /// <summary>Adds the task and the projects listing it.</summary>
+    private static void AddListedTask(long taskId, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.Task, taskId);
+        reach.TaskIds.Add(taskId);
+    }
+
+    /// <summary>Adds the task and every task below it.</summary>
+    private static void AddTaskAndBelow(long taskId, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.Task, taskId);
+        reach.DescendantRoots.Add(taskId);
+    }
+
+    private static void AddTaskHome(TaskHome home, SaveReach reach)
+    {
+        AddTaskAndBelow(home.TaskId, reach);
+        reach.Add(LiveItemKind.Project, home.ProjectId);
+    }
+
+    private static void AddDependency(Dependency link, SaveReach reach)
+    {
+        AddListedTask(link.BlockingTaskId, reach);
+        AddListedTask(link.BlockedTaskId, reach);
+    }
+
+    private static void AddReviewReviewer(ReviewReviewer reviewer, SaveReach reach)
+    {
+        reach.PersonIds.Add(reviewer.PersonId);
+        if (reviewer.Deliverable is { Review: { } review })
+            AddTaskAndBelow(review.TaskId, reach);
+        else
+            reach.ReviewerDeliverableIds.Add(reviewer.DeliverableId);
+    }
+
+    private static void AddDecisionRequest(DecisionRequest request, SaveReach reach)
+    {
+        AddListedTask(request.TaskId, reach);
+        reach.DescendantRoots.Add(request.TaskId);
+    }
+
+    private static void AddDeliverableKind(PendingChange change, SaveReach reach)
+    {
+        if (change.HasChanged(nameof(DeliverableKind.Name), nameof(DeliverableKind.Icon)))
+            reach.RestyledKindIds.Add(((DeliverableKind)change.Entity).Id);
+    }
+
+    /// <summary>Adds the team and the person asked until the save, for a deliverable or decision round.</summary>
+    private static void AddFormerRouting(PendingChange change, SaveReach reach)
+    {
+        if (change.OriginalTeamId is { } teamId)
+            reach.RoutingTeamIds.Add(teamId);
+
+        if (change.OriginalPersonId is { } deciderId)
+            reach.PersonIds.Add(deciderId);
+    }
+
+    private static void AddTeam(PendingChange change, SaveReach reach)
+    {
+        if (change.State == EntityState.Added)
+            return;
+
+        Team team = (Team)change.Entity;
+        reach.TeamIds.Add(team.Id);
+        reach.ReseatedTeamIds.Add(team.Id);
+        if (change.OriginalTeamId is { } oldParentId)
+            reach.ReseatedTeamIds.Add(oldParentId);
+    }
+
+    private static void AddTeamMembership(TeamMembership membership, SaveReach reach)
+    {
+        reach.TeamIds.Add(membership.TeamId);
+        reach.PersonIds.Add(membership.PersonId);
+        reach.ReseatedTeamIds.Add(membership.TeamId);
+    }
+
+    private static void AddPerson(PendingChange change, SaveReach reach)
+    {
+        if (change.HasChanged(nameof(Person.DeactivatedAt)))
+            reach.DeactivationIds.Add(((Person)change.Entity).Id);
+    }
+
+    private static void AddOrganisation(PendingChange change, SaveReach reach)
+    {
+        reach.IsEveryIntakeReached |= change.HasChanged(nameof(Organisation.MemberCapacity));
+        reach.IsEveryBacklogReached |= change.HasChanged(nameof(Organisation.BacklogCompletionWindowDays));
+    }
+}

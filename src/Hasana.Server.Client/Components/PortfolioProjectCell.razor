@@ -1,6 +1,7 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Portfolios
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -43,9 +44,9 @@
 }
 
 @code {
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The project the cell tells of.</summary>
     [Parameter, EditorRequired]
@@ -57,5 +58,5 @@
 
     private PortfolioProjectFacts Facts => Row.Facts;
 
-    private string ShortOf(DateOnly day) => Today is { } today ? Localizer.ShortDate(day, today) : day.ToShortDate();
+    private string ShortOf(DateOnly day) => Localizer.ShortDate(day, Calendar);
 }

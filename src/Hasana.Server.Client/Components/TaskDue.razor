@@ -1,4 +1,5 @@
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -10,7 +11,7 @@
             <Icon Name="IconName.Pause" Class="size-3.5 shrink-0"/>
             <span class="sr-only">@Localizer["DueDatePaused"]</span>
         }
-        <span class="truncate">@(Today is { } today ? Localizer.ShortDates(Dates, today) : Dates.ToShortDates())</span>
+        <span class="truncate">@Localizer.ShortDates(Dates, Calendar)</span>
     </span>
 }
 
@@ -19,9 +20,9 @@
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
 
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     private DateRange Dates => new(Task.StartDate, Task.DueDate);
 

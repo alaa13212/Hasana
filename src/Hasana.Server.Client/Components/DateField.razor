@@ -2,10 +2,10 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Calendar is { } calendar)
+@if (CanEdit && Calendar is not null)
 {
-    <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="IsIconShown" HasShortcuts="HasShortcuts" Placeholder="@Placeholder"
-                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsShort="Today is not null"/>
+    <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" IsClearable="true" IsIconShown="IsIconShown" HasShortcuts="HasShortcuts" Placeholder="@Placeholder"
+                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsShort="IsShort"/>
 }
 else
 {
@@ -13,7 +13,7 @@ else
     {
         <Icon Name="IconName.Calendar" Class="property-icon size-4"/>
     }
-    <span id="@Id" class="@($"text-sm {Colour}")" title="@(Value is null || Today is null ? null : Dates.ToShortDates())">@(Value is null ? Placeholder : Today is { } today ? Localizer.ShortDates(Dates, today) : Dates.ToShortDates())</span>
+    <span id="@Id" class="@($"text-sm {Colour}")" title="@(Value is null || !IsShort ? null : Dates.ToShortDates())">@(Value is null ? Placeholder : IsShort ? Localizer.ShortDates(Dates, Calendar) : Dates.ToShortDates())</span>
 }
 
 @code {
@@ -25,9 +25,9 @@ else
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
-    /// <summary>The calendar to pick from; null shows the date read-only.</summary>
+    /// <summary>Whether the date can be picked; it is read-only otherwise.</summary>
     [Parameter]
-    public WorkingCalendar? Calendar { get; set; }
+    public bool CanEdit { get; set; }
 
     /// <summary>The date; null for none.</summary>
     [Parameter]
@@ -49,9 +49,9 @@ else
     [Parameter]
     public EventCallback<DateRange> RangeChanged { get; set; }
 
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    /// <summary>Whether the date is written as read today, such as "Tomorrow" or "24 Dec", instead of whole.</summary>
     [Parameter]
-    public DateOnly? Today { get; set; }
+    public bool IsShort { get; set; }
 
     /// <summary>What shows while there is no date.</summary>
     [Parameter]
@@ -76,6 +76,10 @@ else
     /// <summary>Whether the picker offers today, tomorrow and next week above its calendar.</summary>
     [Parameter]
     public bool HasShortcuts { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, without which no date can be picked.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     private DateRange Dates => new(Start, Value);
 

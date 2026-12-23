@@ -1,3 +1,4 @@
+@inherits ActingComponentBase
 @using Hasana.Application.Decisions
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
@@ -10,7 +11,7 @@
     <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class">
         @foreach (DecisionRequestView decision in open)
         {
-            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Today="Today" Options="_options" OnChanged="OnChanged"/>
+            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Options="_options" OnChanged="OnChanged"/>
         }
     </PageSection>
 }
@@ -26,21 +27,15 @@
     [Parameter]
     public string? Class { get; set; }
 
-    /// <summary>The date it is now, which the date to answer by is told from; null to write the whole date.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
-
-    /// <summary>Runs after a request was answered, changed or withdrawn.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
+    protected override ReadSource LoadsFor => new(Detail);
 
     private IReadOnlyList<DecisionRequestView> Open => (Detail.DecisionRequests ?? []).Where(decision => decision.IsOpen).ToList();
 
-    protected override async Task OnParametersSetAsync()
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         if (!Open.Any(decision => decision.CanChange || decision.CanAskAgain))
             return;
 
-        _options = await Reviews.GetRequestOptionsOrNoneAsync(Detail.Id);
+        _options = await Reviews.GetRequestOptionsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync(ReviewRequestOptions.None);
     }
 }
