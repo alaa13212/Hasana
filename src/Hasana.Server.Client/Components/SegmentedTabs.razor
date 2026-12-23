@@ -1,4 +1,4 @@
-<div id="@Id" class="join @Class" @attributes="Attributes">
+<div id="@Id" class="segments @Class" @attributes="Attributes">
     <CascadingValue Value="this" IsFixed="true">
         @ChildContent
     </CascadingValue>
@@ -9,7 +9,7 @@
     [Parameter]
     public string? Id { get; set; }
 
-    /// <summary>Classes beside <c>join</c>, such as spacing.</summary>
+    /// <summary>Classes beside <c>segments</c>, such as spacing.</summary>
     [Parameter]
     public string Class { get; set; } = string.Empty;
 

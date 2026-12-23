@@ -228,7 +228,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         IRenderedComponent<Home> home = Render<Home>();
 
         Assert.Contains(passed, home.Find("#today-task-11").TextContent);
-        Assert.Contains("text-error", home.Find("#today-task-11-milestone").ClassList);
+        Assert.NotEmpty(home.FindAll("#today-task-11 .due-when.text-error"));
         AssertFitsAPhone(home);
     }
 

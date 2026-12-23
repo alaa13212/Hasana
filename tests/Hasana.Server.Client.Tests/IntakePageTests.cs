@@ -29,15 +29,15 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Art intake", "Requested by Mona Al-Saud", "Suggested assignee: Huda Karim", "Nothing is waiting here.")]
-    [InlineData("ar", "وارد Art", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Huda Karim", "لا شيء ينتظر هنا.")]
-    public void The_Intake_lists_each_teams_waiting_tasks_under_its_name(string code, string title, string requester, string suggested, string empty)
+    [InlineData("en", "Requested by Mona Al-Saud", "Suggested assignee: Huda Karim", "Nothing is waiting here.")]
+    [InlineData("ar", "طالب المهمة Mona Al-Saud", "المُسنَد إليه المقترح: Huda Karim", "لا شيء ينتظر هنا.")]
+    public void The_Intake_lists_each_teams_waiting_tasks_under_its_name(string code, string requester, string suggested, string empty)
     {
         UseLanguage(code);
 
         IRenderedComponent<IntakePage> page = Show();
 
-        Assert.Equal(title, page.Find("h1").TextContent.Trim());
+        Assert.Equal("Art", page.Find("h1").TextContent.Trim());
         Assert.Equal(["Art", "Characters"], page.FindAll("section[id^=intake-team-] h2").Select(heading => heading.TextContent.Trim()));
         Assert.Equal("Set up the rig", page.Find("#intake-task-21 a").TextContent.Trim());
         Assert.Equal("/teams/1/intake?task=21", page.Find("#intake-task-21 a").GetAttribute("href"));

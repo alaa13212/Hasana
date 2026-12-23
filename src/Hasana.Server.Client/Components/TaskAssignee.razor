@@ -8,7 +8,7 @@
 }
 else if (Task.AssigneeTeamName is { } team)
 {
-    <span class="team-mark" title="@Localizer["AssigneeTeam"]"><Icon Name="IconName.Teams" Class="size-3.5"/></span>
+    <span class="team-mark" title="@team"><Icon Name="IconName.Teams" Class="size-3.5"/></span>
     <span class="truncate" title="@team"><UserText Text="@team"/></span>
 }
 

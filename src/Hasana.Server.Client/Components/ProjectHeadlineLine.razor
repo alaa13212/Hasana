@@ -36,7 +36,14 @@
     {
         <span class="headline-progress flex items-center gap-2">
             <progress class="progress progress-primary w-20" value="@Headline.CompletedTaskCount" max="@Math.Max(1, Headline.TaskCount)"></progress>
-            <span class="text-muted whitespace-nowrap">@Localizer["ProgressTasks", Headline.CompletedTaskCount, Headline.TaskCount]</span>
+            @if (IsBrief)
+            {
+                <span class="text-muted whitespace-nowrap" title="@TasksDone"><span aria-hidden="true">@Headline.CompletedTaskCount/@Headline.TaskCount</span><span class="sr-only">@TasksDone</span></span>
+            }
+            else
+            {
+                <span class="text-muted whitespace-nowrap">@TasksDone</span>
+            }
         </span>
         @if (Headline.Status is { } status)
         {
@@ -52,8 +59,8 @@
         }
         else if (Headline.TargetFinish is { } finish)
         {
-            <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")">
-                <span class="@(Headline.IsLate ? null : "text-muted")">@Localizer["TargetFinish"]</span>
+            <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@(IsBrief ? Localizer["TargetFinish"].Value : null)">
+                <span class="@(IsBrief ? "sr-only" : Headline.IsLate ? null : "text-muted")">@Localizer["TargetFinish"]</span>
                 <span class="font-medium">@finish.ToShortDate()</span>
                 @if (Headline.IsLate)
                 {
@@ -81,9 +88,15 @@
     [Parameter]
     public RenderFragment? Dates { get; set; }
 
+    /// <summary>Whether the line stands in a table's cell, where the done tasks are told in figures alone.</summary>
+    [Parameter]
+    public bool IsBrief { get; set; }
+
     /// <summary>Classes added to the line.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    private string TasksDone => Localizer["ProgressTasks", Headline.CompletedTaskCount, Headline.TaskCount];
 
     private string Age(int days) => Localizer["BacklogHealthAge".PluralKey(days), days];
 }

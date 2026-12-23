@@ -1,14 +1,23 @@
 @using Hasana.Application.Teams
+@inject IStringLocalizer<Strings> Localizer
 
 @if (Teams.Any(team => team.ParentId == ParentId))
 {
-    <ul id="@Id" class="team-tree">
-        <TeamBranch Teams="Teams" ParentId="ParentId"/>
-    </ul>
+    <div class="item-table team-table">
+        <div class="item-table-head" aria-hidden="true">
+            <span class="item-name">@Localizer["Name"]</span>
+            <span class="item-cell">@Localizer["TeamRoleLead"]</span>
+            <span class="item-cell">@Localizer["Members"]</span>
+            <span class="item-cell">@Localizer["YourRoleColumn"]</span>
+        </div>
+        <ul id="@Id" class="team-tree">
+            <TeamBranch Teams="Teams" ParentId="ParentId"/>
+        </ul>
+    </div>
 }
 else
 {
-    <p class="text-muted">@EmptyText</p>
+    <EmptyLine Text="@EmptyText" Action="EmptyAction"/>
 }
 
 @code {
@@ -27,4 +36,8 @@ else
     /// <summary>The words shown when there are no teams under <see cref="ParentId" />.</summary>
     [Parameter, EditorRequired]
     public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The action that makes the first team, right after the words; null for none.</summary>
+    [Parameter]
+    public RenderFragment? EmptyAction { get; set; }
 }

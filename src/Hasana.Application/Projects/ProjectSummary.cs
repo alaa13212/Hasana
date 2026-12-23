@@ -18,15 +18,27 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
     /// <summary>Whether the project is an open Delivery project whose Target finish has passed.</summary>
     public bool IsLate { get; init; }
 
+    /// <summary>How the latest Status update says the project is going; null before the first.</summary>
+    public StatusUpdateValue? Status { get; init; }
+
+    /// <summary>The day the project starts; null for none.</summary>
+    public DateOnly? StartDate { get; init; }
+
+    /// <summary>The day the project is meant to finish; null for none.</summary>
+    public DateOnly? TargetFinish { get; init; }
+
     /// <summary>The summary of <paramref name="project" />, whose team is loaded, marked late as it stands on the day <paramref name="listing" /> holds.</summary>
     public static ProjectSummary From(Project project, ProjectListing listing) =>
         new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, listing.IsPinned)
         {
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
-            IsLate = project.IsLateOn(listing.Today)
+            IsLate = project.IsLateOn(listing.Today),
+            Status = listing.Status,
+            StartDate = project.StartDate,
+            TargetFinish = project.TargetFinish
         };
 }
 
-/// <summary>What a list of projects adds to one project: whether the caller pinned it, and the workspace's today.</summary>
-public readonly record struct ProjectListing(bool IsPinned, DateOnly Today);
+/// <summary>What a list of projects adds to one project: whether the caller pinned it, the workspace's today, and how its latest Status update says it is going, if it has one.</summary>
+public readonly record struct ProjectListing(bool IsPinned, DateOnly Today, StatusUpdateValue? Status);

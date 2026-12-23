@@ -102,7 +102,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Equal([title, archived], page.FindAll("#inbox-views [role=tab]").Select(tab => TabName(tab)));
         page.Find("#inbox-queue").Click();
         Assert.Equal([assigned, reviews, teamIntake, waiting, activity], page.FindAll("#inbox-queues .picker-option > span.flex-1").Skip(1).Select(name => name.TextContent));
-        Assert.Equal(markSeen, page.Find("#mark-seen").TextContent);
+        Assert.Equal(markSeen, page.Find("#mark-seen").TextContent.Trim());
         Assert.Equal(archive, page.Find("#archive-1").TextContent.Trim());
         Assert.Equal(snooze, page.Find("#snooze-1").TextContent.Trim());
     }
@@ -116,7 +116,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Equal(["2"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
         Assert.Equal("true", page.Find("#inbox-All").GetAttribute("aria-selected"));
-        Assert.Equal(["inbox-item-1", "inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
+        Assert.Equal(["inbox-item-1", "inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
         page.Find("#inbox-queue").Click();
         Assert.Equal(["1"], page.FindAll("#inbox-AssignedToMe .badge").Select(badge => badge.TextContent));
         Assert.Equal(["1"], page.FindAll("#inbox-Activity .badge").Select(badge => badge.TextContent));
@@ -228,7 +228,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Services.GetRequiredService<NavigationManager>().NavigateTo(page.Find("#inbox-Activity").GetAttribute("href")!);
 
-        Assert.Equal(["inbox-item-3"], page.FindAll("#inbox-items > li").Select(item => item.Id));
+        Assert.Equal(["inbox-item-3"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
         Assert.Equal("Activity", page.Find("#inbox-queue").TextContent.Trim());
         Assert.Equal(InboxQueue.Activity, Server.Sent<IInboxService, InboxQueue>(service => service.GetItemsAsync(default, default))[^1]);
     }
@@ -245,7 +245,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Equal([InboxQueue.AssignedToMe, InboxQueue.Activity], Server.Sent<IInboxService, InboxQueue>(service => service.MarkQueueSeenAsync(default, default)));
         Assert.Empty(page.FindAll("#inbox-views [role=tab] .badge"));
         Assert.Empty(page.FindAll("#inbox-items .badge-primary"));
-        Assert.Equal(3, page.FindAll("#inbox-items > li").Count);
+        Assert.Equal(3, page.FindAll("#inbox-items > li[id]").Count);
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         page.Find("#archive-1").Click();
 
         Assert.Equal([1L], Server.Sent<IInboxService, long>(service => service.ArchiveAsync(0, default)));
-        Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
+        Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
         Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
     }
 
@@ -291,7 +291,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         SnoozeInboxItemForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxItemForm>(service => service.SnoozeAsync(default!, default)));
         Assert.Equal((1L, period), (sent.ItemId, sent.Period));
-        Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li").Select(item => item.Id));
+        Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
     }
 
     [Theory]
@@ -320,7 +320,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         page.Find("#archive-1").Click();
 
         Assert.Contains("no longer in your Inbox", page.Find("[role=alert]").TextContent);
-        Assert.Equal(3, page.FindAll("#inbox-items > li").Count);
+        Assert.Equal(3, page.FindAll("#inbox-items > li[id]").Count);
     }
 
     [Theory]
@@ -440,7 +440,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Equal(more, page.Find("#inbox-item-1 .item-more").TextContent);
         Assert.Empty(page.FindAll("#inbox-item-1 .item-settled"));
         Assert.Equal("هل نطلق الميزة الآن؟", page.Find("#inbox-item-2 .item-asked").TextContent);
-        Assert.Contains("line-clamp-2", page.Find("#inbox-item-2 .item-asked").ClassList);
+        Assert.Equal("هل نطلق الميزة الآن؟", page.Find("#inbox-item-2 .item-asked").GetAttribute("title"));
         Assert.Equal("auto", page.Find("#inbox-item-2 .item-asked").GetAttribute("dir"));
         Assert.Empty(page.Find("#inbox-item-2 .item-asked").Children);
         Assert.Equal(settled, page.Find("#inbox-item-2 .item-settled").TextContent);
@@ -589,7 +589,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
     private static InboxItemView ItemAbout(long id, NoticeKind kind) => DefaultServerAnswers.INBOX_ITEMS[0] with { Id = id, TaskId = 20 + id, Kind = kind };
 
-    private static IEnumerable<string?> RowIds(IRenderedComponent<InboxPage> page) => page.FindAll("#inbox-items > li").Select(item => item.Id);
+    private static IEnumerable<string?> RowIds(IRenderedComponent<InboxPage> page) => page.FindAll("#inbox-items > li[id]").Select(item => item.Id);
 
     private IRenderedComponent<InboxPage> RenderSignedInAt(string path)
     {

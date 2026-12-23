@@ -5,6 +5,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Search;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
@@ -19,11 +20,12 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
+internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, ITaskRows taskRows, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
 {
     public async Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken)
     {
@@ -108,7 +110,10 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(request.Scope, shownIds, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
         Dictionary<long, Project> projects = await db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, cancellationToken);
-        List<TaskResult> results = shownIds.Where(id => shown.ContainsKey(id) && pages.ContainsKey(id)).Select(id => TaskResult.From(shown[id], pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null)).ToList();
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
+        Dictionary<long, TaskRow> rows = (await taskRows.ReadRowsAsync(db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)), today, cancellationToken)).ToDictionary(row => row.Id);
+        List<TaskResult> results = shownIds.Where(id => shown.ContainsKey(id) && pages.ContainsKey(id))
+            .Select(id => TaskResult.From(shown[id], new TaskResultReadout(pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null, rows.GetValueOrDefault(id)))).ToList();
         return new SearchGroup<TaskResult>(results, total - (shownIds.Length - results.Count));
     }
 
@@ -118,8 +123,9 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(request.Scope, cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         IQueryable<Project> readable = db.Projects.Include(project => project.Team).Where(request.Scope.Projects).Where(passing ?? (_ => true));
-        return await FindAsync(new SearchSource<Project, ProjectSummary>(SearchKind.Project, readable, project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today))), request,
-            cancellationToken);
+        SearchGroup<Project> found = await FindAsync(new SearchSource<Project, Project>(SearchKind.Project, readable, project => project), request, cancellationToken);
+        Dictionary<long, StatusUpdateValue> statuses = await db.LatestStatusesAsync(found.Items.Select(project => project.Id).ToList(), cancellationToken);
+        return new SearchGroup<ProjectSummary>(found.Items.Select(project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today, statuses.StatusOf(project.Id)))).ToList(), found.Total);
     }
 
     /// <summary>

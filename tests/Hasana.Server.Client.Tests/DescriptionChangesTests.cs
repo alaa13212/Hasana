@@ -232,7 +232,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
         IRenderedComponent<TaskFeed> feed = ShowActivity();
 
         feed.Find($"#description-changes-{REVISION}").Click();
-        Assert.Equal("Loading…", feed.Find($"#description-changes-{REVISION}-dialog p:not(.text-muted)").TextContent);
+        Assert.Equal("Loading…", feed.Find($"#description-changes-{REVISION}-dialog [role=status]").TextContent.Trim());
         held.SetResult(DIFF);
         feed.WaitForAssertion(() => Assert.NotEmpty(feed.FindAll(".description-diff")));
 

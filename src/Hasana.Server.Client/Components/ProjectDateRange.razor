@@ -54,16 +54,7 @@ else if (!IsUnset)
 
     private string? Tone => Dates.IsLate ? "text-error" : null;
 
-    private string ShortText => InWords(Localizer.ShortDates(Range, Today));
+    private string ShortText => Localizer.ProjectDates(Range, Localizer.ShortDates(Range, Today));
 
-    private string FullText => IsUnset ? ShortText : Localizer["ProjectDatesOf", InWords(Range.ToShortDates()).Isolated()];
-
-    /// <summary><paramref name="dates" /> after the word for the one date they are, or alone when they are both.</summary>
-    private string InWords(string dates) => Range switch
-    {
-        { Start: null, End: null } => Localizer["SetProjectDates"],
-        { Start: null } => Localizer["ProjectFinishBy", dates.Isolated()],
-        { End: null } => Localizer["ProjectStartsOn", dates.Isolated()],
-        _ => dates,
-    };
+    private string FullText => IsUnset ? ShortText : Localizer["ProjectDatesOf", Localizer.ProjectDates(Range, Range.ToShortDates()).Isolated()];
 }

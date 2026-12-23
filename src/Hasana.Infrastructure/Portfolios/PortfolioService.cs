@@ -23,7 +23,13 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Portfolio> readable = await db.Portfolios.AsNoTracking().Include(portfolio => portfolio.Team).Where(scope.Portfolios)
             .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).ToListAsync(cancellationToken);
-        return readable.Select(PortfolioSummary.From).ToList();
+        IQueryable<Project> projects = db.Projects.Where(scope.Projects);
+        Dictionary<long, int> counts = await db.PortfolioItems
+            .Where(item => item.ProjectId != null && projects.Any(project => project.Id == item.ProjectId))
+            .GroupBy(item => item.PortfolioId)
+            .Select(items => new { PortfolioId = items.Key, Count = items.Count() })
+            .ToDictionaryAsync(listed => listed.PortfolioId, listed => listed.Count, cancellationToken);
+        return readable.Select(portfolio => PortfolioSummary.From(portfolio, counts.GetValueOrDefault(portfolio.Id))).ToList();
     }
 
     public async Task<long> CreatePortfolioAsync(NewPortfolioForm form, CancellationToken cancellationToken)

@@ -24,35 +24,31 @@
 }
 else if (_detail is not { } detail)
 {
-    <p>@Localizer["Loading"]</p>
+    <Loading/>
 }
 else
 {
     <PaneLayout @key="ProjectId">
         <ChildContent>
-            <div class="project-head">
-                <NameTile ItemId="detail.Id" Name="@detail.Name"/>
-                <div class="project-head-text">
-                    <div class="project-head-name">
-                        <PageHeading Text="@detail.Name" IsTyped="true"/>
-                        <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
-                    </div>
-                    <div class="project-facts text-muted">
-                        <p id="owned-by">@Localizer.WithUserText("OwnedBy", detail.TeamName)</p>
-                        <span aria-hidden="true">·</span>
-                        <span>@Localizer.Name(detail.Kind)</span>
-                        <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
-                        @if (detail.IsCompleted)
-                        {
-                            <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
-                        }
-                        @if (detail.Kind == ProjectKind.Delivery && !IsOverview && _calendar is { } calendar)
-                        {
-                            <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" Today="calendar.Today" OnChanged="ReloadAsync"/>
-                        }
-                    </div>
-                </div>
-                <div class="shrink-0">
+            <PageHeading Text="@detail.Name" IsTyped="true" TileId="detail.Id">
+                <Beside>
+                    <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
+                </Beside>
+                <Facts>
+                    <p id="owned-by">@Localizer.WithUserText("OwnedBy", detail.TeamName)</p>
+                    <span aria-hidden="true">·</span>
+                    <span>@Localizer.Name(detail.Kind)</span>
+                    <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
+                    @if (detail.IsCompleted)
+                    {
+                        <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
+                    }
+                    @if (detail.Kind == ProjectKind.Delivery && !IsOverview && _calendar is { } calendar)
+                    {
+                        <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" Today="calendar.Today" OnChanged="ReloadAsync"/>
+                    }
+                </Facts>
+                <Actions>
                     <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
                         <a id="project-settings" class="btn btn-ghost btn-sm justify-start" href="@ProjectSettingsPage.RouteOf(ProjectId)">
                             <Icon Name="IconName.Settings" Class="size-4"/>
@@ -81,8 +77,8 @@ else
                             </ActionButton>
                         }
                     </MoreActionsMenu>
-                </div>
-            </div>
+                </Actions>
+            </PageHeading>
 
             <RefusalAlert Refusal="Refusal"/>
 
@@ -99,16 +95,16 @@ else
             }
 
             <div class="view-bar">
-                <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                    <a id="view-overview" role="tab" class="@TabClass(IsOverview)" aria-selected="@(IsOverview ? "true" : "false")" href="@ProjectLink.OverviewPathOf(ProjectId)"><Icon Name="IconName.Overview" Class="size-4"/>@Localizer["ViewOverview"]</a>
-                    <a id="view-list" role="tab" class="@TabClass(IsList)" aria-selected="@(IsList ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))"><Icon Name="IconName.LayoutList" Class="size-4"/>@Localizer["ViewList"]</a>
-                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))"><Icon Name="IconName.LayoutBoard" Class="size-4"/>@Localizer["ViewBoard"]</a>
+                <ViewTabs Id="view-tabs">
+                    <ViewTab Id="view-overview" IsSelected="IsOverview" Href="@ProjectLink.OverviewPathOf(ProjectId)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
+                    <ViewTab Id="view-list" IsSelected="IsList" Href="@WithPageState(ProjectLink.PathOf(ProjectId))" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
+                    <ViewTab Id="view-board" IsSelected="IsBoard" Href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
                     @if (detail.Kind == ProjectKind.Delivery)
                     {
-                        <a id="view-timeline" role="tab" class="@TabClass(IsTimeline)" aria-selected="@(IsTimeline ? "true" : "false")" href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))"><Icon Name="IconName.Timeline" Class="size-4"/>@Localizer["ViewTimeline"]</a>
+                        <ViewTab Id="view-timeline" IsSelected="IsTimeline" Href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))" Icon="IconName.Timeline">@Localizer["ViewTimeline"]</ViewTab>
                     }
-                    <a id="view-decisions" role="tab" class="@TabClass(IsDecisions)" aria-selected="@(IsDecisions ? "true" : "false")" href="@ProjectLink.DecisionsPathOf(ProjectId)"><Icon Name="IconName.Decision" Class="size-4"/>@Localizer["ViewDecisions"]</a>
-                </div>
+                    <ViewTab Id="view-decisions" IsSelected="IsDecisions" Href="@ProjectLink.DecisionsPathOf(ProjectId)" Icon="IconName.Decision">@Localizer["ViewDecisions"]</ViewTab>
+                </ViewTabs>
                 @if (!IsDecisions)
                 {
                     <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
@@ -156,7 +152,7 @@ else
                 }
                 else
                 {
-                    <p>@Localizer["Loading"]</p>
+                    <Loading/>
                 }
             }
             else if (IsDecisions)
@@ -362,8 +358,6 @@ else
     private bool IsDecisions => View == ProjectLink.DECISIONS_VIEW;
 
     private bool IsList => Layout == ViewLayout.List && !IsDecisions;
-
-    private static string TabClass(bool isActive) => isActive ? "tab tab-active gap-1.5" : "tab gap-1.5";
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>

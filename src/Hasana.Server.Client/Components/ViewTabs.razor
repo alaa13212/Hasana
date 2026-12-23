@@ -1,0 +1,13 @@
+<div id="@Id" role="tablist" class="tabs tabs-border">
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>The element id of the row of tabs; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The views of the page, one <see cref="ViewTab" /> each.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

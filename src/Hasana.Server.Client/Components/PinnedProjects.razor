@@ -1,0 +1,31 @@
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@inject IProjectService Projects
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_pinned.Count > 0)
+{
+    <PageSection Id="home-pinned" Heading="@Localizer["PinnedProjects"]" Class="is-tabled">
+        <ItemTable TItem="ProjectSummary" Id="home-pinned-list" Class="side-table" Columns="[]" Items="_pinned" ItemKey="project => project.Id" EmptyText="@string.Empty">
+            <ItemTemplate Context="project">
+                <span class="item-name">
+                    <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+                    <a class="row-link" href="@ProjectLink.PathOf(project.Id)" title="@project.Name"><UserText Text="@project.Name"/></a>
+                </span>
+                <span class="item-cell"><ProjectStanding Project="project"/></span>
+            </ItemTemplate>
+        </ItemTable>
+    </PageSection>
+}
+
+@code {
+    private IReadOnlyList<ProjectSummary> _pinned = [];
+
+    protected override IEnumerable<LiveItem> Watching => [LiveItem.ProjectList];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _pinned = (await Projects.GetActiveProjectsAsync(cancellationToken)).Where(project => project.IsPinned).ToList();
+}

@@ -1557,9 +1557,6 @@
   <data name="NoTeam" xml:space="preserve">
     <value>دون فريق</value>
   </data>
-  <data name="RequestedBy" xml:space="preserve">
-    <value>طالب المهمة: {0}</value>
-  </data>
   <data name="SuggestedAssigneeIs" xml:space="preserve">
     <value>المُسنَد إليه المقترح: {0}</value>
   </data>
@@ -2930,9 +2927,6 @@
   </data>
   <data name="Drafts" xml:space="preserve">
     <value>المسودات</value>
-  </data>
-  <data name="NoDrafts" xml:space="preserve">
-    <value>لا مسودات. ما تكتبه ولم تحفظه أو تنشره بعد يبقى هنا.</value>
   </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>المرفقات: {0}</value>
@@ -4656,18 +4650,6 @@
   <data name="LoadToReview" xml:space="preserve">
     <value>{0} للمراجعة</value>
   </data>
-  <data name="LoadLegendDue" xml:space="preserve">
-    <value>مستحقة هذا الأسبوع</value>
-  </data>
-  <data name="LoadLegendOpen" xml:space="preserve">
-    <value>عمل مفتوح آخر</value>
-  </data>
-  <data name="LoadLegendReviews" xml:space="preserve">
-    <value>مراجعات بانتظارهم</value>
-  </data>
-  <data name="LoadLegendCapacity" xml:space="preserve">
-    <value>السعة، {0} مهام مفتوحة</value>
-  </data>
   <data name="NeedsItBy" xml:space="preserve">
     <value>يحتاجها بحلول {0}</value>
   </data>
@@ -4687,16 +4669,13 @@
     <value>في الوارد</value>
   </data>
   <data name="IntakeAgeHours" xml:space="preserve">
-    <value>{0} ساعة في الوارد</value>
+    <value>{0} ساعة</value>
   </data>
   <data name="IntakeAgeDays" xml:space="preserve">
-    <value>{0} يوم في الوارد</value>
+    <value>{0} يوم</value>
   </data>
   <data name="IntakeOf" xml:space="preserve">
     <value>وارد {0}</value>
-  </data>
-  <data name="IntakeIntro" xml:space="preserve">
-    <value>طلبات تنتظر من يتولاها في الفريق.</value>
   </data>
   <data name="InboxViewAll" xml:space="preserve">
     <value>الكل</value>
@@ -6138,9 +6117,6 @@
   <data name="RefusalPortfolioCycle" xml:space="preserve">
     <value>لا يمكن أن تدرج المحفظة نفسها، مباشرة أو عبر المحافظ التي فيها.</value>
   </data>
-  <data name="BackToPortfolio" xml:space="preserve">
-    <value>العودة إلى {0}</value>
-  </data>
   <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
     <value>كل المشاريع في هذه المحفظة مكتملة.</value>
   </data>
@@ -6596,5 +6572,32 @@
   </data>
   <data name="Requester" xml:space="preserve">
     <value>طالب المهمة</value>
+  </data>
+  <data name="PortfolioProjectCount" xml:space="preserve">
+    <value>المشاريع: {0}</value>
+  </data>
+  <data name="ProjectDatesColumn" xml:space="preserve">
+    <value>التواريخ</value>
+  </data>
+  <data name="YourRoleColumn" xml:space="preserve">
+    <value>دورك</value>
+  </data>
+  <data name="RoleOf" xml:space="preserve">
+    <value>دور {0}</value>
+  </data>
+  <data name="RequestColumn" xml:space="preserve">
+    <value>الطلب</value>
+  </data>
+  <data name="RequestedByColumn" xml:space="preserve">
+    <value>طالب المهمة</value>
+  </data>
+  <data name="NeededByColumn" xml:space="preserve">
+    <value>مطلوبة بحلول</value>
+  </data>
+  <data name="NeedsItByWords" xml:space="preserve">
+    <value>مطلوبة بحلول</value>
+  </data>
+  <data name="WaitingColumn" xml:space="preserve">
+    <value>الانتظار</value>
   </data>
 </root>

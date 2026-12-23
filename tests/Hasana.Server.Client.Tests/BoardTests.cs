@@ -79,7 +79,8 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<TaskCard> card = Render<TaskCard>(parameters => parameters.Add(shown => shown.Task, task).Add(shown => shown.CanEdit, true));
 
         Assert.Equal("Engineering", card.Find(".card-who").TextContent.Trim());
-        Assert.Empty(card.FindAll(".status-badge, .card-facts"));
+        Assert.Equal("Engineering", card.Find(".card-who .team-mark").GetAttribute("title"));
+        Assert.Empty(card.FindAll(".status-badge, .card-facts > :not(.card-who)"));
     }
 
     [Fact]

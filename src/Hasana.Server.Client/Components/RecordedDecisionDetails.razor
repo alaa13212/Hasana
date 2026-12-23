@@ -22,7 +22,7 @@
         {
             @if (Refusal is null && DecisionId is not null)
             {
-                <p>@Localizer["Loading"]</p>
+                <Loading/>
             }
         }
         else if (_edit is { } edit)

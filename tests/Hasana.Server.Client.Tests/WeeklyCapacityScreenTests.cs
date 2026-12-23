@@ -68,7 +68,7 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = RenderTeam();
         long sara = DefaultServerAnswers.SAAD.Id;
 
-        Assert.Equal("Capacity: 3", page.Find($"#capacity-{sara}-open").TextContent.Trim());
+        Assert.Equal("Capacity: 3", page.Find($"#capacity-{sara}-open .cell-words").TextContent);
         Assert.Equal("Default 6", page.Find($"#capacity-{sara}-rows-0 p.text-sm").TextContent);
         Assert.Equal("3", page.Find($"#capacity-{sara}-rows-0-value").GetAttribute("value"));
         Assert.Equal("20", page.Find($"#capacity-{sara}-rows-1-value").GetAttribute("placeholder"));

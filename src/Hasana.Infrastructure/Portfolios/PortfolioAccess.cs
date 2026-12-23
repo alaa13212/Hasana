@@ -52,7 +52,7 @@ internal sealed class PortfolioAccess(HasanaDbContext db, IVisibility visibility
         List<Portfolio> listing = await db.Portfolios.AsNoTracking().Include(portfolio => portfolio.Team).Where(scope.Portfolios)
             .Where(portfolio => portfolio.Items.Any(item => item.ProjectId == projectId))
             .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).ToListAsync(cancellationToken);
-        return listing.Select(PortfolioSummary.From).ToList();
+        return listing.Select(portfolio => PortfolioSummary.From(portfolio)).ToList();
     }
 
     public IQueryable<PortfolioItem> HiddenItemsOf(long portfolioId, ReadScope scope)

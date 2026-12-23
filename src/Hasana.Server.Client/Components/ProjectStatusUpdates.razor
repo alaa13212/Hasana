@@ -9,7 +9,7 @@
     <RefusalAlert Refusal="Refusal"/>
     @if (_list is null)
     {
-        <p>@Localizer["Loading"]</p>
+        <Loading/>
     }
     else if (_list.Latest is not { } latest)
     {

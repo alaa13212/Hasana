@@ -88,8 +88,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         string[] shown =
         [
             Render<TaskCard>(parameters => parameters.Add(card => card.Task, row)).Markup,
-            Render<TaskListRow>(parameters => parameters.Add(item => item.Name, "Sketch").Add(item => item.Status, WorkStatus.InReview).Add(item => item.StatusName, "Art check")
-                .Add(item => item.Href, "tasks/21")).Markup,
+            Render<TaskRowCells>(parameters => parameters.Add(cells => cells.Task, row)).Markup,
         ];
 
         Assert.All(shown, markup => Assert.Contains("Art check", markup));

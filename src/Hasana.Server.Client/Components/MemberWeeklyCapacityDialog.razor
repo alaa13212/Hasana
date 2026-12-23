@@ -6,7 +6,15 @@
 
 <button id="@($"{Id}-open")" type="button" class="btn btn-ghost btn-sm whitespace-nowrap px-2" commandfor="@Id" command="show-modal" aria-label="@Localizer["WeeklyCapacityOf", Name.Isolated()]"
         title="@Localizer["WeeklyCapacityOf", Name.Isolated()]">
-    @Localizer["WeeklyCapacityButton", Tasks]
+    @if (IsBrief)
+    {
+        <span class="cell-words">@Localizer["WeeklyCapacityButton", Tasks]</span>
+        <span class="cell-value" aria-hidden="true">@Tasks</span>
+    }
+    else
+    {
+        @Localizer["WeeklyCapacityButton", Tasks]
+    }
 </button>
 <Modal Id="@Id" Title="@Localizer["WeeklyCapacityOf", Name.Isolated()]">
     <WeeklyCapacityRows Id="@($"{Id}-rows")" Lines="Capacities.Lines" IsOverride="true" Save="SaveAsync" OnChanged="OnChanged"/>
@@ -24,6 +32,10 @@
     /// <summary>The member's Weekly capacity as it stands.</summary>
     [Parameter, EditorRequired]
     public MemberWeeklyCapacities Capacities { get; set; } = null!;
+
+    /// <summary>Whether the button stands in a column named for the capacity, and so shows only the number where the column's name is seen.</summary>
+    [Parameter]
+    public bool IsBrief { get; set; }
 
     /// <summary>Runs after a change of the capacity.</summary>
     [Parameter]

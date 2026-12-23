@@ -12,9 +12,9 @@ public sealed class TeamPageTests : LocalisedContextBase
 {
 
     [Theory]
-    [InlineData("en", "Teams", "Members", "Sub-teams", "Projects", "Lead")]
-    [InlineData("ar", "الفرق", "الأعضاء", "الفرق الفرعية", "المشاريع", "قائد")]
-    public void A_team_page_speaks_its_language(string code, string teams, string members, string subTeams, string projects, string lead)
+    [InlineData("en", "Members", "Sub-teams", "Projects", "Lead")]
+    [InlineData("ar", "الأعضاء", "الفرق الفرعية", "المشاريع", "قائد")]
+    public void A_team_page_speaks_its_language(string code, string members, string subTeams, string projects, string lead)
     {
         UseLanguage(code);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
@@ -22,9 +22,8 @@ public sealed class TeamPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        Assert.Equal(teams, page.Find(".breadcrumbs a").TextContent);
-        Assert.Equal([members, subTeams, projects], page.FindAll("h2").Select(heading => heading.TextContent));
-        Assert.Equal(lead, page.Find("#members .badge").TextContent);
+        Assert.Equal([members, projects, subTeams], page.FindAll("h2").Select(heading => heading.TextContent));
+        Assert.Equal(lead, page.Find("#members .member-role").TextContent);
     }
 
     [Theory]
@@ -62,7 +61,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
         Assert.Equal("Your role: Member", page.Find("#your-standing").TextContent);
-        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members li > span.font-medium bdi").Select(name => name.TextContent));
+        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members li .item-name bdi").Select(name => name.TextContent));
         Assert.Empty(page.FindAll("form"));
         Assert.Empty(page.FindAll("#members select"));
         Assert.Empty(Server.CallsTo<ITeamService>(service => service.GetPeopleAsync(default)));
@@ -95,7 +94,7 @@ public sealed class TeamPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members li > span.font-medium bdi").Select(name => name.TextContent));
+        Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members li .item-name bdi").Select(name => name.TextContent));
         Assert.Empty(page.FindAll("#members select"));
         Assert.Empty(page.FindAll("#new-member"));
         Assert.Equal("Memberships follow the provider's groups, so they change at each member's next sign-in.", page.Find("#memberships-follow-provider").TextContent);
@@ -166,7 +165,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        Assert.Equal(["Rigging"], page.FindAll("#sub-teams a .team-name > bdi").Select(name => name.TextContent));
+        Assert.Equal(["Rigging"], page.FindAll("#sub-teams a .team-name bdi").Select(name => name.TextContent));
         page.Find("#sub-team-name").Change("Faces");
         page.Find("#sub-team-name").Closest("form")!.Submit();
 
@@ -180,6 +179,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
+        page.Find("#team-actions-button").Click();
         IElement parents = page.Find("#place-under");
         Assert.Equal(["Top of the tree", "Art", "Engineering"], parents.QuerySelectorAll("option").Select(option => option.TextContent));
         Assert.Equal("1", parents.GetAttribute("value"));
@@ -241,6 +241,7 @@ public sealed class TeamPageTests : LocalisedContextBase
                 []));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-actions-button").Click();
         page.Find("#team-policies-button").Click();
 
         Assert.Equal(heading, page.Find("#team-policies-pane h2").TextContent);
@@ -264,6 +265,7 @@ public sealed class TeamPageTests : LocalisedContextBase
             [DefaultServerAnswers.HUDA, DefaultServerAnswers.SAAD, DefaultServerAnswers.MONA]);
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-actions-button").Click();
         page.Find("#team-policies-button").Click();
 
         page.Find("#policy-lead-only").Change(true);
@@ -306,6 +308,7 @@ public sealed class TeamPageTests : LocalisedContextBase
                 []));
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-actions-button").Click();
         page.Find("#team-policies-button").Click();
 
         Assert.NotNull(page.Find("#policy-lead-only"));
@@ -331,6 +334,7 @@ public sealed class TeamPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-actions-button").Click();
         page.Find("#team-policies-button").Click();
 
         AssertFitsAPhone(page);

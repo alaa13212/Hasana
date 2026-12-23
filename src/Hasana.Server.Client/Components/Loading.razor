@@ -1,0 +1,15 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="loading" role="status">
+    <span class="sr-only">@Localizer["Loading"]</span>
+    @for (int row = 0; row < RowCount; row++)
+    {
+        <span class="loading-row" aria-hidden="true"></span>
+    }
+</div>
+
+@code {
+    /// <summary>How many rows stand in for what is being read.</summary>
+    [Parameter]
+    public int RowCount { get; set; } = 4;
+}

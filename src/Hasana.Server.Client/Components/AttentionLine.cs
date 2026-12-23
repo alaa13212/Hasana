@@ -11,7 +11,16 @@ namespace Hasana.Server.Client.Components;
 /// <summary>One thing Home lists for the person to see to: its element id, its name, where it opens, and what it is to them.</summary>
 public sealed record AttentionLine(string Id, string Name, string Href, string What)
 {
-    /// <summary>The date it is wanted by; null when it has none or <see cref="What" /> says it.</summary>
+    /// <summary>The icon that stands before it; its task's tick stands there instead when it is the person's own task.</summary>
+    public IconName Icon { get; private init; } = IconName.Check;
+
+    /// <summary>The id of the task it is about; null for none.</summary>
+    public long? TaskId { get; private init; }
+
+    /// <summary>Whether it is a task assigned to the person, rather than an answer, a request or a Status update asked of them.</summary>
+    public bool IsOwnTask { get; private init; }
+
+    /// <summary>The date it is wanted by; null when it has none.</summary>
     public DateOnly? DueDate { get; private init; }
 
     /// <summary>Whether <see cref="DueDate" /> is when a Requester needs the work, not when the person owes it.</summary>
@@ -31,7 +40,9 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static AttentionLine From(TodayTask task, IStringLocalizer<Strings> localizer) =>
         new($"today-task-{task.TaskId}", task.Name, Home.PathOf(task.TaskId), localizer[WhatOf(task)])
         {
-            DueDate = task.IsLate ? task.DueDate : null,
+            TaskId = task.TaskId,
+            IsOwnTask = true,
+            DueDate = task.DueDate,
             IsLate = task.IsLate,
             IsMilestone = task.IsMilestone,
         };
@@ -44,6 +55,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static AttentionLine From(TodayIntakeItem item, IStringLocalizer<Strings> localizer) =>
         new($"today-intake-{item.TaskId}", item.Name, IntakePage.PathOf(item.TeamId, item.TaskId), localizer["TodayIntake"])
         {
+            Icon = IconName.Inbox,
             IsLate = true,
             TeamName = item.TeamName,
         };
@@ -52,18 +64,26 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static AttentionLine From(TodayStatusUpdate owed, IStringLocalizer<Strings> localizer) =>
         new($"today-status-{owed.ProjectId}", owed.ProjectName, ProjectLink.NewStatusUpdatePathOf(owed.ProjectId), localizer[owed.IsLate ? "TodayStatusUpdateLate" : "TodayStatusUpdateDue"])
         {
-            DueDate = owed.IsLate ? owed.DueDate : null,
+            Icon = IconName.Pencil,
+            DueDate = owed.DueDate,
             IsLate = owed.IsLate,
         };
 
     /// <summary>The line of the verdicts or the decisions owed on a task, the soonest after today.</summary>
     public static AttentionLine OwedNext(OwedOnTask answers, IStringLocalizer<Strings> localizer) =>
-        new($"next-{KeyOf(answers)}", answers.Name, Home.PathOf(answers.TaskId), localizer.Owed(answers.Owed)) { DueDate = answers.Owed.DueDate };
+        new($"next-{KeyOf(answers)}", answers.Name, Home.PathOf(answers.TaskId), localizer.Owed(answers.Owed))
+        {
+            Icon = answers.Owed.Kind == OwedKind.Review ? IconName.Checks : IconName.Decision,
+            TaskId = answers.TaskId,
+            DueDate = answers.Owed.DueDate,
+        };
 
     /// <summary>The line of a task assigned to the person that is not due yet; a paused date is left out.</summary>
     public static AttentionLine AssignedNext(MyTaskRow row, IStringLocalizer<Strings> localizer) =>
         new($"next-task-{row.Task.Id}", row.Task.Name, Home.PathOf(row.Task.Id), localizer[row.Task.IsMilestone ? "UpNextMilestone" : "UpNextTask"])
         {
+            TaskId = row.Task.Id,
+            IsOwnTask = true,
             DueDate = row.Task.IsPaused ? null : row.Task.DueDate,
             IsMilestone = row.Task.IsMilestone,
         };
@@ -72,6 +92,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static IEnumerable<AttentionLine> IntakeNext(IntakeGroup group, IStringLocalizer<Strings> localizer) =>
         group.Tasks.Select(row => new AttentionLine($"next-intake-{row.Id}", row.Name, IntakePage.PathOf(group.TeamId, row.Id), localizer["UpNextIntake"])
         {
+            Icon = IconName.Inbox,
             DueDate = row.RequestedDate,
             IsRequestedDate = true,
             TeamName = group.TeamName,

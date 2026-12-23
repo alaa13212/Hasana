@@ -30,7 +30,7 @@
 
         @if (_queues is null || _items is null)
         {
-            <p>@Localizer["Loading"]</p>
+            <Loading/>
         }
         else
         {
@@ -40,7 +40,10 @@
                     @if (IsFeed)
                     {
                         <PageDefaultBar Default="Default" Target="Target" Current="Current" Fallback="Fallback" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
-                        <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync"/>
+                        <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" title="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync">
+                            <Icon Name="IconName.Checks" Class="size-4"/>
+                            <span>@Localizer["MarkQueueSeen"]</span>
+                        </ActionButton>
                         <DropdownMenu @bind-IsOpen="_isQueueMenuOpen" ButtonId="inbox-queue" ContentId="inbox-queues" ButtonIcon="IconName.Filter" IsTextShown="true"
                                       ButtonText="@QueueButtonText" ButtonClass="@(Shown == InboxView.All ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@QueueButtonText"
                                       ContentClass="picker-menu">
@@ -76,73 +79,72 @@
             }
             else
             {
-            <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" ItemId="ItemElementId" ItemClass="RowClass">
-                <ItemTemplate Context="item">
-                    @if (IconOf(item.Kind) is { } icon)
-                    {
-                        <span class="avatar-initials" aria-hidden="true"><Icon Name="icon" Class="size-4"/></span>
-                    }
-                    else
-                    {
-                        <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name"/>
-                    }
-                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                        <a id="@LinkIdOf(item.Id)" class="@($"row-link {(item.IsNew ? "font-semibold" : null)}")" href="@PathOf(Shown, item.Id)"
-                           aria-current="@(item.Id == Item ? "true" : null)">@item.Text</a>
-                        @if (!string.IsNullOrEmpty(item.Asked))
+                <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" IsPlain="true" ItemKey="item => item.Id" ItemId="ItemElementId" ItemClass="RowClass" ItemHeading="HeadingOf">
+                    <ItemTemplate Context="item">
+                        <span class="inbox-dot">
+                            @if (IsFeed && item.IsNew)
+                            {
+                                <span class="badge badge-primary new-dot" title="@Localizer["New"]"><span class="sr-only">@Localizer["New"]</span></span>
+                            }
+                        </span>
+                        @if (IconOf(item.Kind) is { } icon)
                         {
-                            <p class="item-asked text-sm text-muted line-clamp-2" dir="auto">@item.Asked</p>
+                            <span class="avatar-initials avatar-initials-sm" aria-hidden="true"><Icon Name="icon" Class="size-3.5"/></span>
                         }
-                        @if (item.AccessRequest is { } request)
+                        else
                         {
-                            <AccessRequestAnswer Kind="item.Kind" Request="request" OnChanged="ReloadAsync"/>
+                            <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name" IsSmall="true"/>
                         }
-                        <p class="text-muted text-sm">
-                            <RelativeTime At="item.At"/>
+                        <div class="inbox-words">
+                            <a id="@LinkIdOf(item.Id)" class="row-link inbox-sentence" href="@PathOf(Shown, item.Id)" title="@item.Text" aria-current="@(item.Id == Item ? "true" : null)"><InboxSentence Item="item"/></a>
+                            @if (!string.IsNullOrEmpty(item.Asked))
+                            {
+                                <p class="item-asked text-muted" dir="auto" title="@item.Asked">@item.Asked</p>
+                            }
+                        </div>
+                        <div class="inbox-facts text-muted">
                             @if (item.Standing.IsSettled)
                             {
-                                <span aria-hidden="true"> · </span>
                                 <span class="item-settled">@Localizer["NoLongerWaiting"]</span>
                             }
                             else if (item.Standing.DueDate is { } due)
                             {
-                                <span aria-hidden="true"> · </span>
                                 <DueWhen Day="due" Today="_calendar?.Today" IsRequested="item.Standing.IsRequestedDate"/>
                             }
                             @if (item.Standing.MoreCount > 0)
                             {
-                                <span aria-hidden="true"> · </span>
                                 <span class="item-more whitespace-nowrap">@Localizer["InboxMoreWaiting".PluralKey(item.Standing.MoreCount), item.Standing.MoreCount]</span>
                             }
                             @if (Shown == InboxView.Snoozed && item.SnoozedUntil is { } until)
                             {
-                                <span aria-hidden="true"> · </span>
                                 <span class="snoozed-until">@Localizer["SnoozedUntil"] <RelativeTime At="until"/></span>
                             }
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-1">
-                        @if (IsFeed)
+                        </div>
+                        <div class="inbox-end">
+                            <span class="inbox-time"><RelativeTime At="item.At"/></span>
+                            <div class="row-tools">
+                                @if (IsFeed)
+                                {
+                                    <SnoozeMenu ItemId="item.Id" ItemText="@item.Text" OnPick="period => SnoozeAsync(item, period)"/>
+                                }
+                                else
+                                {
+                                    <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text.Isolated()]"
+                                                  OnClick="() => PutAwayAsync(item, () => Inbox.RestoreAsync(item.Id, CancellationToken.None))"/>
+                                }
+                                @if (Shown != InboxView.Archived)
+                                {
+                                    <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text.Isolated()]"
+                                                  OnClick="() => PutAwayAsync(item, () => Inbox.ArchiveAsync(item.Id, CancellationToken.None))"/>
+                                }
+                            </div>
+                        </div>
+                        @if (item.AccessRequest is { } request)
                         {
-                            @if (item.IsNew)
-                            {
-                                <span class="badge badge-primary new-dot" title="@Localizer["New"]"><span class="sr-only">@Localizer["New"]</span></span>
-                            }
-                            <SnoozeMenu ItemId="item.Id" ItemText="@item.Text" OnPick="period => SnoozeAsync(item, period)"/>
+                            <div class="inbox-answer"><AccessRequestAnswer Kind="item.Kind" Request="request" OnChanged="ReloadAsync"/></div>
                         }
-                        else
-                        {
-                            <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text.Isolated()]"
-                                          OnClick="() => PutAwayAsync(item, () => Inbox.RestoreAsync(item.Id, CancellationToken.None))"/>
-                        }
-                        @if (Shown != InboxView.Archived)
-                        {
-                            <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text.Isolated()]"
-                                          OnClick="() => PutAwayAsync(item, () => Inbox.ArchiveAsync(item.Id, CancellationToken.None))"/>
-                        }
-                    </div>
-                </ItemTemplate>
-            </ItemList>
+                    </ItemTemplate>
+                </ItemList>
             }
         }
     </ChildContent>
@@ -366,17 +368,23 @@
             InboxView.Archived => await Inbox.GetArchivedAsync(cancellationToken),
             InboxView.Intake => [],
             InboxView.All => await ReadEverythingAsync(cancellationToken),
-            _ => await Inbox.GetItemsAsync(Queue!.Value, cancellationToken),
+            _ => NewFirst(await Inbox.GetItemsAsync(Queue!.Value, cancellationToken)),
         };
     }
 
-    /// <summary>Every queue's items in one feed: those new since the view was opened first, then the latest.</summary>
+    /// <summary>Every queue's items in one feed.</summary>
     private async Task<IReadOnlyList<InboxItemView>> ReadEverythingAsync(CancellationToken cancellationToken)
     {
         List<InboxItemView> items = [];
         foreach (InboxQueueSummary summary in _queues!)
             items.AddRange(await Inbox.GetItemsAsync(summary.Queue, cancellationToken));
 
+        return NewFirst(items);
+    }
+
+    /// <summary>Each of <paramref name="items" /> once: those new since the view was opened first, then the latest.</summary>
+    private List<InboxItemView> NewFirst(IReadOnlyList<InboxItemView> items)
+    {
         _listedAsNew.UnionWith(items.Where(item => item.IsNew).Select(item => item.Id));
         return items.DistinctBy(item => item.Id).OrderByDescending(item => _listedAsNew.Contains(item.Id)).ThenByDescending(item => item.At).ToList();
     }
@@ -418,7 +426,21 @@
 
     private static string ItemElementId(InboxItemView item) => $"inbox-item-{item.Id}";
 
-    private string RowClass(InboxItemView item) => item.Id == _openItemId ? "row-linked task-row-open" : "row-linked";
+    private string RowClass(InboxItemView item) => $"inbox-row row-linked {(item.IsNew && IsFeed ? "is-new" : null)} {(item.Id == _openItemId ? "task-row-open" : null)}";
+
+    /// <summary>What opens the group <paramref name="item" /> starts in a feed: that it is new, else the day it came; null for the others and for what was put away.</summary>
+    private string? HeadingOf(InboxItemView item)
+    {
+        if (!IsFeed || _calendar is not { } calendar)
+            return null;
+
+        int place = _items!.ToList().IndexOf(item);
+        string group = GroupOf(item, calendar);
+        return place > 0 && GroupOf(_items![place - 1], calendar) == group ? null : group;
+    }
+
+    private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
+        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.ShortDate(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(item.At, Clock.LocalTimeZone).DateTime), calendar.Today);
 
     /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
     private async Task OpenAsync()

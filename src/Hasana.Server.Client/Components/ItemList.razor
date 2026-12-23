@@ -1,13 +1,12 @@
 @typeparam TItem
-@inject IStringLocalizer<Strings> Localizer
 
 @if (Items is null)
 {
-    <p>@Localizer["Loading"]</p>
+    <Loading/>
 }
 else if (Items.Count == 0 && DragId is null)
 {
-    <p class="text-muted">@EmptyText</p>
+    <EmptyLine Text="@EmptyText" Action="EmptyAction"/>
 }
 else
 {
@@ -19,6 +18,10 @@ else
         }
         @foreach (TItem item in Items)
         {
+            @if (ItemHeading?.Invoke(item) is { } heading)
+            {
+                <li @key="@($"heading-{heading}")" class="list-heading"><h2>@heading</h2></li>
+            }
             <li @key="KeyOf(item)" id="@ItemId?.Invoke(item)" data-drag-id="@(DragId is null ? null : DragId(item))" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
         }
     </ul>
@@ -47,6 +50,10 @@ else
     [Parameter, EditorRequired]
     public string EmptyText { get; set; } = string.Empty;
 
+    /// <summary>The action that fills an empty list, right after its words; null for none.</summary>
+    [Parameter]
+    public RenderFragment? EmptyAction { get; set; }
+
     /// <summary>Whether the rows stand on the page without a frame or lines between them.</summary>
     [Parameter]
     public bool IsPlain { get; set; }
@@ -58,6 +65,10 @@ else
     /// <summary>Classes added to an item's row; null for none.</summary>
     [Parameter]
     public Func<TItem, string?>? ItemClass { get; set; }
+
+    /// <summary>The words that open a group of rows, told for the first item of each group and null for the others; null for a list in one piece.</summary>
+    [Parameter]
+    public Func<TItem, string?>? ItemHeading { get; set; }
 
     /// <summary>The element id of an item's row; null for none.</summary>
     [Parameter]

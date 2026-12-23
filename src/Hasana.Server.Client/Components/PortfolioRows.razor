@@ -41,7 +41,7 @@
                       RemoveId="@($"remove-portfolio-project-{row.ProjectId}")" CanEdit="CanEdit" OnRemove="() => OnRemoveProject.InvokeAsync(row.ProjectId)"
                       ListingId="row.ItemId" IsColumnApplicable="row.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
         <Summary>
-            <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
+            <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline" IsBrief="true"/>
         </Summary>
         <Cell Context="column">
             <PortfolioProjectCell Row="row" Column="column"/>

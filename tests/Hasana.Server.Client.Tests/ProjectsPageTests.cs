@@ -68,7 +68,6 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Equal("أفكار", page.Find("#projects li:nth-child(1) a bdi[dir=auto]").TextContent);
         Assert.Equal("/projects/2", page.Find("#projects li:nth-child(1) a").GetAttribute("href"));
         Assert.Equal("Backlog", page.Find("#projects li:nth-child(1) .project-kind").TextContent);
-        Assert.Equal("Owned by Art", page.Find("#projects li:nth-child(1) .project-owner").TextContent);
         Assert.Equal("Art", page.Find("#projects li:nth-child(1) .project-owner bdi[dir=auto]").TextContent);
         Assert.Equal("Delivery project", page.Find("#projects li:nth-child(2) .project-kind").TextContent);
     }
@@ -102,7 +101,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
-        Assert.Equal(message, page.Find("p.text-muted").TextContent);
+        Assert.StartsWith(message, page.Find("p.text-muted").TextContent, StringComparison.Ordinal);
+        Assert.Equal("create-project", page.Find("p.text-muted button").GetAttribute("commandfor"));
     }
 
     [Fact]

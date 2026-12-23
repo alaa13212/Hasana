@@ -1,28 +1,24 @@
 @attribute [Route(SearchPage.ROUTE)]
 @inherits FilteredPageBase
+@using Hasana.Application.Calendar
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.SavedSearches
 @using Hasana.Application.Search
 @using Hasana.Application.Teams
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject ISearchService Search
 @inject ISavedSearchService SavedSearches
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
     <ChildContent>
-        <PageHeading Text="@Localizer["Search"]">
-            <Actions>
-                @if (IsSearchable)
-                {
-                    <SavedSearchTools Query="Query" Saved="_saved" OnSaved="SavedAsync" OnChanged="ReloadSavedAsync"/>
-                    <CopyButton Id="search-copy-link" Class="btn-sm" Text="@Localizer["CopySearchLink"]" Link="@Navigation.ToAbsoluteUri(ShareAddress).ToString()"/>
-                }
-            </Actions>
-        </PageHeading>
+        <PageHeading Text="@Localizer["Search"]" Actions="@(IsSearchable ? ShareTools : null)"/>
 
         <div class="search-tools">
             <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true" CanSwitchKind="true"/>
@@ -39,7 +35,7 @@
 
         @if (!IsSearchable)
         {
-            <p id="search-hint" class="text-muted">@Localizer["SearchHint"]</p>
+            <p id="search-hint" class="text-muted text-sm">@Localizer["SearchHint"]</p>
             <p id="search-operators-hint" class="text-muted text-sm">@Localizer["SearchHintOperators"]</p>
         }
         else
@@ -55,7 +51,7 @@
             {
                 @if (Refusal is null)
                 {
-                    <p>@Localizer["Loading"]</p>
+                    <Loading/>
                 }
             }
             else
@@ -67,7 +63,7 @@
 
                 @if (_results.IsEmpty && !_isLoading)
                 {
-                    <p id="search-empty" class="text-muted">
+                    <p id="search-empty" class="empty-line text-muted">
                         @if (Query.IsProjectsOnly)
                         {
                             @Localizer["NoProjectFilterResults"]
@@ -83,53 +79,75 @@
                     </p>
                 }
 
-                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
+                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" TableClass="found-task-table" Columns="TaskColumns"
+                               ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
                     <ItemTemplate Context="task">
-                        <TaskListRow Name="@task.Name" Status="task.Status" StatusName="@task.StatusName" Href="@TaskAddress(task.Id)" IsOpen="task.Id == _openTaskId">
-                            @if (task.ProjectName is not null)
+                        <span class="item-name">
+                            @if (task.Row is { } row)
                             {
-                                <UserText Text="@task.ProjectName"/>
+                                <CompletionCheck Task="row" IdPrefix="search-"/>
                             }
-                        </TaskListRow>
+                            <a class="row-link task-name" href="@TaskAddress(task.Id)" title="@task.Name" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
+                        </span>
+                        <span class="item-cell">
+                            @if (task.ProjectName is { } project)
+                            {
+                                <span class="truncate text-muted" title="@project"><UserText Text="@project"/></span>
+                            }
+                        </span>
+                        <span class="item-cell is-wide">
+                            @if (task.Row is { } assigned)
+                            {
+                                <TaskAssignee Task="assigned"/>
+                            }
+                        </span>
+                        <span class="item-cell">
+                            @if (task.Row is { } dated)
+                            {
+                                <TaskDue Task="dated" Today="_calendar?.Today"/>
+                            }
+                        </span>
+                        <span class="item-cell"><StatusBadge Status="task.Status" TypeName="@task.StatusName"/></span>
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@(Query.IsProjectsOnly ? null : SeeAllOf(SearchKind.Project))" ItemId="@(project => $"search-project-{project.Id}")" ItemClass="@(_ => "row-linked")">
+                <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@(Query.IsProjectsOnly ? null : SeeAllOf(SearchKind.Project))" TableClass="found-project-table"
+                               ItemId="@(project => $"search-project-{project.Id}")">
                     <ItemTemplate Context="project">
-                        <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
-                        <div class="list-col-grow flex min-w-0 flex-col">
-                            <a class="row-link font-medium" href="@ProjectLink.PathOf(project.Id)"><UserText Text="@project.Name"/></a>
-                            <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", project.TeamName)</span>
-                        </div>
-                        @if (project.IsLate)
-                        {
-                            <LateBadge Class="project-late" Text="@Localizer["ProjectLate"]"/>
-                        }
+                        <span class="item-name">
+                            <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+                            <a class="row-link font-medium" href="@ProjectLink.PathOf(project.Id)" title="@project.Name"><UserText Text="@project.Name"/></a>
+                        </span>
+                        <span class="item-cell project-owner"><span class="truncate text-muted" title="@project.TeamName"><UserText Text="@project.TeamName"/></span></span>
+                        <span class="item-cell"><ProjectStanding Project="project"/></span>
+                        <span class="item-cell"><ProjectWhen Project="project" Today="_calendar?.Today"/></span>
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="_results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" ItemId="@(team => $"search-team-{team.Id}")" ItemClass="@(_ => "row-linked")">
+                <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="_results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" TableClass="found-name-table" ItemId="@(team => $"search-team-{team.Id}")">
                     <ItemTemplate Context="team">
-                        <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
-                        <div class="list-col-grow flex min-w-0 flex-col">
-                            <a class="row-link font-medium" href="@TeamLink.PathOf(team.Id)"><UserText Text="@team.Name"/></a>
-                        </div>
+                        <span class="item-name">
+                            <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
+                            <a class="row-link font-medium" href="@TeamLink.PathOf(team.Id)" title="@team.Name"><UserText Text="@team.Name"/></a>
+                        </span>
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="PersonSummary" Kind="SearchKind.Person" Group="_results.People" SeeAllHref="@SeeAllOf(SearchKind.Person)" ItemId="@(person => $"search-person-{person.Id}")">
+                <SearchSection TItem="PersonSummary" Kind="SearchKind.Person" Group="_results.People" SeeAllHref="@SeeAllOf(SearchKind.Person)" TableClass="found-person-table" ItemId="@(person => $"search-person-{person.Id}")"
+                               ItemClass="@(_ => null)">
                     <ItemTemplate Context="person">
-                        <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
-                        <div class="list-col-grow flex min-w-0 flex-col">
-                            <span class="font-medium"><UserText Text="@person.Name"/></span>
-                            <span class="text-muted text-sm"><UserText Text="@person.Email"/></span>
-                        </div>
+                        <span class="item-name">
+                            <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                            <span class="item-words font-medium"><UserText Text="@person.Name"/></span>
+                        </span>
+                        <span class="item-cell"><span class="truncate text-muted"><UserText Text="@person.Email"/></span></span>
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="RecordedDecisionResult" Kind="SearchKind.RecordedDecision" Group="_results.RecordedDecisions" SeeAllHref="@SeeAllOf(SearchKind.RecordedDecision)"
-                               ItemId="@(result => $"search-recorded-decision-{result.Decision.Id}")">
+                <SearchSection TItem="RecordedDecisionResult" Kind="SearchKind.RecordedDecision" Group="_results.RecordedDecisions" SeeAllHref="@SeeAllOf(SearchKind.RecordedDecision)" TableClass="found-decision-table"
+                               ItemId="@(result => $"search-recorded-decision-{result.Decision.Id}")" ItemClass="@(_ => null)">
                     <ItemTemplate Context="result">
+                        <span class="home-mark"><Icon Name="IconName.Decision" Class="size-4"/></span>
                         <RecordedDecisionRow Id="@($"search-recorded-decision-open-{result.Decision.Id}")" Decision="result.Decision" ProjectName="@result.ProjectName" DetailsId="@DECISION_DETAILS_ID"
                                              OnOpen="decisionId => _openDecisionId = decisionId"/>
                     </ItemTemplate>
@@ -155,6 +173,7 @@
 
     private const string DECISION_DETAILS_ID = "search-recorded-decision-details";
 
+    private WorkingCalendar? _calendar;
     private SearchResults? _results;
     private bool _isLoading;
     private long _searchCount;
@@ -183,6 +202,15 @@
     /// <summary>The id of the task the address opens beside the results; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
+
+    private RenderFragment ShareTools =>
+        @<text>
+            <SavedSearchTools Query="Query" Saved="_saved" OnSaved="SavedAsync" OnChanged="ReloadSavedAsync"/>
+            <CopyButton Id="search-copy-link" Class="btn-ghost btn-sm" Text="@Localizer["CopySearchLink"]" Link="@Navigation.ToAbsoluteUri(ShareAddress).ToString()"/>
+        </text>;
+
+    private IReadOnlyList<ItemColumn> TaskColumns =>
+        [new(Localizer["TaskNameColumn"]), new(Localizer["ProjectColumn"]), new(Localizer["Assignee"], "is-wide"), new(Localizer["DueDate"]), new(Localizer["Status"])];
 
     private SearchKind? ShownKind => Query.Kind;
 
@@ -223,6 +251,12 @@
 
     /// <summary>The id of the saved search the page open in <paramref name="navigation" /> shows; null on any other page or for none.</summary>
     public static long? SavedIdOf(NavigationManager navigation) => IsSearching(navigation) ? SearchAddress.ReadSaved(new Uri(navigation.Uri).Query) : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+    }
 
     protected override async Task OnParametersSetAsync()
     {

@@ -6,12 +6,8 @@
 <div class="card-name">
     <CompletionCheck Task="Task" CanEdit="CanEdit" OnToggle="OnToggle"/>
     @ChildContent
-    @if (!HasFacts)
-    {
-        @Who
-    }
 </div>
-@if (HasFacts)
+@if (HasFacts || HasWho)
 {
     <div class="card-facts">
         @if (Cue is not null)
@@ -35,7 +31,19 @@
             </span>
         }
         <TaskFlags Task="Task"/>
-        @Who
+        @if (HasWho)
+        {
+            <span class="card-who">
+                @if (Task.Assignee is { } assignee)
+                {
+                    <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+                }
+                else
+                {
+                    <TaskAssignee Task="Task"/>
+                }
+            </span>
+        }
     </div>
 }
 
@@ -73,23 +81,8 @@
     /// <summary>Whether the card has anything to say beside the task's name and who has it.</summary>
     private bool HasFacts => Cue is not null || IsStatusShown || Task.SubtaskCount > 0 || Task.DueDate is not null || Task.StartDate is not null || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0;
 
+    /// <summary>Whether the card names somebody: the assignee, or the team the task waits with.</summary>
+    private bool HasWho => IsAssigneeShown && (Task.Assignee is not null || Task.AssigneeTeamName is not null);
+
     private string SubtaskWords => Localizer["SubtaskCount", Task.SubtaskCount];
-
-    /// <summary>Who has the task, at the end of its line: the assignee's avatar, or the name of the team it waits with.</summary>
-    private RenderFragment Who => __builder =>
-    {
-        @if (!IsAssigneeShown)
-        {
-            return;
-        }
-
-        @if (Task.Assignee is { } assignee)
-        {
-            <span class="card-who"><PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/></span>
-        }
-        else if (Task.AssigneeTeamName is not null)
-        {
-            <span class="card-who"><TaskAssignee Task="Task"/></span>
-        }
-    };
 }

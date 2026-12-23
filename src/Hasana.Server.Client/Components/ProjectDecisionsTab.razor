@@ -31,7 +31,7 @@
     <RefusalAlert Refusal="Refusal"/>
     @if (_shown is not { } shown)
     {
-        <p>@Localizer["Loading"]</p>
+        <Loading/>
     }
     else if (shown.Items.Count == 0 && shown.Withdrawn.Items.Count == 0 && shown.Superseded.Items.Count == 0)
     {

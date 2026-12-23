@@ -387,7 +387,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         List<Project> readable = await projects.AsNoTracking().Include(project => project.Team).Where(scope.Projects).OrderBy(project => project.Name).ThenBy(project => project.Id).ToListAsync(cancellationToken);
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(scope, cancellationToken);
         DateOnly today = await TodayAsync(cancellationToken);
-        return readable.Select(project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today))).ToList();
+        Dictionary<long, StatusUpdateValue> statuses = await db.LatestStatusesAsync(readable.Select(project => project.Id).ToList(), cancellationToken);
+        return readable.Select(project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today, statuses.StatusOf(project.Id)))).ToList();
     }
 
     private async Task<bool> IsLatestUpdateCompleteAsync(long projectId, CancellationToken cancellationToken) =>

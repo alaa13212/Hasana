@@ -117,7 +117,7 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
     {
         UseLanguage(code);
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
-            [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsLate = true }]);
+            [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsLate = true, TargetFinish = new DateOnly(2026, 1, 5) }]);
 
         IRenderedComponent<ProjectsPage> list = Render<ProjectsPage>();
 

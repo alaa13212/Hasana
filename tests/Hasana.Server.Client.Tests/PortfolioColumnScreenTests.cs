@@ -287,6 +287,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<PortfolioPage> page = Show();
 
+        page.Find("#portfolio-actions-button").Click();
         Assert.Equal(create, page.Find("#new-field-open").TextContent.Trim());
         page.Find("#new-field-name").Change("Risk");
         page.Find("#new-field-kind").Change(((int)CustomFieldKind.Dropdown).ToString(CultureInfo.InvariantCulture));

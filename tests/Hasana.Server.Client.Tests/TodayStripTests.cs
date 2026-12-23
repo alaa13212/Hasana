@@ -38,7 +38,7 @@ public sealed class TodayStripTests : LocalisedContextBase
         Assert.Contains(intake, home.Find("#today-intake-13").TextContent);
         Assert.Equal(Home.PathOf(11), home.Find("#today-task-11 a").GetAttribute("href"));
         Assert.Equal(IntakePage.PathOf(4, 13), home.Find("#today-intake-13 a").GetAttribute("href"));
-        Assert.True(home.Markup.IndexOf("id=\"today\"", StringComparison.Ordinal) < home.Markup.IndexOf("id=\"drafts\"", StringComparison.Ordinal));
+        Assert.True(home.Markup.IndexOf("id=\"today\"", StringComparison.Ordinal) < home.Markup.IndexOf("id=\"up-next\"", StringComparison.Ordinal));
         AssertFitsAPhone(home);
     }
 
@@ -67,9 +67,9 @@ public sealed class TodayStripTests : LocalisedContextBase
 
         Assert.Equal(["today-status-21", "today-status-22"], home.FindAll("#today-list > li").Select(item => item.Id));
         Assert.Contains(late, home.Find("#today-status-21").TextContent);
-        Assert.NotEmpty(home.FindAll("#today-status-21 .badge-error"));
+        Assert.NotEmpty(home.FindAll("#today-status-21 .due-when.text-error"));
         Assert.Contains(due, home.Find("#today-status-22").TextContent);
-        Assert.Empty(home.FindAll("#today-status-22 .badge-error"));
+        Assert.Empty(home.FindAll("#today-status-22 .text-error"));
         Assert.Equal(ProjectLink.NewStatusUpdatePathOf(22), home.Find("#today-status-22 a").GetAttribute("href"));
         AssertFitsAPhone(home);
     }

@@ -33,14 +33,10 @@
         <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
 
         <div class="view-bar">
-            <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                <a id="view-list" role="tab" class="@TabClass(!IsBoard)" aria-selected="@(!IsBoard ? "true" : "false")" href="@ViewPath(ViewLayout.List)">
-                    <Icon Name="IconName.LayoutList" Class="size-4"/>@Localizer["ViewList"]
-                </a>
-                <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@ViewPath(ViewLayout.Board)">
-                    <Icon Name="IconName.LayoutBoard" Class="size-4"/>@Localizer["ViewBoard"]
-                </a>
-            </div>
+            <ViewTabs Id="view-tabs">
+                <ViewTab Id="view-list" IsSelected="!IsBoard" Href="@ViewPath(ViewLayout.List)" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
+                <ViewTab Id="view-board" IsSelected="IsBoard" Href="@ViewPath(ViewLayout.Board)" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
+            </ViewTabs>
             <div class="view-tools">
                 <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu">
                     <div class="filter-popover-section">
@@ -69,7 +65,7 @@
 
         @if (_mine is null)
         {
-            <p>@Localizer["Loading"]</p>
+            <Loading/>
         }
         else if (IsBoard)
         {
@@ -199,8 +195,6 @@
     {
         Conditions = [new FilterCondition { Field = FilterField.DueDate, Operator = FilterOperator.Is, Date = new FilterDate { Kind = period } }],
     };
-
-    private static string TabClass(bool isSelected) => isSelected ? "tab tab-active gap-1.5" : "tab gap-1.5";
 
     private string ViewPath(ViewLayout layout) => PathWith(layout, OpenTask);
 

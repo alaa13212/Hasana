@@ -32,5 +32,5 @@ else
     [CascadingParameter]
     public SegmentedTabs? Group { get; set; }
 
-    private string ClassOf() => $"btn {(Group?.IsCompact == true ? "btn-xs" : "btn-sm")} join-item {(IsActive ? "btn-active" : "btn-ghost")}";
+    private string ClassOf() => $"btn {(Group?.IsCompact == true ? "btn-xs" : "btn-sm")} segment {(IsActive ? "btn-active" : "btn-ghost")}";
 }

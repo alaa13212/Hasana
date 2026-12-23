@@ -1,3 +1,4 @@
+using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 
@@ -6,6 +7,16 @@ namespace Hasana.Application.Search;
 /// <summary>A task a search found; <c>ProjectId</c> and <c>ProjectName</c> name the project whose page shows it to the searcher, or are null when no readable project page does.</summary>
 public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? ProjectId, string? ProjectName, string? StatusName = null)
 {
-    /// <summary>The result for <paramref name="task" /> with <paramref name="page" />, the project whose page shows it to the searcher, or null when no readable project page does.</summary>
-    public static TaskResult From(TaskItem task, Project? page) => new(task.Id, task.Name, task.Status, page?.Id, page?.Name, task.PendingTypeName);
+    /// <summary>The task as every task list shows it; null where the search did not read it.</summary>
+    public TaskRow? Row { get; init; }
+
+    /// <summary>The result for <paramref name="task" /> with what <paramref name="readout" /> read beside it.</summary>
+    public static TaskResult From(TaskItem task, TaskResultReadout readout) =>
+        new(task.Id, task.Name, task.Status, readout.Page?.Id, readout.Page?.Name, task.PendingTypeName)
+        {
+            Row = readout.Row
+        };
 }
+
+/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, and its row.</summary>
+public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row);

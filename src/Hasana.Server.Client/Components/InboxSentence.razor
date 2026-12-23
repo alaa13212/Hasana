@@ -1,0 +1,43 @@
+@using Hasana.Application.Inbox
+@using Hasana.Domain.Extensions
+
+@foreach (Part part in Parts)
+{
+    <span class="@part.Class">@part.Text</span>
+}
+
+@code {
+    /// <summary>The Inbox item whose words are shown: who and what it is about in full, the words between them quieter.</summary>
+    [Parameter, EditorRequired]
+    public InboxItemView Item { get; set; } = null!;
+
+    private IEnumerable<Part> Parts
+    {
+        get
+        {
+            List<Part> named = new[] { PlaceOf(Item.Actor.Name, "inbox-who"), PlaceOf(Item.Subject, "inbox-which") }.OfType<Part>().OrderBy(part => part.Start).ToList();
+            int read = 0;
+            foreach (Part part in named.Where(part => part.Start >= read))
+            {
+                if (part.Start > read)
+                    yield return new Part(read, Item.Text[read..part.Start], "inbox-what");
+
+                yield return part;
+                read = part.Start + part.Text.Length;
+            }
+
+            if (read < Item.Text.Length)
+                yield return new Part(read, Item.Text[read..], "inbox-what");
+        }
+    }
+
+    /// <summary>Where the words hold <paramref name="name" />; null where they do not.</summary>
+    private Part? PlaceOf(string? name, string part)
+    {
+        string isolated = name.Isolated();
+        int start = isolated.Length == 0 ? -1 : Item.Text.IndexOf(isolated, StringComparison.Ordinal);
+        return start < 0 ? null : new Part(start, isolated, part);
+    }
+
+    private sealed record Part(int Start, string Text, string Class);
+}

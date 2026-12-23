@@ -1,0 +1,60 @@
+@typeparam TItem
+
+<div class="@($"item-table {Class}")">
+    @if (Items is { Count: > 0 } && Columns.Count > 0)
+    {
+        <div class="item-table-head" aria-hidden="true">
+            @foreach (ItemColumn column in Columns)
+            {
+                <span class="@($"{(column == Columns[0] ? "item-name" : "item-cell")} {column.Class}")">@column.Name</span>
+            }
+        </div>
+    }
+    <ItemList TItem="TItem" Id="@Id" Label="@Label" Items="Items" ItemTemplate="ItemTemplate" EmptyText="@EmptyText" EmptyAction="EmptyAction" IsPlain="true" ItemId="ItemId" ItemKey="ItemKey" ItemClass="ItemClass"/>
+</div>
+
+@code {
+    /// <summary>The element id of the list of rows; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>What a screen reader calls the list; null for none.</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>The class that sets how wide the table's columns are.</summary>
+    [Parameter, EditorRequired]
+    public string Class { get; set; } = string.Empty;
+
+    /// <summary>The headings, the name first; none where the cells speak for themselves.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ItemColumn> Columns { get; set; } = [];
+
+    /// <summary>The items, in the order they are listed; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem>? Items { get; set; }
+
+    /// <summary>The cells of one row: an <c>item-name</c>, then an <c>item-cell</c> for each further column.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ItemTemplate { get; set; } = null!;
+
+    /// <summary>The element id of an item's row; null for none.</summary>
+    [Parameter]
+    public Func<TItem, string>? ItemId { get; set; }
+
+    /// <summary>The words shown when there are no items.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The action that fills an empty table, right after its words; null for none.</summary>
+    [Parameter]
+    public RenderFragment? EmptyAction { get; set; }
+
+    /// <summary>What tells one item's row from the others when the items change; null to match rows by place.</summary>
+    [Parameter]
+    public Func<TItem, object>? ItemKey { get; set; }
+
+    /// <summary>Classes added to an item's row.</summary>
+    [Parameter]
+    public Func<TItem, string?> ItemClass { get; set; } = _ => "row-linked";
+}

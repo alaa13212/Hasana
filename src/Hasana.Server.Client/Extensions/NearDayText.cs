@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hasana.Application.Filtering;
+using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
@@ -32,6 +33,15 @@ public static class NearDayText
             _ => localizer[(days > 0 ? "InDays" : "PastDays").PluralKey(distance), distance.ToString(CultureInfo.CurrentCulture)],
         };
     }
+
+    /// <summary><paramref name="words" />, the days of <paramref name="range" /> as they are to be read, after the word for the one date they are, or alone when they are both a project's dates.</summary>
+    public static string ProjectDates(this IStringLocalizer<Strings> localizer, DateRange range, string words) => range switch
+    {
+        { Start: null, End: null } => localizer["SetProjectDates"],
+        { Start: null } => localizer["ProjectFinishBy", words.Isolated()],
+        { End: null } => localizer["ProjectStartsOn", words.Isolated()],
+        _ => words,
+    };
 
     /// <summary><paramref name="day" /> in short as read on <paramref name="today" />.</summary>
     public static string ShortDate(this IStringLocalizer<Strings> localizer, DateOnly day, DateOnly today) => localizer.ShortDates(new DateRange(null, day), today);
