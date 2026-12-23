@@ -7,6 +7,7 @@ using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.GitHub;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -54,6 +55,8 @@ internal static class EntityReach
         On<PortfolioFieldOption>((option, reach) => AddPortfolio(option.PortfolioField, reach)),
         On<PortfolioFieldValue>((value, reach) => AddPortfolio(value.PortfolioField, reach)),
         On<PortfolioItem>(AddPortfolioItem),
+        On<Goal>(AddGoal),
+        On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
         On<RecordedDecision>(AddRecordedDecision),
         On<RecordedDecisionChange>((change, reach) => AddDecisionProject(change.Decision, reach)),
@@ -122,6 +125,7 @@ internal static class EntityReach
         [typeof(DescriptionRevision)] = typeof(TaskActivity),
         [typeof(DraftLink)] = typeof(Draft),
         [typeof(GitHubReview)] = typeof(WorkReview),
+        [typeof(GoalDescriptionRevision)] = typeof(GoalActivity),
         [typeof(ImportLoadPortfolio)] = typeof(ImportLoad),
         [typeof(ImportLoadProject)] = typeof(ImportLoad),
         [typeof(ImportReportEntry)] = typeof(ImportLoad),
@@ -208,6 +212,12 @@ internal static class EntityReach
     {
         reach.ShownPortfolioIds.Add(listing.PortfolioId);
         AddProject(listing.ProjectId, reach);
+    }
+
+    private static void AddGoal(Goal goal, SaveReach reach)
+    {
+        reach.Items.Add(LiveItem.GoalList);
+        reach.Add(LiveItemKind.Goal, goal.Id);
     }
 
     private static void AddAccessRequest(AccessRequest request, SaveReach reach)

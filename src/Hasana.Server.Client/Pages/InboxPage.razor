@@ -1,6 +1,7 @@
 @attribute [Route(InboxPage.ROUTE)]
 @inherits DefaultedPageBase
 @using Hasana.Application.Import
+@using Hasana.Application.Goals
 @using Hasana.Application.Inbox
 @using Hasana.Application.Intake
 @using Hasana.Application.Portfolios
@@ -443,6 +444,7 @@
     {
         (InboxPlace.Intake, { TeamId: { } teamId }) => IntakePage.PathOf(teamId),
         (InboxPlace.Portfolio or InboxPlace.GrantedItem, { PortfolioId: { } portfolioId }) => PortfolioLink.PathOf(portfolioId),
+        (InboxPlace.Goal, { GoalId: { } goalId }) => GoalLink.PathOf(goalId),
         (InboxPlace.ProjectOverview or InboxPlace.GrantedItem, { ProjectId: { } projectId }) => ProjectLink.OverviewPathOf(projectId),
         (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,

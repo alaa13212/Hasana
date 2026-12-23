@@ -1,4 +1,4 @@
-@inherits ActingComponentBase
+@inherits ActivityListBase<ProjectActivityView>
 @using Hasana.Application.Activity
 @using Hasana.Application.Projects
 @using Hasana.Domain.Projects
@@ -6,82 +6,22 @@
 @inject IProjectOverviewService Overviews
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="project-activity-section" Heading="@Localizer["ProjectActivity"]" Class="@Class">
-    <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="ProjectActivityView" Id="project-activity" Items="Shown" IsPlain="true" EmptyText="@Localizer["NoProjectActivity"]" ItemKey="@(entry => entry)">
-        <ItemTemplate Context="entry">
-            <span class="list-col-grow">
-                <span class="activity-text"><UserText Text="@entry.Actor.Name"/> @Sentence(entry)</span>
-                <RelativeTime At="entry.At"/>
-                @if (entry.RevisionId is not null)
-                {
-                    <DescriptionDiffDialog RevisionId="entry.RevisionId" At="entry.At" Read="ReadChangesAsync">
-                        <Sentence><UserText Text="@entry.Actor.Name"/> @Sentence(entry)</Sentence>
-                    </DescriptionDiffDialog>
-                }
-            </span>
-        </ItemTemplate>
-    </ItemList>
-    @if (_isAll)
-    {
-        <button id="project-activity-latest" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowLatest">@Localizer["ShowLatestActivity"]</button>
-    }
-    else if (HasMore)
-    {
-        <button id="project-activity-all" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowAllAsync">@Localizer["ShowAllActivity"]</button>
-    }
-</PageSection>
+<ActivitySection TEntry="ProjectActivityView" Id="project-activity" Heading="@Localizer["ProjectActivity"]" EmptyText="@Localizer["NoProjectActivity"]" Class="@Class" Latest="Latest" HasMore="HasMore"
+                 ReadAll="ReadAllAsync" At="entry => entry.At" RevisionId="entry => entry.RevisionId" ReadChanges="ReadChangesAsync">
+    <Sentence Context="entry"><UserText Text="@entry.Actor.Name"/> @Change(entry)</Sentence>
+</ActivitySection>
 
 @code {
-    private IReadOnlyList<ProjectActivityView>? _all;
-    private bool _isAll;
-
     /// <summary>The id of the project whose activity is shown.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The latest entries, newest first.</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyList<ProjectActivityView> Latest { get; set; } = [];
-
-    /// <summary>Whether the activity holds more than <see cref="Latest" />.</summary>
-    [Parameter]
-    public bool HasMore { get; set; }
-
-    /// <summary>Classes added to the section.</summary>
-    [Parameter]
-    public string? Class { get; set; }
-
-    private IReadOnlyList<ProjectActivityView>? Shown => _isAll ? _all : Latest;
-
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        if (_isAll)
-            await LoadAsync();
-    }
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
-    {
-        if (_isAll)
-            _all = await Overviews.GetActivityAsync(ProjectId, cancellationToken);
-    }
-
-    private Task ShowAllAsync()
-    {
-        _isAll = true;
-        return LoadAsync();
-    }
-
-    private void ShowLatest()
-    {
-        _isAll = false;
-        _all = null;
-    }
+    private Task<IReadOnlyList<ProjectActivityView>> ReadAllAsync(CancellationToken cancellationToken) => Overviews.GetActivityAsync(ProjectId, cancellationToken);
 
     private Task<DescriptionDiff> ReadChangesAsync(long revisionId, CancellationToken cancellationToken) => Overviews.GetDescriptionChangesAsync(ProjectId, revisionId, cancellationToken);
 
-    private RenderFragment Sentence(ProjectActivityView entry) => entry.Kind switch
+    /// <summary>What the change was, without the person who made it.</summary>
+    private RenderFragment Change(ProjectActivityView entry) => entry.Kind switch
     {
         ProjectActivityKind.DescriptionChanged => Localizer.WithUserText("ActivityDescriptionChanged"),
         ProjectActivityKind.VisibilityChanged => Localizer.WithUserText("ProjectActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)),

@@ -236,4 +236,13 @@ public enum NoticeKind
 
     /// <summary>The recipient's Access request was declined.</summary>
     AccessDeclined,
+
+    /// <summary>The recipient was named Goal owner.</summary>
+    NamedGoalOwner,
+
+    /// <summary>A goal's description mentioned the recipient.</summary>
+    MentionedInGoal,
+
+    /// <summary>A goal's description mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInGoal,
 }

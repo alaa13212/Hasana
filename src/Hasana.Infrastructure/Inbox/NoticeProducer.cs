@@ -3,6 +3,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Application.Inbox;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -63,6 +64,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken) =>
         ProduceForAsync(new Notice { Kind = NoticeKind.AddedToPortfolio, ActorId = actor.RequirePersonId(), PortfolioId = portfolioId, At = clock.GetUtcNow() }, personId, cancellationToken);
+
+    public Task ProduceNamedGoalOwnerAsync(long goalId, long personId, CancellationToken cancellationToken) =>
+        ProduceForAsync(new Notice { Kind = NoticeKind.NamedGoalOwner, ActorId = actor.RequirePersonId(), GoalId = goalId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
     public async Task ProduceAccessRequestedAsync(AccessRequest request, long teamId, CancellationToken cancellationToken)
     {
@@ -376,6 +380,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, project.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
+    public async Task ProduceGoalDescriptionMentionsAsync(Goal goal, string previous, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.MentionedInGoal, ActorId = actor.RequirePersonId(), GoalId = goal.Id, At = clock.GetUtcNow() };
+        await TellMentionedAsync(notice, goal.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
+    }
+
     public async Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInStatusUpdate, ActorId = actor.RequirePersonId(), ProjectId = update.ProjectId, At = clock.GetUtcNow() };
@@ -435,6 +445,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         NoticeKind.MentionedInStatusUpdate => NoticeKind.MentionedYourTeamInStatusUpdate,
         NoticeKind.MentionedInStatusUpdateComment => NoticeKind.MentionedYourTeamInStatusUpdateComment,
         NoticeKind.MentionedInRecordedDecision => NoticeKind.MentionedYourTeamInRecordedDecision,
+        NoticeKind.MentionedInGoal => NoticeKind.MentionedYourTeamInGoal,
         _ => NoticeKind.MentionedYourTeam,
     };
 

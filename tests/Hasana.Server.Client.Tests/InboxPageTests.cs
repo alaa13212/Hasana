@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
@@ -468,6 +469,20 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         IRenderedComponent<Icon> icon = Render<Icon>(parameters => parameters.Add(shown => shown.Name, expected));
         Assert.Equal(icon.Find("svg").InnerHtml, page.Find("#inbox-item-6 .avatar-initials svg").InnerHtml);
+    }
+
+    [Theory]
+    [InlineData(NoticeKind.NamedGoalOwner)]
+    [InlineData(NoticeKind.MentionedInGoal)]
+    [InlineData(NoticeKind.MentionedYourTeamInGoal)]
+    public void Opening_an_item_about_a_goal_goes_to_the_goal(NoticeKind kind)
+    {
+        UseLanguage("en");
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = kind, TaskId = null, ProjectId = null, GoalId = DefaultServerAnswers.GROWTH });
+
+        Show(InboxPage.PathOf(InboxView.All, 5));
+
+        Assert.EndsWith(GoalLink.PathOf(DefaultServerAnswers.GROWTH), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -26,6 +26,9 @@ public static class ClientDateExtensions
         return date.ToString(isClear ? DAY_AND_MONTH_FORMAT : DAY_MONTH_AND_YEAR_FORMAT, CultureInfo.CurrentCulture);
     }
 
+    /// <summary>The name of the month numbered <paramref name="month" />, from 1, in the current culture.</summary>
+    public static string MonthName(this int month) => CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(month);
+
     /// <summary>The ends of <paramref name="range" /> in the words <paramref name="textOf" /> gives each, or the one it has; empty for none.</summary>
     public static string Join(this DateRange range, Func<DateOnly, string> textOf) =>
         string.Join(RANGE_MARK, new[] { range.Start, range.End }.OfType<DateOnly>().Select(textOf));

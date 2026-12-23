@@ -87,7 +87,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     /// <summary>The items of <paramref name="items" />, in its order, worded in the caller's page language, else their saved one.</summary>
     private async Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
-        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Portfolio)
+        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Portfolio).Include(item => item.Goal)
             .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.AnsweredBy)
             .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
@@ -104,7 +104,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         AccessRequest? request = item.AccessRequest;
         NoticeWording wording = request is null
             ? new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
-                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name)
+                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name)
             : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.ProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
             wording.Task ?? wording.Project));

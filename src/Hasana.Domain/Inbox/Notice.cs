@@ -53,6 +53,9 @@ public sealed record Notice
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; init; }
 
+    /// <summary>The id of the goal the recipient was named owner of or whose description mentions the recipients; null for any other kind.</summary>
+    public long? GoalId { get; init; }
+
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
     public long? AccessRequestId { get; init; }
 

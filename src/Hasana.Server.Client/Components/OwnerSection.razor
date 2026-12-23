@@ -1,0 +1,79 @@
+@inherits ActingComponentBase
+@using Hasana.Application.People
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="@($"{Id}-card")" Heading="@Label" Class="@Class">
+    <RefusalAlert Refusal="Refusal"/>
+    <div class="flex items-center gap-2">
+        @if (CanEdit)
+        {
+            <PropertyPicker TValue="long?" Id="@Id" Label="@Label" Items="Choices" ItemText="NameOf" SearchLabel="@Localizer["FindPerson"]"
+                            Value="Owner?.Id" ValueChanged="SetAsync">
+                <Leading Context="personId">
+                    <PersonAvatar PersonId="personId!.Value" Name="@NameOf(personId)" IsSmall="true"/>
+                </Leading>
+            </PropertyPicker>
+        }
+        else if (Owner is { } owner)
+        {
+            <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/>
+            <span id="@Id"><UserText Text="@owner.Name"/></span>
+        }
+        else
+        {
+            <span id="@Id" class="text-muted">@NoneText</span>
+        }
+    </div>
+</PageSection>
+
+@code {
+    private IReadOnlyList<PersonSummary> _candidates = [];
+
+    /// <summary>The owner's element id, which the section's id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the owner is called.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The words that stand for no owner.</summary>
+    [Parameter, EditorRequired]
+    public string NoneText { get; set; } = string.Empty;
+
+    /// <summary>The read the owner came with, after each of which the people who may be named are read again.</summary>
+    [Parameter, EditorRequired]
+    public object Source { get; set; } = null!;
+
+    /// <summary>The owner; null for none.</summary>
+    [Parameter, EditorRequired]
+    public PersonSummary? Owner { get; set; }
+
+    /// <summary>Whether the reader may name another owner.</summary>
+    [Parameter, EditorRequired]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Reads the people who may be named.</summary>
+    [Parameter, EditorRequired]
+    public Func<CancellationToken, Task<IReadOnlyList<PersonSummary>>> ReadCandidates { get; set; } = null!;
+
+    /// <summary>Names the person with the given id, or nobody.</summary>
+    [Parameter, EditorRequired]
+    public Func<long?, Task> Send { get; set; } = null!;
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    protected override ReadSource LoadsFor => new(Source);
+
+    /// <summary>No owner, then each person who may be named.</summary>
+    private IReadOnlyList<long?> Choices => [null, .. _candidates.Select(person => (long?)person.Id)];
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _candidates = CanEdit ? await ReadCandidates(cancellationToken) : [];
+
+    private string NameOf(long? personId) => _candidates.Append(Owner).FirstOrDefault(person => person?.Id == personId)?.Name ?? NoneText;
+
+    private Task SetAsync(long? personId) => ActAsync(() => Send(personId), shouldReload: false);
+}

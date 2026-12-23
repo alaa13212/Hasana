@@ -15,6 +15,9 @@ public enum InboxPlace
     /// <summary>The item's portfolio.</summary>
     Portfolio,
 
+    /// <summary>The page of the item's goal.</summary>
+    Goal,
+
     /// <summary>The portfolio, or the Overview of the project, the recipient was given access to.</summary>
     GrantedItem,
 

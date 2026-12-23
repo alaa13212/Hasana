@@ -30,6 +30,7 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
                 AsanaProjectId = notice.AsanaProjectId,
                 ProjectId = notice.ProjectId,
                 PortfolioId = notice.PortfolioId,
+                GoalId = notice.GoalId,
                 AccessRequestId = notice.AccessRequestId,
                 ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList(),
                 DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList(),

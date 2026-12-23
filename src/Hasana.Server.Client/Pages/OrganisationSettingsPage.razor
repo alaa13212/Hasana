@@ -2,6 +2,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Settings
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Goals
 @using Hasana.Domain.Organisations
 @using Hasana.Server.Client.Extensions
 @inject IOrganisationSettingsService SettingsService
@@ -29,6 +30,9 @@
                                @bind-Value="_form.DueDateReasonPresets"/>
                 <NumberField Id="attachment-size-limit" Label="@Localizer["AttachmentSizeLimitMegabytes"]"
                              Hint="@Localizer["AttachmentSizeLimitHint", _uploadCeilingMegabytes]" @bind-Value="_form.AttachmentSizeLimitMegabytes"/>
+                <OptionField TValue="int" Id="goal-year-start" Label="@Localizer.Name(OrganisationSetting.GoalYearStart)" Items="MONTHS" ItemText="month => month.MonthName()"
+                             @bind-Value="_form.GoalYearStartMonth"/>
+                <p class="field-hint">@Localizer["GoalYearStartHint"]</p>
                 <ToggleField Id="authenticator-code-required" Label="@Localizer.Name(OrganisationSetting.AuthenticatorCodeRequirement)"
                              @bind-Value="_form.IsAuthenticatorCodeRequired"/>
             </RefusalForm>
@@ -53,6 +57,8 @@
 @code {
     /// <summary>Where the Organisation settings page lives.</summary>
     public const string ROUTE = "/organisation-settings";
+
+    private static readonly IReadOnlyList<int> MONTHS = Enumerable.Range(1, GoalYear.MONTHS).ToList();
 
     private OrganisationSettingsForm? _form;
     private int _uploadCeilingMegabytes;

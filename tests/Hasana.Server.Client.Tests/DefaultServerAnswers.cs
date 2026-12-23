@@ -13,6 +13,7 @@ using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
+using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Invites;
@@ -39,6 +40,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
@@ -57,6 +59,8 @@ internal static class DefaultServerAnswers
     public const long REVIEW_TASK = 22;
     private const long SHIPPED_TASK = 23;
     private const long DROPPED_TASK = 24;
+    public const long GROWTH = 81;
+    public const long RENDERS = 82;
     public const long SECTION = 31;
     private const long SKELETON_TASK = 41;
 
@@ -119,6 +123,20 @@ internal static class DefaultServerAnswers
         new PortfolioSummary(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art"),
         new PortfolioSummary(52, "Hiring", ItemVisibility.Private, ENGINEERING, "Engineering"),
     ];
+
+    public static readonly GoalCalendar GOAL_CALENDAR = new(new DateOnly(2026, 12, 8), 1);
+
+    public static readonly GoalPeriod THIRD_QUARTER = GOAL_CALENDAR.Year.PeriodOf(GoalPeriodKind.Quarter, 3);
+    public static readonly GoalPeriod NEXT_YEAR = GOAL_CALENDAR.Year.Plus(1).PeriodOf(GoalPeriodKind.Year, 1);
+
+    public static readonly IReadOnlyList<GoalSummary> GOALS =
+    [
+        new GoalSummary(GROWTH, "النمو في الخليج", null, null, HUDA, THIRD_QUARTER, true),
+        new GoalSummary(RENDERS, "Faster renders", ART, "Art", null, NEXT_YEAR, false),
+    ];
+
+    public static readonly GoalDetail GROWTH_DETAIL = new(GROWTH, "النمو في الخليج", null, null, HUDA, THIRD_QUARTER, true, true, "Open in *Dubai*", "<p>Open in <em>Dubai</em></p>",
+        [new GoalActivityView(HUDA, POSTED, GoalActivityKind.Made)], false, GOAL_CALENDAR);
 
     public static readonly PortfolioProjectFacts LAUNCH_FACTS = new(SAAD, new MilestoneProgress(3, 1, new MilestoneView(41, "Beta", new DateOnly(2027, 2, 1), false, false)), 2,
         new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero), new DateOnly(2026, 6, 1), 4);
@@ -370,6 +388,15 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
+        server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), GOALS);
+        server.Answer<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default), new GoalChoices(false, GOAL_CALENDAR));
+        server.Answer<IGoalService, long>(service => service.CreateGoalAsync(default!, default), GROWTH);
+        server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), GROWTH_DETAIL);
+        server.Answer<IGoalService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), new[] { HUDA, SAAD });
+        server.Answer<IGoalService>(service => service.RenameAsync(default!, default));
+        server.Answer<IGoalService>(service => service.DescribeAsync(default!, default));
+        server.Answer<IGoalService>(service => service.SetOwnerAsync(default!, default));
+        server.Answer<IGoalService>(service => service.SetPeriodAsync(default!, default));
         server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default), PORTFOLIOS);
         server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), ROADMAP_DETAIL);
         server.Answer<IPortfolioService, long, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default), id => PORTFOLIOS.First(portfolio => portfolio.Id == id));

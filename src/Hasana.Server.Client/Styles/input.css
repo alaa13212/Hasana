@@ -4589,6 +4589,7 @@
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
+    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
     .team-table { --item-columns: minmax(0, 1fr) 15rem 8rem 9rem; }
     .member-table { --item-columns: minmax(0, 1fr) 8.5rem; }
     .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }
