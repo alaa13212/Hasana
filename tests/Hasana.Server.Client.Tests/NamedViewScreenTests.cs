@@ -21,6 +21,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     private const long TEAM = 1;
     private const long BOARD = 7;
     private const long PLAIN = 8;
+    private const long BY_DUE_DATE = 9;
     private const long MADE = 50;
 
     private static readonly FilterGroup LATE = ReadyFilters.Of(ReadyFilter.Late);
@@ -42,6 +43,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         {
             BOARD => new SavedViewSummary(BOARD, "Late board", true, new SavedViewSettings { Layout = ViewLayout.Board, Where = LATE, Sort = TaskSort.DueDate, IsDoneGrouped = true }.ForPage(reference.Target.Page)),
             PLAIN => PLAIN_VIEW,
+            BY_DUE_DATE => new SavedViewSummary(BY_DUE_DATE, "By Due date", false, new SavedViewSettings { Sort = TaskSort.DueDate }),
             MADE => MADE_VIEW,
             _ => null,
         }));
@@ -290,6 +292,36 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Fact]
+    public void Picking_a_view_on_an_open_Intake_asks_for_its_tasks_once_by_the_views_filter_and_sort()
+    {
+        UseLanguage("en");
+        IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
+        OpenViewMenu(page);
+        string link = page.Find($"#view-item-{BOARD}").GetAttribute("href")!;
+        Server.ClearCalls();
+
+        Navigation.NavigateTo(link);
+
+        IntakeQuery sent = Assert.Single(IntakeLoads());
+        Assert.Equal((TaskSort.DueDate, FilterAddress.Write(LATE)), (sent.Sort, FilterAddress.Write(sent.Where)));
+        Assert.Equal("Late board", page.Find("#view-menu-toggle").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Picking_a_view_that_changes_only_the_sort_of_an_open_Intake_asks_for_its_tasks_again()
+    {
+        UseLanguage("en");
+        Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
+        Server.ClearCalls();
+
+        Navigation.NavigateTo($"{IntakePage.PathOf(TEAM)}?named={BY_DUE_DATE}");
+
+        IntakeQuery sent = Assert.Single(IntakeLoads());
+        Assert.Equal(TaskSort.DueDate, sent.Sort);
+        Assert.Null(sent.Where);
+    }
+
     [Theory]
     [InlineData("en", "Views", "Default")]
     [InlineData("ar", "العروض", "الافتراضي")]
@@ -422,6 +454,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         page.Find("#view-menu-toggle").Click();
         page.Find($"#view-item-{viewId}").Click();
     }
+
+    private IReadOnlyList<IntakeQuery> IntakeLoads() => Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default));
 
     private MyTasksQuery LastMyTasks() => Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default)).Last();
 
