@@ -240,6 +240,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDependencyEdits, DependencyEdits>();
         services.AddScoped<IDateShifts, DateShifts>();
         services.AddScoped<IDateChangeRecorder, DateChangeRecorder>();
+        services.AddScoped<IDueDateMoves, DueDateMoves>();
         services.AddScoped<IDependencyConflicts, DependencyConflicts>();
         services.AddScoped<ITaskOwnership, TaskOwnership>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();

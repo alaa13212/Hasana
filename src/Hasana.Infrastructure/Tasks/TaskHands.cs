@@ -15,8 +15,6 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.People;
-using Hasana.Infrastructure.Projects;
-using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Shifting;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,11 +26,9 @@ internal sealed class TaskHands(
     ITeamRights rights,
     ITriageGate triage,
     IActivityLog activity,
-    IProjectActivityLog projectActivity,
     INoticeProducer notices,
-    IReviewFollowUp followUp,
     IDateShifts shifts,
-    IDateChangeRecorder recorder,
+    IDueDateMoves moves,
     IJobQueue jobs,
     ITaskAccess tasks,
     ICurrentSession session,
@@ -353,85 +349,23 @@ internal sealed class TaskHands(
         await tasks.RequireMayChangeDatesAsync(task, cancellationToken);
     }
 
+    /// <summary>Gives the task the Due date the assignment names or, accepting from Intake, defaults to; answers the Date change that can be undone, or null.</summary>
     private async Task<DateChangeResult?> ApplyDueDateOnAssignAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
     {
-        TaskSpan? spanBefore = TaskSpan.Of(task);
-        DateOnly? originalDueDateBefore = task.OriginalDueDate;
-        Repeat? repeatBefore = task.Repeat;
-        int pushesBefore = task.PushCount;
-        DueDatePause? pause = assignment.Trace is not null
-            ? await db.OpenDueDatePauses.SingleOrDefaultAsync(item => item.TaskId == task.Id, cancellationToken)
-            : null;
-        DueDateChange? change = null;
-        if (assignment.IsInIntake)
-        {
-            bool isRepeatCopy = await db.IsRepeatCopyAsync(task.Id, cancellationToken);
-            DateOnly? nextDue = assignment.DueDate ?? new AcceptDates(task.RequestedDate, task.DueDate, isRepeatCopy).DueDateWhenNoneNamed;
-            if (nextDue is not null || task.DueDate is not null)
-                change = task.AcceptDueDate(nextDue);
-        }
-        else if (assignment.DueDate is { } explicitDue && explicitDue != task.DueDate)
-            change = task.ChangeDueDate(explicitDue);
+        DateOnly? due = assignment.DueDate;
+        if (due is null && assignment.IsInIntake)
+            due = new AcceptDates(task.RequestedDate, task.DueDate, await db.IsRepeatCopyAsync(task.Id, cancellationToken)).DueDateWhenNoneNamed;
 
-        if (change is not { } applied)
+        if (due is null)
             return null;
 
-        if (assignment.Trace is { } trace && applied.From != applied.To)
+        DateChangeResult moved = await moves.MoveAsync(new DueDateMove(task, assignment.IsInIntake ? DueDateMoveKind.Accepting : DueDateMoveKind.Assigning)
         {
-            DateChange dateChange = trace.Ticket.ChangeOf(task.Id);
-            dateChange.OriginalDueDateBefore = originalDueDateBefore;
-            dateChange.PauseId = pause?.Id;
-            dateChange.PauseDueDateChangedAtBefore = pause?.DueDateChangedAt;
-            dateChange.Due = new DateMove(applied.From, applied.To);
-            dateChange.Start = applied.Start;
-            dateChange.DidCountPush = task.PushCount > pushesBefore;
-            dateChange.StoppedRepeat = applied.DidStopRepeat ? repeatBefore : null;
-            dateChange.ShouldTellRequester = applied.ShouldTellRequester;
-            dateChange.DidPassRequested = applied.DidPassRequested;
-
-            List<TaskActivity> dateEntries = [activity.Record(task, ActivityChange.DueDateMoved(task, dateChange.Due))];
-            if (activity.RecordStartMoved(task, applied.Start) is { } started)
-                dateEntries.Add(started);
-
-            if (activity.RecordRepeatStopped(task, applied) is { } stopped)
-                dateEntries.Add(stopped);
-
-            await followUp.NoteDueDateChangedAsync(task, cancellationToken);
-            await recorder.RecordAsync([new MadeDateChange(task, dateChange, dateEntries)], cancellationToken);
-            ShiftList shifted = new SpanMove(spanBefore, TaskSpan.Of(task)) is { IsLater: true } movedSpan
-                ? await shifts.ShiftAsync(new ShiftCause(trace.Ticket, assignment.Downstream) { Moved = new Dictionary<long, SpanMove> { [task.Id] = movedSpan } }, cancellationToken)
-                : ShiftList.EMPTY;
-            return new DateChangeResult
-            {
-                UndoToken = dateChange.Token,
-                UndoExpiresAt = dateChange.ExpiresAt,
-                Due = dateChange.Due,
-                Start = dateChange.Start,
-                IsMilestone = task.IsMilestone,
-                DidStopRepeat = applied.DidStopRepeat,
-                Shifted = shifted.Shifted,
-                Kept = shifted.Kept,
-            };
-        }
-
-        if (applied.From != applied.To)
-        {
-            activity.Record(task, ActivityChange.DueDateMoved(task, new DateMove(applied.From, applied.To)));
-            if (task.IsMilestone)
-                projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestoneMoved(task, new DateMove(applied.From, applied.To)));
-
-            activity.RecordStartMoved(task, applied.Start);
-            activity.RecordRepeatStopped(task, applied);
-            await followUp.NoteDueDateChangedAsync(task, cancellationToken);
-        }
-
-        if (applied.ShouldTellRequester || applied.DidPassRequested)
-            await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(applied), cancellationToken);
-
-        if (new SpanMove(spanBefore, TaskSpan.Of(task)) is { IsLater: true } moved)
-            await shifts.ShiftAsync(new ShiftCause(shifts.IssueTicket(isNoticeHeld: false), assignment.Downstream) { Moved = new Dictionary<long, SpanMove> { [task.Id] = moved } }, cancellationToken);
-
-        return null;
+            Due = new DateUpdate(due),
+            Ticket = assignment.Trace?.Ticket,
+            Downstream = assignment.Downstream,
+        }, cancellationToken);
+        return moved.UndoToken is null ? null : moved;
     }
 
     private async Task ApplyIntakeArrivalAsync(TaskItem task, IntakeArrival arrival, CancellationToken cancellationToken)

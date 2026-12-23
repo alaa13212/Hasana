@@ -2,10 +2,14 @@ using Hasana.Application.Activity;
 using Hasana.Application.Comments;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
@@ -19,6 +23,7 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
     private static readonly DateOnly START = new(2026, 12, 16);
     private static readonly DateOnly REQUESTED = new(2026, 12, 18);
     private static readonly DateOnly DUE = new(2026, 12, 22);
+    private static readonly DateOnly LATER = new(2026, 12, 24);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -257,6 +262,145 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
 
         await Task.WhenAll(taskSignal.WaitAsync(), projectSignal.WaitAsync(), myWorkSignal.WaitAsync());
     }
+
+    [Fact]
+    public async Task Reassigning_with_a_later_Due_date_counts_a_push_and_holds_its_notice_until_the_offer_closes_or_is_undone()
+    {
+        await AcceptAsync(_task, DUE);
+        int told = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
+
+        AssignmentChangeResult pushed = await ReassignAsync(LATER);
+
+        TaskDetail later = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((LATER, DUE, 1), (later.DueDate, later.OriginalDueDate, later.PushCount));
+        Assert.Equal((new DateMove(DUE, LATER), pushed.UndoToken), (pushed.Dates!.Due, pushed.Dates.UndoToken));
+        Assert.Equal(told, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+
+        await _lina.Undo.UndoAsync(pushed.UndoToken!.Value, Ct);
+        TaskDetail undone = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((DUE, DUE, 0), (undone.DueDate, undone.OriginalDueDate, undone.PushCount));
+        Assert.Equal(told, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+
+        AssignmentChangeResult kept = await ReassignAsync(LATER);
+        await _lina.Undo.CloseAsync(kept.UndoToken!.Value, Ct);
+        Assert.Equal(told + 1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+    }
+
+    [Fact]
+    public async Task Reassigning_with_an_earlier_Due_date_counts_no_push_moves_no_dependent_and_tells_nobody_of_a_conflict()
+    {
+        long blocking = await _mona.QuickAddAsync(_project, "Pick the hero");
+        long dependent = await _mona.QuickAddAsync(_project, "Ink the hero");
+        foreach (long task in new[] { blocking, _task, dependent })
+            await AcceptAsync(task, DUE);
+
+        await WaitOnAsync(_task, blocking);
+        await WaitOnAsync(dependent, _task);
+        DateOnly? dependentDue = (await _lina.Tasks.GetTaskAsync(dependent, Ct)).DueDate;
+        DateOnly earlier = DUE.AddDays(-1);
+
+        AssignmentChangeResult moved = await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, DueDate = earlier }, Ct);
+
+        TaskDetail detail = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((earlier, 0), (detail.DueDate, detail.PushCount));
+        Assert.Empty(moved.Dates!.Shifted);
+        Assert.Equal(dependentDue, (await _lina.Tasks.GetTaskAsync(dependent, Ct)).DueDate);
+        Assert.Equal(0, await _workspace.ToldAsync(_omar, NoticeKind.LeftInConflict));
+    }
+
+    [Fact]
+    public async Task Assigning_a_Milestone_with_a_date_moves_its_plain_date_on_the_projects_record_until_undone()
+    {
+        await _mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task, IsMilestone = true }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+
+        AssignmentChangeResult moved = await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, DueDate = LATER, IsNoticeHeld = true }, Ct);
+
+        TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((LATER, null, 0), (detail.DueDate, detail.OriginalDueDate, detail.PushCount));
+        Assert.True(moved.Dates!.IsMilestone);
+        Assert.Equal(2, (await ActivityAsync(_mona, _task)).Count(entry => entry.Kind == ActivityKind.MilestoneDateChanged));
+        Assert.Equal([LATER, DUE], await MilestoneMovesAsync());
+
+        await _mona.Undo.UndoAsync(moved.UndoToken!.Value, Ct);
+
+        Assert.Equal(DUE, (await _mona.Tasks.GetTaskAsync(_task, Ct)).DueDate);
+        Assert.Equal([DUE], await MilestoneMovesAsync());
+    }
+
+    [Fact]
+    public async Task Reassigning_a_paused_task_with_a_Due_date_notes_the_move_on_its_pause_until_undone()
+    {
+        await AcceptAsync(_task, DUE);
+        await PauseAsync();
+
+        AssignmentChangeResult moved = await ReassignAsync(LATER);
+        Assert.Equal(_workspace.Server.Clock.GetUtcNow(), await PauseMovedAtAsync());
+
+        await _lina.Undo.UndoAsync(moved.UndoToken!.Value, Ct);
+        Assert.Null(await PauseMovedAtAsync());
+    }
+
+    [Fact]
+    public async Task An_agent_accepting_from_Intake_moves_the_dates_and_dependents_telling_at_once_with_no_Undo_for_the_task()
+    {
+        await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = _task, Date = REQUESTED }, Ct);
+        await _mona.AssignTeamAsync(_task, _engineering);
+        long dependent = await _mona.QuickAddAsync(_project, "Ink the hero");
+        await AcceptAsync(dependent, REQUESTED);
+        await WaitOnAsync(dependent, _task);
+        await PauseAsync();
+        await _workspace.ExpireDateChangesAsync();
+        int assigned = await _workspace.ToldAsync(_omar, NoticeKind.Assigned);
+        int moved = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_lina.Browser)).AccessToken);
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, assigneeId = _omar.Id } });
+
+        TaskDetail accepted = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((REQUESTED, REQUESTED, 0), (accepted.DueDate, accepted.OriginalDueDate, accepted.PushCount));
+        Assert.Single(await ActivityAsync(_lina, _task), entry => entry.Kind == ActivityKind.DueDateChanged);
+        Assert.Equal(1, (await _lina.Tasks.GetTaskAsync(dependent, Ct)).ShiftPushCount);
+        Assert.Equal(_workspace.Server.Clock.GetUtcNow(), await PauseMovedAtAsync());
+        Assert.Equal(assigned + 1, await _workspace.ToldAsync(_omar, NoticeKind.Assigned));
+        Assert.Equal(moved + 1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Empty(await db.AssignmentChanges.ToListAsync(Ct));
+        Assert.Equal([dependent], await db.DateChanges.Select(change => change.TaskId).ToListAsync(Ct));
+    }
+
+    /// <summary>Asks Engineering for the task and has Lina give it to Omar with the Due date.</summary>
+    private async Task AcceptAsync(long taskId, DateOnly due)
+    {
+        await _mona.AssignTeamAsync(taskId, _engineering);
+        await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = _omar.Id, DueDate = due }, Ct);
+    }
+
+    /// <summary>Lina takes the task herself with the Due date, holding its notices.</summary>
+    private Task<AssignmentChangeResult> ReassignAsync(DateOnly due) =>
+        _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _lina.Id, DueDate = due, IsNoticeHeld = true }, Ct);
+
+    private Task WaitOnAsync(long blocked, long blocking) =>
+        _workspace.Server.Api<IDependencyService>(_lina.Browser).SetDependencyAsync(new DependencyForm { TaskId = blocked, OtherTaskId = blocking, Direction = DependencyDirection.BlockedBy }, Ct);
+
+    private async Task PauseAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        db.DueDatePauses.Add(new DueDatePause { TaskId = _task, PausedAt = _workspace.Server.Clock.GetUtcNow() });
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>When the open pause of the task was last moved by hand.</summary>
+    private async Task<DateTimeOffset?> PauseMovedAtAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        return (await db.DueDatePauses.SingleAsync(pause => pause.TaskId == _task, Ct)).DueDateChangedAt;
+    }
+
+    /// <summary>The dates the project's activity says a Milestone moved to, the latest first.</summary>
+    private async Task<IEnumerable<DateOnly?>> MilestoneMovesAsync() =>
+        (await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct))
+        .Where(entry => entry.Kind == ProjectActivityKind.MilestoneMoved).Select(entry => entry.ToDate);
 
     private Task<IReadOnlyList<ActivityView>> ActivityAsync(TestWorkspace.Member member, long taskId) =>
         _workspace.Server.Api<ITaskActivityService>(member.Browser).GetActivityAsync(taskId, Ct);
