@@ -36,6 +36,30 @@ internal partial class AddForms : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "form_made_tasks",
+            columns: table => new
+            {
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                form_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_form_made_tasks", x => new { x.task_id, x.form_id });
+                table.ForeignKey(
+                    name: "fk_form_made_tasks_forms_form_id",
+                    column: x => x.form_id,
+                    principalTable: "forms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_form_made_tasks_tasks_task_id",
+                    column: x => x.task_id,
+                    principalTable: "tasks",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "form_questions",
             columns: table => new
             {
@@ -60,29 +84,10 @@ internal partial class AddForms : Migration
                     onDelete: ReferentialAction.Cascade);
             });
 
-        migrationBuilder.CreateTable(
-            name: "task_forms",
-            columns: table => new
-            {
-                task_id = table.Column<long>(type: "bigint", nullable: false),
-                form_id = table.Column<long>(type: "bigint", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_task_forms", x => new { x.task_id, x.form_id });
-                table.ForeignKey(
-                    name: "fk_task_forms_forms_form_id",
-                    column: x => x.form_id,
-                    principalTable: "forms",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_task_forms_tasks_task_id",
-                    column: x => x.task_id,
-                    principalTable: "tasks",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-            });
+        migrationBuilder.CreateIndex(
+            name: "ix_form_made_tasks_form_id",
+            table: "form_made_tasks",
+            column: "form_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_form_questions_form_id_position",
@@ -93,21 +98,16 @@ internal partial class AddForms : Migration
             name: "ix_forms_project_id",
             table: "forms",
             column: "project_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_task_forms_form_id",
-            table: "task_forms",
-            column: "form_id");
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropTable(
-            name: "form_questions");
+            name: "form_made_tasks");
 
         migrationBuilder.DropTable(
-            name: "task_forms");
+            name: "form_questions");
 
         migrationBuilder.DropTable(
             name: "forms");

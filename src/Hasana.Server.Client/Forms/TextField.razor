@@ -1,7 +1,7 @@
 @inherits LabelledFieldBase
 @using System.Linq.Expressions
 
-<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label@LabelContent</label>
+<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@ShownLabel</label>
 @if (IsMultiline)
 {
     <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="3" placeholder="@Placeholder" dir="auto" maxlength="@MaxLength" aria-describedby="@DescribedBy"

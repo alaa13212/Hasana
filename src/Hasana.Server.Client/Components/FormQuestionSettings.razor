@@ -60,9 +60,9 @@
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
 
-    /// <summary>Runs once the question has moved.</summary>
+    /// <summary>Runs once the question has moved or is removed.</summary>
     [Parameter]
-    public EventCallback OnMoved { get; set; }
+    public EventCallback OnChanged { get; set; }
 
     private bool IsHeading => Question.Kind == FormQuestionKind.Heading;
 
@@ -79,12 +79,13 @@
         int place = Place;
         Content.Questions.RemoveAt(place);
         Content.Questions.Insert(place + step, Question);
-        return OnMoved.InvokeAsync();
+        return OnChanged.InvokeAsync();
     }
 
-    private Task RemoveAsync()
+    private async Task RemoveAsync()
     {
         Content.Questions.Remove(Question);
-        return OnClose.InvokeAsync();
+        await OnChanged.InvokeAsync();
+        await OnClose.InvokeAsync();
     }
 }

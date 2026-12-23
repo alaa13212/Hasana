@@ -13,7 +13,10 @@ public abstract class LabelledFieldBase : ComponentBase
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
-    /// <summary>What follows <see cref="Label" /> on the page, such as words a person typed; null for nothing.</summary>
+    /// <summary>What shows on the page in place of <see cref="Label" />, such as those words with a hint; null for the words alone.</summary>
     [Parameter]
     public RenderFragment? LabelContent { get; set; }
+
+    /// <summary>What names the answer on the page.</summary>
+    protected RenderFragment ShownLabel => LabelContent ?? (builder => builder.AddContent(0, Label));
 }

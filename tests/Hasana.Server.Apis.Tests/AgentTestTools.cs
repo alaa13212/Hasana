@@ -3,6 +3,7 @@ using Hasana.Application.Comments;
 using Hasana.Application.Forms;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Forms;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,4 +53,19 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Makes a Form in a project.")]
     public Task<long> MakeFormAsync(long projectId, string name, CancellationToken cancellationToken) =>
         forms.CreateFormAsync(new NewFormForm { ProjectId = projectId, Name = name }, cancellationToken);
+
+    [McpServerTool(Name = "test_change_form", ReadOnly = false)]
+    [Description("Renames a Form, leaving it one question.")]
+    public Task ChangeFormAsync(long formId, string name, CancellationToken cancellationToken) =>
+        forms.SaveFormAsync(new FormContentForm
+        {
+            FormId = formId,
+            Name = name,
+            Questions = [new FormQuestionForm { Kind = FormQuestionKind.ShortText, Fills = FormAnswerPlace.Name, Label = "What?", IsRequired = true }],
+        }, cancellationToken);
+
+    [McpServerTool(Name = "test_set_form_open", ReadOnly = false)]
+    [Description("Opens or closes a Form.")]
+    public Task SetFormOpenAsync(long formId, bool isOpen, CancellationToken cancellationToken) =>
+        forms.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, cancellationToken);
 }

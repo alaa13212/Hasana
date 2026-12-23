@@ -28,7 +28,7 @@
     }
     @if (!Content.Questions.Any(question => question.Fills == FormAnswerPlace.RequestedDate))
     {
-        <ActionButton Id="add-question-requested-date" Class="btn-ghost btn-sm justify-start" Text="@Localizer["WhenDoYouNeedIt"]" OnClick="AddRequestedDateAsync"/>
+        <ActionButton Id="add-question-requested-date" Class="btn-ghost btn-sm justify-start" Text="@RequestedDateQuestion" OnClick="AddRequestedDateAsync"/>
     }
 </DropdownMenu>
 
@@ -48,9 +48,17 @@
     [Parameter]
     public FormQuestionForm? Selected { get; set; }
 
+    /// <summary>The words the question for the Requested date starts with.</summary>
+    [Parameter, EditorRequired]
+    public string RequestedDateQuestion { get; set; } = string.Empty;
+
     /// <summary>Runs with the question whose settings the person opens, a new one included.</summary>
     [Parameter]
     public EventCallback<FormQuestionForm> OnOpened { get; set; }
+
+    /// <summary>Runs once a question is added.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -82,12 +90,13 @@
     }
 
     private Task AddRequestedDateAsync() =>
-        AddAsync(new FormQuestionForm { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = Localizer["WhenDoYouNeedIt"] });
+        AddAsync(new FormQuestionForm { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = RequestedDateQuestion });
 
-    private Task AddAsync(FormQuestionForm question)
+    private async Task AddAsync(FormQuestionForm question)
     {
         _isAdding = false;
         Content.Questions.Add(question);
-        return OnOpened.InvokeAsync(question);
+        await OnChanged.InvokeAsync();
+        await OnOpened.InvokeAsync(question);
     }
 }

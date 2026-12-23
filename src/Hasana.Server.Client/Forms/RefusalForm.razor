@@ -5,7 +5,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="Attributes"
+<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="FormAttributes"
           @onmousedown="() => _isPressing = true" @onmouseup="Release" @onmouseleave="Release">
     @if (Frame is not null)
     {
@@ -19,6 +19,11 @@
 </EditForm>
 
 @code {
+    private const string TYPED_EVENT = "oninput";
+
+    /// <summary>What ends a press besides the release of the mouse button, leaving the form and typing in it.</summary>
+    private static string[] PressEndingEvents => ["ondragend", "oncontextmenu", "onkeydown"];
+
     private readonly List<FieldIdentifier> _changedWhilePressing = new();
     private EditContext _editContext = null!;
     private ValidationMessageStore _messages = null!;
@@ -73,7 +78,7 @@
     [Parameter]
     public EventCallback OnAccepted { get; set; }
 
-    /// <summary>Runs when the server refuses the answers, after the refusal shows.</summary>
+    /// <summary>Runs when the server refuses the form without naming answers, after the refusal shows.</summary>
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
 
@@ -85,11 +90,38 @@
     [Parameter]
     public EventCallback OnAnswerChanged { get; set; }
 
-    /// <summary>Runs with the marks when answers are not sent for breaking their rules.</summary>
+    /// <summary>Runs as the person types, before the answer changes.</summary>
+    [Parameter]
+    public EventCallback OnTyped { get; set; }
+
+    /// <summary>The answers a refusal of the server names, each with its reason; null, or none, for a refusal about one answer at most.</summary>
+    [Parameter]
+    public Func<RefusedException, IEnumerable<(FieldIdentifier Answer, Refusal Reason)>>? FindRefusedAnswers { get; set; }
+
+    /// <summary>Runs with the marks when answers break their rules, or when <see cref="FindRefusedAnswers" /> names some the server refused.</summary>
     [Parameter]
     public EventCallback<EditContext> OnMarked { get; set; }
 
     private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class ?? "field-form"}";
+
+    /// <summary>The form's further attributes, with what ends a press while one lasts and what tells of typing.</summary>
+    private IReadOnlyDictionary<string, object> FormAttributes
+    {
+        get
+        {
+            Dictionary<string, object> attributes = new(Attributes ?? new Dictionary<string, object>());
+            if (_isPressing)
+            {
+                foreach (string ending in PressEndingEvents)
+                    attributes[ending] = EventCallback.Factory.Create(this, Release);
+            }
+
+            if (_isPressing || OnTyped.HasDelegate)
+                attributes[TYPED_EVENT] = EventCallback.Factory.Create(this, TypeAsync);
+
+            return attributes;
+        }
+    }
 
     private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start form-submit";
 
@@ -145,11 +177,11 @@
         _editContext.NotifyValidationStateChanged();
     }
 
+    /// <summary>Checks an answer that changed: at once, or at the end of the press during which it did.</summary>
     private void CheckChangedAnswer(object? sender, FieldChangedEventArgs args)
     {
         _ = OnAnswerChanged.InvokeAsync();
 
-        // A press elsewhere commits the field left; its mark waits for the release, and what is pressed stays in place.
         if (_isPressing)
             _changedWhilePressing.Add(args.FieldIdentifier);
         else
@@ -167,7 +199,7 @@
         _editContext.NotifyValidationStateChanged();
     }
 
-    /// <summary>Checks the answers changed while the mouse button was down.</summary>
+    /// <summary>Ends the press and checks the answers changed during it.</summary>
     private void Release()
     {
         _isPressing = false;
@@ -177,31 +209,49 @@
         _changedWhilePressing.Clear();
     }
 
+    private Task TypeAsync()
+    {
+        Release();
+        return OnTyped.InvokeAsync();
+    }
+
     private async Task SubmitAsync()
     {
         _isPressing = false;
+        _changedWhilePressing.Clear();
         if (!await _editContext.ValidateAsync())
         {
             await OnMarked.InvokeAsync(_editContext);
             return;
         }
 
-        Refusal? refusal = await SendAsync();
-        if (refusal is null)
+        RefusedException? refused = await SendAsync();
+        if (refused is null)
         {
             _editContext.MarkAsUnmodified();
             await OnAccepted.InvokeAsync();
             return;
         }
 
-        string? field = RefusalRules.FieldOf(Model.GetType(), refusal.Value);
-        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refusal.Value));
+        List<(FieldIdentifier Answer, Refusal Reason)> named = FindRefusedAnswers?.Invoke(refused).ToList() ?? [];
+        if (named.Count > 0)
+        {
+            foreach ((FieldIdentifier answer, Refusal reason) in named)
+                _messages.Add(answer, Localizer.Name(reason));
+
+            _editContext.NotifyValidationStateChanged();
+            await OnMarked.InvokeAsync(_editContext);
+            return;
+        }
+
+        string? field = RefusalRules.FieldOf(Model.GetType(), refused.Reason);
+        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refused.Reason));
         _editContext.NotifyValidationStateChanged();
-        await OnRefused.InvokeAsync(refusal.Value);
+        await OnRefused.InvokeAsync(refused.Reason);
     }
 
-    /// <summary>Sends the answers; what the server refused them for, or null when it accepted them.</summary>
-    private async Task<Refusal?> SendAsync()
+    /// <summary>Sends the answers; the refusal of the server, or null when it accepted them.</summary>
+    private async Task<RefusedException?> SendAsync()
     {
         _isSending = true;
         try
@@ -211,7 +261,7 @@
         }
         catch (RefusedException refused)
         {
-            return refused.Reason;
+            return refused;
         }
         finally
         {

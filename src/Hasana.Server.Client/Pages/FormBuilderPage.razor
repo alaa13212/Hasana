@@ -13,7 +13,7 @@
 else
 {
     <RefusalForm @key="content" Id="form-builder" Model="content" Send="SaveAsync" SubmitText="@Localizer["Save"]" Class="form-builder" OnAnswerChanged="MarkChanged"
-                 OnMarked="OpenFirstMark" OnAccepted="ShowSaved">
+                 OnTyped="MarkChanged" OnMarked="OpenFirstMark" OnAccepted="ShowSaved">
         <Frame Context="ending">
             <PaneLayout>
                 <ChildContent>
@@ -49,7 +49,7 @@ else
                                     <RichTextField Id="form-introduction" Label="@Localizer["FormIntroduction"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId"
                                                    @bind-Value="content.Introduction"/>
                                 </div>
-                                <FormQuestionList Content="content" Selected="_selected" OnOpened="Open"/>
+                                <FormQuestionList Content="content" Selected="_selected" RequestedDateQuestion="@form.RequestedDateQuestion" OnOpened="Open" OnChanged="MarkChanged"/>
                             </div>
                             <div id="form-task-side" class="@SideClass(!_isTaskShown)">
                                 <FormTaskOutline Content="content" TeamName="@form.Project.TeamName" OnOpened="Open"/>
@@ -58,7 +58,7 @@ else
                     </div>
                     <div class="form-save-bar">
                         @ending
-                        @if (_isSaved)
+                        @if (_isSaved && !_isChangedSinceSent)
                         {
                             <p id="form-saved" class="text-success text-sm" role="status">@Localizer["ChangesSaved"]</p>
                         }
@@ -67,7 +67,7 @@ else
                 <Pane>
                     @if (_selected is { } question)
                     {
-                        <FormQuestionSettings Content="content" Question="question" OnClose="ClosePane" OnMoved="MarkChanged"/>
+                        <FormQuestionSettings Content="content" Question="question" OnClose="ClosePane" OnChanged="MarkChanged"/>
                     }
                     else if (_isInSettings)
                     {
@@ -92,6 +92,7 @@ else
     private bool _isInSettings;
     private bool _isTaskShown;
     private bool _isSaved;
+    private bool _isChangedSinceSent;
 
     /// <summary>The id of the project the Form belongs to.</summary>
     [Parameter]
@@ -130,6 +131,8 @@ else
     /// <summary>Saves the Form, and takes the ids its new questions were given.</summary>
     private async Task SaveAsync(FormContentForm content)
     {
+        _isSaved = false;
+        _isChangedSinceSent = false;
         List<FormQuestionForm> sent = content.Questions.ToList();
         IReadOnlyList<long> ids = await FormService.SaveFormAsync(content, CancellationToken.None);
         foreach ((FormQuestionForm question, long id) in sent.Zip(ids))
@@ -142,7 +145,7 @@ else
         return ReloadAsync();
     }
 
-    private void MarkChanged() => _isSaved = false;
+    private void MarkChanged() => _isChangedSinceSent = true;
 
     private void Open(FormQuestionForm question)
     {

@@ -6756,9 +6756,6 @@
   <data name="NameQuestionRequired" xml:space="preserve">
     <value>مطلوب دائمًا، لأنه يسمّي المهمة.</value>
   </data>
-  <data name="WhenDoYouNeedIt" xml:space="preserve">
-    <value>متى تحتاجه؟</value>
-  </data>
   <data name="MoveUp" xml:space="preserve">
     <value>نقل لأعلى</value>
   </data>

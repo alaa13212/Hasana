@@ -69,7 +69,7 @@ internal sealed class FormService(
     {
         await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
         Form form = await db.Forms.AsNoTracking().Include(item => item.Questions).Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
-        return FormBuilderView.From(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken));
+        return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), InPageLanguage(DATE_QUESTION_KEY)));
     }
 
     public async Task<IReadOnlyList<long>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
@@ -134,15 +134,17 @@ internal sealed class FormService(
     /// <summary>The questions a new Form starts with, in the language of the page: what is needed, and when.</summary>
     private List<FormQuestion> StartingQuestions()
     {
-        Language language = pageLanguage.Current ?? Language.WORKSPACE_DEFAULT;
         List<FormQuestion> questions =
         [
-            new() { Kind = FormQuestionKind.ShortText, Fills = FormAnswerPlace.Name, Label = STRINGS.GetString(NAME_QUESTION_KEY, language.CreateCulture())!, IsRequired = true },
-            new() { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = STRINGS.GetString(DATE_QUESTION_KEY, language.CreateCulture())! },
+            new() { Kind = FormQuestionKind.ShortText, Fills = FormAnswerPlace.Name, Label = InPageLanguage(NAME_QUESTION_KEY), IsRequired = true },
+            new() { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = InPageLanguage(DATE_QUESTION_KEY) },
         ];
         PositionedList.Number(questions);
         return questions;
     }
+
+    /// <summary>The words <paramref name="key" /> names, in the language of the page.</summary>
+    private string InPageLanguage(string key) => STRINGS.GetString(key, (pageLanguage.Current ?? Language.WORKSPACE_DEFAULT).CreateCulture())!;
 
     /// <summary>Gives <paramref name="form" /> the texts and questions of <paramref name="content" />; a question whose id the Form does not have is a new one.</summary>
     private IReadOnlyList<FormQuestion> Write(FormContentForm content, Form form)

@@ -4,7 +4,6 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
-using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -18,29 +17,21 @@ namespace Hasana.Infrastructure.Forms;
 internal sealed class FormTasks(
     HasanaDbContext db,
     IWorkChanges changes,
-    IActivityLog activity,
+    INewTasks newTasks,
     ITaskHands hands,
     IMentionFollowing following,
     IMentionRelating relating,
     INoticeProducer notices,
-    IMarkdownText markdownText,
-    TimeProvider clock) : IFormTasks
+    IMarkdownText markdownText) : IFormTasks
 {
     public async Task<long> MakeAsync(Form form, FormFilling filling, CancellationToken cancellationToken)
     {
-        TaskItem task = new()
-        {
-            ProjectId = form.ProjectId,
-            Name = filling.AnswerFor(FormAnswerPlace.Name)!.Line.ReplaceLineEndings(" ").Trim(),
-            RequestedDate = filling.AnswerFor(FormAnswerPlace.RequestedDate)?.Date,
-            CreatedAt = clock.GetUtcNow(),
-        };
+        string name = filling.AnswerFor(FormAnswerPlace.Name)!.Line.ReplaceLineEndings(" ").Trim();
+        ActivityChange made = new(ActivityKind.CreatedThroughForm, To: form.Name, TargetId: form.Id);
+        TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, name, made), cancellationToken);
+        task.RequestedDate = filling.AnswerFor(FormAnswerPlace.RequestedDate)?.Date;
         task.Describe(TextLimit.OF_FORM_ANSWERS.Store(filling.ToDescription(), markdownText));
-        int position = await db.SectionsOfProject(form.ProjectId).NextPlaceAsync(null, cancellationToken);
-        task.Homes.Add(new TaskHome { ProjectId = form.ProjectId, Position = position });
-        db.Tasks.Add(task);
-        db.TaskForms.Add(new TaskForm { Task = task, FormId = form.Id });
-        activity.Record(task, new ActivityChange(ActivityKind.CreatedThroughForm, To: form.Name, TargetId: form.Id));
+        db.FormMadeTasks.Add(new FormMadeTask { Task = task, FormId = form.Id });
         await changes.SaveSoFarAsync(cancellationToken);
         await hands.LandAsync(task, form.Project.TeamId, cancellationToken);
         return task.Id;

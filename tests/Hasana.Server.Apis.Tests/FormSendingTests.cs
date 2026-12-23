@@ -58,6 +58,22 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_private_item_the_introduction_mentions_shows_as_private_to_a_sender_who_may_not_read_it()
+    {
+        long hidden = await _cast.Mona.CreateProjectAsync("Secret launch", (_cast.ArtId, ItemVisibility.Private));
+        long secret = await _cast.Mona.QuickAddAsync(hidden, "Merge teams");
+        long form = await _forms.OpenAsync(content => content.Introduction =
+            $"[it]({new MentionLink(MentionKind.Task, secret).ToAddress()}) in [there]({new MentionLink(MentionKind.Project, hidden).ToAddress()})", hidden);
+
+        string asReader = (await _forms.Of(_cast.Mona).GetOpenFormAsync(form, Ct)).IntroductionHtml;
+        string asSender = (await _forms.Of(_cast.Omar).GetOpenFormAsync(form, Ct)).IntroductionHtml;
+
+        Assert.Contains("Merge teams", asReader);
+        Assert.Contains("Secret launch", asReader);
+        Assert.Equal("<p dir=\"ltr\"><span class=\"mention mention-private\" data-kind=\"task\"></span> in <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n", asSender);
+    }
+
+    [Fact]
     public async Task Sending_makes_one_open_task_in_the_teams_Intake_with_the_sender_as_creator_and_Requester()
     {
         long form = await _forms.OpenAsync();
@@ -72,7 +88,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
         ProjectDetail project = await _cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId }, Ct);
         Assert.Equal([task], project.Sections.Single(section => section.Id is null).Tasks.Select(item => item.Id));
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        Assert.Equal([(task, form)], (await db.TaskForms.ToListAsync(Ct)).Select(made => (made.TaskId, made.FormId)));
+        Assert.Equal([(task, form)], (await db.FormMadeTasks.ToListAsync(Ct)).Select(made => (made.TaskId, made.FormId)));
     }
 
     [Fact]
@@ -183,7 +199,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
             refused.Answers.Select(answer => (answer.Question, answer.Reason)));
         Assert.Equal(Refusal.MissingAnswer, refused.Reason);
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        Assert.False(await db.TaskForms.AnyAsync(Ct));
+        Assert.False(await db.FormMadeTasks.AnyAsync(Ct));
     }
 
     [Fact]
@@ -287,7 +303,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
         await held.CommitAsync(Ct);
 
         Assert.Equal(Refusal.FormClosed, await sending);
-        Assert.False(await db.TaskForms.AnyAsync(Ct));
+        Assert.False(await db.FormMadeTasks.AnyAsync(Ct));
     }
 
     [Fact]

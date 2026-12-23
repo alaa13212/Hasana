@@ -21,7 +21,7 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true),
         new FormQuestionView(2, FormQuestionKind.Date, FormAnswerPlace.RequestedDate, "When do you need it?", string.Empty, IsRequired: false),
-    ]);
+    ], "When do you need it?");
 
     private readonly StubBrowserElements _elements = new();
 
@@ -183,11 +183,12 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "When do you need it?", "Not asked")]
+    [InlineData("en", "By when?", "Not asked")]
     [InlineData("ar", "متى تحتاجه؟", "لا يُسأل عنه")]
     public void The_question_for_the_Requested_date_is_removed_and_added_back(string code, string words, string notAsked)
     {
         UseLanguage(code);
+        Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM with { RequestedDateQuestion = words });
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
         page.Find("#add-question").Click();
         Assert.Empty(page.FindAll("#add-question-requested-date"));
@@ -198,6 +199,7 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll("#question-pane"));
         Assert.Contains(notAsked, page.Find("#form-task").TextContent);
+        Assert.Equal(words, page.Find("#add-question-requested-date").TextContent.Trim());
         page.Find("#add-question-requested-date").Click();
         Assert.Equal(words, page.Find("#question-label").GetAttribute("value"));
         page.Find("#form-builder").Submit();
@@ -230,6 +232,46 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#form-saved"));
         page.Find("#form-builder").Submit();
         Assert.Equal([null, 102L], Saved().Select(content => content.Questions[2].Id));
+    }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("remove")]
+    [InlineData("move")]
+    [InlineData("type")]
+    public void Changes_are_no_longer_said_to_be_saved_once_the_form_differs(string change)
+    {
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-question-1").Click();
+        page.Find("#add-question").Click();
+        page.Find("#form-builder").Submit();
+        Assert.NotEmpty(page.FindAll("#form-saved"));
+
+        Change(page, change);
+
+        Assert.Empty(page.FindAll("#form-saved"));
+    }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("remove")]
+    [InlineData("move")]
+    [InlineData("type")]
+    public void Changes_made_while_the_form_is_being_saved_are_not_said_to_be_saved(string change)
+    {
+        TaskCompletionSource<IReadOnlyList<long>> saving = Server.HoldNext<IFormService, IReadOnlyList<long>>(service => service.SaveFormAsync(default!, default));
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-question-1").Click();
+        page.Find("#add-question").Click();
+        page.Find("#form-builder").Submit();
+
+        Change(page, change);
+        saving.SetResult([1, 2]);
+
+        page.WaitForAssertion(() => Assert.False(page.Find("#form-builder .form-submit").HasAttribute("disabled")));
+        Assert.Empty(page.FindAll("#form-saved"));
+        page.Find("#form-builder").Submit();
+        page.WaitForAssertion(() => Assert.Equal(change != "add", page.FindAll("#form-saved").Count == 1));
     }
 
     [Fact]
@@ -301,6 +343,25 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
         Server.Refuse<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), Refusal.FormChangeNotAllowed);
 
         Assert.StartsWith(told, ShowBuilder().Find("h1").TextContent.Trim());
+    }
+
+    private static void Change(IRenderedComponent<FormBuilderPage> page, string change)
+    {
+        switch (change)
+        {
+            case "add":
+                page.Find("#add-question-Number").Click();
+                break;
+            case "remove":
+                page.Find("#question-remove").Click();
+                break;
+            case "move":
+                page.Find("#question-up").Click();
+                break;
+            default:
+                page.Find("#question-label").Input("By wh");
+                break;
+        }
     }
 
     private IReadOnlyList<FormContentForm> Saved() => Server.Sent<IFormService, FormContentForm>(service => service.SaveFormAsync(default!, default));

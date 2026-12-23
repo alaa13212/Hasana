@@ -86,6 +86,41 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         Assert.Equal(["question-1", "question-2"], _elements.Focused);
     }
 
+    [Theory]
+    [InlineData("en", "This one needs an answer.", "Pick today or a later day.")]
+    [InlineData("ar", "هذا السؤال يحتاج إلى إجابة.", "اختر اليوم أو يومًا بعده.")]
+    public void Answers_the_server_refuses_are_marked_each_with_its_reason_and_the_first_gets_focus(string code, string missing, string past)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormPage> page = Show();
+        Fill(page);
+        Server.Fault<IFormService, SentForm>(service => service.SendAsync(default!, default), new AnswersRefusedException(
+            [new AnswerRefusal(2, "When do you need it?", Refusal.RequestedDateInPast), new AnswerRefusal(5, "Anything else?", Refusal.MissingAnswer)]));
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(["question-2"], _elements.Focused));
+        Assert.Equal([past, missing], page.FindAll("[role=alert]").Select(mark => mark.TextContent.Trim()));
+        Assert.Equal([past, missing], new[] { 2, 5 }.Select(id => page.Find($"#question-{id}-refusal").TextContent));
+        Pick(page, "2026-12-10");
+        Assert.Empty(page.FindAll("#question-2-refusal"));
+        Assert.NotEmpty(page.FindAll("#question-5-refusal"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void The_calendar_of_a_date_question_is_called_by_the_questions_words(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormPage> page = Show();
+
+        page.Find("#question-2").Click();
+
+        Assert.Equal("When do you need it?", page.Find("#question-2-menu[role=dialog]").GetAttribute("aria-label"));
+        Assert.Equal("When do you need it?", page.Find("label[for=question-2]").TextContent.Trim());
+    }
+
     [Fact]
     public void A_mark_stays_while_the_mouse_button_is_down()
     {

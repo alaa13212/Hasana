@@ -6756,9 +6756,6 @@
   <data name="NameQuestionRequired" xml:space="preserve">
     <value>Always required, because it names the task.</value>
   </data>
-  <data name="WhenDoYouNeedIt" xml:space="preserve">
-    <value>When do you need it?</value>
-  </data>
   <data name="MoveUp" xml:space="preserve">
     <value>Move up</value>
   </data>

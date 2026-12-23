@@ -57,6 +57,7 @@ internal sealed class TaskService(
     ICurrentSession session,
     IVisibility visibility,
     ITaskHands hands,
+    INewTasks newTasks,
     ITriageGate triage,
     ITaskReviews reviews,
     IPullRequests pullRequests,
@@ -141,15 +142,7 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         TaskItem? added = null;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
-        {
-            OrderedSections<Section, TaskHome> sections = db.SectionsOfProject(form.ProjectId);
-            await sections.RequireAsync(form.SectionId, cancellationToken);
-            int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
-            added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), CreatedAt = clock.GetUtcNow() };
-            added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = position });
-            db.Tasks.Add(added);
-            activity.Record(added, new ActivityChange(ActivityKind.Created));
-        }, cancellationToken);
+            added = await newTasks.AddAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }, cancellationToken), cancellationToken);
         return added!.Id;
     }
 

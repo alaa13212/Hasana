@@ -1,10 +1,13 @@
+using System.Globalization;
 using Hasana.Application.Forms;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Localisation;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
@@ -44,6 +47,26 @@ public sealed class FormTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_form_made_in_Arabic_starts_with_the_Arabic_questions_and_offers_the_date_question_in_the_same_words()
+    {
+        IFormService forms = _cast.Workspace.Server.Api<IFormService>(_cast.Dina.Browser, new PageLanguageHandler());
+        CultureInfo shown = CultureInfo.CurrentUICulture;
+        FormBuilderView form;
+        try
+        {
+            CultureInfo.CurrentUICulture = Language.ARABIC.CreateCulture();
+            form = await forms.GetFormAsync(await forms.CreateFormAsync(new NewFormForm { ProjectId = _cast.ProjectId, Name = "طلب لافتة" }, Ct), Ct);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = shown;
+        }
+
+        Assert.Equal(["ماذا تحتاج؟", "متى تحتاجه؟"], form.Questions.Select(question => question.Label));
+        Assert.Equal(form.Questions[1].Label, form.RequestedDateQuestion);
+    }
+
+    [Fact]
     public async Task Leads_and_Dispatchers_of_the_team_and_of_teams_above_change_forms_and_nobody_else_does()
     {
         TestWorkspace.Member aboveDispatcher = await _cast.Workspace.AddPersonToAsync("Rana Aziz", (_cast.StudioId, TeamRole.Dispatcher));
@@ -74,7 +97,7 @@ public sealed class FormTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_agent_makes_no_form_even_for_a_lead()
+    public async Task An_agent_makes_changes_opens_and_closes_no_form_even_for_a_lead()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartWithAgentToolsAsync(postgres);
         long team = await workspace.CreateTeamAsync("Print");
@@ -83,9 +106,16 @@ public sealed class FormTests(PostgresContainer postgres) : IAsyncLifetime
         Connected connected = await workspace.Server.Agents.ConnectAsync(lead.Browser);
         await using McpClient agent = await workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
 
-        CallToolResult refused = await agent.CallToolAsync("test_make_form", new Dictionary<string, object?> { ["projectId"] = project, ["name"] = "Poster" }, cancellationToken: Ct);
+        IFormService forms = workspace.Server.Api<IFormService>(lead.Browser);
+        long form = await forms.CreateFormAsync(new NewFormForm { ProjectId = project, Name = "Poster" }, Ct);
 
-        Assert.Equal("Refused: FormChangeNotAllowed.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+        await AssertRefusedAsync(agent, ("test_make_form", new Dictionary<string, object?> { ["projectId"] = project, ["name"] = "Banner" }));
+        await AssertRefusedAsync(agent, ("test_change_form", new Dictionary<string, object?> { ["formId"] = form, ["name"] = "Banner" }));
+        await AssertRefusedAsync(agent, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = true }));
+        await forms.SetOpenAsync(new FormOpenForm { FormId = form, IsOpen = true }, Ct);
+        await AssertRefusedAsync(agent, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = false }));
+
+        Assert.Equal([("Poster", true)], (await forms.GetFormsAsync(project, Ct)).Forms.Select(item => (item.Name, item.IsOpen)));
     }
 
     [Fact]
@@ -211,6 +241,12 @@ public sealed class FormTests(PostgresContainer postgres) : IAsyncLifetime
                 (ProjectActivityKind.FormMade, "Banner request", "Dina Saleh"),
             ],
             activity.Select(entry => (entry.Kind, entry.ToLabelOrName, entry.Actor.Name)));
+    }
+
+    private static async Task AssertRefusedAsync(McpClient agent, (string Tool, Dictionary<string, object?> Arguments) call)
+    {
+        CallToolResult refused = await agent.CallToolAsync(call.Tool, call.Arguments, cancellationToken: Ct);
+        Assert.Equal("Refused: FormChangeNotAllowed.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
     }
 
     private Task<long> CreateAsync(TestWorkspace.Member member, string name) => _forms.Of(member).CreateFormAsync(new NewFormForm { ProjectId = _cast.ProjectId, Name = name }, Ct);

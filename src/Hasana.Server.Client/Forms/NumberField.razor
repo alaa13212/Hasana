@@ -3,7 +3,7 @@
 @using System.Linq.Expressions
 @inject IStringLocalizer<Strings> Localizer
 
-<label class="label" for="@Id">@Label@LabelContent</label>
+<label class="label" for="@Id">@ShownLabel</label>
 <InputNumber id="@Id" class="@($"input w-full {InputClass}")" min="@(IsWhole ? MIN : null)" step="@(IsWhole ? "1" : "any")"
              inputmode="@(IsWhole ? "numeric" : "decimal")" placeholder="@Placeholder" aria-describedby="@DescribedBy"
              ParsingErrorMessage="@(UnreadableMessage ?? Localizer[IsWhole ? "WholeNumberNeeded" : "NumberNeeded"])" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>

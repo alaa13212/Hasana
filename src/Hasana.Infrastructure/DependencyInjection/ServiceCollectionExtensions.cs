@@ -169,6 +169,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
         services.AddScoped<IWorkloadAccess, WorkloadAccess>();
         services.AddScoped<ITaskHands, TaskHands>();
+        services.AddScoped<INewTasks, NewTasks>();
         services.AddScoped<ITaskStatuses, TaskStatuses>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IMemberLoadReader, MemberLoadReader>();

@@ -13,7 +13,7 @@
     return;
 }
 
-<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label@LabelContent</label>
+<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@ShownLabel</label>
 <div class="date-picker flex items-center gap-1">
     <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
         <button id="@Id" type="button" class="@(Face is null ? $"input cursor-pointer {TriggerClass}" : "cell-button")" aria-label="@ButtonLabel" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"

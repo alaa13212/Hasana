@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261223213121_AddForms")]
+[Migration("20261223232142_AddForms")]
 partial class AddForms
 {
     /// <inheritdoc />
@@ -836,6 +836,25 @@ partial class AddForms
                 b.ToTable("forms");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Forms.FormMadeTask", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("FormId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("form_id");
+
+                b.HasKey("TaskId", "FormId")
+                    .HasName("pk_form_made_tasks");
+
+                b.HasIndex("FormId")
+                    .HasDatabaseName("ix_form_made_tasks_form_id");
+
+                b.ToTable("form_made_tasks");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Forms.FormQuestion", b =>
             {
                 var id = b.Property<long>("Id")
@@ -888,25 +907,6 @@ partial class AddForms
                     .HasDatabaseName("ix_form_questions_form_id_position");
 
                 b.ToTable("form_questions");
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Forms.TaskForm", b =>
-            {
-                b.Property<long>("TaskId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("task_id");
-
-                b.Property<long>("FormId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("form_id");
-
-                b.HasKey("TaskId", "FormId")
-                    .HasName("pk_task_forms");
-
-                b.HasIndex("FormId")
-                    .HasDatabaseName("ix_task_forms_form_id");
-
-                b.ToTable("task_forms");
             });
 
         modelBuilder.Entity("Hasana.Domain.GitHub.GitHubConnection", b =>
@@ -5976,6 +5976,27 @@ partial class AddForms
                 b.Navigation("Project");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Forms.FormMadeTask", b =>
+            {
+                b.HasOne("Hasana.Domain.Forms.Form", "Form")
+                    .WithMany()
+                    .HasForeignKey("FormId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_form_made_tasks_forms_form_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_form_made_tasks_tasks_task_id");
+
+                b.Navigation("Form");
+
+                b.Navigation("Task");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Forms.FormQuestion", b =>
             {
                 b.HasOne("Hasana.Domain.Forms.Form", "Form")
@@ -5986,27 +6007,6 @@ partial class AddForms
                     .HasConstraintName("fk_form_questions_forms_form_id");
 
                 b.Navigation("Form");
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Forms.TaskForm", b =>
-            {
-                b.HasOne("Hasana.Domain.Forms.Form", "Form")
-                    .WithMany()
-                    .HasForeignKey("FormId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_task_forms_forms_form_id");
-
-                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
-                    .WithMany()
-                    .HasForeignKey("TaskId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_task_forms_tasks_task_id");
-
-                b.Navigation("Form");
-
-                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.GitHub.GitHubReview", b =>

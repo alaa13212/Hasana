@@ -47,7 +47,7 @@ else
             <RefusalAlert Refusal="Refusal"/>
 
             <RefusalForm @key="filling" Id="fill-form" Model="filling" Send="SendAsync" SubmitText="@Localizer["SendForm"]" Class="field-form update-form" IsMarkedOnSend="true"
-                         OnMarked="GoToFirstMarkAsync" OnAccepted="ShowSent" OnRefused="ReadChangedAsync">
+                         FindRefusedAnswers="RefusedAnswersOf" OnMarked="GoToFirstMarkAsync" OnAccepted="ShowSent" OnRefused="ReadChangedAsync">
                 <p id="form-sent-as" class="text-muted text-sm">@Localizer.WithUserText("FormSentAs", Person.Name)</p>
                 <FormSection>
                     @foreach (QuestionAnswer answer in filling.Answers)
@@ -114,6 +114,12 @@ else
         await LoadAsync();
         StartFilling();
     }
+
+    /// <summary>The answers <paramref name="refused" /> names, each with its reason.</summary>
+    private IEnumerable<(FieldIdentifier Answer, Refusal Reason)> RefusedAnswersOf(RefusedException refused) =>
+        from named in (refused as AnswersRefusedException)?.Answers ?? []
+        join answer in _filling!.Answers on named.QuestionId equals answer.Question.Id
+        select (new FieldIdentifier(answer, answer.FieldName), named.Reason);
 
     /// <summary>Goes to the first answer <paramref name="marks" /> hold, unless the Form has other questions by now.</summary>
     private async Task GoToFirstMarkAsync(EditContext marks)
