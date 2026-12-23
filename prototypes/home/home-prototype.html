@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- PROTOTYPE, throwaway. For "Home prototype" (alaa13212/Hasana#378).
-     Three looks of the Home page with its widgets, switched by #a, #b, #c or the black bar:
+     Looks of the Home page with its widgets, switched by #d, #a, #b, #c or the black bar:
+       D  CHOSEN: C's tiles with number tiles, rows that line up, arranged directly on the page
        A  cards in rows, arranged directly on the page
        B  open page without frames, arranged from a side panel
        C  compact tiles in packed columns, arranged in an edit mode
@@ -71,7 +72,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .num{border:0;background:var(--b2);border-radius:8px;padding:10px 12px;text-align:start;display:flex;flex-direction:column;gap:2px}
 .num b{font-size:24px;line-height:1.1;font-weight:650;order:-1}.num span{font-size:13px;color:var(--mut)}.num:hover{background:var(--pris)}
 .B .nums{gap:6px 24px}.B .num{background:none;padding:6px 0;flex:0 1 auto;border-radius:4px}.B .num b{font-size:30px}.B .num:hover b{text-decoration:underline;text-underline-offset:4px}
-.C .nums{gap:0 24px;padding:0}.C .w.full .nums{grid-template-columns:repeat(3,1fr)}.C .num{background:none;flex-direction:row;justify-content:space-between;align-items:baseline;border-radius:0;padding:7px 0;border-bottom:1px solid color-mix(in oklab,var(--b3) 65%,transparent)}.C .num b{font-size:17px;order:1}
+.C:not(.D) .nums{gap:0 24px;padding:0}.C:not(.D) .w.full .nums{grid-template-columns:repeat(3,1fr)}.C:not(.D) .num{background:none;flex-direction:row;justify-content:space-between;align-items:baseline;border-radius:0;padding:7px 0;border-bottom:1px solid color-mix(in oklab,var(--b3) 65%,transparent)}.C:not(.D) .num b{font-size:17px;order:1}
 .num.bad b{color:var(--err)}
 table.nt{width:100%;border-collapse:collapse;margin-top:4px}.nt th{font-weight:500;color:var(--mut);font-size:13px;text-align:start;padding:4px 8px 6px 0;vertical-align:bottom}[dir=rtl] .nt th{padding:4px 0 6px 8px}.nt td{border-top:1px solid var(--b3);padding:7px 0}.nt .lnk{font-weight:600}.scx{overflow-x:auto}
 /* projects */
@@ -115,7 +116,7 @@ table.nt{width:100%;border-collapse:collapse;margin-top:4px}.nt th{font-weight:5
 .phone .side,.phone .grab,.phone .arr{display:none!important}
 .phone .main{padding:14px 14px 60px}.phone .top h1{font-size:25px}.phone .pane{position:absolute;inset:0;width:auto;height:auto;z-index:30}
 .framed .app{width:390px;height:790px;min-height:0;margin-top:14px;border:8px solid #222;border-radius:30px;overflow:hidden}.framed .main{overflow-y:auto}
-.phone .row{min-height:48px}.phone .ck{width:24px;height:24px}.phone .A .w,.phone.A .w{padding:8px 12px 12px}.phone .w .nums{grid-template-columns:repeat(3,1fr)}.phone.C .w .nums{grid-template-columns:1fr 1fr}.phone .num{padding:9px 10px}.phone .ic{min-width:40px;min-height:40px}
+.phone .row{min-height:48px}.phone .ck{width:24px;height:24px}.phone .A .w,.phone.A .w{padding:8px 12px 12px}.phone .w .nums{grid-template-columns:repeat(3,1fr)}.phone.C:not(.D) .w .nums{grid-template-columns:1fr 1fr}.phone .num{padding:9px 10px}.phone .ic{min-width:40px;min-height:40px}
 .phone .chips{display:flex;gap:6px;overflow-x:auto;position:sticky;top:-14px;background:var(--b1);padding:8px 0;margin:0 0 10px;z-index:9;scrollbar-width:none}.phone.C .chips{background:var(--b2)}.phone .chips .btn{flex:none}
 .phone .menu{inset:auto 0 0 0!important;width:auto;border-radius:16px 16px 0 0;padding-bottom:20px}.framed .menu{position:absolute}
 .phone .w{scroll-margin-top:56px}.phone .gl{width:24px}
@@ -131,8 +132,8 @@ table.nt{width:100%;border-collapse:collapse;margin-top:4px}.nt th{font-weight:5
 <script>
 {
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
-const NAMES={a:'Cards in rows',b:'Open page',c:'Compact tiles'},ARR={a:'direct',b:'panel',c:'mode'};
-const ui={v:'a',ar:0,phone:0,theme:'',who:'busy',arr:'auto',start:'day',gap:'stay',empty:'say',teams:'total',notes:'place',nav:'plain',menu:null,pane:null,edit:0,add:0,flash:null,q:'',note:0,ask:0,year:'12',more:20,open:{}};
+const NAMES={d:'Chosen',a:'Cards in rows',b:'Open page',c:'Compact tiles'},ARR={d:'direct',a:'direct',b:'panel',c:'mode'};
+const ui={v:'d',ar:0,phone:0,theme:'',who:'busy',arr:'auto',start:'own',gap:'fill',empty:'tell',teams:'lines',notes:'place',nav:'chips',menu:null,pane:null,edit:0,add:0,flash:null,q:'',note:0,ask:0,year:'12',more:20,open:{}};
 /* a link can set any choice: #a?who=member&ar=1&phone=1 */
 const [h0,hq]=location.hash.slice(1).split('?');if(NAMES[h0])ui.v=h0;for(const [k,v] of new URLSearchParams(hq||''))if(k in ui)ui[k]=/^\d$/.test(v)?+v:v;
 const _=(e,a)=>ui.ar?a:e,n_=x=>x[ui.ar],esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -182,7 +183,7 @@ const W={
  notes:[['Private notes','ملاحظات خاصة'],['Only you can read them','لا يقرؤها غيرك']],
  drafts:[['Drafts','المسودات'],['What you typed and have not posted yet','ما كتبته ولم تنشره بعد']],
  recent:[['Recent activity','آخر النشاط'],['What your teams finished and announced','ما أنجزته فرقك وأعلنته'],1]};
-const STARTS={day:'today,next,mine,team,projects!,deadlines,wait,grid!,notes,drafts',num:'mine!,today,next,team!,deadlines,wait,projects!,notes,drafts,grid!',mix:'today,mine,next,wait,team,deadlines,projects!,grid!,notes,drafts'};
+const STARTS={own:'mine!,today,next,team!,grid!,deadlines,wait,projects!,notes,drafts',day:'today,next,mine,team,projects!,deadlines,wait,grid!,notes,drafts',num:'mine!,today,next,team!,deadlines,wait,projects!,notes,drafts,grid!',mix:'today,mine,next,wait,team,deadlines,projects!,grid!,notes,drafts'};
 const startL=()=>STARTS[ui.start].split(',').map(x=>({k:x.replace('!',''),full:x.endsWith('!'),teams:null}));
 let S,undo=null,DATA;
 const fresh=()=>{S=startL();DATA=D0();if(ui.who!='busy'){DATA.today=[];DATA.next=[];DATA.wait=[];DATA.drafts=[];DATA.notes=[]}ui.note=0;ui.menu=null};fresh();
@@ -194,7 +195,8 @@ const ck=x=>`<button class="ck ${x.x?'x':''}" data-a="done:${x.id}" aria-label="
 const gl=g=>`<span class="gl" aria-hidden="true">${g}</span>`;
 const row=(lead,name,act,meta,end,cls='')=>`<div class="row ${cls}">${lead}<div class="bd"><button class="nm" data-a="${act}">${esc(name)}</button><div class="mt">${meta}</div></div>${end}</div>`;
 const more=(shown,all,to,extra='')=>all>shown||extra?`<div class="foot">${all>shown?`<button class="lnk" data-a="go:${to}">${_('Show all','عرض الكل')} ${all}</button>`:''}${extra}</div>`:'';
-const lim=x=>x.full&&!oneCol?10:5;let oneCol=false;
+const eff=x=>x.full||x.lone&&ui.gap=='fill';
+const lim=x=>eff(x)&&!oneCol?10:5;let oneCol=false;
 const pickTeams=x=>`<div class="empty">${_('You are in no team yet. Pick a team to follow.','لست في أي فريق بعد. اختر فريقاً لمتابعته.')}<br><button class="btn" style="margin-top:8px" data-m="teams:${x.k}">${_('Pick teams','اختيار الفرق')}</button></div>`;
 const BODY={
  today(x){const r=DATA.today;return r.length?r.slice(0,lim(x)).map(t=>row(t.k=='task'?ck(t):gl({dec:'⚖',rev:'◎',upd:'✎',int:'⇥'}[t.k]),n_(t.n),(t.k=='upd'?'page:':'task:')+t.id,KIND[t.k](t.due,t)+(t.k=='int'?'':' · '+n_(PJ[t.p])),dt(t.due),t.x?'x':'')).join('')+more(lim(x),r.length,'today'):nothing(_('Nothing needs you today.','لا شيء يحتاج إليك اليوم.'),_('Nothing needs you today. Late work and answers due today show here.','لا شيء يحتاج إليك اليوم. هنا يظهر المتأخر والردود المستحقة اليوم.'))},
@@ -204,7 +206,7 @@ const BODY={
   if(ui.teams=='lines'&&T.length>1)return `<div class="scx"><table class="nt"><tr><th></th>${L.map(l=>`<th>${l}</th>`).join('')}</tr>${T.map(t=>`<tr><td>${n_(TEAMS[t])}</td>${TN[t].map((v,i)=>`<td><button class="lnk ${i==1&&v?'err':''}" data-a="go:search">${v}</button></td>`).join('')}</tr>`).join('')}</table></div>`;
   return nums(L.map((l,i)=>[l,z?0:T.reduce((n,t)=>n+TN[t][i],0),'search',i==1]))},
  projects(x){const T=tmOf(x);if(!T.length)return pickTeams(x);if(ui.who=='first')return nothing(_('No projects yet.','لا مشاريع بعد.'),_('No projects yet. Your teams\' projects show here, those in trouble first.','لا مشاريع بعد. تظهر هنا مشاريع فرقك، والمتعثرة أولاً.'));
-  const all=PRJ.filter(p=>T.includes(p.t)||busy()&&p.pin),r=all.slice(0,lim(x)),wide=x.full&&!oneCol&&!ui.pane,pv=T.reduce((n,t)=>n+(PPRIV[t]||0),0),tm=p=>T.length>1||!T.includes(p.t)?n_(TEAMS[p.t]):'';
+  const all=PRJ.filter(p=>T.includes(p.t)||busy()&&p.pin),r=all.slice(0,lim(x)),wide=eff(x)&&!oneCol&&!ui.pane,pv=T.reduce((n,t)=>n+(PPRIV[t]||0),0),tm=p=>T.length>1||!T.includes(p.t)?n_(TEAMS[p.t]):'';
   return (wide?`<div class="pf mut sm" style="padding-top:4px"><span>${_('Project','المشروع')}</span><span>${_('Latest update','آخر تحديث')}</span><span>${_('Tasks completed','المهام المكتملة')}</span><span>${_('Next milestone','المعلم التالي')}</span><span>${_('Target finish','الإنهاء المستهدف')}</span><span></span></div>`:'')+r.map(p=>{const nm=`<button class="nm" data-a="page:p">${esc(n_(PJ[p.k]))}</button>`,pin=p.pin?`<span title="${_('Pinned','مثبت')}" class="mut">⚲</span>`:'';
    if(p.log){const hl=_(`${p.log[0]} open · oldest ${p.log[1]} days · ${p.log[2]} completed in 30 days`,`${p.log[0]} مفتوحة · أقدمها ${p.log[1]} يوماً · ${p.log[2]} مكتملة في 30 يوماً`);
     return wide?`<div class="pr pf"><div>${nm}<span class="mut sm">${[_('Backlog','قائمة أعمال'),tm(p)].filter(Boolean).join(' · ')}</span></div><div class="sm" style="grid-column:2/6">${hl}</div>${av(p.o)}</div>`:`<div class="pr ph"><div class="l">${nm}<span class="mut sm">${[_('Backlog','قائمة أعمال'),tm(p)].filter(Boolean).join(' · ')}</span><span style="margin-inline-start:auto">${av(p.o)}</span></div><div class="sm mut">${hl}</div></div>`}
@@ -234,7 +236,7 @@ const teamLbl=x=>x.teams?x.teams.length==1?n_(TEAMS[x.teams[0]]):x.teams.length?
 function widget(x){const [t,,tm]=W[x.k],p=isPhone(),ed=ui.edit&&!p,a=arr(),i=S.indexOf(x);
  if(ed)return `<section class="w ${x.full?'full':''} ${ui.flash==x.k?'flash':''}" data-w="${x.k}" data-dragw="${x.k}"><div class="wh"><button class="ic grab" data-key="${x.k}" aria-label="${_('Move','نقل')} ${n_(t)}">⠿</button><h2>${n_(t)}</h2><span class="sp"></span>${x.k=='grid'?`<span class="mut sm">${_('Always full','عرض كامل دائماً')}</span>`:seg(x)}<button class="ic" data-a="rm:${x.k}" aria-label="${_('Remove','إزالة')} ${n_(t)}">✕</button></div></section>`;
  const noT=tm&&!tmOf(x).length;
- return `<section class="w ${x.full?'full':''} ${ui.flash==x.k?'flash':''}" data-w="${x.k}" ${!x.full&&ui.gap=='fill'&&x.lone?'style="grid-column:1/-1"':''}><div class="wh">${a=='direct'&&!p?`<button class="ic grab hov" data-key="${x.k}" data-dragw="${x.k}" aria-label="${_('Move','نقل')} ${n_(t)}">⠿</button>`:''}<h2>${n_(t)}</h2>${tm&&!noT?`<button class="tm" data-m="teams:${x.k}">${esc(teamLbl(x))} ▾</button>`:''}<span class="sp"></span>
+ return `<section class="w ${eff(x)?'full':''} ${ui.flash==x.k?'flash':''}" data-w="${x.k}"><div class="wh">${a=='direct'&&!p?`<button class="ic grab hov" data-key="${x.k}" data-dragw="${x.k}" aria-label="${_('Move','نقل')} ${n_(t)}">⠿</button>`:''}<h2>${n_(t)}</h2>${tm&&!noT?`<button class="tm" data-m="teams:${x.k}">${esc(teamLbl(x))} ▾</button>`:''}<span class="sp"></span>
  ${x.k=='grid'?`<select class="btn sm" id="year" aria-label="${_('Period','الفترة')}">${[['12',_('Last 12 months','آخر 12 شهراً')],['2026','2026'],['2025','2025']].map(o=>`<option value="${o[0]}" ${ui.year==o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`:''}${x.k=='notes'?`<button class="btn sm" data-a="nadd">+ ${_('Note','ملاحظة')}</button>`:''}
  ${a=='direct'&&!p?`<button class="ic" data-m="w:${x.k}" aria-label="${_('More','المزيد')}: ${n_(t)}">⋯</button>`:''}</div>${BODY[x.k](x)}</section>`}
 const seg=x=>`<span class="seg"><button class="${x.full?'':'on'}" data-a="size:${x.k}:0">${_('Half','نصف')}</button><button class="${x.full?'on':''}" data-a="size:${x.k}:1">${_('Full','كامل')}</button></span>`;
@@ -261,13 +263,13 @@ const opt=(v,c,l)=>`<option value="${v}" ${v==c?'selected':''}>${l}</option>`,se
 function render(){const mk=$('.main')?.scrollTop||0,wy=scrollY,sw_=$('.pane')?.scrollTop||0,p=isPhone(),a=arr();
  document.documentElement.lang=ui.ar?'ar':'en';if(ui.theme)document.documentElement.dataset.theme=ui.theme;else delete document.documentElement.dataset.theme;
  const hasPane=ui.pane||ui.add,av_=innerWidth-(p?0:220)-(hasPane&&!p?420:0)-64;oneCol=p||av_<720;
- $('#stage').className='stage '+ui.v.toUpperCase()+(p?' phone':'')+(ui.phone&&!narrow()?' framed':'')+(oneCol?' one':'')+(ui.edit&&!p?' editing':'');
+ $('#stage').className='stage '+(ui.v=='d'?'C D':ui.v.toUpperCase())+(p?' phone':'')+(ui.phone&&!narrow()?' framed':'')+(oneCol?' one':'')+(ui.edit&&!p?' editing':'');
  const nm=ui.who=='busy'?_('Noor','نور'):_('Sami','سامي'),ctl=p?'':a=='direct'?`<button class="btn" data-a="add">+ ${_('Add widget','إضافة أداة')}</button><button class="ic" data-m="home:" aria-label="${_('More','المزيد')}">⋯</button>`:a=='panel'?`<button class="btn ${ui.add?'on':''}" data-a="add">${_('Customise','تخصيص')}</button>`:ui.edit?`<button class="btn" data-a="reset">${_('Reset','إعادة الضبط')}</button><button class="btn p" data-a="edit:0">${_('Done','تم')}</button>`:`<button class="btn" data-a="edit:1">${_('Edit Home','تعديل الرئيسية')}</button>`;
  $('#stage').innerHTML=`<div class="app" dir="${ui.ar?'rtl':'ltr'}"><nav class="side"><b><i>✓</i>${_('Hasana','حسنة')}</b><span class="on">${_('Home','الرئيسية')}</span><span>${_('My tasks','مهامي')}</span><span>${_('Inbox','الوارد')}</span><small>${_('Work','العمل')}</small><span>${_('Projects','المشاريع')}</span><span>${_('Teams','الفرق')}</span></nav>
  <main class="main"><div class="in"><div class="top"><div><p>${fmt(TODAY,{weekday:'long',day:'numeric',month:'long'})}</p><h1>${_('Good morning, ','صباح الخير، ')}${nm}</h1></div><span class="sp"></span>${ctl}</div>
  ${p&&ui.nav=='chips'?`<div class="chips">${S.map(x=>`<button class="btn" data-a="jump:${x.k}">${n_(W[x.k][0])}</button>`).join('')}</div>`:''}${ui.edit&&!p?`<p class="mut sm">${_('Drag widgets into the order you want. What is inside comes back when you are done.','اسحب الأدوات إلى الترتيب الذي تريده. يعود محتواها عند الانتهاء.')}</p>`:''}${grid()}${ui.edit&&!p?`<div class="tray"><b>${_('Not on your Home','ليست في صفحتك')}</b><div style="margin-top:8px">${addList()}</div></div>`:''}</div></main>${pane()}${ui.menu?.t=='home'?`<div class="menu" role="menu"><button data-a="reset">${_('Reset Home','إعادة ضبط الرئيسية')}</button></div>`:menu()}</div>`;
  $('#sw').innerHTML=`<button data-a="var:-1" aria-label="Previous">◀</button><span class="l">${ui.v.toUpperCase()}: ${NAMES[ui.v]}</span><button data-a="var:1" aria-label="Next">▶</button><i></i>${sel('who','Person',[['busy','busy lead, two teams'],['member','new member of a team'],['noteam','new, in no team'],['first','first day of the organisation']])}<button data-a="lang">${ui.ar?'English':'العربية'}</button>${narrow()?'':`<button data-a="phone">${ui.phone?'Desktop':'Phone'}</button>`}<button data-a="theme">${ui.theme=='dark'?'Light':'Dark'}</button><button data-a="fresh">Start over</button><span class="br"></span>
- ${sel('start','Start order',[['day','1 day first'],['num','2 numbers first'],['mix','3 all about me, then teams']])}${sel('arr','Arranging',[['auto','as in this look'],['direct','1 on the page'],['panel','2 side panel'],['mode','3 edit mode']])}${sel('gap','Lone half',[['stay','stays half'],['fill','fills the row']])}${sel('teams','Team numbers',[['total','one total'],['lines','a line per team']])}${sel('empty','Empty text',[['say','short'],['tell','explains']])}${sel('notes','Notes',[['place','written in place'],['pane','open in the pane']])}${sel('nav','Phone',[['plain','plain page'],['chips','with chips']])}`;
+ ${sel('start','Start order',[['own','chosen'],['day','1 day first'],['num','2 numbers first'],['mix','3 all about me, then teams']])}${sel('arr','Arranging',[['auto','as in this look'],['direct','1 on the page'],['panel','2 side panel'],['mode','3 edit mode']])}${sel('gap','Lone half',[['stay','stays half'],['fill','fills the row']])}${sel('teams','Team numbers',[['total','one total'],['lines','a line per team']])}${sel('empty','Empty text',[['say','short'],['tell','explains']])}${sel('notes','Notes',[['place','written in place'],['pane','open in the pane']])}${sel('nav','Phone',[['plain','plain page'],['chips','with chips']])}`;
  toastDraw();
  if($('.main'))$('.main').scrollTop=mk;scrollTo(0,wy);if($('.pane'))$('.pane').scrollTop=sw_;if($('.ag'))$('.ag').scrollLeft=1e5;
  const m=$('.menu');if(m&&!p){const r=m.getBoundingClientRect(),k=ui.menu;m.style.top=Math.max(8,Math.min(k.y,innerHeight-r.height-110))+'px';m.style.left=Math.max(8,Math.min(ui.ar?k.l:k.r-268,innerWidth-276))+'px'}
@@ -278,7 +280,7 @@ const snap=()=>JSON.stringify(S);
 function move(k,to){const x=w(k),i=S.indexOf(x);if(to<0||to>=S.length)return;S.splice(i,1);S.splice(to,0,x);ui.flash=k}
 /* ---------- actions ---------- */
 const ACTS={
- var(d){const k=Object.keys(NAMES);ui.v=k[(k.indexOf(ui.v)+ +d+3)%3];history.replaceState(null,'','#'+ui.v);ui.edit=0;ui.add=0;ui.menu=null},
+ var(d){const k=Object.keys(NAMES);ui.v=k[(k.indexOf(ui.v)+ +d+k.length)%k.length];history.replaceState(null,'','#'+ui.v);ui.edit=0;ui.add=0;ui.menu=null},
  lang(){ui.ar^=1},phone(){ui.phone^=1;ui.edit=0;ui.add=0},theme(){const d=ui.theme?ui.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;ui.theme=d?'light':'dark'},fresh(){fresh();ui.pane=null;ui.edit=0;ui.add=0},
  add(){ui.add^=1;ui.pane=null},close(){ui.add=0;ui.pane=null;ui.ask=0},edit(v){ui.edit=+v;ui.pane=null;scrollTo(0,0)},
  addw(k){S.push({k,full:k=='grid',teams:null});ui.flash=k;later(k)},
@@ -293,7 +295,7 @@ const ACTS={
  fold(k){ui.open[k]=!ui.open[k]},ntab(i){ui.note=+i;ui.ask=0},nask(v){ui.ask=+v},
  nadd(){const t=_('New note','ملاحظة جديدة');DATA.notes.unshift({t:[t,t],b:['','']});ui.note=0;if(ui.notes=='pane')ui.pane={note:0};setTimeout(()=>{const e=$('.nti');e?.focus();e?.select()})},
  ndel2(i){DATA.notes.splice(i,1);ui.note=0;ui.ask=0;if(ui.pane?.note!=null)ui.pane=null},nfile(i){DATA.notes[i].f='photo.jpg'},
- allmine(k){w(k).teams=null},tick(k,t){const x=w(k),on=[...(x.teams||MYT[ui.who])],i=on.indexOf(t);i<0?on.push(t):on.splice(i,1);x.teams=on.length||!MYT[ui.who].length?on:null;if(!on.length)x.teams=null;return 1},
+ allmine(k){w(k).teams=null},tick(k,t){const x=w(k);x.from=0;const on=[...(x.teams||MYT[ui.who])],i=on.indexOf(t);i<0?on.push(t):on.splice(i,1);x.teams=on.length||!MYT[ui.who].length?on:null;if(!on.length)x.teams=null;if(!MYT[ui.who].length&&x.teams)S.forEach(y=>{if(W[y.k][2]&&(!y.teams||y.from==k)&&y!=x){y.teams=[...x.teams];y.from=k}});return 1},
  jump(k){later(k)}};
 function later(k){setTimeout(()=>$(`.main [data-w="${k}"]`)?.scrollIntoView({block:isPhone()?'start':'nearest',behavior:'smooth'}),30)}
 function run(s){const [a,...r]=s.split(':');ui.flash=null;const keep=ACTS[a](...r);if(!keep&&a!='undo')ui.menu=null;render()}
