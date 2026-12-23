@@ -1,0 +1,313 @@
+@implements IAsyncDisposable
+@using Hasana.Application.Attachments
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Attachments
+@using Hasana.Domain.Extensions
+@using Hasana.RemoteService
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Formatting
+@using Hasana.Server.Client.Viewing
+@inject IAttachmentService Attachments
+@inject IViewerRequests Requests
+@inject IBrowserViewer Browser
+@inject IFormatter Formatter
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<dialog id="@DIALOG_ID" class="attachment-viewer" aria-labelledby="@NAME_ID" tabindex="-1">
+    @if (_openId is not null)
+    {
+        @if (_run is { } watched)
+        {
+            <LiveWatch Item="HolderOf(watched)" OnChanged="RefreshAsync"/>
+        }
+        <header class="viewer-bar">
+            <div class="viewer-facts">
+                <h2 id="@NAME_ID" class="viewer-name">
+                    @if (Shown is { } named)
+                    {
+                        <UserText Text="@named.Name"/>
+                    }
+                    else
+                    {
+                        @Localizer["Attachments"]
+                    }
+                </h2>
+                @if (Available is { } known)
+                {
+                    <AttachmentFacts Attachment="known"/>
+                }
+            </div>
+            <div class="viewer-tools">
+                @if (Place is { } place)
+                {
+                    <span id="viewer-place" class="viewer-place" aria-live="polite">@Localizer["FilePlace", place + 1, _run!.Files.Count]</span>
+                }
+                @if (Available is { } offered)
+                {
+                    <a id="viewer-download" class="btn btn-ghost btn-square" href="@AttachmentRoutes.DownloadPathOf(offered.Id)" download aria-label="@Localizer["Download"]" title="@Localizer["Download"]">
+                        <Icon Name="IconName.Download" Class="size-5"/>
+                    </a>
+                    @if (!_run!.IsUnposted)
+                    {
+                        <CopyButton @key="offered.Id" Id="viewer-copy-link" Class="btn-ghost btn-square" Icon="IconName.Link" Text="@Localizer["CopyFileLink"]" Link="@LinkOf(offered)"/>
+                    }
+                }
+                <button id="viewer-close" type="button" class="btn btn-ghost btn-square" aria-label="@Localizer["Close"]" title="@Localizer["Close"]" @onclick="LeaveAsync">
+                    <Icon Name="IconName.Close" Class="size-5"/>
+                </button>
+            </div>
+        </header>
+        <div class="viewer-stage" data-viewer-stage>
+            @Stage
+            @if (Neighbour(-1) is not null)
+            {
+                <button id="viewer-previous" type="button" class="btn btn-circle shadow-md viewer-step viewer-previous" aria-label="@Localizer["PreviousFile"]" title="@Localizer["PreviousFile"]" @onclick="() => MoveAsync(-1)">
+                    <Icon Name="IconName.ChevronLeft" Class="size-5 rtl:rotate-180"/>
+                </button>
+            }
+            @if (Neighbour(1) is not null)
+            {
+                <button id="viewer-next" type="button" class="btn btn-circle shadow-md viewer-step viewer-next" aria-label="@Localizer["NextFile"]" title="@Localizer["NextFile"]" @onclick="() => MoveAsync(1)">
+                    <Icon Name="IconName.ChevronRight" Class="size-5 rtl:rotate-180"/>
+                </button>
+            }
+        </div>
+    }
+</dialog>
+
+@code {
+    private const string DIALOG_ID = "attachment-viewer";
+    private const string NAME_ID = "viewer-name";
+
+    /// <summary>The size over which a picture waits for the person to ask for it.</summary>
+    private const long LARGE_PICTURE_BYTES = 25 * 1024 * 1024;
+
+    private IViewerDialog? _dialog;
+    private AttachmentRun? _run;
+    private long? _openId;
+    private string? _openedAt;
+    private bool _isGone;
+    private bool _isFailed;
+    private bool _isUnreached;
+    private bool _isLargeShown;
+
+    /// <summary>The open file as the run lists it; null while it is read or when the reader may read none.</summary>
+    private AttachmentView? Shown => _run?.Files.FirstOrDefault(file => file.Id == _openId);
+
+    /// <summary>The open file when the reader may open and save it now.</summary>
+    private AttachmentView? Available => _isGone ? null : Shown is { Scan: ScanState.Ready } ready ? ready : null;
+
+    /// <summary>Where the open file is in its run, from 0; null when it is not in one.</summary>
+    private int? Place => _run?.Files.Select((file, index) => (file.Id, index)).Where(entry => entry.Id == _openId).Select(entry => (int?)entry.index).FirstOrDefault();
+
+    /// <summary>What shows the open file: itself where the browser can, otherwise a card.</summary>
+    private RenderFragment Stage => @<text>
+        @if (_isGone)
+        {
+            <ViewerCard File="Shown" IsGone="true" Reason="@Localizer["FileGone"]"/>
+        }
+        else if (_isUnreached)
+        {
+            <ViewerCard File="Shown" Reason="@Localizer["FileNotReached"]"/>
+        }
+        else if (Shown is not { } file)
+        {
+            <span class="loading loading-spinner loading-lg" role="status" aria-label="@Localizer["Loading"]"></span>
+        }
+        else if (file.Scan != ScanState.Ready)
+        {
+            <ViewerCard File="file"/>
+        }
+        else if (_isFailed)
+        {
+            <ViewerCard File="file" Reason="@Localizer[MediaOf(file).IsPicture ? "PictureNotShown" : "FileNotPlayed"]"/>
+        }
+        else if (MediaOf(file) is { IsPicture: true } && file.Size > LARGE_PICTURE_BYTES && !_isLargeShown)
+        {
+            <ViewerCard File="file" Reason="@Localizer["LargePicture", Formatter.FileSize(file.Size).Isolated()]">
+                <ActionButton Id="viewer-show-anyway" Class="btn-primary" Text="@Localizer["ShowAnyway"]" OnClick="() => _isLargeShown = true"/>
+            </ViewerCard>
+        }
+        else
+        {
+            @ContentOf(file)
+        }
+    </text>;
+
+    public async ValueTask DisposeAsync()
+    {
+        Requests.Requested -= OpenRequested;
+        Navigation.LocationChanged -= CloseOnLeaving;
+        if (_dialog is not null)
+            await _dialog.DisposeAsync();
+    }
+
+    protected override void OnInitialized()
+    {
+        Requests.Requested += OpenRequested;
+        Navigation.LocationChanged += CloseOnLeaving;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dialog = await Browser.AttachAsync(DIALOG_ID, new ViewerActions(id => InvokeAsync(() => OpenAsync(id)), step => InvokeAsync(() => MoveAsync(step)),
+                id => InvokeAsync(() => FailAsync(id)), () => InvokeAsync(Forget)));
+            if (_openId is not null && _dialog is not null)
+                await _dialog.ShowAsync();
+        }
+
+        if (_openId is not null && _dialog is not null)
+            await _dialog.KeepFocusAsync();
+    }
+
+    private static AttachmentMedia MediaOf(AttachmentView file) => AttachmentMedia.Of(file.Name);
+
+    /// <summary>What to watch to learn of changes to the files of <paramref name="run" />.</summary>
+    private static LiveItem HolderOf(AttachmentRun run) =>
+        run.TaskId is { } taskId ? new LiveItem(LiveItemKind.Task, taskId) : new LiveItem(LiveItemKind.Project, run.ProjectId!.Value);
+
+    /// <summary>The file itself in the browser's own picture, video or audio element, or a card for a kind without one.</summary>
+    private RenderFragment ContentOf(AttachmentView file)
+    {
+        AttachmentMedia media = MediaOf(file);
+        string id = file.Id.ToInvariantString();
+        if (media.IsPicture)
+        {
+            return @<text>
+                <img @key="file.Id" class="@($"viewer-picture {(media.IsSvg ? "is-drawing" : null)}".TrimEnd())" src="@file.Address" alt="@file.Name" draggable="false" data-file="@id"/>
+                <span class="viewer-waiting" aria-hidden="true"><span class="loading loading-spinner loading-lg"></span></span>
+            </text>;
+        }
+
+        if (media.IsVideo)
+            return @<video @key="file.Id" class="viewer-video" src="@file.Address" aria-label="@file.Name" controls playsinline preload="metadata" data-file="@id" data-has-picture="@(media.IsFilm ? "true" : null)"></video>;
+
+        if (media.IsAudio)
+            return @<audio @key="file.Id" class="viewer-audio" src="@file.Address" aria-label="@file.Name" controls preload="metadata" data-file="@id"></audio>;
+
+        return @<ViewerCard File="file">
+            @if (media.IsPdf)
+            {
+                <a id="viewer-new-tab" class="btn btn-primary" href="@file.Address" target="_blank" rel="noopener">@Localizer["OpenInNewTab"]</a>
+            }
+        </ViewerCard>;
+    }
+
+    private string LinkOf(AttachmentView file) => Navigation.ToAbsoluteUri(ViewerAddress.PathOf(_run!, file.Id)).ToString();
+
+    /// <summary>The file <paramref name="step" /> places after the open one; null past either end.</summary>
+    private AttachmentView? Neighbour(int step) => Place is { } place ? _run!.Files.ElementAtOrDefault(place + step) : null;
+
+    private void OpenRequested(object? sender, long attachmentId) => _ = InvokeAsync(() => OpenAsync(attachmentId));
+
+    private async Task OpenAsync(long attachmentId)
+    {
+        Turn(attachmentId);
+        _run = null;
+        _openedAt = Navigation.Uri;
+        StateHasChanged();
+        if (_dialog is not null)
+            await _dialog.ShowAsync();
+
+        await ReadAsync(attachmentId);
+    }
+
+    private async Task MoveAsync(int step)
+    {
+        if (Neighbour(step) is not { } next)
+            return;
+
+        Turn(next.Id);
+        StateHasChanged();
+        await ReadAsync(next.Id);
+    }
+
+    /// <summary>Shows why the browser could not show a file: it is gone, out of reach, or not something the browser can show.</summary>
+    private async Task FailAsync(long attachmentId)
+    {
+        if (_openId != attachmentId)
+            return;
+
+        await ReadAsync(attachmentId);
+        if (_openId != attachmentId)
+            return;
+
+        _isFailed = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Makes the file with <paramref name="attachmentId" /> the open one, with nothing known against it.</summary>
+    private void Turn(long? attachmentId)
+    {
+        _openId = attachmentId;
+        _isGone = false;
+        _isFailed = false;
+        _isUnreached = false;
+        _isLargeShown = false;
+    }
+
+    /// <summary>Reads the run of the open file, which checks that the reader may still open it; the run read before stays when they may not.</summary>
+    private async Task ReadAsync(long attachmentId)
+    {
+        (AttachmentRun? run, bool isRefused) = await TryReadAsync(attachmentId);
+        if (_openId != attachmentId)
+            return;
+
+        _run = run ?? _run;
+        _isGone = isRefused;
+        _isUnreached = run is null && !isRefused;
+        StateHasChanged();
+    }
+
+    /// <summary>Follows a change to the files: one that waited for its scan shows once it is clean, and what already shows stays.</summary>
+    private async Task RefreshAsync()
+    {
+        if (_openId is not { } openId)
+            return;
+
+        (AttachmentRun? run, bool isRefused) = await TryReadAsync(openId);
+        if (_openId != openId)
+            return;
+
+        _run = run ?? _run;
+        if (run is not null)
+            _isGone = false;
+        else if (isRefused && Available is null)
+            _isGone = true;
+    }
+
+    private async Task<(AttachmentRun? Run, bool IsRefused)> TryReadAsync(long attachmentId)
+    {
+        try
+        {
+            return (await Attachments.GetRunAsync(attachmentId, CancellationToken.None), false);
+        }
+        catch (RefusedException)
+        {
+            return (null, true);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException)
+        {
+            return (null, false);
+        }
+    }
+
+    private Task LeaveAsync() => _dialog?.LeaveAsync() ?? Task.CompletedTask;
+
+    private void Forget()
+    {
+        Turn(null);
+        _run = null;
+        StateHasChanged();
+    }
+
+    private void CloseOnLeaving(object? sender, LocationChangedEventArgs args)
+    {
+        if (_openId is not null && _dialog is not null && args.Location != _openedAt)
+            _ = InvokeAsync(_dialog.CloseAsync);
+    }
+}

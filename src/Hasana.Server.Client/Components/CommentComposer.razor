@@ -41,10 +41,14 @@
                     @foreach (SentFile file in _files)
                     {
                         <li @key="file.Id" id="comment-file-@file.Id" class="attachment-chip">
-                            <UserText Text="@file.Name"/>
                             @if (_blocked.TryGetValue(file.Id!.Value, out ScanState scan))
                             {
+                                <UserText Text="@file.Name"/>
                                 <ScanBadge Scan="scan"/>
+                            }
+                            else
+                            {
+                                <AttachmentLink Id="file.Id.Value" Name="@file.Name" Address="@AttachmentRoutes.ContentPathOf(file.Id.Value)" IsViewable="AttachmentMedia.Of(file.Name).IsViewable"/>
                             }
                             <ActionButton Id="@($"drop-comment-file-{file.Id}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", file.Name.Isolated()]"
                                           AriaLabel="@Localizer["RemoveAttachment", file.Name.Isolated()]" OnClick="() => DropAsync(file)"/>

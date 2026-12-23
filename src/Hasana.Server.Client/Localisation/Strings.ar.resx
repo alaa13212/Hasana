@@ -3453,6 +3453,39 @@
   <data name="ScanStateUnscannable" xml:space="preserve">
     <value>تعذّر فحصه</value>
   </data>
+  <data name="FilePlace" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="NextFile" xml:space="preserve">
+    <value>الملف التالي</value>
+  </data>
+  <data name="PreviousFile" xml:space="preserve">
+    <value>الملف السابق</value>
+  </data>
+  <data name="CopyFileLink" xml:space="preserve">
+    <value>نسخ رابط هذا الملف</value>
+  </data>
+  <data name="OpenInNewTab" xml:space="preserve">
+    <value>فتح في علامة تبويب جديدة</value>
+  </data>
+  <data name="ShowAnyway" xml:space="preserve">
+    <value>عرض على أي حال</value>
+  </data>
+  <data name="LargePicture" xml:space="preserve">
+    <value>حجم هذه الصورة {0}، وقد يستغرق عرضها بعض الوقت.</value>
+  </data>
+  <data name="FileGone" xml:space="preserve">
+    <value>لم يعد هذا الملف متاحًا.</value>
+  </data>
+  <data name="PictureNotShown" xml:space="preserve">
+    <value>تعذّر على متصفحك عرض هذه الصورة. نزّلها لتراها.</value>
+  </data>
+  <data name="FileNotPlayed" xml:space="preserve">
+    <value>تعذّر على متصفحك تشغيل هذا الملف. نزّله لتشغّله.</value>
+  </data>
+  <data name="FileNotReached" xml:space="preserve">
+    <value>تعذّر تحميل هذا الملف. أغلقه وحاول مرة أخرى.</value>
+  </data>
   <data name="RefusalInvalidBrandColour" xml:space="preserve">
     <value>اكتب اللون على صورة # تتبعها ستة أرقام، مثل ‎#1f6feb.</value>
   </data>

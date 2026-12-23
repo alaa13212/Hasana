@@ -4,6 +4,11 @@ namespace Hasana.Domain.Attachments;
 public readonly record struct AttachmentMedia(string ContentType, AttachmentDisplay Display)
 {
     private const string PDF_EXTENSION = ".pdf";
+    private const string SVG_EXTENSION = ".svg";
+    private const string VIDEO_PREFIX = "video/";
+    private const string AUDIO_PREFIX = "audio/";
+    private const string FILM_TYPE = "video/mp4";
+    private const string PHONE_FILM_TYPE = "video/quicktime";
 
     private static readonly AttachmentMedia UNKNOWN = new("application/octet-stream", AttachmentDisplay.Download);
 
@@ -16,6 +21,7 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         [".webp"] = Image("image/webp"),
         [".bmp"] = Image("image/bmp"),
         [".avif"] = Image("image/avif"),
+        [SVG_EXTENSION] = Image("image/svg+xml"),
         [PDF_EXTENSION] = Opened("application/pdf"),
         [".mp3"] = Opened("audio/mpeg"),
         [".m4a"] = Opened("audio/mp4"),
@@ -25,15 +31,31 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         [".ogg"] = Opened("audio/ogg"),
         [".opus"] = Opened("audio/ogg"),
         [".flac"] = Opened("audio/flac"),
-        [".mp4"] = Opened("video/mp4"),
-        [".m4v"] = Opened("video/mp4"),
+        [".mp4"] = Opened(FILM_TYPE),
+        [".m4v"] = Opened(FILM_TYPE),
         [".webm"] = Opened("video/webm"),
         [".ogv"] = Opened("video/ogg"),
-        [".mov"] = Opened("video/quicktime"),
+        [".mov"] = Opened(PHONE_FILM_TYPE),
     };
 
     /// <summary>Whether it is a PDF.</summary>
     public bool IsPdf => ContentType == KNOWN[PDF_EXTENSION].ContentType;
+
+    /// <summary>Whether it is an SVG drawing, which can hold scripts.</summary>
+    public bool IsSvg => ContentType == KNOWN[SVG_EXTENSION].ContentType;
+
+    /// <summary>Whether it is a picture.</summary>
+    public bool IsPicture => Display == AttachmentDisplay.Image;
+
+    public bool IsVideo => ContentType.StartsWith(VIDEO_PREFIX, StringComparison.Ordinal);
+
+    /// <summary>Whether it is a video of a kind that always has moving pictures, not sound alone.</summary>
+    public bool IsFilm => ContentType is FILM_TYPE or PHONE_FILM_TYPE;
+
+    public bool IsAudio => ContentType.StartsWith(AUDIO_PREFIX, StringComparison.Ordinal);
+
+    /// <summary>Whether the Attachment viewer shows it.</summary>
+    public bool IsViewable => IsPicture || IsVideo || IsAudio;
 
     /// <summary>The media of the file called <paramref name="name" />; a download of unknown content for any other extension.</summary>
     public static AttachmentMedia Of(string name) => KNOWN.GetValueOrDefault(Path.GetExtension(name), UNKNOWN);

@@ -537,7 +537,7 @@ A file or a link to an outside service (such as Google Drive) on a task, comment
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Attachment viewer**:
-The layer over the whole window that shows an Attachment inside Hasana: pictures, video, audio, CSV as a table, code and text with highlighting, and Markdown. A file it cannot show, one over its limits, and one waiting for or blocked by a Malware scan show there as a card with their details; a PDF opens in a new tab instead. It moves through every file on the task, its Comments and its rounds, and the open file has a link that only the task's readers can use. A Wizard round opens there to be answered, and its answers files as readable answers.
+The layer over the whole window that shows an Attachment inside Hasana: pictures, video, audio, CSV as a table, code and text with highlighting, and Markdown. A file it cannot show, one over its limits, and one waiting for or blocked by a Malware scan show there as a card with their details; a PDF opens in a new tab instead. It moves through every file on the task, its Comments and its rounds, oldest first; a project's Key resources and a Recorded decision's files each make a run of their own. The open file has a link that only the people who can read what it is on can use. A Wizard round opens there to be answered, and its answers files as readable answers.
 _Avoid_: Lightbox, Preview, Gallery
 
 **Wizard round**:

@@ -50,6 +50,27 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task An_SVG_is_never_shown_by_a_signed_link_which_carries_no_sandbox(bool isS3)
+    {
+        await using Install install = await Install.StartAsync(postgres, isS3 ? containers.S3 : containers.AzureBlob);
+        long attachment = await install.UploadAsync("drawing.svg", [7, 8, 9]);
+
+        using HttpResponseMessage shown = await install.DownloadAsync(attachment, install.Owner);
+        using HttpResponseMessage saved = await install.SaveAsync(attachment);
+
+        Assert.Equal((HttpStatusCode.OK, "image/svg+xml"), (shown.StatusCode, shown.Content.Headers.ContentType!.MediaType));
+        Assert.EndsWith("; sandbox", Assert.Single(shown.Headers.GetValues("Content-Security-Policy")));
+        Assert.Equal([7, 8, 9], await shown.Content.ReadAsByteArrayAsync(Ct));
+        using HttpResponseMessage file = await BROWSER.GetAsync(saved.Headers.Location, Ct);
+        Assert.Equal("attachment", file.Content.Headers.ContentDisposition!.DispositionType);
+
+        using HttpResponseMessage stranger = await install.DownloadAsync(attachment, install.Outsider);
+        Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task A_file_that_is_not_in_the_storage_is_not_found(bool isS3)
     {
         await using Install install = await Install.StartAsync(postgres, isS3 ? containers.S3 : containers.AzureBlob);
@@ -178,6 +199,9 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
             new AttachmentCalls(_workspace, Owner).UploadAsync(new AttachmentPlace { TaskId = _task }, (name, new StreamContent(new UnmeasuredStream(content))));
 
         public Task<HttpResponseMessage> DownloadAsync(long attachment, TestWorkspace.Member member) => new AttachmentCalls(_workspace, member).DownloadAsync(attachment);
+
+        /// <summary>Asks for the file to be saved, as the viewer's Download does.</summary>
+        public Task<HttpResponseMessage> SaveAsync(long attachment) => new AttachmentCalls(_workspace, Owner).Client.GetAsync(AttachmentRoutes.DownloadPathOf(attachment), Ct);
 
         /// <summary>Takes the file of an attachment out of the storage, as a file that was never moved to it.</summary>
         public async Task ForgetFileAsync(long attachment)

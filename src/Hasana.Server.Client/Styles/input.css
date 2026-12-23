@@ -282,6 +282,179 @@
         overflow-wrap: anywhere;
     }
 
+    .attachment.is-openable {
+        position: relative;
+        border-radius: var(--radius-field);
+    }
+
+    .attachment.is-openable:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    .attachment.is-openable .attachment-name::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    .attachment.is-openable .btn {
+        position: relative;
+        z-index: 1;
+    }
+
+    .attachment-viewer {
+        position: fixed;
+        inset: 0;
+        inline-size: 100%;
+        max-inline-size: none;
+        block-size: 100dvh;
+        max-block-size: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: var(--color-base-200);
+        color: var(--color-base-content);
+    }
+
+    .attachment-viewer[open] {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .viewer-bar {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-block-end: 1px solid var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
+    .viewer-facts {
+        min-inline-size: 0;
+    }
+
+    .viewer-name {
+        display: -webkit-box;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-weight: 600;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .viewer-tools {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .viewer-place {
+        padding-inline: 0.25rem;
+        font-size: 0.875rem;
+        white-space: nowrap;
+    }
+
+    .viewer-stage {
+        position: relative;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        min-block-size: 0;
+        overflow: hidden;
+        touch-action: pan-y;
+    }
+
+    .viewer-stage:has(.viewer-picture) {
+        touch-action: none;
+    }
+
+    /* A see-through picture stays readable in the dark theme too. */
+    .viewer-picture {
+        max-inline-size: 100%;
+        max-block-size: 100%;
+        object-fit: contain;
+        background: oklch(100% 0 0);
+        cursor: zoom-in;
+        user-select: none;
+    }
+
+    .viewer-picture.is-drawing {
+        inline-size: 100%;
+        block-size: 100%;
+    }
+
+    .viewer-picture[data-zoomed] {
+        cursor: zoom-out;
+    }
+
+    .viewer-picture:not([data-loaded]) {
+        opacity: 0;
+    }
+
+    .viewer-waiting {
+        position: absolute;
+        pointer-events: none;
+    }
+
+    .viewer-picture[data-loaded] ~ .viewer-waiting {
+        display: none;
+    }
+
+    .viewer-video {
+        max-inline-size: 100%;
+        max-block-size: 100%;
+    }
+
+    .viewer-audio {
+        inline-size: min(36rem, 100% - 7.5rem);
+    }
+
+    .viewer-step {
+        position: absolute;
+        inset-block-start: calc(50% - 1.25rem);
+        z-index: 1;
+        --btn-color: var(--color-base-100);
+    }
+
+    .viewer-previous {
+        inset-inline-start: 0.5rem;
+    }
+
+    .viewer-next {
+        inset-inline-end: 0.5rem;
+    }
+
+    .viewer-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        inline-size: min(26rem, 100% - 7.5rem);
+        max-block-size: 100%;
+        overflow-y: auto;
+        padding: 1.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        text-align: center;
+    }
+
+    .viewer-card-name {
+        max-inline-size: 100%;
+        overflow-wrap: anywhere;
+        font-weight: 600;
+    }
+
+    .viewer-card .scan-state {
+        align-self: center;
+    }
+
     .attachment-chip {
         display: flex;
         align-items: center;
