@@ -4,6 +4,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalForm Id="add-section-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddSection"]" OnAccepted="OnAdded" IsInline="true">
+    <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <FormSection>
         <TextField Id="section-name" Label="@Localizer["SectionName"]" IsLabelHidden="true" Placeholder="@Localizer["AddSectionPlaceholder"]"
                    InputClass="font-semibold" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>

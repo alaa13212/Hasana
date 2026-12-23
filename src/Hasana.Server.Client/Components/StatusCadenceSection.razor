@@ -7,9 +7,8 @@
 
 @if (_view is { IsDelivery: true } view)
 {
-    <SettingPicker TValue="StatusCadence" Id="status-cadence" Heading="@Localizer["StatusCadence"]" Items="CADENCES" ItemText="Localizer.Name" Value="view.Cadence"
+    <SettingPicker TValue="StatusCadence" Id="status-cadence" Heading="@Localizer["StatusCadence"]" Intro="@Localizer["StatusCadenceHint"]" Items="CADENCES" ItemText="Localizer.Name" Value="view.Cadence"
                    ValueChanged="SetAsync" CanEdit="view.CanEdit" TeamName="@TeamName">
-        <p id="status-cadence-hint" class="text-muted text-sm">@Localizer["StatusCadenceHint"]</p>
         <RefusalAlert Refusal="Refusal"/>
     </SettingPicker>
 }

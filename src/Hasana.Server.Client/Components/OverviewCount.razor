@@ -1,9 +1,9 @@
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<a id="@Id" class="btn btn-ghost h-auto w-full justify-between py-3 text-start" href="@Href" aria-label="@Localizer["OverviewCountLink", Text.Isolated(), Count]">
-    <span>@Text</span>
-    <span class="text-2xl font-semibold" aria-hidden="true">@Count</span>
+<a id="@Id" class="@($"overview-fact {(Count == 0 ? "is-none" : IsProblem ? "is-problem" : null)}".TrimEnd())" href="@Href" aria-label="@Localizer["OverviewCountLink", Text.Isolated(), Count]">
+    <span class="fact-name">@Text</span>
+    <span class="fact-value" aria-hidden="true">@Count</span>
 </a>
 
 @code {
@@ -22,4 +22,8 @@
     /// <summary>Where the counted tasks are listed.</summary>
     [Parameter, EditorRequired]
     public string Href { get; set; } = string.Empty;
+
+    /// <summary>Whether any task counted is one that needs a remedy, so a count above none stands out.</summary>
+    [Parameter]
+    public bool IsProblem { get; set; }
 }

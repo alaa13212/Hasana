@@ -849,6 +849,9 @@
   <data name="Description" xml:space="preserve">
     <value>الوصف</value>
   </data>
+  <data name="NothingWritten" xml:space="preserve">
+    <value>لم يُكتب شيء بعد.</value>
+  </data>
   <data name="NoDescription" xml:space="preserve">
     <value>لا يوجد وصف بعد.</value>
   </data>
@@ -1556,9 +1559,6 @@
   </data>
   <data name="NoTeam" xml:space="preserve">
     <value>دون فريق</value>
-  </data>
-  <data name="RequestedBy" xml:space="preserve">
-    <value>طالب المهمة: {0}</value>
   </data>
   <data name="SuggestedAssigneeIs" xml:space="preserve">
     <value>المُسنَد إليه المقترح: {0}</value>
@@ -2931,9 +2931,6 @@
   <data name="Drafts" xml:space="preserve">
     <value>المسودات</value>
   </data>
-  <data name="NoDrafts" xml:space="preserve">
-    <value>لا مسودات. ما تكتبه ولم تحفظه أو تنشره بعد يبقى هنا.</value>
-  </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>المرفقات: {0}</value>
   </data>
@@ -3728,9 +3725,6 @@
   </data>
   <data name="YourMove" xml:space="preserve">
     <value>دورك</value>
-  </data>
-  <data name="WaitingOnOthersCount" xml:space="preserve">
-    <value>بانتظار الآخرين ({0})</value>
   </data>
   <data name="CompletedThisWeek" xml:space="preserve">
     <value>المكتمل هذا الأسبوع</value>
@@ -4659,18 +4653,6 @@
   <data name="LoadToReview" xml:space="preserve">
     <value>{0} للمراجعة</value>
   </data>
-  <data name="LoadLegendDue" xml:space="preserve">
-    <value>مستحقة هذا الأسبوع</value>
-  </data>
-  <data name="LoadLegendOpen" xml:space="preserve">
-    <value>عمل مفتوح آخر</value>
-  </data>
-  <data name="LoadLegendReviews" xml:space="preserve">
-    <value>مراجعات بانتظارهم</value>
-  </data>
-  <data name="LoadLegendCapacity" xml:space="preserve">
-    <value>السعة، {0} مهام مفتوحة</value>
-  </data>
   <data name="NeedsItBy" xml:space="preserve">
     <value>يحتاجها بحلول {0}</value>
   </data>
@@ -4690,16 +4672,13 @@
     <value>في الوارد</value>
   </data>
   <data name="IntakeAgeHours" xml:space="preserve">
-    <value>{0} ساعة في الوارد</value>
+    <value>{0} ساعة</value>
   </data>
   <data name="IntakeAgeDays" xml:space="preserve">
-    <value>{0} يوم في الوارد</value>
+    <value>{0} يوم</value>
   </data>
   <data name="IntakeOf" xml:space="preserve">
     <value>وارد {0}</value>
-  </data>
-  <data name="IntakeIntro" xml:space="preserve">
-    <value>طلبات تنتظر من يتولاها في الفريق.</value>
   </data>
   <data name="InboxViewAll" xml:space="preserve">
     <value>الكل</value>
@@ -6141,9 +6120,6 @@
   <data name="RefusalPortfolioCycle" xml:space="preserve">
     <value>لا يمكن أن تدرج المحفظة نفسها، مباشرة أو عبر المحافظ التي فيها.</value>
   </data>
-  <data name="BackToPortfolio" xml:space="preserve">
-    <value>العودة إلى {0}</value>
-  </data>
   <data name="OnlyCompletedPortfolioProjects" xml:space="preserve">
     <value>كل المشاريع في هذه المحفظة مكتملة.</value>
   </data>
@@ -6197,9 +6173,6 @@
   </data>
   <data name="PortfolioColumnWaitingInIntake" xml:space="preserve">
     <value>بانتظار طلبات الفريق</value>
-  </data>
-  <data name="PortfolioMilestonesReached" xml:space="preserve">
-    <value>{0} من {1}</value>
   </data>
   <data name="PortfolioCardKind" xml:space="preserve">
     <value>محفظة</value>
@@ -6566,5 +6539,98 @@
   </data>
   <data name="DrawDependency" xml:space="preserve">
     <value>اسحب إلى شريط آخر لتنتظر مهمته هذه المهمة</value>
+  </data>
+  <data name="SectionTasks" xml:space="preserve">
+    <value>المهام في {0}</value>
+  </data>
+  <data name="AddProjectTask" xml:space="preserve">
+    <value>إضافة مهمة</value>
+  </data>
+  <data name="ProjectColumn" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="ViewsUnsaved" xml:space="preserve">
+    <value>العروض، بتغييرات غير محفوظة</value>
+  </data>
+  <data name="ProjectDatesOf" xml:space="preserve">
+    <value>تواريخ المشروع: {0}</value>
+  </data>
+  <data name="ProjectFinishBy" xml:space="preserve">
+    <value>الانتهاء المستهدف {0}</value>
+  </data>
+  <data name="ProjectStartsOn" xml:space="preserve">
+    <value>يبدأ {0}</value>
+  </data>
+  <data name="SetProjectDates" xml:space="preserve">
+    <value>تحديد تواريخ المشروع</value>
+  </data>
+  <data name="MoveOf" xml:space="preserve">
+    <value>الدور على {0}</value>
+  </data>
+  <data name="VerdictCommentOnly" xml:space="preserve">
+    <value>تعليق فقط</value>
+  </data>
+  <data name="Requester" xml:space="preserve">
+    <value>طالب المهمة</value>
+  </data>
+  <data name="PortfolioProjectCount" xml:space="preserve">
+    <value>المشاريع: {0}</value>
+  </data>
+  <data name="ProjectDatesColumn" xml:space="preserve">
+    <value>التواريخ</value>
+  </data>
+  <data name="YourRoleColumn" xml:space="preserve">
+    <value>دورك</value>
+  </data>
+  <data name="RoleOf" xml:space="preserve">
+    <value>دور {0}</value>
+  </data>
+  <data name="RequestColumn" xml:space="preserve">
+    <value>الطلب</value>
+  </data>
+  <data name="RequestedByColumn" xml:space="preserve">
+    <value>طالب المهمة</value>
+  </data>
+  <data name="NeededByColumn" xml:space="preserve">
+    <value>مطلوبة بحلول</value>
+  </data>
+  <data name="NeedsItByWords" xml:space="preserve">
+    <value>مطلوبة بحلول</value>
+  </data>
+  <data name="WaitingColumn" xml:space="preserve">
+    <value>الانتظار</value>
+  </data>
+  <data name="Progress" xml:space="preserve">
+    <value>التقدم</value>
+  </data>
+  <data name="IntakeAgeMinutes" xml:space="preserve">
+    <value>{0} د</value>
+  </data>
+  <data name="IntakeAgeNow" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="NoStatusYet" xml:space="preserve">
+    <value>لا حالة بعد</value>
+  </data>
+  <data name="EditProjectDescription" xml:space="preserve">
+    <value>عدّل الوصف</value>
+  </data>
+  <data name="DecisionsOutcome" xml:space="preserve">
+    <value>النتيجة</value>
+  </data>
+  <data name="AssigneeOfTask" xml:space="preserve">
+    <value>المُسنَد إليه في {0}: {1}</value>
+  </data>
+  <data name="DueDateOfTask" xml:space="preserve">
+    <value>تاريخ استحقاق {0}: {1}</value>
+  </data>
+  <data name="MilestoneDateOfTask" xml:space="preserve">
+    <value>تاريخ المعلم {0}: {1}</value>
+  </data>
+  <data name="NobodyToAssign" xml:space="preserve">
+    <value>لا يوجد من يمكنك الإسناد إليه هنا.</value>
+  </data>
+  <data name="ShowOnTimeline" xml:space="preserve">
+    <value>أظهِر {0} على المخطط الزمني</value>
   </data>
 </root>

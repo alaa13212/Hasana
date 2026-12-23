@@ -55,6 +55,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         InboxItemView arabic = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
 
         Assert.Equal(($"{Isolated("Mona Al-Saud")} assigned you {Isolated("Sketch the hero")}", NoticeKind.Assigned, _task, "Mona Al-Saud"), (english.Text, english.Kind, english.TaskId, english.Actor.Name));
+        Assert.Equal("Sketch the hero", english.Subject);
         Assert.Equal($"أُسندت إليك المهمة {Isolated("Sketch the hero")} بواسطة {Isolated("Mona Al-Saud")}", arabic.Text);
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct));
     }

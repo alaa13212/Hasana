@@ -9,6 +9,8 @@ const FLAG = "[data-timeline-flag]";
 const UNSCHEDULED = "[data-timeline-unscheduled]";
 const FOLD = ".timeline-fold";
 const DOT = ".timeline-dot";
+/** The part of a task's name that has to be in sight for its row to need no pointer to it. */
+const LEAST_NAME_IN_SIGHT = 0.65;
 const LINE = "[data-line]";
 const DRAWING = ".timeline-drawing path";
 const WHOLE_BAR = "Bar";
@@ -420,6 +422,35 @@ export function enableTimeline(timeline, receiver) {
         event.preventDefault();
     }
 
+    /** Marks each row whose task lies out of sight with the side it lies on. */
+    function pointAway() {
+        away = 0;
+        const { left, right } = areaOf(chart);
+        const places = Array.from(chart.querySelectorAll(BAR), bar => ({
+            row: bar.parentElement,
+            bar: bar.getBoundingClientRect(),
+            name: bar.querySelector(".timeline-label").getBoundingClientRect(),
+        }));
+        for (const { row, bar, name } of places) {
+            const side = name.right - name.width * LEAST_NAME_IN_SIGHT < left ? "before" : bar.left > right - EDGE_PX / 2 ? "after" : null;
+            if (side)
+                row.dataset.away = side;
+            else
+                delete row.dataset.away;
+        }
+    }
+
+    function pointAwaySoon() {
+        away ||= requestAnimationFrame(pointAway);
+    }
+
+    let away = 0;
+    const resized = new ResizeObserver(pointAwaySoon);
+    const changed = new MutationObserver(pointAwaySoon);
+    resized.observe(chart);
+    changed.observe(chart, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+    chart.addEventListener("scroll", pointAwaySoon, { passive: true });
+
     timeline.addEventListener("pointerdown", start);
     timeline.addEventListener("dragstart", preventDefault);
     timeline.addEventListener("contextmenu", keepStill);
@@ -431,6 +462,10 @@ export function enableTimeline(timeline, receiver) {
         if (press)
             end();
 
+        cancelAnimationFrame(away);
+        resized.disconnect();
+        changed.disconnect();
+        chart.removeEventListener("scroll", pointAwaySoon);
         timeline.removeEventListener("pointerdown", start);
         timeline.removeEventListener("dragstart", preventDefault);
         timeline.removeEventListener("contextmenu", keepStill);

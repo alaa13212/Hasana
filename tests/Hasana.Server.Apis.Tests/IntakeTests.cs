@@ -41,6 +41,18 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_projects_row_names_the_team_its_task_is_assigned_to()
+    {
+        long own = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Frame the page");
+        await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
+
+        ProjectDetail project = await _cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId, Filter = TaskFilter.All }, Ct);
+
+        Dictionary<long, string?> teams = project.Sections.SelectMany(section => section.Tasks).ToDictionary(task => task.Id, task => task.AssigneeTeamName);
+        Assert.Equal(("Engineering", null), (teams[_task], teams[own]));
+    }
+
+    [Fact]
     public async Task A_projects_row_tells_whether_its_task_waits_in_an_Intake()
     {
         long frame = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Frame the page");

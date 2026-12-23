@@ -1,13 +1,19 @@
 @using Hasana.Domain.Projects
 @inject IStringLocalizer<Strings> Localizer
 
-<p id="@Id" class="text-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
-    <span>@Localizer["ProgressTasks", Progress.CompletedTaskCount, Progress.TaskCount]</span>
+<p id="@Id" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+    <span class="flex items-center gap-2">
+        <span class="text-muted">@Localizer["Progress"]</span>
+        <ProgressFigure DoneCount="Progress.CompletedTaskCount" Count="Progress.TaskCount" Text="@Localizer["ProgressTasks", Progress.CompletedTaskCount, Progress.TaskCount]"/>
+    </span>
     @if (Progress.MilestoneCount > 0)
     {
-        <span>@Localizer["ProgressMilestones", Progress.ReachedMilestoneCount, Progress.MilestoneCount]</span>
+        <span class="flex items-center gap-2">
+            <span class="text-muted">@Localizer["Milestones"]</span>
+            <ProgressFigure DoneCount="Progress.ReachedMilestoneCount" Count="Progress.MilestoneCount" Text="@Localizer["ProgressMilestones", Progress.ReachedMilestoneCount, Progress.MilestoneCount]"/>
+        </span>
     }
-    <span>@Localizer["ProgressLateTasks", Progress.LateTaskCount]</span>
+    <span class="text-muted">@Localizer["ProgressLateTasks", Progress.LateTaskCount]</span>
 </p>
 
 @code {

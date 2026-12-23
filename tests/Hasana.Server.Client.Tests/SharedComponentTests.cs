@@ -47,7 +47,7 @@ public sealed class SharedComponentTests : LocalisedContextBase
         IRenderedComponent<ItemList<string>> empty = RenderList([]);
         IRenderedComponent<ItemList<string>> full = RenderList(NAMES);
 
-        Assert.NotEmpty(loading.Find("p").TextContent);
+        Assert.NotEmpty(loading.Find("[role=status]").TextContent.Trim());
         Assert.Equal("Nobody yet", empty.Find("p").TextContent);
         Assert.Equal(["Huda", "Omar"], full.FindAll("li").Select(row => row.TextContent));
         Assert.Equal("person-Omar", full.FindAll("li")[1].Id);

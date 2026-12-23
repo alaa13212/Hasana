@@ -1,0 +1,74 @@
+@using Hasana.Application.Teams
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Team.Name" IsTyped="true" TileId="Team.Id" Crumbs="Crumbs">
+    <Facts>
+        @if (Standing is { } standing)
+        {
+            <p id="your-standing">@standing</p>
+            <span aria-hidden="true">·</span>
+        }
+        <span>@Localizer["MemberCount", Team.MemberCount]</span>
+    </Facts>
+    <Actions>
+        @Menu
+    </Actions>
+</PageHeading>
+<div class="view-bar">
+    <ViewTabs Id="team-views">
+        <ViewTab Id="team-overview" IsSelected="Selected == TeamView.Overview" Href="@TeamPage.RouteOf(Team.Id)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
+        <ViewTab Id="team-intake" IsSelected="Selected == TeamView.Intake" Href="@IntakePage.PathOf(Team.Id)" Icon="IconName.Inbox">@Localizer["Intake"]</ViewTab>
+        @if (Selected == TeamView.Workload || Team.Rights.Has(TeamRight.SeeWorkload))
+        {
+            <ViewTab Id="team-workload" IsSelected="Selected == TeamView.Workload" Href="@WorkloadPage.PathOf(Team.Id)" Icon="IconName.Calendar">@Localizer["Workload"]</ViewTab>
+        }
+    </ViewTabs>
+    @Tools
+</div>
+
+@code {
+    /// <summary>How many tabs a team has for someone who may open all of them.</summary>
+    public const int TAB_COUNT = 3;
+
+    /// <summary>The team the page is about.</summary>
+    [Parameter, EditorRequired]
+    public TeamSummary Team { get; set; } = null!;
+
+    /// <summary>Every team in the workspace, the ones above this one among them.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+
+    /// <summary>The view the page shows.</summary>
+    [Parameter]
+    public TeamView Selected { get; set; }
+
+    /// <summary>The menu of what is rarely done to the team; null for none.</summary>
+    [Parameter]
+    public RenderFragment? Menu { get; set; }
+
+    /// <summary>What changes how the view shows, at the end of the tabs' line; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
+
+    /// <summary>The team tree, then the teams above this one, the top of the tree first; null at the top of the tree.</summary>
+    private IReadOnlyList<Crumb>? Crumbs => Team.ParentId is null
+        ? null
+        :
+        [
+            new(TeamsPage.ROUTE, Localizer["Teams"], IsTyped: false),
+            .. new TeamTree(Teams.Select(team => team.ToNode())).AncestorsOf(Team.Id).Reverse()
+                .Select(id => Teams.Single(team => team.Id == id))
+                .Select(ancestor => new Crumb(TeamPage.RouteOf(ancestor.Id), ancestor.Name, IsTyped: true)),
+        ];
+
+    /// <summary>What the person is to the team; null for nothing.</summary>
+    private string? Standing => Team.Rights switch
+    {
+        { Role: { } role } => Localizer["YourRole", Localizer.Name(role)].Value,
+        { } rights when rights.Has(TeamRight.Lead) => Localizer["YouLeadAbove"].Value,
+        { } rights when rights.Has(TeamRight.Dispatch) => Localizer["YouDispatchAbove"].Value,
+        _ => null,
+    };
+}

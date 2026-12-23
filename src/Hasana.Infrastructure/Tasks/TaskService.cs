@@ -125,6 +125,17 @@ internal sealed class TaskService(
             task.IsMilestone, task.MayMarkMilestone(canChange));
     }
 
+    public async Task<IReadOnlyList<TaskRowRights>> GetRowRightsAsync(TaskRowRightsQuery query, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<TaskItem> listed = db.Tasks.Where(scope.Tasks).Where(task => query.TaskIds.Contains(task.Id));
+        Dictionary<long, long> teams = await listed.Select(task => new { task.Id, TeamId = task.AssigneeTeamId ?? task.Project.TeamId })
+            .ToDictionaryAsync(task => task.Id, task => task.TeamId, cancellationToken);
+        IReadOnlySet<long> assigning = await hands.ListAssigningTeamsAsync(cancellationToken);
+        Dictionary<long, TaskDateRights> dates = (await tasks.ReadDateRightsAsync(listed, null, cancellationToken)).ToDictionary(right => right.TaskId);
+        return teams.Select(task => new TaskRowRights(task.Key, assigning.Contains(task.Value), dates.GetValueOrDefault(task.Key))).ToList();
+    }
+
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);

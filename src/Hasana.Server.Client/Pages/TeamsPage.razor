@@ -4,25 +4,28 @@
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["Teams"]">
-    <Actions>
-        @if (_list is { CanCreateTopTeam: true })
-        {
-            <FormDialog Id="create-team" Title="@Localizer["CreateTeam"]" Model="_newTeam" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="LoadAsync">
-                <TextField Id="team-name" Label="@Localizer["TeamName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTeam.Name"/>
-            </FormDialog>
-        }
-    </Actions>
-</PageHeading>
+<PaneLayout>
+    <ChildContent>
+        <PageHeading Text="@Localizer["Teams"]"/>
 
-@if (_list is null)
-{
-    <p>@Localizer["Loading"]</p>
-}
-else
-{
-    <TeamTreeMenu Teams="_list.Teams" EmptyText="@Localizer["NoTeams"]"/>
-}
+        @if (_list is null)
+        {
+            <Loading Shape="LoadingShape.Rows" RowCount="8"/>
+        }
+        else
+        {
+            @if (_list.CanCreateTopTeam)
+            {
+                <div class="view-toolbar">
+                    <FormDialog Id="create-team" Title="@Localizer["CreateTeam"]" Model="_newTeam" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="LoadAsync">
+                        <TextField Id="team-name" Label="@Localizer["TeamName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTeam.Name"/>
+                    </FormDialog>
+                </div>
+            }
+            <TeamTreeMenu Teams="_list.Teams" EmptyText="@Localizer["NoTeams"]" EmptyAction="@(_list.CanCreateTopTeam ? CreateLink : null)"/>
+        }
+    </ChildContent>
+</PaneLayout>
 
 @code {
     /// <summary>Where the team tree lives.</summary>
@@ -30,6 +33,8 @@ else
 
     private readonly NewTeamForm _newTeam = new();
     private TeamList? _list;
+
+    private RenderFragment CreateLink => @<DialogLink DialogId="create-team" Text="@Localizer["CreateTeam"]"/>;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

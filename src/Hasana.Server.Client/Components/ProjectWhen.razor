@@ -1,0 +1,27 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Project is not { StartDate: null, TargetFinish: null })
+{
+    <span class="@($"truncate {(Project.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Localizer["ProjectDatesOf", Localizer.ProjectDates(Range, Range.ToShortDates()).Isolated()]">
+        @Localizer.ProjectDates(Range, Today is { } today ? Localizer.ShortDates(Range, today) : Range.ToShortDates())
+        @if (Project.IsLate)
+        {
+            <span class="project-late sr-only">@Localizer["ProjectLate"]</span>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The project whose start date and Target finish are shown; nothing shows when it has neither.</summary>
+    [Parameter, EditorRequired]
+    public ProjectSummary Project { get; set; } = null!;
+
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    private DateRange Range => new(Project.StartDate, Project.TargetFinish);
+}

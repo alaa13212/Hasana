@@ -1,0 +1,26 @@
+<p id="@Id" class="@($"empty-line text-muted {Class}")" tabindex="@(IsFocusable ? -1 : null)">@Text@if (Action is not null)
+{
+    @(" ")@Action
+}</p>
+
+@code {
+    /// <summary>The line's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>What is not there yet.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The action that fills the list, right after the words; null for none.</summary>
+    [Parameter]
+    public RenderFragment? Action { get; set; }
+
+    /// <summary>Classes added to the line; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Whether code may move the focus to the line.</summary>
+    [Parameter]
+    public bool IsFocusable { get; set; }
+}

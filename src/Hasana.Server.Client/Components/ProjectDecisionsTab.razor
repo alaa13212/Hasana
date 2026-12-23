@@ -10,101 +10,90 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="project-decisions" class="flex flex-col gap-3">
-    @if (_shown is { CanRecord: true })
+    @if (_shown is { CanRecord: true } || CanFilter)
     {
-        <RecordDecisionDialog Id="record-decision" Projects="RecordIn" ButtonClass="btn-primary btn-sm self-start" OnRecorded="LoadAsync"/>
+        <div class="view-toolbar">
+            @if (_shown is { CanRecord: true })
+            {
+                <RecordDecisionDialog Id="record-decision" Projects="RecordIn" ButtonClass="btn-primary btn-sm" OnRecorded="LoadAsync"/>
+            }
+            @if (CanFilter)
+            {
+                <button id="decisions-filter-chip" type="button" class="@($"btn btn-sm sm:hidden {(FilterCount > 0 ? "btn-active filter-on" : "btn-ghost")}")"
+                        aria-expanded="@(_isFilterOpen ? "true" : "false")" aria-controls="decisions-filters" @onclick="() => _isFilterOpen = !_isFilterOpen">
+                    <Icon Name="IconName.Filter" Class="size-4"/>
+                    @(FilterCount == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", FilterCount])
+                </button>
+                <div id="decisions-filters" class="@($"decision-filters {(_isFilterOpen ? "is-open" : null)}".TrimEnd())">
+                    <input id="decisions-text" type="search" class="input input-sm" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Text"
+                           placeholder="@Localizer["DecisionsSearchText"]" aria-label="@Localizer["DecisionsSearchText"]" @oninput="args => TextAsync(args.Value)"/>
+                    <OptionPicker TValue="long?" Id="decisions-decider" Class="select-sm" Label="@Localizer["Decider"]" IsLabelHidden="true" Items="DeciderIds"
+                                  ItemText="DeciderText" Value="_query.DeciderId" ValueChanged="DeciderAsync"/>
+                    <input id="decisions-source" type="search" class="input input-sm" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Source"
+                           placeholder="@Localizer["DecisionsSource"]" aria-label="@Localizer["DecisionsSource"]" @oninput="args => SourceAsync(args.Value)"/>
+                </div>
+            }
+        </div>
     }
-    <button id="decisions-filter-chip" type="button" class="@($"btn btn-sm self-start sm:hidden {(FilterCount > 0 ? "btn-active filter-on" : "btn-ghost")}")"
-            aria-expanded="@(_isFilterOpen ? "true" : "false")" aria-controls="decisions-filters" @onclick="() => _isFilterOpen = !_isFilterOpen">
-        <Icon Name="IconName.Filter" Class="size-4"/>
-        @(FilterCount == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", FilterCount])
-    </button>
-    <div id="decisions-filters" class="@($"{(_isFilterOpen ? "flex" : "hidden")} flex-col gap-2 sm:flex sm:flex-row sm:flex-wrap sm:items-center")">
-        <input id="decisions-text" type="search" class="input input-sm w-full sm:w-64" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Text"
-               placeholder="@Localizer["DecisionsSearchText"]" aria-label="@Localizer["DecisionsSearchText"]" @oninput="args => TextAsync(args.Value)"/>
-        <OptionPicker TValue="long?" Id="decisions-decider" Class="select-sm w-full sm:w-auto" Label="@Localizer["Decider"]" IsLabelHidden="true" Items="DeciderIds"
-                      ItemText="DeciderText" Value="_query.DeciderId" ValueChanged="DeciderAsync"/>
-        <input id="decisions-source" type="search" class="input input-sm w-full sm:w-56" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Source"
-               placeholder="@Localizer["DecisionsSource"]" aria-label="@Localizer["DecisionsSource"]" @oninput="args => SourceAsync(args.Value)"/>
-    </div>
 
     <RefusalAlert Refusal="Refusal"/>
     @if (_shown is not { } shown)
     {
-        <p>@Localizer["Loading"]</p>
+        <Loading Shape="LoadingShape.Rows"/>
     }
-    else if (shown.Items.Count == 0 && shown.Withdrawn.Items.Count == 0 && shown.Superseded.Items.Count == 0)
+    else if (IsEmpty(shown))
     {
-        <p id="decisions-empty" class="text-muted">@Localizer[FilterCount > 0 ? "NoDecisionsMatchFilter" : "NoProjectDecisions"]</p>
+        <EmptyLine Id="decisions-empty" Text="@Localizer[FilterCount > 0 ? "NoDecisionsMatchFilter" : "NoProjectDecisions"]"/>
     }
     else
     {
         @if (shown.Items.Count > 0)
         {
-            <div class="overflow-x-auto">
-                <table class="decision-table table">
-                    <thead>
-                        <tr>
-                            <th>@Localizer["DecisionsWhat"]</th>
-                            <th>@Localizer["Decider"]</th>
-                            <th>@Localizer["DecisionsDate"]</th>
-                            <th>@Localizer["DecisionsSource"]</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (ProjectDecisionEntry entry in shown.Items)
-                        {
-                            @if (entry.Asked is { } decision)
+            <ItemTable TItem="ProjectDecisionEntry" Id="decision-list" Class="decision-table" Columns="Columns" Items="shown.Items" ItemId="RowIdOf" ItemKey="entry => entry.Key" ItemClass="_ => null"
+                       EmptyText="@string.Empty">
+                <ItemTemplate Context="entry">
+                    @if (entry.Asked is { } decision)
+                    {
+                        <div class="item-name decision-what"><ProjectDecisionWhat Decision="decision"/></div>
+                        <span class="item-cell"><span class="truncate"><UserText Text="@decision.Decider.Name"/></span></span>
+                        <span class="item-cell whitespace-nowrap"><RelativeTime At="decision.DecidedAt"/></span>
+                        <span class="item-cell">
+                            <button type="button" class="decision-source link truncate text-start" title="@decision.TaskName" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
+                                <UserText Text="@decision.TaskName"/>
+                            </button>
+                        </span>
+                        <span class="item-cell"><DecisionTag Outcome="decision.Result.Outcome"/></span>
+                    }
+                    else if (entry.Recorded is { } recorded)
+                    {
+                        <div class="item-name decision-what">
+                            <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="font-medium" OnOpen="Open"/>
+                        </div>
+                        <span class="item-cell"><span class="truncate"><UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/></span></span>
+                        <span class="item-cell whitespace-nowrap" title="@recorded.DecidedOn.ToShortDate()">@Localizer.ShortDate(recorded.DecidedOn, Today)</span>
+                        <span id="@($"recorded-decision-source-{recorded.Id}")" class="item-cell">
+                            @if (recorded.FirstTask is { } first)
                             {
-                                <tr @key="entry.Key" id="@($"project-decision-{decision.RequestId}")">
-                                    <td class="decision-what"><ProjectDecisionWhat Decision="decision"/></td>
-                                    <td><UserText Text="@decision.Decider.Name"/></td>
-                                    <td class="whitespace-nowrap"><RelativeTime At="decision.DecidedAt"/></td>
-                                    <td>
-                                        <button type="button" class="decision-source link text-start" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
-                                            <UserText Text="@decision.TaskName"/>
-                                        </button>
-                                    </td>
-                                    <td><DecisionTag Outcome="decision.Result.Outcome"/></td>
-                                </tr>
+                                @if (first.Id is { } taskId)
+                                {
+                                    <button type="button" class="decision-source link truncate text-start" title="@first.Name" @onclick="() => OnOpen.InvokeAsync(taskId)">
+                                        <UserText Text="@(first.Name!)"/>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <HiddenTaskName Task="first" Class="text-muted"/>
+                                }
+                                @if (recorded.TaskCount > 1)
+                                {
+                                    <span class="text-muted whitespace-nowrap">@Localizer["RecordedDecisionMoreTasks", recorded.TaskCount - 1]</span>
+                                }
                             }
-                            else if (entry.Recorded is { } recorded)
-                            {
-                                <tr @key="entry.Key" id="@($"recorded-decision-{recorded.Id}")">
-                                    <td class="decision-what">
-                                        <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="font-medium" OnOpen="Open"/>
-                                    </td>
-                                    <td><UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/></td>
-                                    <td class="whitespace-nowrap">@recorded.DecidedOn.ToShortDate()</td>
-                                    <td id="@($"recorded-decision-source-{recorded.Id}")">
-                                        @if (recorded.FirstTask is { } first)
-                                        {
-                                            <span class="flex flex-wrap items-baseline gap-x-2">
-                                                @if (first.Id is { } taskId)
-                                                {
-                                                    <button type="button" class="decision-source link text-start" @onclick="() => OnOpen.InvokeAsync(taskId)">
-                                                        <UserText Text="@(first.Name!)"/>
-                                                    </button>
-                                                }
-                                                else
-                                                {
-                                                    <HiddenTaskName Task="first" Class="text-muted"/>
-                                                }
-                                                @if (recorded.TaskCount > 1)
-                                                {
-                                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["RecordedDecisionMoreTasks", recorded.TaskCount - 1]</span>
-                                                }
-                                            </span>
-                                        }
-                                    </td>
-                                    <td><DecisionTag IsRecorded="true"/></td>
-                                </tr>
-                            }
-                        }
-                    </tbody>
-                </table>
-            </div>
+                        </span>
+                        <span class="item-cell"><DecisionTag IsRecorded="true"/></span>
+                    }
+                </ItemTemplate>
+            </ItemTable>
             @if (shown.HasMore)
             {
                 <ActionButton Id="decisions-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMore"]" OnClick="MoreAsync"/>
@@ -172,6 +161,14 @@
 
     private int FilterCount => (string.IsNullOrWhiteSpace(_query.Text) ? 0 : 1) + (_query.DeciderId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(_query.Source) ? 0 : 1);
 
+    /// <summary>Whether there is a Decision to filter, or a filter to take off.</summary>
+    private bool CanFilter => FilterCount > 0 || (_shown is { } shown && !IsEmpty(shown));
+
+    private DateOnly Today => DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
+
+    private IReadOnlyList<ItemColumn> Columns =>
+        [new(Localizer["DecisionsWhat"]), new(Localizer["Decider"]), new(Localizer["DecisionsDate"]), new(Localizer["DecisionsSource"]), new(Localizer["DecisionsOutcome"])];
+
     private IReadOnlyList<ProjectChoice> RecordIn => [new ProjectChoice(ProjectId, Detail.Name)];
 
     private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
@@ -190,6 +187,10 @@
     public void Dispose() => _typing.Dispose();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _shown = await Decisions.GetAsync(_query, cancellationToken);
+
+    private static bool IsEmpty(ProjectDecisions shown) => shown.Items.Count == 0 && shown.Withdrawn.Items.Count == 0 && shown.Superseded.Items.Count == 0;
+
+    private static string RowIdOf(ProjectDecisionEntry entry) => entry.Asked is { } asked ? $"project-decision-{asked.RequestId}" : $"recorded-decision-{entry.Recorded!.Id}";
 
     private string DeciderText(long? personId) => _shown?.Deciders.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["DecisionsAnyDecider"];
 

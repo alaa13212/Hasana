@@ -7,49 +7,43 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["InvitePeople"]">
-    <Actions>
-        @if (Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin)
+<SettingsLayout Heading="@Localizer["InvitePeople"]" Intro="@(IsAllowed ? Localizer["InviteIntro", InviteLink.LIFETIME.Days].Value : null)" IsWide="true">
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+
+        @if (IsAllowed)
         {
-            <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
-                <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
-                           @bind-Value="_form.Name"/>
-                <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
-            </FormDialog>
+            <div class="view-toolbar">
+                <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
+                    <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
+                               @bind-Value="_form.Name"/>
+                    <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
+                </FormDialog>
+            </div>
+            @if (_sent is not null)
+            {
+                <div id="sent-invite" class="notice-block" role="status">
+                    <p><strong><UserText Text="@_sentTo"/></strong> @(_sent.IsEmailed ? Localizer["InviteEmailed"] : Localizer["InviteNotEmailed"])</p>
+                    <CopyLink Id="invite-link" Label="@Localizer["InviteLink"]" Link="@LinkOf(_sent)"/>
+                </div>
+            }
+
+            <PageSection Heading="@Localizer["WaitingInvites"]" Class="is-tabled">
+                <ItemTable TItem="WaitingInvite" Class="invite-table" Columns="Columns" Items="_invites" EmptyText="@Localizer["NoWaitingInvites"]" ItemId="@(invite => $"invite-{invite.Id}")"
+                           ItemKey="invite => invite.Id" ItemClass="_ => null">
+                    <ItemTemplate Context="invite">
+                        <span class="item-name"><span class="item-words font-medium" title="@invite.Name"><UserText Text="@invite.Name"/></span></span>
+                        <span class="item-cell person-email"><span class="truncate" title="@invite.Email"><UserText Text="@invite.Email"/></span></span>
+                        <span class="item-cell @(invite.IsExpired ? "text-error" : null)">@ExpiryOf(invite)</span>
+                        <span class="item-cell invite-resend">
+                            <ActionButton Class="btn-ghost btn-sm" Text="@Localizer["Resend"]" OnClick="() => ResendAsync(invite)"/>
+                        </span>
+                    </ItemTemplate>
+                </ItemTable>
+            </PageSection>
         }
-    </Actions>
-</PageHeading>
-
-<div class="flex max-w-xl flex-col gap-6">
-    <RefusalAlert Refusal="Refusal"/>
-
-    @if (Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin)
-    {
-        <p>@Localizer["InviteIntro", InviteLink.LIFETIME.Days]</p>
-
-        @if (_sent is not null)
-        {
-            <section id="sent-invite" class="flex flex-col gap-2 rounded-box bg-base-200 p-4" role="status">
-                <p class="font-bold"><UserText Text="@_sentTo"/></p>
-                <p>@(_sent.IsEmailed ? Localizer["InviteEmailed"] : Localizer["InviteNotEmailed"])</p>
-                <CopyLink Id="invite-link" Label="@Localizer["InviteLink"]" Link="@LinkOf(_sent)"/>
-            </section>
-        }
-
-        <PageSection Heading="@Localizer["WaitingInvites"]">
-            <ItemList TItem="WaitingInvite" Items="_invites" EmptyText="@Localizer["NoWaitingInvites"]" ItemId="@(invite => $"invite-{invite.Id}")">
-                <ItemTemplate Context="invite">
-                    <div class="list-col-grow min-w-0">
-                        <p><UserText Text="@invite.Name"/></p>
-                        <p class="text-sm"><UserText Text="@invite.Email"/></p>
-                        <p class="text-sm @(invite.IsExpired ? "text-error" : "opacity-70")">@ExpiryOf(invite)</p>
-                    </div>
-                    <ActionButton Class="btn-sm" Text="@Localizer["Resend"]" OnClick="() => ResendAsync(invite)"/>
-                </ItemTemplate>
-            </ItemList>
-        </PageSection>
-    }
-</div>
+    </ChildContent>
+</SettingsLayout>
 
 @code {
     /// <summary>Where workspace admins invite people.</summary>
@@ -59,6 +53,10 @@
     private IReadOnlyList<WaitingInvite>? _invites;
     private SentInvite? _sent;
     private string _sentTo = string.Empty;
+
+    private bool IsAllowed => Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin;
+
+    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Email"], "person-email"), new(Localizer["InviteLink"]), new(string.Empty)];
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

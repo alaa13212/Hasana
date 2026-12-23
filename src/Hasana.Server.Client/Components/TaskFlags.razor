@@ -1,0 +1,16 @@
+@using Hasana.Application.Tasks
+
+@if (Task.IsToReassign)
+{
+    <ReassignmentFlag/>
+}
+@if (!Task.IsMilestone && Task.PushCount + Task.ShiftPushCount > 0)
+{
+    <span class="task-pushes"><PushCountBadges PushCount="Task.PushCount" ShiftPushCount="Task.ShiftPushCount"/></span>
+}
+
+@code {
+    /// <summary>The task whose marks follow its name in a list: whether it awaits reassignment, and how often its Due date was pushed.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+}

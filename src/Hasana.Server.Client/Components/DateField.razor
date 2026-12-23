@@ -1,14 +1,19 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
 
 @if (Calendar is { } calendar)
 {
     <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="IsIconShown" HasShortcuts="HasShortcuts" Placeholder="@Placeholder"
-                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged"/>
+                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsShort="Today is not null"/>
 }
 else
 {
-    <span id="@Id" class="@($"text-sm {Colour}")">@(Start is { } from ? $"{from.ToShortDate()} – " : null)@(Value?.ToShortDate() ?? Placeholder)</span>
+    @if (IsIconShown)
+    {
+        <Icon Name="IconName.Calendar" Class="property-icon size-4"/>
+    }
+    <span id="@Id" class="@($"text-sm {Colour}")" title="@(Value is null || Today is null ? null : Dates.ToShortDates())">@(Value is null ? Placeholder : Today is { } today ? Localizer.ShortDates(Dates, today) : Dates.ToShortDates())</span>
 }
 
 @code {
@@ -44,6 +49,10 @@ else
     [Parameter]
     public EventCallback<DateRange> RangeChanged { get; set; }
 
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
     /// <summary>What shows while there is no date.</summary>
     [Parameter]
     public string? Placeholder { get; set; }
@@ -60,13 +69,15 @@ else
     [Parameter]
     public string? TriggerClass { get; set; }
 
-    /// <summary>Whether the picker's trigger shows a calendar icon.</summary>
+    /// <summary>Whether a calendar icon leads the date.</summary>
     [Parameter]
     public bool IsIconShown { get; set; }
 
     /// <summary>Whether the picker offers today, tomorrow and next week above its calendar.</summary>
     [Parameter]
     public bool HasShortcuts { get; set; }
+
+    private DateRange Dates => new(Start, Value);
 
     /// <summary>Red when late, muted while unset or muted.</summary>
     private string? Colour => IsLate ? "text-error font-medium" : Value is null || IsMuted ? "text-muted" : null;

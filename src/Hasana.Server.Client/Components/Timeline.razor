@@ -23,27 +23,41 @@
 
 @if (_calendar is { } calendar && _scale is { } scale)
 {
-    <div id="timeline" class="timeline">
-        <div class="timeline-tools">
-            <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
-            <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
-            @if (_unscheduled.Count > 0)
-            {
-                <ActionButton Id="timeline-unscheduled-toggle" Class="@($"btn-sm timeline-unscheduled-toggle {(_isUnscheduledOpen ? "btn-soft" : "btn-ghost")}")" Text="@Localizer["Unscheduled"]" OnClick="() => _isUnscheduledOpen = !_isUnscheduledOpen"
-                              aria-expanded="@(_isUnscheduledOpen ? "true" : "false")" aria-controls="@UNSCHEDULED_ID">
-                    @Localizer["Unscheduled"]
-                    <span class="badge badge-sm">@_unscheduled.Count.ToString(CultureInfo.CurrentCulture)</span>
-                </ActionButton>
-            }
+    <div class="view-toolbar timeline-tools">
+        @if (Detail.CanEdit)
+        {
+            <ActionButton Id="@ADD_ID" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" OnClick="BeginAdd">
+                <Icon Name="IconName.Plus" Class="size-4"/>
+                @Localizer["AddProjectTask"]
+            </ActionButton>
+        }
+        <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Class="is-segmented" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
+        <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
+        @if (_unscheduled.Count > 0)
+        {
+            <ActionButton Id="timeline-unscheduled-toggle" Class="btn-ghost btn-sm timeline-unscheduled-toggle" Text="@Localizer["Unscheduled"]" OnClick="() => _isUnscheduledOpen = !_isUnscheduledOpen"
+                          aria-expanded="@(_isUnscheduledOpen ? "true" : "false")" aria-controls="@UNSCHEDULED_ID">
+                @Localizer["Unscheduled"]
+                <span class="badge badge-sm">@_unscheduled.Count.ToString(CultureInfo.CurrentCulture)</span>
+            </ActionButton>
+        }
+        @Tools
+    </div>
+    @if (_isAdding)
+    {
+        <div id="timeline-add" @onkeydown="LeaveAddingAsync">
+            <QuickAdd ProjectId="Detail.Id" SectionId="AddSectionId" OnAdded="ShowAddedAsync"/>
         </div>
+    }
+    <div id="timeline" class="timeline">
         @if (_rows.All(row => row.Kind == TimelineRowKind.Band))
         {
-            <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
+            <EmptyLine Id="timeline-empty" Text="@Localizer["TimelineEmpty"]"/>
         }
         <div @ref="_main" class="timeline-main">
             <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
                  style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
-                <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
+                <TimelineGrid Rows="_rows" Today="calendar.Today" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
                 <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
                     <TimelineHeader Scale="scale" Lines="_lines" CanMove="Detail.CanEdit"/>
                     <div class="timeline-body">
@@ -59,6 +73,11 @@
                                     <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId"
                                                  IsWaitingOnPrivate="Detail.Dependencies.TaskIdsWaitingOnPrivate.Contains(task.Row.Id)" CanChange="Detail.Dependencies.ChangeableTaskIds.Contains(task.Row.Id)"
                                                  CanDraw="CanDrawFrom(row)" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
+                                    <button type="button" class="timeline-away" tabindex="-1" aria-hidden="true" title="@Localizer["ShowOnTimeline", task.Row.Name.Isolated()]" @onclick="() => ShowBarAsync(task)">
+                                        <Icon Name="IconName.ChevronLeft" Class="timeline-away-before size-4"/>
+                                        <span class="timeline-task-name"><UserText Text="@task.Row.Name"/></span>
+                                        <Icon Name="IconName.ChevronRight" Class="timeline-away-after size-4"/>
+                                    </button>
                                 }
                                 else
                                 {
@@ -101,10 +120,16 @@
 }
 else
 {
-    <p>@Localizer["Loading"]</p>
+    <Loading Shape="LoadingShape.Timeline" RowCount="8" HasToolbar="true"/>
 }
 
 @code {
+    private const string ADD_ID = "add-task";
+    private const string ESCAPE_KEY = "Escape";
+
+    /// <summary>How many pixels of the chart are left before a bar that is scrolled to.</summary>
+    private const int ROOM_BEFORE_BAR = 48;
+
     private const string SCROLL_ID = "timeline-scroll";
     private const string UNSCHEDULED_ID = "timeline-unscheduled";
 
@@ -121,6 +146,8 @@ else
     private MovedDates? _movedDates;
     private IReadOnlyList<TimelineTask> _unscheduled = [];
     private bool _isUnscheduledOpen = true;
+    private bool _isAdding;
+    private bool _isAddingStarted;
     private TimelineLanding? _landing;
     private TimelineScheduler? _scheduler;
     private TimelineNote? _note;
@@ -132,6 +159,10 @@ else
     /// <summary>The Delivery project whose tasks and dates the Timeline lays out, as a chart or, on a phone, as an agenda.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>What picks the tasks shown, at the end of the toolbar; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
 
     /// <summary>The id of the task whose pane is open; null for none.</summary>
     [Parameter]
@@ -148,6 +179,9 @@ else
     /// <summary>Runs with the subtasks a person who may not expand or fold them for everyone expands or folds on their own screen.</summary>
     [Parameter]
     public EventCallback<ExpandSubtasksForm> OnExpandHere { get; set; }
+
+    /// <summary>The id of the section a new task goes in: the first shown; null for no section.</summary>
+    private long? AddSectionId => Detail.Sections.FirstOrDefault(section => section.Id is not null || section.Tasks.Count > 0)?.Id;
 
     protected override async Task OnInitializedAsync()
     {
@@ -168,6 +202,12 @@ else
         {
             _hasCardGone = false;
             await Elements.FocusIfLostAsync(SCROLL_ID);
+        }
+
+        if (_isAddingStarted)
+        {
+            _isAddingStarted = false;
+            await Elements.FocusAsync(QuickAdd.InputIdOf(AddSectionId));
         }
 
         TimelineScale? shown = _shownScale;
@@ -285,6 +325,30 @@ else
         _zoom = zoom;
         LayOut();
     }
+
+    private void BeginAdd()
+    {
+        _isAdding = true;
+        _isAddingStarted = true;
+    }
+
+    private async Task LeaveAddingAsync(KeyboardEventArgs pressed)
+    {
+        if (pressed.Key != ESCAPE_KEY)
+            return;
+
+        _isAdding = false;
+        await Elements.FocusAsync(ADD_ID);
+    }
+
+    /// <summary>Shows the task just added among those with no Due date.</summary>
+    private Task ShowAddedAsync()
+    {
+        _isUnscheduledOpen = true;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task ShowBarAsync(TimelineTask task) => Elements.ScrollSidewaysToAsync(SCROLL_ID, Math.Max(0, task.EdgesOn(_scale!).Left - ROOM_BEFORE_BAR));
 
     private Task ShowTodayAsync() => Elements.ScrollSidewaysToAsync(SCROLL_ID, _scale!.Opening);
 

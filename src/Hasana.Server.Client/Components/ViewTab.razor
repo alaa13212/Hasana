@@ -1,0 +1,29 @@
+<a id="@Id" role="tab" class="@(IsSelected ? "tab tab-active gap-1.5" : "tab gap-1.5")" aria-selected="@(IsSelected ? "true" : "false")" href="@Href">
+    @if (Icon is { } icon)
+    {
+        <Icon Name="icon" Class="size-4"/>
+    }
+    @ChildContent
+</a>
+
+@code {
+    /// <summary>The tab's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The address of the view the tab shows.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>Whether the page shows this view now.</summary>
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    /// <summary>The icon before the words; null for none.</summary>
+    [Parameter]
+    public IconName? Icon { get; set; }
+
+    /// <summary>The view's name, with how many wait in it where that is told.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

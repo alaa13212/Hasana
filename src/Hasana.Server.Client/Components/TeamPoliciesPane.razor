@@ -15,7 +15,7 @@
             <RefusalAlert Refusal="Refusal"/>
             @if (_policies is null)
             {
-                <p>@Localizer["Loading"]</p>
+                <Loading/>
             }
             else
             {
@@ -28,7 +28,7 @@
                         @if (IsProviderSource)
                         {
                             <div id="policy-dispatchers-readonly" class="flex flex-col gap-1">
-                                <p class="label">@Localizer.Name(TeamPolicy.Dispatchers)</p>
+                                <p class="field-name">@Localizer.Name(TeamPolicy.Dispatchers)</p>
                                 @if (_policies.Dispatchers.Count == 0)
                                 {
                                     <p>@Localizer["NoDispatchers"]</p>
@@ -37,7 +37,7 @@
                                 {
                                     <NameList People="DispatcherPeople"/>
                                 }
-                                <p id="dispatchers-follow-provider" class="label whitespace-normal">@Localizer["MembershipsFollowProvider"]</p>
+                                <p id="dispatchers-follow-provider" class="field-hint">@Localizer["MembershipsFollowProvider"]</p>
                             </div>
                         }
                         else
@@ -50,8 +50,8 @@
                         <p id="policies-saved" class="text-success" role="status">@Localizer["ChangesSaved"]</p>
                     }
 
-                    <section id="team-policies-preview" class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-200/40 p-4">
-                        <h3 class="font-semibold">@Localizer["PolicyPreviewHeading"]</h3>
+                    <section id="team-policies-preview" class="policy-preview">
+                        <h3 class="field-name">@Localizer["PolicyPreviewHeading"]</h3>
                         <p id="preview-assignment">@(_form.IsLeadOnly ? Localizer["PreviewLeadOnlyOn"] : Localizer["PreviewLeadOnlyOff"])</p>
                         <p id="preview-claiming">@(_form.IsClaimingAllowed ? Localizer["PreviewClaimingOn"] : Localizer["PreviewClaimingOff"])</p>
                         <p id="preview-dispatchers">@DispatcherPreview()</p>
@@ -60,14 +60,14 @@
                 }
                 else
                 {
-                    <dl id="team-policies-readonly" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-                        <dt class="opacity-70">@Localizer.Name(TeamPolicy.WhoAssignsInsideTeam)</dt>
+                    <dl id="team-policies-readonly" class="fact-list">
+                        <dt>@Localizer.Name(TeamPolicy.WhoAssignsInsideTeam)</dt>
                         <dd>@(_policies.IsLeadOnly ? Localizer["WhoAssignsLeadsOnly"] : Localizer["WhoAssignsEveryone"])</dd>
-                        <dt class="opacity-70">@Localizer.Name(TeamPolicy.MembersMayClaim)</dt>
+                        <dt>@Localizer.Name(TeamPolicy.MembersMayClaim)</dt>
                         <dd>@Localizer[_policies.IsClaimingAllowed ? "SettingOn" : "SettingOff"]</dd>
-                        <dt class="opacity-70">@Localizer.Name(TeamPolicy.TriageTarget)</dt>
+                        <dt>@Localizer.Name(TeamPolicy.TriageTarget)</dt>
                         <dd>@Localizer["WorkingDaysCount", _policies.TriageTargetWorkingDays]</dd>
-                        <dt class="opacity-70">@Localizer.Name(TeamPolicy.Dispatchers)</dt>
+                        <dt>@Localizer.Name(TeamPolicy.Dispatchers)</dt>
                         <dd>
                             @if (_policies.Dispatchers.Count == 0)
                             {

@@ -95,7 +95,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         Assert.Equal(milestone, pane.Find("#task-milestone").TextContent.Trim());
         Assert.Contains("text-error", pane.Find("#task-milestone").ClassList);
         Assert.Contains(date, pane.Markup);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), pane.Find("button#task-due-date").TextContent);
+        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), pane.Find("button#task-due-date [title]").GetAttribute("title"));
         Assert.Empty(pane.FindAll(".push-count"));
         AssertFitsAPhone(pane);
     }
@@ -132,7 +132,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectMilestonesCard> card = Card(new ProjectMilestones(new MilestoneProgress(3, 1, listed[1]), listed));
 
         Assert.Equal(heading, card.Find("#project-milestones-card h2").TextContent.Trim());
-        Assert.Equal(progress, card.Find("#milestone-progress").TextContent);
+        Assert.Equal(progress, card.Find("#milestone-progress .sr-only").TextContent);
         Assert.Equal(["overview-milestone-31", "overview-milestone-32", "overview-milestone-33"], card.FindAll("#overview-milestones > li").Select(item => item.Id));
         Assert.Contains(reached, card.Find("#overview-milestone-31").TextContent);
         Assert.Contains(late, card.Find("#overview-milestone-32").TextContent);
@@ -228,7 +228,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         IRenderedComponent<Home> home = Render<Home>();
 
         Assert.Contains(passed, home.Find("#today-task-11").TextContent);
-        Assert.Contains("text-error", home.Find("#today-task-11-milestone").ClassList);
+        Assert.NotEmpty(home.FindAll("#today-task-11 .due-when.text-error"));
         AssertFitsAPhone(home);
     }
 

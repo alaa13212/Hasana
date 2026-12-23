@@ -1,46 +1,45 @@
-﻿@inherits TaskArrangementBase
+@inherits TaskArrangementBase
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@inject IBrowserStorage Storage
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
 <div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
-    <div class="task-table-head" aria-hidden="true">
-        <span>@Localizer["TaskNameColumn"]</span>
-        <span>@Localizer["Assignee"]</span>
-        <span>@Localizer["Status"]</span>
-    </div>
+    <TaskRowEditing Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" Calendar="Calendar" OnChanged="OnChanged">
+    <TaskTableHead LeadText="@Localizer["Assignee"]"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
     {
         string key = SectionKeys.Of(section.Id);
-        @if (section.Tasks.Count == 0)
-        {
-            <section @key="key" class="task-section flex flex-col">
-                @Body(section)
-            </section>
-        }
-        else
-        {
-            <PageSection @key="key" Heading="@Localizer["NoSection"]" Class="task-section">
-                @Body(section)
-            </PageSection>
-        }
+        string fold = FoldOf(key);
+        bool isFolded = section.Tasks.Count > 0 && _folded.Contains(fold);
+        <section @key="key" class="task-section">
+            @if (section.Tasks.Count > 0)
+            {
+                <TaskGroupHeading Id="@($"{SECTION_PREFIX}{key}")" Text="@Localizer["NoSection"]" Count="section.Tasks.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)"/>
+            }
+            <div hidden="@isFolded">@Body(section)</div>
+        </section>
     }
 
     @if (ShownSections.Any(view => view.Id is not null))
     {
-        <div @key="SECTIONS_KEY" class="flex flex-col" data-section-list>
+        <div @key="SECTIONS_KEY" data-section-list>
             @foreach (SectionView section in ShownSections.Where(view => view.Id is not null))
             {
                 long sectionId = section.Id!.Value;
-                <section @key="sectionId" class="task-section flex flex-col" data-drag-id="@sectionId">
-                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit"
-                                    Rename="RenameSectionAsync" OnRenamed="OnChanged" OnRemove="() => RemoveSectionAsync(sectionId)"
-                                    OnNudge="places => NudgeSectionAsync(sectionId, places)"/>
-                    @Body(section)
+                string fold = FoldOf(SectionKeys.Of(sectionId));
+                bool isFolded = _folded.Contains(fold);
+                <section @key="sectionId" class="task-section" data-drag-id="@sectionId">
+                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit" Count="section.Tasks.Count"
+                                    IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)" Rename="RenameSectionAsync" OnRenamed="OnChanged"
+                                    OnRemove="() => RemoveSectionAsync(sectionId)" OnNudge="places => NudgeSectionAsync(sectionId, places)"/>
+                    <div hidden="@isFolded">@Body(section)</div>
                 </section>
             }
         </div>
@@ -48,26 +47,59 @@
 
     @if (Shown.Done is { Count: > 0 } done)
     {
-        <PageSection @key="DONE_KEY" Heading="@Localizer["DoneGroup"]" Class="task-section">
-            <ul id="@($"tasks-{DONE_KEY}")" class="list">
-                @Rows(done, false)
-            </ul>
-        </PageSection>
+        string fold = FoldOf(DONE_KEY);
+        bool isFolded = _folded.Contains(fold);
+        <section @key="DONE_KEY" class="task-section">
+            <TaskGroupHeading Id="@($"{SECTION_PREFIX}{DONE_KEY}")" Text="@Localizer["DoneGroup"]" Count="done.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)"/>
+            <div hidden="@isFolded">
+                <ul id="@($"tasks-{DONE_KEY}")" class="list">
+                    @Rows(done, false)
+                </ul>
+            </div>
+        </section>
     }
+    @if (Detail.CanEdit)
+    {
+        <div class="task-table-foot">
+            <AddSection ProjectId="Detail.Id" OnAdded="OnChanged"/>
+        </div>
+    }
+    </TaskRowEditing>
 </div>
-@if (Detail.CanEdit)
-{
-    <AddSection ProjectId="Detail.Id" OnAdded="OnChanged"/>
-}
 
 @code {
     /// <summary>Whether a filter narrows the list.</summary>
     [Parameter]
     public bool IsFiltered { get; set; }
 
+    /// <summary>The organisation's working calendar; null while it is read, without which no date can be picked from a row.</summary>
+    [Parameter]
+    public WorkingCalendar? Calendar { get; set; }
+
     private const string SECTIONS_KEY = "sections";
+    private const string FOLDED_KEY = "hasana.folded-sections";
 
     private readonly HashSet<long> _expanded = new();
+    private StoredNames _folded = null!;
+
+    protected override Task OnInitializedAsync()
+    {
+        _folded = new StoredNames(Storage, FOLDED_KEY);
+        return _folded.LoadAsync();
+    }
+
+    protected override async Task ShowSectionAsync(SectionView section)
+    {
+        string fold = FoldOf(SectionKeys.Of(section.Id));
+        if (!_folded.Contains(fold))
+            return;
+
+        await _folded.ToggleAsync(fold);
+        StateHasChanged();
+    }
+
+    /// <summary>What the browser keeps a folded group of this project under.</summary>
+    private string FoldOf(string key) => $"{Detail.Id}-{key}";
 
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
     private RenderFragment Body(SectionView section) => __builder =>
@@ -75,9 +107,9 @@
         <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
             @Rows(section.Tasks, Detail.CanEdit)
         </ul>
-        @if (section.Tasks.Count == 0)
+        @if (section.Tasks.Count == 0 && (IsFiltered || !Detail.CanEdit || ShownSections.Count == 1))
         {
-            <p>@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoTasks"]</p>
+            <p class="task-table-note">@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoTasks"]</p>
         }
         @if (Detail.CanEdit)
         {
@@ -90,40 +122,35 @@
         @foreach (TaskRow task in tasks)
         {
             <li @key="task.Id" id="@($"task-{task.Id}")" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
-                <div class="list-row items-center cursor-pointer">
-                    <span class="task-tools" @onclick:stopPropagation>
-                        @if (canDrag)
-                        {
-                            <DragHandle Id="@HandleIdOf(task)" Name="@task.Name" OnKeyDown="args => NudgeItemAsync(task, args)"/>
-                        }
-                        @if (task.SubtaskCount > 0)
-                        {
-                            <ExpandButton Id="@($"task-expand-{task.Id}")" IsExpanded="_expanded.Contains(task.Id)" AriaLabel="@Localizer["SubtasksOf", task.Name.Isolated()]" OnClick="() => Toggle(task)"/>
-                        }
-                    </span>
-                    <CompletionCheck Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))"/>
-                    <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-                        <span class="flex min-w-40 flex-1 flex-wrap items-baseline gap-x-2">
-                            <button id="@($"task-name-{task.Id}")" type="button" class="link self-start text-start" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
+                <div class="list-row cursor-pointer">
+                    <div class="task-cell-name">
+                        <span class="task-lane" @onclick:stopPropagation>
+                            @if (canDrag)
+                            {
+                                <DragHandle Id="@HandleIdOf(task)" Name="@task.Name" OnKeyDown="args => NudgeItemAsync(task, args)"/>
+                            }
+                            @if (task.SubtaskCount > 0)
+                            {
+                                <ExpandButton Id="@($"task-expand-{task.Id}")" IsExpanded="_expanded.Contains(task.Id)" AriaLabel="@Localizer["SubtasksOf", task.Name.Isolated()]" OnClick="() => Toggle(task)"/>
+                            }
+                        </span>
+                        <CompletionCheck Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))"/>
+                        <div class="task-name-line">
+                            <button id="@($"task-name-{task.Id}")" type="button" class="task-name link" title="@task.Name" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
                                 <UserText Text="@task.Name"/>
                             </button>
                             @if (task.SubtaskCount > 0)
                             {
                                 <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
                             }
-                            @if (task.IsToReassign)
-                            {
-                                <ReassignmentFlag/>
-                            }
-                        </span>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <TaskRowFacts Task="task"/>
+                            <TaskFlags Task="task"/>
                         </div>
                     </div>
+                    <TaskRowCells Task="task" Today="Today"><Lead><TaskAssigneeCell Task="task"/></Lead></TaskRowCells>
                 </div>
                 @if (_expanded.Contains(task.Id) && task.SubtaskCount > 0)
                 {
-                    <SubtaskRows TaskId="task.Id" Project="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus"/>
+                    <SubtaskRows TaskId="task.Id" Project="Detail" Today="Today" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus"/>
                 }
             </li>
         }

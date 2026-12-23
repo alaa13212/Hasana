@@ -5,36 +5,38 @@
 @inject IFollowerService Followers
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="task-followers-section" class="task-followers">
+<PageSection Id="task-followers-section" Heading="@Localizer["Followers"]" HeadingLevel="3" Class="task-property">
     <RefusalAlert Refusal="Refusal"/>
-    @if (Detail.Followers.Count > 0)
-    {
-        <Dropdown @bind-IsOpen="_isListed" ButtonId="task-followers-button" ButtonClass="btn-ghost btn-sm" ContentClass="p-3" Title="@Localizer["Followers"]"
-                  AriaLabel="@Localizer["FollowersCount", Detail.Followers.Count]">
-            <ButtonContent>
-                <span class="avatar-stack">
-                    @foreach (PersonSummary follower in Detail.Followers.Take(SHOWN))
+    <div class="task-followers">
+        @if (Detail.Followers.Count > 0)
+        {
+            <Dropdown @bind-IsOpen="_isListed" ButtonId="task-followers-button" ButtonClass="btn-ghost btn-sm" ContentClass="p-3" Title="@Localizer["Followers"]"
+                      AriaLabel="@Localizer["FollowersCount", Detail.Followers.Count]">
+                <ButtonContent>
+                    <span class="avatar-stack">
+                        @foreach (PersonSummary follower in Detail.Followers.Take(SHOWN))
+                        {
+                            <PersonAvatar @key="follower.Id" PersonId="follower.Id" Name="@follower.Name" IsSmall="true"/>
+                        }
+                    </span>
+                    @if (Detail.Followers.Count > SHOWN)
                     {
-                        <PersonAvatar @key="follower.Id" PersonId="follower.Id" Name="@follower.Name" IsSmall="true"/>
+                        <span class="text-muted">+@((Detail.Followers.Count - SHOWN).ToString(CultureInfo.CurrentCulture))</span>
                     }
-                </span>
-                @if (Detail.Followers.Count > SHOWN)
-                {
-                    <span class="text-muted">+@((Detail.Followers.Count - SHOWN).ToString(CultureInfo.CurrentCulture))</span>
-                }
-            </ButtonContent>
-            <ChildContent>
-                <ItemList TItem="PersonSummary" Id="task-followers" Items="Detail.Followers" Label="@Localizer["Followers"]" IsPlain="true" EmptyText="@Localizer["NoFollowers"]">
-                    <ItemTemplate Context="follower">
-                        <PersonAvatar PersonId="follower.Id" Name="@follower.Name" IsSmall="true"/>
-                        <span class="list-col-grow"><UserText Text="@follower.Name"/></span>
-                    </ItemTemplate>
-                </ItemList>
-            </ChildContent>
-        </Dropdown>
-    }
-    <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" OnClick="ToggleAsync"/>
-</div>
+                </ButtonContent>
+                <ChildContent>
+                    <ItemList TItem="PersonSummary" Id="task-followers" Items="Detail.Followers" Label="@Localizer["Followers"]" IsPlain="true" EmptyText="@Localizer["NoFollowers"]">
+                        <ItemTemplate Context="follower">
+                            <PersonAvatar PersonId="follower.Id" Name="@follower.Name" IsSmall="true"/>
+                            <span class="list-col-grow"><UserText Text="@follower.Name"/></span>
+                        </ItemTemplate>
+                    </ItemList>
+                </ChildContent>
+            </Dropdown>
+        }
+        <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" OnClick="ToggleAsync"/>
+    </div>
+</PageSection>
 
 @code {
     /// <summary>How many followers show as avatars before the rest are counted.</summary>

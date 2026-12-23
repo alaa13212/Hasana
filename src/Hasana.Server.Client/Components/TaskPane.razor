@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
+@using System.Globalization
 @using Hasana.Application.Attachments
-@using Hasana.Application.People
+@using Hasana.Application.Calendar
 @using Hasana.Application.Projects
 @using Hasana.Application.Decisions
 @using Hasana.Application.Deletion
@@ -11,6 +12,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
@@ -18,13 +20,13 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
 @using Hasana.Server.Client.Undo
-@using Microsoft.Extensions.Logging
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
+@inject IUndoableAssignments UndoableAssignments
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
+@inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
-@inject ILogger<TaskPane> Logger
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject IChangeFeed LiveFeed
@@ -53,7 +55,7 @@
                 @if (acted.CanEdit && IsOnSimplePath(acted) && !acted.IsTriageAwaited())
                 {
                     <ActionButton Id="pane-complete" Class="@(acted.Status.IsClosed() ? "btn-sm btn-success btn-soft" : "btn-sm btn-outline")"
-                                  Text="@Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]"
+                                  LeadingIcon="IconName.Check" Text="@Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]"
                                   OnClick="() => RequestStatusAsync(acted.Status.IsClosed() ? WorkStatus.ToDo : WorkStatus.Done)">
                         <Icon Name="IconName.Check" Class="size-4"/>
                         @Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]
@@ -86,7 +88,7 @@
                 @if (CanHandOff(menued))
                 {
                     <SendToTeamDialog Id="hand-off-task" TeamFieldId="hand-off-team" Title="@Localizer["HandOff"]" TeamLabel="@Localizer["HandOffTo"]" ButtonClass="btn-ghost btn-sm justify-start"
-                                      Detail="menued" Teams="_destinations" Send="HandOffAsync" OnSent="ReloadFromMenuAsync"/>
+                                      Detail="menued" Teams="_candidates.Destinations" Send="HandOffAsync" OnSent="ReloadFromMenuAsync"/>
                 }
                 @if (menued.CanReturn)
                 {
@@ -97,20 +99,20 @@
                 }
                 @if (CanStart(menued) && IsAttentionAwaited(menued))
                 {
-                    <ActionButton Id="start-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MarkInProgress"]" OnClick="() => MenuStatusAsync(WorkStatus.InProgress)"/>
+                    <ActionButton Id="start-task" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronRight" Text="@Localizer["MarkInProgress"]" OnClick="() => MenuStatusAsync(WorkStatus.InProgress)"/>
                 }
                 @if (menued.CanEdit && menued.Review is null && menued.Status == WorkStatus.InProgress)
                 {
-                    <ActionButton Id="stop-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MarkNotStarted"]" OnClick="() => MenuStatusAsync(WorkStatus.ToDo)"/>
+                    <ActionButton Id="stop-task" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ArrowBackUp" Text="@Localizer["MarkNotStarted"]" OnClick="() => MenuStatusAsync(WorkStatus.ToDo)"/>
                 }
                 @if (menued.CanMarkMilestone)
                 {
-                    <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
+                    <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
                                   OnClick="() => MarkMilestoneAsync(!menued.IsMilestone)"/>
                 }
                 @if (menued.CanDelete)
                 {
-                    <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
+                    <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
                         <Message>@Localizer.WithUserText("DeleteTaskIntro", menued.Name, DeletionRetention.DAYS)</Message>
                     </ConfirmButton>
                 }
@@ -144,26 +146,24 @@
                 }
             </div>
             <div id="task-status-line" class="task-status-line">
-                <div class="task-status-facts">
-                    <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
-                    @if (CanStart(titled) && !IsAttentionAwaited(titled))
-                    {
-                        <ActionButton Id="start-task" Class="btn-ghost btn-xs" Text="@Localizer["MarkInProgress"]" OnClick="() => RequestStatusAsync(WorkStatus.InProgress)"/>
-                    }
-                    @if (titled.IsMilestone)
-                    {
-                        <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>
-                    }
-                    @if (titled.Review is { } reviewed)
-                    {
-                        <ReviewSummary Review="reviewed" IsWaitingShown="titled.Pause is null"/>
-                    }
-                    @if (titled.Pause is { } pause)
-                    {
-                        <DuePauseLine Pause="pause"/>
-                    }
-                </div>
-                <TaskFollowers Detail="titled" OnChanged="ReloadPaneAsync"/>
+                <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
+                <TaskMove Detail="titled"/>
+                @if (CanStart(titled) && !IsAttentionAwaited(titled))
+                {
+                    <ActionButton Id="start-task" Class="btn-ghost btn-sm" Text="@Localizer["MarkInProgress"]" OnClick="() => RequestStatusAsync(WorkStatus.InProgress)"/>
+                }
+                @if (titled.IsMilestone)
+                {
+                    <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>
+                }
+                @if (titled.Review is { } reviewed)
+                {
+                    <ReviewSummary Review="reviewed" IsWaitingShown="titled.Pause is null && !titled.IsMoveOf(Me?.Id)"/>
+                }
+                @if (titled.Pause is { } pause && !titled.IsMoveOf(Me?.Id))
+                {
+                    <DuePauseLine Pause="pause"/>
+                }
             </div>
         }
     </Head>
@@ -175,20 +175,29 @@
             }
             else if (_task is not { } task)
             {
-                <p>@Localizer["Loading"]</p>
+                <Loading/>
             }
             else
             {
                 <RefusalAlert Refusal="Refusal"/>
 
-                <TaskTriage Detail="task" Teams="_destinations" OnChanged="ReloadPaneAsync"/>
+                <TaskTriage Detail="task" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
                 @if (task.IsReviewAwaited())
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (task.IsDecisionAwaited())
                 {
                     <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                }
+
+                @if (!task.IsReviewAwaited() && IsReviewLeading(task))
+                {
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
+                }
+                @if (!task.IsDecisionAwaited() && IsDecisionLeading(task))
+                {
+                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
 
                 <div class="task-properties">
@@ -196,19 +205,10 @@
                         <div class="assignee-property">
                             @if (task.CanAssign)
                             {
-                                <PropertyPicker TValue="AssigneeChoice?" Id="task-assignee" Label="@Localizer["Assignee"]" Items="AssigneeChoices" ItemText="AssigneeText"
-                                                GroupText="AssigneeGroup" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Value="CurrentChoice" ValueChanged="AssignAsync"
-                                                Recents="Recents" IsReader="choice => choice?.PersonId == Me?.Id" OnOpening="() => _assigneeReads.BeginOpeningAsync(TaskId)">
-                                    <Leading Context="choice">
-                                        <PersonAvatar PersonId="choice!.Value.PersonId" Name="@PersonName(choice.Value)" IsSmall="true"/>
-                                    </Leading>
-                                    <Trailing Context="choice">
-                                        <AssigneeLoadBadge Loads="_assigneeReads.Loads" PersonId="choice!.Value.PersonId"/>
-                                    </Trailing>
-                                </PropertyPicker>
+                                <AssigneePicker Id="task-assignee" Detail="task" Candidates="_candidates" OnAssign="AssignAndOfferAsync"/>
                                 @if (task.Assignee is null && !task.IsTriageAwaited() && OwnChoice is { } own)
                                 {
-                                    <ActionButton Id="assign-to-me" Class="btn-ghost btn-sm text-primary" Text="@Localizer["AssignToMe"]" OnClick="() => AssignAsync(own)"/>
+                                    <ActionButton Id="assign-to-me" Class="btn-ghost btn-sm text-primary" Text="@Localizer["AssignToMe"]" OnClick="() => AssignAndOfferAsync(own.FormFor(TaskId))"/>
                                 }
                             }
                             else
@@ -216,6 +216,10 @@
                                 @if (task.Assignee is { } assignee)
                                 {
                                     <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true"/>
+                                }
+                                else
+                                {
+                                    <Icon Name="IconName.Person" Class="property-icon"/>
                                 }
                                 <p id="task-assignee" class="text-sm">@if (task.Assignee is { } named) { <UserText Text="@named.Name"/> } else { @Localizer["Unassigned"] }</p>
                             }
@@ -230,21 +234,8 @@
                         {
                             <p id="task-suggested" class="text-muted text-sm">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</p>
                         }
-                        @if (task.Requester is not null || task.RequestChain is not null)
-                        {
-                            <div class="property-notes">
-                                @if (task.Requester is { } asker)
-                                {
-                                    <p id="task-requester" class="text-muted text-sm">@Localizer.WithUserText("RequestedBy", asker.Name)</p>
-                                }
-                                @if (task.RequestChain is { } chain)
-                                {
-                                    <RequestChainLine People="chain"/>
-                                }
-                            </div>
-                        }
                     </PageSection>
-                    @if (task.CanAssign && _destinations.Count > 0)
+                    @if (task.CanAssign && _candidates.Destinations.Count > 0)
                     {
                         <PageSection Heading="@Localizer["AssigneeTeam"]" HeadingLevel="3" Class="task-property">
                             <PropertyPicker TValue="long?" Id="task-team" Label="@Localizer["AssigneeTeam"]" Items="TeamIds" ItemText="TeamText" SearchLabel="@Localizer["FindTeam"]"
@@ -254,10 +245,23 @@
                     else if (task.AssigneeTeam is { } team)
                     {
                         <PageSection Heading="@Localizer["AssigneeTeam"]" HeadingLevel="3" Class="task-property">
-                            <p id="task-team" class="text-sm"><UserText Text="@team.Name"/></p>
+                            <p class="property-value"><Icon Name="IconName.Teams" Class="property-icon size-4"/><span id="task-team"><UserText Text="@team.Name"/></span></p>
                         </PageSection>
                     }
-                    <TaskDates Detail="task" OnChanged="ReloadPaneAsync"/>
+                    @if (task.Requester is not null || task.RequestChain is not null)
+                    {
+                        <PageSection Heading="@Localizer["Requester"]" HeadingLevel="3" Class="task-property">
+                            @if (task.Requester is { } asker)
+                            {
+                                <p class="property-value"><PersonAvatar PersonId="asker.Id" Name="@asker.Name" IsSmall="true"/><span id="task-requester"><UserText Text="@asker.Name"/></span></p>
+                            }
+                            @if (task.RequestChain is { } chain)
+                            {
+                                <RequestChainLine People="chain"/>
+                            }
+                        </PageSection>
+                    }
+                    <TaskDates Detail="task" Calendar="_calendar" OnChanged="ReloadPaneAsync"/>
                     <TaskRepeat Detail="task" OnChanged="ReloadPaneAsync"/>
                     <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
@@ -281,6 +285,7 @@
                         </PageSection>
                     }
                     <TaskTags Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadPaneAsync"/>
+                    <TaskFollowers Detail="task" OnChanged="ReloadPaneAsync"/>
                     @if (HasAddable(task))
                     {
                         <div id="task-addable" class="task-property" role="group" aria-labelledby="task-addable-label">
@@ -288,7 +293,7 @@
                             <OverflowRow Id="task-add" Class="property-chips">
                                 <TaskTags Detail="task" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskDependencyLinks Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskDates Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskDates Detail="task" Calendar="_calendar" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRepeat Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 @if (task.CanEdit)
                                 {
@@ -300,6 +305,15 @@
                     }
                     <TaskProjects Detail="task" OnChanged="ReloadPaneAsync"/>
                 </div>
+
+                @if (!IsReviewLeading(task))
+                {
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                }
+                @if (!IsDecisionLeading(task))
+                {
+                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                }
 
                 @if (task.CanEdit && IsDescriptionEdited)
                 {
@@ -341,23 +355,14 @@
                     </section>
                 }
 
-                @if (!task.IsReviewAwaited())
-                {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="@null" OnChanged="ReloadPaneAsync"/>
-                }
-                @if (!task.IsDecisionAwaited())
-                {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="@null" OnChanged="ReloadPaneAsync"/>
-                }
-
-                <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+                <SubtaskList Detail="task" Today="_calendar?.Today" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                 @if (task.CanEdit || task.Attachments is [_, ..])
                 {
-                    <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3">
+                    <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
                         <Actions>
                             @if (task.CanEdit)
                             {
-                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" OnChanged="ReloadPaneAsync"/>
+                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" OnChanged="ReloadPaneAsync"/>
                             }
                         </Actions>
                         <ChildContent>
@@ -405,15 +410,14 @@
     private readonly LiveGuard<string> _descriptionGuard = new();
     private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
-    private AssigneePickerReads _assigneeReads = null!;
+    private WorkingCalendar? _calendar;
     private bool _isDraftOutdated;
     private string _storedDescription = string.Empty;
     private TaskFeed? _feed;
     private RichTextField? _descriptionEditor;
     private TaskDetail? _task;
     private TaskDetail? _parent;
-    private IReadOnlyList<PersonSummary> _people = [];
-    private IReadOnlyList<TeamChoice> _destinations = [];
+    private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
     private bool _isMissing;
     private StatusGuard _guard = null!;
     private bool _isMenuOpen;
@@ -467,40 +471,13 @@
     private IReadOnlyDictionary<string, object>? LeaveAttributes => _keeper.Version == 0 && !_isDescriptionOvertaken ? SENT_ON_LEAVE : null;
 
     /// <summary>The signed-in person as a choice; null when the task cannot be theirs.</summary>
-    private AssigneeChoice? OwnChoice => AssigneeChoices.FirstOrDefault(choice => choice is { } offered && offered.PersonId == Me?.Id);
-
-    /// <summary>Nobody when no one has the task, then the people of its team, the signed-in person first, then those of other teams.</summary>
-    private IReadOnlyList<AssigneeChoice?> AssigneeChoices =>
-    [
-        .. _task!.Assignee is null ? new AssigneeChoice?[] { null } : [],
-        .. _people.OrderBy(person => person.Id != Me?.Id).Select(person => new AssigneeChoice(person.Id)),
-        .. _destinations.Where(team => team.Id != _task.AssigneeTeam?.Id).SelectMany(team => team.People
-            .Where(person => _people.All(own => own.Id != person.Id) && person.Id != _task.Assignee?.Id)
-            .Select(person => new AssigneeChoice(person.Id, team.Id))),
-    ];
-
-    /// <summary>The people the signed-in person last assigned tasks to, as choices, below themselves.</summary>
-    private PickerRecents<AssigneeChoice?>? Recents =>
-        _assigneeReads.Recents is not { } recent
-            ? null
-            : new PickerRecents<AssigneeChoice?>
-            {
-                Picks = recent.Select(pick => (AssigneeChoice?)new AssigneeChoice(pick.PersonId, _people.Any(person => person.Id == pick.PersonId) ? null : pick.TeamId)).ToList(),
-                Heading = Localizer["RecentAssignees"],
-                RestHeading = Localizer["OwningTeam"],
-                DuplicateKeyOf = choice => choice?.PersonId,
-                IsLeading = choice => choice is not { } offered || (offered.TeamId is null && offered.PersonId == Me?.Id),
-                Note = choice => choice?.TeamId is { } teamId ? TeamText(teamId) : null,
-            };
-
-    private AssigneeChoice? CurrentChoice => _task!.Assignee is { } assignee ? new AssigneeChoice(assignee.Id) : null;
+    private AssigneeChoice? OwnChoice => _candidates.ChoicesFor(_task!, Me?.Id).FirstOrDefault(choice => choice is { } offered && offered.PersonId == Me?.Id);
 
     /// <summary>No team while the task has none, then every team.</summary>
-    private IReadOnlyList<long?> TeamIds => [.. _task!.AssigneeTeam is null ? new long?[] { null } : [], .. _destinations.Select(team => (long?)team.Id)];
+    private IReadOnlyList<long?> TeamIds => [.. _task!.AssigneeTeam is null ? new long?[] { null } : [], .. _candidates.Destinations.Select(team => (long?)team.Id)];
 
     public override async ValueTask DisposeAsync()
     {
-        _assigneeReads.Dispose();
         await _watches.DisposeAsync();
         await _keeper.DisposeAsync();
         await base.DisposeAsync();
@@ -510,13 +487,13 @@
     {
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Description };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, ShowDraft, ResetDescription, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
-        _assigneeReads = new AssigneePickerReads(TaskService, false, Clock, Logger, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
 
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
         if (!await FetchAsync())
             return;
 
@@ -560,6 +537,12 @@
     /// <summary>Whether the task moves between open and Done by hand: it has no review and is not on the review path.</summary>
     private static bool IsOnSimplePath(TaskDetail task) => task.Review is null && !task.Status.IsOnReviewPath();
 
+    /// <summary>Whether the review stands under the task's name: the task waits on it, whoever's answer it waits for.</summary>
+    private static bool IsReviewLeading(TaskDetail task) => task.IsReviewAwaited() || task.Status == WorkStatus.InReview;
+
+    /// <summary>Whether the Decision requests stand under the task's name: the task waits on one, whoever's answer it waits for.</summary>
+    private static bool IsDecisionLeading(TaskDetail task) => task.IsDecisionAwaited() || task.Status == WorkStatus.AwaitingDecision;
+
     /// <summary>Whether the task waits for the person to triage, review or decide, which then stands out before anything else.</summary>
     private static bool IsAttentionAwaited(TaskDetail task) => task.IsTriageAwaited() || task.IsReviewAwaited() || task.IsDecisionAwaited();
 
@@ -578,11 +561,10 @@
     /// <summary>Whether the person may say that work on the task has begun.</summary>
     private static bool CanStart(TaskDetail task) => task is { CanEdit: true, Review: null, Status: WorkStatus.ToDo };
 
-    /// <summary>The people to offer, led by the current assignee when they are not among them.</summary>
-    private static IReadOnlyList<PersonSummary> ChoicesFor(PersonSummary? assignee, IReadOnlyList<PersonSummary> assignable) =>
-        assignee is null || assignable.Contains(assignee) ? assignable : [assignee, .. assignable];
+    /// <summary>A count after a section's heading.</summary>
+    private static RenderFragment CountOf(int count) => @<span class="section-count">@count.ToString(CultureInfo.CurrentCulture)</span>;
 
-    private bool CanHandOff(TaskDetail task) => task.CanReturn && _destinations.Any(destination => destination.Id != task.AssigneeTeam?.Id);
+    private bool CanHandOff(TaskDetail task) => task.CanReturn && _candidates.Destinations.Any(destination => destination.Id != task.AssigneeTeam?.Id);
 
     /// <summary>Shows what another person changed, leaving alone a name or description being typed.</summary>
     private async Task RefreshAsync()
@@ -667,16 +649,13 @@
         {
             _task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
             _parent = await FetchParentAsync();
-            _people = _task.CanAssign ? ChoicesFor(_task.Assignee, await TaskService.GetAssignableAsync(TaskId, CancellationToken.None)) : [];
-            _destinations = _task.CanAssign || _task.CanReturn ? await TaskService.GetDestinationsAsync(TaskId, CancellationToken.None) : [];
+            _candidates = await AssigneeCandidates.ReadAsync(TaskService, _task);
         }
         catch (RefusedException)
         {
-            _assigneeReads.Clear();
             _task = null;
             _parent = null;
-            _people = [];
-            _destinations = [];
+            _candidates = AssigneeCandidates.NONE;
             _name.Name = string.Empty;
             _description.Description = string.Empty;
             _description.PreviousDescription = string.Empty;
@@ -688,10 +667,6 @@
             _isMissing = true;
             return false;
         }
-
-        _assigneeReads.Follow(_task);
-        if (_task.CanAssign)
-            _ = _assigneeReads.BeginLoadIfNeededAsync(TaskId);
 
         _return.TaskId = TaskId;
         _isMissing = false;
@@ -824,22 +799,7 @@
     private Task SetStatusAsync(StatusRequest request) =>
         ChangeAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
 
-    private string AssigneeText(AssigneeChoice? choice) => choice is { } picked ? PersonName(picked) : Localizer["Unassigned"];
-
-    /// <summary>The team <paramref name="choice" /> is offered in; null for nobody and in a task without a team.</summary>
-    private string? AssigneeGroup(AssigneeChoice? choice) =>
-        choice is not { } picked ? null : picked.TeamId is { } teamId ? TeamText(teamId) : _task!.AssigneeTeam?.Name;
-
-    /// <summary>The name of the person <paramref name="choice" /> names.</summary>
-    private string PersonName(AssigneeChoice choice) =>
-        _people.FirstOrDefault(person => person.Id == choice.PersonId)?.Name
-        ?? _destinations.SelectMany(team => team.People).FirstOrDefault(person => person.Id == choice.PersonId)?.Name
-        ?? string.Empty;
-
-    private string TeamText(long? teamId) => _destinations.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["NoTeam"];
-
-    private Task AssignAsync(AssigneeChoice? choice) =>
-        choice is not { } picked ? Task.CompletedTask : AssignAndOfferAsync(new AssignTaskForm { TaskId = TaskId, PersonId = picked.PersonId, TeamId = picked.TeamId, IsNoticeHeld = true });
+    private string TeamText(long? teamId) => _candidates.TeamNameOf(teamId) ?? Localizer["NoTeam"];
 
     private Task AssignTeamAsync(long? teamId) =>
         teamId is not { } destination ? Task.CompletedTask : AssignAndOfferAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination, IsNoticeHeld = true });
@@ -847,12 +807,7 @@
     private Task AssignAndOfferAsync(AssignTaskForm form)
     {
         string taskName = _task!.Name;
-        return ChangeAsync(async () =>
-        {
-            AssignmentChangeResult assigned = await TaskService.AssignTaskAsync(form, CancellationToken.None);
-            if (assigned.UndoToken is not null)
-                UndoOffers.Offer(UndoOffer.OfAssignment(taskName, assigned));
-        });
+        return ChangeAsync(() => UndoableAssignments.AssignAsync(taskName, form));
     }
 
     private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
@@ -878,7 +833,4 @@
 
         await ReloadFeedAsync();
     }
-
-    /// <summary>A person to assign, with the team they are named in when it is not the task's.</summary>
-    private readonly record struct AssigneeChoice(long PersonId, long? TeamId = null);
 }

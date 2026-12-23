@@ -7,53 +7,60 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="view-menu" class="flex flex-wrap items-center gap-2">
-    <DropdownMenu IsOpen="IsOpen" IsStartAligned="true" ButtonId="view-menu-toggle" ContentId="view-menu-list" ButtonIcon="IconName.ChevronDown" ButtonText="@(Active?.Name ?? Localizer["Views"])"
-                  IsTextShown="true" AriaLabel="@Localizer["Views"]" ContentClass="w-64 p-2" IsOpenChanged="ToggleAsync" ButtonWords="ButtonWords">
-        @if (_listed is { Count: 0 })
-        {
-            <p id="no-named-views" class="text-muted px-2 py-1 text-sm">@Localizer["NoNamedViews"]</p>
-        }
-        @foreach (ViewListing view in _listed ?? [])
-        {
-            bool isActive = view.Id == Active?.Id;
-            @if (isActive || Target.IsPersonal)
+<div id="view-menu">
+    <DropdownMenu IsOpen="IsOpen" ButtonId="view-menu-toggle" ContentId="view-menu-panel" ButtonIcon="IconName.Bookmark" ButtonText="@(Active?.Name ?? Localizer["Views"])"
+                  ButtonClass="@(IsUnsaved ? "btn-ghost has-changes" : "btn-ghost")" IsTextShown="true" AriaLabel="@Localizer[IsUnsaved ? "ViewsUnsaved" : "Views"]" ContentClass="view-menu-panel"
+                  IsOpenChanged="ToggleAsync" ButtonWords="ButtonWords">
+        <div id="view-menu-list" class="flex flex-col">
+            @if (_listed is { Count: 0 })
             {
-                <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="@(isActive ? "true" : null)"
-                        @onclick="() => isActive ? PickActiveAsync() : PickAsync(view.Id)">
-                    @ItemBody(view, isActive)
-                </button>
+                <p id="no-named-views" class="text-muted px-2 py-1 text-sm">@Localizer["NoNamedViews"]</p>
             }
-            else
+            @foreach (ViewListing view in _listed ?? [])
             {
-                <a id="@($"view-item-{view.Id}")" class="btn btn-ghost btn-sm justify-start gap-2" href="@AddressOf!(view.Id)" @onclick="CloseAsync">
-                    @ItemBody(view, false)
-                </a>
+                bool isActive = view.Id == Active?.Id;
+                @if (isActive || Target.IsPersonal)
+                {
+                    <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="@(isActive ? "true" : null)"
+                            @onclick="() => isActive ? PickActiveAsync() : PickAsync(view.Id)">
+                        @ItemBody(view, isActive)
+                    </button>
+                }
+                else
+                {
+                    <a id="@($"view-item-{view.Id}")" class="btn btn-ghost btn-sm justify-start gap-2" href="@AddressOf!(view.Id)" @onclick="CloseAsync">
+                        @ItemBody(view, false)
+                    </a>
+                }
             }
+        </div>
+        @if (HasChanges || Default?.CanSave == true)
+        {
+            <div class="view-menu-actions">
+                <PageDefaultBar Default="Default" Active="Active" Target="Target" Current="Current" IsInMenu="true" OnReset="ResetAsync" OnChanged="ChangedAsync"/>
+                @if (Default?.CanSave == true)
+                {
+                    <FormDialog Id="new-view" Title="@Localizer["SaveAsNewView"]" SubmitText="@Localizer["SaveView"]" ButtonClass="@MENU_BUTTON" Model="_new" Send="CreateAsync" OnAccepted="CreatedAsync">
+                        <TextField Id="new-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_new.Name"/>
+                    </FormDialog>
+                    @if (Active is not null)
+                    {
+                        <FormDialog @key="_rename" Id="rename-view" Title="@Localizer["RenameView"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" ButtonClass="@MENU_BUTTON"
+                                    Model="_rename" Send="RenameAsync" OnAccepted="ChangedAsync">
+                            <TextField Id="rename-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_rename.Name"/>
+                        </FormDialog>
+                        @if (!Active.IsDefault)
+                        {
+                            <ActionButton Id="make-default-view" Class="@MENU_BUTTON" Text="@Localizer["MakeDefaultView"]" OnClick="MakeDefaultAsync"/>
+                        }
+                        <ConfirmButton Id="delete-view" Class="@MENU_BUTTON" Text="@Localizer["DeleteView"]" Title="@Localizer["DeleteView"]" OnConfirm="DeleteAsync">
+                            <Message>@Localizer.WithUserText(Target.IsPersonal ? "DeletePersonalViewIntro" : "DeleteViewIntro", Active.Name)</Message>
+                        </ConfirmButton>
+                    }
+                }
+            </div>
         }
     </DropdownMenu>
-    @if (Default?.CanSave == true)
-    {
-        <FormDialog Id="new-view" Title="@Localizer["SaveAsNewView"]" SubmitText="@Localizer["SaveView"]" Model="_new" Send="CreateAsync" OnAccepted="CreatedAsync">
-            <TextField Id="new-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_new.Name"/>
-        </FormDialog>
-        @if (Active is not null)
-        {
-            <MoreActionsMenu Id="view-actions" @bind-IsOpen="_isActionsOpen">
-                <FormDialog @key="_rename" Id="rename-view" Title="@Localizer["RenameView"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm w-full justify-start"
-                            Model="_rename" Send="RenameAsync" OnAccepted="RenamedAsync">
-                    <TextField Id="rename-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_rename.Name"/>
-                </FormDialog>
-                @if (!Active.IsDefault)
-                {
-                    <ActionButton Id="make-default-view" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MakeDefaultView"]" OnClick="MakeDefaultAsync"/>
-                }
-                <ConfirmButton Id="delete-view" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteView"]" Title="@Localizer["DeleteView"]" OnConfirm="DeleteAsync">
-                    <Message>@Localizer.WithUserText(Target.IsPersonal ? "DeletePersonalViewIntro" : "DeleteViewIntro", Active.Name)</Message>
-                </ConfirmButton>
-            </MoreActionsMenu>
-        }
-    }
 </div>
 @if (IsViewGone)
 {
@@ -62,11 +69,12 @@
 <RefusalAlert Refusal="Refusal"/>
 
 @code {
+    private const string MENU_BUTTON = "btn-ghost btn-sm w-full justify-start";
+
     private readonly NewViewForm _new = new();
     private IReadOnlyList<ViewListing>? _listed;
     private RenameViewForm _rename = new();
     private long _createdId;
-    private bool _isActionsOpen;
 
     /// <summary>The page the views belong to.</summary>
     [Parameter, EditorRequired]
@@ -104,7 +112,19 @@
     [Parameter]
     public EventCallback OnLeave { get; set; }
 
+    /// <summary>Runs with the settings the page is to go back to, once the person drops what differs from its view.</summary>
+    [Parameter]
+    public EventCallback<SavedViewSettings> OnReset { get; set; }
+
     private bool IsOpen { get; set; }
+
+    /// <summary>Whether the page holds something else than the view it shows, or than its default when it shows none.</summary>
+    private bool HasChanges => (Default is not null || Active is not null) && !Baseline.IsSameAs(Current);
+
+    /// <summary>Whether the button marks the page as changed: another tab alone changes a named view, and not a default.</summary>
+    private bool IsUnsaved => HasChanges && (Active is not null || !Baseline.IsSameBesidesLayout(Current));
+
+    private SavedViewSettings Baseline => Active?.Settings ?? Default?.View?.Settings ?? new SavedViewSettings();
 
     private RenderFragment? ButtonWords => Active is { } active ? Typed(active.Name) : null;
 
@@ -178,6 +198,7 @@
 
     private async Task CreatedAsync()
     {
+        IsOpen = false;
         _new.Name = string.Empty;
         if (Target.IsPersonal)
             await OnPick.InvokeAsync(_createdId);
@@ -193,21 +214,28 @@
         return Views.RenameViewAsync(form, CancellationToken.None);
     }
 
-    private Task RenamedAsync()
+    /// <summary>Closes the menu once the views changed, and has the page read them again.</summary>
+    private Task ChangedAsync()
     {
-        _isActionsOpen = false;
+        IsOpen = false;
         return OnChanged.InvokeAsync();
+    }
+
+    private Task ResetAsync(SavedViewSettings settings)
+    {
+        IsOpen = false;
+        return OnReset.InvokeAsync(settings);
     }
 
     private Task MakeDefaultAsync()
     {
-        _isActionsOpen = false;
+        IsOpen = false;
         return ActAsync(() => Views.SetDefaultViewAsync(new ViewReference { Target = Target, ViewId = Active!.Id }, CancellationToken.None), shouldReload: false);
     }
 
     private async Task DeleteAsync()
     {
-        _isActionsOpen = false;
+        IsOpen = false;
         await ActAsync(() => Views.DeleteViewAsync(new ViewReference { Target = Target, ViewId = Active!.Id }, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
             await OnLeave.InvokeAsync();

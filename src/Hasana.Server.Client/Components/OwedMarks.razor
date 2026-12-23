@@ -1,13 +1,17 @@
+@using System.Globalization
 @using Hasana.Application.MyWork
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Row.Owed.Count > 0)
 {
-    <span class="flex max-w-full flex-wrap gap-1 py-0.5">
+    <span class="owed-marks">
         @foreach (OwedOfKind owed in Row.Owed)
         {
-            <span class="badge badge-outline badge-sm h-auto min-h-5 max-w-full owed-mark">@Localizer["OwedDue", Localizer.Owed(owed), owed.DueDate.ToShortDate()]</span>
+            <span class="owed-mark" title="@Localizer["OwedDue", Localizer.Owed(owed), owed.DueDate.ToShortDate()]">
+                <Icon Name="@(owed.Kind == OwedKind.Review ? IconName.Checks : IconName.Decision)" Class="size-3.5 shrink-0"/>
+                <span class="truncate">@TextOf(owed)</span>
+            </span>
         }
     </span>
 }
@@ -16,4 +20,15 @@
     /// <summary>The task marked with what the person owes on it, a mark for each kind.</summary>
     [Parameter, EditorRequired]
     public MyTaskRow Row { get; set; } = null!;
+
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    /// <summary>What is owed and by when, in a few words, with how many when more than one.</summary>
+    private string TextOf(OwedOfKind owed)
+    {
+        string text = Localizer[owed.Kind == OwedKind.Review ? "ReviewDueOn" : "AnswerByDate", Today is { } today ? Localizer.ShortDate(owed.DueDate, today) : owed.DueDate.ToShortDate()];
+        return owed.Count == 1 ? text : $"{owed.Count.ToString(CultureInfo.CurrentCulture)} · {text}";
+    }
 }

@@ -47,6 +47,9 @@ internal sealed class TaskHands(
         return AssignmentRule.MayAssign(attempt.Assigner, attempt.IsLeadOnly);
     }
 
+    public async Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken) =>
+        (await ReadAssigningTeamsAsync(session.RequirePersonId(), cancellationToken)).ToHashSet();
+
     public async Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken)
     {
         AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);

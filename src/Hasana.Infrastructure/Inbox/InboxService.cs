@@ -102,11 +102,12 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     {
         InboxItem item = placed.Item;
         AccessRequest? request = item.AccessRequest;
-        string text = writer.Write(request is null
+        NoticeWording wording = request is null
             ? new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
                 item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name)
-            : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item)), language);
-        return InboxItemView.From(item, new InboxItemReadout(text, placed.ProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing));
+            : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item));
+        return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.ProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
+            wording.Task ?? wording.Project));
     }
 
     /// <summary>The wording of an item about an Access request, naming the item asked for only when <paramref name="isReadable" />.</summary>

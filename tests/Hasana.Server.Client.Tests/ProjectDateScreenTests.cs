@@ -9,6 +9,8 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectDateScreenTests : ProjectPageContextBase
 {
+    private const string ANY_DATES = "#project-dates-text, #project-dates-toggle";
+
     private static readonly DateOnly START = new(2026, 11, 2);
     private static readonly DateOnly FIRST_FINISH = new(2026, 11, 30);
     private static readonly DateOnly FINISH = new(2026, 12, 3);
@@ -24,6 +26,8 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Dates = LATE });
 
         IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal(late, page.Find("#project-late-mark").TextContent);
+        OpenDates(page);
 
         Assert.Contains(start, page.Find("#project-dates").TextContent);
         Assert.Contains(targetFinish, page.Find("#project-dates").TextContent);
@@ -41,6 +45,8 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
         UseLanguage("en");
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Dates = LATE });
         IRenderedComponent<ProjectPage> page = Show();
+        Assert.Empty(page.FindAll("#project-start-date-clear"));
+        OpenDates(page);
 
         page.Find("#project-target-finish").Click();
         page.Find("[data-date='2026-12-17']").Click();
@@ -62,6 +68,7 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Dates = LATE });
         Server.Refuse<IProjectService>(service => service.SetDatesAsync(default!, default), Application.Refusals.Refusal.ProjectStartAfterTargetFinish);
         IRenderedComponent<ProjectPage> page = Show();
+        OpenDates(page);
 
         page.Find("#project-start-date").Click();
         page.Find("[data-date='2026-11-20']").Click();
@@ -76,15 +83,31 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false, Dates = new ProjectDates(null, FINISH, FINISH, IsLate: false) });
         IRenderedComponent<ProjectPage> reader = Show();
 
-        Assert.Equal("SPAN", reader.Find("#project-target-finish").TagName);
-        Assert.Equal("No start date", reader.Find("#project-start-date").TextContent);
-        Assert.Empty(reader.FindAll("#project-first-target-finish, #project-late"));
+        Assert.Equal("SPAN", reader.Find("#project-dates-text").TagName);
+        Assert.Equal("Target finish 3 Dec", Plain(reader.Find("#project-dates-text").TextContent));
+        Assert.Empty(reader.FindAll("#project-dates-toggle, #project-late-mark"));
 
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false });
-        Assert.Empty(Show().FindAll("#project-dates"));
+        Assert.Empty(Show().FindAll(ANY_DATES));
 
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Kind = ProjectKind.Backlog });
-        Assert.Empty(Show().FindAll("#project-dates"));
+        Assert.Empty(Show().FindAll(ANY_DATES));
+    }
+
+    [Theory]
+    [InlineData("en", "2 Nov – 3 Dec", "Project dates: {0} – {1}", "Set project dates")]
+    [InlineData("ar", "2 نوفمبر – 3 ديسمبر", "تواريخ المشروع: {0} – {1}", "تحديد تواريخ المشروع")]
+    public void The_header_says_both_dates_on_one_short_line_with_the_whole_dates_on_hover(string code, string shortDates, string whole, string unset)
+    {
+        UseLanguage(code);
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Dates = new ProjectDates(START, FINISH, FINISH, IsLate: false) });
+        AngleSharp.Dom.IElement dates = Show().Find("#project-dates-toggle");
+
+        Assert.Equal(shortDates, Plain(dates.TextContent));
+        Assert.Equal(string.Format(whole, START.ToShortDate(), FINISH.ToShortDate()).Replace("\u200f", string.Empty), Plain(dates.GetAttribute("title")!));
+
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL);
+        Assert.Equal(unset, Plain(Show().Find("#project-dates-toggle").TextContent));
     }
 
     [Theory]
@@ -94,7 +117,7 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
     {
         UseLanguage(code);
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
-            [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsLate = true }]);
+            [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsLate = true, TargetFinish = new DateOnly(2026, 1, 5) }]);
 
         IRenderedComponent<ProjectsPage> list = Render<ProjectsPage>();
 
@@ -126,6 +149,11 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
             $"Mona Al-Saud {string.Format(set, START.ToShortDate())}",
         ], list.FindAll(".activity-text").Select(text => text.TextContent.Trim()));
     }
+
+    private static void OpenDates(IRenderedComponent<ProjectPage> page) => page.Find("#project-dates-toggle").Click();
+
+    /// <summary><paramref name="text" /> without its surrounding space and the marks that isolate its direction.</summary>
+    private static string Plain(string text) => string.Concat(text.Where(letter => letter is not ('\u2068' or '\u2069' or '\u200f'))).Trim();
 
     private static ProjectActivityView Entry(ProjectActivityKind kind, (DateOnly? From, DateOnly? To) dates) =>
         new(MONA, DefaultServerAnswers.POSTED, kind, null, null) { FromDate = dates.From, ToDate = dates.To };

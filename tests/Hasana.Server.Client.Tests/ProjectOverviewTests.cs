@@ -42,17 +42,18 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(tab, page.Find("#view-overview").TextContent);
         Assert.Equal("true", page.Find("#view-overview").GetAttribute("aria-selected"));
-        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, code == "en" ? "Decisions" : "القرارات", activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية", code == "en" ? "Portfolios" : "المحافظ", tasks], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, code == "en" ? "Decisions" : "القرارات", activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية"], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(tasks, page.Find("#overview-counts-card").GetAttribute("aria-label"));
         Assert.Equal(empty, page.Find("#project-activity-section p").TextContent);
-        Assert.Equal([intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
-        Assert.Equal(["2", "3", "1"], page.FindAll("#overview-counts-card a span:last-child").Select(count => count.TextContent));
+        Assert.Equal([code == "en" ? "Late" : "متأخرة", intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
+        Assert.Equal(["4", "2", "3", "1"], page.FindAll("#overview-counts-card a span:last-child").Select(count => count.TextContent));
         AssertFitsAPhone(page);
     }
 
     [Theory]
     [InlineData("en", "4 of 10 tasks completed", "At risk")]
     [InlineData("ar", "اكتمل 4 من 10 من المهام", "معرّض للخطر")]
-    public void The_Overview_heads_with_the_row_a_portfolio_shows_holding_its_dates_and_lists_the_portfolios_that_list_the_project(string code, string progress, string status)
+    public void The_Overview_heads_with_the_row_a_portfolio_shows_under_the_dates_and_lists_the_portfolios_that_list_the_project(string code, string progress, string status)
     {
         UseLanguage(code);
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
@@ -62,8 +63,9 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Contains(progress, page.Find("#overview-headline .headline-progress").TextContent, StringComparison.Ordinal);
         Assert.Equal(status, page.Find("#overview-headline .status-badge").TextContent);
+        page.Find(".page-head #project-dates-toggle").Click();
         Assert.Single(page.FindAll("#project-dates"));
-        Assert.NotNull(page.Find("#overview-headline #project-dates #project-target-finish"));
+        Assert.NotNull(page.Find(".page-head #project-dates #project-target-finish"));
         Assert.Empty(page.FindAll("#overview-headline .headline-finish"));
         Assert.Equal(PortfolioLink.PathOf(DefaultServerAnswers.PORTFOLIOS[1].Id), page.Find("#overview-portfolios a").GetAttribute("href"));
         Assert.Equal("Hiring", page.Find("#overview-portfolios a bdi").TextContent);
@@ -85,8 +87,8 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     {
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(new[] { OverviewCounts.IntakeFilter(), OverviewCounts.ReviewFilter(), OverviewCounts.DecisionFilter() }.Select(filter => FilterAddress.Write(filter)),
-            new[] { "#overview-count-intake", "#overview-count-review", "#overview-count-decision" }.Select(id => FilterOf(page.Find(id).GetAttribute("href")!)));
+        Assert.Equal(new[] { OverviewCounts.LateFilter(), OverviewCounts.IntakeFilter(), OverviewCounts.ReviewFilter(), OverviewCounts.DecisionFilter() }.Select(filter => FilterAddress.Write(filter)),
+            new[] { "#overview-count-late", "#overview-count-intake", "#overview-count-review", "#overview-count-decision" }.Select(id => FilterOf(page.Find(id).GetAttribute("href")!)));
         Assert.All(page.FindAll("#overview-counts-card a"), link => Assert.StartsWith($"/projects/{DefaultServerAnswers.LAUNCH}?filter=", link.GetAttribute("href")));
     }
 
@@ -94,6 +96,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     public void A_reader_who_may_not_change_the_description_reads_it_and_one_who_may_edits_and_saves_it()
     {
         IRenderedComponent<ProjectPage> editing = Show();
+        editing.Find("#edit-project-description").Click();
         editing.Find("#project-description").Input("Ship **launch** soon");
         editing.Find("#project-description-form").Submit();
         ProjectDescriptionForm sent = Assert.Single(Server.Sent<IProjectOverviewService, ProjectDescriptionForm>(service => service.DescribeProjectAsync(default!, default)));
@@ -112,6 +115,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     public async Task A_description_someone_else_changed_leaves_what_is_typed_and_the_save_it_refuses_is_made_again_over_the_new_one()
     {
         IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#edit-project-description").Click();
         page.Find("#project-description").Input("Mine");
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Description = "Theirs" });
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
@@ -375,9 +379,10 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["Mona Al-Saud"], page.FindAll("#overview-members .list-col-grow").Select(member => member.TextContent));
-        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-decisions-card", "project-members-card", "overview-portfolios-card", "overview-counts-card", "project-activity-section"],
+        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-decisions-card", "project-members-card", "project-activity-section"],
             page.FindAll("#project-overview section").OrderBy(section => PhoneOrderOf(section)).Select(section => section.Id));
-        Assert.All(page.FindAll("#project-overview section"), section => Assert.Contains("lg:order-none", section.ClassList));
+        Assert.All(new[] { ".overview-main > section", ".overview-side > section" }.Select(page.FindAll),
+            column => Assert.Equal(column.OrderBy(PhoneOrderOf).Select(section => section.Id), column.Select(section => section.Id)));
     }
 
     [Theory]

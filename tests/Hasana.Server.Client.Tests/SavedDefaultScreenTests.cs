@@ -53,6 +53,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Assert.True(sent.IsSortDescending);
         Assert.Contains("view=board", Navigation.Uri);
         Assert.Contains("filter=", Navigation.Uri);
+        OpenViewMenu(page);
         Assert.Empty(page.FindAll("#save-default"));
         Assert.Empty(page.FindAll("#reset-default"));
     }
@@ -74,6 +75,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Navigation.NavigateTo(ProjectLink.OverviewPathOf(PROJECT));
         IRenderedComponent<ProjectPage> page = ShowProject();
 
+        OpenViewMenu(page);
         page.Find("#save-default").Click();
 
         SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
@@ -92,6 +94,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal(TaskSort.Position, sent.Sort);
         Assert.DoesNotContain("view=board", Navigation.Uri);
+        OpenViewMenu(page);
         Assert.Single(page.FindAll("#save-default"));
         Assert.Single(page.FindAll("#reset-default"));
     }
@@ -125,6 +128,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Assert.Contains("view=board", Navigation.Uri);
         Assert.Contains("sort=DueDate", Navigation.Uri);
         Assert.Contains("filter=", Navigation.Uri);
+        OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-default"));
     }
 
@@ -137,6 +141,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         page.Find("#filter-menu").Click();
 
         page.Find("#task-filter-Incomplete").Change("on");
+        OpenViewMenu(page);
         Assert.Single(page.FindAll("#reset-default"));
         page.Find("#task-filter-All").Change("on");
 
@@ -168,6 +173,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
         IRenderedComponent<ProjectPage> page = ShowProject();
 
+        OpenViewMenu(page);
         Assert.Equal(save, page.Find("#save-default").TextContent.Trim());
         Assert.Equal(reset, page.Find("#reset-default").TextContent.Trim());
         page.Find("#save-default").Click();
@@ -179,6 +185,25 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Views, with unsaved changes", "Views")]
+    [InlineData("ar", "العروض، بتغييرات غير محفوظة", "العروض")]
+    public void The_Views_button_is_marked_once_the_page_differs_from_its_default_by_more_than_its_tab(string code, string marked, string plain)
+    {
+        UseLanguage(code);
+        Serve(new SavedViewSettings());
+        Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        Assert.Equal(plain, page.Find("#view-menu-toggle").GetAttribute("aria-label"));
+        Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
+
+        page.Find("#sort-menu").Click();
+        page.Find("#task-sort-DueDate").Change(true);
+
+        Assert.Equal(marked, page.Find("#view-menu-toggle").GetAttribute("aria-label"));
+        Assert.Contains("has-changes", page.Find("#view-menu-toggle").ClassList);
+    }
+
     [Fact]
     public void Someone_who_may_not_save_still_gets_reset()
     {
@@ -187,6 +212,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
 
         IRenderedComponent<ProjectPage> page = ShowProject();
+        OpenViewMenu(page);
 
         Assert.Empty(page.FindAll("#save-default"));
         Assert.Single(page.FindAll("#reset-default"));
@@ -200,6 +226,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT).WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.WaitingOnMe))));
         IRenderedComponent<ProjectPage> page = ShowProject();
 
+        OpenViewMenu(page);
         page.Find("#reset-default").Click();
 
         Assert.DoesNotContain("view=board", Navigation.Uri);
@@ -238,6 +265,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         IntakeQuery sent = Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default)).Last();
         Assert.NotNull(sent.Where);
         Assert.Equal(TaskSort.DueDate, sent.Sort);
+        OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-default"));
     }
 
@@ -252,6 +280,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         page.Find("#task-sort-DueDate").Change(true);
 
         Assert.Equal(TaskSort.DueDate, Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default)).Last().Sort);
+        OpenViewMenu(page);
         page.Find("#save-default").Click();
         SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
         Assert.Equal(SavedViewPage.Intake, form.Target.Page);
@@ -279,6 +308,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Navigation.NavigateTo(MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(LATE)));
         IRenderedComponent<MyTasksPage> page = ShowMyTasks();
 
+        OpenViewMenu(page);
         page.Find("#save-default").Click();
 
         SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
@@ -407,6 +437,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
             query => DefaultServerAnswers.LAUNCH_DETAIL with { Id = query.ProjectId });
         Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
         IRenderedComponent<ProjectPage> page = ShowProject();
+        OpenViewMenu(page);
         TaskCompletionSource<PageDefault> left = Server.HoldNext<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
         Task saving = page.Find("#save-default").ClickAsync(new MouseEventArgs());
 
@@ -414,6 +445,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT + 1));
         left.SetResult(new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { Layout = ViewLayout.Board, Sort = TaskSort.DueDate }), true));
         await saving;
+        OpenViewMenu(page);
         page.WaitForAssertion(() => page.Find("#reset-default").Click());
 
         Assert.DoesNotContain("view=board", Navigation.Uri);

@@ -1,0 +1,35 @@
+@using System.Globalization
+@using Hasana.Application.MyWork
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Mine is { WaitingOnOthers: { Count: > 0 } waiting })
+{
+    <PageSection Id="home-waiting" Heading="@Localizer["WaitingOnOthers"]" Class="is-tabled">
+        <Facts><span class="section-count">@waiting.Count.ToString(CultureInfo.CurrentCulture)</span></Facts>
+        <Actions>
+            @if (waiting.Count > SHOWN_FIRST)
+            {
+                <a id="home-waiting-all" class="link text-sm" href="@MyTasksPage.ROUTE">@Localizer["SeeAll"]</a>
+            }
+        </Actions>
+        <ChildContent>
+            <ItemTable TItem="MyTaskRow" Id="home-waiting-list" Class="side-table" Columns="[]" Items="waiting.Take(SHOWN_FIRST).ToList()" ItemKey="row => row.Task.Id" EmptyText="@string.Empty">
+                <ItemTemplate Context="row">
+                    <span class="item-name">
+                        <CompletionCheck Task="row.Task" IdPrefix="waiting-"/>
+                        <a class="row-link" href="@Home.PathOf(row.Task.Id)" title="@row.Task.Name"><UserText Text="@row.Task.Name"/></a>
+                    </span>
+                    <span class="item-cell"><StatusBadge Status="row.Task.Status" TypeName="@row.Task.StatusName"/></span>
+                </ItemTemplate>
+            </ItemTable>
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    private const int SHOWN_FIRST = 5;
+
+    /// <summary>The person's My Tasks, whose tasks that wait on others show; null while they load, and nothing shows when there are none.</summary>
+    [Parameter, EditorRequired]
+    public MyTasks? Mine { get; set; }
+}

@@ -2,12 +2,16 @@
 @inject IPortfolioFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
 
-<NewFieldDialog TForm="NewPortfolioFieldForm" Title="@Localizer["NewPortfolioField"]" Send="CreateAsync" OnAccepted="OnAccepted"/>
+<NewFieldDialog TForm="NewPortfolioFieldForm" Title="@Localizer["NewPortfolioField"]" ButtonClass="@ButtonClass" Send="CreateAsync" OnAccepted="OnAccepted"/>
 
 @code {
     /// <summary>The id of the portfolio that gets the field.</summary>
     [Parameter, EditorRequired]
     public long PortfolioId { get; set; }
+
+    /// <summary>The daisyUI classes of the button that opens the dialog.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost btn-sm";
 
     /// <summary>Runs once the field is created and the dialog closed.</summary>
     [Parameter]

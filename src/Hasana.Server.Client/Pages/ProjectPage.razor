@@ -1,9 +1,11 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits DefaultedPageBase
+@using Hasana.Application.Calendar
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
@@ -12,6 +14,8 @@
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
 @inject IProjectOverviewService OverviewService
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -20,31 +24,31 @@
 }
 else if (_detail is not { } detail)
 {
-    <p>@Localizer["Loading"]</p>
+    <Loading Shape="ShapeShown" RowCount="8" HasHeading="true" TabCount="PROJECT_TAB_COUNT" HasToolbar="@(!IsOverview)"/>
 }
 else
 {
     <PaneLayout @key="ProjectId">
         <ChildContent>
-            <div class="flex flex-wrap items-center gap-3">
-                <NameTile ItemId="detail.Id" Name="@detail.Name"/>
-                <div class="flex min-w-60 flex-1 flex-col">
-                    <div class="flex items-center gap-1">
-                        <PageHeading Text="@detail.Name" IsTyped="true"/>
-                        <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
-                    </div>
-                    <div class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
-                        <p id="owned-by">@Localizer.WithUserText("OwnedBy", detail.TeamName)</p>
-                        <span aria-hidden="true">·</span>
-                        <span>@Localizer.Name(detail.Kind)</span>
-                        <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
-                        @if (detail.IsCompleted)
-                        {
-                            <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
-                        }
-                    </div>
-                </div>
-                <div class="flex shrink-0 items-center gap-3">
+            <PageHeading Text="@detail.Name" IsTyped="true" TileId="detail.Id">
+                <Beside>
+                    <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
+                </Beside>
+                <Facts>
+                    <p id="owned-by">@Localizer.WithUserText("OwnedBy", detail.TeamName)</p>
+                    <span aria-hidden="true">·</span>
+                    <span>@Localizer.Name(detail.Kind)</span>
+                    <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
+                    @if (detail.IsCompleted)
+                    {
+                        <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
+                    }
+                    @if (detail.Kind == ProjectKind.Delivery && _calendar is { } calendar)
+                    {
+                        <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" Today="calendar.Today" OnChanged="ReloadAsync"/>
+                    }
+                </Facts>
+                <Actions>
                     <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
                         <a id="project-settings" class="btn btn-ghost btn-sm justify-start" href="@ProjectSettingsPage.RouteOf(ProjectId)">
                             <Icon Name="IconName.Settings" Class="size-4"/>
@@ -73,13 +77,8 @@ else
                             </ActionButton>
                         }
                     </MoreActionsMenu>
-                </div>
-            </div>
-
-            @if (detail.Kind == ProjectKind.Delivery && !IsOverview)
-            {
-                <ProjectDateBar @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnChanged="ReloadAsync"/>
-            }
+                </Actions>
+            </PageHeading>
 
             <RefusalAlert Refusal="Refusal"/>
 
@@ -96,61 +95,49 @@ else
             }
 
             <div class="view-bar">
-                <div class="view-menu-row">
-                    <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                        <a id="view-overview" role="tab" class="@TabClass(IsOverview)" aria-selected="@(IsOverview ? "true" : "false")" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["ViewOverview"]</a>
-                        <a id="view-list" role="tab" class="@TabClass(IsList)" aria-selected="@(IsList ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
-                        <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
-                        @if (detail.Kind == ProjectKind.Delivery)
-                        {
-                            <a id="view-timeline" role="tab" class="@TabClass(IsTimeline)" aria-selected="@(IsTimeline ? "true" : "false")" href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))">@Localizer["ViewTimeline"]</a>
-                        }
-                        <a id="view-decisions" role="tab" class="@TabClass(IsDecisions)" aria-selected="@(IsDecisions ? "true" : "false")" href="@ProjectLink.DecisionsPathOf(ProjectId)">@Localizer["ViewDecisions"]</a>
-                    </div>
-                    @if (!IsDecisions)
+                <ViewTabs Id="view-tabs">
+                    <ViewTab Id="view-overview" IsSelected="IsOverview" Href="@ProjectLink.OverviewPathOf(ProjectId)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
+                    <ViewTab Id="view-list" IsSelected="IsList" Href="@WithPageState(ProjectLink.PathOf(ProjectId))" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
+                    <ViewTab Id="view-board" IsSelected="IsBoard" Href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
+                    @if (detail.Kind == ProjectKind.Delivery)
                     {
-                        <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
-                                  OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
+                        <ViewTab Id="view-timeline" IsSelected="IsTimeline" Href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))" Icon="IconName.Timeline">@Localizer["ViewTimeline"]</ViewTab>
                     }
-                </div>
-                <div class="view-tools">
-                    @if (!IsDecisions)
-                    {
-                        <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
-                    }
-                    @if (IsList || IsBoard || IsTimeline)
-                    {
-                        LocalizedString shown = CompletionFilters.SummaryOf(detail, Localizer);
-                        <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                       Summary="@shown" ToggleLabel="@Localizer["FilterTasks", shown]">
-                            @if (IsTimeline)
-                            {
-                                <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>
-                            }
-                            else
-                            {
-                                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                                   OnGroupDone="GroupDone"/>
-                            }
-                        </FilterBuilder>
-                        @if (!IsTimeline)
-                        {
-                            <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
-                        }
-                    }
-                </div>
+                    <ViewTab Id="view-decisions" IsSelected="IsDecisions" Href="@ProjectLink.DecisionsPathOf(ProjectId)" Icon="IconName.Decision">@Localizer["ViewDecisions"]</ViewTab>
+                </ViewTabs>
+                @if (!IsDecisions)
+                {
+                    <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
+                              OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                }
             </div>
+            @if (IsList || IsBoard)
+            {
+                <div class="view-toolbar">
+                    @if (detail.CanEdit)
+                    {
+                        <ActionButton Id="add-task" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" OnClick="() => _arrangement!.BeginAddAsync()">
+                            <Icon Name="IconName.Plus" Class="size-4"/>
+                            @Localizer["AddProjectTask"]
+                        </ActionButton>
+                    }
+                    <div class="view-tools">
+                        @FilterOf(detail)
+                        <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                    </div>
+                </div>
+            }
 
             <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
             @if (IsOverview)
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Dates="detail.Dates" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Today="_calendar?.Today" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
                 }
                 else
                 {
-                    <p>@Localizer["Loading"]</p>
+                    <Loading Shape="LoadingShape.Overview"/>
                 }
             }
             else if (IsDecisions)
@@ -159,16 +146,16 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Tools="TimelineTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsBoard)
             {
-                <Board Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                <Board @ref="_arrangement" Detail="detail" Today="_calendar?.Today" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
                        OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
-                <ListView Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                <ListView @ref="_arrangement" Detail="detail" Today="_calendar?.Today" Calendar="_calendar" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
@@ -190,12 +177,16 @@ else
     /// <summary>The completion filters the Timeline offers.</summary>
     private static readonly IReadOnlyList<TaskFilter> TIMELINE_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
 
+    private const int PROJECT_TAB_COUNT = 5;
+
     private readonly HashSet<long> _expandedHere = [];
     private readonly HashSet<long> _foldedHere = [];
 
     private ProjectDetail? _detail;
     private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
+    private TaskArrangementBase? _arrangement;
+    private WorkingCalendar? _calendar;
     private TaskFilter? _filter;
     private TaskFilter? _ownFilter;
     private int? _windowDays;
@@ -249,6 +240,7 @@ else
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
+        _calendar ??= new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
         bool isTimeline = IsTimeline;
         ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(isTimeline), cancellationToken);
         if (isTimeline && detail.Kind == ProjectKind.Backlog)
@@ -265,6 +257,14 @@ else
         if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
             _ownWindowDays = _detail.WindowDays;
     }
+
+    /// <summary>The shape of what the address names, before it is read.</summary>
+    private LoadingShape ShapeShown =>
+        IsOverview ? LoadingShape.Overview
+        : IsBoard ? LoadingShape.Cards
+        : IsTimeline ? LoadingShape.Timeline
+        : IsDecisions ? LoadingShape.Rows
+        : LoadingShape.Table;
 
     /// <summary>What the page asks of its project, for the Timeline or for any other layout.</summary>
     private ProjectQuery QueryFor(bool isTimeline) => new()
@@ -354,8 +354,6 @@ else
 
     private bool IsList => Layout == ViewLayout.List && !IsDecisions;
 
-    private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
-
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>
         ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
@@ -418,4 +416,18 @@ else
 
         return Task.CompletedTask;
     }
+
+    private RenderFragment TimelineTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
+
+    private RenderFragment FilterOf(ProjectDetail detail) => @<FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer)]">
+        @if (IsTimeline)
+        {
+            <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>
+        }
+        else
+        {
+            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
+        }
+    </FilterBuilder>;
 }

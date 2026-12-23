@@ -2,23 +2,16 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="project-milestones-card" Heading="@Localizer["Milestones"]" Class="@Class">
-    @if (Milestones.Progress is { Count: > 0 } progress)
-    {
-        <div class="flex flex-col gap-1">
-            <p id="milestone-progress" class="text-sm">@Localizer["ProgressMilestones", progress.ReachedCount, progress.Count]</p>
-            <progress class="progress w-full" value="@progress.ReachedCount" max="@progress.Count" aria-labelledby="milestone-progress"></progress>
-        </div>
-    }
+<PageSection Id="project-milestones-card" Heading="@Localizer["Milestones"]" Class="@Class" Actions="Milestones.Progress.Count > 0 ? Reached : null">
     <ItemList TItem="MilestoneView" Id="overview-milestones" Items="Milestones.Listed" IsPlain="true" EmptyText="@Localizer["NoMilestones"]" ItemKey="@(milestone => milestone.TaskId)"
               ItemId="@(milestone => $"overview-milestone-{milestone.TaskId}")">
         <ItemTemplate Context="milestone">
             <MilestoneBadge IsReached="milestone.IsReached" IsLate="milestone.IsLate" IsIconOnly="true"/>
-            <button type="button" class="list-col-grow link link-hover min-w-0 text-start font-medium wrap-break-word" @onclick="() => OnOpen.InvokeAsync(milestone.TaskId)">
+            <button type="button" class="list-col-grow link link-hover min-w-0 text-start wrap-break-word" @onclick="() => OnOpen.InvokeAsync(milestone.TaskId)">
                 <UserText Text="@milestone.Name"/>
             </button>
             <span class="@($"text-sm whitespace-nowrap {(milestone.IsLate ? "text-error font-medium" : "text-muted")}")">
-                @(milestone.Date is { } date ? date.ToShortDate() : Localizer["NoMilestoneDate"])
+                @(milestone.Date is { } date ? Today is { } today ? Localizer.ShortDate(date, today) : date.ToShortDate() : Localizer["NoMilestoneDate"])
             </span>
             @if (milestone.IsReached)
             {
@@ -32,7 +25,7 @@
     </ItemList>
     @if (Milestones.Progress.Count > 0)
     {
-        <a id="project-milestones-all" class="btn btn-ghost btn-sm self-start" href="@AllHref">@Localizer["AllMilestones"]</a>
+        <a id="project-milestones-all" class="btn btn-ghost btn-sm -ms-3 self-start" href="@AllHref">@Localizer["AllMilestones"]</a>
     }
 </PageSection>
 
@@ -40,6 +33,10 @@
     /// <summary>The project's Milestones as its Overview shows them.</summary>
     [Parameter, EditorRequired]
     public ProjectMilestones Milestones { get; set; } = null!;
+
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
 
     /// <summary>The address of the project's List filtered to its Milestones.</summary>
     [Parameter, EditorRequired]
@@ -52,4 +49,9 @@
     /// <summary>Classes added to the section.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>How many of the Milestones are reached, drawn as the project's progress is.</summary>
+    private RenderFragment Reached => @<p id="milestone-progress" class="text-sm">
+        <ProgressFigure DoneCount="Milestones.Progress.ReachedCount" Count="Milestones.Progress.Count" Text="@Localizer["ProgressMilestones", Milestones.Progress.ReachedCount, Milestones.Progress.Count]"/>
+    </p>;
 }

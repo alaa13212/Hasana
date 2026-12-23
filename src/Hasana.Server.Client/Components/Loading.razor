@@ -1,0 +1,110 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="@($"placeholder is-{Shape.ToString().ToLowerInvariant()}")" role="status">
+    <span class="sr-only">@Localizer["Loading"]</span>
+    @if (HasHeading)
+    {
+        <div class="placeholder-head" aria-hidden="true">
+            <i class="placeholder-tile"></i>
+            <span class="placeholder-words">
+                <i class="placeholder-title"></i>
+                <i class="placeholder-line"></i>
+            </span>
+        </div>
+    }
+    @if (TabCount > 0)
+    {
+        <div class="placeholder-tabs" aria-hidden="true">
+            @for (int tab = 0; tab < TabCount; tab++)
+            {
+                <i class="placeholder-tab"></i>
+            }
+        </div>
+    }
+    @if (HasToolbar)
+    {
+        <div class="placeholder-toolbar" aria-hidden="true">
+            <i class="placeholder-button"></i>
+            <i class="placeholder-end"></i>
+        </div>
+    }
+    @if (Shape is LoadingShape.Table or LoadingShape.Timeline)
+    {
+        <div class="placeholder-columns-head" aria-hidden="true"></div>
+        <div class="placeholder-group" aria-hidden="true">
+            <i class="placeholder-line"></i>
+        </div>
+    }
+    @if (Shape == LoadingShape.Cards)
+    {
+        <div class="placeholder-columns" aria-hidden="true">
+            @for (int column = 0; column < COLUMN_COUNT; column++)
+            {
+                <div class="placeholder-column">
+                    <i class="placeholder-line"></i>
+                    @for (int card = column; card < COLUMN_COUNT; card++)
+                    {
+                        <i class="placeholder-card"></i>
+                    }
+                </div>
+            }
+        </div>
+    }
+    @if (Shape == LoadingShape.Overview)
+    {
+        <div class="placeholder-strip" aria-hidden="true">
+            @for (int fact = 0; fact < FACT_COUNT; fact++)
+            {
+                <div class="placeholder-fact">
+                    <i class="placeholder-line"></i>
+                    <i class="placeholder-line"></i>
+                </div>
+            }
+        </div>
+    }
+    @if (Shape != LoadingShape.Cards)
+    {
+        @for (int row = 0; row < RowCount; row++)
+        {
+            <div class="placeholder-row" aria-hidden="true">
+                @if (HasMarks)
+                {
+                    <i class="placeholder-mark"></i>
+                }
+                <i class="placeholder-line"></i>
+                @if (HasMarks)
+                {
+                    <i class="placeholder-end"></i>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private const int COLUMN_COUNT = 4;
+    private const int FACT_COUNT = 5;
+
+    /// <summary>What the placeholders are shaped like.</summary>
+    [Parameter]
+    public LoadingShape Shape { get; set; }
+
+    /// <summary>How many rows or lines stand in for what is being read.</summary>
+    [Parameter]
+    public int RowCount { get; set; } = 4;
+
+    /// <summary>Whether the name of the page is being read too.</summary>
+    [Parameter]
+    public bool HasHeading { get; set; }
+
+    /// <summary>How many tabs stand under the page's name; 0 for a page without any.</summary>
+    [Parameter]
+    public int TabCount { get; set; }
+
+    /// <summary>Whether a line of tools stands over what is being read.</summary>
+    [Parameter]
+    public bool HasToolbar { get; set; }
+
+    /// <summary>Whether each row starts with a round mark and ends with a fact.</summary>
+    private bool HasMarks => Shape is LoadingShape.Rows or LoadingShape.Table;
+}

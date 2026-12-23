@@ -5,12 +5,12 @@
 
 @if ((Default is not null || Active is not null) && !Baseline.IsSameAs(Current))
 {
-    <div id="page-default" class="flex flex-wrap items-center gap-2">
+    <div id="page-default" class="@(IsInMenu ? "flex flex-col" : "flex flex-wrap items-center gap-2")">
         @if (Default?.CanSave == true)
         {
-            <ActionButton Id="@(Active is null ? "save-default" : "save-view")" Class="btn-ghost btn-sm" Text="@Localizer[Active is null ? "SaveAsDefault" : "SaveViewChanges"]" OnClick="SaveAsync"/>
+            <ActionButton Id="@(Active is null ? "save-default" : "save-view")" Class="@ButtonClass" Text="@Localizer[Active is null ? "SaveAsDefault" : "SaveViewChanges"]" OnClick="SaveAsync"/>
         }
-        <ActionButton Id="@(Active is null ? "reset-default" : "reset-view")" Class="btn-ghost btn-sm" Text="@Localizer[Active is null ? "ResetToDefault" : "ResetToView"]" OnClick="ResetAsync"/>
+        <ActionButton Id="@(Active is null ? "reset-default" : "reset-view")" Class="@ButtonClass" Text="@Localizer[Active is null ? "ResetToDefault" : "ResetToView"]" OnClick="ResetAsync"/>
     </div>
 }
 <RefusalAlert Refusal="Refusal"/>
@@ -36,9 +36,15 @@
     [Parameter]
     public SavedViewSettings Fallback { get; set; } = new();
 
+    /// <summary>Whether the buttons are lines of a menu instead of a row of their own.</summary>
+    [Parameter]
+    public bool IsInMenu { get; set; }
+
     /// <summary>Runs with the settings the page is to go back to.</summary>
     [Parameter]
     public EventCallback<SavedViewSettings> OnReset { get; set; }
+
+    private string ButtonClass => IsInMenu ? "btn-ghost btn-sm justify-start" : "btn-ghost btn-sm";
 
     private SavedViewSettings Baseline => Active?.Settings ?? Default?.View?.Settings ?? Fallback;
 

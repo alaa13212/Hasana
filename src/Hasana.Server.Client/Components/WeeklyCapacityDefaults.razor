@@ -4,8 +4,7 @@
 @inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="weekly-capacity" Heading="@Localizer["WeeklyCapacity"]">
-    <p class="text-sm opacity-70">@Localizer["WeeklyCapacityHint"]</p>
+<PageSection Id="weekly-capacity" Heading="@Localizer["WeeklyCapacity"]" Hint="@Localizer["WeeklyCapacityHint"]">
     <WeeklyCapacityRows Id="weekly-capacity-defaults" Lines="_lines" Save="SaveAsync" OnChanged="ReloadAsync"/>
 </PageSection>
 

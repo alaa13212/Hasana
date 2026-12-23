@@ -163,8 +163,8 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Week of 6 Dec 2026", "Week earlier", "Week later", "Reassign", "You can't assign them directly. Drag the task onto their row to hand it off to the Intake of Characters.", "Other work moves only from its own task.", "Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.")]
-    [InlineData("ar", "أسبوع 6\u200F\u200F/12\u200F\u200F/2026", "تقديم أسبوع", "تأخير أسبوع", "إعادة الإسناد", "لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق Characters.", "يُنقل العمل الآخر من مهمته فقط.", "عندما يقتصر الإسناد على القيادة، لا يسند مهام الفريق إلا قائده أو موزّعوه، أو قائد فريق أعلى منه أو موزّعوه. وفيما عدا ذلك يسندها أعضاؤه، أما الضيوف ومن هم خارجه فلا يسندون إلا إذا كانوا قادة أو موزّعين في فريق أعلى منه.")]
+    [InlineData("en", "Week of 6 Dec", "Week earlier", "Week later", "Reassign", "You can't assign them directly. Drag the task onto their row to hand it off to the Intake of Characters.", "Other work moves only from its own task.", "Only a lead or Dispatcher of the team, or of a team above it, can assign its tasks when it is lead-only. Otherwise its members can, but Guests and people outside it cannot unless they lead or dispatch for a team above it.")]
+    [InlineData("ar", "أسبوع 6 ديسمبر", "تقديم أسبوع", "تأخير أسبوع", "إعادة الإسناد", "لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق Characters.", "يُنقل العمل الآخر من مهمته فقط.", "عندما يقتصر الإسناد على القيادة، لا يسند مهام الفريق إلا قائده أو موزّعوه، أو قائد فريق أعلى منه أو موزّعوه. وفيما عدا ذلك يسندها أعضاؤه، أما الضيوف ومن هم خارجه فلا يسندون إلا إذا كانوا قادة أو موزّعين في فريق أعلى منه.")]
     public void Clicking_a_week_opens_a_pane_of_its_tasks_with_Reassign_greying_all_but_those_the_person_assigns_directly(
         string code, string week, string earlier, string later, string reassign, string byDragging, string otherNote, string notAllowed)
     {
@@ -186,13 +186,13 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.Contains(notAllowed, page.Find("#reassign-11-1-6").TextContent);
         Assert.True(page.Find("#reassign-11-2-5").HasAttribute("disabled"));
         Assert.Contains(byDragging, page.Find("#reassign-11-2-5").TextContent);
-        Assert.Equal("1 / 6", page.Find("#reassign-11-2-5 .workload-seat-load").TextContent);
+        Assert.Equal("1/6", page.Find("#reassign-11-2-5 .workload-seat-load").TextContent);
         AssertFitsAPhone(page);
     }
 
     [Theory]
-    [InlineData("en", "Week of 13 Dec 2026")]
-    [InlineData("ar", "أسبوع 13\u200F\u200F/12\u200F\u200F/2026")]
+    [InlineData("en", "Week of 13 Dec")]
+    [InlineData("ar", "أسبوع 13 ديسمبر")]
     public void Tapping_a_bar_on_a_phone_opens_the_pane_of_the_week_tapped_as_a_bottom_sheet_and_tapping_it_again_keeps_it_open(string code, string week)
     {
         UseLanguage(code);

@@ -10,6 +10,9 @@ public interface ITaskService
     /// <summary>A task as its pane shows it; refuses with <see cref="Refusal.UnknownTask" />.</summary>
     Task<TaskDetail> GetTaskAsync(long taskId, CancellationToken cancellationToken);
 
+    /// <summary>What the caller may change of each task from its row, by the rules of <see cref="AssignTaskAsync" /> and <see cref="ITaskDateService.ChangeDatesAsync" />; a task they may not read is left out.</summary>
+    Task<IReadOnlyList<TaskRowRights>> GetRowRightsAsync(TaskRowRightsQuery query, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Adds a To do task named in one step after the last task of the section and answers its id. Whoever works on the
     ///     owning team's projects may; anyone else is refused with <see cref="Refusal.ProjectChangeNotAllowed" />.

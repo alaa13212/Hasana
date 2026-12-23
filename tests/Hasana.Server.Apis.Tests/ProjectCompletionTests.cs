@@ -3,6 +3,7 @@ using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -193,6 +194,23 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
 
         await SetArchivedAsync(_mona, new ProjectArchiveForm { ProjectId = backlog, IsArchived = false });
         Assert.False((await SummaryAsync(backlog)).IsArchived);
+    }
+
+    [Fact]
+    public async Task The_project_list_and_search_tell_the_latest_status_and_the_dates()
+    {
+        _project = await _mona.CreateProjectAsync("Harbour lights festival", _art);
+        Assert.Null((await SummaryAsync(_project)).Status);
+
+        await PostAsync(_mona, new Post(StatusUpdateValue.OnTrack, "Fine"));
+        await PostAsync(_mona, new Post(StatusUpdateValue.AtRisk, "Less fine"));
+        DateOnly start = new(2031, 3, 3);
+        await _mona.Projects.SetDatesAsync(new ProjectDatesForm { ProjectId = _project, Start = new DateUpdate(start), TargetFinish = new DateUpdate(start.AddDays(30)) }, Ct);
+
+        ProjectSummary listed = await SummaryAsync(_project);
+        Assert.Equal((StatusUpdateValue.AtRisk, start, start.AddDays(30)), (listed.Status, listed.StartDate, listed.TargetFinish));
+        ProjectSummary found = (await _workspace.Server.Api<ISearchService>(_mona.Browser).SearchAsync(new SearchForm { Text = listed.Name, Kind = SearchKind.Project }, Ct)).Projects.Items.Single(project => project.Id == _project);
+        Assert.Equal((listed.Status, listed.StartDate, listed.TargetFinish), (found.Status, found.StartDate, found.TargetFinish));
     }
 
     [Fact]

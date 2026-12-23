@@ -24,10 +24,10 @@
         {
             <span>@Localizer.WithUserText("DeciderIs", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
         }
-        <span>@Localizer["AnswerByDate", Round.AnswerDue.Date.ToShortDate()]</span>
+        <span>@Localizer["AnswerByDate", Today is { } today ? Localizer.ShortDate(Round.AnswerDue.Date, today) : Round.AnswerDue.Date.ToShortDate()]</span>
         @if (Decision.IsLate)
         {
-            <LateBadge Id="@($"decision-late-{Decision.Id}")"/>
+            <span id="decision-late-@Decision.Id" class="late-note">@Localizer["Late"]</span>
         }
     </p>
     <DecisionDetails Round="Round" AreOptionsHidden="Decision is { IsWaiting: true, CanAnswer: true }"/>
@@ -53,18 +53,20 @@
                 <OptionField TValue="long?" Id="@($"route-decision-target-{Decision.Id}")" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds" ItemText="RouteCandidateText" @bind-Value="_routeForm.TargetId"/>
             </FormDialog>
         }
-        @if (Decision.CanChange)
-        {
-            <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm"
-                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill"/>
-            </FormDialog>
-        }
         @if (Decision.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
                         Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
                 <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
+            </FormDialog>
+        }
+    </div>
+    <div class="review-asides">
+        @if (Decision.CanChange)
+        {
+            <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm"
+                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)
@@ -96,6 +98,10 @@
     /// <summary>The people who can be asked to decide, and the teams that can be asked to route the decision.</summary>
     [Parameter, EditorRequired]
     public ReviewRequestOptions Options { get; set; } = null!;
+
+    /// <summary>The date it is now, which the date to answer by is told from; null to write the whole date.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
 
     private DecisionRoundView Round => Decision.Rounds[^1];
 

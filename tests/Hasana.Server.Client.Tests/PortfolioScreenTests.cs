@@ -30,8 +30,8 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Portfolios", "Owned by Art", "Private")]
-    [InlineData("ar", "المحافظ", "يملكها Art", "خاص")]
+    [InlineData("en", "Portfolios", "Art", "Private")]
+    [InlineData("ar", "المحافظ", "Art", "خاص")]
     public void The_portfolios_list_links_each_portfolio_with_its_team_and_marks_a_private_one(string code, string heading, string owner, string marker)
     {
         UseLanguage(code);
@@ -195,6 +195,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         AnswerNested();
         IRenderedComponent<PortfolioPage> page = Show();
 
+        page.Find("#portfolio-actions-button").Click();
         page.Find("#add-portfolio-portfolio-open").Click();
         Assert.Equal(["Choose a portfolio", "Hiring"], page.FindAll("#portfolio-portfolio option").Select(option => option.TextContent));
         page.Find("#portfolio-portfolio").Change("1");
@@ -215,6 +216,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Server.Refuse<IPortfolioService>(service => service.ChangeItemsAsync(default!, default), Refusal.PortfolioCycle);
         IRenderedComponent<PortfolioPage> page = Show();
 
+        page.Find("#portfolio-actions-button").Click();
         page.Find("#add-portfolio-portfolio-open").Click();
         page.Find("#portfolio-portfolio").Change("1");
         page.Find("#add-portfolio-portfolio-form").Submit();
@@ -261,9 +263,9 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Back to \u2068Roadmap\u2069")]
-    [InlineData("ar", "العودة إلى \u2068Roadmap\u2069")]
-    public void A_nested_portfolio_opened_from_its_parent_leads_back_to_it(string code, string back)
+    [InlineData("en", "Portfolios")]
+    [InlineData("ar", "المحافظ")]
+    public void A_nested_portfolio_opened_from_its_parent_leads_back_to_it(string code, string list)
     {
         UseLanguage(code);
         AnswerNested();
@@ -272,14 +274,13 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
         IRenderedComponent<PortfolioPage> page = ShowOpenedFromRoadmap();
 
-        Assert.Equal(PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP), page.Find("#portfolio-back").GetAttribute("href"));
-        Assert.Equal(back, page.Find("#portfolio-back").GetAttribute("aria-label"));
+        Assert.Equal([list, "Roadmap"], page.FindAll(".breadcrumbs a").Select(crumb => crumb.TextContent));
         Assert.Equal([PortfoliosPage.ROUTE, PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP)], page.FindAll(".breadcrumbs a").Select(crumb => crumb.GetAttribute("href")));
         AssertFitsAPhone(page);
     }
 
     [Fact]
-    public void A_portfolio_opened_from_one_the_reader_may_not_read_leads_back_only_to_the_list()
+    public void A_portfolio_opened_from_one_the_reader_may_not_read_names_no_parent()
     {
         UseLanguage("en");
         AnswerNested();
@@ -287,8 +288,8 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
         IRenderedComponent<PortfolioPage> page = ShowOpenedFromRoadmap();
 
-        Assert.Empty(page.FindAll("#portfolio-back"));
-        Assert.Equal([PortfoliosPage.ROUTE], page.FindAll(".breadcrumbs a").Select(crumb => crumb.GetAttribute("href")));
+        Assert.NotEmpty(page.FindAll("h1"));
+        Assert.Empty(page.FindAll(".breadcrumbs a"));
     }
 
     [Fact]

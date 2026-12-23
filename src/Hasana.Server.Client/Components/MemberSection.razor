@@ -8,7 +8,7 @@
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="@($"{Kind}-members-section")" Heading="@Heading">
+<PageSection Id="@($"{Kind}-members-section")" Heading="@Heading" Hint="@Intro">
     <Actions>
         @if (CanEdit)
         {
@@ -18,18 +18,14 @@
         }
     </Actions>
     <ChildContent>
-        @if (Intro is { } intro)
-        {
-            <p class="text-muted mb-2 text-sm">@intro</p>
-        }
         <RefusalAlert Refusal="Refusal"/>
-        <ItemList TItem="TMember" Id="@($"{Kind}-members")" Items="_members" EmptyText="@EmptyText">
+        <ItemList TItem="TMember" Id="@($"{Kind}-members")" Items="_members" EmptyText="@EmptyText" IsPlain="true">
             <ItemTemplate Context="member">
                 <PersonAvatar PersonId="PersonIdOf(member)" Name="@NameOf(member)" IsSmall="true"/>
                 <span class="list-col-grow"><UserText Text="@NameOf(member)"/></span>
                 @if (CanEdit)
                 {
-                    <ActionButton Id="@($"remove-{Kind}-member-{PersonIdOf(member)}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                    <ActionButton Id="@($"remove-{Kind}-member-{PersonIdOf(member)}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
                                   AriaLabel="@Localizer["RemoveMember", NameOf(member).Isolated()]" OnClick="() => RemoveAsync(member)"/>
                 }
             </ItemTemplate>

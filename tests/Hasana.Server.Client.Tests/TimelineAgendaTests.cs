@@ -64,7 +64,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH);
 
         DateOnly[] weeks = [new(2026, 11, 1), new(2026, 11, 29), new(2026, 12, 6), new(2026, 12, 13), new(2026, 12, 20)];
-        Assert.Equal([.. weeks.Select(week => string.Format(texts[0], week.ToString("d", CultureInfo.CurrentCulture))), texts[2]], page.FindAll("#timeline-agenda .agenda-heading").Select(heading => heading.FirstChild!.TextContent.Trim()));
+        Assert.Equal([.. weeks.Select(week => string.Format(texts[0], week.ToString("d MMM", CultureInfo.CurrentCulture))), texts[2]], page.FindAll("#timeline-agenda .agenda-heading").Select(heading => heading.FirstChild!.TextContent.Trim()));
         Assert.Equal(texts[1], page.Find("#agenda-week-2026-12-06 h2[aria-current=date] .badge").TextContent);
         Assert.Single(page.FindAll("#timeline-agenda [aria-current=date], #timeline-agenda h2 .badge"), heading => heading.LocalName == "h2");
         Assert.Equal(["Rig"], Names(page, "agenda-week-2026-11-01"));
@@ -85,7 +85,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH);
 
-        string dates = $"{new DateOnly(2026, 12, 8):d} – {new DateOnly(2026, 12, 22):d}";
+        string dates = $"{new DateOnly(2026, 12, 8):d MMM} – {new DateOnly(2026, 12, 22):d MMM}";
         foreach ((string week, string place) in new[] { ("2026-12-06", "--day: 2; --days: 5"), ("2026-12-13", "--day: 0; --days: 7"), ("2026-12-20", "--day: 0; --days: 3") })
         {
             Assert.Equal(dates, page.Find($"#agenda-week-{week}-task-20 .agenda-dates").TextContent);

@@ -33,8 +33,8 @@
                             }
                         </span>
                         <span role="cell"><UserText Text="@(task.Assignee?.Name ?? string.Empty)"/></span>
-                        <span role="cell">@task.StartDate?.ToShortDate()</span>
-                        <span role="cell" class="@(task.IsLate ? "text-error" : null)">@task.DueDate?.ToShortDate()</span>
+                        <span role="cell" title="@task.StartDate?.ToShortDate()">@ShortDay(task.StartDate)</span>
+                        <span role="cell" class="@(task.IsLate ? "text-error" : null)" title="@task.DueDate?.ToShortDate()">@ShortDay(task.DueDate)</span>
                     </div>
                 }
                 else
@@ -53,15 +53,21 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<TimelineRow> Rows { get; set; } = [];
 
-    /// <summary>The id of the task whose pane is open; null for none.</summary>
-    [Parameter]
-    public long? OpenTaskId { get; set; }
-
     /// <summary>Runs with the id of the task whose name is clicked.</summary>
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
+    /// <summary>The date it is now, which a near day is told from.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
     /// <summary>Runs with the subtasks to expand or fold.</summary>
     [Parameter]
     public EventCallback<ParentTask> OnToggle { get; set; }
+
+    /// <summary>The id of the task whose pane is open; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    private string? ShortDay(DateOnly? day) => day is { } known ? Localizer.ShortDate(known, Today) : null;
 }

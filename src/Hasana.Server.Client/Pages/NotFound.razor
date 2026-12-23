@@ -2,5 +2,8 @@
 @layout MainLayout
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["NotFoundTitle"]"/>
-<p>@Localizer["NotFoundMessage"]</p>
+<div class="lost">
+    <PageHeading Text="@Localizer["NotFoundTitle"]"/>
+    <p class="text-muted">@Localizer["NotFoundMessage"]</p>
+    <a class="btn" href="@Home.ROUTE">@Localizer["Home"]</a>
+</div>

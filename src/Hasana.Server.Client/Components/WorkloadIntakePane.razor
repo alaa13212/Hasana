@@ -12,11 +12,11 @@
         </div>
     </Bar>
     <ChildContent>
-        <div class="task-pane-body flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+        <div class="task-pane-body flex flex-1 flex-col overflow-y-auto px-4 pb-4">
             <RefusalAlert Refusal="Refusal"/>
             @if (Group is { Intake: { } intake } && Shown is { } task)
             {
-                <WorkloadTaskCard Id="@($"workload-intake-task-{task.TaskId}")" Task="task">
+                <WorkloadTaskCard Id="@($"workload-intake-task-{task.TaskId}")" Task="task" Today="Workload.CurrentWeek">
                     <a class="link text-xs" href="@Home.PathOf(task.TaskId!.Value)">@Localizer["WorkloadOpenTask"]</a>
                     @if (intake.Triage.CanClaim)
                     {

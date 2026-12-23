@@ -11,6 +11,9 @@ internal interface ITaskHands
     /// <summary>Whether the caller may assign people to the tasks of <paramref name="teamId" />.</summary>
     Task<bool> MayAssignAsync(long teamId, CancellationToken cancellationToken);
 
+    /// <summary>The ids of the teams <see cref="MayAssignAsync" /> says yes for.</summary>
+    Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken);
+
     /// <summary>The active people the caller may assign to the tasks of <paramref name="teamId" />, ordered by name; none when the caller may not assign.</summary>
     Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken);
 

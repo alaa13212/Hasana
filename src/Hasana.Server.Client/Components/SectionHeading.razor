@@ -8,6 +8,10 @@
     {
         <DragHandle Id="@HandleIdOf(IdPrefix, SectionId)" Name="@Name" OnKeyDown="NudgeAsync"/>
     }
+    @if (OnFold.HasDelegate)
+    {
+        <ExpandButton Id="@($"{IdPrefix}fold-{SectionId}")" IsExpanded="!IsFolded" AriaLabel="@Localizer["SectionTasks", Name.Isolated()]" OnClick="OnFold"/>
+    }
     @if (Level == 4)
     {
         <h4 id="@HeadingId" class="section-title"><UserText Text="@Name"/>@Facts</h4>
@@ -15,6 +19,10 @@
     else
     {
         <h2 id="@HeadingId" class="section-title"><UserText Text="@Name"/>@Facts</h2>
+    }
+    @if (Count is { } count)
+    {
+        <span class="section-count">@count</span>
     }
     @if (CanEdit)
     {
@@ -61,6 +69,18 @@
     /// <summary>What follows the name in the heading, such as a count; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Facts { get; set; }
+
+    /// <summary>How many tasks the section holds, shown after its heading; null to leave it out.</summary>
+    [Parameter]
+    public int? Count { get; set; }
+
+    /// <summary>Whether the section's tasks are hidden.</summary>
+    [Parameter]
+    public bool IsFolded { get; set; }
+
+    /// <summary>Runs when the person folds or unfolds the section; a section without it does not fold.</summary>
+    [Parameter]
+    public EventCallback OnFold { get; set; }
 
     /// <summary>Sends a new name to the server.</summary>
     [Parameter, EditorRequired]

@@ -1,0 +1,15 @@
+<button type="button" class="link dialog-link" commandfor="@DialogId" command="show-modal" @onclick="OnOpening">@Text</button>
+
+@code {
+    /// <summary>The element id of the dialog the words open.</summary>
+    [Parameter, EditorRequired]
+    public string DialogId { get; set; } = string.Empty;
+
+    /// <summary>What the dialog makes or changes.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Runs as the dialog opens, such as to read what its form offers.</summary>
+    [Parameter]
+    public EventCallback OnOpening { get; set; }
+}

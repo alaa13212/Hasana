@@ -8,8 +8,14 @@ namespace Hasana.Application.Inbox;
 public sealed record InboxItemView(long Id, NoticeKind Kind, PersonSummary Actor, long? TaskId, long? ProjectId, string Text, DateTimeOffset At, bool IsNew, DateTimeOffset? SnoozedUntil = null, long? TeamId = null, long? PortfolioId = null,
     AccessRequestView? AccessRequest = null, string? Asked = null, InboxItemStanding Standing = default)
 {
+    /// <summary>The name of the task, project or portfolio the item is about, as <c>Text</c> holds it; null where the text names none.</summary>
+    public string? Subject { get; init; }
+
     /// <summary>The view of <paramref name="item" />, which needs its actor loaded, with what <paramref name="readout" /> read beside it; an item about a project links to that project.</summary>
     public static InboxItemView From(InboxItem item, InboxItemReadout readout) =>
         new(item.Id, item.Kind, PersonSummary.Of(item.Actor, item.IsByAgent), item.TaskId, item.ProjectId ?? readout.PageProjectId, readout.Text, item.CreatedAt, item.IsNew,
-            item.SnoozedUntil, item.TeamId, item.PortfolioId, readout.AccessRequest, readout.Asked, readout.Standing);
+            item.SnoozedUntil, item.TeamId, item.PortfolioId, readout.AccessRequest, readout.Asked, readout.Standing)
+        {
+            Subject = readout.Subject
+        };
 }

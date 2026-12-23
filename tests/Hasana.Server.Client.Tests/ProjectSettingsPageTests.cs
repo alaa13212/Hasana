@@ -35,7 +35,7 @@ public sealed class ProjectSettingsPageTests : LocalisedContextBase
 
         Assert.Equal(heading, page.Find("h1").TextContent.Trim());
         Assert.Equal(["review-rules-section", "project-fields-section", "project-tags-section", "status-cadence-section", "project-visibility-section", "project-shift-mode-section", "delete-project-section"],
-            page.FindAll("section[id]").Where(item => item.ParentElement?.ClassList.Contains("max-w-3xl") == true).Select(item => item.Id));
+            page.FindAll("section[id]").Where(item => item.ParentElement?.ClassList.Contains("settings-page") == true).Select(item => item.Id));
         Assert.Equal(rules, page.Find("#review-rules-section h2").TextContent);
         Assert.Equal(visibility, page.Find("#project-visibility-section h2").TextContent);
         Assert.Equal(delete, page.Find("#delete-project-section h2").TextContent);

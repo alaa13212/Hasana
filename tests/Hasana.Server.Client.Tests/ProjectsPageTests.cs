@@ -68,9 +68,22 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Equal("أفكار", page.Find("#projects li:nth-child(1) a bdi[dir=auto]").TextContent);
         Assert.Equal("/projects/2", page.Find("#projects li:nth-child(1) a").GetAttribute("href"));
         Assert.Equal("Backlog", page.Find("#projects li:nth-child(1) .project-kind").TextContent);
-        Assert.Equal("Owned by Art", page.Find("#projects li:nth-child(1) .project-owner").TextContent);
         Assert.Equal("Art", page.Find("#projects li:nth-child(1) .project-owner bdi[dir=auto]").TextContent);
         Assert.Equal("Delivery project", page.Find("#projects li:nth-child(2) .project-kind").TextContent);
+    }
+
+    [Fact]
+    public void Projects_all_of_one_kind_leave_the_kind_out()
+    {
+        UseLanguage("en");
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+            DefaultServerAnswers.PROJECTS.Where(project => project.Kind == ProjectKind.Delivery).ToList());
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.NotEmpty(page.FindAll("#projects li"));
+        Assert.Empty(page.FindAll(".project-kind"));
+        Assert.Empty(page.FindAll(".item-table-head .is-wide"));
     }
 
     [Theory]
@@ -102,7 +115,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
-        Assert.Equal(message, page.Find("p.text-muted").TextContent);
+        Assert.StartsWith(message, page.Find("p.text-muted").TextContent, StringComparison.Ordinal);
+        Assert.Equal("create-project", page.Find("p.text-muted button").GetAttribute("commandfor"));
     }
 
     [Fact]

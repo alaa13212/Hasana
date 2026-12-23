@@ -2,11 +2,13 @@
 @inherits DefaultedPageBase
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Teams
 @using Hasana.Application.Views
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
-@using Hasana.Server.Client.Extensions
 @inject IIntakeService Intake
+@inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -17,26 +19,26 @@
         }
         else if (_groups is null)
         {
-            <p>@Localizer["Loading"]</p>
+            <Loading Shape="LoadingShape.Rows" RowCount="8" HasHeading="true" TabCount="TeamHead.TAB_COUNT"/>
         }
         else
         {
-            <Breadcrumbs Items="Crumbs"/>
-            <div class="intake-head">
-                <div>
-                    <PageHeading Text="@Localizer["Intake"]" Title="@Localizer.WithUserText("IntakeOf", _groups[0].TeamName)"/>
-                    <p class="text-muted text-sm">@Localizer["IntakeIntro"]</p>
-                </div>
-                <div class="view-tools">
-                    <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
-                              OnLeave="LeaveViewAsync" OnChanged="ReadDefaultAsync"/>
-                    <PageDefaultBar Default="Default" Active="ActiveView" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
-                    <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
-                    <SortMenu Sort="Sort" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
-                </div>
-            </div>
+            @if (_team is { } team)
+            {
+                <TeamHead Team="team" Teams="_teams" Selected="TeamView.Intake">
+                    <Tools>
+                        <div class="view-tools">
+                            <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
+                            <SortMenu Sort="Sort" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                            <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
+                                      OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                        </div>
+                    </Tools>
+                </TeamHead>
+            }
+            <PageTitle>@Localizer["IntakeOf", _groups[0].TeamName.Isolated()]</PageTitle>
 
-            <IntakeTriage Groups="_groups" LinkOf="id => WithPageState(PathOf(TeamId, id))" OpenTaskId="TaskId" IsTeamNamed="_groups.Count > 1"
+            <IntakeTriage Groups="_groups" LinkOf="id => WithPageState(PathOf(TeamId, id))" OpenTaskId="TaskId" IsTeamNamed="_groups.Count > 1" IsLoadShown="true"
                           EmptyText="@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoIntakeTasks"]" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
@@ -55,6 +57,8 @@
     private const string TASK_QUERY = "task";
 
     private IReadOnlyList<IntakeGroup>? _groups;
+    private IReadOnlyList<TeamSummary> _teams = [];
+    private TeamSummary? _team;
     private long _loaded;
 
     /// <summary>The id of the team the page shows.</summary>
@@ -64,12 +68,6 @@
     /// <summary>The id of the task the address opens beside the list; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? TaskId { get; set; }
-
-    private IReadOnlyList<Crumb> Crumbs =>
-    [
-        new(TeamsPage.ROUTE, Localizer["Teams"], IsTyped: false),
-        new(TeamPage.RouteOf(TeamId), _groups![0].TeamName, IsTyped: true),
-    ];
 
     protected override IEnumerable<LiveItem> Watching =>
         _groups?.Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId)) ?? [];
@@ -100,8 +98,12 @@
             await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
+        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
         _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId, Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending }, cancellationToken);
+    }
 
     private void Open(long taskId) => Navigation.NavigateTo(WithPageState(PathOf(TeamId, taskId)));
 

@@ -19,7 +19,7 @@
     }
     else
     {
-        <p>@Localizer["SetupIntro"]</p>
+        <p class="entry-long">@Localizer["SetupIntro"]</p>
 
         <RefusalForm Model="_form" Send="SetUpAsync" SubmitText="@Localizer["SetupTitle"]" OnAccepted="GoHomeUnlessNoticed" OnRefused="LeaveIfSetUp">
             <FormSection Legend="@Localizer["SetupOrganisation"]">
@@ -43,7 +43,7 @@
             </FormSection>
 
             <FormSection Legend="@Localizer["SignInProvider"]">
-                <p class="label whitespace-normal">@Localizer["SetupProviderIntro"]</p>
+                <p class="field-hint">@Localizer["SetupProviderIntro"]</p>
                 <ToggleField Id="connect-provider" Label="@Localizer["ConnectProvider"]" @bind-Value="_form.ShouldConnectProvider"/>
                 @if (_form.ShouldConnectProvider)
                 {

@@ -8,7 +8,7 @@
 @if (RevisionId is not null)
 {
     <button id="@OpenId" type="button" class="btn btn-ghost btn-xs" commandfor="@DialogId" command="show-modal" @onclick="OpenAsync">@Localizer["ViewChanges"]</button>
-    <Modal Id="@DialogId" Title="@Localizer["DescriptionChanges"]" BoxClass="max-w-3xl">
+    <Modal Id="@DialogId" Title="@Localizer["DescriptionChanges"]" BoxClass="is-wide">
         <div class="flex flex-col gap-3">
             <p class="text-muted flex flex-wrap gap-x-2 text-sm">@Sentence <RelativeTime At="At"/></p>
             <RefusalAlert Refusal="Refusal"/>
@@ -38,7 +38,7 @@
             }
             else if (Refusal is null)
             {
-                <p>@Localizer["Loading"]</p>
+                <Loading/>
             }
         </div>
     </Modal>

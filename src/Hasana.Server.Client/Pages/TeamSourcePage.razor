@@ -9,26 +9,24 @@
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["TeamSource"]"/>
-
-@if (_settings is null || _teams is null)
-{
-    <LoadingOrRefusal Refusal="Refusal"/>
-}
-else
-{
-    <div class="flex max-w-xl flex-col gap-6 py-4">
+<SettingsLayout Heading="@Localizer["TeamSource"]">
+    @if (_settings is null || _teams is null)
+    {
+        <LoadingOrRefusal Refusal="Refusal"/>
+    }
+    else
+    {
         <section class="flex flex-col gap-2">
             <p id="team-source-status">@Localizer[_settings.Source == TeamSource.Hasana ? "TeamSourceHasanaStatus" : "TeamSourceProviderGroupsStatus"]</p>
             <ActionButton Id="switch-team-source" Class="btn-outline" Text="@Localizer[IsProviderSource ? "UseHasanaForTeams" : "UseProviderGroups"]"
                           IsDisabled="!IsProviderSource && !_settings.IsProviderConnected" OnClick="SwitchAsync"/>
             @if (IsProviderSource)
             {
-                <p id="switch-team-source-hint" class="label whitespace-normal">@Localizer["SwitchToHasanaHint"]</p>
+                <p id="switch-team-source-hint" class="field-hint">@Localizer["SwitchToHasanaHint"]</p>
             }
             else if (!_settings.IsProviderConnected)
             {
-                <p id="switch-team-source-hint" class="label whitespace-normal">@Localizer["ConnectProviderFirstHint"]</p>
+                <p id="switch-team-source-hint" class="field-hint">@Localizer["ConnectProviderFirstHint"]</p>
             }
             @if (Refusal is { } refusal)
             {
@@ -37,16 +35,8 @@ else
         </section>
 
         <PageSection Heading="@Localizer["GroupMappings"]">
-            <ItemList TItem="MappedGroup" Id="group-mappings" Items="_settings.Mappings" EmptyText="@Localizer["NoGroupMappings"]">
-                <ItemTemplate Context="mapping">
-                    <span class="list-col-grow">@MappingText(mapping)</span>
-                    <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
-                                  AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]" OnClick="() => UnmapAsync(mapping)"/>
-                </ItemTemplate>
-            </ItemList>
-
-            <RefusalForm Model="_form" Send="MapAsync" SubmitText="@Localizer["SaveMapping"]" OnAccepted="ForgetMapping">
-                <FormSection Legend="@Localizer["MapGroup"]">
+            <Actions>
+                <FormDialog Id="map-group" Title="@Localizer["MapGroup"]" SubmitText="@Localizer["SaveMapping"]" Model="_form" Send="MapAsync" OnAccepted="ForgetMapping">
                     <TextField Id="mapping-group" Label="@Localizer["GroupName"]" Direction="TextDirection.Ltr" Hint="@Localizer["GroupNameHint"]"
                                MaxLength="GroupMapping.MAX_GROUP_LENGTH" @bind-Value="_form.Group"/>
                     <ToggleField Id="mapping-is-admin" Label="@Localizer["GroupIsWorkspaceAdmin"]" @bind-Value="_form.IsWorkspaceAdmin"/>
@@ -55,36 +45,45 @@ else
                         <OptionField TValue="long?" Id="mapping-team" Label="@Localizer["Team"]" Items="TeamChoices" ItemText="TeamText" @bind-Value="_form.TeamId"/>
                         <EnumField TEnum="TeamRole" Id="mapping-role" Label="@Localizer["Role"]" @bind-Value="_form.Role"/>
                     }
-                </FormSection>
-            </RefusalForm>
+                </FormDialog>
+            </Actions>
+            <ChildContent>
+                <ItemList TItem="MappedGroup" Id="group-mappings" Items="_settings.Mappings" EmptyText="@Localizer["NoGroupMappings"]" IsPlain="true">
+                    <ItemTemplate Context="mapping">
+                        <span class="list-col-grow">@MappingText(mapping)</span>
+                        <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                                      AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]" OnClick="() => UnmapAsync(mapping)"/>
+                    </ItemTemplate>
+                </ItemList>
+            </ChildContent>
         </PageSection>
 
         <PageSection Heading="@Localizer["UnmappedGroups"]">
             @if (_settings.UnmappedGroups.Count == 0)
             {
-                <p>@Localizer["NoUnmappedGroups"]</p>
+                <EmptyLine Text="@Localizer["NoUnmappedGroups"]"/>
             }
             else
             {
-                <p class="label whitespace-normal">@Localizer["UnmappedGroupsHint"]</p>
+                <p class="field-hint">@Localizer["UnmappedGroupsHint"]</p>
                 <div id="unmapped-groups" class="flex flex-wrap gap-2">
                     @foreach (string group in _settings.UnmappedGroups)
                     {
-                        <ActionButton Class="btn-outline btn-sm" Text="@group" OnClick="() => PickGroup(group)"/>
+                        <ActionButton Class="btn-outline btn-sm" Text="@group" commandfor="map-group" command="show-modal" OnClick="() => PickGroup(group)"/>
                     }
                 </div>
             }
         </PageSection>
 
         <PageSection Heading="@Localizer["MemberlessTeams"]">
-            <ItemList TItem="MemberlessTeam" Id="memberless-teams" Items="_settings.MemberlessTeams" EmptyText="@Localizer["NoMemberlessTeams"]">
+            <ItemList TItem="MemberlessTeam" Id="memberless-teams" Items="_settings.MemberlessTeams" EmptyText="@Localizer["NoMemberlessTeams"]" IsPlain="true">
                 <ItemTemplate Context="team">
                     <a class="link list-col-grow" href="@TeamPage.RouteOf(team.TeamId)"><UserText Text="@team.Name"/></a>
                 </ItemTemplate>
             </ItemList>
         </PageSection>
-    </div>
-}
+    }
+</SettingsLayout>
 
 @code {
     /// <summary>Where a workspace admin chooses the Team source and maps the provider's groups.</summary>

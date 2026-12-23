@@ -5,9 +5,7 @@
 @inject IAgentConnectionService Connections
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="flex max-w-2xl flex-col gap-6">
-    <PageHeading Text="@Localizer["AgentConnections"]"/>
-
+<SettingsLayout Heading="@Localizer["AgentConnections"]" IsWide="true">
     <AdminOnly Refused="Refusal">
 
         <AgentConnectionList Connections="_agents?.Connections" ShouldShowPerson="true" OnRevoke="connection => ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None))">
@@ -40,7 +38,7 @@
             </AgentClientList>
         </PageSection>
     </AdminOnly>
-</div>
+</SettingsLayout>
 
 @code {
     /// <summary>Where workspace admins see and revoke every connection and block clients.</summary>

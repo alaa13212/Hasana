@@ -231,7 +231,22 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
 
         OverviewCounts counts = (await _overviews.GetOverviewAsync(_project, Ct)).Counts;
 
-        Assert.Equal(new OverviewCounts(1, 2, 1), counts);
+        Assert.Equal(new OverviewCounts(1, 2, 1, 0), counts);
+    }
+
+    [Fact]
+    public async Task The_late_count_covers_open_tasks_past_their_Due_date()
+    {
+        long late = await _mona.QuickAddAsync(_project, "Late");
+        long lateButDone = await _mona.QuickAddAsync(_project, "Late but done");
+        long upcoming = await _mona.QuickAddAsync(_project, "Upcoming");
+        await _mona.QuickAddAsync(_project, "Undated");
+        await SetDueAsync(late, new DateOnly(2000, 1, 2));
+        await SetDueAsync(lateButDone, new DateOnly(2000, 1, 2));
+        await SetDueAsync(upcoming, new DateOnly(2100, 1, 3));
+        await SetStatusAsync(lateButDone, WorkStatus.Done);
+
+        Assert.Equal(new OverviewCounts(0, 0, 0, 1), (await _overviews.GetOverviewAsync(_project, Ct)).Counts);
     }
 
     [Fact]
@@ -242,7 +257,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
         long task = await _mona.QuickAddAsync(other, "Elsewhere");
         await _mona.AssignTeamAsync(task, air);
 
-        Assert.Equal(new OverviewCounts(0, 0, 0), (await _overviews.GetOverviewAsync(_project, Ct)).Counts);
+        Assert.Equal(new OverviewCounts(0, 0, 0, 0), (await _overviews.GetOverviewAsync(_project, Ct)).Counts);
     }
 
     [Fact]
@@ -263,6 +278,12 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
         IProjectOverviewService overviews = Overviews(person);
         string seen = (await overviews.GetOverviewAsync(_project, Ct)).Description;
         await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _project, Description = description, PreviousDescription = seen }, Ct);
+    }
+
+    private async Task SetDueAsync(long taskId, DateOnly due)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.Tasks.Where(task => task.Id == taskId).ExecuteUpdateAsync(setters => setters.SetProperty(task => task.DueDate, due), Ct);
     }
 
     private async Task SetStatusAsync(long taskId, WorkStatus status)

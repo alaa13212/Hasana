@@ -6,7 +6,7 @@
 
 <PageSection Id="team-review-types" Heading="@Localizer["ReviewTypes"]" Actions="@(CanEdit ? AddDialog : null)">
     <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="ReviewTypeView" Id="review-type-list" Items="Types" EmptyText="@Localizer["NoReviewTypes"]" ItemId="@(type => $"review-type-{type.Id}")" ItemKey="@(type => type.Id)">
+    <ItemList TItem="ReviewTypeView" Id="review-type-list" IsPlain="true" Items="Types" EmptyText="@Localizer["NoReviewTypes"]" ItemId="@(type => $"review-type-{type.Id}")" ItemKey="@(type => type.Id)">
         <ItemTemplate Context="type">
             <div class="list-col-grow flex min-w-0 flex-col">
                 <span class="font-medium"><UserText Text="@type.Name"/></span>
@@ -49,7 +49,7 @@
     [Parameter]
     public bool CanEdit { get; set; }
 
-    private RenderFragment AddDialog => @<FormDialog Id="new-review-type" Title="@Localizer["NewReviewType"]" ButtonClass="btn-primary btn-sm" Model="_forms.New(Seat)"
+    private RenderFragment AddDialog => @<FormDialog Id="new-review-type" Title="@Localizer["NewReviewType"]" ButtonClass="btn-ghost btn-sm" Model="_forms.New(Seat)"
                                                      Send="SaveAsync" OnAccepted="() => _forms.AddedAsync(OnChanged)">
         <ReviewTypeFields Id="new-review-type-fields" Form="_forms.New(Seat)" Kinds="Kinds"/>
     </FormDialog>;

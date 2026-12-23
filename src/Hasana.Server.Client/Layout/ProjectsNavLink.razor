@@ -1,0 +1,38 @@
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@implements IDisposable
+@inject IPinnedProjects Pins
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<SideNavLink Href="@ProjectsPage.ROUTE.TrimStart('/')" Text="@Localizer["Projects"]" Icon="IconName.Projects" Match="@(IsOnPinned ? NavLinkMatch.All : NavLinkMatch.Prefix)"/>
+
+@code {
+    private const char PATH_SEPARATOR = '/';
+
+    /// <summary>Whether the page open belongs to a pinned project, whose own link then shows as current.</summary>
+    private bool IsOnPinned
+    {
+        get
+        {
+            string path = Navigation.PagePath() + PATH_SEPARATOR;
+            return Pins.Items.Any(project => path.StartsWith(ProjectPage.RouteOf(project.Id).TrimStart(PATH_SEPARATOR) + PATH_SEPARATOR, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Pins.Changed += RefreshOnPins;
+        Navigation.LocationChanged += RefreshOnMove;
+    }
+
+    public void Dispose()
+    {
+        Pins.Changed -= RefreshOnPins;
+        Navigation.LocationChanged -= RefreshOnMove;
+    }
+
+    private void RefreshOnPins(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    private void RefreshOnMove(object? sender, LocationChangedEventArgs args) => StateHasChanged();
+}

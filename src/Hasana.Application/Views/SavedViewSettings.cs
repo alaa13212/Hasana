@@ -51,8 +51,11 @@ public sealed class SavedViewSettings
     };
 
     /// <summary>Whether <paramref name="other" /> holds the same as these settings.</summary>
-    public bool IsSameAs(SavedViewSettings other) =>
-        Layout == other.Layout && CompletionFilter == other.CompletionFilter && WindowDays == other.WindowDays && Since == other.Since
+    public bool IsSameAs(SavedViewSettings other) => Layout == other.Layout && IsSameBesidesLayout(other);
+
+    /// <summary>Whether <paramref name="other" /> holds the same as these settings, their layouts left aside.</summary>
+    public bool IsSameBesidesLayout(SavedViewSettings other) =>
+        CompletionFilter == other.CompletionFilter && WindowDays == other.WindowDays && Since == other.Since
         && FilterAddress.Write(Where) == FilterAddress.Write(other.Where) && Sort == other.Sort && IsSortDescending == other.IsSortDescending
         && IsDoneGrouped == other.IsDoneGrouped && Queue == other.Queue;
 

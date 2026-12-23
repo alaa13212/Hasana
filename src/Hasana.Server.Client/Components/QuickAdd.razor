@@ -5,8 +5,9 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnAdded" IsInline="true">
+    <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <FormSection>
-        <TextField Id="@($"quick-add-{Key}")" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
+        <TextField Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
                    MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
 </RefusalForm>
@@ -25,6 +26,9 @@
     /// <summary>Runs once a task was added.</summary>
     [Parameter]
     public EventCallback OnAdded { get; set; }
+
+    /// <summary>The element id of the box a task's name is typed in, for the section <paramref name="sectionId" /> or for no section.</summary>
+    public static string InputIdOf(long? sectionId) => $"quick-add-{SectionKeys.Of(sectionId)}";
 
     private string Key => SectionKeys.Of(SectionId);
 

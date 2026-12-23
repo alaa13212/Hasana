@@ -109,7 +109,7 @@ internal static class DefaultServerAnswers
             new SectionView(SECTION, "Polish", [new TaskRow(REVIEW_TASK, "Review shots", WorkStatus.ToDo, 0)]),
         ]);
 
-    public static readonly ProjectOverview LAUNCH_OVERVIEW = new(true, "Ship **launch**", "<p>Ship <strong>launch</strong></p>", null, new OverviewCounts(2, 3, 1), [], false);
+    public static readonly ProjectOverview LAUNCH_OVERVIEW = new(true, "Ship **launch**", "<p>Ship <strong>launch</strong></p>", null, new OverviewCounts(2, 3, 1, 4), [], false);
 
     public static readonly ProjectHeadline LAUNCH_HEADLINE = new(ProjectKind.Delivery, false, 10, 4, StatusUpdateValue.AtRisk, new DateOnly(2026, 12, 1), true, null);
     public static readonly ProjectHeadline IDEAS_HEADLINE = new(ProjectKind.Backlog, false, 9, 2, null, null, false, new BacklogHealth(7, new OldestOpenTask(40, 31, "Fix the roof"), 3, 14));
@@ -461,6 +461,7 @@ internal static class DefaultServerAnswers
             SKELETON_TASK => SKELETON_TASK_DETAIL,
             _ => throw new RefusedException(Refusal.UnknownTask),
         });
+        server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default), Array.Empty<TaskRowRights>());
         server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 301L);
         server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default),
             [HUDA_KARIM, MONA_AL_SAUD]);

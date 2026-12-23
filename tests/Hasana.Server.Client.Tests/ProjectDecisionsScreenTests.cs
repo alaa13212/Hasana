@@ -36,8 +36,8 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Decisions", "What|Decider|Date|Source task|", "Picked", "Decided", "Declined", "Proposal declined", "Filter", "Search what and why", "Any decider", "Source task")]
-    [InlineData("ar", "القرارات", "القرار|صاحب القرار|التاريخ|المهمة المصدر|", "مُختار", "محسوم", "مرفوض", "رُفض المقترح", "تصفية", "ابحث في القرارات وأسبابها", "كل أصحاب القرار", "المهمة المصدر")]
+    [InlineData("en", "Decisions", "What|Decider|Date|Source task|Outcome", "Picked", "Decided", "Declined", "Proposal declined", "Filter", "Search what and why", "Any decider", "Source task")]
+    [InlineData("ar", "القرارات", "القرار|صاحب القرار|التاريخ|المهمة المصدر|النتيجة", "مُختار", "محسوم", "مرفوض", "رُفض المقترح", "تصفية", "ابحث في القرارات وأسبابها", "كل أصحاب القرار", "المهمة المصدر")]
     public void The_tab_lists_each_Decision_with_its_tag_and_filters_in_the_interface_language(
         string code, string tab, string columns, string picked, string decided, string declined, string proposal, string chip, string search, string anyone, string source)
     {
@@ -48,7 +48,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 
         Assert.Equal(tab, page.Find("#view-decisions").TextContent);
         Assert.Equal("true", page.Find("#view-decisions").GetAttribute("aria-selected"));
-        Assert.Equal(columns.Split('|'), page.FindAll(".decision-table th").Select(column => column.TextContent));
+        Assert.Equal(columns.Split('|'), page.FindAll(".decision-table .item-table-head > *").Select(column => column.TextContent));
         Assert.Equal([picked, decided, declined], page.FindAll(".decision-table .decision-tag").Select(tag => tag.TextContent.Trim()));
         Assert.Contains("Flat", page.Find("#project-decision-1").TextContent);
         Assert.Contains("Ships sooner", page.Find("#project-decision-1").TextContent);
@@ -66,7 +66,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     public void Each_filter_is_sent_and_the_one_chip_counts_them_and_opens_them()
     {
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Contains("hidden", page.Find("#decisions-filters").ClassList);
+        Assert.DoesNotContain("is-open", page.Find("#decisions-filters").ClassList);
 
         page.Find("#decisions-filter-chip").Click();
         page.Find("#decisions-text").Input("flat");
@@ -74,7 +74,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         page.Find("#decisions-source").Input("hero");
         _clock.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.DoesNotContain("hidden", page.Find("#decisions-filters").ClassList);
+        Assert.Contains("is-open", page.Find("#decisions-filters").ClassList);
         Assert.Equal("Filters: 3", page.Find("#decisions-filter-chip").TextContent.Trim());
         page.WaitForAssertion(() => Assert.Equal("hero", Sent()[^1].Source));
         ProjectDecisionsQuery sent = Sent()[^1];
@@ -91,6 +91,11 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(none, page.Find("#decisions-empty").TextContent);
+        Assert.Empty(page.FindAll("#decisions-text"));
+
+        AnswerDecisions(Listed([PICKED]));
+        page = Show();
+        AnswerDecisions(Listed([]));
         page.Find("#decisions-text").Input("flat");
         _clock.Advance(TimeSpan.FromSeconds(1));
 
@@ -155,7 +160,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 
-        page.WaitForAssertion(() => Assert.Equal(["project-decision-2"], page.FindAll(".decision-table tbody tr").Select(row => row.Id)));
+        page.WaitForAssertion(() => Assert.Equal(["project-decision-2"], page.FindAll(".decision-table .list-row").Select(row => row.Id)));
     }
 
     [Fact]

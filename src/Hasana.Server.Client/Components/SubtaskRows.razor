@@ -9,20 +9,23 @@
 
 <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
 <div class="subtask-rows" @onclick:stopPropagation>
+    <TaskRowEditing Source="_subtasks ?? []" Tasks="_subtasks ?? []" Calendar="Editing?.Calendar" OnChanged="TellListAsync">
     <ItemList TItem="TaskRow" Id="@($"task-{TaskId}-subtasks")" Items="_subtasks" EmptyText="@Localizer["NoSubtasks"]" IsPlain="true"
               ItemId="@(subtask => $"task-{subtask.Id}")" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
         <ItemTemplate Context="subtask">
-            <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
-            <button type="button" class="list-col-grow link text-start" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
-                <UserText Text="@subtask.Name"/>
-            </button>
-            @if (subtask.IsToReassign)
-            {
-                <ReassignmentFlag/>
-            }
-            <TaskRowFacts Task="subtask"/>
+            <div class="task-cell-name">
+                <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
+                <div class="task-name-line">
+                    <button type="button" class="task-name link" title="@subtask.Name" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
+                        <UserText Text="@subtask.Name"/>
+                    </button>
+                    <TaskFlags Task="subtask"/>
+                </div>
+            </div>
+            <TaskRowCells Task="subtask" Today="Today"><Lead><TaskAssigneeCell Task="subtask"/></Lead></TaskRowCells>
         </ItemTemplate>
     </ItemList>
+    </TaskRowEditing>
 </div>
 
 @code {
@@ -37,6 +40,10 @@
     [Parameter, EditorRequired]
     public ProjectDetail Project { get; set; } = null!;
 
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
     /// <summary>The id of the task open beside the list; null for none.</summary>
     [Parameter]
     public long? OpenTaskId { get; set; }
@@ -48,6 +55,9 @@
     /// <summary>Runs with a subtask and the status the person moves it to.</summary>
     [Parameter]
     public EventCallback<(TaskRow Task, WorkStatus Status)> OnStatus { get; set; }
+
+    [CascadingParameter]
+    private TaskRowEditing? Editing { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -69,6 +79,9 @@
             _subtasks = [];
         }
     }
+
+    /// <summary>Has the list around the subtasks read again after one of them changed.</summary>
+    private Task TellListAsync() => Editing?.OnChanged.InvokeAsync() ?? LoadAsync();
 
     private string RowClass(TaskRow subtask) =>
         $"{(subtask.Id == OpenTaskId ? "task-row-open" : null)} {(subtask.Status.IsClosed() ? "task-done" : null)}";

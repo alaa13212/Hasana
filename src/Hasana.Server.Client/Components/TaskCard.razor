@@ -1,0 +1,88 @@
+@using System.Globalization
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="card-name">
+    <CompletionCheck Task="Task" CanEdit="CanEdit" OnToggle="OnToggle"/>
+    @ChildContent
+</div>
+@if (HasFacts || HasWho)
+{
+    <div class="card-facts">
+        @if (Cue is not null)
+        {
+            @Cue
+        }
+        else
+        {
+            @if (IsStatusShown)
+            {
+                <StatusBadge Status="Task.Status" TypeName="@Task.StatusName"/>
+            }
+            <TaskDue Task="Task" Today="Today"/>
+        }
+        @if (Task.SubtaskCount > 0)
+        {
+            <span class="card-subtasks" title="@SubtaskWords">
+                <Icon Name="IconName.Subtask" Class="size-3.5"/>
+                <span aria-hidden="true">@Task.SubtaskCount.ToString(CultureInfo.CurrentCulture)</span>
+                <span class="sr-only">@SubtaskWords</span>
+            </span>
+        }
+        <TaskFlags Task="Task"/>
+        @if (HasWho)
+        {
+            <span class="card-who">
+                @if (Task.Assignee is { } assignee)
+                {
+                    <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+                }
+                else
+                {
+                    <TaskAssignee Task="Task"/>
+                }
+            </span>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The task on the card.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    /// <summary>Whether the person may complete the task from the card.</summary>
+    [Parameter, EditorRequired]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Whether the card says who has the task; false where every card is the reader's own.</summary>
+    [Parameter]
+    public bool IsAssigneeShown { get; set; } = true;
+
+    /// <summary>Runs with whether the task is done when the person ticks or unticks it.</summary>
+    [Parameter]
+    public EventCallback<bool> OnToggle { get; set; }
+
+    /// <summary>What the reader owes on the task and by when, in place of its status and dates; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Cue { get; set; }
+
+    /// <summary>The task's name, which opens it.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    private bool IsStatusShown => Task.Status is not (WorkStatus.ToDo or WorkStatus.Done);
+
+    /// <summary>Whether the card has anything to say beside the task's name and who has it.</summary>
+    private bool HasFacts => Cue is not null || IsStatusShown || Task.SubtaskCount > 0 || Task.DueDate is not null || Task.StartDate is not null || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0;
+
+    /// <summary>Whether the card names somebody: the assignee, or the team the task waits with.</summary>
+    private bool HasWho => IsAssigneeShown && (Task.Assignee is not null || Task.AssigneeTeamName is not null);
+
+    private string SubtaskWords => Localizer["SubtaskCount", Task.SubtaskCount];
+}

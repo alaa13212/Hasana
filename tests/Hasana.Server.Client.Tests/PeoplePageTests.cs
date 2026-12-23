@@ -22,7 +22,8 @@ public sealed class PeoplePageTests : LocalisedContextBase
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         Assert.Equal(title, page.Find("h1").TextContent);
-        Assert.Equal(deactivate, page.Find("#person-7 .btn-error").TextContent);
+        page.Find("#person-actions-7-button").Click();
+        Assert.Equal(deactivate, page.Find("#deactivate-7").TextContent.Trim());
         Assert.Equal(deactivated, page.Find("#person-8 .badge").TextContent);
     }
 
@@ -31,14 +32,15 @@ public sealed class PeoplePageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
-        Assert.Empty(page.FindAll($"#person-{DefaultServerAnswers.ADMIN.Id} .btn-error"));
-        Assert.Empty(page.FindAll("#person-8 .btn-error"));
+        Assert.Empty(page.FindAll($"#person-actions-{DefaultServerAnswers.ADMIN.Id}-button"));
+        Assert.Empty(page.FindAll("#person-actions-8-button"));
 
         AnswerPeople(isSaraDeactivated: true);
-        page.Find("#person-7 .btn-error").Click();
+        page.Find("#person-actions-7-button").Click();
+        page.Find("#deactivate-7").Click();
 
         Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
-        Assert.Empty(page.FindAll("#person-7 .btn-error"));
+        Assert.Empty(page.FindAll("#person-actions-7-button"));
         Assert.Equal("Deactivated", page.Find("#person-7 .badge").TextContent);
     }
 
@@ -50,7 +52,8 @@ public sealed class PeoplePageTests : LocalisedContextBase
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
         AnswerPeople(isSaraDeactivated: true);
-        page.Find("#person-7 .btn-error").Click();
+        page.Find("#person-actions-7-button").Click();
+        page.Find("#deactivate-7").Click();
 
         Assert.Equal("Choose a person from the list.", page.Find("[role=alert]").TextContent);
     }

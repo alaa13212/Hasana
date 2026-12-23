@@ -15,44 +15,14 @@
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
     <fieldset @key="part" id="deliverable-fields-@index" class="@(Request.Deliverables.Count > 1 ? "deliverable" : null)">
-        @if (!IsTyped && part.Id is null && TypeIdsFor(part) is { Count: > 1 } typeIds)
-        {
-            <OptionField TValue="long?" Id="@($"review-type-{index}")" Label="@Localizer["DeliverableType"]" Items="typeIds" ItemText="TypeText"
-                         Value="part.TypeId" ValueChanged="typeId => SetType(part, typeId)" ValueExpression="() => part.TypeId"/>
-        }
-        @if (part.Id is null && AskedOf(part) is null && KindIdsFor(part) is { Count: > 1 } kindIds)
-        {
-            <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="kindIds" ItemText="KindText"
-                         Value="part.KindId" ValueChanged="kindId => SetKind(part, kindId)" ValueExpression="() => part.KindId"/>
-        }
         @if (part.TypeId is null && Request.Deliverables.Count > 1)
         {
             @NameField(index, part)
         }
-        @if (CarriesOf(part) == DeliverableCarries.Link)
+        @if (!IsTyped && part.Id is null && TypeIdsFor(part) is { Count: > 1 } typeIds)
         {
-            <TextField Id="@($"review-link-{index}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
-                       HintWords="LinkHint(part)" MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="part.Link"/>
-        }
-        @if (CarriesOf(part) == DeliverableCarries.File)
-        {
-            <p id="@($"review-file-hint-{index}")" class="text-muted text-sm">@Localizer["DeliverableFileHint"]</p>
-        }
-        @if (part.Id is null && CarriesOf(part)?.IsMirrored() == true)
-        {
-            <TextField Id="@($"review-pull-request-{index}")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
-                       Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH"
-                       Value="@part.PullRequestUrl" ValueChanged="url => SetPullRequest(part, url)" ValueExpression="() => part.PullRequestUrl"/>
-        }
-        @if (Request.Deliverables.Count > 1 || part.IsOptional || (part.TypeId is not null && Review is not null))
-        {
-            <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
-                         ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
-        }
-        @if (part.IsPullRequest && !IsUnreadable(part))
-        {
-            <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@Localizer["GitHubApprovalsAskedHint"]"
-                         @bind-Value="part.ApprovalsAsked"/>
+            <OptionField TValue="long?" Id="@($"review-type-{index}")" Label="@Localizer["DeliverableType"]" Items="typeIds" ItemText="TypeText"
+                         Value="part.TypeId" ValueChanged="typeId => SetType(part, typeId)" ValueExpression="() => part.TypeId"/>
         }
         @if (IsUnreadable(part))
         {
@@ -61,13 +31,8 @@
         @if (!part.IsPullRequest || IsUnreadable(part))
         {
             <PeopleField Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" People="PeopleFor(part)" Value="part.ReviewerIds"
-                         ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]"/>
+                         ValueChanged="ids => part.ReviewerIds = ids" Locked="RequiredOn(part)" LockedText="@Localizer["RequiredReviewer"]" IsFocused="index == 0"/>
             <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
-            @if (Options.Teams is { Count: > 0 } teams)
-            {
-                <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
-                             ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
-            }
             @if (part.ReviewerIds.Count > 1 || part.Rule != ApprovalRule.All)
             {
                 <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
@@ -77,14 +42,53 @@
                 <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
             }
         }
-        @if (_calendar is { } calendar)
-        {
-            <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" Calendar="calendar" IsIconShown="true" @bind-Value="part.DueDate"/>
-        }
-        @if (part.TypeId is null && Request.Deliverables.Count == 1)
-        {
-            @NameField(index, part)
-        }
+        <div class="request-row">
+            @if (Options.Teams is { Count: > 0 } teams && (!part.IsPullRequest || IsUnreadable(part)))
+            {
+                <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
+                             ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
+            }
+            @if (_calendar is { } calendar)
+            {
+                <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" Calendar="calendar" IsIconShown="true" IsShort="true" @bind-Value="part.DueDate"/>
+            }
+        </div>
+        <div class="request-extras">
+            @if (part.Id is null && AskedOf(part) is null && KindIdsFor(part) is { Count: > 1 } kindIds)
+            {
+                <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="kindIds" ItemText="KindText"
+                             Value="part.KindId" ValueChanged="kindId => SetKind(part, kindId)" ValueExpression="() => part.KindId"/>
+            }
+            @if (CarriesOf(part) == DeliverableCarries.Link)
+            {
+                <TextField Id="@($"review-link-{index}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                           HintWords="LinkHint(part)" MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="part.Link"/>
+            }
+            @if (CarriesOf(part) == DeliverableCarries.File)
+            {
+                <p id="@($"review-file-hint-{index}")" class="text-muted text-sm">@Localizer["DeliverableFileHint"]</p>
+            }
+            @if (part.Id is null && CarriesOf(part)?.IsMirrored() == true)
+            {
+                <TextField Id="@($"review-pull-request-{index}")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                           Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH"
+                           Value="@part.PullRequestUrl" ValueChanged="url => SetPullRequest(part, url)" ValueExpression="() => part.PullRequestUrl"/>
+            }
+            @if (part.IsPullRequest && !IsUnreadable(part))
+            {
+                <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@Localizer["GitHubApprovalsAskedHint"]"
+                             @bind-Value="part.ApprovalsAsked"/>
+            }
+            @if (Request.Deliverables.Count > 1 || part.IsOptional || (part.TypeId is not null && Review is not null))
+            {
+                <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
+                             ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
+            }
+            @if (part.TypeId is null && Request.Deliverables.Count == 1)
+            {
+                @NameField(index, part)
+            }
+        </div>
         @if (Request.Deliverables.Count > 1)
         {
             <button id="remove-deliverable-@index" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Request.Deliverables.Remove(part)">
@@ -96,7 +100,7 @@
 }
 @if (!IsTyped)
 {
-    <button id="add-deliverable" type="button" class="btn btn-ghost btn-sm self-start" @onclick="Add">
+    <button id="add-deliverable" type="button" class="btn btn-ghost btn-sm add-deliverable" @onclick="Add">
         <Icon Name="IconName.Plus" Class="size-4"/>
         @Localizer["AddDeliverable"]
     </button>

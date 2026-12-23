@@ -52,20 +52,21 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Workload of Art", "6 a week", "Work in this view", "Other work", "Private tasks", "Over capacity")]
-    [InlineData("ar", "عبء عمل Art", "السعة: 6 في الأسبوع", "عمل هذا العرض", "عمل آخر", "مهام خاصة", "تجاوز السعة")]
+    [InlineData("en", "Workload", "6 a week", "Work in this view", "Other work", "Private tasks", "Over capacity")]
+    [InlineData("ar", "عبء العمل", "السعة: 6 في الأسبوع", "عمل هذا العرض", "عمل آخر", "مهام خاصة", "تجاوز السعة")]
     public void The_grid_shows_each_member_by_week_with_their_capacity_and_a_legend(string code, string title, string capacity, string view, string other, string hidden, string over)
     {
         UseLanguage(code);
 
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
-        Assert.Equal(title, page.Find("h1").TextContent.Trim());
+        Assert.Equal("Art", page.Find("h1").TextContent.Trim());
+        Assert.Equal(title, page.Find("#team-views [aria-selected=true]").TextContent.Trim());
         Assert.Equal("Art", page.Find("#workload-team-1 h2").TextContent.Trim());
         Assert.Equal("Mona Al-Saud", page.Find("#workload-member-1-4 .workload-person").TextContent.Trim());
         Assert.Equal(capacity, page.Find("#workload-member-1-4 .workload-capacity").TextContent);
         Assert.Equal([view, other, hidden, over], page.FindAll(".workload-legend > span").Select(item => item.TextContent.Trim()));
-        Assert.Equal("7 / 6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
+        Assert.Equal("7/6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
         Assert.Empty(page.FindAll("#workload-cell-1-4-2026-12-20 .workload-count"));
         AssertFitsAPhone(page);
     }
@@ -122,7 +123,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Workload, ART)));
 
-        page.WaitForAssertion(() => Assert.Equal("2 / 6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("2/6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent));
     }
 
     [Theory]
@@ -201,7 +202,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         IRenderedComponent<WorkloadPage> page = RenderPage(field: "Story points");
 
         Assert.Equal("12.5 a week", page.Find("#workload-member-1-4 .workload-capacity").TextContent);
-        Assert.Equal("15 / 12.5", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
+        Assert.Equal("15/12.5", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
         Assert.Contains("is-over", page.Find("#workload-cell-1-4-2026-12-06 .workload-load").ClassList);
         Assert.Equal("\u2068Story points\u2069: 15 of 12.5. Work in this view: 15. Other work: 0. Private tasks: 0.", page.Find("#workload-cell-1-4-2026-12-06 svg").GetAttribute("aria-label"));
     }
@@ -236,8 +237,8 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Workload of Programme", "Portfolios")]
-    [InlineData("ar", "عبء عمل Programme", "المحافظ")]
+    [InlineData("en", "Workload", "Portfolios")]
+    [InlineData("ar", "عبء العمل", "المحافظ")]
     public void A_portfolios_Workload_groups_its_rows_by_team_with_no_Intake_row_and_watches_the_portfolio(string code, string title, string portfolios)
     {
         UseLanguage(code);
@@ -260,7 +261,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.Equal([portfolios, "Programme"], page.FindAll(".breadcrumbs a").Select(link => link.TextContent.Trim()));
         Assert.Equal("/portfolios/30", page.FindAll(".breadcrumbs a")[1].GetAttribute("href"));
         Assert.Equal(["Art", "Design"], page.FindAll(".workload-group h2").Select(name => name.TextContent.Trim()));
-        Assert.Equal("2 / 6", page.Find("#workload-cell-7-8-2026-12-06 .workload-count").TextContent);
+        Assert.Equal("2/6", page.Find("#workload-cell-7-8-2026-12-06 .workload-count").TextContent);
         Assert.Empty(page.FindAll(".workload-intake-name"));
         Assert.Contains(new LiveItem(LiveItemKind.PortfolioWorkload, PROGRAMME), _feed.Watching);
         AssertFitsAPhone(page);

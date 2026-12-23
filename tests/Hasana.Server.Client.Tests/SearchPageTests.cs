@@ -66,16 +66,16 @@ public sealed class SearchPageTests : LocalisedContextBase
         IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
 
         Assert.Equal([tasks, projects, teams, people, decisions], page.FindAll("section h2").Select(heading => heading.TextContent));
-        Assert.Equal(["7", "1", "1", "1", "2"], page.FindAll("section > .section-head .badge-ghost").Select(badge => badge.TextContent));
+        Assert.Equal(["7", "1", "1", "1", "2"], page.FindAll("section > .section-head .section-count").Select(count => count.TextContent));
         Assert.Equal(seeAll, page.Find("#search-task-all").TextContent);
         Assert.EndsWith("/search?q=rig&kind=task", page.Find("#search-task-all").GetAttribute("href"));
         Assert.Empty(page.FindAll("#search-project-all"));
         Assert.Equal(["Set up the rig", "Review shots"], page.FindAll("#search-task-items a").Select(link => link.TextContent));
-        Assert.Equal("Spring release", page.Find("#search-task-21 .text-muted").TextContent);
+        Assert.Equal("Spring release", page.Find("#search-task-21 .item-cell .truncate").TextContent);
         Assert.Equal("Mona Al-Saud", page.Find("#search-person-8 .font-medium").TextContent);
-        Assert.Equal("mona@alnoor.example", page.Find("#search-person-8 .text-muted").TextContent);
+        Assert.Equal("mona@alnoor.example", page.Find("#search-person-8 .item-cell .truncate").TextContent);
         Assert.Empty(page.FindAll("#search-person-8 a"));
-        Assert.Equal("Art", page.Find("#search-project-1 .text-sm bdi[dir=auto]").TextContent);
+        Assert.Equal("Art", page.Find("#search-project-1 .project-owner bdi[dir=auto]").TextContent);
         Assert.Equal(ProjectLink.PathOf(1), page.Find("#search-project-1 a").GetAttribute("href"));
         Assert.Equal(TeamLink.PathOf(3), page.Find("#search-team-3 a").GetAttribute("href"));
         Assert.Empty(page.FindAll("#search-empty"));
@@ -146,7 +146,7 @@ public sealed class SearchPageTests : LocalisedContextBase
 
         Assert.Contains("task-done", page.Find("#search-task-22").ClassList);
         Assert.DoesNotContain("task-done", page.Find("#search-task-21").ClassList);
-        Assert.Equal(["Set up the rig", "Spring release", "To do"], page.Find("#search-task-21").QuerySelectorAll("a, .text-muted, .badge").Select(part => part.TextContent));
+        Assert.Equal(["Set up the rig", "Spring release", "To do"], page.Find("#search-task-21").QuerySelectorAll("a, .item-cell .truncate, .badge").Select(part => part.TextContent));
     }
 
     [Theory]
@@ -356,7 +356,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default),
-            FOUND with { Projects = new SearchGroup<ProjectSummary>([FOUND.Projects.Items[0] with { IsLate = true }], 1) });
+            FOUND with { Projects = new SearchGroup<ProjectSummary>([FOUND.Projects.Items[0] with { IsLate = true, TargetFinish = new DateOnly(2026, 1, 5) }], 1) });
 
         IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("spring")));
 

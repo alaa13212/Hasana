@@ -1,7 +1,7 @@
 @inherits BrandedComponentBase
 
 <div class="@($"brand-block {Class}".TrimEnd())">
-    <span class="brand @NameClass">
+    <span class="brand">
         <span class="brand-mark" aria-hidden="true"><Icon Name="IconName.Check" Class="size-4"/></span>
         Hasana
     </span>
@@ -21,8 +21,4 @@
     /// <summary>Classes added around the whole.</summary>
     [Parameter]
     public string? Class { get; set; }
-
-    /// <summary>Classes added to Hasana's mark and name, such as their size.</summary>
-    [Parameter]
-    public string? NameClass { get; set; }
 }

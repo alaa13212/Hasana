@@ -3,7 +3,7 @@
 
 <label class="@($"select {Class}")">
     <span class="@(IsLabelHidden ? "label sr-only" : "label")">@Label</span>
-    <select id="@Id" value="@SelectedIndex" disabled="@IsDisabled" @onchange="ChangeAsync">
+    <select id="@Id" value="@SelectedIndex" disabled="@IsDisabled" autofocus="@IsFocused" @onchange="ChangeAsync">
         @for (int index = 0; index < Items.Count; index++)
         {
             <option value="@index" dir="auto">@ItemText(Items[index])</option>
@@ -27,6 +27,10 @@
     /// <summary>Whether the label is read by screen readers only, where a heading beside the picker names it.</summary>
     [Parameter]
     public bool IsLabelHidden { get; set; }
+
+    /// <summary>Whether a dialog that holds the picker opens with it in focus.</summary>
+    [Parameter]
+    public bool IsFocused { get; set; }
 
     /// <summary>Whether nothing can be picked now.</summary>
     [Parameter]
