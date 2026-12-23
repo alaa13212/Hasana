@@ -2,7 +2,7 @@ using Hasana.Application.LiveUpdates;
 
 namespace Hasana.Infrastructure.LiveUpdates;
 
-/// <summary>What the changes of one save reach, gathered from its rows and then resolved against the database.</summary>
+/// <summary>What one or more changes reach, gathered and then resolved against the database.</summary>
 internal sealed class SaveReach
 {
     public HashSet<LiveItem> Items { get; } = new();

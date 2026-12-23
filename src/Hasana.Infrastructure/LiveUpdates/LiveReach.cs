@@ -1,6 +1,7 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -113,12 +114,20 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     {
         List<long> projectIds = await imported.Projects.Select(project => project.Id).ToListAsync(cancellationToken);
         List<long> portfolioIds = await imported.Portfolios.Select(portfolio => portfolio.Id).ToListAsync(cancellationToken);
+        if (projectIds.Count == 0 && portfolioIds.Count == 0 && !await imported.Tasks.AnyAsync(cancellationToken))
+            return [LiveItem.Import];
+
+        IQueryable<long> taskIds = imported.Tasks.Select(task => task.Id);
+        List<long> teamIds = await imported.Tasks.Where(task => task.AssigneeTeamId != null).Select(task => task.AssigneeTeamId!.Value).Distinct().ToListAsync(cancellationToken);
+        List<long> recipientIds = await db.InboxItems.AsNoTracking().IgnoreQueryFilters().Where(item => taskIds.Contains(item.TaskId!.Value))
+            .Select(item => item.RecipientId).Distinct().ToListAsync(cancellationToken);
         SaveReach reach = new();
         reach.Items.UnionWith([LiveItem.Import, LiveItem.ProjectList, LiveItem.PortfolioList]);
         reach.Items.UnionWith(projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)));
         reach.Items.UnionWith(portfolioIds.Select(id => new LiveItem(LiveItemKind.Portfolio, id)));
-        reach.AssigneeIds.UnionWith(await imported.Tasks.Where(task => task.AssigneeId != null).Select(task => task.AssigneeId!.Value).Distinct().ToListAsync(cancellationToken));
-        reach.PersonIds.UnionWith(reach.AssigneeIds);
+        reach.Items.UnionWith(teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)));
+        reach.Items.UnionWith(recipientIds.Select(id => new LiveItem(LiveItemKind.Inbox, id)));
+        AddPeople(reach, await ReadPeopleOfAsync(db, taskIds, cancellationToken));
         await AddMyWorkAsync(db, reach, cancellationToken);
         await AddWorkloadsAsync(db, reach, cancellationToken);
         await AddPortfolioWorkloadsAsync(db, reach, cancellationToken);
@@ -190,7 +199,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         reach.TaskIds.AddRange(linkedIds);
     }
 
-    /// <summary>Adds the items reached on their own. Runs last, after every step that reads the items reached.</summary>
+    /// <summary>Adds the items reached on their own, every Intake or Backlog when the save reaches every one, and the tasks with a deliverable of a restyled kind.</summary>
     private static async Task AddLoneItemsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
     {
         reach.Items.UnionWith(reach.LoneItems);
@@ -312,24 +321,33 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     {
         long[] taskIds = reach.Items.Where(item => item.Kind == LiveItemKind.Task).Select(item => item.Id).ToArray();
         if (taskIds.Length > 0)
-        {
-            reach.AssigneeIds.UnionWith(await db.Tasks.AsNoTracking().IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.AssigneeId != null)
-                .Select(task => task.AssigneeId!.Value).ToListAsync(cancellationToken));
-            reach.PersonIds.UnionWith(reach.AssigneeIds);
-            reach.PersonIds.UnionWith(await db.Deliverables.AsNoTracking().IgnoreQueryFilters().Where(deliverable => taskIds.Contains(deliverable.Review.TaskId))
-                .SelectMany(deliverable => deliverable.Reviewers.Select(reviewer => reviewer.PersonId)).ToListAsync(cancellationToken));
-            List<AnswerSeat> rounds = await db.DecisionRequests.AsNoTracking().IgnoreQueryFilters().Where(request => taskIds.Contains(request.TaskId))
-                .SelectMany(request => request.Rounds.Select(round => new AnswerSeat(round.DeciderId, round.TeamId))).ToListAsync(cancellationToken);
-            reach.PersonIds.UnionWith(rounds.Select(round => round.DeciderId).OfType<long>());
-            reach.RoutingTeamIds.UnionWith(rounds.Select(round => round.TeamId).OfType<long>());
-            reach.RoutingTeamIds.UnionWith(await db.Deliverables.AsNoTracking().IgnoreQueryFilters().Where(deliverable => taskIds.Contains(deliverable.Review.TaskId) && deliverable.TeamId != null)
-                .Select(deliverable => deliverable.TeamId!.Value).ToListAsync(cancellationToken));
-        }
+            AddPeople(reach, await ReadPeopleOfAsync(db, db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id)).Select(task => task.Id), cancellationToken));
 
         await AddReseatedTeamsAsync(db, reach, cancellationToken);
         Dictionary<long, long[]> routers = await db.ReadRoutersAsync(reach.RoutingTeamIds, exceptPersonId: null, cancellationToken);
         reach.PersonIds.UnionWith(routers.Values.SelectMany(people => people));
         reach.Items.UnionWith(reach.PersonIds.Select(personId => new LiveItem(LiveItemKind.MyWork, personId)));
+    }
+
+    /// <summary>Who the tasks with <paramref name="taskIds" /> show on, deleted or not.</summary>
+    private static async Task<TaskPeople> ReadPeopleOfAsync(HasanaDbContext db, IQueryable<long> taskIds, CancellationToken cancellationToken)
+    {
+        List<long> assigneeIds = await db.Tasks.AsNoTracking().IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.AssigneeId != null)
+            .Select(task => task.AssigneeId!.Value).Distinct().ToListAsync(cancellationToken);
+        IQueryable<Deliverable> deliverables = db.Deliverables.AsNoTracking().IgnoreQueryFilters().Where(deliverable => taskIds.Contains(deliverable.Review.TaskId));
+        List<long> reviewerIds = await deliverables.SelectMany(deliverable => deliverable.Reviewers.Select(reviewer => reviewer.PersonId)).Distinct().ToListAsync(cancellationToken);
+        List<long> reviewTeamIds = await deliverables.Where(deliverable => deliverable.TeamId != null).Select(deliverable => deliverable.TeamId!.Value).Distinct().ToListAsync(cancellationToken);
+        List<AnswerSeat> rounds = await db.DecisionRequests.AsNoTracking().IgnoreQueryFilters().Where(request => taskIds.Contains(request.TaskId))
+            .SelectMany(request => request.Rounds.Select(round => new AnswerSeat(round.DeciderId, round.TeamId))).ToListAsync(cancellationToken);
+        return new TaskPeople(assigneeIds, [.. reviewerIds, .. rounds.Select(round => round.DeciderId).OfType<long>()], [.. reviewTeamIds, .. rounds.Select(round => round.TeamId).OfType<long>()]);
+    }
+
+    /// <summary>Adds <paramref name="people" /> to those whose My Tasks and Workloads are reached.</summary>
+    private static void AddPeople(SaveReach reach, TaskPeople people)
+    {
+        reach.AssigneeIds.UnionWith(people.AssigneeIds);
+        reach.PersonIds.UnionWith([.. people.AssigneeIds, .. people.AnswererIds]);
+        reach.RoutingTeamIds.UnionWith(people.RoutingTeamIds);
     }
 
     /// <summary>Adds, as routing teams, those whose seats this save changed and the teams above them, whose leads may gain or lose the routing.</summary>
@@ -463,4 +481,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         IReadOnlyCollection<long> TeamIds,
         IReadOnlyCollection<long> DeactivationIds,
         bool IsEvery);
+
+    /// <summary>Who tasks show on: their assignees, their reviewers and deciders, and the teams asked to route them.</summary>
+    private sealed record TaskPeople(IReadOnlyList<long> AssigneeIds, IReadOnlyList<long> AnswererIds, IReadOnlyList<long> RoutingTeamIds);
 }
