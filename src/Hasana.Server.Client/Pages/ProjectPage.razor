@@ -1,5 +1,5 @@
 @attribute [Route(ProjectPage.ROUTE)]
-@inherits DefaultedPageBase
+@inherits NamedViewPageBase
 @using Hasana.Application.Calendar
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
@@ -133,7 +133,7 @@ else
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Today="_calendar?.Today" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Today="_calendar?.Today" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => Open(id, false)"/>
                 }
                 else
                 {
@@ -142,20 +142,20 @@ else
             }
             else if (IsDecisions)
             {
-                <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => OpenAsync(id, false)"/>
+                <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => Open(id, false)"/>
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" Tools="TimelineTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Tools="TimelineTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsBoard)
             {
-                <Board @ref="_arrangement" Detail="detail" Today="_calendar?.Today" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                <Board @ref="_arrangement" Detail="detail" Today="_calendar?.Today" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
                        OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" Today="_calendar?.Today" Calendar="_calendar" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                <ListView @ref="_arrangement" Detail="detail" Today="_calendar?.Today" Calendar="_calendar" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
@@ -163,7 +163,7 @@ else
         <Pane>
             @if (_openTaskId is { } taskId)
             {
-                <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => OpenAsync(id, false)"
+                <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => Open(id, false)"
                           OnChanged="ReloadAsync"/>
             }
         </Pane>
@@ -198,7 +198,6 @@ else
     private bool _isNameSelected;
     private int _paneKey;
     private bool _isMenuOpen;
-    private long _shownProjectId;
 
     /// <summary>The id of the project the page shows.</summary>
     [Parameter]
@@ -220,25 +219,18 @@ else
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
     public static string RouteOf(long projectId) => ProjectLink.PathOf(projectId);
 
-    protected override async Task OnParametersSetAsync()
+    protected override void TakeUpAddress()
     {
-        if (_shownProjectId != ProjectId)
-            ShowAfresh();
-
-        await base.OnParametersSetAsync();
-        await ApplyDefaultOnceAsync(ProjectId);
-
+        base.TakeUpAddress();
         if (OpenTask != _namedTaskId && OpenTask is { } taskId)
-            await OpenAsync(taskId, false);
+            Open(taskId, false);
 
         _namedTaskId = OpenTask;
         if (!IsTimeline)
             ForgetExpandedHere();
-
-        await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
         _calendar ??= new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
         bool isTimeline = IsTimeline;
@@ -285,9 +277,9 @@ else
     };
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
-    private void ShowAfresh()
+    protected override void ShowAfresh()
     {
-        _shownProjectId = ProjectId;
+        base.ShowAfresh();
         _detail = null;
         _overview = null;
         _openTaskId = null;
@@ -297,7 +289,6 @@ else
         _windowDays = null;
         _ownWindowDays = null;
         _since = null;
-        ApplySort(TaskSort.Position, false);
         _isDoneGrouped = false;
         ForgetExpandedHere();
     }
@@ -323,6 +314,8 @@ else
         IsDoneGrouped = _isDoneGrouped,
     };
 
+    protected override object AskedBesides => (_filter, _windowDays, _since, IsOverview, IsDecisions, LayoutAddress.Read(View) == ViewLayout.Timeline);
+
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
     protected override void Show(SavedViewSettings settings)
@@ -331,6 +324,7 @@ else
         _windowDays = settings.WindowDays;
         _since = settings.Since;
         _isDoneGrouped = settings.IsDoneGrouped;
+        View = LayoutAddress.Write(settings.Layout);
         base.Show(settings);
     }
 
@@ -400,12 +394,11 @@ else
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
 
-    private Task OpenAsync(long taskId, bool isNameSelected)
+    private void Open(long taskId, bool isNameSelected)
     {
         _openTaskId = taskId;
         _isNameSelected = isNameSelected;
         _paneKey++;
-        return Task.CompletedTask;
     }
 
     private Task CloseAsync()
