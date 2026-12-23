@@ -332,7 +332,7 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
     public async Task Reassigning_a_paused_task_with_a_Due_date_notes_the_move_on_its_pause_until_undone()
     {
         await AcceptAsync(_task, DUE);
-        await PauseAsync();
+        await _workspace.PauseAsync(_task);
 
         AssignmentChangeResult moved = await ReassignAsync(LATER);
         Assert.Equal(_workspace.Server.Clock.GetUtcNow(), await PauseMovedAtAsync());
@@ -349,7 +349,7 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
         long dependent = await _mona.QuickAddAsync(_project, "Ink the hero");
         await AcceptAsync(dependent, REQUESTED);
         await WaitOnAsync(dependent, _task);
-        await PauseAsync();
+        await _workspace.PauseAsync(_task);
         await _workspace.ExpireDateChangesAsync();
         int assigned = await _workspace.ToldAsync(_omar, NoticeKind.Assigned);
         int moved = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
@@ -382,13 +382,6 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
 
     private Task WaitOnAsync(long blocked, long blocking) =>
         _workspace.Server.Api<IDependencyService>(_lina.Browser).SetDependencyAsync(new DependencyForm { TaskId = blocked, OtherTaskId = blocking, Direction = DependencyDirection.BlockedBy }, Ct);
-
-    private async Task PauseAsync()
-    {
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        db.DueDatePauses.Add(new DueDatePause { TaskId = _task, PausedAt = _workspace.Server.Clock.GetUtcNow() });
-        await db.SaveChangesAsync(Ct);
-    }
 
     /// <summary>When the open pause of the task was last moved by hand.</summary>
     private async Task<DateTimeOffset?> PauseMovedAtAsync()

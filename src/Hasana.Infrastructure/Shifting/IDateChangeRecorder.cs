@@ -6,7 +6,7 @@ namespace Hasana.Infrastructure.Shifting;
 internal interface IDateChangeRecorder
 {
     /// <summary>
-    ///     Saves each change with the entries it wrote so it can be undone, tells those concerned unless its ticket holds notices, and has it expire when its token does.
+    ///     Saves each change with the entries it wrote, tells those concerned unless its ticket holds notices, and has it expire when its token does.
     /// </summary>
     Task RecordAsync(IReadOnlyList<MadeDateChange> made, CancellationToken cancellationToken);
 
