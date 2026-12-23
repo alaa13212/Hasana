@@ -6,7 +6,7 @@ Issues and specs live as GitHub issues in alaa13212/Hasana (`gh` CLI); each phas
 
 ### Triage labels
 
-Default vocabulary, recorded as a `Status:` line in each issue file: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Default vocabulary, applied as GitHub labels on each issue: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

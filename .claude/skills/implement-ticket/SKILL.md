@@ -50,4 +50,4 @@ Done when everything is in one commit.
 
 A fix round pushes to the ticket's branch and leaves its pull request open as it is.
 
-Report in under 250 words: pull request URL, head SHA, test counts, screenshot paths (a fix round: each finding, fixed in which commit or left and why), the product choices you made, and anything unfinished or unchecked.
+Report only what the coordinator needs to review and hand over: pull request URL, head SHA, test counts, screenshot paths (a fix round: each finding, fixed in which commit or left and why), the product choices you made, and anything unfinished or unchecked.
