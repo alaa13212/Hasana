@@ -270,6 +270,7 @@ public sealed class DescriptionEditorTests : LocalisedContextBase
         await reading;
 
         Assert.Empty(_editor.Form.Description);
+        Assert.False(_editor.IsOpen);
     }
 
     private static DraftView Draft(string text, long version) => new(DraftKind.Description, text, version, false, false, [], []);

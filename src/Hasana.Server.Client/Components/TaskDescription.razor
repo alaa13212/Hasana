@@ -66,11 +66,11 @@ else
     [Parameter, EditorRequired]
     public DescriptionEditor Editor { get; set; } = null!;
 
-    /// <summary>Runs after the description or a picture in it was saved, so the pane and its page read the task again.</summary>
+    /// <summary>Runs after the description or a picture in it was saved.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    /// <summary>Runs when a save was refused for a description the person has not seen, so the pane reads the task again.</summary>
+    /// <summary>Runs when a save was refused for a description the person has not seen.</summary>
     [Parameter]
     public EventCallback OnOutdated { get; set; }
 

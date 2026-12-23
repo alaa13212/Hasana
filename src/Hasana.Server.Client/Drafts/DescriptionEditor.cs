@@ -63,6 +63,9 @@ public sealed class DescriptionEditor : IAsyncDisposable
         {
             Reset();
             await Draft.RestoreAsync();
+            if (_task is not { CanEdit: true })
+                Draft.Stop();
+
             return;
         }
 
