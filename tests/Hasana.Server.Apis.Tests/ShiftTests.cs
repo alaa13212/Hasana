@@ -226,7 +226,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         foreach (long dependent in new[] { closed, paused, others, secret })
             await BlocksAsync((_sketch, dependent), _mona);
         await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = closed, Status = WorkStatus.Done }, Ct);
-        await PauseAsync(paused);
+        await _workspace.PauseAsync(paused);
 
         DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
 
@@ -606,7 +606,7 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         foreach (long dependent in new[] { closed, paused, others, waiting, own })
             await BlocksAsync((_sketch, dependent), _mona);
         await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = closed, Status = WorkStatus.Done }, Ct);
-        await PauseAsync(paused);
+        await _workspace.PauseAsync(paused);
         await _mona.AssignTeamAsync(waiting, _engineering);
 
         DateChangeResult moved = await MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY));
@@ -1094,13 +1094,6 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
         long deliverable = Assert.Single((await _mona.Tasks.GetTaskAsync(taskId, Ct)).Review!.Deliverables).Id;
         await _huda.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = taskId, DeliverableId = deliverable, Comment = "Away" }, Ct);
         return deliverable;
-    }
-
-    private async Task PauseAsync(long taskId)
-    {
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        db.DueDatePauses.Add(new DueDatePause { TaskId = taskId, PausedAt = _workspace.Server.Clock.GetUtcNow() });
-        await db.SaveChangesAsync(Ct);
     }
 
     private async Task<long[]> FindAsync(TestWorkspace.Member member, FilterCondition condition) =>

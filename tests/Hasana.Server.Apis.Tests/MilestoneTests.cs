@@ -91,7 +91,7 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
         await Tasks(_cast.Sami).AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _huda.Id, DueDate = DUE }, Ct);
         await Dates(_cast.Sami).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, MOVED), Ct);
         await Dates(_cast.Sami).ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, DUE), Ct);
-        await PauseAsync(_task);
+        await _cast.Workspace.PauseAsync(_task);
 
         await MarkAsync(_cast.Mona, _task);
 
@@ -552,13 +552,6 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
     private async Task<long[]> FindAsync(FilterCondition condition) =>
         (await _cast.Workspace.Server.Api<ISearchService>(BrowserOf(_cast.Mona)).SearchAsync(new SearchForm { Where = new FilterGroup { Conditions = [condition] } }, Ct))
         .Tasks.Items.Select(task => task.Id).Order().ToArray();
-
-    private async Task PauseAsync(long taskId)
-    {
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        db.DueDatePauses.Add(new DueDatePause { TaskId = taskId, PausedAt = _cast.Workspace.Server.Clock.GetUtcNow() });
-        await db.SaveChangesAsync(Ct);
-    }
 
     private async Task RemoveLeadsAsync()
     {

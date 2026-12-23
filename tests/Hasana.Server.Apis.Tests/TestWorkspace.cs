@@ -152,6 +152,14 @@ internal sealed class TestWorkspace : IAsyncDisposable
     /// <summary>Direct access to this workspace's database.</summary>
     public HasanaDbContext OpenDatabase() => Server.OpenDatabase();
 
+    /// <summary>Starts a Due date pause of the task now, as if someone were waited on.</summary>
+    public async Task PauseAsync(long taskId)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        db.DueDatePauses.Add(new DueDatePause { TaskId = taskId, PausedAt = Server.Clock.GetUtcNow() });
+        await db.SaveChangesAsync(Ct);
+    }
+
     /// <summary>Waits until that many calls wait for a lock in this workspace's database, which must be its own.</summary>
     public async Task WaitForBlockedAsync(int count)
     {
