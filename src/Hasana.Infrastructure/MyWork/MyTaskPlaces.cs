@@ -33,26 +33,24 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
         return moved;
     }
 
-    public async Task KeepSectionsAsync(long taskId, CancellationToken cancellationToken)
+    public async Task GiveSectionsBackAsync(UndoableChangeBase undone, CancellationToken cancellationToken)
     {
-        foreach (MyTaskPlace place in await db.MyTaskPlaces.Where(place => place.TaskId == taskId && place.HasLeft).ToListAsync(cancellationToken))
-            place.HasLeft = false;
+        foreach (MyTaskPlace place in await db.MyTaskPlaces.Where(place => place.TaskId == undone.TaskId && place.LeftByToken == undone.Token).ToListAsync(cancellationToken))
+            place.PutIn(place.SectionId);
+    }
+
+    public async Task PutAskedOnTopAsync(long personId, IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
+    {
+        Dictionary<long, MyTaskPlace> places = await db.MyTaskPlaces.Where(place => place.PersonId == personId && taskIds.Contains(place.TaskId))
+            .ToDictionaryAsync(place => place.TaskId, cancellationToken);
+        Rank(new Arrangement(personId, taskIds, new HashSet<long>()), places);
     }
 
     public async Task ArrangeAsync(Arrangement arrangement, CancellationToken cancellationToken)
     {
         Dictionary<long, MyTaskPlace> places = await db.MyTaskPlaces.Where(place => place.PersonId == arrangement.PersonId && place.Task.ClosedAt == null)
             .ToDictionaryAsync(place => place.TaskId, cancellationToken);
-        long top = MyTaskPlace.RankOf(clock.GetUtcNow());
-        foreach ((int index, long taskId) in arrangement.TaskIds.Index())
-        {
-            if (!places.TryGetValue(taskId, out MyTaskPlace? place))
-                db.MyTaskPlaces.Add(place = new MyTaskPlace { PersonId = arrangement.PersonId, TaskId = taskId });
-
-            place.Rank = top + index;
-            place.IsBack = arrangement.Back.Contains(taskId);
-        }
-
+        Rank(arrangement, places);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -81,6 +79,20 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
             await db.HoldPersonSharedAsync(before.PersonId, cancellationToken);
             if (await db.MyTaskPlaces.FindAsync([before.PersonId, before.TaskId], cancellationToken) is { } place && before.PutBack(place))
                 db.MyTaskPlaces.Remove(place);
+        }
+    }
+
+    /// <summary>Ranks the tasks of <paramref name="arrangement" /> above everything on the person's My Tasks, giving those not in <paramref name="places" /> a place.</summary>
+    private void Rank(Arrangement arrangement, Dictionary<long, MyTaskPlace> places)
+    {
+        long top = MyTaskPlace.RankOf(clock.GetUtcNow());
+        foreach ((int index, long taskId) in arrangement.TaskIds.Index())
+        {
+            if (!places.TryGetValue(taskId, out MyTaskPlace? place))
+                db.MyTaskPlaces.Add(place = new MyTaskPlace { PersonId = arrangement.PersonId, TaskId = taskId });
+
+            place.Rank = top + index;
+            place.IsBack = arrangement.Back.Contains(taskId);
         }
     }
 

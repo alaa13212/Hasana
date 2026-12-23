@@ -12,7 +12,10 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -228,6 +231,52 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task Undoing_a_later_change_of_a_task_that_was_given_away_does_not_give_its_old_section_back()
+    {
+        long sketch = await OwnAsync("Sketch");
+        long later = await AddSectionAsync(_mona, "Later");
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = sketch, SectionId = later });
+        await _mona.AssignAsync(sketch, _sara.Id);
+
+        StatusChangeResult completed = await _sara.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = sketch, Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
+        await _sara.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
+        await _sara.AssignAsync(sketch, _mona.Id);
+
+        await AssertYourMoveAsync(_mona, (null, [sketch]), ("Later", []));
+    }
+
+    [Fact]
+    public async Task Undoing_a_routing_between_Intakes_does_not_give_an_earlier_keeper_their_section_back()
+    {
+        long copy = await _workspace.CreateTeamAsync("Copy");
+        long sketch = await OwnAsync("Sketch");
+        long later = await AddSectionAsync(_mona, "Later");
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = sketch, SectionId = later });
+        await _lead.AssignTeamAsync(sketch, _art);
+
+        AssignmentChangeResult routed = await _lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = sketch, TeamId = copy, IsNoticeHeld = true }, Ct);
+        await _lead.Undo.UndoAsync(routed.UndoToken!.Value, Ct);
+        await _lead.AssignAsync(sketch, _mona.Id);
+
+        await AssertYourMoveAsync(_mona, (null, [sketch]), ("Later", []));
+    }
+
+    [Fact]
+    public async Task Undoing_a_completion_gives_a_decider_whose_decision_it_ended_their_section_back()
+    {
+        long sketch = await OwnAsync("Sketch");
+        await AskSaraAsync(sketch);
+        long later = await AddSectionAsync(_sara, "Later");
+        await MoveAsync(_sara, new MoveMyTaskForm { TaskId = sketch, SectionId = later });
+
+        StatusChangeResult completed = await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = sketch, Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
+        await AssertYourMoveAsync(_sara, (null, []), ("Later", []));
+        await _mona.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
+
+        await AssertYourMoveAsync(_sara, (null, []), ("Later", [sketch]));
+    }
+
+    [Fact]
     public async Task A_task_given_away_and_back_comes_to_the_top_of_Recently_assigned()
     {
         long sketch = await OwnAsync("Sketch");
@@ -260,6 +309,109 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_reviewer_asked_again_after_their_deliverable_was_removed_has_the_task_in_Recently_assigned()
+    {
+        long sketch = await OwnAsync("Sketch");
+        DeliverableForm terms = new() { Name = "Terms", ReviewerIds = [_lead.Id] };
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = sketch, Deliverables = [terms, new DeliverableForm { Name = "Art", ReviewerIds = [_sara.Id] }] }, Ct);
+        long later = await AddSectionAsync(_sara, "Later");
+        await MoveAsync(_sara, new MoveMyTaskForm { TaskId = sketch, SectionId = later });
+        terms.Id = (await _mona.Tasks.GetTaskAsync(sketch, Ct)).Review!.Deliverables.Single(deliverable => deliverable.Name == "Terms").Id;
+
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = sketch, Deliverables = [terms] }, Ct);
+        await AssertYourMoveAsync(_sara, (null, []), ("Later", []));
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = sketch, Deliverables = [terms, new DeliverableForm { Name = "Ink", ReviewerIds = [_sara.Id] }] }, Ct);
+
+        await AssertYourMoveAsync(_sara, (null, [sketch]), ("Later", []));
+    }
+
+    [Theory]
+    [InlineData(Reaching.RoutedReview)]
+    [InlineData(Reaching.RoutedDecision)]
+    [InlineData(Reaching.HandedReview)]
+    [InlineData(Reaching.AddedReviewer)]
+    [InlineData(Reaching.ChangedDecider)]
+    public async Task An_answer_that_reaches_a_person_after_it_was_asked_puts_its_task_on_top_for_them(Reaching reaching)
+    {
+        long asked = await OwnAsync("Asked");
+        bool isDecision = reaching is Reaching.RoutedDecision or Reaching.ChangedDecider;
+        bool isRouted = reaching is Reaching.RoutedReview or Reaching.RoutedDecision;
+        DeliverableForm deliverable = new() { ReviewerIds = isRouted ? [] : [_lead.Id], TeamId = isRouted ? _art : null };
+        DecisionRequestForm request = new() { TaskId = asked, Question = "Which?", DeciderId = isRouted ? null : _lead.Id, TeamId = isRouted ? _art : null };
+        await (isDecision ? _mona.DecisionRequests.AskAsync(request, Ct) : _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = asked, Deliverables = [deliverable] }, Ct));
+        Step();
+        long own = await _sara.QuickAddOwnAsync(_project, "Own");
+        await AssertYourMoveAsync(_sara, (null, [own]));
+        Step();
+
+        TaskDetail view = await _mona.Tasks.GetTaskAsync(asked, Ct);
+        deliverable.Id = view.Review?.Deliverables[0].Id;
+        request.DecisionRequestId = view.DecisionRequests?.SingleOrDefault()?.Id;
+        deliverable.ReviewerIds = [_lead.Id, _sara.Id];
+        request.DeciderId = _sara.Id;
+        await (reaching switch
+        {
+            Reaching.RoutedReview => _lead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = asked, DeliverableId = deliverable.Id!.Value, TargetId = _sara.Id }, Ct),
+            Reaching.RoutedDecision => _lead.DecisionRequests.RouteAsync(new RouteDecisionForm { TaskId = asked, DecisionRequestId = request.DecisionRequestId!.Value, TargetId = _sara.Id }, Ct),
+            Reaching.HandedReview => _lead.Reviews.HandAsync(new HandReviewForm { TaskId = asked, DeliverableId = deliverable.Id!.Value, TargetId = _sara.Id }, Ct),
+            Reaching.AddedReviewer => _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = asked, Deliverables = [deliverable] }, Ct),
+            _ => _mona.DecisionRequests.ChangeAsync(request, Ct),
+        });
+
+        await AssertYourMoveAsync(_sara, (null, [asked, own]));
+    }
+
+    [Fact]
+    public async Task What_a_team_is_asked_goes_on_top_for_each_person_who_comes_to_answer_for_it_the_last_asked_first()
+    {
+        long copy = await _workspace.CreateTeamAsync("Copy", _art);
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Faris", (copy, TeamRole.Lead));
+        long first = await OwnAsync("First");
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = first, Question = "Which?", TeamId = copy }, Ct);
+        long second = await OwnAsync("Second");
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = second, Deliverables = [new DeliverableForm { TeamId = copy }] }, Ct);
+        Step();
+        long leads = await _lead.QuickAddOwnAsync(_project, "Lead's own");
+        await AssertYourMoveAsync(_lead, (null, [leads]));
+        Step();
+
+        await SeatAsync(lina, (copy, TeamRole.Member));
+        await AssertYourMoveAsync(_lead, (null, [second, first, leads]));
+        await AssertYourMoveAsync(lina, (null, []));
+        Step();
+        long linas = await _lead.QuickAddAsync(_project, "Lina's own");
+        await SeatAsync(lina, (_art, TeamRole.Member));
+        await _lead.AssignAsync(linas, lina.Id);
+        await AssertYourMoveAsync(lina, (null, [linas]));
+        Step();
+
+        await SeatAsync(lina, (copy, TeamRole.Lead));
+        await AssertYourMoveAsync(lina, (null, [second, first, linas]));
+        await AssertYourMoveAsync(_lead, (null, [leads]));
+    }
+
+    [Fact]
+    public async Task A_seat_that_answers_for_no_team_or_for_another_team_waits_on_nobody_who_keeps_a_teams_answer()
+    {
+        long copy = await _workspace.CreateTeamAsync("Copy");
+        long legal = await _workspace.CreateTeamAsync("Legal");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Faris", (copy, TeamRole.Lead));
+        long sketch = await OwnAsync("Sketch");
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = sketch, Question = "Which?", TeamId = copy }, Ct);
+        long later = await AddSectionAsync(lina, "Later");
+        await MoveAsync(lina, new MoveMyTaskForm { TaskId = sketch, SectionId = later });
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {lina.Id} FOR NO KEY UPDATE", Ct);
+        await SeatAsync(_sara, (copy, TeamRole.Member)).WaitAsync(TimeSpan.FromSeconds(20), TimeProvider.System, Ct);
+        await SeatAsync(_sara, (legal, TeamRole.Lead)).WaitAsync(TimeSpan.FromSeconds(20), TimeProvider.System, Ct);
+        await held.RollbackAsync(Ct);
+
+        await AssertYourMoveAsync(lina, (null, []), ("Later", [sketch]));
+    }
+
+    [Fact]
     public async Task A_team_answer_that_stops_and_starts_again_being_a_leads_comes_to_their_Recently_assigned()
     {
         long copy = await _workspace.CreateTeamAsync("Copy");
@@ -270,10 +422,9 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
         await MoveAsync(lina, new MoveMyTaskForm { TaskId = sketch, SectionId = later });
         await AssertYourMoveAsync(lina, (null, []), ("Later", [sketch]));
 
-        ITeamService teams = _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser);
-        await teams.SetMemberAsync(new MembershipForm { TeamId = copy, PersonId = lina.Id, Role = TeamRole.Member }, Ct);
+        await SeatAsync(lina, (copy, TeamRole.Member));
         await AssertYourMoveAsync(lina, (null, []), ("Later", []));
-        await teams.SetMemberAsync(new MembershipForm { TeamId = copy, PersonId = lina.Id, Role = TeamRole.Lead }, Ct);
+        await SeatAsync(lina, (copy, TeamRole.Lead));
 
         await AssertYourMoveAsync(lina, (null, [sketch]), ("Later", []));
     }
@@ -314,6 +465,46 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
         await _lead.AssignAsync(sketch, _mona.Id);
 
         await AssertYourMoveAsync(_mona, (null, [sketch]), ("Later", []));
+    }
+
+    [Fact]
+    public async Task A_task_placed_in_a_section_added_while_My_Tasks_are_read_is_shown_in_Recently_assigned()
+    {
+        long sketch = await OwnAsync("Sketch");
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = sketch });
+        MyTasks? read = null;
+
+        await _workspace.WhileHeldAsync($"""
+                LOCK TABLE my_task_places IN ACCESS EXCLUSIVE MODE;
+                INSERT INTO my_task_sections (person_id, name, position) VALUES ({_mona.Id}, 'Later', 1);
+                UPDATE my_task_places SET section_id = (SELECT max(id) FROM my_task_sections) WHERE task_id = {sketch}
+                """, async () => read = await MineAsync(_mona));
+
+        Assert.Equal([sketch], Ids(Assert.Single(read!.Groups).YourMove));
+        await AssertYourMoveAsync(_mona, (null, []), ("Later", [sketch]));
+    }
+
+    [Fact]
+    public async Task Removing_a_section_moves_its_waiting_and_completed_tasks_to_the_folds_of_Recently_assigned()
+    {
+        long waiting = await OwnAsync("Waiting");
+        long done = await OwnAsync("Done");
+        long later = await AddSectionAsync(_mona, "Later");
+        foreach (long task in new[] { waiting, done })
+            await MoveAsync(_mona, new MoveMyTaskForm { TaskId = task, SectionId = later });
+
+        await AskSaraAsync(waiting);
+        await SetStatusAsync(done, WorkStatus.Done);
+        MyTaskGroup before = await GroupAsync(_mona, "Later");
+        Assert.Equal([waiting], Ids(before.WaitingOnOthers));
+        Assert.Equal([done], Ids(before.CompletedThisWeek));
+
+        await Work(_mona).RemoveSectionAsync(later, Ct);
+
+        MyTaskGroup recent = Assert.Single((await MineAsync(_mona)).Groups);
+        Assert.Empty(recent.YourMove);
+        Assert.Equal([waiting], Ids(recent.WaitingOnOthers));
+        Assert.Equal([done], Ids(recent.CompletedThisWeek));
     }
 
     [Fact]
@@ -366,6 +557,10 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
         return _mona.QuickAddOwnAsync(_project, name);
     }
 
+    /// <summary>Gives the member a seat in a team, as an admin.</summary>
+    private Task SeatAsync(TestWorkspace.Member member, (long TeamId, TeamRole Role) seat) =>
+        _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = seat.TeamId, PersonId = member.Id, Role = seat.Role }, Ct);
+
     private Task SetStatusAsync(long taskId, WorkStatus status) => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = status }, Ct);
 
     private Task AskSaraAsync(long taskId) => _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = taskId, Question = "Which?", DeciderId = _sara.Id }, Ct);
@@ -381,4 +576,14 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
     /// <summary>Asserts the name of every group of the member's My Tasks and the tasks in it that are their move, in order.</summary>
     private async Task AssertYourMoveAsync(TestWorkspace.Member member, params (string? Name, long[] TaskIds)[] expected) =>
         Assert.Equal(expected, (await MineAsync(member)).Groups.Select(group => (group.Name, Ids(group.YourMove))));
+
+    /// <summary>How an answer reaches someone who was not asked for it at first.</summary>
+    public enum Reaching
+    {
+        RoutedReview,
+        RoutedDecision,
+        HandedReview,
+        AddedReviewer,
+        ChangedDecider,
+    }
 }

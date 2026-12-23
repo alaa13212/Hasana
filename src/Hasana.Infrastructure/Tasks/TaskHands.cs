@@ -150,8 +150,10 @@ internal sealed class TaskHands(
         return tree.TeamIds.Where(id => AssignmentRule.MayAssign(tree.RightsIn(id, standing), leadOnly.Contains(id))).ToArray();
     }
 
-    private static AssignmentTrace StartTrace(TaskItem task, DateChangeTicket ticket) => new(
-        new AssignmentChange
+    /// <summary>The trace of an assignment of <paramref name="task" />, whose record holds how it stands before and is added to be saved with it.</summary>
+    private AssignmentTrace StartTrace(TaskItem task, DateChangeTicket ticket)
+    {
+        AssignmentChange record = new()
         {
             Token = ticket.Token,
             TaskId = task.Id,
@@ -169,8 +171,10 @@ internal sealed class TaskHands(
             IsClosed = task.IsClosed,
             IsMilestone = task.IsMilestone,
             IsNoticeHeld = ticket.IsNoticeHeld,
-        },
-        ticket);
+        };
+        db.AssignmentChanges.Add(record);
+        return new AssignmentTrace(record, ticket);
+    }
 
     private async Task<AssignmentChangeResult> FinishAssignmentAsync(AssignmentOutcome outcome, CancellationToken cancellationToken)
     {
@@ -184,6 +188,9 @@ internal sealed class TaskHands(
                                     || task.SuggestedAssigneeId != record.SuggestedAssigneeIdBefore
                                     || task.IntakeEnteredAt != record.IntakeEnteredAtBefore
                                     || task.RequesterId != record.RequesterIdBefore;
+        if (!hasAssignmentChanged)
+            db.AssignmentChanges.Remove(record);
+
         if (!hasAssignmentChanged && outcome.Dates is null)
             return new AssignmentChangeResult();
 
@@ -198,7 +205,6 @@ internal sealed class TaskHands(
             await changes.SaveSoFarAsync(cancellationToken);
             record.ActivityIds = trace.Entries.Select(entry => entry.Id).ToArray();
             record.AddedHandOffId = trace.AddedHandOff?.Id;
-            db.AssignmentChanges.Add(record);
             if (!outcome.HasSharedTicket && outcome.Dates is null)
                 await jobs.EnqueueAtAsync(new TaskUndoExpiry(trace.Ticket.Token), trace.Ticket.ExpiresAt, cancellationToken);
         }

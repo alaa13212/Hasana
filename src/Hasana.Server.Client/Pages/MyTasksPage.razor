@@ -216,14 +216,20 @@
             </TaskGroupHeading>
             <div hidden="@isFolded">
                 @Rows(new MyRows($"{id}-tasks", group.YourMove, true) { SectionId = group.SectionId, EmptyText = EmptyText(group) })
-                @foreach (MyFold fold in FoldsOf(group))
-                {
-                    <MyTaskFoldSection Id="@fold.Id" Kind="fold.Kind" Count="fold.Rows.Count" IsOpen="IsOpen(group, fold.Kind)" OnTurn="() => TurnAsync(group, fold.Kind)">
-                        @Rows(new MyRows($"{fold.Id}-tasks", fold.Rows, false))
-                    </MyTaskFoldSection>
-                }
+                @Folds(group, fold => Rows(new MyRows($"{fold.Id}-tasks", fold.Rows, false)))
             </div>
         </section>
+    };
+
+    /// <summary>The folds at the foot of a group, each showing <paramref name="content" /> while open.</summary>
+    private RenderFragment Folds(MyTaskGroup group, RenderFragment<MyFold> content) => __builder =>
+    {
+        foreach (MyFold fold in FoldsOf(group))
+        {
+            <MyTaskFoldSection Id="@(IsBoard ? $"my-column-{fold.Id}" : fold.Id)" Kind="fold.Kind" Count="fold.Rows.Count" IsOpen="IsOpen(group, fold.Kind)" OnTurn="() => TurnAsync(group, fold.Kind)">
+                @content(fold)
+            </MyTaskFoldSection>
+        }
     };
 
     /// <summary>Rows of a group, which the person orders and moves between groups by the handles when they are their move.</summary>
@@ -280,20 +286,18 @@
                         @Card(row, true)
                     }
                 </div>
-                @foreach (MyFold fold in FoldsOf(group))
-                {
-                    <MyTaskFoldSection Id="@($"my-column-{fold.Id}")" Kind="fold.Kind" Count="fold.Rows.Count" IsOpen="IsOpen(group, fold.Kind)" OnTurn="() => TurnAsync(group, fold.Kind)">
-                        <div class="board-cards">
-                            @foreach (MyTaskRow row in fold.Rows)
-                            {
-                                @Card(row, false)
-                            }
-                        </div>
-                    </MyTaskFoldSection>
-                }
+                @Folds(group, FoldedCards)
             </div>
         </section>
     };
+
+    private RenderFragment FoldedCards(MyFold fold) =>
+        @<div class="board-cards">
+            @foreach (MyTaskRow row in fold.Rows)
+            {
+                @Card(row, false)
+            }
+        </div>;
 
     /// <summary>The card of a task, which the person drags when <paramref name="isOrdered" /> says so.</summary>
     private RenderFragment Card(MyTaskRow row, bool isOrdered) => __builder =>
@@ -377,10 +381,17 @@
     /// <summary>What a group says while none of its tasks shown is the person's move.</summary>
     private string EmptyText(MyTaskGroup group)
     {
-        if (IsFiltered)
-            return Localizer[FoldsOf(group).Any() ? "NoMoveMatchesFilter" : "NothingMatchesFilter"];
+        bool isNothingOnesMove = _mine!.YourMove.Count == 0;
+        if (IsFiltered && !FoldsOf(group).Any())
+            return Localizer["NothingMatchesFilter"];
 
-        return Localizer[group.SectionId is null ? "NothingYourMove" : "DropTasksHere"];
+        if (IsFiltered)
+            return Localizer[isNothingOnesMove ? "NoMoveMatchesFilter" : "NoMoveHereMatchesFilter"];
+
+        if (group.SectionId is not null)
+            return Localizer["DropTasksHere"];
+
+        return Localizer[isNothingOnesMove ? "NothingYourMove" : "NothingYourMoveHere"];
     }
 
     private Task SetStatusAsync(StatusRequest request) =>

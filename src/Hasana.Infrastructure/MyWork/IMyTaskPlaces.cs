@@ -17,8 +17,11 @@ internal interface IMyTaskPlaces
     /// </summary>
     Task<MovedTaskPlace?> ReopenAsync(TaskItem task, DateTimeOffset closedAt, CancellationToken cancellationToken);
 
-    /// <summary>Lets the task with <paramref name="taskId" /> keep the sections it was in for whoever an undone change gives it back to.</summary>
-    Task KeepSectionsAsync(long taskId, CancellationToken cancellationToken);
+    /// <summary>Puts the task of <paramref name="undone" /> back in the sections that change took it out of.</summary>
+    Task GiveSectionsBackAsync(UndoableChangeBase undone, CancellationToken cancellationToken);
+
+    /// <summary>Puts the tasks with <paramref name="taskIds" />, each with an answer newly asked of the person, at the top of the groups that hold them, in that order, while their row is held.</summary>
+    Task PutAskedOnTopAsync(long personId, IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>Puts the places <paramref name="moved" /> names back as they stood, apart from those their person moved since.</summary>
     Task PutBackAsync(IReadOnlyList<MovedTaskPlace> moved, CancellationToken cancellationToken);

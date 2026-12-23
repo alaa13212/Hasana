@@ -60,7 +60,7 @@ internal sealed class AssignmentChangeUndoPart(
         if (change.ActivityIds.Length > 0)
             db.TaskActivities.RemoveRange(await db.TaskActivities.Where(entry => change.ActivityIds.Contains(entry.Id)).ToListAsync(cancellationToken));
 
-        await places.KeepSectionsAsync(task.Id, cancellationToken);
+        await places.GiveSectionsBackAsync(change, cancellationToken);
         db.AssignmentChanges.Remove(change);
     }
 

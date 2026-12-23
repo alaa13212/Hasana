@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.SignIn;
@@ -170,6 +171,31 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Assert.True(_dragging.IsDragging);
     }
 
+
+    [Theory]
+    [InlineData("en", "Nothing here is your move.")]
+    [InlineData("ar", "لا شيء هنا بانتظارك.")]
+    public void An_empty_Recently_assigned_does_not_say_that_nothing_is_ones_move_while_a_section_holds_some(string code, string nothingHere)
+    {
+        UseLanguage(code);
+        AnswerMine(MyTaskLists.Group(), LATER);
+
+        Assert.Equal(nothingHere, Show().Find("#my-recently-assigned-tasks > li.list-empty").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", true, "No task here that is your move matches the filter.")]
+    [InlineData("ar", true, "لا مهمة هنا بانتظارك تطابق عامل التصفية.")]
+    [InlineData("en", false, "No task that is your move matches the filter.")]
+    [InlineData("ar", false, "لا مهمة بانتظارك تطابق عامل التصفية.")]
+    public void A_filtered_group_with_only_folds_tells_whether_a_task_elsewhere_matches(string code, bool isElsewhere, string empty)
+    {
+        UseLanguage(code);
+        AnswerMine(RECENT with { YourMove = [] }, isElsewhere ? LATER : LATER with { YourMove = [] });
+        Navigation.NavigateTo(MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))));
+
+        Assert.Equal(empty, Show().Find("#my-recently-assigned-tasks").TextContent.Trim());
+    }
 
     [Fact]
     public async Task Dragging_a_task_into_a_section_of_ones_own_sends_the_section_and_the_task_it_goes_before()

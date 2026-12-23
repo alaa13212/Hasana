@@ -3732,6 +3732,9 @@
   <data name="NothingYourMove" xml:space="preserve">
     <value>لا شيء بانتظارك.</value>
   </data>
+  <data name="NothingYourMoveHere" xml:space="preserve">
+    <value>لا شيء هنا بانتظارك.</value>
+  </data>
   <data name="BackToYou" xml:space="preserve">
     <value>عادت إليك</value>
   </data>
@@ -6635,5 +6638,8 @@
   </data>
   <data name="NoMoveMatchesFilter" xml:space="preserve">
     <value>لا مهمة بانتظارك تطابق عامل التصفية.</value>
+  </data>
+  <data name="NoMoveHereMatchesFilter" xml:space="preserve">
+    <value>لا مهمة هنا بانتظارك تطابق عامل التصفية.</value>
   </data>
 </root>

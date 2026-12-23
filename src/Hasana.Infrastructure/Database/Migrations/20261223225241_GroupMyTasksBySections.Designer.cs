@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261223212921_GroupMyTasksBySections")]
+[Migration("20261223225241_GroupMyTasksBySections")]
 partial class GroupMyTasksBySections
 {
     /// <inheritdoc />
@@ -4570,6 +4570,10 @@ partial class GroupMyTasksBySections
                 b.Property<bool>("IsBack")
                     .HasColumnType("boolean")
                     .HasColumnName("is_back");
+
+                b.Property<Guid?>("LeftByToken")
+                    .HasColumnType("uuid")
+                    .HasColumnName("left_by_token");
 
                 b.Property<long>("Rank")
                     .HasColumnType("bigint")

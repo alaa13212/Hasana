@@ -279,10 +279,15 @@ internal sealed class MyWorkService(
     {
         private long[] GroupOrder { get; init; } = [];
 
-        /// <summary>The board with its tasks group by group: those in none of <paramref name="sections" /> first, then each section's in turn.</summary>
+        /// <summary>The board with its tasks group by group: those in none of <paramref name="sections" /> first, in Recently assigned, then each section's in turn.</summary>
         public Board InGroups(IEnumerable<MyTaskSection> sections)
         {
-            Board grouped = this with { GroupOrder = sections.Select(section => section.Id).ToArray() };
+            long[] order = sections.Select(section => section.Id).ToArray();
+            Board grouped = this with
+            {
+                GroupOrder = order,
+                SectionOf = SectionOf.Where(pair => pair.Value is { } sectionId && order.Contains(sectionId)).ToDictionary(),
+            };
             return grouped with { YourMove = YourMove.OrderBy(grouped.GroupOf).ToList(), Waiting = Waiting.OrderBy(grouped.GroupOf).ToList() };
         }
 

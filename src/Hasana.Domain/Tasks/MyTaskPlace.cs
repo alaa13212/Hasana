@@ -26,6 +26,9 @@ public sealed class MyTaskPlace
     /// <summary>Whether the task has left the person's My Tasks since they put it in the section.</summary>
     public bool HasLeft { get; set; }
 
+    /// <summary>The token that undoes the change the task left by; null when it has not left or that change offers no Undo.</summary>
+    public Guid? LeftByToken { get; set; }
+
     public Person Person { get; set; } = null!;
 
     public MyTaskSection? Section { get; set; }
@@ -40,14 +43,23 @@ public sealed class MyTaskPlace
     {
         SectionId = sectionId;
         HasLeft = false;
+        LeftByToken = null;
     }
 
-    /// <summary>Notes whether the task is on the person's My Tasks now: one that left and is there again goes to Recently assigned.</summary>
-    public void NoteListed(bool isListed)
+    /// <summary>Notes that the task is on the person's My Tasks now: one that left goes to Recently assigned.</summary>
+    public void NoteListed()
     {
-        if (isListed && HasLeft)
+        if (HasLeft)
             PutIn(null);
-        else
-            HasLeft = !isListed && SectionId is not null;
+    }
+
+    /// <summary>Notes that the task is off the person's My Tasks now, by a change that <paramref name="undoToken" /> undoes, or null for none.</summary>
+    public void NoteLeft(Guid? undoToken)
+    {
+        if (HasLeft || SectionId is null)
+            return;
+
+        HasLeft = true;
+        LeftByToken = undoToken;
     }
 }

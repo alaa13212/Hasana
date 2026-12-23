@@ -3732,6 +3732,9 @@
   <data name="NothingYourMove" xml:space="preserve">
     <value>Nothing is your move.</value>
   </data>
+  <data name="NothingYourMoveHere" xml:space="preserve">
+    <value>Nothing here is your move.</value>
+  </data>
   <data name="BackToYou" xml:space="preserve">
     <value>Back to you</value>
   </data>
@@ -6635,5 +6638,8 @@
   </data>
   <data name="NoMoveMatchesFilter" xml:space="preserve">
     <value>No task that is your move matches the filter.</value>
+  </data>
+  <data name="NoMoveHereMatchesFilter" xml:space="preserve">
+    <value>No task here that is your move matches the filter.</value>
   </data>
 </root>

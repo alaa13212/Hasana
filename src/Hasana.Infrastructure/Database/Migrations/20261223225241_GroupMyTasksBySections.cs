@@ -1,3 +1,4 @@
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -17,6 +18,12 @@ internal partial class GroupMyTasksBySections : Migration
             type: "boolean",
             nullable: false,
             defaultValue: false);
+
+        migrationBuilder.AddColumn<Guid>(
+            name: "left_by_token",
+            table: "my_task_places",
+            type: "uuid",
+            nullable: true);
 
         migrationBuilder.CreateTable(
             name: "my_task_folds",
@@ -66,6 +73,10 @@ internal partial class GroupMyTasksBySections : Migration
 
         migrationBuilder.DropColumn(
             name: "has_left",
+            table: "my_task_places");
+
+        migrationBuilder.DropColumn(
+            name: "left_by_token",
             table: "my_task_places");
     }
 }

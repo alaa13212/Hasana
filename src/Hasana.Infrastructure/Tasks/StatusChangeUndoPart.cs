@@ -67,7 +67,7 @@ internal sealed class StatusChangeUndoPart(
             await ReopenAroundAsync(task, state, cancellationToken);
 
         await places.PutBackAsync(change.MovedPlaces, cancellationToken);
-        await places.KeepSectionsAsync(task.Id, cancellationToken);
+        await places.GiveSectionsBackAsync(change, cancellationToken);
         db.TaskActivities.RemoveRange(await db.TaskActivities.Where(entry => change.ActivityIds.Contains(entry.Id)).ToListAsync(cancellationToken));
         db.ProjectActivities.RemoveRange(await db.ProjectActivities.Where(entry => entry.Id == change.MilestoneActivityId).ToListAsync(cancellationToken));
         db.StatusChanges.Remove(change);
