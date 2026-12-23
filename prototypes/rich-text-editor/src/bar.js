@@ -1,5 +1,5 @@
 // The formatting bar on a computer, the bar above a phone's keyboard, and the boxes for links and picture sizes.
-import { t, isTouch, log, tableWay } from './data.js'
+import { t, isTouch, log } from './data.js'
 import { actions, addFiles, toLastCell } from './editor.js'
 
 const svg = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
@@ -65,18 +65,17 @@ export function createBar({ ed, host, wrap, attach, onPanel }) {
   }
   // On a computer the table button opens what can be done with the table, so nothing pushes the text down.
   const handles = document.createElement('div'); handles.className = 'handles'; handles.hidden = true
-  if (!isTouch && tableWay === '1') {
-    // On the table itself: + at its end adds a column, + under it a row, and the dots hold the rest.
+  if (!isTouch) {
+    // On the table itself: + at its end, level with the first row, adds a column; + under the first column adds a row; and the dots hold the rest.
     for (const [key, sign] of [['colAdd', '+'], ['rowAdd', '+'], ['tableTools', '⋯']]) { const b = Object.assign(document.createElement('button'), { type: 'button', className: key, textContent: sign, title: t(key), ariaLabel: t(key), tabIndex: -1 }); b.onclick = () => { if (key === 'tableTools') return tableBox(b); toLastCell(view); run(key, 'handle') }; handles.append(b) }
     handles.addEventListener('mousedown', e => e.preventDefault()); wrap.append(handles)
   }
   function placeHandles() {
     if (isTouch) return
-    const inside = act.inTable(), b = buttons.get('table')[0]
-    if (tableWay === '2') { b.classList.toggle('named', inside); b.dataset.name = t('table') + ' ▾'; return }
+    const inside = act.inTable()
     handles.hidden = !inside; if (!inside) return
     const $f = view.state.selection.$from; let d = $f.depth; while ($f.node(d).type.name !== 'table') d--
-    const el = view.nodeDOM($f.before(d)), r = (el.matches('table') ? el : el.querySelector('table')).getBoundingClientRect(), h = wrap.getBoundingClientRect(); Object.assign(handles.style, { left: r.left - h.left + 'px', top: r.top - h.top + 'px', width: Math.min(r.width, h.right - r.left) + 'px', height: r.height + 'px', direction: el.dir || 'ltr' })
+    const el = view.nodeDOM($f.before(d)), table = el.matches('table') ? el : el.querySelector('table'), r = table.getBoundingClientRect(), first = table.querySelector('th,td').getBoundingClientRect(), h = wrap.getBoundingClientRect(); Object.assign(handles.style, { left: r.left - h.left + 'px', top: r.top - h.top + 'px', width: Math.min(r.width, h.right - r.left) + 'px', height: r.height + 'px', direction: el.dir || 'ltr' }); handles.style.setProperty('--row', first.height / 2 + 'px'); handles.style.setProperty('--col', first.width / 2 + 'px')
   }
   function tableBox(from) {
     const box = popup(t('tableTools'), (from ?? buttons.get('table')[0]).getBoundingClientRect()); box.classList.add('col')

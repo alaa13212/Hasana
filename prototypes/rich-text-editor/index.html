@@ -2,6 +2,7 @@
 <!-- PROTOTYPE, throwaway. For "Rich text editor prototype" (alaa13212/Hasana#403).
      One Milkdown editor in English or Arabic, by ?lang=en|ar. The first round compared three looks, which are in this
      branch's first commit; the owner chose A: every button in one row, and on a phone a second row that Aa opens.
+     Its third commit holds the two ways tried for swiping over a Mention and for the table's buttons.
      Invented data, in memory only: every change is gone on reload. -->
 <html lang="en">
 <head>
@@ -16,8 +17,6 @@
 <header class="dev">
   <strong>Prototype</strong>
   <span role="group" aria-label="Language"><button data-set-lang="en">English</button><button data-set-lang="ar" lang="ar">العربية</button></span>
-  <span role="group" aria-label="Swipe to delete" class="ph-only">Swipe <button data-set-swipe="1">1</button><button data-set-swipe="2">2</button></span>
-  <span role="group" aria-label="Table buttons" class="pc-only">Table <button data-set-table="1">1</button><button data-set-table="2">2</button></span>
 </header>
 <main>
   <h1 data-t="taskName"></h1>

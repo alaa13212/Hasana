@@ -11,7 +11,7 @@ import { closeHistory, undo, redo } from '@milkdown/kit/prose/history'
 import { toggleMark, setBlockType } from '@milkdown/kit/prose/commands'
 import { sinkListItem, liftListItem } from '@milkdown/kit/prose/schema-list'
 import { deleteRow, deleteColumn, deleteTable, isInTable, TableMap } from '@milkdown/kit/prose/tables'
-import { find, files, upload, t, lang, log, swipe } from './data.js'
+import { find, files, upload, t, lang, log } from './data.js'
 import { cleanHtml, isBareHtml, mentionOf } from './paste.js'
 
 const ADDRESS = /^hasana:(person|task|team|project|portfolio|attachment)\/(\d+)$/
@@ -85,12 +85,13 @@ export function fillFile(dom, src, alt) {
   else if (f.type.startsWith('audio/')) { dom.classList.add('audio'); add('span', { textContent: name }); add('audio', { src: f.url, controls: true, preload: 'metadata' }) }
   else { dom.classList.add('chip'); add('span', { textContent: `📎 ${name}` }) }
 }
-// Way 1 lets the keyboard select inside a Mention; way 2 keeps the name out of the text a keyboard sees, in a shadow root.
+// The name sits in a shadow root, out of the text a phone's keyboard sees: with the name in the page, a swipe on the
+// delete key selected its letters and then deleted nothing (Firefox on Android with Google Keyboard).
 const mentionView = $view(mention.node, () => node => {
   const { kind, id } = node.attrs, dom = document.createElement('span'), p = mentionParts(kind, id); dom.className = `mention k-${kind}${p.known ? '' : ' is-private'}`; dom.dataset.mention = `${kind}/${id}`
-  const into = swipe === '2' ? dom.attachShadow({ mode: 'open' }) : dom; dom.contentEditable = 'false'
+  const into = dom.attachShadow({ mode: 'open' }); dom.contentEditable = 'false'
   const add = (tag, text, props = {}) => into.append(Object.assign(document.createElement(tag), { textContent: text }, props))
-  if (swipe === '2') into.innerHTML = '<style>.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}i{font-style:normal;font-size:.82em;margin-inline-end:3px;opacity:.75}</style>'
+  into.innerHTML = '<style>.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}i{font-style:normal;font-size:.82em;margin-inline-end:3px;opacity:.75}</style>'
   add('span', `${t(kind)}: `, { className: 'vh' }); if (p.glyph) add('i', p.glyph, { ariaHidden: 'true' }); add('bdi', p.text)
   return { dom, ignoreMutation: () => true }
 })
@@ -238,12 +239,12 @@ export async function createEditor({ root, markdown = '', label, placeholder, on
     .use(hasanaRemark).use(mention).use(history).use(mentionView).use(fileView).use(codeView).use(behaviour).create()
   ctxOf = key => editor.ctx.get(key)
   const view = ctxOf(editorViewCtx)
-  // A swipe on a phone's delete key selects letters inside a Mention. ProseMirror would move that selection off the
-  // Mention, and a keyboard that finds its selection changed gives the swipe up. So leave such a selection alone; when
-  // the delete arrives, deleteRange takes the whole Mention.
+  // A swipe on a phone's delete key can select letters of a file's name, which is in the page. ProseMirror would move that selection off the
+  // file, and a keyboard that finds its selection changed gives the swipe up. So leave such a selection alone; when
+  // the delete arrives, deleteRange takes the whole file.
   const leave = e => {
     const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed || !view.dom.contains(sel.anchorNode)) return
-    const inside = n => (n.nodeType === 1 ? n : n.parentElement).closest('.mention,.file')
+    const inside = n => (n.nodeType === 1 ? n : n.parentElement).closest('.file')
     if (inside(sel.anchorNode) || inside(sel.focusNode)) { log('swipe-selection', { text: sel.toString().slice(0, 40) }); e.stopImmediatePropagation() }
   }
   if (editable) document.addEventListener('selectionchange', leave, true)
