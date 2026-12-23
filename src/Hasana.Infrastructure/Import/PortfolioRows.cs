@@ -1,19 +1,23 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Import;
+using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Import;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class PortfolioRows(HasanaDbContext db, IRawCrawl crawl) : IPortfolioRows
+internal sealed class PortfolioRows(HasanaDbContext db, IRawCrawl crawl, ILiveReach reach) : IPortfolioRows
 {
     public async Task SyncAsync(CancellationToken cancellationToken)
     {
         Dictionary<string, AsanaPortfolio> known = await db.AsanaPortfolios.ToDictionaryAsync(portfolio => portfolio.Gid, cancellationToken);
         IQueryable<RawItem> lists = db.RawItems.AsNoTracking().Where(item => item.ProjectId == null && item.Kind == RawItemKind.PortfolioItems);
-        await db.AsanaPortfolioItems.Where(item => lists.Any(list => list.Gid == item.Portfolio.Gid && list.IsStored && !list.IsRefused)).ExecuteDeleteAsync(cancellationToken);
+        if (await db.AsanaPortfolioItems.Where(item => lists.Any(list => list.Gid == item.Portfolio.Gid && list.IsStored && !list.IsRefused)).ExecuteDeleteAsync(cancellationToken) > 0)
+            reach.Record(db, [LiveItem.ImportMapping]);
+
         RawPortfolios records = crawl.Portfolios;
         List<AsanaPortfolio> unavailable = new();
         foreach (var list in await lists.Select(item => new { item.Gid, IsRead = item.IsStored && !item.IsRefused }).ToListAsync(cancellationToken))

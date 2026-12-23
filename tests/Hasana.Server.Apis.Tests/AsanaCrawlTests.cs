@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Hasana.Application.Import;
 using Hasana.Application.Inbox;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
@@ -379,6 +380,20 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.False(none.Crawl.HasData);
         await UntilStoredAsync(count => count == 0);
+    }
+
+    [Fact]
+    public async Task Deleting_the_raw_crawl_of_one_project_reaches_another_admin_watching_the_import()
+    {
+        await CrawlAsync();
+        long spring = await ProjectAsync("Spring release");
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_second.Browser).WatchAsync(LiveItem.Import, signal.SignalAsync);
+        await signal.DrainAsync();
+
+        await Import.DeleteRawCrawlAsync(new RawCrawlDeletion { ProjectId = spring }, Ct);
+
+        await signal.WaitAsync();
     }
 
     [Fact]
