@@ -1,3 +1,4 @@
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
@@ -37,7 +38,7 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
 
     private void RecordReached(TaskItem milestone)
     {
-        if (actor.PersonId is null && milestone.AssigneeId is null)
+        if (actor.Kind == ActorKind.Hasana && milestone.AssigneeId is null)
             return;
 
         activity.Record(milestone.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneReached, milestone) with { FallbackActorId = milestone.AssigneeId });

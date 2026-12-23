@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Hasana.Application.Calendar;
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
@@ -15,12 +14,13 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Shifting;
 
-internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, INoticeProducer notices, IWorkingCalendarService calendars, ICurrentSession session, TimeProvider clock) : IDateShifts
+internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IActivityLog activity, IDateChangeRecorder recorder, INoticeProducer notices, IWorkingCalendarService calendars, IChangeActor actor, TimeProvider clock) : IDateShifts
 {
     /// <summary>The walk down the dependencies from the tasks with ids <c>{0}</c>, each reached task with how many steps from them, stopping a step past <c>{1}</c>.</summary>
     private const string DOWNSTREAM = """
@@ -31,7 +31,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
 
         """;
 
-    public DateChangeTicket IssueTicket(bool isNoticeHeld) => new(Guid.NewGuid(), session.RequirePersonId(), clock.GetUtcNow() + DateChangeTicket.UNDO_LIFETIME, isNoticeHeld);
+    public DateChangeTicket IssueTicket(bool isNoticeHeld) => new(Guid.NewGuid(), actor.PersonId, clock.GetUtcNow() + DateChangeTicket.UNDO_LIFETIME, isNoticeHeld && actor.PersonId is not null);
 
     public Task ChangeWithDependentsAsync(ShiftRoots roots, Func<HeldDownstream?, Task> decide, CancellationToken cancellationToken) =>
         changes.ChangeTogetherAsync(async () =>

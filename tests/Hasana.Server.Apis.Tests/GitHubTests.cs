@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Hasana.Application.Activity;
 using Hasana.Application.GitHub;
 using Hasana.Application.Inbox;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -13,16 +14,20 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Domain.Teams;
+using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Pull request deliverables against a GitHub faked at the edge, its webhooks delivered in recorded payloads.</summary>
 public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private static readonly ActorSummary BY_GITHUB = new(null, "GitHub", ActorKind.GitHub);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -140,8 +145,29 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(ReviewOutcome.Approved, approved.Outcome);
         Assert.Equal(["octocat"], approved.Rounds[^1].GitHubReviews!.Select(review => review.Login));
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
-        Assert.Contains(await FeedAsync(), entry => entry.IsByGitHub);
-        Assert.Contains(await ItemsAsync(_mona), item => item.Kind == NoticeKind.PullRequestApproved);
+        Assert.Contains(await FeedAsync(), entry => entry.Actor == BY_GITHUB);
+        Assert.Equal(BY_GITHUB, Assert.Single(await ItemsAsync(_mona), item => item.Kind == NoticeKind.PullRequestApproved).Actor);
+    }
+
+    [Fact]
+    public async Task Two_people_and_GitHub_changing_one_task_at_once_lose_no_change()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Decision = "APPROVED";
+
+        await Task.WhenAll(
+            _mona.RenameAsync(_task, "Build the villain"),
+            _sara.DescribeAsync(_task, "Front and side"),
+            DeliverAsync("pull_request_review.submitted", pull));
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal(("Build the villain", "Front and side", WorkStatus.Approved), (detail.Name, detail.Description, detail.Status));
+        IReadOnlyList<ActivityView> feed = await FeedAsync();
+        Assert.Equal("Mona Al-Saud", Assert.Single(feed, entry => entry.Kind == ActivityKind.Renamed).Actor.Name);
+        Assert.Equal("Sara Nasser", Assert.Single(feed, entry => entry.Kind == ActivityKind.DescriptionChanged).Actor.Name);
+        Assert.Contains(feed, entry => entry.Kind == ActivityKind.StatusChanged && entry.Actor == BY_GITHUB);
     }
 
     [Fact]

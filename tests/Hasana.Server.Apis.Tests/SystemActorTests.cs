@@ -1,0 +1,169 @@
+using Hasana.Application.Activity;
+using Hasana.Application.Comments;
+using Hasana.Application.Inbox;
+using Hasana.Application.Localisation;
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Localisation;
+using Hasana.Domain.People;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>Changes made by an Actor that is no person, with the rights it was given and nobody else's.</summary>
+public sealed class SystemActorTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static readonly ActorSummary BY_HASANA = new(null, "Hasana", ActorKind.Hasana);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private ArtTeamCast _cast = null!;
+    private SystemActor _member = null!;
+    private long _task;
+
+    public async ValueTask InitializeAsync()
+    {
+        _cast = await ArtTeamCast.StartAsync(postgres);
+        _member = new SystemActor(ActorKind.Hasana, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [_cast.ArtId] = TeamRole.Member }));
+        _task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero");
+    }
+
+    public async ValueTask DisposeAsync() => await _cast.DisposeAsync();
+
+    [Fact]
+    public async Task What_it_makes_and_changes_is_recorded_as_its_own_and_never_as_a_person_s()
+    {
+        long other = await _cast.Mona.CreateProjectAsync("Ideas", _cast.ArtId);
+        long made = 0;
+        await ActAsync(_member, async services =>
+        {
+            ITaskService tasks = services.GetRequiredService<ITaskService>();
+            made = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = _cast.ProjectId, Name = "Answer the request" }, Ct);
+            await tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = made, Name = "Read it" }, Ct);
+            await tasks.SetStatusAsync(new TaskStatusForm { TaskId = made, Status = WorkStatus.InProgress }, Ct);
+            await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = made, Description = "Sent from outside" }, Ct);
+            await tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = made, Date = new DateOnly(2026, 12, 17) }, Ct);
+            await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = made, PersonId = _cast.Mona.Id, TeamId = _cast.ArtId }, Ct);
+            await services.GetRequiredService<ITaskHomeService>().AddHomeAsync(new AddHomeForm { TaskId = made, ProjectId = other }, Ct);
+            await services.GetRequiredService<ITagService>().AddNewTagAsync(new NewTaskTagForm { TaskId = made, Name = "outside" }, Ct);
+            await services.GetRequiredService<ICommentService>().AddCommentAsync(new NewCommentForm { TaskId = made, Body = "Hello" }, Ct);
+        });
+
+        TaskDetail detail = await _cast.Mona.Tasks.GetTaskAsync(made, Ct);
+        Assert.Equal((WorkStatus.InProgress, "Sent from outside", _cast.Mona.Id), (detail.Status, detail.Description, detail.Assignee!.Id));
+        Assert.Null(detail.Requester);
+        IReadOnlyList<ActivityView> history = await HistoryAsync(made);
+        Assert.Contains(history, entry => entry.Kind == ActivityKind.Created);
+        Assert.All(history, entry => Assert.Equal(BY_HASANA, entry.Actor));
+        CommentView comment = Assert.Single(await _cast.Workspace.Server.Api<ICommentService>(_cast.Mona.Browser).GetCommentsAsync(made, Ct));
+        Assert.Equal((BY_HASANA, false), (comment.Author, comment.IsOwn));
+    }
+
+    [Fact]
+    public async Task The_Inbox_names_it_in_the_reader_s_language()
+    {
+        await ActAsync(_member, services => services.GetRequiredService<ITaskService>().AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _cast.Mona.Id, TeamId = _cast.ArtId }, Ct));
+
+        InboxItemView english = await AssignedItemAsync();
+        await _cast.Workspace.Server.Api<IPersonLanguageService>(_cast.Mona.Browser).SaveAsync(Language.ARABIC, Ct);
+        InboxItemView arabic = await AssignedItemAsync();
+
+        Assert.Equal(BY_HASANA, english.Actor);
+        Assert.Contains("Hasana", english.Text, StringComparison.Ordinal);
+        Assert.Contains("Hasana", arabic.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Mona", arabic.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task It_offers_no_Undo_and_holds_no_notice()
+    {
+        AssignmentChangeResult assigned = null!;
+        StatusChangeResult started = null!;
+        await ActAsync(_member, async services =>
+        {
+            ITaskService tasks = services.GetRequiredService<ITaskService>();
+            assigned = await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _cast.Mona.Id, TeamId = _cast.ArtId, IsNoticeHeld = true }, Ct);
+            started = await tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.InProgress, IsNoticeHeld = true }, Ct);
+        });
+
+        Assert.Null(assigned.UndoToken);
+        Assert.Null(started.UndoToken);
+        Assert.Equal(BY_HASANA, (await AssignedItemAsync()).Actor);
+    }
+
+    [Fact]
+    public async Task With_a_Dispatcher_s_rights_it_changes_a_Due_date_nobody_can_undo()
+    {
+        SystemActor dispatcher = new(ActorKind.Hasana, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [_cast.ArtId] = TeamRole.Dispatcher }));
+        DateOnly due = new(2026, 12, 17);
+        DateChangeResult moved = null!;
+        await ActAsync(dispatcher, async services => moved = await services.GetRequiredService<ITaskDateService>().ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, due), Ct));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoNotYours, () => _cast.Mona.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct));
+        await using (AsyncServiceScope job = _cast.Workspace.Server.Services.CreateAsyncScope())
+            await job.ServiceProvider.GetRequiredService<ITaskUndoCoordinator>().ExpireAsync(moved.UndoToken!.Value, Ct);
+
+        Assert.Equal(due, (await _cast.Mona.Tasks.GetTaskAsync(_task, Ct)).DueDate);
+        Assert.Equal(BY_HASANA, Assert.Single(await HistoryAsync(_task), entry => entry.Kind == ActivityKind.DueDateChanged).Actor);
+    }
+
+    [Fact]
+    public async Task A_task_it_sends_to_a_team_is_asked_for_by_whoever_created_it()
+    {
+        long made = 0;
+        await ActAsync(_member, async services =>
+        {
+            ITaskService tasks = services.GetRequiredService<ITaskService>();
+            made = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = _cast.ProjectId, Name = "Answer the request" }, Ct);
+            await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = made, TeamId = _cast.StudioId }, Ct);
+            await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, TeamId = _cast.StudioId }, Ct);
+        });
+
+        Assert.Null((await _cast.Mona.Tasks.GetTaskAsync(made, Ct)).Requester);
+        Assert.Equal(_cast.Mona.Id, (await _cast.Mona.Tasks.GetTaskAsync(_task, Ct)).Requester!.Id);
+    }
+
+    [Fact]
+    public async Task A_member_s_rights_do_not_let_it_do_what_a_member_may_not()
+    {
+        await _cast.Workspace.MakeLeadOnlyAsync(_cast.ArtId);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => ActAsync(_member, services => services.GetRequiredService<ITaskService>().AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _cast.Mona.Id }, Ct)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => ActAsync(_member, services => services.GetRequiredService<ITaskDateService>().ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, new DateOnly(2026, 12, 17)), Ct)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NotTheAssignee, () => ActAsync(_member, services => services.GetRequiredService<ITaskService>().HandOffAsync(new SendToTeamForm { TaskId = _task, TeamId = _cast.StudioId }, Ct)));
+    }
+
+    [Fact]
+    public async Task Without_rights_it_is_refused_what_a_stranger_is_even_on_a_task_nobody_holds()
+    {
+        long hidden = await _cast.Mona.QuickAddAsync(await _cast.Mona.CreateProjectAsync("Pay", (_cast.ArtId, ItemVisibility.Private)), "Raise");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => ActAsync(SystemActor.GITHUB, services => services.GetRequiredService<ITaskService>().SetStatusAsync(new TaskStatusForm { TaskId = hidden, Status = WorkStatus.Done }, Ct)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => ActAsync(SystemActor.GITHUB, services => services.GetRequiredService<ITaskService>().SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => ActAsync(SystemActor.GITHUB, services => services.GetRequiredService<ITaskService>().QuickAddAsync(new QuickAddForm { ProjectId = _cast.ProjectId, Name = "Anything" }, Ct)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => ActAsync(SystemActor.GITHUB, services => services.GetRequiredService<ITaskService>().AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _cast.Mona.Id }, Ct)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => ActAsync(SystemActor.GITHUB, services => services.GetRequiredService<ITaskDateService>().ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, new DateOnly(2026, 12, 17)), Ct)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.RequestedDateNotAllowed, () => ActAsync(SystemActor.GITHUB, services => services.GetRequiredService<ITaskService>().SetRequestedDateAsync(new TaskDateForm { TaskId = _task, Date = new DateOnly(2026, 12, 17) }, Ct)));
+    }
+
+    /// <summary>Runs <paramref name="change" /> as a job would, made by <paramref name="system" />.</summary>
+    private async Task ActAsync(SystemActor system, Func<IServiceProvider, Task> change)
+    {
+        await using AsyncServiceScope scope = _cast.Workspace.Server.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IChangeActor>().ActAs(system);
+        await change(scope.ServiceProvider);
+    }
+
+    private async Task<InboxItemView> AssignedItemAsync() =>
+        Assert.Single(await _cast.Workspace.Server.Api<IInboxService>(_cast.Mona.Browser).GetItemsAsync(InboxQueue.AssignedToMe, Ct), item => item.Kind == NoticeKind.Assigned);
+
+    private Task<IReadOnlyList<ActivityView>> HistoryAsync(long taskId) => _cast.Workspace.Server.Api<ITaskActivityService>(_cast.Mona.Browser).GetActivityAsync(taskId, Ct);
+}

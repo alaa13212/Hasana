@@ -43,11 +43,13 @@ internal sealed class TaskUndoService(
         if (found.Count == 0)
             return;
 
-        long actorId = found[0].Info.ActorId;
+        long? actorId = found[0].Info.ActorId;
         long[] taskIds = found.SelectMany(item => item.Info.TaskIds).Distinct().ToArray();
         await changes.ChangeTasksAsync(taskIds, async () =>
         {
-            actor.RecordAs(actorId);
+            if (actorId is { } personId)
+                actor.RecordAs(personId);
+
             foreach (ITaskUndoPart part in _orderedParts)
                 await part.ExpireAsync(undoToken, cancellationToken);
         }, cancellationToken);
