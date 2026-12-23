@@ -246,8 +246,8 @@ public sealed class DatePickerTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "1 January")]
-    [InlineData("ar", "1 يناير")]
+    [InlineData("en", "1 January 2027")]
+    [InlineData("ar", "1 يناير 2027")]
     public void The_days_of_the_months_beside_it_fill_six_weeks_and_can_be_picked(string code, string name)
     {
         UseLanguage(code);
@@ -260,6 +260,7 @@ public sealed class DatePickerTests : LocalisedContextBase
         Assert.Equal(["2026-11-29", "2027-01-09"], [days[0].GetAttribute("data-date"), days[^1].GetAttribute("data-date")]);
         Assert.Contains("outside-day", newYear.ClassList);
         Assert.Equal(name, newYear.GetAttribute("aria-label"));
+        Assert.DoesNotContain("2026", days[0].GetAttribute("aria-label")!);
         newYear.Click();
 
         Assert.Equal(new DateOnly(2027, 1, 1), picked);

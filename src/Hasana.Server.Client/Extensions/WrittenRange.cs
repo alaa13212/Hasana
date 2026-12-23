@@ -23,6 +23,6 @@ public readonly record struct WrittenRange(string? First, string Last)
         bool isWithinAMonth = start.Year == end.Year && start.Month == end.Month;
         return new WrittenRange(isWithinAMonth ? start.Day.ToString(CultureInfo.CurrentCulture) : Write(start), Write(end));
 
-        string Write(DateOnly date) => today is { } known ? date.ToDayAndMonth(known) : date.ToShortDate();
+        string Write(DateOnly date) => today is { } known ? date.ToDayAndMonth(known) : date.ToWholeDate();
     }
 }

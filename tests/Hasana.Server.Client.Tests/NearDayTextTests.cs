@@ -12,6 +12,8 @@ public sealed class NearDayTextTests : LocalisedContextBase
 {
     private static readonly DateOnly TODAY = new(2026, 12, 8);
 
+    private readonly WorkingCalendar _calendar = new(new CalendarSettings([DayOfWeek.Sunday], "UTC"), new FakeTimeProvider(new DateTimeOffset(TODAY, new TimeOnly(9, 0), TimeSpan.Zero)));
+
     [Theory]
     [InlineData("en", 0, "Today")]
     [InlineData("en", 1, "Tomorrow")]
@@ -54,7 +56,7 @@ public sealed class NearDayTextTests : LocalisedContextBase
         UseLanguage(code);
         DateRange range = new(DayAfter(start), DayAfter(end));
 
-        Assert.Equal(words, Services.GetRequiredService<IStringLocalizer<Strings>>().ShortDates(range, TODAY));
+        Assert.Equal(words, Services.GetRequiredService<IStringLocalizer<Strings>>().ShortDates(range, _calendar));
     }
 
     [Theory]
@@ -67,9 +69,8 @@ public sealed class NearDayTextTests : LocalisedContextBase
     public void A_list_by_day_heads_today_and_yesterday_in_words_and_other_days_by_their_date(string code, int daysAgo, string heading)
     {
         UseLanguage(code);
-        WorkingCalendar calendar = new(new CalendarSettings([DayOfWeek.Sunday], "UTC"), new FakeTimeProvider(new DateTimeOffset(TODAY, new TimeOnly(9, 0), TimeSpan.Zero)));
 
-        Assert.Equal(heading, Services.GetRequiredService<IStringLocalizer<Strings>>().DayHeading(TODAY.AddDays(-daysAgo), calendar));
+        Assert.Equal(heading, Services.GetRequiredService<IStringLocalizer<Strings>>().DayHeading(TODAY.AddDays(-daysAgo), _calendar));
     }
 
     private static DateOnly? DayAfter(int? days) => days is { } count ? TODAY.AddDays(count) : null;

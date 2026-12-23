@@ -56,6 +56,21 @@ public sealed class UpNextTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_task_s_range_is_written_as_in_other_rows_and_a_paused_one_shows_no_dates()
+    {
+        MyTaskRow ranged = Assigned(13, TODAY.AddDays(20));
+        MyTaskRow paused = Assigned(14, TODAY.AddDays(21));
+        AnswerMine(ranged with { Task = ranged.Task with { StartDate = TODAY.AddDays(12) } }, paused with { Task = paused.Task with { StartDate = TODAY, IsPaused = true } });
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        IElement dates = home.Find("#next-task-13 .due-when");
+        Assert.Equal("20 – 28 Dec", dates.TextContent);
+        Assert.Equal("Start date: 20 Dec\nDue \u206828 Dec\u2069", dates.GetAttribute("title"));
+        Assert.Empty(home.FindAll("#next-task-14 .due-when"));
+    }
+
+    [Fact]
     public void What_the_Today_strip_shows_is_not_listed_again()
     {
         Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(

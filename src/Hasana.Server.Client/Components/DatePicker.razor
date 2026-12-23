@@ -75,7 +75,7 @@
                             <td @key="day" role="gridcell" class="@CellClass(day, isWorkingDay)" aria-selected="@(IsPicked(day) ? "true" : "false")">
                                 <button type="button" class="@DayClass(day)" tabindex="@(day == _focused ? REACHABLE_TAB_INDEX : UNREACHABLE_TAB_INDEX)"
                                         data-date="@day.ToString(DATA_DATE_FORMAT, CultureInfo.InvariantCulture)"
-                                        aria-label="@(IsInMonth(day) ? null : day.ToString(DAY_NAME_FORMAT, CultureInfo.CurrentCulture))"
+                                        aria-label="@(IsInMonth(day) ? null : NameOf(day))"
                                         aria-current="@(day == Today ? CURRENT_DATE : null)"
                                         title="@(isWorkingDay ? null : Localizer["NonWorkingDay"].Value)"
                                         @ref="_days[day]" @onclick="() => PickAsync(day)">
@@ -105,6 +105,7 @@
     private const int FORWARD = 1;
     private const int BACKWARD = -1;
     private const string DAY_NAME_FORMAT = "d MMMM";
+    private const string DAY_NAME_WITH_YEAR_FORMAT = "d MMMM yyyy";
     private const string DAY_CLASS = "btn btn-ghost date-day";
     private const string NON_WORKING_DAY_CLASS = "non-working-day";
     private const string OUTSIDE_DAY_CLASS = "outside-day";
@@ -297,6 +298,9 @@
 
     /// <summary><paramref name="day" /> in words, or the words that offer to add one.</summary>
     private string TextOf(DateOnly? day) => day is { } known ? Localizer.ShortDate(known, Calendar) : Localizer["AddProperty"];
+
+    /// <summary><paramref name="day" /> as a screen reader says it, with its year when that is not the current one.</summary>
+    private string NameOf(DateOnly day) => day.ToString(day.Year == Today.Year ? DAY_NAME_FORMAT : DAY_NAME_WITH_YEAR_FORMAT, CultureInfo.CurrentCulture);
 
     /// <summary>What shades the cell of <paramref name="day" />: a day off, and its place in the range.</summary>
     private string CellClass(DateOnly day, bool isWorkingDay) => string.Join(' ', new[]

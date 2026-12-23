@@ -29,13 +29,13 @@ public static class NearDayText
         };
     }
 
-    /// <summary><paramref name="words" />, the days of <paramref name="range" /> as they are to be read, after the word for the one date they are, or alone when they are both a project's dates.</summary>
-    public static string ProjectDates(this IStringLocalizer<Strings> localizer, DateRange range, string words) => range switch
+    /// <summary>The project's dates in <paramref name="range" /> as read today by <paramref name="calendar" />: after the word for the one date they are, or alone when they are both.</summary>
+    public static string ProjectDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) => range switch
     {
         { Start: null, End: null } => localizer["SetProjectDates"],
-        { Start: null } => localizer["ProjectFinishBy", words.Isolated()],
-        { End: null } => localizer["ProjectStartsOn", words.Isolated()],
-        _ => words,
+        { Start: null } => localizer["ProjectFinishBy", localizer.ShortDates(range, calendar).Isolated()],
+        { End: null } => localizer["ProjectStartsOn", localizer.ShortDates(range, calendar).Isolated()],
+        _ => localizer.ShortDates(range, calendar),
     };
 
     /// <summary>What heads the things of <paramref name="day" /> in a list by day: "Today", "Yesterday" or the date.</summary>
@@ -46,16 +46,12 @@ public static class NearDayText
         _ => localizer.ShortDate(day, calendar),
     };
 
-    /// <summary><paramref name="day" /> as read on <paramref name="today" />, such as "24 Dec" or "5 Jan 2027".</summary>
-    public static string ShortDate(this IStringLocalizer<Strings> localizer, DateOnly day, DateOnly today) => localizer.ShortDates(new DateRange(null, day), today);
-
-    /// <summary>The days of <paramref name="range" /> on one line as read on <paramref name="today" />, such as "24 Dec" or "24 – 29 Dec"; empty for none.</summary>
-    public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, DateOnly today) => range.ToShortDates(today);
-
     /// <summary><paramref name="day" /> as read today by <paramref name="calendar" />; whole while the calendar is null, still being read.</summary>
     public static string ShortDate(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar? calendar) => localizer.ShortDates(new DateRange(null, day), calendar);
 
-    /// <summary>The days of <paramref name="range" /> as read today by <paramref name="calendar" />; whole while the calendar is null, still being read.</summary>
-    public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) =>
-        calendar is null ? range.ToShortDates() : localizer.ShortDates(range, calendar.Today);
+    /// <summary>
+    ///     The days of <paramref name="range" /> on one line as read today by <paramref name="calendar" />, such as "24 Dec", "5 Jan 2027" or "24 – 29 Dec"; empty for
+    ///     none, and whole while the calendar is null, still being read.
+    /// </summary>
+    public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) => WrittenRange.From(range, calendar?.Today).Text;
 }

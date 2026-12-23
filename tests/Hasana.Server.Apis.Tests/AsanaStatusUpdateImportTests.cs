@@ -163,7 +163,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         List<StatusUpdate> updates = await db.StatusUpdates.OrderBy(update => update.PostedAt).ToListAsync(Ct);
         Assert.Equal((200, 100_000), (updates[0].Title.Length, updates[0].CurrentProgress.Length));
-        Assert.Equal("2025-03-02", updates[1].Title);
+        Assert.Equal("2 Mar 2025", updates[1].Title);
         Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateShortened, "Spring release", title, new DateOnly(2025, 3, 1))], await ReportAsync());
     }
 

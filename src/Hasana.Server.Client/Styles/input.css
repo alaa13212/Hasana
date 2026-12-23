@@ -4581,7 +4581,7 @@
 
     .project-table { --item-columns: minmax(0, 1fr) 11rem 8.5rem 8.5rem 13.5rem 2.75rem; }
     .project-table.has-one-kind { --item-columns: minmax(0, 1fr) 11rem 8.5rem 13.5rem 2.75rem; }
-    .home-table { --item-columns: minmax(0, 1fr) 11rem 7rem; }
+    .home-table { --item-columns: minmax(0, 1fr) 11rem 12.5rem; }
     .side-table { --item-columns: minmax(0, 1fr) auto; }
     .found-task-table { --item-columns: minmax(0, 1fr) 11rem 11rem 13.5rem 9rem; }
     .found-project-table { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem; }

@@ -1,9 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Search
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
-@using Hasana.Server.Client.Extensions
 @inject IRelatedTaskService RelatedService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -34,7 +32,7 @@
                             {
                                 <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
                             }
-                            <span class="text-muted text-sm">@(related.DueDate is { } due ? Localizer.ShortDate(due, Calendar) : null)</span>
+                            <span class="related-dates text-muted text-sm"><WrittenDates Range="new DateRange(related.StartDate, related.DueDate)" IsLate="related.IsLate"/></span>
                             <StatusBadge Status="related.Status!.Value" TypeName="@related.StatusName"/>
                         }
                         @if (related.CanRemove)
@@ -64,10 +62,6 @@
     private const string PICKER_ID = "related-picker";
 
     private const string RELATED_DONE = "task-done";
-
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The task whose related tasks are listed.</summary>
     [Parameter, EditorRequired]

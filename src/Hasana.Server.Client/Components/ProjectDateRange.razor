@@ -53,7 +53,7 @@ else if (!IsUnset)
 
     private bool IsUnset => Range is { Start: null, End: null };
 
-    private string DatesText => Localizer.ProjectDates(Range, Localizer.ShortDates(Range, Calendar));
+    private string DatesText => Localizer.ProjectDates(Range, Calendar);
 
     private string NamedText => IsUnset ? DatesText : Localizer["ProjectDatesOf", DatesText.Isolated()];
 }

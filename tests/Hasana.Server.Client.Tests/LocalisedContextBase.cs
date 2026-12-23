@@ -113,17 +113,16 @@ public abstract partial class LocalisedContextBase : BunitContext
         Assert.All(screen.FindAll("[class]").SelectMany(element => element.ClassList), FitsAPhone);
     }
 
-    /// <summary>Fails the test when a screen it rendered ends with a date written in numbers.</summary>
-    protected override void Dispose(bool disposing)
+    /// <summary>Fails the test when a screen it rendered ends with a date written in numbers; xunit disposes a test this way alone.</summary>
+    protected override async ValueTask DisposeAsyncCore()
     {
         try
         {
-            if (disposing)
-                Assert.Empty(_screens.Where(screen => !screen.IsDisposed).SelectMany(NumericDatesIn));
+            Assert.Empty(_screens.Where(screen => !screen.IsDisposed).SelectMany(NumericDatesIn));
         }
         finally
         {
-            base.Dispose(disposing);
+            await base.DisposeAsyncCore();
         }
     }
 
@@ -147,7 +146,20 @@ public abstract partial class LocalisedContextBase : BunitContext
         Assert.True(int.Parse(width.Groups["units"].Value) * TAILWIND_SPACING_PX <= PHONE_WIDTH_PX, $"{cssClass} is wider than a phone.");
     }
 
-    [GeneratedRegex(@"(?<![\d.])\d{1,4}\u200f?[/.-]\d{1,2}\u200f?[/.-]\d{1,4}(?![\d.])")]
+    /// <summary>
+    ///     A date with a year, or a day and month of which one is past 12, as other pairs are read as counts. A release number has no year of four digits, which
+    ///     tells it from a date with points.
+    /// </summary>
+    [GeneratedRegex(
+        """
+        (?<!\d|\d[./])(?:
+          \d{4}\u200f?(?<mark>[/.-])\d{1,2}\u200f?\k<mark>\d{1,2}
+        | \d{1,2}\u200f?(?<mark>[/.-])\d{1,2}\u200f?\k<mark>\d{4}
+        | \d{1,2}\u200f?(?<mark>[/-])\d{1,2}\u200f?\k<mark>\d{2}
+        | (?:1[3-9]|2\d|3[01])\u200f?/(?:0?[1-9]|1[0-2])
+        | (?:0?[1-9]|1[0-2])\u200f?/(?:1[3-9]|2\d|3[01])
+        )(?!\d|[./]\d)
+        """, RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex NumericDate();
 
     [GeneratedRegex(@"\s+")]

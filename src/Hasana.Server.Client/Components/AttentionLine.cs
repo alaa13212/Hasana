@@ -20,6 +20,9 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     /// <summary>Whether it is a task assigned to the person, rather than an answer, a request or a Status update asked of them.</summary>
     public bool IsOwnTask { get; private init; }
 
+    /// <summary>The day the person's own task starts; null when it has none.</summary>
+    public DateOnly? StartDate { get; private init; }
+
     /// <summary>The date it is wanted by; null when it has none.</summary>
     public DateOnly? DueDate { get; private init; }
 
@@ -40,6 +43,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
         {
             TaskId = task.TaskId,
             IsOwnTask = true,
+            StartDate = task.StartDate,
             DueDate = task.DueDate,
             IsLate = task.IsLate,
         };
@@ -75,12 +79,13 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             DueDate = answers.Owed.DueDate,
         };
 
-    /// <summary>The line of a task assigned to the person that is not due yet; a paused date is left out.</summary>
+    /// <summary>The line of a task assigned to the person that is not due yet; the dates of a paused one are left out.</summary>
     public static AttentionLine AssignedNext(MyTaskRow row, IStringLocalizer<Strings> localizer) =>
         new($"next-task-{row.Task.Id}", row.Task.Name, Home.PathOf(row.Task.Id), localizer[row.Task.IsMilestone ? "UpNextMilestone" : "UpNextTask"])
         {
             TaskId = row.Task.Id,
             IsOwnTask = true,
+            StartDate = row.Task.IsPaused ? null : row.Task.StartDate,
             DueDate = row.Task.IsPaused ? null : row.Task.DueDate,
         };
 
