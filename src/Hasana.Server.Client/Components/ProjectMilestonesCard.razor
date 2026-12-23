@@ -7,7 +7,7 @@
               ItemId="@(milestone => $"overview-milestone-{milestone.TaskId}")">
         <ItemTemplate Context="milestone">
             <MilestoneBadge IsReached="milestone.IsReached" IsLate="milestone.IsLate" IsIconOnly="true"/>
-            <button type="button" class="list-col-grow link link-hover min-w-0 text-start font-medium wrap-break-word" @onclick="() => OnOpen.InvokeAsync(milestone.TaskId)">
+            <button type="button" class="list-col-grow link link-hover min-w-0 text-start wrap-break-word" @onclick="() => OnOpen.InvokeAsync(milestone.TaskId)">
                 <UserText Text="@milestone.Name"/>
             </button>
             <span class="@($"text-sm whitespace-nowrap {(milestone.IsLate ? "text-error font-medium" : "text-muted")}")">
@@ -51,11 +51,7 @@
     public string? Class { get; set; }
 
     /// <summary>How many of the Milestones are reached, drawn as the project's progress is.</summary>
-    private RenderFragment Reached => @<p id="milestone-progress" class="fact-value milestone-progress" title="@ReachedText">
-        <progress class="progress progress-primary" value="@Milestones.Progress.ReachedCount" max="@Milestones.Progress.Count" aria-hidden="true"></progress>
-        <span aria-hidden="true">@Milestones.Progress.ReachedCount/@Milestones.Progress.Count</span>
-        <span class="sr-only">@ReachedText</span>
+    private RenderFragment Reached => @<p id="milestone-progress" class="text-sm">
+        <ProgressFigure DoneCount="Milestones.Progress.ReachedCount" Count="Milestones.Progress.Count" Text="@Localizer["ProgressMilestones", Milestones.Progress.ReachedCount, Milestones.Progress.Count]"/>
     </p>;
-
-    private string ReachedText => Localizer["ProgressMilestones", Milestones.Progress.ReachedCount, Milestones.Progress.Count];
 }

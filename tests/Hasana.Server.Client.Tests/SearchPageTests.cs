@@ -71,9 +71,9 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.EndsWith("/search?q=rig&kind=task", page.Find("#search-task-all").GetAttribute("href"));
         Assert.Empty(page.FindAll("#search-project-all"));
         Assert.Equal(["Set up the rig", "Review shots"], page.FindAll("#search-task-items a").Select(link => link.TextContent));
-        Assert.Equal("Spring release", page.Find("#search-task-21 .text-muted").TextContent);
+        Assert.Equal("Spring release", page.Find("#search-task-21 .item-cell .truncate").TextContent);
         Assert.Equal("Mona Al-Saud", page.Find("#search-person-8 .font-medium").TextContent);
-        Assert.Equal("mona@alnoor.example", page.Find("#search-person-8 .text-muted").TextContent);
+        Assert.Equal("mona@alnoor.example", page.Find("#search-person-8 .item-cell .truncate").TextContent);
         Assert.Empty(page.FindAll("#search-person-8 a"));
         Assert.Equal("Art", page.Find("#search-project-1 .project-owner bdi[dir=auto]").TextContent);
         Assert.Equal(ProjectLink.PathOf(1), page.Find("#search-project-1 a").GetAttribute("href"));
@@ -146,7 +146,7 @@ public sealed class SearchPageTests : LocalisedContextBase
 
         Assert.Contains("task-done", page.Find("#search-task-22").ClassList);
         Assert.DoesNotContain("task-done", page.Find("#search-task-21").ClassList);
-        Assert.Equal(["Set up the rig", "Spring release", "To do"], page.Find("#search-task-21").QuerySelectorAll("a, .text-muted, .badge").Select(part => part.TextContent));
+        Assert.Equal(["Set up the rig", "Spring release", "To do"], page.Find("#search-task-21").QuerySelectorAll("a, .item-cell .truncate, .badge").Select(part => part.TextContent));
     }
 
     [Theory]

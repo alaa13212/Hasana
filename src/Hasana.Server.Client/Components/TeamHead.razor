@@ -29,6 +29,9 @@
 </div>
 
 @code {
+    /// <summary>How many tabs a team has for someone who may open all of them.</summary>
+    public const int TAB_COUNT = 3;
+
     /// <summary>The team the page is about.</summary>
     [Parameter, EditorRequired]
     public TeamSummary Team { get; set; } = null!;

@@ -66,7 +66,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.Equal("Mona Al-Saud", page.Find("#workload-member-1-4 .workload-person").TextContent.Trim());
         Assert.Equal(capacity, page.Find("#workload-member-1-4 .workload-capacity").TextContent);
         Assert.Equal([view, other, hidden, over], page.FindAll(".workload-legend > span").Select(item => item.TextContent.Trim()));
-        Assert.Equal("7 / 6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
+        Assert.Equal("7/6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
         Assert.Empty(page.FindAll("#workload-cell-1-4-2026-12-20 .workload-count"));
         AssertFitsAPhone(page);
     }
@@ -123,7 +123,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Workload, ART)));
 
-        page.WaitForAssertion(() => Assert.Equal("2 / 6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("2/6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent));
     }
 
     [Theory]
@@ -202,7 +202,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         IRenderedComponent<WorkloadPage> page = RenderPage(field: "Story points");
 
         Assert.Equal("12.5 a week", page.Find("#workload-member-1-4 .workload-capacity").TextContent);
-        Assert.Equal("15 / 12.5", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
+        Assert.Equal("15/12.5", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
         Assert.Contains("is-over", page.Find("#workload-cell-1-4-2026-12-06 .workload-load").ClassList);
         Assert.Equal("\u2068Story points\u2069: 15 of 12.5. Work in this view: 15. Other work: 0. Private tasks: 0.", page.Find("#workload-cell-1-4-2026-12-06 svg").GetAttribute("aria-label"));
     }
@@ -261,7 +261,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.Equal([portfolios, "Programme"], page.FindAll(".breadcrumbs a").Select(link => link.TextContent.Trim()));
         Assert.Equal("/portfolios/30", page.FindAll(".breadcrumbs a")[1].GetAttribute("href"));
         Assert.Equal(["Art", "Design"], page.FindAll(".workload-group h2").Select(name => name.TextContent.Trim()));
-        Assert.Equal("2 / 6", page.Find("#workload-cell-7-8-2026-12-06 .workload-count").TextContent);
+        Assert.Equal("2/6", page.Find("#workload-cell-7-8-2026-12-06 .workload-count").TextContent);
         Assert.Empty(page.FindAll(".workload-intake-name"));
         Assert.Contains(new LiveItem(LiveItemKind.PortfolioWorkload, PROGRAMME), _feed.Watching);
         AssertFitsAPhone(page);

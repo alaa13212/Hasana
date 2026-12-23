@@ -45,8 +45,8 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Name,Summary,Owning team,Project owner,Milestones,Late tasks,Last status update", "1 of 3")]
-    [InlineData("ar", "الاسم,الملخص,الفريق المالك,مالك المشروع,المعالم,المهام المتأخرة,آخر تحديث للحالة", "1 من 3")]
+    [InlineData("en", "Name,Summary,Owning team,Project owner,Milestones,Late tasks,Last status update", "1 of 3 milestones reached")]
+    [InlineData("ar", "الاسم,الملخص,الفريق المالك,مالك المشروع,المعالم,المهام المتأخرة,آخر تحديث للحالة", "تحقق 1 من 3 من المعالم")]
     public void The_table_shows_the_default_columns_after_the_name_and_summary(string code, string heads, string milestones)
     {
         UseLanguage(code);
@@ -57,7 +57,8 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         Assert.Contains("portfolio-name", page.Find("#portfolio-table thead th:first-child").ClassList);
         Assert.Equal("الشخصيات", Cell(page, PortfolioColumn.OwningTeam).QuerySelector("bdi")!.TextContent);
         Assert.Equal(DefaultServerAnswers.SAAD.Name, Cell(page, PortfolioColumn.ProjectOwner).QuerySelector("bdi")!.TextContent);
-        Assert.Equal(milestones, Cell(page, PortfolioColumn.MilestoneProgress).TextContent.Trim());
+        Assert.Equal(milestones, Cell(page, PortfolioColumn.MilestoneProgress).QuerySelector(".sr-only")!.TextContent);
+        Assert.Equal("1/3", Cell(page, PortfolioColumn.MilestoneProgress).QuerySelector("[aria-hidden] + [aria-hidden]")!.TextContent);
         AngleSharp.Dom.IElement late = Cell(page, PortfolioColumn.LateTasks).QuerySelector("a")!;
         Assert.Equal(("2", true), (late.TextContent, late.ClassList.Contains("text-error")));
         Assert.Contains(FilterField.Late.ToString(), late.GetAttribute("href"), StringComparison.Ordinal);
@@ -67,9 +68,9 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Start date", "Next milestone", "Waiting in Intake", "\u2068Waiting in Intake\u2069: 4 tasks")]
-    [InlineData("ar", "تاريخ البدء", "المعلم التالي", "بانتظار طلبات الفريق", "\u2068بانتظار طلبات الفريق\u2069: 4 مهمة")]
-    public void The_optional_columns_show_the_start_date_the_next_milestone_and_the_tasks_in_Intake(string code, string start, string next, string intake, string count)
+    [InlineData("en", "Start date", "1 Jun", "Next milestone", "Waiting in Intake", "\u2068Waiting in Intake\u2069: 4 tasks")]
+    [InlineData("ar", "تاريخ البدء", "1 يونيو", "المعلم التالي", "بانتظار طلبات الفريق", "\u2068بانتظار طلبات الفريق\u2069: 4 مهمة")]
+    public void The_optional_columns_show_the_start_date_the_next_milestone_and_the_tasks_in_Intake(string code, string start, string startDate, string next, string intake, string count)
     {
         UseLanguage(code);
         Answer(DefaultServerAnswers.ROADMAP_DETAIL with { Columns = [PortfolioColumn.StartDate, PortfolioColumn.NextMilestone, PortfolioColumn.WaitingInIntake] });
@@ -77,7 +78,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
 
         Assert.Equal([start, next, intake], page.FindAll("#portfolio-table thead th[data-column]").Select(head => head.TextContent));
-        Assert.Contains("2026", Cell(page, PortfolioColumn.StartDate).TextContent, StringComparison.Ordinal);
+        Assert.Equal(startDate, Cell(page, PortfolioColumn.StartDate).TextContent.Trim());
         AngleSharp.Dom.IElement milestone = Cell(page, PortfolioColumn.NextMilestone).QuerySelector("a")!;
         Assert.Equal(("Beta", ProjectLink.OverviewTaskPathOf(DefaultServerAnswers.LAUNCH, 41)), (milestone.TextContent, milestone.GetAttribute("href")));
         AngleSharp.Dom.IElement waiting = Cell(page, PortfolioColumn.WaitingInIntake).QuerySelector("a")!;

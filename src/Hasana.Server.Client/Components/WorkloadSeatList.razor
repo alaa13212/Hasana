@@ -70,6 +70,6 @@
     private string LoadText(WorkloadMember? member)
     {
         decimal total = member?.Weeks.FirstOrDefault(week => week.Start == Week)?.Total ?? 0;
-        return member?.Capacity is { } line ? $"{total.ToCapacityText()} / {line.ToCapacityText()}" : total.ToCapacityText();
+        return member?.Capacity is { } line ? $"{total.ToCapacityText()}/{line.ToCapacityText()}" : total.ToCapacityText();
     }
 }

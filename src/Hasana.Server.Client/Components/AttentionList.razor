@@ -15,7 +15,7 @@
             {
                 <span class="home-mark"><Icon Name="line.Icon" Class="size-4"/></span>
             }
-            <a id="@line.LinkId" class="row-link font-medium" href="@line.Href" title="@line.Name" aria-current="@(IsOpen(line) ? "true" : null)" @onclick="click => OpenAsync(click, line)"><UserText Text="@line.Name"/></a>
+            <a id="@line.LinkId" class="row-link" href="@line.Href" title="@line.Name" aria-current="@(IsOpen(line) ? "true" : null)" @onclick="click => OpenAsync(click, line)"><UserText Text="@line.Name"/></a>
             <span class="@(line.IsOwnTask ? "home-cue sr-only" : "home-cue")">@line.What</span>
         </span>
         <span class="item-cell home-place">

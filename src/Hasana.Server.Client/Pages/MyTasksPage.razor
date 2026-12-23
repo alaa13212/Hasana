@@ -65,7 +65,7 @@
 
         @if (_mine is null)
         {
-            <Loading Shape="@(IsBoard ? LoadingShape.Cards : LoadingShape.Rows)" RowCount="8"/>
+            <Loading Shape="@(IsBoard ? LoadingShape.Cards : LoadingShape.Table)" RowCount="8"/>
         }
         else if (IsBoard)
         {

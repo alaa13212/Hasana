@@ -32,21 +32,10 @@
                     </div>
                     <div class="overview-fact headline-progress">
                         <span class="fact-name">@Localizer["Progress"]</span>
-                        <span class="fact-value" title="@Localizer["ProgressTasks", headline.CompletedTaskCount, headline.TaskCount]">
-                            <progress class="progress progress-primary" value="@headline.CompletedTaskCount" max="@Math.Max(1, headline.TaskCount)" aria-hidden="true"></progress>
-                            <span aria-hidden="true">@headline.CompletedTaskCount/@headline.TaskCount</span>
-                            <span class="sr-only">@Localizer["ProgressTasks", headline.CompletedTaskCount, headline.TaskCount]</span>
+                        <span class="fact-value">
+                            <ProgressFigure DoneCount="headline.CompletedTaskCount" Count="headline.TaskCount" Text="@Localizer["ProgressTasks", headline.CompletedTaskCount, headline.TaskCount]"/>
                         </span>
                     </div>
-                    @if (Today is { } today)
-                    {
-                        <div class="overview-fact headline-dates">
-                            <span class="fact-name">@Localizer["ProjectDatesColumn"]</span>
-                            <span class="fact-value">
-                                <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="Dates" CanEdit="Overview.CanEdit" Today="today" OnChanged="OnChanged"/>
-                            </span>
-                        </div>
-                    }
                 </div>
             }
             else
@@ -110,13 +99,9 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The project's kind; a Delivery project shows its dates and Status updates, and a Backlog its Backlog health in the header.</summary>
+    /// <summary>The project's kind; a Delivery project shows its progress and Status updates, and a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]
     public ProjectKind Kind { get; set; }
-
-    /// <summary>A Delivery project's dates, which the Overview header shows and lets whoever may change the project change.</summary>
-    [Parameter, EditorRequired]
-    public ProjectDates Dates { get; set; } = null!;
 
     /// <summary>The date it is now, which a near day is told from; null until it is read.</summary>
     [Parameter, EditorRequired]

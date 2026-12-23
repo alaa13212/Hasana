@@ -186,7 +186,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.Contains(notAllowed, page.Find("#reassign-11-1-6").TextContent);
         Assert.True(page.Find("#reassign-11-2-5").HasAttribute("disabled"));
         Assert.Contains(byDragging, page.Find("#reassign-11-2-5").TextContent);
-        Assert.Equal("1 / 6", page.Find("#reassign-11-2-5 .workload-seat-load").TextContent);
+        Assert.Equal("1/6", page.Find("#reassign-11-2-5 .workload-seat-load").TextContent);
         AssertFitsAPhone(page);
     }
 

@@ -36,7 +36,7 @@
                 <ItemTable TItem="ReassignmentRow" Id="@($"reassign-tasks-{group.TeamId}")" Class="reassign-table" Columns="[]" Items="group.ToReassign" ItemKey="row => row.Id"
                            ItemId="@(row => $"reassign-task-{row.Id}")" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
                     <ItemTemplate Context="row">
-                        <span class="item-name"><a class="row-link font-medium" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a></span>
+                        <span class="item-name"><a class="row-link" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a></span>
                         <span class="item-cell reassign-assignee"><span class="truncate">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</span></span>
                         <span class="item-cell"><StatusBadge Status="row.Status" TypeName="@row.StatusName"/></span>
                     </ItemTemplate>
@@ -53,7 +53,7 @@
                        ItemId="@(row => $"intake-task-{row.Id}")" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
                 <ItemTemplate Context="row">
                     <span class="item-name">
-                        <a id="@LinkIdOf(row.Id)" class="row-link font-medium" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a>
+                        <a id="@LinkIdOf(row.Id)" class="row-link" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a>
                         @if (row.Status != WorkStatus.ToDo)
                         {
                             <StatusBadge Status="row.Status" TypeName="@row.StatusName"/>

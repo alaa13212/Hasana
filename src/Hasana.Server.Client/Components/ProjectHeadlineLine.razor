@@ -34,16 +34,8 @@
     }
     else
     {
-        <span class="headline-progress flex items-center gap-2">
-            <progress class="progress progress-primary w-20" value="@Headline.CompletedTaskCount" max="@Math.Max(1, Headline.TaskCount)"></progress>
-            @if (IsBrief)
-            {
-                <span class="text-muted whitespace-nowrap" title="@TasksDone"><span aria-hidden="true">@Headline.CompletedTaskCount/@Headline.TaskCount</span><span class="sr-only">@TasksDone</span></span>
-            }
-            else
-            {
-                <span class="text-muted whitespace-nowrap">@TasksDone</span>
-            }
+        <span class="headline-progress">
+            <ProgressFigure DoneCount="Headline.CompletedTaskCount" Count="Headline.TaskCount" Text="@Localizer["ProgressTasks", Headline.CompletedTaskCount, Headline.TaskCount]"/>
         </span>
         @if (Headline.Status is { } status)
         {
@@ -55,9 +47,9 @@
         }
         @if (Headline.TargetFinish is { } finish)
         {
-            <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@(IsBrief ? Localizer["TargetFinish"].Value : null)">
-                <span class="@(IsBrief ? "sr-only" : Headline.IsLate ? null : "text-muted")">@Localizer["TargetFinish"]</span>
-                <span class="font-medium">@finish.ToShortDate()</span>
+            <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@($"{Localizer["TargetFinish"]} {finish.ToShortDate()}")">
+                <span class="sr-only">@Localizer["TargetFinish"]</span>
+                <span>@(Today is { } today ? Localizer.ShortDate(finish, today) : finish.ToShortDate())</span>
                 @if (Headline.IsLate)
                 {
                     <LateBadge Class="headline-late" Text="@Localizer["ProjectLate"]"/>
@@ -80,15 +72,13 @@
     [Parameter, EditorRequired]
     public ProjectHeadline Headline { get; set; } = null!;
 
-    /// <summary>Whether the line stands in a table's cell, where the done tasks are told in figures alone.</summary>
+    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
     [Parameter]
-    public bool IsBrief { get; set; }
+    public DateOnly? Today { get; set; }
 
     /// <summary>Classes added to the line.</summary>
     [Parameter]
     public string? Class { get; set; }
-
-    private string TasksDone => Localizer["ProgressTasks", Headline.CompletedTaskCount, Headline.TaskCount];
 
     private string Age(int days) => Localizer["BacklogHealthAge".PluralKey(days), days];
 }

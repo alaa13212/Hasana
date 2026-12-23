@@ -46,7 +46,7 @@
         <RefusalAlert Refusal="_refusal"/>
         @if (_refusal is null)
         {
-            <RichTextView Html="@_html" EmptyText="@Localizer["NoDescription"]" id="@RenderedId" class="rich-text min-h-32 w-full rounded-field border border-base-300 p-3"/>
+            <RichTextView Html="@_html" EmptyText="@Localizer["NothingWritten"]" id="@RenderedId" class="rich-text min-h-32 w-full rounded-field border border-base-300 p-3"/>
         }
     }
     else

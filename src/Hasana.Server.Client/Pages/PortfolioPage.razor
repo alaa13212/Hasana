@@ -1,12 +1,16 @@
 @attribute [Route(PortfolioPage.ROUTE)]
 @inherits PortfolioPageBase
+@using Hasana.Application.Calendar
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Extensions
 @inject IPortfolioFieldService FieldService
+@inject IWorkingCalendarService CalendarService
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
@@ -77,6 +81,7 @@
 
     private readonly PortfolioNameForm _rename = new();
     private PortfolioSummary? _parent;
+    private WorkingCalendar? _calendar;
     private bool _isCompletedShown;
     private bool _isMenuOpen;
 
@@ -114,6 +119,12 @@
             _parent = parent;
     }
 
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _calendar ??= new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
+        await base.ReadAsync(cancellationToken);
+    }
+
     /// <summary>The portfolio with <paramref name="parentId" /> as the reader may read it, or null when they may not.</summary>
     private async Task<PortfolioSummary?> ReadParentAsync(long parentId)
     {
@@ -131,7 +142,7 @@
     private string PathOf(PortfolioSummary parent) => PortfolioLink.PathWithTrailOf(parent.Id, OpenedFrom[..^1]);
 
     /// <summary>What the table shows of <paramref name="detail" />.</summary>
-    private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown);
+    private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown, _calendar?.Today);
 
     private Task MenuDoneAsync()
     {

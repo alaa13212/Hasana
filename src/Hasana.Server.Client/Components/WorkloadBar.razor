@@ -15,7 +15,7 @@
     </svg>
     @if (Week.Total > 0)
     {
-        <bdi class="workload-count" dir="ltr">@(Capacity is { } capacity ? $"{Week.Total.ToCapacityText()} / {capacity.ToCapacityText()}" : Week.Total.ToCapacityText())</bdi>
+        <bdi class="workload-count" dir="ltr">@(Capacity is { } capacity ? $"{Week.Total.ToCapacityText()}/{capacity.ToCapacityText()}" : Week.Total.ToCapacityText())</bdi>
     }
     @if (Week.Unvalued > 0)
     {

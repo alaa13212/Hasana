@@ -26,7 +26,7 @@
 }
 else if (_workload is not { } workload)
 {
-    <Loading Shape="LoadingShape.Rows" RowCount="6" HasHeading="true"/>
+    <Loading Shape="LoadingShape.Rows" RowCount="6" HasHeading="true" TabCount="@(TeamId is null ? 0 : TeamHead.TAB_COUNT)" HasToolbar="true"/>
 }
 else
 {

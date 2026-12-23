@@ -13,7 +13,7 @@
         <ItemList TItem="DraftSummary" Id="draft-list" Items="drafts" EmptyText="@string.Empty" IsPlain="true" ItemKey="draft => KeyOf(draft)" ItemId="@(draft => $"draft-{KeyOf(draft)}")" ItemClass="@(_ => "row-linked")">
             <ItemTemplate Context="draft">
                 <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                    <a class="row-link font-medium" href="@Home.PathOf(draft.TaskId)"><UserText Text="@draft.TaskName"/></a>
+                    <a class="row-link" href="@Home.PathOf(draft.TaskId)"><UserText Text="@draft.TaskName"/></a>
                     @if (draft.Excerpt.Length > 0)
                     {
                         <div class="line-clamp-1 text-sm"><UserText Text="@draft.Excerpt" IsBlock="true"/></div>

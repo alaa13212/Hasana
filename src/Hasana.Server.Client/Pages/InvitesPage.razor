@@ -8,21 +8,18 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["InvitePeople"]" Intro="@(IsAllowed ? Localizer["InviteIntro", InviteLink.LIFETIME.Days].Value : null)" IsWide="true">
-    <Actions>
-        @if (IsAllowed)
-        {
-            <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
-                <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
-                           @bind-Value="_form.Name"/>
-                <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
-            </FormDialog>
-        }
-    </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
 
         @if (IsAllowed)
         {
+            <div class="view-toolbar">
+                <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
+                    <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
+                               @bind-Value="_form.Name"/>
+                    <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
+                </FormDialog>
+            </div>
             @if (_sent is not null)
             {
                 <div id="sent-invite" class="notice-block" role="status">

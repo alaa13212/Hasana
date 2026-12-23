@@ -53,7 +53,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "4 of 10 tasks completed", "At risk")]
     [InlineData("ar", "اكتمل 4 من 10 من المهام", "معرّض للخطر")]
-    public void The_Overview_heads_with_the_row_a_portfolio_shows_holding_its_dates_and_lists_the_portfolios_that_list_the_project(string code, string progress, string status)
+    public void The_Overview_heads_with_the_row_a_portfolio_shows_under_the_dates_and_lists_the_portfolios_that_list_the_project(string code, string progress, string status)
     {
         UseLanguage(code);
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
@@ -63,9 +63,9 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Contains(progress, page.Find("#overview-headline .headline-progress").TextContent, StringComparison.Ordinal);
         Assert.Equal(status, page.Find("#overview-headline .status-badge").TextContent);
-        page.Find("#overview-headline #project-dates-toggle").Click();
+        page.Find(".page-head #project-dates-toggle").Click();
         Assert.Single(page.FindAll("#project-dates"));
-        Assert.NotNull(page.Find("#overview-headline #project-dates #project-target-finish"));
+        Assert.NotNull(page.Find(".page-head #project-dates #project-target-finish"));
         Assert.Empty(page.FindAll("#overview-headline .headline-finish"));
         Assert.Equal(PortfolioLink.PathOf(DefaultServerAnswers.PORTFOLIOS[1].Id), page.Find("#overview-portfolios a").GetAttribute("href"));
         Assert.Equal("Hiring", page.Find("#overview-portfolios a bdi").TextContent);

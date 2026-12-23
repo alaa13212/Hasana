@@ -194,11 +194,11 @@
 
                 @if (!task.IsReviewAwaited() && IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (!task.IsDecisionAwaited() && IsDecisionLeading(task))
                 {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
 
                 <div class="task-properties">

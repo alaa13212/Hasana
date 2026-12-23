@@ -849,6 +849,9 @@
   <data name="Description" xml:space="preserve">
     <value>Description</value>
   </data>
+  <data name="NothingWritten" xml:space="preserve">
+    <value>Nothing written yet.</value>
+  </data>
   <data name="NoDescription" xml:space="preserve">
     <value>No description yet.</value>
   </data>
@@ -6170,9 +6173,6 @@
   </data>
   <data name="PortfolioColumnWaitingInIntake" xml:space="preserve">
     <value>Waiting in Intake</value>
-  </data>
-  <data name="PortfolioMilestonesReached" xml:space="preserve">
-    <value>{0} of {1}</value>
   </data>
   <data name="PortfolioCardKind" xml:space="preserve">
     <value>Portfolio</value>

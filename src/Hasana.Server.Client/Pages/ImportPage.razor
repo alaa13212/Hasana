@@ -39,7 +39,7 @@
                 {
                     <RefusalForm Id="asana-token-form" Model="_tokenForm" Send="SaveTokenAsync" SubmitText="@Localizer[_view.Token is null ? "Save" : "AsanaReplaceToken"]" OnAccepted="ReadTokenAsync">
                         <FormSection>
-                            <TextField Id="asana-token-input" Label="@Localizer["AsanaToken"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr" AutoComplete="off"
+                            <TextField Id="asana-token-input" Label="@Localizer["AsanaToken"]" IsLabelHidden="true" Kind="TextInputKind.Password" Direction="TextDirection.Ltr" AutoComplete="off"
                                        MaxLength="AsanaTokenForm.MAX_LENGTH" @bind-Value="_tokenForm.Token"/>
                         </FormSection>
                     </RefusalForm>

@@ -24,7 +24,7 @@
 }
 else if (_detail is not { } detail)
 {
-    <Loading Shape="@(IsOverview ? LoadingShape.Overview : IsBoard ? LoadingShape.Cards : LoadingShape.Rows)" RowCount="8" HasHeading="true"/>
+    <Loading Shape="ShapeShown" RowCount="8" HasHeading="true" TabCount="PROJECT_TAB_COUNT" HasToolbar="@(!IsOverview)"/>
 }
 else
 {
@@ -43,7 +43,7 @@ else
                     {
                         <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
                     }
-                    @if (detail.Kind == ProjectKind.Delivery && !IsOverview && _calendar is { } calendar)
+                    @if (detail.Kind == ProjectKind.Delivery && _calendar is { } calendar)
                     {
                         <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" Today="calendar.Today" OnChanged="ReloadAsync"/>
                     }
@@ -133,7 +133,7 @@ else
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Dates="detail.Dates" Today="_calendar?.Today" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Today="_calendar?.Today" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
                 }
                 else
                 {
@@ -176,6 +176,8 @@ else
 
     /// <summary>The completion filters the Timeline offers.</summary>
     private static readonly IReadOnlyList<TaskFilter> TIMELINE_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
+
+    private const int PROJECT_TAB_COUNT = 5;
 
     private readonly HashSet<long> _expandedHere = [];
     private readonly HashSet<long> _foldedHere = [];
@@ -255,6 +257,14 @@ else
         if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
             _ownWindowDays = _detail.WindowDays;
     }
+
+    /// <summary>The shape of what the address names, before it is read.</summary>
+    private LoadingShape ShapeShown =>
+        IsOverview ? LoadingShape.Overview
+        : IsBoard ? LoadingShape.Cards
+        : IsTimeline ? LoadingShape.Timeline
+        : IsDecisions ? LoadingShape.Rows
+        : LoadingShape.Table;
 
     /// <summary>What the page asks of its project, for the Timeline or for any other layout.</summary>
     private ProjectQuery QueryFor(bool isTimeline) => new()

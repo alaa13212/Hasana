@@ -31,8 +31,10 @@
             }
         </section>
 
-        <p class="field-hint">@Localizer["GitHubWebhookAddress"]</p>
-        <code id="github-webhook-address" class="code-line" dir="ltr">@_settings.WebhookAddress</code>
+        <div class="copy-block">
+            <p class="field-hint">@Localizer["GitHubWebhookAddress"]</p>
+            <code id="github-webhook-address" class="code-line" dir="ltr">@_settings.WebhookAddress</code>
+        </div>
 
         <PageSection Id="github-create" Heading="@Localizer["GitHubCreateApp"]">
             <RefusalForm Id="github-manifest-form" Model="_manifestForm" Send="StartAsync" SubmitText="@Localizer["GitHubCreate"]" OnAccepted="StateHasChanged">

@@ -111,7 +111,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
 
         page.Find($"#status-update-open-{EARLIER}").Click();
 
-        page.WaitForAssertion(() => Assert.Equal([tasks, milestones, late], page.FindAll($"#status-update-progress-{EARLIER} span").Select(span => span.TextContent)));
+        page.WaitForAssertion(() => Assert.Equal([tasks, milestones, late], page.FindAll($"#status-update-progress-{EARLIER} .sr-only, #status-update-progress-{EARLIER} > span:last-child").Select(span => span.TextContent)));
         page.Find($"#status-update-open-{EARLIER}").Click();
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#status-update-{EARLIER}")));
     }

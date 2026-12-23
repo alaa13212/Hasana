@@ -92,7 +92,7 @@
                         <span class="item-cell">
                             @if (task.ProjectName is { } project)
                             {
-                                <span class="truncate text-muted" title="@project"><UserText Text="@project"/></span>
+                                <span class="truncate" title="@project"><UserText Text="@project"/></span>
                             }
                         </span>
                         <span class="item-cell is-wide">
@@ -118,7 +118,7 @@
                             <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
                             <a class="row-link font-medium" href="@ProjectLink.PathOf(project.Id)" title="@project.Name"><UserText Text="@project.Name"/></a>
                         </span>
-                        <span class="item-cell project-owner"><span class="truncate text-muted" title="@project.TeamName"><UserText Text="@project.TeamName"/></span></span>
+                        <span class="item-cell project-owner"><span class="truncate" title="@project.TeamName"><UserText Text="@project.TeamName"/></span></span>
                         <span class="item-cell"><ProjectStanding Project="project"/></span>
                         <span class="item-cell"><ProjectWhen Project="project" Today="_calendar?.Today"/></span>
                     </ItemTemplate>
@@ -140,7 +140,7 @@
                             <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
                             <span class="item-words font-medium"><UserText Text="@person.Name"/></span>
                         </span>
-                        <span class="item-cell"><span class="truncate text-muted"><UserText Text="@person.Email"/></span></span>
+                        <span class="item-cell"><span class="truncate"><UserText Text="@person.Email"/></span></span>
                     </ItemTemplate>
                 </SearchSection>
 
@@ -315,7 +315,8 @@
 
     private string? SeeAllOf(SearchKind kind) => ShownKind is null ? AddressOf(Query with { Kind = kind }) : null;
 
-    private static string TaskRowClass(TaskResult task) => task.Status.IsClosed() ? "row-linked task-done" : "row-linked";
+    private string TaskRowClass(TaskResult task) =>
+        $"row-linked {(task.Id == _openTaskId ? "task-row-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
 
     private void Close() => Navigation.NavigateTo(AddressOf(Query));
 
