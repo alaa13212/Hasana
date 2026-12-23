@@ -1,0 +1,13 @@
+{
+  "name": "rich-text-editor-prototype",
+  "private": true,
+  "type": "module",
+  "description": "PROTOTYPE, throwaway. Tries Milkdown as Hasana's editor (issue 403).",
+  "scripts": {
+    "start": "node build.mjs && node serve.mjs"
+  },
+  "dependencies": {
+    "@milkdown/kit": "7.26.1",
+    "esbuild": "0.28.2"
+  }
+}

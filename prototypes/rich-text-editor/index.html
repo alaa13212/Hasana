@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. For "Rich text editor prototype" (alaa13212/Hasana#403).
+     Three looks of one Milkdown editor, switched by ?variant=A|B|C, in English or Arabic by ?lang=en|ar:
+       A  full row of buttons; on a phone Aa opens a second row above the keyboard
+       B  short bar with a style list and +; on a phone Aa opens a panel in place of the keyboard
+       C  bar stuck to the top of the pane, text without a frame; on a phone Aa opens a small grid above the keyboard
+     Invented data, in memory only: every change is gone on reload. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Rich text editor prototype</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="dist/app.js"></script>
+</head>
+<body>
+<header class="dev">
+  <strong>Prototype</strong>
+  <span role="group" aria-label="Look"><button data-set-variant="A">A</button><button data-set-variant="B">B</button><button data-set-variant="C">C</button></span>
+  <span role="group" aria-label="Language"><button data-set-lang="en">English</button><button data-set-lang="ar" lang="ar">العربية</button></span>
+</header>
+<main>
+  <h1 data-t="taskName"></h1>
+  <dl><dt data-t="assignee"></dt><dd><bdi>Sara Khalid</bdi></dd><dt data-t="due"></dt><dd>20 Dec</dd></dl>
+  <section><h2 data-t="description"></h2><p id="problem" class="problem" role="alert" hidden></p><div id="description"></div><ul id="files"></ul></section>
+  <section><h2 data-t="comments"></h2><div id="posted"></div><div id="compose"></div></section>
+</main>
+<details class="dev tests" lang="en" dir="ltr">
+  <summary>Testing tools</summary>
+  <p>Texts: <button data-sample="mixed">Mixed page</button> <button data-sample="empty">Empty</button> <button data-sample="hard">Everything</button> <button id="again">Read again</button></p>
+  <p><label><input type="checkbox" id="fail"> Saving fails</label></p>
+  <p>Addresses to copy and paste: <code>https://hasana.example/tasks/118</code> <code>https://example.com/rules</code></p>
+  <h3>Stored Markdown</h3><pre id="stored"></pre>
+  <h3>What happened</h3><ol id="log"></ol>
+</details>
+<p class="dev small" lang="en" dir="ltr">Invented data only. What you type here is recorded in a file on the owner's computer for this test, and goes nowhere else.</p>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
