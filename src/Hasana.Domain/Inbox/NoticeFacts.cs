@@ -2,7 +2,10 @@ using System.Collections.Frozen;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>What is true of every notice of one kind: the <c>Queue</c> it lands in, what an item about no task <c>Opens</c>, <c>WaitingStakes</c> who gets it in <see cref="InboxQueue.WaitingOnOthers" /> instead, the <c>Subject</c> it is about and the <c>Answerer</c> it waits for.</summary>
+/// <summary>
+///     What is true of every notice of one kind: its queue, the place an item about no task opens, the stakes that put it in
+///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about and whose answer it waits for.
+/// </summary>
 public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody)
 {
     private static readonly FrozenDictionary<NoticeKind, NoticeFacts> FACTS = new Dictionary<NoticeKind, NoticeFacts>

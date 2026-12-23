@@ -3,7 +3,7 @@ namespace Hasana.Domain.Inbox;
 /// <summary>What an Inbox item is about, as far as its standing goes.</summary>
 public enum InboxSubject
 {
-    /// <summary>Nothing that waits for an answer.</summary>
+    /// <summary>Nothing its standing follows.</summary>
     None,
 
     /// <summary>Review rounds.</summary>
