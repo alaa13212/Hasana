@@ -1,0 +1,71 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject ITaskService TaskService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Editing?.RightsTo(Task) is { CanAssign: true })
+{
+    <span class="cell-edit" @onclick:stopPropagation>
+        <AssigneePicker Id="@($"assignee-of-{Task.Id}")" Detail="_detail" Candidates="_candidates" IsReading="_isReading" ButtonLabel="@ButtonLabel" EmptyText="@Localizer["NobodyToAssign"]"
+                        OnOpening="ReadAsync" OnAssign="form => Editing.AssignAsync(Task, form)">
+            <Face>
+                @if (IsEmpty)
+                {
+                    <Icon Name="IconName.Person" Class="cell-empty size-4"/>
+                }
+                else
+                {
+                    <TaskAssignee Task="Task"/>
+                }
+            </Face>
+        </AssigneePicker>
+    </span>
+}
+else
+{
+    <TaskAssignee Task="Task"/>
+}
+
+@code {
+    private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
+    private TaskDetail? _detail;
+    private bool _isReading;
+
+    /// <summary>The task whose assignee the cell names, and changes for a reader who may.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+
+    [CascadingParameter]
+    private TaskRowEditing? Editing { get; set; }
+
+    private bool IsEmpty => Task.Assignee is null && Task.AssigneeTeamName is null;
+
+    private string ButtonLabel =>
+        Localizer["AssigneeOfTask", Task.Name.Isolated(), (Task.Assignee?.Name ?? Task.AssigneeTeamName ?? Localizer["Unassigned"].Value).Isolated()];
+
+    /// <summary>Reads the task and whom it can go to as the picker opens.</summary>
+    private async Task ReadAsync()
+    {
+        if (_detail?.Assignee?.Id != Task.Assignee?.Id)
+            _detail = null;
+
+        _isReading = _detail is null;
+        try
+        {
+            TaskDetail detail = await TaskService.GetTaskAsync(Task.Id, CancellationToken.None);
+            _candidates = detail.CanAssign ? await AssigneeCandidates.ReadAsync(TaskService, detail) : AssigneeCandidates.NONE;
+            _detail = detail.CanAssign ? detail : null;
+        }
+        catch (RefusedException)
+        {
+            _candidates = AssigneeCandidates.NONE;
+            _detail = null;
+        }
+        finally
+        {
+            _isReading = false;
+        }
+    }
+}

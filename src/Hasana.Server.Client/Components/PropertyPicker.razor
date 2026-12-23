@@ -5,26 +5,18 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserKeyboard Keyboard
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation="_isOpen || _didCloseOnKey">
-    <button @ref="_trigger" id="@Id" type="button" class="btn btn-ghost btn-sm property-button" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
-            aria-label="@Label" @onclick="ToggleAsync">
-        @if (Leading is not null && Value is { } shown)
-        {
-            @Leading(shown)
-        }
-        else if (EmptyIcon is { } icon)
-        {
-            <Icon Name="icon" Class="property-icon size-4"/>
-        }
-        @Words(Value!)
-        <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
+    <button @ref="_trigger" id="@Id" type="button" class="@(Face is null ? "btn btn-ghost btn-sm property-button" : "cell-button")" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
+            aria-label="@(ButtonLabel ?? Label)" @onclick="ToggleAsync">
+        @(Face ?? ValueFace)
     </button>
     @if (_isOpen)
     {
         <MenuBackdrop OnClick="CloseAsync"/>
-        <div @ref="_menu" class="dropdown-content picker-menu z-20">
+        <div @ref="_menu" id="@MenuId" class="dropdown-content picker-menu z-20">
             @if (SearchLabel is not null)
             {
                 <label class="picker-search">
@@ -73,7 +65,15 @@
                     </li>
                 }
             </ul>
-            @if (Matches.Count == 0)
+            @if (IsReading)
+            {
+                <Loading/>
+            }
+            else if (Items.Count == 0 && EmptyText is not null)
+            {
+                <p id="@($"{Id}-empty")" class="picker-none text-muted" role="status">@EmptyText</p>
+            }
+            else if (Matches.Count == 0)
             {
                 <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@Localizer.WithUserText("NoSearchResults", _search)</p>
             }
@@ -92,7 +92,7 @@
     private ElementReference _trigger;
     private ElementReference _menu;
     private ElementReference _searchBox;
-    private IAsyncDisposable? _keyDefaults;
+    private List<IAsyncDisposable> _keyDefaults = [];
     private PickerRecents<TValue>? _shownRecents;
     private string _search = string.Empty;
     private int _reached = NO_OPTION;
@@ -107,6 +107,22 @@
     /// <summary>The option picked now.</summary>
     [Parameter]
     public TValue? Value { get; set; }
+
+    /// <summary>What the button shows in place of the option picked, as a cell of a table does; null for the option.</summary>
+    [Parameter]
+    public RenderFragment? Face { get; set; }
+
+    /// <summary>What the button is called for a screen reader; the label when null.</summary>
+    [Parameter]
+    public string? ButtonLabel { get; set; }
+
+    /// <summary>Whether the options are still being read.</summary>
+    [Parameter]
+    public bool IsReading { get; set; }
+
+    /// <summary>What the open list says when it has no options at all; null for the words of a search that finds nothing.</summary>
+    [Parameter]
+    public string? EmptyText { get; set; }
 
     /// <summary>What leads an option's words, such as a person's avatar; none when null.</summary>
     [Parameter]
@@ -144,17 +160,30 @@
     [Parameter]
     public string? Class { get; set; }
 
+    private string MenuId => $"{Id}-menu";
+
+    /// <summary>The option picked, behind its icon and before the arrow that says the button opens a list.</summary>
+    private RenderFragment ValueFace =>
+        @<text>
+            @if (Leading is not null && Value is { } shown)
+            {
+                @Leading(shown)
+            }
+            else if (EmptyIcon is { } icon)
+            {
+                <Icon Name="icon" Class="property-icon size-4"/>
+            }
+            @Words(Value!)
+            <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
+        </text>;
+
     /// <summary>The options the search leaves, in the order they are listed.</summary>
     private IReadOnlyList<PickerPlace> Matches =>
         _search.Trim().Length == 0 && _shownRecents is { } recents
             ? recents.Arrange(Items, GroupText)
             : Enumerable.Range(0, Items.Count).Where(index => IsMatch(Items[index])).Select(index => new PickerPlace(index, GroupText?.Invoke(Items[index]))).ToList();
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_keyDefaults is not null)
-            await _keyDefaults.DisposeAsync();
-    }
+    public async ValueTask DisposeAsync() => await RestoreKeyDefaultsAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -162,11 +191,18 @@
             return;
 
         _isOpening = false;
-        _keyDefaults = await Keyboard.PreventDefaultsAsync(_menu, [ARROW_DOWN_KEY, ARROW_UP_KEY]);
+        _keyDefaults.Add(await Keyboard.PreventDefaultsAsync(_menu, [ARROW_DOWN_KEY, ARROW_UP_KEY]));
         if (SearchLabel is not null)
+        {
+            // Enter picks and gives focus back to the button, which the same key press would click open again.
+            _keyDefaults.Add(await Keyboard.PreventDefaultsAsync(_searchBox, [ENTER_KEY]));
             await _searchBox.FocusAsync();
+        }
         else
             await ReachAsync(Math.Max(0, Items.ToList().IndexOf(Value!)));
+
+        if (Face is not null)
+            await Elements.ShowMenuAsync(MenuId);
     }
 
     private static bool IsEmpty(TValue? item) => item is null;
@@ -209,10 +245,15 @@
     {
         _isOpen = false;
         _options.Clear();
-        IAsyncDisposable? keyDefaults = _keyDefaults;
-        _keyDefaults = null;
-        if (keyDefaults is not null)
-            await keyDefaults.DisposeAsync();
+        await RestoreKeyDefaultsAsync();
+    }
+
+    private async Task RestoreKeyDefaultsAsync()
+    {
+        List<IAsyncDisposable> keyDefaults = _keyDefaults;
+        _keyDefaults = [];
+        foreach (IAsyncDisposable prevented in keyDefaults)
+            await prevented.DisposeAsync();
     }
 
     private async Task PickAsync(TValue item)

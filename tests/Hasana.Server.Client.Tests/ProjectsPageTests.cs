@@ -72,6 +72,20 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Equal("Delivery project", page.Find("#projects li:nth-child(2) .project-kind").TextContent);
     }
 
+    [Fact]
+    public void Projects_all_of_one_kind_leave_the_kind_out()
+    {
+        UseLanguage("en");
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+            DefaultServerAnswers.PROJECTS.Where(project => project.Kind == ProjectKind.Delivery).ToList());
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.NotEmpty(page.FindAll("#projects li"));
+        Assert.Empty(page.FindAll(".project-kind"));
+        Assert.Empty(page.FindAll(".item-table-head .is-wide"));
+    }
+
     [Theory]
     [InlineData("en", "Private")]
     [InlineData("ar", "خاص")]

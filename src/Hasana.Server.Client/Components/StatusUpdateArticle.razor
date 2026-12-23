@@ -22,7 +22,7 @@
             </MoreActionsMenu>
         }
     </div>
-    @if (View.Progress is { } progress)
+    @if (IsInHistory && View.Progress is { } progress)
     {
         <ProgressFacts Id="@($"status-update-progress-{Summary.Id}")" Progress="progress"/>
     }
@@ -54,7 +54,7 @@
     [Parameter, EditorRequired]
     public StatusUpdateView View { get; set; } = null!;
 
-    /// <summary>Whether the update sits under its line of the history, which already says its value, title, author and time.</summary>
+    /// <summary>Whether the update sits under its line of the history, which already says its value, title, author and time but not the progress it was posted at.</summary>
     [Parameter]
     public bool IsInHistory { get; set; }
 

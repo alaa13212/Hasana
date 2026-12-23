@@ -68,7 +68,7 @@
         }
         @if (Overview.Milestones is { } milestones)
         {
-            <ProjectMilestonesCard Milestones="milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
+            <ProjectMilestonesCard Milestones="milestones" Today="Today" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
         }
         <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
         <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" Today="Today" OnOpen="OnOpen" Class="order-5"/>

@@ -1,0 +1,112 @@
+@implements IDisposable
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@using Microsoft.Extensions.Logging
+@inject ITaskService TaskService
+@inject TimeProvider Clock
+@inject ILogger<AssigneePicker> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="AssigneeChoice?" Id="@Id" Label="@Localizer["Assignee"]" ButtonLabel="@ButtonLabel" Face="Face" Items="Choices" ItemText="TextOf" GroupText="GroupOf"
+                SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" EmptyText="@(IsReading ? null : EmptyText)" IsReading="IsReading" Value="Current" ValueChanged="PickAsync"
+                Recents="Recents" IsReader="choice => choice?.PersonId == Me?.Id" OnOpening="OpenAsync">
+    <Leading Context="choice">
+        <PersonAvatar PersonId="choice!.Value.PersonId" Name="@Candidates.NameOf(choice.Value)" IsSmall="true"/>
+    </Leading>
+    <Trailing Context="choice">
+        <AssigneeLoadBadge Loads="_reads.Loads" PersonId="choice!.Value.PersonId"/>
+    </Trailing>
+</PropertyPicker>
+
+@code {
+    private AssigneePickerReads _reads = null!;
+
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The task to assign; null while it is not read yet.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail? Detail { get; set; }
+
+    /// <summary>Whom the task can go to.</summary>
+    [Parameter, EditorRequired]
+    public AssigneeCandidates Candidates { get; set; } = AssigneeCandidates.NONE;
+
+    /// <summary>Whether the task or its candidates are being read.</summary>
+    [Parameter]
+    public bool IsReading { get; set; }
+
+    /// <summary>What the button shows in place of the assignee's avatar and name; null for those.</summary>
+    [Parameter]
+    public RenderFragment? Face { get; set; }
+
+    /// <summary>What the button is called for a screen reader; "Assignee" when null.</summary>
+    [Parameter]
+    public string? ButtonLabel { get; set; }
+
+    /// <summary>What the open list says when there is nobody to offer; null for the words of a search that finds nothing.</summary>
+    [Parameter]
+    public string? EmptyText { get; set; }
+
+    /// <summary>Runs when the picker opens.</summary>
+    [Parameter]
+    public EventCallback OnOpening { get; set; }
+
+    /// <summary>Runs with the form that assigns the person picked.</summary>
+    [Parameter]
+    public EventCallback<AssignTaskForm> OnAssign { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private IReadOnlyList<AssigneeChoice?> Choices => Detail is null ? [] : Candidates.ChoicesFor(Detail, Me?.Id);
+
+    private AssigneeChoice? Current => Detail?.Assignee is { } assignee ? new AssigneeChoice(assignee.Id) : null;
+
+    /// <summary>The people the signed-in person last assigned tasks to, as choices, below themselves.</summary>
+    private PickerRecents<AssigneeChoice?>? Recents =>
+        _reads.Recents is not { } recent
+            ? null
+            : new PickerRecents<AssigneeChoice?>
+            {
+                Picks = recent.Select(pick => (AssigneeChoice?)new AssigneeChoice(pick.PersonId, Candidates.IsInTeam(pick.PersonId) ? null : pick.TeamId)).ToList(),
+                Heading = Localizer["RecentAssignees"],
+                RestHeading = Localizer["OwningTeam"],
+                DuplicateKeyOf = choice => choice?.PersonId,
+                IsLeading = choice => choice is not { } offered || (offered.TeamId is null && offered.PersonId == Me?.Id),
+                Note = choice => choice?.TeamId is { } teamId ? TeamText(teamId) : null,
+            };
+
+    public void Dispose() => _reads.Dispose();
+
+    protected override void OnInitialized() => _reads = new AssigneePickerReads(TaskService, false, Clock, Logger, () => InvokeAsync(StateHasChanged));
+
+    protected override void OnParametersSet()
+    {
+        if (Detail is not { } detail)
+            return;
+
+        _reads.Follow(detail);
+        if (Face is null)
+            _ = _reads.BeginLoadIfNeededAsync(detail.Id);
+    }
+
+    private async Task OpenAsync()
+    {
+        await OnOpening.InvokeAsync();
+        if (Detail is { } detail)
+            await _reads.BeginOpeningAsync(detail.Id);
+    }
+
+    private string TextOf(AssigneeChoice? choice) => choice is { } picked ? Candidates.NameOf(picked) : Localizer["Unassigned"];
+
+    /// <summary>The team <paramref name="choice" /> is offered in; null for nobody and in a task without a team.</summary>
+    private string? GroupOf(AssigneeChoice? choice) =>
+        choice is not { } picked ? null : picked.TeamId is { } teamId ? TeamText(teamId) : Detail!.AssigneeTeam?.Name;
+
+    private string TeamText(long teamId) => Candidates.TeamNameOf(teamId) ?? Localizer["NoTeam"];
+
+    private Task PickAsync(AssigneeChoice? choice) => choice is { } picked && Detail is { } detail ? OnAssign.InvokeAsync(picked.FormFor(detail.Id)) : Task.CompletedTask;
+}

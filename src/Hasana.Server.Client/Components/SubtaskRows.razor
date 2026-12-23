@@ -9,6 +9,7 @@
 
 <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, TaskId))" OnChanged="LoadAsync"/>
 <div class="subtask-rows" @onclick:stopPropagation>
+    <TaskRowEditing Source="_subtasks ?? []" Tasks="_subtasks ?? []" Calendar="Editing?.Calendar" OnChanged="TellListAsync">
     <ItemList TItem="TaskRow" Id="@($"task-{TaskId}-subtasks")" Items="_subtasks" EmptyText="@Localizer["NoSubtasks"]" IsPlain="true"
               ItemId="@(subtask => $"task-{subtask.Id}")" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
         <ItemTemplate Context="subtask">
@@ -21,9 +22,10 @@
                     <TaskFlags Task="subtask"/>
                 </div>
             </div>
-            <TaskRowCells Task="subtask" Today="Today"><Lead><TaskAssignee Task="subtask"/></Lead></TaskRowCells>
+            <TaskRowCells Task="subtask" Today="Today"><Lead><TaskAssigneeCell Task="subtask"/></Lead></TaskRowCells>
         </ItemTemplate>
     </ItemList>
+    </TaskRowEditing>
 </div>
 
 @code {
@@ -54,6 +56,9 @@
     [Parameter]
     public EventCallback<(TaskRow Task, WorkStatus Status)> OnStatus { get; set; }
 
+    [CascadingParameter]
+    private TaskRowEditing? Editing { get; set; }
+
     protected override async Task OnParametersSetAsync()
     {
         if (ReferenceEquals(_shownWith, Project))
@@ -74,6 +79,9 @@
             _subtasks = [];
         }
     }
+
+    /// <summary>Has the list around the subtasks read again after one of them changed.</summary>
+    private Task TellListAsync() => Editing?.OnChanged.InvokeAsync() ?? LoadAsync();
 
     private string RowClass(TaskRow subtask) =>
         $"{(subtask.Id == OpenTaskId ? "task-row-open" : null)} {(subtask.Status.IsClosed() ? "task-done" : null)}";

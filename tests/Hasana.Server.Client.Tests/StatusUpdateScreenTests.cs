@@ -39,10 +39,10 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "New status update", "At risk", "Edited", "5 of 8 tasks completed", "Late open tasks: 2", "Current progress", "What's next", "Earlier updates")]
-    [InlineData("ar", "تحديث حالة جديد", "معرّض للخطر", "معدّل", "اكتمل 5 من 8 من المهام", "المهام المفتوحة المتأخرة: 2", "التقدم الحالي", "الخطوات التالية", "التحديثات السابقة")]
+    [InlineData("en", "New status update", "At risk", "Edited", "Current progress", "What's next", "Earlier updates")]
+    [InlineData("ar", "تحديث حالة جديد", "معرّض للخطر", "معدّل", "التقدم الحالي", "الخطوات التالية", "التحديثات السابقة")]
     public void The_Overview_shows_the_latest_update_in_full_with_the_earlier_ones_below(
-        string code, string add, string value, string edited, string tasks, string late, string current, string next, string earlier)
+        string code, string add, string value, string edited, string current, string next, string earlier)
     {
         UseLanguage(code);
 
@@ -54,7 +54,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         Assert.Equal("Week two", latest.QuerySelector("[role=heading]")!.TextContent.Trim());
         Assert.Equal(value, latest.QuerySelector("[data-update=AtRisk]")!.TextContent);
         Assert.Equal(edited, latest.QuerySelector(".status-update-edited")!.TextContent);
-        Assert.Equal([tasks, late], page.FindAll($"#status-update-progress-{LATEST} span").Select(span => span.TextContent));
+        Assert.Empty(page.FindAll($"#status-update-progress-{LATEST}"));
         Assert.Equal([current, next, code == "en" ? "Comments" : "التعليقات"], latest.QuerySelectorAll("h4").Select(heading => heading.TextContent));
         Assert.Contains("<strong>shots</strong>", latest.InnerHtml);
         Assert.Equal(earlier, page.Find("#project-status-updates > h3").TextContent);
@@ -101,14 +101,17 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         Assert.Equal("Mine", page.Find("#status-update-title").GetAttribute("value"));
     }
 
-    [Fact]
-    public void An_earlier_update_opens_in_place_and_closes_again_with_its_milestones()
+    [Theory]
+    [InlineData("en", "1 of 8 tasks completed", "1 of 3 milestones reached", "Late open tasks: 0")]
+    [InlineData("ar", "اكتمل 1 من 8 من المهام", "تحقق 1 من 3 من المعالم", "المهام المفتوحة المتأخرة: 0")]
+    public void An_earlier_update_opens_in_place_with_the_progress_it_was_posted_at_and_closes_again(string code, string tasks, string milestones, string late)
     {
+        UseLanguage(code);
         IRenderedComponent<ProjectPage> page = ShowOverview();
 
         page.Find($"#status-update-open-{EARLIER}").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("1 of 3 milestones reached", page.Find($"#status-update-progress-{EARLIER}").TextContent));
+        page.WaitForAssertion(() => Assert.Equal([tasks, milestones, late], page.FindAll($"#status-update-progress-{EARLIER} span").Select(span => span.TextContent)));
         page.Find($"#status-update-open-{EARLIER}").Click();
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#status-update-{EARLIER}")));
     }

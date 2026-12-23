@@ -12,7 +12,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@Label</span>
-<div id="@FieldId" class="flex flex-col gap-2">
+<div id="@FieldId" class="@($"editor-field flex flex-col gap-2 {(_isPreview ? "is-preview" : null)}".TrimEnd())" tabindex="-1">
     <div class="editor-bar flex flex-wrap items-center justify-between gap-2">
         <div id="@ToolbarId" class="editor-toolbar flex flex-wrap gap-0.5" role="toolbar" aria-labelledby="@LabelId">
             @foreach (EditorFormat format in FORMATS)

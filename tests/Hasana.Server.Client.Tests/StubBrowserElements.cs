@@ -51,7 +51,7 @@ internal sealed class StubBrowserElements : IBrowserElements
         return Task.CompletedTask;
     }
 
-    public Task ScrollIntoViewAsync(string elementId)
+    public Task ShowMenuAsync(string elementId)
     {
         Shown.Add(elementId);
         return Task.CompletedTask;

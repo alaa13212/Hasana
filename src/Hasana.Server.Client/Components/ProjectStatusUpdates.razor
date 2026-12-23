@@ -60,7 +60,7 @@
     [Parameter]
     public string? Class { get; set; }
 
-    private RenderFragment NewLink => @<a id="new-status-update" class="btn btn-primary btn-sm" href="@ProjectLink.NewStatusUpdatePathOf(ProjectId)">@Localizer["NewStatusUpdate"]</a>;
+    private RenderFragment NewLink => @<a id="new-status-update" class="btn btn-sm" href="@ProjectLink.NewStatusUpdatePathOf(ProjectId)">@Localizer["NewStatusUpdate"]</a>;
 
     protected override async Task OnParametersSetAsync()
     {

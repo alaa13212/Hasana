@@ -28,8 +28,11 @@ public interface IBrowserElements
     /// <summary>Moves focus to the element with <paramref name="elementId" /> unless another element has it.</summary>
     Task FocusIfLostAsync(string elementId);
 
-    /// <summary>Scrolls as little as shows the whole element with <paramref name="elementId" />.</summary>
-    Task ScrollIntoViewAsync(string elementId);
+    /// <summary>
+    ///     Shows the whole menu with <paramref name="elementId" />: above what opened it when only that side has the room, and below it otherwise, and
+    ///     lined up with the end of what opened it when it would run off the window from its start.
+    /// </summary>
+    Task ShowMenuAsync(string elementId);
 
     /// <summary>Scrolls the element with <paramref name="elementId" /> sideways until <paramref name="left" /> pixels of what it holds are past its left edge.</summary>
     Task ScrollSidewaysToAsync(string elementId, int left);

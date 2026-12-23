@@ -108,9 +108,22 @@ export function focus(elementId) {
     document.getElementById(elementId)?.focus();
 }
 
-/** Scrolls as little as shows the whole element with this id. */
-export function scrollIntoView(elementId) {
-    document.getElementById(elementId)?.scrollIntoView({ block: "nearest" });
+/**
+ * Shows the whole menu with this id: above what opened it when only that side has the room, and below it otherwise, and lined up with the end
+ * of what opened it when it would run off the window from its start.
+ */
+export function showMenu(elementId) {
+    const menu = document.getElementById(elementId);
+    const opener = menu?.parentElement.getBoundingClientRect();
+    if (!opener)
+        return;
+
+    const isTooLow = opener.bottom + menu.offsetHeight > window.innerHeight;
+    menu.classList.toggle("is-above", isTooLow && opener.top - menu.offsetHeight > (document.querySelector(".app-topbar")?.offsetHeight ?? 0));
+    menu.classList.remove("is-at-end");
+    const { left, right } = menu.getBoundingClientRect();
+    menu.classList.toggle("is-at-end", left < 0 || right > document.documentElement.clientWidth);
+    menu.scrollIntoView({ block: "nearest" });
 }
 
 /** Scrolls the element with this id sideways until this many pixels of what it holds are past its left edge. */

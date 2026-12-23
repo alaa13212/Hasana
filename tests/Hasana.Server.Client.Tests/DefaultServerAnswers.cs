@@ -461,6 +461,7 @@ internal static class DefaultServerAnswers
             SKELETON_TASK => SKELETON_TASK_DETAIL,
             _ => throw new RefusedException(Refusal.UnknownTask),
         });
+        server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default), Array.Empty<TaskRowRights>());
         server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 301L);
         server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default),
             [HUDA_KARIM, MONA_AL_SAUD]);

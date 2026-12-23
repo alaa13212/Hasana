@@ -24,7 +24,7 @@
 }
 else if (_detail is not { } detail)
 {
-    <Loading/>
+    <Loading Shape="@(IsOverview ? LoadingShape.Overview : IsBoard ? LoadingShape.Cards : LoadingShape.Rows)" RowCount="8" HasHeading="true"/>
 }
 else
 {
@@ -137,7 +137,7 @@ else
                 }
                 else
                 {
-                    <Loading/>
+                    <Loading Shape="LoadingShape.Overview"/>
                 }
             }
             else if (IsDecisions)
@@ -155,7 +155,7 @@ else
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" Today="_calendar?.Today" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
+                <ListView @ref="_arrangement" Detail="detail" Today="_calendar?.Today" Calendar="_calendar" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 

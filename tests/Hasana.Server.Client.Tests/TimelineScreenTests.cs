@@ -416,6 +416,46 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Assert.Empty(ShowWith(LAUNCH).FindAll("#timeline .reassign-flag"));
     }
 
+    [Theory]
+    [InlineData("en", "Add task")]
+    [InlineData("ar", "إضافة مهمة")]
+    public void A_task_is_added_by_name_and_Escape_puts_the_line_away(string code, string add)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = ShowTimeline();
+        Assert.Equal(add, page.Find("#add-task").TextContent.Trim());
+
+        page.Find("#add-task").Click();
+        page.Find("#quick-add-none").Change("Colour the hero");
+        page.Find("#quick-add-form-none").Submit();
+
+        QuickAddForm sent = Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, (long?)null), (sent.ProjectId, sent.SectionId));
+        page.Find("#quick-add-none").KeyDown("Escape");
+        Assert.Empty(page.FindAll("#timeline-add"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_reader_who_may_not_change_the_project_is_not_offered_to_add_a_task()
+    {
+        UseLanguage("en");
+
+        Assert.Empty(ShowWith(LAUNCH with { CanEdit = false }).FindAll("#add-task"));
+    }
+
+    [Fact]
+    public void Each_task_has_a_pointer_that_scrolls_the_chart_to_its_bar()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowTimeline();
+
+        page.Find(".timeline-row:has(#timeline-task-20) > .timeline-away").Click();
+
+        Assert.Contains("Sketch the hero", page.Find(".timeline-row:has(#timeline-task-20) > .timeline-away").TextContent);
+        Assert.Contains(("timeline-scroll", 1380), _elements.ScrolledTo);
+    }
+
     /// <summary>What the classes of a task's bar say of it, by name.</summary>
     private static IEnumerable<string> States(IRenderedComponent<ProjectPage> page, long taskId) =>
         page.Find($"#timeline-task-{taskId}").ClassList.Where(name => name.StartsWith("is-", StringComparison.Ordinal)).Order();

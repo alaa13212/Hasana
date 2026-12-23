@@ -65,7 +65,7 @@
 
         @if (_mine is null)
         {
-            <Loading/>
+            <Loading Shape="@(IsBoard ? LoadingShape.Cards : LoadingShape.Rows)" RowCount="8"/>
         }
         else if (IsBoard)
         {
@@ -83,6 +83,7 @@
                 <p id="reorder-hint" class="text-muted text-sm">@Localizer["ClearFilterToReorder"]</p>
             }
             <div class="task-table my-task-table">
+                <TaskRowEditing Source="_mine" Tasks="AllRows().Select(row => row.Task)" Calendar="_calendar" OnChanged="ReloadAsync">
                 <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
                 <div id="my-lists" data-drag-by-handle @ref="_root">
                     @Group("your-move", Localizer["YourMove"], new MyGroup("your-move-tasks", _mine.YourMove, null, EmptyText("NothingYourMove"), true))
@@ -95,6 +96,7 @@
 
                 @Group(WAITING_ID, Localizer["WaitingOnOthers"], new MyGroup("waiting-tasks", _mine.WaitingOnOthers, null, EmptyText("NothingWaiting"), false))
                 @Group("completed-this-week", Localizer["CompletedThisWeek"], new MyGroup("completed-tasks", _mine.CompletedThisWeek, null, EmptyText("NothingCompletedThisWeek"), false))
+                </TaskRowEditing>
             </div>
         }
     </ChildContent>

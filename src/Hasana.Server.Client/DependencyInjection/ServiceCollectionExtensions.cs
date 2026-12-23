@@ -39,6 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUndoOffers, UndoOffers>();
         services.AddScoped<IUndoableDependencies, UndoableDependencies>();
         services.AddScoped<IUndoableDates, UndoableDates>();
+        services.AddScoped<IUndoableAssignments, UndoableAssignments>();
         services.AddSingleton<IChangeFeed>(provider =>
         {
             Uri hubUrl = provider.GetRequiredService<NavigationManager>().ToAbsoluteUri(LiveUpdateMessages.PATH);

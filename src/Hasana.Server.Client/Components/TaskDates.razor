@@ -25,7 +25,7 @@ else
             <div class="due-date-line">
                 <DateField Id="task-due-date" Label="@Localizer[DateKey]" Calendar="Detail.CanEditDueDate ? Calendar : null" Today="Calendar?.Today" IsIconShown="true" HasShortcuts="true"
                            Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"
-                           HasStart="CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDatesAsync"/>
+                           HasStart="Dated.CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDatesAsync"/>
                 @if (Detail.Pause is not null && Detail.DueDate is not null)
                 {
                     <span id="task-due-paused" class="text-muted text-sm">@Localizer["DueDatePaused"]</span>
@@ -77,8 +77,7 @@ else
     [Parameter]
     public bool IsAdding { get; set; }
 
-    /// <summary>Whether the person may give the task a Start date, beside the Due date it has or the one they pick with it.</summary>
-    private bool CanHaveStart => Detail.CanEditStartDate || Detail is { CanEditDueDate: true, DueDate: null, IsMilestone: false, Assignee: not null };
+    private DatedTask Dated => DatedTask.From(Detail);
 
     private RenderFragment<WorkingCalendar> RequestedPicker => calendar =>
         @<DatePicker Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" Calendar="calendar" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true" IsShort="true"
@@ -89,13 +88,7 @@ else
 
     private Task SetDueDateAsync(DateOnly? date) => ChangeAsync(ChangeDatesForm.ForDueDate(Detail.Id, date));
 
-    /// <summary>Saves whichever of the two dates changed; the Start date goes with a cleared Due date.</summary>
-    private Task SetDatesAsync(DateRange dates) => ChangeAsync(new ChangeDatesForm
-    {
-        TaskId = Detail.Id,
-        Due = dates.End == Detail.DueDate ? null : new DateUpdate(dates.End),
-        Start = dates.End is null || dates.Start == Detail.StartDate ? null : new DateUpdate(dates.Start),
-    });
+    private Task SetDatesAsync(DateRange dates) => ChangeAsync(Dated.FormFor(dates));
 
     private Task SetRequestedDateAsync(DateOnly? date) =>
         ActAsync(() => TaskService.SetRequestedDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));

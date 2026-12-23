@@ -1,7 +1,7 @@
 @using Hasana.Application.Tasks
 
 <span class="task-cell task-cell-lead">@Lead</span>
-<span class="task-cell task-cell-due"><TaskDue Task="Task" Today="Today"/></span>
+<span class="task-cell task-cell-due"><TaskDueCell Task="Task" Today="Today"/></span>
 <span class="task-cell task-cell-status"><StatusBadge Status="Task.Status" TypeName="@Task.StatusName"/></span>
 
 @code {

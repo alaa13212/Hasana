@@ -39,7 +39,7 @@
             </div>
         </div>
 
-        <ItemTable TItem="ProjectSummary" Id="projects" Class="project-table" Columns="Columns" Items="Shown" ItemKey="project => project.Id"
+        <ItemTable TItem="ProjectSummary" Id="projects" Class="@($"project-table {(IsKindShown ? null : "has-one-kind")}".TrimEnd())" Columns="Columns" Items="Shown" ItemKey="project => project.Id"
                    EmptyText="@Localizer[IsArchivedShown ? "NoArchivedProjects" : "NoProjects"]" EmptyAction="@(IsArchivedShown ? null : CreateLink)">
             <ItemTemplate Context="project">
                 <span class="item-name">
@@ -48,7 +48,10 @@
                     <VisibilityBadge Visibility="project.Visibility" Class="badge-sm"/>
                 </span>
                 <span class="item-cell project-owner"><span class="truncate" title="@project.TeamName"><UserText Text="@project.TeamName"/></span></span>
-                <span class="item-cell is-wide project-kind">@Localizer.Name(project.Kind)</span>
+                @if (IsKindShown)
+                {
+                    <span class="item-cell is-wide project-kind">@Localizer.Name(project.Kind)</span>
+                }
                 <span class="item-cell"><ProjectStanding Project="project"/></span>
                 <span class="item-cell"><ProjectWhen Project="project" Today="_calendar?.Today"/></span>
                 <span class="@($"item-cell is-tool {(project.IsPinned ? null : "row-tools")}")"><PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="ReloadAsync"/></span>
@@ -81,6 +84,9 @@
 
     private IReadOnlyList<ProjectSummary>? Shown => _projects?.Where(project => project.IsArchived == IsArchivedShown).ToList();
 
+    /// <summary>Whether the projects listed are of more than one kind.</summary>
+    private bool IsKindShown => Shown?.DistinctBy(project => project.Kind).Skip(1).Any() == true;
+
     /// <summary>No team yet, then every team in the workspace.</summary>
     private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Select(team => (long?)team.Id) ?? []];
 
@@ -88,7 +94,7 @@
     [
         new(Localizer["Name"]),
         new(Localizer["Team"]),
-        new(Localizer["ProjectKind"], "is-wide"),
+        .. IsKindShown ? [new ItemColumn(Localizer["ProjectKind"], "is-wide")] : Array.Empty<ItemColumn>(),
         new(Localizer["Status"]),
         new(Localizer["ProjectDatesColumn"]),
         new(string.Empty, "is-tool"),

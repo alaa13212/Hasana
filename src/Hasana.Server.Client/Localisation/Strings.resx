@@ -6618,4 +6618,19 @@
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>Outcome</value>
   </data>
+  <data name="AssigneeOfTask" xml:space="preserve">
+    <value>Assignee of {0}: {1}</value>
+  </data>
+  <data name="DueDateOfTask" xml:space="preserve">
+    <value>Due date of {0}: {1}</value>
+  </data>
+  <data name="MilestoneDateOfTask" xml:space="preserve">
+    <value>Milestone date of {0}: {1}</value>
+  </data>
+  <data name="NobodyToAssign" xml:space="preserve">
+    <value>There is nobody you can assign here.</value>
+  </data>
+  <data name="ShowOnTimeline" xml:space="preserve">
+    <value>Show {0} on the timeline</value>
+  </data>
 </root>

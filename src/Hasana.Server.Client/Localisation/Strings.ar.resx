@@ -6618,4 +6618,19 @@
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>النتيجة</value>
   </data>
+  <data name="AssigneeOfTask" xml:space="preserve">
+    <value>المُسنَد إليه في {0}: {1}</value>
+  </data>
+  <data name="DueDateOfTask" xml:space="preserve">
+    <value>تاريخ استحقاق {0}: {1}</value>
+  </data>
+  <data name="MilestoneDateOfTask" xml:space="preserve">
+    <value>تاريخ المعلم {0}: {1}</value>
+  </data>
+  <data name="NobodyToAssign" xml:space="preserve">
+    <value>لا يوجد من يمكنك الإسناد إليه هنا.</value>
+  </data>
+  <data name="ShowOnTimeline" xml:space="preserve">
+    <value>أظهِر {0} على المخطط الزمني</value>
+  </data>
 </root>
