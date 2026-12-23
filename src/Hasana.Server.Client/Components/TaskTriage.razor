@@ -1,10 +1,8 @@
 @inherits ActingComponentBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.Intake
 @using Hasana.Application.People
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -13,7 +11,6 @@
 @inject IIntakeService Intake
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
-@inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject ILogger<TaskTriage> Logger
 @inject IStringLocalizer<Strings> Localizer
@@ -27,7 +24,7 @@
             <p id="triage-no-people" class="text-muted text-sm">@Localizer["TriageNoPeople"]</p>
         }
         <div class="triage-actions">
-            @if (Detail.Triage.CanTriage && _calendar is { } calendar && _assignable.Count > 0)
+            @if (Detail.Triage.CanTriage && _assignable.Count > 0)
             {
                 <FormDialog Id="accept-task" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
                             Send="AcceptAsync" OnAccepted="OnChanged" OnClosed="AbandonAccept">
@@ -49,7 +46,7 @@
                             </div>
                         </Control>
                     </OptionField>
-                    <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" Calendar="calendar" HasShortcuts="true" @bind-Value="_accept.DueDate"/>
+                    <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" HasShortcuts="true" @bind-Value="_accept.DueDate"/>
                 </FormDialog>
             }
             @if (Detail.Triage.CanClaim)
@@ -93,7 +90,6 @@
     private AssigneePickerReads _assigneeReads = null!;
     private IReadOnlyList<PersonSummary> _assignable = [];
     private IReadOnlyList<OriginalChoice> _originals = [];
-    private WorkingCalendar? _calendar;
     private bool _areAssignableRead;
     private bool _isMenuOpen;
 
@@ -136,11 +132,8 @@
         return base.DisposeAsync();
     }
 
-    protected override async Task OnInitializedAsync()
-    {
+    protected override void OnInitialized() =>
         _assigneeReads = new AssigneePickerReads(TaskService, true, Clock, Logger, () => InvokeAsync(StateHasChanged));
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
-    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

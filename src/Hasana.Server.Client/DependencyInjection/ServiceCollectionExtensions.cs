@@ -2,6 +2,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Server.Client.Formatting;
 using Hasana.Server.Client.Branding;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Navigation;
@@ -16,7 +17,7 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     ///     Registers the interface's own services: localisation, browser storage, keys and clipboard, the language selection, the
-    ///     browser's clock and time zone and its live updates.
+    ///     browser's clock and time zone, the organisation's calendar and the live updates.
     /// </summary>
     public static IServiceCollection AddServerClient(this IServiceCollection services)
     {
@@ -34,6 +35,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPinnedProjects, PinnedProjects>();
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
         services.AddScoped<IBrandingState, BrandingState>();
+        services.AddScoped<IOrganisationCalendar, OrganisationCalendar>();
+        services.AddCascadingValue(provider => provider.GetRequiredService<IOrganisationCalendar>().Cascade);
         services.AddSingleton<IPendingAgentRequest, PendingAgentRequest>();
         services.AddSingleton<LanguageSelection>();
         services.AddScoped<IUndoOffers, UndoOffers>();

@@ -1,4 +1,5 @@
 @using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -49,7 +50,7 @@
         {
             <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@($"{Localizer["TargetFinish"]} {finish.ToShortDate()}")">
                 <span class="sr-only">@Localizer["TargetFinish"]</span>
-                <span>@(Today is { } today ? Localizer.ShortDate(finish, today) : finish.ToShortDate())</span>
+                <span>@Localizer.ShortDate(finish, Calendar)</span>
                 @if (Headline.IsLate)
                 {
                     <LateBadge Class="headline-late" Text="@Localizer["ProjectLate"]"/>
@@ -72,9 +73,9 @@
     [Parameter, EditorRequired]
     public ProjectHeadline Headline { get; set; } = null!;
 
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>Classes added to the line.</summary>
     [Parameter]

@@ -1,6 +1,5 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Undo
 @using Microsoft.Extensions.Logging
 @inject ITaskService TaskService
@@ -21,10 +20,6 @@
     /// <summary>The tasks the rows show.</summary>
     [Parameter, EditorRequired]
     public IEnumerable<TaskRow> Tasks { get; set; } = [];
-
-    /// <summary>The organisation's working calendar; null while it is read, without which no date can be picked.</summary>
-    [Parameter]
-    public WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The list whose rows change their tasks in place.</summary>
     [Parameter, EditorRequired]

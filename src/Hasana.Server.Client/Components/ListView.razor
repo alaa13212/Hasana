@@ -3,14 +3,13 @@
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @inject IBrowserStorage Storage
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
 <div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
-    <TaskRowEditing Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" Calendar="Calendar" OnChanged="OnChanged">
+    <TaskRowEditing Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" OnChanged="OnChanged">
     <TaskTableHead LeadText="@Localizer["Assignee"]"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
@@ -71,10 +70,6 @@
     /// <summary>Whether a filter narrows the list.</summary>
     [Parameter]
     public bool IsFiltered { get; set; }
-
-    /// <summary>The organisation's working calendar; null while it is read, without which no date can be picked from a row.</summary>
-    [Parameter]
-    public WorkingCalendar? Calendar { get; set; }
 
     private const string SECTIONS_KEY = "sections";
     private const string FOLDED_KEY = "hasana.folded-sections";
@@ -146,11 +141,11 @@
                             <TaskFlags Task="task"/>
                         </div>
                     </div>
-                    <TaskRowCells Task="task" Today="Today"><Lead><TaskAssigneeCell Task="task"/></Lead></TaskRowCells>
+                    <TaskRowCells Task="task"><Lead><TaskAssigneeCell Task="task"/></Lead></TaskRowCells>
                 </div>
                 @if (_expanded.Contains(task.Id) && task.SubtaskCount > 0)
                 {
-                    <SubtaskRows TaskId="task.Id" Project="Detail" Today="Today" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus"/>
+                    <SubtaskRows TaskId="task.Id" Project="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus"/>
                 }
             </li>
         }

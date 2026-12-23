@@ -1,3 +1,4 @@
+@using Hasana.Domain.Calendar
 @using System.Globalization
 @using Hasana.Application.MyWork
 @using Hasana.Server.Client.Extensions
@@ -21,14 +22,14 @@
     [Parameter, EditorRequired]
     public MyTaskRow Row { get; set; } = null!;
 
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>What is owed and by when, in a few words, with how many when more than one.</summary>
     private string TextOf(OwedOfKind owed)
     {
-        string text = Localizer[owed.Kind == OwedKind.Review ? "ReviewDueOn" : "AnswerByDate", Today is { } today ? Localizer.ShortDate(owed.DueDate, today) : owed.DueDate.ToShortDate()];
+        string text = Localizer[owed.Kind == OwedKind.Review ? "ReviewDueOn" : "AnswerByDate", Calendar?.Today is { } today ? Localizer.ShortDate(owed.DueDate, today) : owed.DueDate.ToShortDate()];
         return owed.Count == 1 ? text : $"{owed.Count.ToString(CultureInfo.CurrentCulture)} · {text}";
     }
 }

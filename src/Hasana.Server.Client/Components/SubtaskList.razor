@@ -54,10 +54,6 @@
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
-    /// <summary>The date it is now, which a subtask's dates are told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
-
     /// <summary>Runs with a subtask's id when the person opens it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
@@ -122,7 +118,7 @@
                     {
                         <StatusBadge Status="subtask.Status" TypeName="@subtask.StatusName"/>
                     }
-                    <TaskDue Task="subtask" Today="Today"/>
+                    <TaskDue Task="subtask"/>
                     @if (subtask.Assignee is { } assignee)
                     {
                         <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>

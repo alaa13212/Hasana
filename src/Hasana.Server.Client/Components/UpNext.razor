@@ -18,7 +18,7 @@
         IReadOnlyList<AttentionLine>? shown = Shown;
     }
     <RefusalAlert Refusal="Refusal"/>
-    <AttentionList Id="up-next-list" Lines="shown" EmptyText="@Localizer["NothingNext"]" Today="Today" OpenTaskId="OpenTaskId" Mine="_mine" OnOpen="OnOpen" OnStatus="OnStatus"/>
+    <AttentionList Id="up-next-list" Lines="shown" EmptyText="@Localizer["NothingNext"]" OpenTaskId="OpenTaskId" Mine="_mine" OnOpen="OnOpen" OnStatus="OnStatus"/>
     @if (lines?.Count > shown?.Count)
     {
         <ActionButton Id="up-next-all" Class="btn-ghost btn-sm self-start" Text="@Localizer["ShowAllCount", lines.Count]" OnClick="() => ShowAllAsync(lines[SHOWN_FIRST])"/>
@@ -35,10 +35,6 @@
     /// <summary>What the Today strip shows, which this list leaves out; null while it loads.</summary>
     [Parameter, EditorRequired]
     public TodayView? Strip { get; set; }
-
-    /// <summary>The date it is now; null while it is not known.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
 
     /// <summary>The id of the task open beside the list; null for none.</summary>
     [Parameter]

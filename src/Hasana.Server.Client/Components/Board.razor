@@ -85,7 +85,7 @@
     private RenderFragment Card(TaskRow task) => __builder =>
     {
         <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
-            <TaskCard Task="task" Today="Today" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))">
+            <TaskCard Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))">
                 <button id="@($"board-task-name-{task.Id}")" type="button" class="card-link link" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
                     <UserText Text="@task.Name"/>
                 </button>

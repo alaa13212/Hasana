@@ -1,12 +1,9 @@
 @using Hasana.Server.Client.Extensions
-@using Hasana.Application.Calendar
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Reviews
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <TextField Id="@($"{Id}-question")" Label="@Localizer["DecisionQuestion"]" IsWrapping="true" MaxLength="DecisionRound.MAX_QUESTION_LENGTH" @bind-Value="Form.Question"/>
@@ -18,10 +15,7 @@
         <OptionField TValue="long?" Id="@($"{Id}-team")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds" ItemText="TeamText"
                      Value="Form.TeamId" ValueChanged="SetTeam" ValueExpression="() => Form.TeamId"/>
     }
-    @if (_calendar is { } calendar)
-    {
-        <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" Calendar="calendar" IsIconShown="true" @bind-Value="Form.AnswerBy"/>
-    }
+    <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" IsIconShown="true" @bind-Value="Form.AnswerBy"/>
 </div>
 <div class="request-extras">
     <TextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" IsMultiline="true" MaxLength="DecisionRound.MAX_CONTEXT_LENGTH" @bind-Value="Form.Context"/>
@@ -44,8 +38,6 @@
 </div>
 
 @code {
-    private WorkingCalendar? _calendar;
-
     /// <summary>What the element ids start with.</summary>
     [Parameter]
     public string Id { get; set; } = "decision";
@@ -75,13 +67,14 @@
 
     private IReadOnlyList<long?> TeamIds => [null, .. Teams.Select(team => (long?)team.Id)];
 
-    protected override async Task OnInitializedAsync() =>
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>Puts the default date in a form that names none, once the calendar is read.</summary>
     protected override void OnParametersSet()
     {
-        if (_calendar is { } calendar && Form.AnswerBy is null)
+        if (Calendar is { } calendar && Form.AnswerBy is null)
             Prefill(() => Form.AnswerBy = ReviewDue.Again(calendar, AnswerDays).Date);
     }
 

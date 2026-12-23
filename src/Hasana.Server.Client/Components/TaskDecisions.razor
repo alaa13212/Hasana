@@ -11,7 +11,7 @@
     <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class">
         @foreach (DecisionRequestView decision in open)
         {
-            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Today="Today" Options="_options" OnChanged="OnChanged"/>
+            <DecisionCard @key="decision.Id" TaskId="Detail.Id" Decision="decision" Options="_options" OnChanged="OnChanged"/>
         }
     </PageSection>
 }
@@ -26,10 +26,6 @@
     /// <summary>Classes added to the section; null for none.</summary>
     [Parameter]
     public string? Class { get; set; }
-
-    /// <summary>The date it is now, which the date to answer by is told from; null to write the whole date.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
 
     protected override ReadSource LoadsFor => new(Detail);
 

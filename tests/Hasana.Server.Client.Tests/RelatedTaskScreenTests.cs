@@ -7,7 +7,6 @@ using Hasana.Application.Search;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Calendar;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -204,8 +203,7 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         IRenderedComponent<FilterConditionRow> editor = Render<FilterConditionRow>(parameters => parameters
             .Add(component => component.Id, "f")
             .Add(component => component.Condition, condition)
-            .Add(component => component.Setup, new FilterEditorSetup(new FilterChoices([], [], [], [], [], []),
-                new WorkingCalendar(new CalendarSettings([DayOfWeek.Sunday], "Asia/Riyadh"), TimeProvider.System), IsInProject: false))
+            .Add(component => component.Setup, new FilterEditorSetup(new FilterChoices([], [], [], [], [], []), IsInProject: false))
             .Add(component => component.OnChanged, () => changes++));
 
         Assert.Contains(field, editor.Find("#f-field").TextContent);

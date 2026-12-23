@@ -2,6 +2,7 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
 @using Hasana.Application.Search
+@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Browser
 @inject IProjectDecisionsService Decisions
@@ -69,7 +70,7 @@
                             <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="font-medium" OnOpen="Open"/>
                         </div>
                         <span class="item-cell"><span class="truncate"><UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/></span></span>
-                        <span class="item-cell whitespace-nowrap" title="@recorded.DecidedOn.ToShortDate()">@Localizer.ShortDate(recorded.DecidedOn, Today)</span>
+                        <span class="item-cell whitespace-nowrap" title="@recorded.DecidedOn.ToShortDate()">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
                         <span id="@($"recorded-decision-source-{recorded.Id}")" class="item-cell">
                             @if (recorded.FirstTask is { } first)
                             {
@@ -157,14 +158,16 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     protected override ReadSource LoadsFor => new(Detail, ProjectId);
 
     private int FilterCount => (string.IsNullOrWhiteSpace(_query.Text) ? 0 : 1) + (_query.DeciderId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(_query.Source) ? 0 : 1);
 
     /// <summary>Whether there is a Decision to filter, or a filter to take off.</summary>
     private bool CanFilter => FilterCount > 0 || (_shown is { } shown && !IsEmpty(shown));
-
-    private DateOnly Today => DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
 
     private IReadOnlyList<ItemColumn> Columns =>
         [new(Localizer["DecisionsWhat"]), new(Localizer["Decider"]), new(Localizer["DecisionsDate"]), new(Localizer["DecisionsSource"]), new(Localizer["DecisionsOutcome"])];

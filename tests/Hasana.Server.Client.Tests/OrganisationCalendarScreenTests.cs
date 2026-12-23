@@ -1,0 +1,217 @@
+using System.Globalization;
+using Bunit;
+using Hasana.Application.Calendar;
+using Hasana.Application.Decisions;
+using Hasana.Application.Inbox;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Inbox;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>Screens in a browser in Honolulu, where it is still the day before the organisation's in Riyadh.</summary>
+public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
+{
+    private const string TASK_DUE_ID = "#task-due-date";
+
+    /// <summary>9 December 01:30 in Riyadh and 8 December 12:30 in Honolulu.</summary>
+    private static readonly DateTimeOffset NOW = new(2026, 12, 8, 22, 30, 0, TimeSpan.Zero);
+
+    private static readonly DateOnly TODAY = new(2026, 12, 9);
+    private static readonly CalendarSettings RIYADH = new([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "Asia/Riyadh");
+    private static readonly PersonSummary SARA = new(9, "Sara Nasser", "sara@alnoor.example");
+    private static readonly SignedInPerson HUDA = new(1, "Huda", false);
+
+    private readonly FakeTimeProvider _clock = new(NOW);
+
+    private int CalendarReads => Server.CallsTo<IWorkingCalendarService>(service => service.GetCalendarSettingsAsync(default)).Count;
+
+    public OrganisationCalendarScreenTests()
+    {
+        _clock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Pacific/Honolulu"));
+        Services.AddSingleton<TimeProvider>(_clock);
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { DueDate = TODAY, CanEditDueDate = true });
+    }
+
+    [Theory]
+    [InlineData("en", "Today", "Yesterday")]
+    [InlineData("ar", "اليوم", "أمس")]
+    public void The_Decisions_tab_names_days_by_the_organisations_today(string code, string today, string yesterday)
+    {
+        UseLanguage(code);
+        AnswerDecisions();
+
+        IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
+
+        Assert.Equal([today, yesterday], page.FindAll(".decision-table [title].item-cell").Select(cell => cell.TextContent));
+    }
+
+    [Theory]
+    [InlineData("en", "Today", "Yesterday")]
+    [InlineData("ar", "اليوم", "أمس")]
+    public void The_Inbox_groups_its_items_under_the_organisations_days_and_keeps_times_in_the_browsers_zone(string code, string today, string yesterday)
+    {
+        UseLanguage(code);
+        AnswerInbox();
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Equal([today, yesterday], page.FindAll("#inbox-items .list-heading").Select(heading => heading.TextContent));
+        Assert.Contains("11:30", page.Find("#inbox-item-1 .inbox-time time").GetAttribute("title"));
+        Assert.Contains("10:30", page.Find("#inbox-item-2 .inbox-time time").GetAttribute("title"));
+    }
+
+    [Theory]
+    [InlineData("en", "Good afternoon", "Tuesday, 8 December")]
+    [InlineData("ar", "مساء الخير", "الثلاثاء, 8 ديسمبر")]
+    public void Homes_greeting_and_date_follow_the_device(string code, string greeting, string date)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<Home> home = RenderSignedIn<Home>(HUDA);
+
+        Assert.Contains(greeting, home.Find("h1").TextContent);
+        Assert.Equal(date, home.Find("#home-date").TextContent);
+    }
+
+    [Fact]
+    public void Opening_a_project_with_a_task_and_a_filter_beside_its_dates_reads_the_settings_once()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.TASK_QUERY}={DefaultServerAnswers.SETUP_TASK}");
+        page.Find("#project-dates-toggle").Click();
+        page.Find("#filter-menu").Click();
+
+        Assert.Contains("Today", page.Find(TASK_DUE_ID).TextContent);
+        Assert.NotEmpty(page.FindAll("#project-start-date"));
+        Assert.Equal(1, CalendarReads);
+    }
+
+    [Fact]
+    public void The_settings_are_read_again_as_another_page_opens_and_not_for_another_view_of_the_same()
+    {
+        UseLanguage("en");
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        ShowProject(string.Empty);
+
+        navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
+        Assert.Equal(1, CalendarReads);
+
+        navigation.NavigateTo(InboxPage.ROUTE);
+        Render<InboxPage>();
+        Assert.Equal(2, CalendarReads);
+    }
+
+    [Fact]
+    public void A_changed_time_zone_shows_once_the_next_page_opens()
+    {
+        UseLanguage("en");
+        AnswerDecisions();
+        ShowProject(string.Empty);
+        AnswerSettings(RIYADH with { TimeZone = "Pacific/Honolulu" });
+
+        IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
+        Assert.Equal(["Today", "Yesterday"], page.FindAll(".decision-table [title].item-cell").Select(cell => cell.TextContent));
+
+        AnswerInbox();
+        Services.GetRequiredService<NavigationManager>().NavigateTo(InboxPage.ROUTE);
+        IRenderedComponent<InboxPage> inbox = Render<InboxPage>();
+        Assert.Equal("Today", Assert.Single(inbox.FindAll("#inbox-items .list-heading")).TextContent);
+    }
+
+    [Fact]
+    public void A_task_shows_its_dates_only_once_the_calendar_has_arrived()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<CalendarSettings> settings = Server.Hold<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, DefaultServerAnswers.SETUP_TASK));
+        Assert.Empty(pane.FindAll(TASK_DUE_ID));
+        settings.SetResult(RIYADH);
+
+        pane.WaitForAssertion(() => Assert.Contains("Today", pane.Find(TASK_DUE_ID).TextContent));
+    }
+
+    [Fact]
+    public void A_project_shows_its_dates_only_once_the_calendar_has_arrived()
+    {
+        UseLanguage("en");
+        AnswerDecisions();
+        TaskCompletionSource<CalendarSettings> settings = Server.Hold<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
+
+        IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
+        Assert.Empty(page.FindAll(".decision-table"));
+        settings.SetResult(RIYADH);
+
+        page.WaitForAssertion(() => Assert.Equal(["Today", "Yesterday"], page.FindAll(".decision-table [title].item-cell").Select(cell => cell.TextContent)));
+    }
+
+    [Fact]
+    public void Dates_stay_whole_when_the_settings_cannot_be_read_and_are_named_on_the_next_page()
+    {
+        UseLanguage("en");
+        Server.Fault<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new HttpRequestException("The server is away."));
+        IRenderedComponent<DueWhen> due = Render<DueWhen>(parameters => parameters.Add(shown => shown.Day, TODAY));
+        Assert.Contains(TODAY.ToString("d", CultureInfo.CurrentCulture), due.Markup);
+
+        AnswerSettings(RIYADH);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(InboxPage.ROUTE);
+
+        Assert.Contains("today", due.Find(".due-when").TextContent);
+    }
+
+    [Fact]
+    public void An_answer_for_the_page_before_does_not_replace_the_open_pages()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<CalendarSettings> late = Server.HoldNext<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
+        IRenderedComponent<DueWhen> due = Render<DueWhen>(parameters => parameters.Add(shown => shown.Day, TODAY));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(InboxPage.ROUTE);
+        Assert.Contains("today", due.Find(".due-when").TextContent);
+
+        late.SetResult(RIYADH with { TimeZone = "Pacific/Honolulu" });
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        due.Render();
+
+        Assert.Contains("today", due.Find(".due-when").TextContent);
+    }
+
+    private void AnswerSettings(CalendarSettings settings) =>
+        Server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), settings);
+
+    /// <summary>One decision taken on the organisation's today and one the day before.</summary>
+    private void AnswerDecisions()
+    {
+        RecordedDecisionSummary[] recorded = [new(5, DefaultServerAnswers.LAUNCH, "Ship in May", TODAY, [SARA]), new(6, DefaultServerAnswers.LAUNCH, "Ship on Monday", TODAY.AddDays(-1), [SARA])];
+        Server.Answer<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default),
+            new ProjectDecisions(recorded.Select(ProjectDecisionEntry.From).ToList(), [SARA], false, false, new([], 0, false), new([], 0, false)));
+    }
+
+    /// <summary>One item that came after midnight in Riyadh and one from the hour before, both at midday in Honolulu.</summary>
+    private void AnswerInbox() =>
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), queue => queue == InboxQueue.AssignedToMe
+            ?
+            [
+                new InboxItemView(1, NoticeKind.Assigned, SARA, null, null, "Sara Nasser assigned you Rig the cape", NOW.AddHours(-1), false),
+                new InboxItemView(2, NoticeKind.Assigned, SARA, null, null, "Sara Nasser assigned you Colour the mask", NOW.AddHours(-2), false),
+            ]
+            : []);
+
+    private IRenderedComponent<ProjectPage> ShowProject(string query)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + query);
+        return Render<ProjectPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH));
+    }
+}

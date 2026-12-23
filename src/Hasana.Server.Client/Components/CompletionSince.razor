@@ -1,13 +1,10 @@
-@using Hasana.Application.Calendar
 @using Hasana.Domain.Calendar
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_calendar is { } calendar)
+@if (Calendar is not null)
 {
     <div class="flex items-center gap-2">
-        <DatePicker Id="completion-since" Label="@Localizer["CompletionSince"]" Calendar="calendar" Value="Value" ValueChanged="ValueChanged"/>
+        <DatePicker Id="completion-since" Label="@Localizer["CompletionSince"]" Value="Value" ValueChanged="ValueChanged"/>
     </div>
     @if (Value is not null)
     {
@@ -16,8 +13,6 @@
 }
 
 @code {
-    private WorkingCalendar? _calendar;
-
     /// <summary>The date completed work counts from; null for none.</summary>
     [Parameter]
     public DateOnly? Value { get; set; }
@@ -25,8 +20,9 @@
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
 
-    protected override async Task OnInitializedAsync() =>
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     private Task ClearAsync() => ValueChanged.InvokeAsync(null);
 }

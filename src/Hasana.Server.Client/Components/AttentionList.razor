@@ -1,4 +1,5 @@
 @using Hasana.Application.MyWork
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -27,7 +28,7 @@
         <span class="item-cell home-when">
             @if (line.DueDate is { } due)
             {
-                <span class="@($"due-when {(line.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Localizer[line.IsRequestedDate ? "NeedsItBy" : "DueWhen", due.ToShortDate().Isolated()]">@(Today is { } today ? Localizer.ShortDate(due, today) : due.ToShortDate())</span>
+                <span class="@($"due-when {(line.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Localizer[line.IsRequestedDate ? "NeedsItBy" : "DueWhen", due.ToShortDate().Isolated()]">@Localizer.ShortDate(due, Calendar)</span>
             }
         </span>
     </ItemTemplate>
@@ -46,9 +47,9 @@
     [Parameter, EditorRequired]
     public string EmptyText { get; set; } = string.Empty;
 
-    /// <summary>The date it is now; null while it is not known.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The id of the task open beside the list; null for none.</summary>
     [Parameter]

@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Domain.Calendar
 @using System.Text.Json
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
@@ -24,7 +25,7 @@
         {
             <span>@Localizer.WithUserText("DeciderIs", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
         }
-        <span>@Localizer["AnswerByDate", Today is { } today ? Localizer.ShortDate(Round.AnswerDue.Date, today) : Round.AnswerDue.Date.ToShortDate()]</span>
+        <span>@Localizer["AnswerByDate", Calendar?.Today is { } today ? Localizer.ShortDate(Round.AnswerDue.Date, today) : Round.AnswerDue.Date.ToShortDate()]</span>
         @if (Decision.IsLate)
         {
             <span id="decision-late-@Decision.Id" class="late-note">@Localizer["Late"]</span>
@@ -99,9 +100,9 @@
     [Parameter, EditorRequired]
     public ReviewRequestOptions Options { get; set; } = null!;
 
-    /// <summary>The date it is now, which the date to answer by is told from; null to write the whole date.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     protected override ReadSource LoadsFor => new(Decision, TaskId);
 
