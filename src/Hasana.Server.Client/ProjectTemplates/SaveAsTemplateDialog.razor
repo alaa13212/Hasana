@@ -14,11 +14,7 @@
                 Send="SaveAsync" OnAccepted="OpenSaved">
         <TextField Id="save-as-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
         <OptionField TValue="long?" Id="save-as-template-team" Label="@Localizer["OwningTeam"]" Items="TeamIds" ItemText="TeamText" @bind-Value="_form.TeamId"/>
-        <TemplateVisibilityField Id="save-as-template-visibility" @bind-Value="_form.Visibility"/>
-        @if (ProjectVisibility == ItemVisibility.Private && _form.Visibility == ItemVisibility.Public)
-        {
-            <p id="save-as-template-warning" role="alert" class="alert alert-warning alert-soft text-base-content">@Localizer["PrivateProjectInPublicTemplate"]</p>
-        }
+        <TemplateVisibilityField Id="save-as-template-visibility" Now="ProjectVisibility" PublicWarning="@Localizer["PrivateProjectInPublicTemplate"]" @bind-Value="_form.Visibility"/>
         <p id="save-as-template-intro" class="field-hint">@Localizer["SaveAsTemplateIntro"]</p>
     </FormDialog>
 }

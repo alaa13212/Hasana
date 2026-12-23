@@ -13,8 +13,8 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
             type => db.NamedThings(type, new ThingBounds(null, projectId)).Select(thing => thing.Id),
             db.CustomFields.Where(field => !field.IsOffList && (projectId == null || field.ProjectId == projectId)).Select(field => new HeldField { Name = field.Name, Kind = field.Kind })), cancellationToken);
 
-    public Task MarkInTemplateAsync(FilterGroup? filter, long templateId, CancellationToken cancellationToken) =>
-        MarkAsync(filter, new Holders(
+    public Task MarkInTemplateAsync(IEnumerable<FilterGroup> filters, long templateId, CancellationToken cancellationToken) =>
+        MarkAsync(new FilterGroup { Groups = filters.ToList() }, new Holders(
             type => type switch
             {
                 FilterValueType.Section => db.ProjectTemplateSections.Where(section => section.ProjectTemplateId == templateId).Select(section => section.Id),

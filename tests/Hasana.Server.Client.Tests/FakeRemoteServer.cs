@@ -61,6 +61,10 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     public TaskCompletionSource<TResult> Hold<TService, TResult>(Expression<Func<TService, Task<TResult>>> call) =>
         Hold<TResult>(RouteOf<TService>(call), SetHandler);
 
+    /// <summary>Holds <see cref="Task" /> calls to <paramref name="call" /> until the returned source completes.</summary>
+    public TaskCompletionSource<object?> Hold<TService>(Expression<Func<TService, Task>> call) =>
+        Hold<object?>(RouteOf<TService>(call), SetHandler);
+
     /// <summary>Holds the next call to <paramref name="call" /> while later calls continue to use its configured answer.</summary>
     public TaskCompletionSource<TResult> HoldNext<TService, TResult>(Expression<Func<TService, Task<TResult>>> call) =>
         Hold<TResult>(RouteOf<TService>(call), EnqueueHandler);

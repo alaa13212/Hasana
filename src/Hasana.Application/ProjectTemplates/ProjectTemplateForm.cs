@@ -58,24 +58,37 @@ public sealed class ProjectTemplateForm : ICompositeForm
     /// <summary>The ids of the portfolios to join that the caller may read; those of the template they may not read stay.</summary>
     public IReadOnlyList<long> PortfolioIds { get; set; } = [];
 
+    /// <summary>The ids of the members the template had when the caller read it: one the save names who can no longer be added is left out rather than refused.</summary>
+    public IReadOnlyList<long> ReadMemberIds { get; set; } = [];
+
+    /// <summary>The ids of the portfolios to join that the caller read in the template: one the save names that they can no longer add is left out rather than refused.</summary>
+    public IReadOnlyList<long> ReadPortfolioIds { get; set; } = [];
+
     public IEnumerable<object> Parts => [.. Fields, .. Views, .. Views.Select(view => view.Settings)];
 
     /// <summary>The answers that keep <paramref name="template" /> as it is.</summary>
-    public static ProjectTemplateForm From(ProjectTemplateDetail template) => new()
+    public static ProjectTemplateForm From(ProjectTemplateDetail template)
     {
-        TemplateId = template.Id,
-        Version = template.Version,
-        Name = template.Name,
-        Visibility = template.Visibility,
-        ProjectVisibility = template.ProjectVisibility,
-        Description = template.Description,
-        ShiftMode = template.ShiftMode,
-        StatusCadence = template.StatusCadence,
-        Sections = template.Sections,
-        Fields = template.Fields,
-        Tags = template.Tags.Select(tag => new TemplateTagAnswer(tag.Id, tag.Name)).ToList(),
-        Views = template.Views,
-        MemberIds = template.Members.Select(member => member.PersonId).ToList(),
-        PortfolioIds = template.Portfolios.Select(portfolio => portfolio.Id).ToList(),
-    };
+        List<long> memberIds = template.Members.Select(member => member.PersonId).ToList();
+        List<long> portfolioIds = template.Portfolios.Select(portfolio => portfolio.Id).ToList();
+        return new ProjectTemplateForm
+        {
+            TemplateId = template.Id,
+            Version = template.Version,
+            Name = template.Name,
+            Visibility = template.Visibility,
+            ProjectVisibility = template.ProjectVisibility,
+            Description = template.Description,
+            ShiftMode = template.ShiftMode,
+            StatusCadence = template.StatusCadence,
+            Sections = template.Sections,
+            Fields = template.Fields,
+            Tags = template.Tags.Select(tag => new TemplateTagAnswer(tag.Id, tag.Name)).ToList(),
+            Views = template.Views,
+            MemberIds = memberIds,
+            ReadMemberIds = memberIds,
+            PortfolioIds = portfolioIds,
+            ReadPortfolioIds = portfolioIds,
+        };
+    }
 }

@@ -1,11 +1,12 @@
 using System.Linq.Expressions;
 using Hasana.Application.Teams;
+using Hasana.Domain;
 using Hasana.Domain.People;
 
 namespace Hasana.Application.People;
 
 /// <summary>A person in the workspace, as a list of people to pick from, or what they did, shows them.</summary>
-public sealed record PersonSummary(long Id, string Name, string Email)
+public sealed record PersonSummary(long Id, string Name, string Email) : INamed
 {
     /// <summary>The summary of a person, or null for none, as the database reads it.</summary>
     public static readonly Expression<Func<Person?, PersonSummary?>> FROM_PERSON_OR_NONE = person => person == null ? null : new PersonSummary(person.Id, person.Name, person.Email);

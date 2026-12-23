@@ -1,72 +1,17 @@
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.People
+@inherits PickedFieldBase
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="people-field">
-    <OptionPicker TValue="long?" @key="Value.Count" Id="@Id" Label="@Label" Items="Candidates" ItemText="PersonText" ValueChanged="AddAsync" IsFocused="IsFocused" Class="w-full"/>
-    @if (Value.Count > 0)
-    {
-        <ul id="@($"{Id}-picked")" class="people-chips">
-            @foreach (PersonSummary person in People.Where(person => Value.Contains(person.Id)))
-            {
-                <li @key="person.Id" class="person-chip">
-                    <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
-                    <UserText Text="@person.Name"/>
-                    @if (Locked.Contains(person.Id))
-                    {
-                        <span class="badge badge-ghost badge-sm">@LockedText</span>
-                    }
-                    else
-                    {
-                        <button id="@($"{Id}-remove-{person.Id}")" type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="@Localizer["RemoveMember", person.Name.Isolated()]"
-                                @onclick="() => ValueChanged.InvokeAsync(Value.Where(id => id != person.Id).ToList())">
-                            <Icon Name="IconName.Close" Class="size-3"/>
-                        </button>
-                    }
-                </li>
-            }
-        </ul>
-    }
-</div>
+<PickedField TItem="PersonSummary" Id="@Id" Label="@Label" Items="People" ItemText="PersonText" Value="Value" ValueChanged="ValueChanged" IsFocused="IsFocused" Locked="Locked" LockedText="@LockedText">
+    <ItemIcon Context="person"><PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/></ItemIcon>
+</PickedField>
 
 @code {
-    /// <summary>The picker's element id.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
-    /// <summary>The words that name the answer.</summary>
-    [Parameter, EditorRequired]
-    public string Label { get; set; } = string.Empty;
-
     /// <summary>Everyone who can be picked, in the order they are listed.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<PersonSummary> People { get; set; } = [];
 
-    /// <summary>The ids of the people picked.</summary>
-    [Parameter]
-    public IReadOnlyList<long> Value { get; set; } = [];
-
-    [Parameter]
-    public EventCallback<IReadOnlyList<long>> ValueChanged { get; set; }
-
-    /// <summary>Whether a dialog that holds the field opens with it in focus.</summary>
-    [Parameter]
-    public bool IsFocused { get; set; }
-
-    /// <summary>The ids of the picked people who cannot be taken off.</summary>
-    [Parameter]
-    public IReadOnlyList<long> Locked { get; set; } = [];
-
-    /// <summary>The words beside a picked person who cannot be taken off.</summary>
-    [Parameter]
-    public string LockedText { get; set; } = string.Empty;
-
-    /// <summary>No one, then everyone not picked yet.</summary>
-    private IReadOnlyList<long?> Candidates => [null, .. People.Where(person => !Value.Contains(person.Id)).Select(person => (long?)person.Id)];
-
     private string PersonText(long? personId) =>
         Localizer.PersonChoice(new PersonAmong(People, personId), "AddPerson");
-
-    private Task AddAsync(long? personId) => personId is { } id ? ValueChanged.InvokeAsync([.. Value, id]) : Task.CompletedTask;
 }

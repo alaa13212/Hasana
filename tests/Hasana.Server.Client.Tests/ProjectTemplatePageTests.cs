@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.People;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
@@ -192,6 +193,99 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#template-saved-meanwhile"));
     }
 
+    [Theory]
+    [InlineData("en", "This template is private. Once it is public,")]
+    [InlineData("ar", "هذا القالب خاص. إذا أصبح عامًا")]
+    public void Making_a_private_template_public_warns_first(string code, string warning)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+        Assert.Empty(page.FindAll("#template-visibility-warning"));
+
+        page.Find("#template-visibility").Change("0");
+
+        Assert.StartsWith(warning, page.Find("#template-visibility-warning").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(page);
+        page.Find("#template-visibility").Change("1");
+        Assert.Empty(page.FindAll("#template-visibility-warning"));
+    }
+
+    [Fact]
+    public void Saving_mine_over_a_template_someone_made_private_warns_that_it_goes_public()
+    {
+        _template = _template with { Visibility = ItemVisibility.Public };
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+        page.Find("#template-visibility").Change("1");
+        page.Find("#template-visibility").Change("0");
+        Assert.Empty(page.FindAll("#template-visibility-warning"));
+        _template = _template with { Visibility = ItemVisibility.Private };
+        SaveMeanwhile(5);
+
+        page.Find("#template-form").Submit();
+
+        Assert.StartsWith("This template is private.", page.Find("#save-mine-public").TextContent, StringComparison.Ordinal);
+        page.Find("#template-visibility").Change("1");
+        Assert.Empty(page.FindAll("#save-mine-public"));
+    }
+
+    [Fact]
+    public void Save_is_off_while_the_answers_are_sent_the_first_time_and_over_someone_elses()
+    {
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+        SaveMeanwhile(5);
+        page.Find("#template-form").Submit();
+        TaskCompletionSource<object?> held = Server.Hold<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default));
+
+        page.Find("#save-mine").Click();
+        page.Find("#template-form").Submit();
+
+        Assert.True(page.Find("#save-template").HasAttribute("disabled"));
+        Assert.Equal(2, Server.CallsTo<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default)).Count);
+        held.SetResult(null);
+        page.WaitForAssertion(() => Assert.False(page.Find("#save-template").HasAttribute("disabled")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Every_element_id_is_on_the_page_once_when_a_project_was_made_in_part(bool canChange)
+    {
+        _template = _template with { CanChange = canChange };
+        Server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTemplatesAsync(default), TemplateAnswers.TEMPLATES);
+        Server.Answer<IProjectTemplateService, long, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), _ => [DefaultServerAnswers.HUDA]);
+        Server.Answer<IProjectTemplateService, ProjectFromTemplate>(service => service.CreateProjectAsync(default!, default), new ProjectFromTemplate(301, ["Omar"], ["Games"], 1));
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+        page.Find("#project-name").Change("Release 2");
+        page.Find("#project-owner").Change("1");
+        page.Find("#use-template-form").Submit();
+
+        Assert.NotNull(page.Find("#not-added-private-portfolios"));
+        Assert.Empty(page.FindAll("[id]").GroupBy(element => element.Id).Where(group => group.Count() > 1).Select(group => group.Key));
+    }
+
+    [Theory]
+    [InlineData("en", "Filter")]
+    [InlineData("ar", "تصفية")]
+    public void The_filter_of_a_view_is_a_named_group(string code, string name)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(name, Show().Find("#new-template-view-filter").Closest("fieldset")!.QuerySelector("legend")!.TextContent);
+    }
+
+    [Fact]
+    public void Portfolios_are_picked_and_taken_off()
+    {
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+        page.Find($"#template-portfolios-remove-{DefaultServerAnswers.PORTFOLIOS[0].Id}").Click();
+        Assert.Empty(page.FindAll("#template-portfolios-picked"));
+        page.Find("#template-portfolios").Change("2");
+        page.Find("#template-form").Submit();
+
+        Assert.Equal([DefaultServerAnswers.PORTFOLIOS[1].Id], Sent().PortfolioIds);
+        Assert.Equal([DefaultServerAnswers.PORTFOLIOS[0].Id], Sent().ReadPortfolioIds);
+    }
+
     [Fact]
     public void Dropping_mine_shows_what_someone_else_saved()
     {
@@ -251,7 +345,8 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
     public void A_team_lists_its_templates_and_makes_one_from_nothing(string code, string title, string hint)
     {
         UseLanguage(code);
-        Server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTemplatesAsync(default), TemplateAnswers.TEMPLATES);
+        Server.Answer<IProjectTemplateService, long, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTeamTemplatesAsync(0, default),
+            teamId => TemplateAnswers.TEMPLATES.Where(template => template.TeamId == teamId).ToList());
         Server.Answer<IProjectTemplateService, long>(service => service.CreateTemplateAsync(default!, default), 73);
         IRenderedComponent<TeamPage> page = Render<TeamPage>(parameters => parameters.Add(team => team.TeamId, DefaultServerAnswers.ART));
 
@@ -268,8 +363,8 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Its tasks, dates, Key resources and history stay behind.", "This project is private.")]
-    [InlineData("ar", "أما مهامه وتواريخه وموارده الأساسية وسجله فلا تنتقل.", "هذا المشروع خاص.")]
+    [InlineData("en", "Its tasks, dates, Key resources, attached files and history stay behind.", "This project is private.")]
+    [InlineData("ar", "أما مهامه وتواريخه وموارده الأساسية وملفاته المرفقة وسجله فلا تنتقل.", "هذا المشروع خاص.")]
     public void Any_reader_saves_a_project_as_a_template_and_is_warned_before_a_private_one_goes_public(string code, string intro, string warning)
     {
         UseLanguage(code);
@@ -278,11 +373,11 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
         page.Find("#project-actions-button").Click();
         Assert.EndsWith(intro, page.Find("#save-as-template-intro").TextContent, StringComparison.Ordinal);
-        Assert.Empty(page.FindAll("#save-as-template-warning"));
+        Assert.Empty(page.FindAll("#save-as-template-visibility-warning"));
 
         page.Find("#save-as-template-visibility").Change("0");
 
-        Assert.StartsWith(warning, page.Find("#save-as-template-warning").TextContent, StringComparison.Ordinal);
+        Assert.StartsWith(warning, page.Find("#save-as-template-visibility-warning").TextContent, StringComparison.Ordinal);
         page.Find("#save-as-template-form").Submit();
         ProjectAsTemplateForm sent = Assert.Single(Server.Sent<IProjectTemplateService, ProjectAsTemplateForm>(service => service.SaveProjectAsTemplateAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.LAUNCH, DefaultServerAnswers.LAUNCH_DETAIL.Name, (long?)DefaultServerAnswers.LAUNCH_DETAIL.TeamId, ItemVisibility.Public),

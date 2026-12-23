@@ -27,12 +27,10 @@ namespace Hasana.Infrastructure.ProjectTemplates;
 
 internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges changes, ITemplateProjects templateProjects, IVisibility visibility, IProjectAccess access, IProjectOwners owners, IStaleConditions stale, IRichText richText, IMarkdownText markdownText, ICurrentSession session, TimeProvider clock) : IProjectTemplateService
 {
-    public async Task<IReadOnlyList<ProjectTemplateSummary>> GetTemplatesAsync(CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await db.ProjectTemplates.Where(scope.ProjectTemplates).OrderBy(template => template.Name).ThenBy(template => template.Id)
-            .Select(ProjectTemplateSummary.FROM_TEMPLATE).ToListAsync(cancellationToken);
-    }
+    public Task<IReadOnlyList<ProjectTemplateSummary>> GetTemplatesAsync(CancellationToken cancellationToken) => SummariesAsync(db.ProjectTemplates, cancellationToken);
+
+    public Task<IReadOnlyList<ProjectTemplateSummary>> GetTeamTemplatesAsync(long teamId, CancellationToken cancellationToken) =>
+        SummariesAsync(db.ProjectTemplates.Where(template => template.TeamId == teamId), cancellationToken);
 
     public async Task<ProjectTemplateDetail> GetTemplateAsync(long templateId, CancellationToken cancellationToken)
     {
@@ -137,9 +135,16 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
 
     public async Task<IReadOnlyList<PersonSummary>> GetOwnerCandidatesAsync(long teamId, CancellationToken cancellationToken)
     {
-        await RequireTeamAsync(teamId, cancellationToken);
-        await access.RequireWorkAsync(teamId, cancellationToken);
+        await access.RequireCreateAsync(teamId, cancellationToken);
         return await owners.ReadCandidatesAsync(teamId, cancellationToken);
+    }
+
+    /// <summary>Those of <paramref name="templates" /> the caller may use, by name.</summary>
+    private async Task<IReadOnlyList<ProjectTemplateSummary>> SummariesAsync(IQueryable<ProjectTemplate> templates, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await templates.Where(scope.ProjectTemplates).OrderBy(template => template.Name).ThenBy(template => template.Id)
+            .Select(ProjectTemplateSummary.FROM_TEMPLATE).ToListAsync(cancellationToken);
     }
 
     private async Task<ProjectTemplate> RequireReadAsync(IQueryable<ProjectTemplate> templates, long templateId, CancellationToken cancellationToken)
@@ -149,15 +154,11 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
                ?? throw new RefusedException(Refusal.UnknownProjectTemplate);
     }
 
-    private async Task RequireTeamAsync(long teamId, CancellationToken cancellationToken)
+    private async Task RequireChangeOnTeamAsync(long teamId, CancellationToken cancellationToken)
     {
         if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
             throw new RefusedException(Refusal.UnknownTeam);
-    }
 
-    private async Task RequireChangeOnTeamAsync(long teamId, CancellationToken cancellationToken)
-    {
-        await RequireTeamAsync(teamId, cancellationToken);
         if (!await access.CanWorkAsync(teamId, cancellationToken))
             throw new RefusedException(Refusal.ProjectTemplateChangeNotAllowed);
     }
@@ -212,15 +213,9 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
     {
         List<SavedView> views = await db.SavedViews.AsNoTracking().Where(view => view.ProjectTemplateId == templateId)
             .OrderByDescending(view => view.IsDefault).ThenBy(view => view.Name.ToLower()).ThenBy(view => view.Id).ToListAsync(cancellationToken);
-        List<TemplateViewForm> shown = new();
-        foreach (SavedView view in views)
-        {
-            FilterGroup? where = FilterAddress.Read(view.FilterText);
-            await stale.MarkInTemplateAsync(where, templateId, cancellationToken);
-            shown.Add(TemplateViewForm.From(view, where));
-        }
-
-        return shown;
+        List<FilterGroup?> filters = views.Select(view => FilterAddress.Read(view.FilterText)).ToList();
+        await stale.MarkInTemplateAsync(filters.OfType<FilterGroup>(), templateId, cancellationToken);
+        return views.Zip(filters, TemplateViewForm.From).ToList();
     }
 
     /// <summary>Makes the template's sections those of <paramref name="form" />, and answers the id of the section that each id in the form now stands for.</summary>
@@ -269,8 +264,7 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
         {
             string name = answer.Name.Trim();
             Tag tag = current.SingleOrDefault(listed => listed.TagId == answer.Id)?.Tag
-                      ?? await db.Tags.WhereNameIs(item => item.Name, name).SingleOrDefaultAsync(cancellationToken)
-                      ?? new Tag { Name = name, Colour = Tag.LeastUsedColour(wanted.Select(item => item.Colour).ToList()) };
+                      ?? await db.Tags.FindOrMakeAsync(name, () => Task.FromResult(wanted.Select(item => item.Colour).ToList()), cancellationToken);
             if (!wanted.Contains(tag))
                 wanted.Add(tag);
         }
@@ -282,10 +276,9 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
     private async Task ReplaceMembersAsync(ProjectTemplateForm form, CancellationToken cancellationToken)
     {
         List<ProjectTemplateMember> current = await db.ProjectTemplateMembers.Where(member => member.ProjectTemplateId == form.TemplateId).ToListAsync(cancellationToken);
-        List<long> added = form.MemberIds.Distinct().Where(id => current.All(member => member.PersonId != id)).ToList();
-        if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Count)
-            throw new RefusedException(Refusal.UnknownPerson);
-
+        Picks picks = new(form.MemberIds, form.ReadMemberIds, current.Select(member => member.PersonId).ToList());
+        List<long> added = await AddedAsync(db.People.Where(person => person.DeactivatedAt == null).Select(person => person.Id), picks, cancellationToken)
+                           ?? throw new RefusedException(Refusal.UnknownPerson);
         db.ProjectTemplateMembers.RemoveRange(current.Where(member => !form.MemberIds.Contains(member.PersonId)));
         db.ProjectTemplateMembers.AddRange(added.Select(personId => new ProjectTemplateMember { ProjectTemplateId = form.TemplateId, PersonId = personId }));
     }
@@ -297,10 +290,8 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
         IQueryable<Portfolio> readable = db.Portfolios.Where(scope.Portfolios);
         IQueryable<ProjectTemplatePortfolio> toJoin = db.ProjectTemplatePortfolios.Where(item => item.ProjectTemplateId == form.TemplateId);
         List<ProjectTemplatePortfolio> current = await toJoin.Where(item => readable.Any(portfolio => portfolio.Id == item.PortfolioId)).ToListAsync(cancellationToken);
-        List<long> added = form.PortfolioIds.Distinct().Where(id => current.All(item => item.PortfolioId != id)).ToList();
-        if (await readable.CountAsync(portfolio => added.Contains(portfolio.Id), cancellationToken) != added.Count)
-            throw new RefusedException(Refusal.UnknownPortfolio);
-
+        Picks picks = new(form.PortfolioIds, form.ReadPortfolioIds, current.Select(item => item.PortfolioId).ToList());
+        List<long> added = await AddedAsync(readable.Select(portfolio => portfolio.Id), picks, cancellationToken) ?? throw new RefusedException(Refusal.UnknownPortfolio);
         db.ProjectTemplatePortfolios.RemoveRange(current.Where(item => !form.PortfolioIds.Contains(item.PortfolioId)));
         db.ProjectTemplatePortfolios.AddRange(added.Select(portfolioId => new ProjectTemplatePortfolio { ProjectTemplateId = form.TemplateId, PortfolioId = portfolioId }));
     }
@@ -315,4 +306,18 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
             db.SavedViews.Add(view);
         }
     }
+
+    /// <summary>
+    ///     The ids of <paramref name="picks" /> to add, all among <paramref name="addable" />: one that is not is left out when the caller read it in the template; null when
+    ///     they did not, having picked it themselves.
+    /// </summary>
+    private static async Task<List<long>?> AddedAsync(IQueryable<long> addable, Picks picks, CancellationToken cancellationToken)
+    {
+        List<long> missing = picks.Wanted.Except(picks.Held).ToList();
+        List<long> added = await addable.Where(id => missing.Contains(id)).ToListAsync(cancellationToken);
+        return missing.Except(added).Except(picks.Read).Any() ? null : added;
+    }
+
+    /// <summary>The ids a save names, those its caller read in the template, and those the template holds now.</summary>
+    private readonly record struct Picks(IReadOnlyList<long> Wanted, IReadOnlyList<long> Read, IReadOnlyList<long> Held);
 }

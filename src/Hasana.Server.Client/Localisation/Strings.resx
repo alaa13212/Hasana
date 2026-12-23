@@ -6703,7 +6703,10 @@
     <value>Save template</value>
   </data>
   <data name="SaveAsTemplateIntro" xml:space="preserve">
-    <value>The template takes the project's setup. Its tasks, dates, Key resources and history stay behind.</value>
+    <value>The template takes the project's setup. Its tasks, dates, Key resources, attached files and history stay behind.</value>
+  </data>
+  <data name="PrivateTemplateMadePublic" xml:space="preserve">
+    <value>This template is private. Once it is public, everyone in the workspace can read its description, sections, fields, tags, views and people.</value>
   </data>
   <data name="PrivateProjectInPublicTemplate" xml:space="preserve">
     <value>This project is private. In a public template, everyone in the workspace can read its description, sections, fields, tags, views and people.</value>

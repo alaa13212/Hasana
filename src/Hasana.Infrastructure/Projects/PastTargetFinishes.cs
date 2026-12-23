@@ -12,12 +12,18 @@ internal sealed class PastTargetFinishes(HasanaDbContext db, INoticeProducer not
 
     public Task TellIfPassedAsync(Project project, CancellationToken cancellationToken) => TellAsync(project, changedById: null, cancellationToken);
 
-    private async Task TellAsync(Project project, long? changedById, CancellationToken cancellationToken)
+    public async Task<bool> TakeNewsAsync(Project project, CancellationToken cancellationToken)
     {
         if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar || !project.HasPastTargetFinishNewsOn(calendar.Today))
-            return;
+            return false;
 
         project.PastTargetFinishToldFor = project.TargetFinish;
-        await notices.ProducePastTargetFinishAsync(project, changedById, cancellationToken);
+        return true;
+    }
+
+    private async Task TellAsync(Project project, long? changedById, CancellationToken cancellationToken)
+    {
+        if (await TakeNewsAsync(project, cancellationToken))
+            await notices.ProducePastTargetFinishAsync(project, changedById, cancellationToken);
     }
 }

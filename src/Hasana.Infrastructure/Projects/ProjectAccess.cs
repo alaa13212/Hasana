@@ -18,6 +18,9 @@ internal sealed class ProjectAccess(HasanaDbContext db, ITeamRights rights, IVis
         return (await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken)).Has(TeamRight.WorkOnProjects);
     }
 
+    public async Task<IReadOnlySet<long>> WorkedAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
+        (await rights.GetEachAsync(session.RequirePersonId(), teamIds, cancellationToken)).Where(team => team.Value.Has(TeamRight.WorkOnProjects)).Select(team => team.Key).ToHashSet();
+
     public async Task<bool> CanLeadAsync(long teamId, CancellationToken cancellationToken) =>
         (await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken)).Has(TeamRight.Lead);
 
@@ -25,6 +28,14 @@ internal sealed class ProjectAccess(HasanaDbContext db, ITeamRights rights, IVis
     {
         if (!await CanWorkAsync(teamId, cancellationToken))
             throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+    }
+
+    public async Task RequireCreateAsync(long teamId, CancellationToken cancellationToken)
+    {
+        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownTeam);
+
+        await RequireWorkAsync(teamId, cancellationToken);
     }
 
     public async Task<Project> RequireReadAsync(long projectId, CancellationToken cancellationToken)

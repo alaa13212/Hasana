@@ -79,12 +79,15 @@
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
 
+    /// <summary>Runs with true as the answers are sent and with false once the server answered, for a submit button that stands outside the form.</summary>
+    [Parameter]
+    public EventCallback<bool> OnSending { get; set; }
+
     private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class ?? "field-form"}";
 
-    private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start form-submit";
+    private string ButtonClass => IsInline ? "btn-sm btn-primary inline-add-submit mt-1" : "btn-primary self-start form-submit";
 
-    private RenderFragment Submit => @<button type="submit" class="@ButtonClass" disabled="@_isSending"
-                                              @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@SubmitText</button>;
+    private RenderFragment Submit => @<SubmitButton Text="@SubmitText" Class="@ButtonClass" IsSending="_isSending" OnPressing="isPressing => _isPressing = isPressing"/>;
 
     /// <summary>Where refusals about no single answer show.</summary>
     private FieldIdentifier WholeForm => new(Model, string.Empty);
@@ -93,6 +96,30 @@
     {
         _editContext.OnValidationRequested -= CheckAnswers;
         _editContext.OnFieldChanged -= CheckChangedAnswer;
+    }
+
+    /// <summary>Checks the answers and sends them when they pass, as the submit button does; nothing while they are being sent.</summary>
+    public async Task SubmitAsync()
+    {
+        if (_isSending)
+            return;
+
+        _isPressing = false;
+        if (!await _editContext.ValidateAsync())
+            return;
+
+        Refusal? refusal = await SendAsync();
+        if (refusal is null)
+        {
+            _editContext.MarkAsUnmodified();
+            await OnAccepted.InvokeAsync();
+            return;
+        }
+
+        string? field = RefusalRules.FieldOf(Model.GetType(), refusal.Value);
+        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refusal.Value));
+        _editContext.NotifyValidationStateChanged();
+        await OnRefused.InvokeAsync(refusal.Value);
     }
 
     protected override void OnInitialized()
@@ -130,30 +157,11 @@
         _editContext.NotifyValidationStateChanged();
     }
 
-    private async Task SubmitAsync()
-    {
-        _isPressing = false;
-        if (!await _editContext.ValidateAsync())
-            return;
-
-        Refusal? refusal = await SendAsync();
-        if (refusal is null)
-        {
-            _editContext.MarkAsUnmodified();
-            await OnAccepted.InvokeAsync();
-            return;
-        }
-
-        string? field = RefusalRules.FieldOf(Model.GetType(), refusal.Value);
-        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refusal.Value));
-        _editContext.NotifyValidationStateChanged();
-        await OnRefused.InvokeAsync(refusal.Value);
-    }
-
     /// <summary>Sends the answers; what the server refused them for, or null when it accepted them.</summary>
     private async Task<Refusal?> SendAsync()
     {
         _isSending = true;
+        await OnSending.InvokeAsync(true);
         try
         {
             await Send(Model);
@@ -166,6 +174,7 @@
         finally
         {
             _isSending = false;
+            await OnSending.InvokeAsync(false);
         }
     }
 }

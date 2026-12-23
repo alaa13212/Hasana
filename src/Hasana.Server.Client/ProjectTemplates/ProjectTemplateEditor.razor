@@ -1,4 +1,3 @@
-@inherits ActingComponentBase
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Portfolios
@@ -16,7 +15,7 @@
 @inject IPortfolioService PortfolioService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm @key="_form" Id="@FORM_ID" Model="_form" Send="SaveAsync" OnAccepted="SavedAsync" Class="field-form template-form">
+<RefusalForm @key="_form" Id="@FORM_ID" Model="_form" Send="SaveAsync" OnAccepted="SavedAsync" OnSending="isSending => _isSending = isSending" Class="field-form template-form" @ref="_answers">
     <Buttons>
         <FieldMessages Field="FieldIdentifier.Create(() => _form.Fields)"/>
         <FieldMessages Field="FieldIdentifier.Create(() => _form.Tags)"/>
@@ -24,7 +23,7 @@
     </Buttons>
     <ChildContent>
         <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
-        <TemplateVisibilityField Id="template-visibility" @bind-Value="_form.Visibility"/>
+        <TemplateVisibilityField Id="template-visibility" Now="Template.Visibility" PublicWarning="@Localizer["PrivateTemplateMadePublic"]" @bind-Value="_form.Visibility"/>
         <RichTextField Id="template-description" Label="@Localizer["Description"]" Preview="PreviewAsync" CanMention="true" @bind-Value="_form.Description"/>
         <FieldMessages Field="FieldIdentifier.Create(() => _form.Description)"/>
         <NameListField TItem="TemplateSectionAnswer" Id="template-sections" Legend="@Localizer["TemplateSections"]" AddText="@Localizer["AddSection"]" RowLabel="SectionLabel"
@@ -43,8 +42,8 @@
             <EnumField TEnum="StatusCadence" Id="template-cadence" Label="@Localizer["StatusCadence"]" @bind-Value="_form.StatusCadence"/>
             <p class="field-hint">@Localizer["StatusCadenceHint"]</p>
         }
-        <PortfolioField Id="template-portfolios" Portfolios="Portfolios" @bind-Value="_form.PortfolioIds"/>
-        <PrivatePortfolioCount Count="Template.PrivatePortfolioCount"/>
+        <PickedField TItem="PortfolioSummary" Id="template-portfolios" Label="@Localizer["PortfoliosToJoin"]" Items="Portfolios" ItemText="PortfolioText" @bind-Value="_form.PortfolioIds"/>
+        <PrivatePortfolioCount Id="private-portfolio-count" Count="Template.PrivatePortfolioCount"/>
     </ChildContent>
 </RefusalForm>
 
@@ -53,18 +52,21 @@
 <TemplateViewsEditor Kind="Template.Kind" Setup="Setup" @bind-Views="_form.Views"/>
 
 <div class="template-save">
-    <RefusalAlert Refusal="Refusal"/>
     @if (_theirs is { LastChange: { } change })
     {
         <div id="template-saved-meanwhile" role="alert" class="alert alert-warning alert-soft text-base-content flex flex-wrap items-center gap-2">
             <span class="min-w-0 flex-1 basis-56">@Localizer.WithUserText("TemplateSavedBy", change.Name) <RelativeTime At="change.At"/></span>
+            @if (_theirs.Visibility == ItemVisibility.Private && _form.Visibility == ItemVisibility.Public)
+            {
+                <span id="save-mine-public" class="basis-full">@Localizer["PrivateTemplateMadePublic"]</span>
+            }
             <ActionButton Id="save-mine" Class="btn-sm btn-warning" Text="@Localizer["SaveMineOverTheirs"]" OnClick="SaveMineAsync"/>
             <ActionButton Id="see-theirs" Class="btn-sm" Text="@Localizer["DropMineSeeTheirs"]" OnClick="OnSaved"/>
         </div>
     }
     else
     {
-        <button id="save-template" type="submit" form="@FORM_ID" class="btn btn-primary" disabled="@_isSaving">@Localizer["SaveTemplate"]</button>
+        <SubmitButton Id="save-template" FormId="@FORM_ID" Text="@Localizer["SaveTemplate"]" IsSending="_isSending"/>
         <p class="text-muted min-w-0 flex-1 basis-56 text-sm">@Localizer["SaveTemplateHint"]</p>
     }
 </div>
@@ -78,7 +80,8 @@
     private TeamList? _teams;
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<PortfolioSummary> _portfolios = [];
-    private bool _isSaving;
+    private RefusalForm<ProjectTemplateForm> _answers = null!;
+    private bool _isSending;
 
     /// <summary>The template as it was read; another starts the answers again.</summary>
     [Parameter, EditorRequired]
@@ -129,36 +132,32 @@
     /// <summary>Saves the answers, or reads what someone else saved since the template was read.</summary>
     private async Task SaveAsync(ProjectTemplateForm form)
     {
-        _isSaving = true;
-        StateHasChanged();
         try
         {
             await Templates.ChangeTemplateAsync(form, CancellationToken.None);
             _theirs = null;
         }
-        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.ProjectTemplateSavedMeanwhile)
+        catch (RefusedException refused) when (refused.Reason == Refusal.ProjectTemplateSavedMeanwhile)
         {
             _theirs = await Templates.GetTemplateAsync(Template.Id, CancellationToken.None);
-        }
-        finally
-        {
-            _isSaving = false;
-            StateHasChanged();
         }
     }
 
     private Task SavedAsync() => _theirs is null ? OnSaved.InvokeAsync() : Task.CompletedTask;
 
-    private async Task SaveMineAsync()
+    /// <summary>Sends the answers again as a change of the version someone else saved.</summary>
+    private Task SaveMineAsync()
     {
         _form.Version = _theirs!.Version;
         _theirs = null;
-        await ActAsync(() => SaveAsync(_form), shouldReload: false);
-        if (Refusal is null)
-            await SavedAsync();
+        return _answers.SubmitAsync();
     }
 
     private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
+
+    private string PortfolioText(long? portfolioId) => Portfolios.FirstOrDefault(portfolio => portfolio.Id == portfolioId) is { } found
+        ? Localizer.OptionText(new OptionWords("TemplateOfTeam", found.Name), found.TeamName)
+        : Localizer["ChoosePortfolio"];
 
     private string SectionLabel(int number) => Localizer["SectionNumber", number];
 }

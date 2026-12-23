@@ -50,7 +50,7 @@
     protected override async Task OnInitializedAsync()
     {
         _new.TeamId = TeamId;
-        _templates = (await Templates.GetTemplatesAsync(CancellationToken.None)).Where(template => template.TeamId == TeamId).ToList();
+        _templates = await Templates.GetTeamTemplatesAsync(TeamId, CancellationToken.None);
     }
 
     private async Task CreateAsync(NewProjectTemplateForm form) => _createdId = await Templates.CreateTemplateAsync(form, CancellationToken.None);

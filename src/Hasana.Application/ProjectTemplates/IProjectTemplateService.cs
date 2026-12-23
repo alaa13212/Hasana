@@ -15,6 +15,9 @@ public interface IProjectTemplateService
     /// <summary>Every project template the caller may use, ordered by name.</summary>
     Task<IReadOnlyList<ProjectTemplateSummary>> GetTemplatesAsync(CancellationToken cancellationToken);
 
+    /// <summary>The project templates of the team with <paramref name="teamId" /> that the caller may use, ordered by name.</summary>
+    Task<IReadOnlyList<ProjectTemplateSummary>> GetTeamTemplatesAsync(long teamId, CancellationToken cancellationToken);
+
     /// <summary>A project template with everything it holds; refuses with <see cref="Refusal.UnknownProjectTemplate" />.</summary>
     Task<ProjectTemplateDetail> GetTemplateAsync(long templateId, CancellationToken cancellationToken);
 
@@ -33,7 +36,7 @@ public interface IProjectTemplateService
     /// <summary>
     ///     Replaces what a project template holds and changes no project; refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.ProjectTemplateSavedMeanwhile" />
     ///     when the template is at another version than the form names, and with <see cref="Refusal.UnknownPerson" /> and <see cref="Refusal.UnknownPortfolio" /> for a
-    ///     deactivated person or an unreadable portfolio it adds.
+    ///     deactivated person or an unreadable portfolio it adds; one the caller read in the template and that has gone from it since is left out instead.
     /// </summary>
     Task ChangeTemplateAsync(ProjectTemplateForm form, CancellationToken cancellationToken);
 

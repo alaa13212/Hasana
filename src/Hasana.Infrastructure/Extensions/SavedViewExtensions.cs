@@ -12,7 +12,7 @@ internal static class SavedViewExtensions
     private const long MISSING_SECTION_ID = 0;
 
     /// <summary>
-    ///     A new view of a project that belongs to nothing yet, with the name and everything the view holds, each section its conditions name replaced as
+    ///     A new view of a project that belongs to nothing yet, with the name and everything the view holds but its fixed date, each section its conditions name replaced as
     ///     <paramref name="sectionIds" /> says.
     /// </summary>
     public static SavedView Copy(this SavedView view, IReadOnlyDictionary<long, long> sectionIds)
@@ -23,7 +23,7 @@ internal static class SavedViewExtensions
     }
 
     /// <summary>
-    ///     Puts these settings into <paramref name="view" />, each section their conditions name replaced as <paramref name="sectionIds" /> says; one it does not name
+    ///     Puts these settings, without the fixed date closed tasks are shown since, into <paramref name="view" />, each section their conditions name replaced as <paramref name="sectionIds" /> says; one it does not name
     ///     becomes a section that is gone.
     /// </summary>
     public static void WriteTo(this SavedViewSettings settings, SavedView view, IReadOnlyDictionary<long, long> sectionIds)
@@ -33,5 +33,6 @@ internal static class SavedViewExtensions
             condition.Values = condition.NamedIds().Select(id => sectionIds.GetValueOrDefault(id, MISSING_SECTION_ID).ToString(CultureInfo.InvariantCulture)).ToList();
 
         settings.ForPage(SavedViewPage.Project).WriteTo(view);
+        view.Since = null;
     }
 }

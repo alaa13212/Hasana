@@ -6703,7 +6703,10 @@
     <value>حفظ القالب</value>
   </data>
   <data name="SaveAsTemplateIntro" xml:space="preserve">
-    <value>يأخذ القالب إعداد المشروع. أما مهامه وتواريخه وموارده الأساسية وسجله فلا تنتقل.</value>
+    <value>يأخذ القالب إعداد المشروع. أما مهامه وتواريخه وموارده الأساسية وملفاته المرفقة وسجله فلا تنتقل.</value>
+  </data>
+  <data name="PrivateTemplateMadePublic" xml:space="preserve">
+    <value>هذا القالب خاص. إذا أصبح عامًا يستطيع كل من في مساحة العمل قراءة وصفه وأقسامه وحقوله ووسومه وعروضه وأصحاب الوصول إليه.</value>
   </data>
   <data name="PrivateProjectInPublicTemplate" xml:space="preserve">
     <value>هذا المشروع خاص. في القالب العام يستطيع كل من في مساحة العمل قراءة وصفه وأقسامه وحقوله ووسومه وعروضه وأصحاب الوصول إليه.</value>

@@ -112,7 +112,7 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
         page.Find("#create-project-form").Submit();
 
         Assert.Equal(address, Services.GetRequiredService<NavigationManager>().Uri);
-        Assert.Equal((members, portfolios, count), (Words(page, "#not-added-members"), Words(page, "#not-added-portfolios"), Words(page, "#private-portfolio-count")));
+        Assert.Equal((members, portfolios, count), (Words(page, "#not-added-members"), Words(page, "#not-added-portfolios"), Words(page, "#not-added-private-portfolios")));
         Assert.Equal((open, "/projects/301"), (Words(page, "#open-made-project"), page.Find("#open-made-project").GetAttribute("href")));
     }
 

@@ -376,14 +376,22 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, project.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
-    public async Task ProduceMadeFromTemplateAsync(Project project, IReadOnlyList<long> memberIds, CancellationToken cancellationToken)
+    public async Task ProduceMadeFromTemplateAsync(MadeFromTemplate made, CancellationToken cancellationToken)
     {
+        Project project = made.Project;
         Notice notice = new() { Kind = NoticeKind.NamedProjectOwner, ActorId = actor.RequirePersonId(), ProjectId = project.Id, At = clock.GetUtcNow() };
         long[] owner = project.OwnerId is { } ownerId ? [ownerId] : [];
-        long[] members = memberIds.Except(owner).ToArray();
+        long[] members = made.MemberIds.Except(owner).ToArray();
         Mentioning mentioning = new(notice with { Kind = NoticeKind.MentionedInProject }, project.Description.Mentions().ToList());
         List<Delivery> mentioned = await MentionDeliveriesAsync(mentioning, [.. owner, .. members], cancellationToken);
-        await DeliverAsync([new Delivery(notice, owner), new Delivery(notice with { Kind = NoticeKind.AddedToProject }, members), .. mentioned], cancellationToken);
+        List<Delivery> deliveries = [new Delivery(notice, owner), new Delivery(notice with { Kind = NoticeKind.AddedToProject }, members), .. mentioned];
+        if (made.IsPastTargetFinish)
+        {
+            long[] leads = await TeamLeadsForAsync(project.TeamId, cancellationToken);
+            deliveries.Add(new Delivery(notice with { Kind = NoticeKind.PastTargetFinish }, leads.Except(deliveries.SelectMany(delivery => delivery.PersonIds)).ToArray()));
+        }
+
+        await DeliverAsync(deliveries, cancellationToken);
     }
 
     public async Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken)

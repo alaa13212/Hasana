@@ -40,8 +40,8 @@ internal sealed class TemplateProjects(HasanaDbContext db, IWorkChanges changes,
             (List<string> leftOutPortfolios, int privateCount) = await JoinPortfoliosAsync(project.Id, template.Id, cancellationToken);
             made = new ProjectFromTemplate(project.Id, members.Where(member => member.IsDeactivated).Select(member => member.Name).ToList(), leftOutPortfolios, privateCount);
             await changes.SaveSoFarAsync(cancellationToken);
-            await notices.ProduceMadeFromTemplateAsync(project, members.Where(member => !member.IsDeactivated).Select(member => member.PersonId).ToList(), cancellationToken);
-            await pastTargetFinishes.TellIfChangedPastAsync(project, cancellationToken);
+            List<long> memberIds = members.Where(member => !member.IsDeactivated).Select(member => member.PersonId).ToList();
+            await notices.ProduceMadeFromTemplateAsync(new MadeFromTemplate(project, memberIds, await pastTargetFinishes.TakeNewsAsync(project, cancellationToken)), cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
         }, cancellationToken);
         return made!;
@@ -50,17 +50,12 @@ internal sealed class TemplateProjects(HasanaDbContext db, IWorkChanges changes,
     private async Task<Project> AddProjectAsync(ProjectFromTemplateForm form, ProjectTemplate template, CancellationToken cancellationToken)
     {
         long teamId = form.TeamId!.Value;
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
-
-        await projects.RequireWorkAsync(teamId, cancellationToken);
+        await projects.RequireCreateAsync(teamId, cancellationToken);
         await owners.RequireAsync(form.OwnerId!.Value, teamId, cancellationToken);
-        if (template.Kind != ProjectKind.Delivery && (form.StartDate is not null || form.TargetFinish is not null))
-            throw new RefusedException(Refusal.ProjectDatesNeedDeliveryProject);
+        if (form.StartDate is not null || form.TargetFinish is not null)
+            template.Kind.RequireDates();
 
-        if (form.StartDate > form.TargetFinish)
-            throw new RefusedException(Refusal.ProjectStartAfterTargetFinish);
-
+        form.StartDate.RequireNotAfter(form.TargetFinish);
         DateTimeOffset now = clock.GetUtcNow();
         Project project = new()
         {
@@ -125,15 +120,8 @@ internal sealed class TemplateProjects(HasanaDbContext db, IWorkChanges changes,
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Portfolio> readable = await db.Portfolios.AsNoTracking().Where(scope.Portfolios).Where(portfolio => wantedIds.Contains(portfolio.Id))
             .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).ToListAsync(cancellationToken);
-        List<string> leftOut = new();
-        foreach (Portfolio portfolio in readable)
-        {
-            if (await portfolios.CanChangeAsync(portfolio.TeamId, cancellationToken))
-                db.PortfolioItems.Add(new PortfolioItem { PortfolioId = portfolio.Id, ProjectId = projectId });
-            else
-                leftOut.Add(portfolio.Name);
-        }
-
-        return (leftOut, wantedIds.Length - readable.Count);
+        IReadOnlySet<long> changeable = await portfolios.ChangeableAmongAsync(readable.Select(portfolio => portfolio.TeamId), cancellationToken);
+        db.PortfolioItems.AddRange(readable.Where(portfolio => changeable.Contains(portfolio.TeamId)).Select(portfolio => new PortfolioItem { PortfolioId = portfolio.Id, ProjectId = projectId }));
+        return (readable.Where(portfolio => !changeable.Contains(portfolio.TeamId)).Select(portfolio => portfolio.Name).ToList(), wantedIds.Length - readable.Count);
     }
 }

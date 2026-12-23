@@ -1,10 +1,12 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Filtering;
+using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Views;
 using Hasana.Domain.Inbox;
@@ -13,6 +15,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Projects;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -94,11 +97,15 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task A_project_saved_as_a_template_and_used_gives_a_project_of_the_same_setup_without_its_tasks_or_dates()
+    public async Task A_project_saved_as_a_template_and_used_gives_a_project_of_the_same_setup_without_its_tasks_dates_or_Key_resources()
     {
         long portfolio = await PortfolioAsync(_cast.Lina, ("Launches", _cast.ArtId, ItemVisibility.Public));
         long source = await SetUpProjectAsync();
         await Portfolios(Mona).ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = portfolio, AddedProjectIds = [source] }, Ct);
+        AttachmentPlace resources = new() { ProjectId = source };
+        await new AttachmentCalls(Workspace, Mona).UploadAsync(resources, "brief.pdf");
+        await new AttachmentCalls(Workspace, Mona).Service.AddLinkAsync(new NewLinkForm { Place = resources, Url = "https://figma.com/board", Name = "Board" }, Ct);
+        Assert.Equal(2, (await Overviews(Mona).GetOverviewAsync(source, Ct)).KeyResources.Count);
 
         long template = await SaveAsync(source, (Mona, _cast.ArtId));
         ProjectFromTemplate made = await Templates(Mona).CreateProjectAsync(Using(template, (Mona, _cast.ArtId)), Ct);
@@ -111,6 +118,7 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         ProjectOverview overview = await Overviews(Mona).GetOverviewAsync(made.ProjectId, Ct);
         Assert.Equal(("What it is for.", Mona.Id), (overview.Description, overview.Owner!.Id));
         Assert.Equal(["Launches"], overview.Portfolios.Select(item => item.Name));
+        Assert.Empty(overview.KeyResources);
         ProjectSettings settings = await Mona.Projects.GetProjectSettingsAsync(made.ProjectId, Ct);
         Assert.Equal((ItemVisibility.Private, ShiftMode.MaintainBuffer), (settings.Visibility, settings.ShiftMode));
         Assert.Equal(StatusCadence.Monthly, (await Statuses(Mona).GetCadenceAsync(made.ProjectId, Ct)).Cadence);
@@ -123,10 +131,10 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task Views_come_along_with_their_default_and_filter_by_the_new_projects_own_sections()
+    public async Task Views_come_along_with_their_default_and_without_a_fixed_date_and_filter_by_the_new_projects_own_sections()
     {
         long source = await SetUpProjectAsync();
-        SavedViewSettings settings = new() { Layout = ViewLayout.Board, Sort = TaskSort.DueDate, IsSortDescending = true, IsDoneGrouped = true, CompletionFilter = TaskFilter.All, Where = await InBuildAsync(source) };
+        SavedViewSettings settings = new() { Layout = ViewLayout.Board, Sort = TaskSort.DueDate, IsSortDescending = true, IsDoneGrouped = true, CompletionFilter = TaskFilter.All, Since = MONDAY, Where = await InBuildAsync(source) };
         await Views(Mona).CreateViewAsync(new NewViewForm { Target = PageOf(source), Name = "Building", Settings = settings }, Ct);
         await Views(Mona).SaveDefaultAsync(new SaveDefaultForm { Target = PageOf(source), Settings = new SavedViewSettings { Layout = ViewLayout.Overview } }, Ct);
         long template = await SaveAsync(source, (Mona, _cast.ArtId));
@@ -139,6 +147,8 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(ViewLayout.Overview, (await Views(Mona).GetDefaultAsync(PageOf(made), Ct)).View!.Settings.Layout);
         SavedViewSettings copied = await SettingsOfAsync(made, views.Views[1].Id);
         settings.Where = await InBuildAsync(made);
+        settings.Since = null;
+        Assert.Null(held.Views[1].Settings.Since);
         Assert.True(copied.IsSameAs(settings));
         Assert.False(copied.Where!.Conditions[0].IsUnavailable);
         FilterCondition inTemplate = held.Views[1].Settings.Where!.Conditions[0];
@@ -259,9 +269,10 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         form.Sections = [new TemplateSectionAnswer(null, "Soon")];
         form.Fields = [new TemplateFieldForm { Name = " Points ", Kind = CustomFieldKind.Number }, new TemplateFieldForm { Name = "Area", Kind = CustomFieldKind.Dropdown, OptionNames = ["Client", "Server"] }];
         form.Tags = [new TemplateTagAnswer(null, "Bug")];
-        form.Views = [new TemplateViewForm { Name = "Board", IsDefault = true, Settings = new SavedViewSettings { Layout = ViewLayout.Board } }];
+        form.Views = [new TemplateViewForm { Name = "Board", IsDefault = true, Settings = new SavedViewSettings { Layout = ViewLayout.Board, Since = MONDAY } }];
         await Templates(Mona).ChangeTemplateAsync(form, Ct);
         ProjectTemplateForm again = await FormAsync(Mona, id);
+        Assert.Null(again.Views[0].Settings.Since);
         again.Tags = [.. again.Tags, new TemplateTagAnswer(null, "Crash")];
         await Templates(Mona).ChangeTemplateAsync(again, Ct);
         long made = (await Templates(Mona).CreateProjectAsync(Using(id, (Mona, _cast.ArtId)), Ct)).ProjectId;
@@ -317,6 +328,81 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         ProjectTemplateDetail seen = await Templates(Mona).GetTemplateAsync(id, Ct);
         Assert.Equal("Hers", seen.Name);
         Assert.Empty(seen.Sections);
+    }
+
+    [Fact]
+    public async Task A_save_over_someone_elses_goes_through_without_the_deactivated_member_they_took_out()
+    {
+        TestWorkspace.Member gone = await Workspace.AddPersonAsync("Tala Rashid");
+        await Mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _cast.ProjectId, PersonId = gone.Id }, Ct);
+        await Mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _cast.ProjectId, PersonId = Omar.Id }, Ct);
+        long id = await SaveAsync(_cast.ProjectId, (Mona, _cast.ArtId));
+        await DeactivateAsync(gone);
+        ProjectTemplateForm hers = await FormAsync(Mona, id);
+        ProjectTemplateForm his = await FormAsync(Sami, id);
+        his.MemberIds = [];
+        await Templates(Sami).ChangeTemplateAsync(his, Ct);
+
+        hers.Version = (await Templates(Mona).GetTemplateAsync(id, Ct)).Version;
+        await Templates(Mona).ChangeTemplateAsync(hers, Ct);
+
+        Assert.Equal(["Omar Haddad"], (await Templates(Mona).GetTemplateAsync(id, Ct)).Members.Select(member => member.Name));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_save_goes_through_after_a_portfolio_of_the_template_turned_unreadable(bool isTakenOutMeanwhile)
+    {
+        long portfolio = await PortfolioAsync(_rami, ("Air programme", _air, ItemVisibility.Public));
+        await Portfolios(_rami).ChangeItemsAsync(Listing(portfolio), Ct);
+        long id = await SaveAsync(_cast.ProjectId, (Mona, _cast.ArtId));
+        ProjectTemplateForm hers = await FormAsync(Mona, id);
+        if (isTakenOutMeanwhile)
+        {
+            ProjectTemplateForm his = await FormAsync(Sami, id);
+            his.PortfolioIds = [];
+            await Templates(Sami).ChangeTemplateAsync(his, Ct);
+            hers.Version = (await Templates(Mona).GetTemplateAsync(id, Ct)).Version;
+        }
+
+        await Portfolios(_rami).SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = portfolio, Visibility = ItemVisibility.Private }, Ct);
+        hers.Name = "Hers";
+        await Templates(Mona).ChangeTemplateAsync(hers, Ct);
+
+        ProjectTemplateDetail seen = await Templates(Mona).GetTemplateAsync(id, Ct);
+        Assert.Equal(("Hers", 0, isTakenOutMeanwhile ? 0 : 1), (seen.Name, seen.Portfolios.Count, seen.PrivatePortfolioCount));
+    }
+
+    [Fact]
+    public async Task Search_finds_no_template()
+    {
+        long id = await Templates(Mona).CreateTemplateAsync(New("Zanzibar"), Ct);
+        ProjectTemplateForm form = await FormAsync(Mona, id);
+        form.Description = "All about Zanzibar.";
+        form.Sections = [new TemplateSectionAnswer(null, "Zanzibar")];
+        await Templates(Mona).ChangeTemplateAsync(form, Ct);
+        ISearchService search = Workspace.Server.Api<ISearchService>(Mona.Browser);
+
+        SearchResults results = await search.SearchAsync(new SearchForm { Text = "Zanzibar" }, Ct);
+
+        Assert.True(results.IsEmpty);
+        foreach (SearchOperator typed in Enum.GetValues<SearchOperator>())
+            Assert.Empty(await search.SuggestAsync(new SearchSuggestForm { Operator = typed, Text = "Zanzibar" }, Ct));
+    }
+
+    [Fact]
+    public async Task A_team_lists_its_own_templates_that_the_reader_may_use()
+    {
+        await Templates(Mona).CreateTemplateAsync(New("Launch"), Ct);
+        NewProjectTemplateForm hidden = New("Hidden");
+        hidden.Visibility = ItemVisibility.Private;
+        await Templates(Mona).CreateTemplateAsync(hidden, Ct);
+        await Templates(_huda).CreateTemplateAsync(new NewProjectTemplateForm { Name = "Flight", TeamId = _air }, Ct);
+
+        Assert.Equal(["Hidden", "Launch"], (await Templates(Mona).GetTeamTemplatesAsync(_cast.ArtId, Ct)).Select(template => template.Name));
+        Assert.Equal(["Launch"], (await Templates(_huda).GetTeamTemplatesAsync(_cast.ArtId, Ct)).Select(template => template.Name));
+        Assert.Equal(["Flight"], (await Templates(Mona).GetTeamTemplatesAsync(_air, Ct)).Select(template => template.Name));
     }
 
     [Fact]
@@ -418,6 +504,38 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(samiMentioned, await Workspace.ToldAsync(Sami, NoticeKind.MentionedInProject));
     }
 
+    [Theory]
+    [InlineData(LeadPart.None)]
+    [InlineData(LeadPart.Owner)]
+    [InlineData(LeadPart.Member)]
+    [InlineData(LeadPart.Mentioned)]
+    public async Task A_project_made_past_its_Target_finish_tells_its_owner_and_the_lead_once_each(LeadPart part)
+    {
+        if (part == LeadPart.Member)
+            await Mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _cast.ProjectId, PersonId = Sami.Id }, Ct);
+
+        if (part == LeadPart.Mentioned)
+            await DescribeAsync(_cast.ProjectId, $"Ask [Sami](hasana:person/{Sami.Id}).");
+
+        long template = await SaveAsync(_cast.ProjectId, (Mona, _cast.ArtId));
+        TestWorkspace.Member owner = part == LeadPart.Owner ? Sami : _cast.Dina;
+        ProjectFromTemplateForm form = Using(template, (owner, _cast.ArtId));
+        form.TargetFinish = MONDAY.AddDays(-3);
+
+        long made = (await Templates(Mona).CreateProjectAsync(form, Ct)).ProjectId;
+        await Workspace.Server.RunCheckAsync<PastTargetFinishWorker>();
+
+        NoticeKind toLead = part switch
+        {
+            LeadPart.Owner => NoticeKind.NamedProjectOwner,
+            LeadPart.Member => NoticeKind.AddedToProject,
+            LeadPart.Mentioned => NoticeKind.MentionedInProject,
+            _ => NoticeKind.PastTargetFinish,
+        };
+        Assert.Equal([toLead], await ToldOfAsync(Sami, made));
+        Assert.Equal([NoticeKind.NamedProjectOwner], await ToldOfAsync(owner, made));
+    }
+
     [Fact]
     public async Task The_owner_is_picked_from_those_who_work_on_the_chosen_teams_projects()
     {
@@ -485,6 +603,16 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
     private async Task<SavedViewSettings> SettingsOfAsync(long projectId, long viewId) =>
         (await Views(Mona).GetViewAsync(new ViewReference { Target = PageOf(projectId), ViewId = viewId }, Ct)).View!.Settings;
 
+    /// <summary>What <paramref name="member" /> was told about the project with <paramref name="projectId" />.</summary>
+    private async Task<List<NoticeKind>> ToldOfAsync(TestWorkspace.Member member, long projectId)
+    {
+        List<NoticeKind> told = new();
+        foreach (InboxQueue queue in Enum.GetValues<InboxQueue>())
+            told.AddRange((await Workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(queue, Ct)).Where(item => item.ProjectId == projectId).Select(item => item.Kind));
+
+        return told;
+    }
+
     private IProjectTemplateService Templates(TestWorkspace.Member member) => Workspace.Server.Api<IProjectTemplateService>(member.Browser);
 
     private IPortfolioService Portfolios(TestWorkspace.Member member) => Workspace.Server.Api<IPortfolioService>(member.Browser);
@@ -494,4 +622,13 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
     private IStatusUpdateService Statuses(TestWorkspace.Member member) => Workspace.Server.Api<IStatusUpdateService>(member.Browser);
 
     private ISavedViewService Views(TestWorkspace.Member member) => Workspace.Server.Api<ISavedViewService>(member.Browser);
+
+    /// <summary>What Sami, who leads Art, is to the project made.</summary>
+    public enum LeadPart
+    {
+        None,
+        Owner,
+        Member,
+        Mentioned,
+    }
 }

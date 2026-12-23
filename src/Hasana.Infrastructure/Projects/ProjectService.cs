@@ -38,10 +38,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         long teamId = form.TeamId!.Value;
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
-
-        await access.RequireWorkAsync(teamId, cancellationToken);
+        await access.RequireCreateAsync(teamId, cancellationToken);
         List<long> memberIds = form.MemberIds.Distinct().ToList();
         if (await db.People.CountAsync(person => memberIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != memberIds.Count)
             throw new RefusedException(Refusal.UnknownPerson);
@@ -283,14 +280,10 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
-            if (project.Kind != ProjectKind.Delivery)
-                throw new RefusedException(Refusal.ProjectDatesNeedDeliveryProject);
-
+            project.Kind.RequireDates();
             DateOnly? start = form.Start is { } startUpdate ? startUpdate.Date : project.StartDate;
             DateOnly? targetFinish = form.TargetFinish is { } targetFinishUpdate ? targetFinishUpdate.Date : project.TargetFinish;
-            if (start > targetFinish)
-                throw new RefusedException(Refusal.ProjectStartAfterTargetFinish);
-
+            start.RequireNotAfter(targetFinish);
             if (start != project.StartDate)
                 activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.StartDateMoved) { FromDate = project.StartDate, ToDate = start });
 

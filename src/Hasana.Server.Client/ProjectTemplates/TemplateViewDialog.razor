@@ -20,8 +20,9 @@
             <ToggleField Id="@($"{Id}-descending")" Label="@Localizer["SortDescending"]" @bind-Value="_draft.Settings.IsSortDescending"/>
         }
         <ToggleField Id="@($"{Id}-done")" Label="@Localizer["GroupDone"]" @bind-Value="_draft.Settings.IsDoneGrouped"/>
-        <span class="label">@Localizer["FilterBuilder"]</span>
-        <FilterGroupEditor Id="@($"{Id}-filter")" Group="_where" Setup="Setup" OnChanged="StateHasChanged"/>
+        <FormSection Legend="@Localizer["FilterBuilder"]">
+            <FilterGroupEditor Id="@($"{Id}-filter")" Group="_where" Setup="Setup" OnChanged="StateHasChanged"/>
+        </FormSection>
     }
 </FormDialog>
 
