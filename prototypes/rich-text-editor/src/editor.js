@@ -11,7 +11,7 @@ import { closeHistory, undo, redo } from '@milkdown/kit/prose/history'
 import { toggleMark, setBlockType } from '@milkdown/kit/prose/commands'
 import { sinkListItem, liftListItem } from '@milkdown/kit/prose/schema-list'
 import { deleteRow, deleteColumn, deleteTable, isInTable, TableMap } from '@milkdown/kit/prose/tables'
-import { find, files, upload, t, lang, log } from './data.js'
+import { find, files, upload, t, lang, log, swipe } from './data.js'
 import { cleanHtml, isBareHtml, mentionOf } from './paste.js'
 
 const ADDRESS = /^hasana:(person|task|team|project|portfolio|attachment)\/(\d+)$/
@@ -85,6 +85,15 @@ export function fillFile(dom, src, alt) {
   else if (f.type.startsWith('audio/')) { dom.classList.add('audio'); add('span', { textContent: name }); add('audio', { src: f.url, controls: true, preload: 'metadata' }) }
   else { dom.classList.add('chip'); add('span', { textContent: `📎 ${name}` }) }
 }
+// Way 1 lets the keyboard select inside a Mention; way 2 keeps the name out of the text a keyboard sees, in a shadow root.
+const mentionView = $view(mention.node, () => node => {
+  const { kind, id } = node.attrs, dom = document.createElement('span'), p = mentionParts(kind, id); dom.className = `mention k-${kind}${p.known ? '' : ' is-private'}`; dom.dataset.mention = `${kind}/${id}`
+  const into = swipe === '2' ? dom.attachShadow({ mode: 'open' }) : dom; dom.contentEditable = 'false'
+  const add = (tag, text, props = {}) => into.append(Object.assign(document.createElement(tag), { textContent: text }, props))
+  if (swipe === '2') into.innerHTML = '<style>.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}i{font-style:normal;font-size:.82em;margin-inline-end:3px;opacity:.75}</style>'
+  add('span', `${t(kind)}: `, { className: 'vh' }); if (p.glyph) add('i', p.glyph, { ariaHidden: 'true' }); add('bdi', p.text)
+  return { dom, ignoreMutation: () => true }
+})
 const fileView = $view(cm.imageSchema.node, () => (node, view, getPos) => {
   const dom = document.createElement('span'); dom.contentEditable = 'false'
   const draw = () => fillFile(dom, node.attrs.src, node.attrs.alt), on = e => { if (node.attrs.src.startsWith(`hasana:attachment/${e.detail}`)) draw() }
@@ -178,8 +187,9 @@ export async function createEditor({ root, markdown = '', label, placeholder, on
           log('input', { input: e.inputType, data: e.data?.slice(0, 40), composing: view.composing })
           // A keyboard's own clipboard types the text in instead of pasting it.
           if (e.inputType === 'insertText' && /^https?:\/\/\S+$|\n/.test(e.data?.trim() ?? '')) { e.preventDefault(); return pasteAddress(view, e.data) || pasteText(view, e.data, ctxOf(parserCtx)) }
-          if (!e.inputType.startsWith('delete')) return false
+          if (!e.inputType.startsWith('delete') && e.inputType !== 'insertText') return false
           const range = deleteRange(view, e)
+          if (range && e.inputType === 'insertText') { e.preventDefault(); view.dispatch(view.state.tr.insertText(e.data ?? '', range.from, range.to).scrollIntoView()); return true }
           if (!range) return false
           e.preventDefault(); view.dispatch(view.state.tr.delete(range.from, range.to).scrollIntoView()); return true
         },
@@ -225,21 +235,19 @@ export async function createEditor({ root, markdown = '', label, placeholder, on
     .use(drop([...cm.schema, ...cm.commands, ...cm.keymap, ...cm.plugins], cm.remarkPreserveEmptyLinePlugin))
     .use([...gfm.schema, ...gfm.commands, ...gfm.keymap, ...gfm.plugins, ...gfm.pasteRules])
     .use(noAlign(gfm.tableCellSchema)).use(noAlign(gfm.tableHeaderSchema))
-    .use(hasanaRemark).use(mention).use(history).use(fileView).use(codeView).use(behaviour).create()
+    .use(hasanaRemark).use(mention).use(history).use(mentionView).use(fileView).use(codeView).use(behaviour).create()
   ctxOf = key => editor.ctx.get(key)
   const view = ctxOf(editorViewCtx)
   // A swipe on a phone's delete key selects letters inside a Mention. ProseMirror would move that selection off the
-  // Mention, so nothing gets deleted; widen it to the whole Mention first.
-  const widen = () => {
+  // Mention, and a keyboard that finds its selection changed gives the swipe up. So leave such a selection alone; when
+  // the delete arrives, deleteRange takes the whole Mention.
+  const leave = e => {
     const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed || !view.dom.contains(sel.anchorNode)) return
-    const range = sel.getRangeAt(0), back = sel.anchorNode !== range.startContainer || sel.anchorOffset !== range.startOffset
-    const edge = (node, offset, end) => { const el = (node.nodeType === 1 ? node : node.parentElement).closest('.mention,.file'); return el && view.dom.contains(el) ? [el.parentNode, [...el.parentNode.childNodes].indexOf(el) + (end ? 1 : 0)] : [node, offset] }
-    const a = edge(range.startContainer, range.startOffset), b = edge(range.endContainer, range.endOffset, true)
-    if (a[0] === range.startContainer && b[0] === range.endContainer) return
-    log('widen'); if (back) sel.setBaseAndExtent(...b, ...a); else sel.setBaseAndExtent(...a, ...b)
+    const inside = n => (n.nodeType === 1 ? n : n.parentElement).closest('.mention,.file')
+    if (inside(sel.anchorNode) || inside(sel.focusNode)) { log('swipe-selection', { text: sel.toString().slice(0, 40) }); e.stopImmediatePropagation() }
   }
-  if (editable) document.addEventListener('selectionchange', widen, true)
-  return { view, destroy: () => { document.removeEventListener('selectionchange', widen, true); return editor.destroy() }, markdown: () => ctxOf(serializerCtx)(view.state.doc).trimEnd(), parse: md => ctxOf(parserCtx)(md), call: (c, p) => ctxOf(commandsCtx).call(c.key, p),
+  if (editable) document.addEventListener('selectionchange', leave, true)
+  return { view, destroy: () => { document.removeEventListener('selectionchange', leave, true); return editor.destroy() }, markdown: () => ctxOf(serializerCtx)(view.state.doc).trimEnd(), parse: md => ctxOf(parserCtx)(md), call: (c, p) => ctxOf(commandsCtx).call(c.key, p),
     html(md) { // stands in for the HTML the server renders
       const div = document.createElement('div'); div.append(DOMSerializer.fromSchema(ctxOf(schemaCtx)).serializeFragment(ctxOf(parserCtx)(md).content))
       div.querySelectorAll('img').forEach(i => { const s = document.createElement('span'); fillFile(s, i.getAttribute('src'), i.alt); i.replaceWith(s) })
@@ -267,6 +275,12 @@ function tableEnter(view) {
   const after = $f.after(d - 2), tr = state.tr
   if (state.doc.resolve(after).nodeAfter?.type.name !== 'paragraph') tr.insert(after, state.schema.nodes.paragraph.create())
   view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(after + 1))).scrollIntoView()); return true
+}
+
+/** The + at a table's edge adds after the last row or column, wherever the cursor is. */
+export function toLastCell(view) {
+  const $f = view.state.selection.$from; let d = $f.depth; while ($f.node(d).type.name !== 'table') d--
+  view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve($f.after(d) - 1), -1)))
 }
 
 // ---- What the bar and the / menu do ----

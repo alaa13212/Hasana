@@ -1,7 +1,7 @@
 // Invented people and work. Nothing here comes from a real organisation.
 export const params = new URLSearchParams(location.search)
 export const lang = params.get('lang') === 'ar' ? 'ar' : 'en'
-export const variant = 'A'
+export const swipe = params.get('swipe') === '2' ? '2' : '1', tableWay = params.get('table') === '2' ? '2' : '1'
 export const isTouch = params.has('touch') || matchMedia('(pointer: coarse)').matches
 const words = {
   en: {
@@ -119,5 +119,5 @@ Literal \\*\\*stars\\*\\* and # and <b>tag</b> and ~5 to 6~ and snake_case_name.
 let queue = []
 const session = Math.random().toString(36).slice(2, 8)
 export function log(type, data = {}) { queue.push({ at: new Date().toISOString(), type, ...data }) }
-export const flush = () => { if (!queue.length) return; const body = JSON.stringify({ session, ua: navigator.userAgent, screen: `${innerWidth}x${innerHeight}`, touch: isTouch, lang, variant, events: queue }); queue = []; navigator.sendBeacon?.('log', body) }
+export const flush = () => { if (!queue.length) return; const body = JSON.stringify({ session, ua: navigator.userAgent, screen: `${innerWidth}x${innerHeight}`, touch: isTouch, lang, swipe, tableWay, events: queue }); queue = []; navigator.sendBeacon?.('log', body) }
 if (!params.has('nolog')) { setInterval(flush, 3000); addEventListener('pagehide', flush); addEventListener('error', e => log('error', { message: e.message, stack: e.error?.stack?.slice(0, 600) })); addEventListener('unhandledrejection', e => log('error', { message: String(e.reason?.stack ?? e.reason).slice(0, 600) })) }

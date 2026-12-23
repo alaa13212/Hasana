@@ -2,12 +2,12 @@
 import { createEditor, TextSelection } from './editor.js'
 import { createMenu } from './menu.js'
 import { createBar, followKeyboard } from './bar.js'
-import { t, lang, isTouch, samples, params, find, files, uploading, log } from './data.js'
+import { t, lang, swipe, tableWay, isTouch, samples, params, find, files, uploading, log } from './data.js'
 
 const $ = s => document.querySelector(s), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.classList.add(isTouch ? 'touch' : 'mouse')
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t) })
-for (const [key, value] of [['lang', lang]]) document.querySelectorAll(`[data-set-${key}]`).forEach(b => { const v = b.dataset[`set${key[0].toUpperCase()}${key.slice(1)}`]; b.setAttribute('aria-pressed', v === value); b.onclick = () => { const p = new URLSearchParams(location.search); p.set(key, v); location.search = p } })
+for (const [key, value] of [['lang', lang], ['swipe', swipe], ['table', tableWay]]) document.querySelectorAll(`[data-set-${key}]`).forEach(b => { const v = b.dataset[`set${key[0].toUpperCase()}${key.slice(1)}`]; b.setAttribute('aria-pressed', v === value); b.onclick = () => { const p = new URLSearchParams(location.search); p.set(key, v); location.search = p } })
 followKeyboard()
 
 let failing = false
