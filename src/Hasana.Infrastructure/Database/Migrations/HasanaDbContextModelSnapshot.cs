@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222181327_AddExpandedSubtasks";
+    public override string LastMigrationId => "20261223212921_GroupMyTasksBySections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4519,6 +4519,42 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("held_conflicts");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskFold", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long?>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_my_task_folds");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_my_task_folds_section_id");
+
+                var index = b.HasIndex("PersonId", "SectionId", "Kind")
+                    .IsUnique()
+                    .HasDatabaseName("ix_my_task_folds_person_id_section_id_kind");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("my_task_folds");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>
             {
                 b.Property<long>("PersonId")
@@ -4528,6 +4564,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
+
+                b.Property<bool>("HasLeft")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_left");
 
                 b.Property<bool>("IsBack")
                     .HasColumnType("boolean")
@@ -7069,6 +7109,26 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_held_conflicts_tasks_task_id");
 
                 b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskFold", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_my_task_folds_people_person_id");
+
+                b.HasOne("Hasana.Domain.Tasks.MyTaskSection", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_my_task_folds_my_task_sections_section_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Section");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>

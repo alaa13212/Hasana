@@ -448,9 +448,10 @@ internal static class DefaultServerAnswers
         server.Answer<ISavedSearchService>(service => service.RenameSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.MoveSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.DeleteSavedSearchAsync(default, default));
-        server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
+        server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of());
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
+        server.Answer<IMyWorkService>(service => service.SetFoldAsync(default!, default));
         server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
         server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IMyWorkService>(service => service.RemoveSectionAsync(default, default));

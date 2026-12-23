@@ -246,5 +246,5 @@ public sealed class UpNextTests : LocalisedContextBase
         new TodayView([], owed.Select(ofKind => new TodayAnswer(new OwedOnTask(id, $"Task {id}", ofKind), false)).ToList(), [], []));
 
     private void AnswerMine(params MyTaskRow[] rows) =>
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks(rows, [], []));
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of(rows));
 }

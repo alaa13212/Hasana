@@ -120,7 +120,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
 
         Assert.Equal(tasksBefore, await CountTasksNamedShipInMayAsync());
         MyTasks mine = await _workspace.Server.Api<IMyWorkService>(_mona.Browser).GetMyTasksAsync(new MyTasksQuery(), Ct);
-        Assert.DoesNotContain(mine.YourMove.Concat(mine.WaitingOnOthers).Concat((mine.Sections ?? []).SelectMany(section => section.Tasks)), row => row.Task.Name == "Ship in May");
+        Assert.DoesNotContain(mine.YourMove.Concat(mine.WaitingOnOthers), row => row.Task.Name == "Ship in May");
     }
 
     [Fact]

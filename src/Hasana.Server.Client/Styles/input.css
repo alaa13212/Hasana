@@ -4192,6 +4192,53 @@
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
 
+    /* What waits on others or is completed folds at the foot of its group, under the names of its tasks. */
+    .expand-button.my-task-fold-button {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        inline-size: auto;
+        block-size: auto;
+        min-block-size: 2.5rem;
+        padding-inline: 0.25rem 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .my-task-fold-button .section-count {
+        margin-inline-start: 0.25rem;
+    }
+
+    .task-table .my-task-fold-button {
+        margin-inline-start: calc(var(--task-name-start) - 0.25rem);
+    }
+
+    .task-table .my-task-fold-button::after {
+        content: none;
+    }
+
+    .task-section > .section-heading > .back-mark {
+        margin-inline-start: 0.5rem;
+    }
+
+    .my-task-waiting :is(.task-name, .card-link, .task-cell, .card-facts) {
+        opacity: 0.72;
+    }
+
+    .waits-on {
+        min-inline-size: 0;
+        overflow: hidden;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .task-name-line > .waits-on {
+        flex: none;
+        max-inline-size: 50%;
+    }
+
     .task-table .badge.status-badge {
         font-weight: 400;
     }
@@ -4336,27 +4383,28 @@
             padding-inline-start: var(--task-fold-lane);
         }
 
-        /* What a person owes keeps its date in sight, on a line of its own under the name. */
-        .task-name-line:has(> .owed-marks) {
+        /* What a person owes keeps its date in sight, and what waits its names, on a line of its own under the name. */
+        .task-name-line:has(> :is(.owed-marks, .waits-on)) {
             flex-wrap: wrap;
             row-gap: 0.15rem;
         }
 
-        .task-table .list-row > .task-cell-name:has(.owed-marks) {
+        .task-table .list-row > .task-cell-name:has(:is(.owed-marks, .waits-on)) {
             align-items: flex-start;
         }
 
-        .task-cell-name:has(.owed-marks) > .check-circle {
+        .task-cell-name:has(:is(.owed-marks, .waits-on)) > .check-circle {
             margin-block-start: 0.2rem;
         }
 
-        .task-name-line:has(> .owed-marks) > .task-name {
+        .task-name-line:has(> :is(.owed-marks, .waits-on)) > .task-name {
             max-inline-size: calc(100% - 2.1rem);
         }
 
-        .task-name-line > .owed-marks {
+        .task-name-line > :is(.owed-marks, .waits-on) {
             flex: 1 0 100%;
             order: 1;
+            max-inline-size: 100%;
         }
 
         .task-table .list-row > .task-cell {
@@ -4908,6 +4956,28 @@
         scrollbar-width: thin;
     }
 
+    /* A column of My Tasks scrolls its cards and its folds together. */
+    .my-column-body {
+        flex: 0 1 auto;
+        min-block-size: 3rem;
+        margin-inline: -0.5rem;
+        padding-inline: 0.5rem;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .my-column-body .board-cards {
+        overflow: visible;
+    }
+
+    .my-column-body .my-task-fold {
+        margin-block-start: 0.25rem;
+    }
+
+    .my-task-fold > .board-cards {
+        min-block-size: 0;
+    }
+
     .board-cards > .board-card {
         flex: none;
     }
@@ -4946,6 +5016,12 @@
         min-inline-size: 0;
         text-align: start;
         overflow-wrap: anywhere;
+    }
+
+    .card-note {
+        display: flex;
+        min-inline-size: 0;
+        padding-inline-start: 1.65rem;
     }
 
     .card-facts {

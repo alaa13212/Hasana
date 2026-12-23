@@ -16,16 +16,27 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
             && await db.Tasks.Where(TaskWaits.IS_BLOCKED).AnyAsync(blocked => blocked.Id == task.Id, cancellationToken))
             return null;
 
-        await db.HoldPersonSharedAsync(personId, cancellationToken);
-        MyTaskPlace? place = await db.MyTaskPlaces.FindAsync([personId, task.Id], cancellationToken);
-        MovedTaskPlace moved = new() { PersonId = personId, TaskId = task.Id, RankBefore = place?.Rank, IsBackBefore = place?.IsBack ?? false };
-        if (place is null)
-            db.MyTaskPlaces.Add(place = new MyTaskPlace { PersonId = personId, TaskId = task.Id });
-
-        place.Rank = MyTaskPlace.RankOf(clock.GetUtcNow());
+        (MyTaskPlace place, MovedTaskPlace moved) = await PutOnTopAsync(personId, task.Id, cancellationToken);
         place.IsBack = true;
-        moved.RankAfter = place.Rank;
         return moved;
+    }
+
+    public async Task<MovedTaskPlace?> ReopenAsync(TaskItem task, DateTimeOffset closedAt, CancellationToken cancellationToken)
+    {
+        if (task.AssigneeId is not { } personId)
+            return null;
+
+        (MyTaskPlace place, MovedTaskPlace moved) = await PutOnTopAsync(personId, task.Id, cancellationToken);
+        if (closedAt < clock.GetUtcNow() - MyTaskPlace.COMPLETED_SPAN)
+            place.PutIn(null);
+
+        return moved;
+    }
+
+    public async Task KeepSectionsAsync(long taskId, CancellationToken cancellationToken)
+    {
+        foreach (MyTaskPlace place in await db.MyTaskPlaces.Where(place => place.TaskId == taskId && place.HasLeft).ToListAsync(cancellationToken))
+            place.HasLeft = false;
     }
 
     public async Task ArrangeAsync(Arrangement arrangement, CancellationToken cancellationToken)
@@ -71,6 +82,20 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
             if (await db.MyTaskPlaces.FindAsync([before.PersonId, before.TaskId], cancellationToken) is { } place && before.PutBack(place))
                 db.MyTaskPlaces.Remove(place);
         }
+    }
+
+    /// <summary>Puts the task with <paramref name="taskId" /> above everything on the person's My Tasks, in the group it is in.</summary>
+    private async Task<(MyTaskPlace Place, MovedTaskPlace Moved)> PutOnTopAsync(long personId, long taskId, CancellationToken cancellationToken)
+    {
+        await db.HoldPersonSharedAsync(personId, cancellationToken);
+        MyTaskPlace? place = await db.MyTaskPlaces.FindAsync([personId, taskId], cancellationToken);
+        MovedTaskPlace moved = new() { PersonId = personId, TaskId = taskId, RankBefore = place?.Rank, IsBackBefore = place?.IsBack ?? false };
+        if (place is null)
+            db.MyTaskPlaces.Add(place = new MyTaskPlace { PersonId = personId, TaskId = taskId });
+
+        place.Rank = MyTaskPlace.RankOf(clock.GetUtcNow());
+        moved.RankAfter = place.Rank;
+        return (place, moved);
     }
 
     /// <summary>Holds a task that has a finish to start blocking task, and answers whether it has one.</summary>

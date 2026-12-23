@@ -68,7 +68,7 @@
     public EventCallback<StatusRequest> OnStatus { get; set; }
 
     private MyTaskRow? RowOf(AttentionLine line) =>
-        Mine is { } mine && line.TaskId is { } taskId ? mine.YourMove.Concat((mine.Sections ?? []).SelectMany(section => section.Tasks)).FirstOrDefault(row => row.Task.Id == taskId) : null;
+        Mine is { } mine && line.TaskId is { } taskId ? mine.YourMove.FirstOrDefault(row => row.Task.Id == taskId) : null;
 
     private Task OpenAsync(MouseEventArgs click, AttentionLine line) =>
         click is { CtrlKey: false, MetaKey: false, ShiftKey: false } ? OnOpen.InvokeAsync(line) : Task.CompletedTask;

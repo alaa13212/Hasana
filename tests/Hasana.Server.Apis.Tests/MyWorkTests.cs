@@ -206,45 +206,6 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task My_own_sections_hold_the_tasks_I_drag_into_them_in_order_and_removing_one_returns_its_tasks_to_Your_move()
-    {
-        long first = await _mona.QuickAddOwnAsync(_project, "First");
-        long second = await _mona.QuickAddOwnAsync(_project, "Second");
-        long third = await _mona.QuickAddOwnAsync(_project, "Third");
-        long later = await Work(_mona).AddSectionAsync(new NewMyTaskSectionForm { Name = "Later" }, Ct);
-        long someday = await Work(_mona).AddSectionAsync(new NewMyTaskSectionForm { Name = "Someday" }, Ct);
-
-        await Work(_mona).MoveAsync(new MoveMyTaskForm { TaskId = first, SectionId = later }, Ct);
-        await Work(_mona).MoveAsync(new MoveMyTaskForm { TaskId = second, SectionId = later, BeforeTaskId = first }, Ct);
-
-        MyTasks mine = await MineAsync(_mona);
-        Assert.Equal([third], Ids(mine.YourMove));
-        Assert.Equal([("Later", new[] { second, first }), ("Someday", Array.Empty<long>())],
-            mine.Sections!.Select(section => (section.Name, Ids(section.Tasks))));
-
-        await Work(_mona).RenameSectionAsync(new RenameMyTaskSectionForm { SectionId = someday, Name = "Next month" }, Ct);
-        await Work(_mona).RemoveSectionAsync(later, Ct);
-
-        mine = await MineAsync(_mona);
-        Assert.Equal(new[] { first, second, third }.Order(), Ids(mine.YourMove).Order());
-        Assert.Equal(["Next month"], mine.Sections!.Select(section => section.Name));
-        Assert.Empty((await MineAsync(_sara)).Sections ?? []);
-    }
-
-    [Fact]
-    public async Task Nobody_moves_into_renames_or_removes_another_persons_section_and_a_section_needs_a_name()
-    {
-        long task = await _sara.QuickAddOwnAsync(_project, "Sketch");
-        long monas = await Work(_mona).AddSectionAsync(new NewMyTaskSectionForm { Name = "Later" }, Ct);
-
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => Work(_sara).MoveAsync(new MoveMyTaskForm { TaskId = task, SectionId = monas }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => Work(_sara).RenameSectionAsync(new RenameMyTaskSectionForm { SectionId = monas, Name = "Mine" }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => Work(_sara).RemoveSectionAsync(monas, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingSectionName, () => Work(_mona).AddSectionAsync(new NewMyTaskSectionForm { Name = " " }, Ct));
-        Assert.Equal(["Later"], (await MineAsync(_mona)).Sections!.Select(section => section.Name));
-    }
-
-    [Fact]
     public async Task Live_updates_tell_a_person_and_nobody_else_that_their_Inbox_changed()
     {
         long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
@@ -394,7 +355,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_task_keeps_its_place_while_more_answers_due_no_sooner_come_to_be_owed_on_it()
+    public async Task A_task_goes_on_top_when_another_answer_comes_to_be_owed_on_it()
     {
         long first = await _mona.QuickAddOwnAsync(_project, "First");
         long second = await _mona.QuickAddOwnAsync(_project, "Second");
@@ -408,8 +369,8 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         await AskAsync(first, Today.AddDays(8));
 
         MyTasks mine = await MineAsync(_sara);
-        Assert.Equal([second, first], Ids(mine.YourMove));
-        Assert.Equal([2, 2], mine.YourMove[1].Owed.Select(owed => owed.Count));
+        Assert.Equal([first, second], Ids(mine.YourMove));
+        Assert.Equal([2, 2], mine.YourMove[0].Owed.Select(owed => owed.Count));
     }
 
     [Fact]

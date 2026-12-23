@@ -3732,12 +3732,6 @@
   <data name="NothingYourMove" xml:space="preserve">
     <value>لا شيء بانتظارك.</value>
   </data>
-  <data name="NothingWaiting" xml:space="preserve">
-    <value>لا شيء بانتظار الآخرين.</value>
-  </data>
-  <data name="NothingCompletedThisWeek" xml:space="preserve">
-    <value>لم يكتمل شيء خلال الأيام السبعة الماضية.</value>
-  </data>
   <data name="BackToYou" xml:space="preserve">
     <value>عادت إليك</value>
   </data>
@@ -6632,5 +6626,14 @@
   </data>
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>أظهِر {0} على المخطط الزمني</value>
+  </data>
+  <data name="RecentlyAssigned" xml:space="preserve">
+    <value>المسندة حديثًا</value>
+  </data>
+  <data name="WaitingOnNames" xml:space="preserve">
+    <value>بانتظار {0}</value>
+  </data>
+  <data name="NoMoveMatchesFilter" xml:space="preserve">
+    <value>لا مهمة بانتظارك تطابق عامل التصفية.</value>
   </data>
 </root>
