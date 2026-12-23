@@ -6,6 +6,7 @@
        B  a ring before the name
        C  the heading's own line fills up
      and three forms of the widget (1 table, 2 split bars, 3 side card).
+     CHOSEN after round 1, and what it opens on: A, split bars with in review and awaiting decision apart, tasks in no section left out.
      Invented data, in memory only: every change resets on reload. -->
 <html lang="en">
 <head>
@@ -17,7 +18,7 @@
 --b1:light-dark(oklch(100% 0 0),oklch(21.5% .006 250));--b2:light-dark(oklch(97.2% .003 160),oklch(18.5% .006 250));--b3:light-dark(oklch(91.5% .004 160),oklch(30% .008 250));
 --fg:light-dark(oklch(24% .012 250),oklch(93% .006 250));--mut:light-dark(oklch(48% .01 250),oklch(71% .01 250));
 --pri:light-dark(oklch(47% .085 172),oklch(70% .1 172));--pric:light-dark(oklch(98.5% .01 172),oklch(18% .03 172));--pris:light-dark(oklch(94% .03 172),oklch(28% .04 172));
---err:light-dark(oklch(54% .19 25),oklch(72% .16 25));--rev:light-dark(oklch(55% .15 295),oklch(72% .12 295));--open:light-dark(oklch(82% .008 200),oklch(42% .01 250))}
+--err:light-dark(oklch(54% .19 25),oklch(72% .16 25));--rev:light-dark(oklch(55% .15 295),oklch(72% .12 295));--dec:light-dark(oklch(74% .15 70),oklch(80% .14 75));--open:light-dark(oklch(82% .008 200),oklch(42% .01 250))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--b1);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
@@ -74,7 +75,7 @@ table{width:100%;border-collapse:collapse;margin-top:6px}th{font-weight:500;colo
 td.n,th.n{text-align:end;width:1%;white-space:nowrap}td .lnk{font-weight:600}td.z,.z{color:var(--mut)}td .bar{width:100%;min-width:70px}.pc{display:grid;grid-template-columns:1fr 66px;gap:10px;align-items:center}tr.all td{font-weight:600;border-top:2px solid var(--b3)}
 .secn{font-weight:500}
 .sb{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2.6fr) 74px;gap:12px;align-items:center;min-height:38px}.sb .tr{height:18px;display:flex;gap:2px}.sb .tr button{color:light-dark(#fff,#111)!important;border:0;padding:0;height:100%;min-width:4px;border-radius:3px;color:#fff;font-size:11px;overflow:hidden}.sb .tr button:hover{filter:brightness(1.12)}
-.sb .tr button.rest{color:var(--fg)!important}.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);padding:4px 0 6px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
+.sb .tr button.dec{color:#111!important}.sb .tr button.rest{color:var(--fg)!important}.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);padding:4px 0 6px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
 .s3{padding:9px 0;border-bottom:1px solid color-mix(in oklab,var(--b3) 70%,transparent)}.s3:last-child{border:0}.s3 .l{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}.s3 .fx{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:13px;margin-top:3px}
 .crd{border-top:1px solid var(--b3);padding:10px 0}.crd dl{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;margin:7px 0 0}.crd dl div{display:flex;justify-content:space-between;font-size:14px}.crd dt{color:var(--mut)}.crd dd{margin:0}
 /* phone */
@@ -92,7 +93,7 @@ td.n,th.n{text-align:end;width:1%;white-space:nowrap}td .lnk{font-weight:600}td.
 <script>
 'use strict';
 const $=s=>document.querySelector(s),TODAY=new Date(2026,11,23,12);
-const ui={v:'a',tab:'list',wd:'1',words:'count',kind:'delivery',bk:'health',num:'shown',done:'all',mine:0,link:null,rej:'done',sub:'no',mil:'yes',figs:'rec',empty:'none',fin:'check',home:0,ar:0,phone:0,theme:'',fold:{}};
+const ui={v:'a',tab:'list',wd:'2',words:'count',kind:'delivery',bk:'health',num:'shown',done:'all',mine:0,link:null,rej:'done',sub:'no',mil:'yes',figs:'rec',empty:'none',fin:'check',home:0,ar:0,phone:0,theme:'',fold:{}};
 const _=(e,a)=>ui.ar?a:e,n_=x=>x[ui.ar?1:0],esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const NAMES={a:'Bar and count',b:'Ring',c:'The line fills up'};
 const P={you:['Noor','نور'],lina:['Lina','لينا'],sami:['Sami','سامي'],omar:['Omar','عمر'],'':['','']};
@@ -119,7 +120,7 @@ const closed=t=>t.st=='done'||t.st=='rej',late=t=>!closed(t)&&t.st!='rev'&&t.st!
 const secs=()=>DATA[ui.kind],PN={delivery:['Store relaunch','إعادة إطلاق المتجر'],backlog:['Store bugs and requests','أعطال المتجر وطلباته']};
 const nm=s=>s.n?n_(s.n):_('No section','بلا قسم');
 /* what the list shows */
-const LK={open:t=>!closed(t),done:closed,late,rev:t=>t.st=='rev',dec:t=>t.st=='dec',who:t=>!closed(t)&&!t.w,rd:t=>t.st=='rev'||t.st=='dec',rest:t=>!closed(t)&&!late(t)&&t.st!='rev'&&t.st!='dec',week:t=>closed(t)&&t.ago<=7,all:()=>1};
+const LK={open:t=>!closed(t),done:closed,late,rev:t=>t.st=='rev',dec:t=>t.st=='dec',who:t=>!closed(t)&&!t.w,rest:t=>!closed(t)&&!late(t)&&t.st!='rev'&&t.st!='dec',week:t=>closed(t)&&t.ago<=7,all:()=>1};
 const shown=s=>s.t.filter(t=>(ui.link?(s.id==ui.link.s||ui.link.s=='*')&&LK[ui.link.f](t):ui.done=='all'||(ui.done=='open'?!closed(t):!closed(t)||t.ago<=14))&&(!ui.mine||t.w=='you'));
 const filtered=()=>ui.mine||ui.link||ui.done!='all';
 /* what is counted */
@@ -134,14 +135,14 @@ const pct=s=>s.all?Math.floor(s.done/s.all*100):0;
 const words=s=>health()?_(`${s.open} open, ${s.fort} done in 14 days`,`${s.open} مفتوحة، ${s.fort} منجزة في 14 يوماً`):ui.words=='pct'?pct(s)+'%':ui.words=='left'?_(`${s.open} left`,`بقي ${s.open}`):_(`${s.done} of ${s.all}`,`${s.done} من ${s.all}`);
 const say_=s=>_(`${s.done} of ${s.all} completed. Open: ${s.open}, late: ${s.late}, in review: ${s.rev}, awaiting decision: ${s.dec}`,`اكتمل ${s.done} من ${s.all}. مفتوحة: ${s.open}، متأخرة: ${s.late}، قيد المراجعة: ${s.rev}، بانتظار قرار: ${s.dec}`);
 const ring=p=>`<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><circle class="p" cx="10" cy="10" r="7" pathLength="100" stroke-dasharray="${p} 100" transform="rotate(-90 10 10)"/></svg>`;
-function mark(sec){if(noMark())return['','',''];const s=stats(sec),n=shown(sec).length,extra=ui.num=='shown'&&(ui.mine||ui.link)&&n!=s.all?` <span>· ${_(n+' shown','المعروض '+n)}</span>`:'';
+function mark(sec){if(!sec.n)return['',ui.tab=='board'?`<span class="mk">${shown(sec).length}</span>`:'',''];if(noMark())return['','',''];const s=stats(sec),n=shown(sec).length,extra=ui.num=='shown'&&(ui.mine||ui.link)&&n!=s.all?` <span>· ${_(n+' shown','المعروض '+n)}</span>`:'';
  if(!s.all)return['',`<span class="mk">${ui.empty=='zero'?words(s):''}${extra}</span>`,ui.v=='c'?'<span class="line"></span>':''];
  const fin=s.done==s.all&&!health(),t=`title="${esc(say_(s))}"`,w=fin&&ui.fin=='check'?_(`All ${s.all} done`,`اكتملت كلها، ${s.all}`):words(s),ch=fin&&ui.fin=='check'?'<span class="fin">✓</span>':'';
  if(health())return['',`<span class="mk" ${t}>${w}${extra}</span>`,ui.v=='c'?'<span class="line"></span>':''];
  if(ui.v=='a')return['',`<span class="mk" ${t}>${ch||`<span class="bar"><i style="width:${pct(s)}%"></i></span>`}${w}${extra}</span>`,''];
  if(ui.v=='b')return[ch||ring(pct(s)),`<span class="mk" ${t}>${w}${extra}</span>`,''];
  return['',`<span class="mk" ${t}>${ch}${w}${extra}</span>`,`<span class="line"><i style="width:${pct(s)}%"></i></span>`]}
-const head=(s,fold=1)=>{const m=mark(s);return `<div class="hd">${fold?`<button class="fold" data-a="fold:${s.id}" aria-expanded="${!ui.fold[s.id]}" aria-label="${_('Fold','طي')} ${esc(nm(s))}"><i>⌄</i></button>`:''}${m[0]}<h2 class="nm" dir="auto">${esc(nm(s))}</h2>${m[1]}${m[2]}</div>`};
+const head=(s,fold=1)=>{const m=mark(s);return `<div class="hd">${fold&&s.n?`<button class="fold" data-a="fold:${s.id}" aria-expanded="${!ui.fold[s.id]}" aria-label="${_('Fold','طي')} ${esc(nm(s))}"><i>⌄</i></button>`:''}${m[0]}<h2 class="nm" dir="auto">${esc(nm(s))}</h2>${m[1]}${m[2]}</div>`};
 const ck=t=>`<button class="ck ${t.st=='done'?'x':t.st=='rej'?'r':''} ${t.m?'m':''}" data-a="tick:${t.id}" aria-label="${_('Completed','مكتملة')}">${t.st=='done'?'✓':t.st=='rej'?'✕':''}</button>`;
 const due=t=>`<span class="sm ${late(t)?'err':'mut'}">${day(t.due)}</span>`;
 const vis=()=>secs().filter(s=>(s.n||s.t.length)&&(!ui.link||shown(s).length));
@@ -151,17 +152,17 @@ function timeline(){const a=-21,b=21,x=d=>Math.max(0,Math.min(100,(d-a)/(b-a)*10
 /* ---------- the widget ---------- */
 const FIG={open:['Open','مفتوحة'],late:['Late','متأخرة'],rev:['In review','قيد المراجعة'],dec:['Awaiting decision','بانتظار قرار'],who:['Nobody assigned','بلا مُسنَد إليه'],week:['Completed, 7 days','مكتملة، 7 أيام'],next:['Next date','أقرب تاريخ']};
 const figs=()=>ui.figs=='all'?Object.keys(FIG):['open','late','rev','dec'];
-const wsecs=()=>secs().filter(s=>s.n||s.t.length);
+const wsecs=()=>secs().filter(s=>s.n);
 const num=(id,k,v)=>k=='next'?`<span class="mut">${day(v)}</span>`:v?`<button class="lnk ${k=='late'?'err':''}" data-a="link:${id}:${k}">${v}</button>`:'<span class="z">0</span>';
 const sname=s=>`<button class="lnk secn" data-a="link:${s.id}:all" dir="auto">${esc(nm(s))}</button>`;
 const total=()=>{const r={};wsecs().map(s=>stats(s,1)).forEach(s=>Object.keys(s).forEach(k=>r[k]=k=='next'?Math.min(r[k]??Infinity,s[k]):(r[k]||0)+s[k]));return r};
 const prog=s=>health()?`<span class="mut">${_(`${s.fort} in 14 days`,`${s.fort} في 14 يوماً`)}</span>`:s.all?`<span class="pc"><span class="bar"><i style="width:${pct(s)}%"></i></span><span class="sm">${_(`${s.done} of ${s.all}`,`${s.done} من ${s.all}`)}</span></span>`:`<span class="z">${_('No tasks','لا مهام')}</span>`;
 const PH=()=>ui.phone||innerWidth<700;
 function table(){const F=figs(),R=wsecs().map(s=>[s,stats(s,1)]);const all=total();
- if(PH())return [...R,[null,all]].map(([s,x])=>`<div class="crd"><b>${s?sname(s):_('Whole project','المشروع كله')}</b>${prog(x)}${x.all?`<dl>${F.map(k=>`<div><dt>${n_(FIG[k])}</dt><dd>${num(s?s.id:'*',k,x[k])}</dd></div>`).join('')}</dl>`:''}</div>`).join('');
- return `<table><tr><th>${_('Section','القسم')}</th><th>${_('Completed','مكتملة')}</th>${F.map(k=>`<th class="n">${n_(FIG[k])}</th>`).join('')}</tr>${[...R,[null,all]].map(([s,x])=>`<tr class="${s?'':'all'}"><td>${s?sname(s):_('Whole project','المشروع كله')}</td><td style="width:32%">${prog(x)}</td>${F.map(k=>`<td class="n">${x.all?num(s?s.id:'*',k,x[k]):''}</td>`).join('')}</tr>`).join('')}</table>`}
-const SEG=[['done','var(--pri)',['Completed','مكتملة']],['rd','var(--rev)',['In review or awaiting decision','قيد المراجعة أو بانتظار قرار']],['late','var(--err)',['Late','متأخرة']],['rest','var(--open)',['Other open','مفتوحة أخرى']]];
-function split(){const R=wsecs().map(s=>{const x=stats(s,1);return[s,{...x,done:health()?x.fort:x.done,rd:x.rev+x.dec,rest:x.open-x.rev-x.dec-x.late}]}),mx=Math.max(...R.map(([,x])=>x.done+x.open));
+ if(PH())return [...R,[null,all]].map(([s,x])=>`<div class="crd"><b>${s?sname(s):_('All sections','كل الأقسام')}</b>${prog(x)}${x.all?`<dl>${F.map(k=>`<div><dt>${n_(FIG[k])}</dt><dd>${num(s?s.id:'*',k,x[k])}</dd></div>`).join('')}</dl>`:''}</div>`).join('');
+ return `<table><tr><th>${_('Section','القسم')}</th><th>${_('Completed','مكتملة')}</th>${F.map(k=>`<th class="n">${n_(FIG[k])}</th>`).join('')}</tr>${[...R,[null,all]].map(([s,x])=>`<tr class="${s?'':'all'}"><td>${s?sname(s):_('All sections','كل الأقسام')}</td><td style="width:32%">${prog(x)}</td>${F.map(k=>`<td class="n">${x.all?num(s?s.id:'*',k,x[k]):''}</td>`).join('')}</tr>`).join('')}</table>`}
+const SEG=[['done','var(--pri)',['Completed','مكتملة']],['rev','var(--rev)',['In review','قيد المراجعة']],['dec','var(--dec)',['Awaiting decision','بانتظار قرار']],['late','var(--err)',['Late','متأخرة']],['rest','var(--open)',['Other open','مفتوحة أخرى']]];
+function split(){const R=wsecs().map(s=>{const x=stats(s,1);return[s,{...x,done:health()?x.fort:x.done,rest:x.open-x.rev-x.dec-x.late}]}),mx=Math.max(...R.map(([,x])=>x.done+x.open));
  return `<div class="leg">${SEG.map(g=>`<span><i style="background:${g[1]}"></i>${g[0]=='done'&&health()?_('Completed in 14 days','مكتملة في 14 يوماً'):n_(g[2])}</span>`).join('')}</div>${R.map(([s,x])=>`<div class="sb">${sname(s)}<span class="tr">${SEG.map(g=>x[g[0]]?`<button class="${g[0]}" style="width:${x[g[0]]/mx*100}%;background:${g[1]}" data-a="link:${s.id}:${g[0]}" aria-label="${n_(g[2])}: ${x[g[0]]}" title="${n_(g[2])}: ${x[g[0]]}">${x[g[0]]}</button>`:'').join('')}</span><span class="sm mut">${x.all?(health()?_(x.open+' open',x.open+' مفتوحة'):words({...x})):_('No tasks','لا مهام')}</span></div>`).join('')}`}
 function small(){return wsecs().map(s=>{const x=stats(s,1),F=figs().filter(k=>k!='open'&&k!='next'&&x[k]);return `<div class="s3"><div class="l">${sname(s)}<span class="sm mut">${x.all?words(x):_('No tasks','لا مهام')}</span></div>${x.all&&!health()?`<span class="bar"><i style="width:${pct(x)}%"></i></span>`:''}${F.length?`<div class="fx">${F.map(k=>`<button class="lnk ${k=='late'?'err':'mut'}" data-a="link:${s.id}:${k}">${x[k]} ${n_(FIG[k]).toLowerCase()}</button>`).join('')}</div>`:''}</div>`}).join('')}
 const widget=()=>`<section class="box"><h2>${_('Sections','الأقسام')}${ui.home?` <span class="mut sm">${n_(PN[ui.kind])} ⌄</span>`:''}</h2>${ui.wd=='1'?table():ui.wd=='2'?split():small()}</section>`;
