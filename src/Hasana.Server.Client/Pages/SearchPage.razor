@@ -7,10 +7,12 @@
 @using Hasana.Application.Search
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject ISearchService Search
 @inject ISavedSearchService SavedSearches
 @inject NavigationManager Navigation
+@inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -251,6 +253,12 @@
 
     /// <summary>The id of the saved search the page open in <paramref name="navigation" /> shows; null on any other page or for none.</summary>
     public static long? SavedIdOf(NavigationManager navigation) => IsSearching(navigation) ? SearchAddress.ReadSaved(new Uri(navigation.Uri).Query) : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        await OrganisationCalendar.ReadAsync(CancellationToken.None);
+    }
 
     protected override async Task OnParametersSetAsync()
     {

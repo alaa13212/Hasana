@@ -13,7 +13,10 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IDisposable
     private readonly NavigationManager _navigation;
     private readonly ILogger<OrganisationCalendar> _logger;
     private WorkingCalendar? _current;
-    private Task<WorkingCalendar>? _read;
+    private Task<WorkingCalendar?>? _read;
+    private long _lastRead;
+
+    /// <summary>The page the last read was for; null before the first and after one that failed.</summary>
     private string? _readFor;
 
     public CascadingValueSource<WorkingCalendar?> Cascade { get; }
@@ -28,14 +31,13 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IDisposable
         _navigation.LocationChanged += ReadForPageOpened;
     }
 
-    public Task<WorkingCalendar> ReadAsync(CancellationToken cancellationToken)
+    public Task<WorkingCalendar?> ReadAsync(CancellationToken cancellationToken)
     {
         string page = _navigation.PagePath();
-        if (_read is null or { IsFaulted: true } or { IsCanceled: true } || _readFor != page)
+        if (_read is null || _readFor != page)
         {
             _readFor = page;
-            _read = FetchAsync();
-            _ = ShowAsync(_read);
+            _read = FetchAsync(page);
         }
 
         return _read.WaitAsync(cancellationToken);
@@ -43,27 +45,30 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IDisposable
 
     public void Dispose() => _navigation.LocationChanged -= ReadForPageOpened;
 
-    private async Task<WorkingCalendar> FetchAsync() => new(await _calendars.GetCalendarSettingsAsync(CancellationToken.None), _clock);
-
-    /// <summary>Hands what <paramref name="read" /> brings to every component, unless a later page is open; they keep the calendar they have when it fails.</summary>
-    private async Task ShowAsync(Task<WorkingCalendar> read)
+    /// <summary>Reads the settings for <paramref name="page" /> and hands the calendar to every component, unless a later read has started; a read that fails leaves them the one they have.</summary>
+    private async Task<WorkingCalendar?> FetchAsync(string page)
     {
+        long read = ++_lastRead;
         WorkingCalendar calendar;
         try
         {
-            calendar = await read;
+            calendar = new WorkingCalendar(await _calendars.GetCalendarSettingsAsync(CancellationToken.None), _clock);
         }
         catch (Exception exception)
         {
-            _logger.LogWarning(exception, "Organisation calendar: reading the settings for page {Page} failed.", _readFor);
-            return;
+            _logger.LogWarning(exception, "Organisation calendar: reading the settings for page {Page} failed.", page);
+            if (read == _lastRead)
+                _readFor = null;
+
+            return _current;
         }
 
-        if (_read != read)
-            return;
+        if (read != _lastRead)
+            return calendar;
 
         _current = calendar;
-        await Cascade.NotifyChangedAsync(calendar);
+        _ = Cascade.NotifyChangedAsync(calendar);
+        return calendar;
     }
 
     /// <summary>Starts the read as the first component takes the calendar, and gives it what is known by then.</summary>

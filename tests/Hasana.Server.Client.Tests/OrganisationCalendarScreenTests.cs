@@ -5,10 +5,13 @@ using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Search;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
@@ -156,6 +159,38 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         settings.SetResult(RIYADH);
 
         page.WaitForAssertion(() => Assert.Equal(["Today", "Yesterday"], page.FindAll(".decision-table [title].item-cell").Select(cell => cell.TextContent)));
+    }
+
+    [Fact]
+    public void A_search_and_a_team_list_projects_only_once_the_calendar_has_arrived()
+    {
+        UseLanguage("en");
+        ProjectSummary project = new(1, "Spring release", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.CHARACTERS, "Characters") { TargetFinish = TODAY };
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty with { Projects = new SearchGroup<ProjectSummary>([project], 1) });
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), [project]);
+        TaskCompletionSource<CalendarSettings> settings = Server.Hold<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchAddress.Write(new SearchQuery("spring")));
+
+        IRenderedComponent<SearchPage> search = Render<SearchPage>();
+        IRenderedComponent<TeamPage> team = Render<TeamPage>(parameters => parameters.Add(page => page.TeamId, DefaultServerAnswers.CHARACTERS));
+        Assert.Empty(search.FindComponents<ProjectWhen>());
+        Assert.Empty(team.FindComponents<ProjectWhen>());
+        settings.SetResult(RIYADH);
+
+        search.WaitForAssertion(() => Assert.Contains("Today", search.FindComponent<ProjectWhen>().Markup));
+        team.WaitForAssertion(() => Assert.Contains("Today", team.FindComponent<ProjectWhen>().Markup));
+    }
+
+    [Fact]
+    public void A_project_opens_with_whole_dates_when_the_settings_cannot_be_read()
+    {
+        UseLanguage("en");
+        AnswerDecisions();
+        Server.Fault<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new HttpRequestException("The server is away."));
+
+        IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
+
+        Assert.Equal([TODAY, TODAY.AddDays(-1)], page.FindAll(".decision-table [title].item-cell").Select(cell => DateOnly.Parse(cell.TextContent, CultureInfo.CurrentCulture)));
     }
 
     [Fact]

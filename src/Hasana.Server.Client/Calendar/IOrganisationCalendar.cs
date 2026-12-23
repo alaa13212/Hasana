@@ -9,6 +9,6 @@ public interface IOrganisationCalendar
     /// <summary>The calendar that components take as a cascading parameter; null until it is first read.</summary>
     CascadingValueSource<WorkingCalendar?> Cascade { get; }
 
-    /// <summary>The calendar read for the open page.</summary>
-    Task<WorkingCalendar> ReadAsync(CancellationToken cancellationToken);
+    /// <summary>The calendar read for the open page; when the read fails, the one read before it, or null when there is none.</summary>
+    Task<WorkingCalendar?> ReadAsync(CancellationToken cancellationToken);
 }

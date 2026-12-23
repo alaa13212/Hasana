@@ -66,7 +66,7 @@
         if (_people.Count == 0)
             _people = await Teams.GetPeopleAsync(cancellationToken);
 
-        _form.DecidedOn ??= (await OrganisationCalendar.ReadAsync(cancellationToken)).Today;
+        _form.DecidedOn ??= (await OrganisationCalendar.ReadAsync(cancellationToken))?.Today;
     }
 
     private string ProjectText(long projectId) => Projects.FirstOrDefault(project => project.Id == projectId)?.Name ?? string.Empty;
