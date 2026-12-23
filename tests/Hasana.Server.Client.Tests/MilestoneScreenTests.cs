@@ -95,7 +95,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         Assert.Equal(milestone, pane.Find("#task-milestone").TextContent.Trim());
         Assert.Contains("text-error", pane.Find("#task-milestone").ClassList);
         Assert.Contains(date, pane.Markup);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), pane.Find("button#task-due-date").TextContent);
+        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), pane.Find("button#task-due-date [title]").GetAttribute("title"));
         Assert.Empty(pane.FindAll(".push-count"));
         AssertFitsAPhone(pane);
     }

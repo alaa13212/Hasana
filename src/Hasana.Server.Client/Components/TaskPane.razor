@@ -1,5 +1,7 @@
 @inherits ActingComponentBase
+@using System.Globalization
 @using Hasana.Application.Attachments
+@using Hasana.Application.Calendar
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Decisions
@@ -11,6 +13,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
@@ -23,6 +26,7 @@
 @inject IUndoOffers UndoOffers
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
+@inject IWorkingCalendarService CalendarService
 @inject TimeProvider Clock
 @inject ILogger<TaskPane> Logger
 @inject IBrowserDocument Document
@@ -144,26 +148,24 @@
                 }
             </div>
             <div id="task-status-line" class="task-status-line">
-                <div class="task-status-facts">
-                    <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
-                    @if (CanStart(titled) && !IsAttentionAwaited(titled))
-                    {
-                        <ActionButton Id="start-task" Class="btn-ghost btn-xs" Text="@Localizer["MarkInProgress"]" OnClick="() => RequestStatusAsync(WorkStatus.InProgress)"/>
-                    }
-                    @if (titled.IsMilestone)
-                    {
-                        <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>
-                    }
-                    @if (titled.Review is { } reviewed)
-                    {
-                        <ReviewSummary Review="reviewed" IsWaitingShown="titled.Pause is null"/>
-                    }
-                    @if (titled.Pause is { } pause)
-                    {
-                        <DuePauseLine Pause="pause"/>
-                    }
-                </div>
-                <TaskFollowers Detail="titled" OnChanged="ReloadPaneAsync"/>
+                <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
+                <TaskMove Detail="titled"/>
+                @if (CanStart(titled) && !IsAttentionAwaited(titled))
+                {
+                    <ActionButton Id="start-task" Class="btn-ghost btn-sm" Text="@Localizer["MarkInProgress"]" OnClick="() => RequestStatusAsync(WorkStatus.InProgress)"/>
+                }
+                @if (titled.IsMilestone)
+                {
+                    <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>
+                }
+                @if (titled.Review is { } reviewed)
+                {
+                    <ReviewSummary Review="reviewed" IsWaitingShown="titled.Pause is null && !titled.IsMoveOf(Me?.Id)"/>
+                }
+                @if (titled.Pause is { } pause && !titled.IsMoveOf(Me?.Id))
+                {
+                    <DuePauseLine Pause="pause"/>
+                }
             </div>
         }
     </Head>
@@ -184,7 +186,7 @@
                 <TaskTriage Detail="task" Teams="_destinations" OnChanged="ReloadPaneAsync"/>
                 @if (task.IsReviewAwaited())
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (task.IsDecisionAwaited())
                 {
@@ -217,6 +219,10 @@
                                 {
                                     <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true"/>
                                 }
+                                else
+                                {
+                                    <Icon Name="IconName.Person" Class="property-icon"/>
+                                }
                                 <p id="task-assignee" class="text-sm">@if (task.Assignee is { } named) { <UserText Text="@named.Name"/> } else { @Localizer["Unassigned"] }</p>
                             }
                         </div>
@@ -230,19 +236,6 @@
                         {
                             <p id="task-suggested" class="text-muted text-sm">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</p>
                         }
-                        @if (task.Requester is not null || task.RequestChain is not null)
-                        {
-                            <div class="property-notes">
-                                @if (task.Requester is { } asker)
-                                {
-                                    <p id="task-requester" class="text-muted text-sm">@Localizer.WithUserText("RequestedBy", asker.Name)</p>
-                                }
-                                @if (task.RequestChain is { } chain)
-                                {
-                                    <RequestChainLine People="chain"/>
-                                }
-                            </div>
-                        }
                     </PageSection>
                     @if (task.CanAssign && _destinations.Count > 0)
                     {
@@ -254,10 +247,23 @@
                     else if (task.AssigneeTeam is { } team)
                     {
                         <PageSection Heading="@Localizer["AssigneeTeam"]" HeadingLevel="3" Class="task-property">
-                            <p id="task-team" class="text-sm"><UserText Text="@team.Name"/></p>
+                            <p class="property-value"><Icon Name="IconName.Teams" Class="property-icon size-4"/><span id="task-team"><UserText Text="@team.Name"/></span></p>
                         </PageSection>
                     }
-                    <TaskDates Detail="task" OnChanged="ReloadPaneAsync"/>
+                    @if (task.Requester is not null || task.RequestChain is not null)
+                    {
+                        <PageSection Heading="@Localizer["Requester"]" HeadingLevel="3" Class="task-property">
+                            @if (task.Requester is { } asker)
+                            {
+                                <p class="property-value"><PersonAvatar PersonId="asker.Id" Name="@asker.Name" IsSmall="true"/><span id="task-requester"><UserText Text="@asker.Name"/></span></p>
+                            }
+                            @if (task.RequestChain is { } chain)
+                            {
+                                <RequestChainLine People="chain"/>
+                            }
+                        </PageSection>
+                    }
+                    <TaskDates Detail="task" Calendar="_calendar" OnChanged="ReloadPaneAsync"/>
                     <TaskRepeat Detail="task" OnChanged="ReloadPaneAsync"/>
                     <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
@@ -281,6 +287,7 @@
                         </PageSection>
                     }
                     <TaskTags Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadPaneAsync"/>
+                    <TaskFollowers Detail="task" OnChanged="ReloadPaneAsync"/>
                     @if (HasAddable(task))
                     {
                         <div id="task-addable" class="task-property" role="group" aria-labelledby="task-addable-label">
@@ -288,7 +295,7 @@
                             <OverflowRow Id="task-add" Class="property-chips">
                                 <TaskTags Detail="task" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskDependencyLinks Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskDates Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskDates Detail="task" Calendar="_calendar" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRepeat Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 @if (task.CanEdit)
                                 {
@@ -300,6 +307,15 @@
                     }
                     <TaskProjects Detail="task" OnChanged="ReloadPaneAsync"/>
                 </div>
+
+                @if (!task.IsReviewAwaited())
+                {
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                }
+                @if (!task.IsDecisionAwaited())
+                {
+                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                }
 
                 @if (task.CanEdit && IsDescriptionEdited)
                 {
@@ -341,23 +357,14 @@
                     </section>
                 }
 
-                @if (!task.IsReviewAwaited())
-                {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="@null" OnChanged="ReloadPaneAsync"/>
-                }
-                @if (!task.IsDecisionAwaited())
-                {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="@null" OnChanged="ReloadPaneAsync"/>
-                }
-
-                <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+                <SubtaskList Detail="task" Today="_calendar?.Today" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                 @if (task.CanEdit || task.Attachments is [_, ..])
                 {
-                    <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3">
+                    <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
                         <Actions>
                             @if (task.CanEdit)
                             {
-                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" OnChanged="ReloadPaneAsync"/>
+                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" OnChanged="ReloadPaneAsync"/>
                             }
                         </Actions>
                         <ChildContent>
@@ -406,6 +413,7 @@
     private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
     private AssigneePickerReads _assigneeReads = null!;
+    private WorkingCalendar? _calendar;
     private bool _isDraftOutdated;
     private string _storedDescription = string.Empty;
     private TaskFeed? _feed;
@@ -517,6 +525,7 @@
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
 
+        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
         if (!await FetchAsync())
             return;
 
@@ -581,6 +590,9 @@
     /// <summary>The people to offer, led by the current assignee when they are not among them.</summary>
     private static IReadOnlyList<PersonSummary> ChoicesFor(PersonSummary? assignee, IReadOnlyList<PersonSummary> assignable) =>
         assignee is null || assignable.Contains(assignee) ? assignable : [assignee, .. assignable];
+
+    /// <summary>A count after a section's heading.</summary>
+    private static RenderFragment CountOf(int count) => @<span class="section-count">@count.ToString(CultureInfo.CurrentCulture)</span>;
 
     private bool CanHandOff(TaskDetail task) => task.CanReturn && _destinations.Any(destination => destination.Id != task.AssigneeTeam?.Id);
 

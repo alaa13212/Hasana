@@ -100,14 +100,14 @@ else
 
             <div class="view-bar">
                 <div id="view-tabs" role="tablist" class="tabs tabs-border">
-                    <a id="view-overview" role="tab" class="@TabClass(IsOverview)" aria-selected="@(IsOverview ? "true" : "false")" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["ViewOverview"]</a>
-                    <a id="view-list" role="tab" class="@TabClass(IsList)" aria-selected="@(IsList ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))">@Localizer["ViewList"]</a>
-                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))">@Localizer["ViewBoard"]</a>
+                    <a id="view-overview" role="tab" class="@TabClass(IsOverview)" aria-selected="@(IsOverview ? "true" : "false")" href="@ProjectLink.OverviewPathOf(ProjectId)"><Icon Name="IconName.Overview" Class="size-4"/>@Localizer["ViewOverview"]</a>
+                    <a id="view-list" role="tab" class="@TabClass(IsList)" aria-selected="@(IsList ? "true" : "false")" href="@WithPageState(ProjectLink.PathOf(ProjectId))"><Icon Name="IconName.LayoutList" Class="size-4"/>@Localizer["ViewList"]</a>
+                    <a id="view-board" role="tab" class="@TabClass(IsBoard)" aria-selected="@(IsBoard ? "true" : "false")" href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))"><Icon Name="IconName.LayoutBoard" Class="size-4"/>@Localizer["ViewBoard"]</a>
                     @if (detail.Kind == ProjectKind.Delivery)
                     {
-                        <a id="view-timeline" role="tab" class="@TabClass(IsTimeline)" aria-selected="@(IsTimeline ? "true" : "false")" href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))">@Localizer["ViewTimeline"]</a>
+                        <a id="view-timeline" role="tab" class="@TabClass(IsTimeline)" aria-selected="@(IsTimeline ? "true" : "false")" href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))"><Icon Name="IconName.Timeline" Class="size-4"/>@Localizer["ViewTimeline"]</a>
                     }
-                    <a id="view-decisions" role="tab" class="@TabClass(IsDecisions)" aria-selected="@(IsDecisions ? "true" : "false")" href="@ProjectLink.DecisionsPathOf(ProjectId)">@Localizer["ViewDecisions"]</a>
+                    <a id="view-decisions" role="tab" class="@TabClass(IsDecisions)" aria-selected="@(IsDecisions ? "true" : "false")" href="@ProjectLink.DecisionsPathOf(ProjectId)"><Icon Name="IconName.Decision" Class="size-4"/>@Localizer["ViewDecisions"]</a>
                 </div>
                 @if (!IsDecisions)
                 {
@@ -363,7 +363,7 @@ else
 
     private bool IsList => Layout == ViewLayout.List && !IsDecisions;
 
-    private static string TabClass(bool isActive) => isActive ? "tab tab-active" : "tab";
+    private static string TabClass(bool isActive) => isActive ? "tab tab-active gap-1.5" : "tab gap-1.5";
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>

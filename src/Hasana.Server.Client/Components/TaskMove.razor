@@ -1,0 +1,45 @@
+@using Hasana.Application.People
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Detail.IsMoveOf(Me?.Id))
+{
+    <p id="@ID" class="task-move is-yours">@Localizer["YourMove"]</p>
+}
+else if (IsBlocked)
+{
+    <p id="@ID" class="task-move is-blocked">
+        <Icon Name="IconName.Lock" Class="size-3.5 shrink-0"/>
+        <span>@Localizer.Name(DependencyDirection.BlockedBy) <UserTextList Texts="Blockers"/></span>
+    </p>
+}
+else if (!Detail.IsWaitingOnReview() && !Detail.Status.IsClosed() && Mover is { } mover)
+{
+    <p id="@ID" class="task-move"><span>@Localizer.WithUserText("MoveOf", mover)</span></p>
+}
+
+@code {
+    private const string ID = "task-move";
+
+    /// <summary>The open task whose next step is told.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>Who has the task: its assignee, else its team; null for nobody.</summary>
+    private string? Mover => Detail.Assignee?.Name ?? Detail.AssigneeTeam?.Name;
+
+    private bool IsBlocked => Detail.Status == WorkStatus.ToDo && Detail.Dependencies.OpenBlockingCount > 0;
+
+    /// <summary>The names of the open tasks this one waits on by finish to start.</summary>
+    private IEnumerable<string> Blockers => Detail.Dependencies.BlockingTasks
+        .Where(blocking => blocking is { IsOpen: true, Type: DependencyType.FinishToStart })
+        .Select(blocking => blocking.Name ?? Localizer["PrivateTask"].Value);
+}

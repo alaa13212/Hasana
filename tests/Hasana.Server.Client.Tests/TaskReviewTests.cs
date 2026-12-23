@@ -311,8 +311,8 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Approve", "Request changes", "Reject", "Comment", "A comment says why.")]
-    [InlineData("ar", "موافقة", "طلب تعديلات", "رفض", "تعليق", "اكتب تعليقًا يوضّح السبب.")]
+    [InlineData("en", "Approve", "Request changes", "Reject", "Comment only", "A comment says why.")]
+    [InlineData("ar", "موافقة", "طلب تعديلات", "رفض", "تعليق فقط", "اكتب تعليقًا يوضّح السبب.")]
     public void A_reviewer_sends_a_verdict_with_one_button_and_an_objection_needs_a_comment(
         string code, string approve, string changes, string reject, string comment, string missing)
     {

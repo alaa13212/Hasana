@@ -33,6 +33,9 @@ public static class NearDayText
         };
     }
 
+    /// <summary><paramref name="day" /> in short as read on <paramref name="today" />.</summary>
+    public static string ShortDate(this IStringLocalizer<Strings> localizer, DateOnly day, DateOnly today) => localizer.ShortDates(new DateRange(null, day), today);
+
     /// <summary>
     ///     The days of <paramref name="range" /> on one short line as read on <paramref name="today" />, such as "Tomorrow", "Friday", "24 Dec" or
     ///     "24 – 29 Dec"; empty for none.

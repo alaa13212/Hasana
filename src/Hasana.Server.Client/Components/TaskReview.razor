@@ -15,143 +15,150 @@
 
 @if (Detail.Review is { } review)
 {
-    <PageSection Id="task-review" Heading="@Localizer["Review"]" HeadingLevel="3" Class="@Class">
-        @foreach (DeliverableView deliverable in review.Deliverables)
-        {
-            <div @key="deliverable.Id" id="deliverable-@deliverable.Id" class="@(review.Deliverables.Count > 1 ? "deliverable" : "flex flex-col gap-2")">
-                @if (deliverable.Name.Length > 0 || review.Deliverables.Count > 1)
-                {
-                    <div class="deliverable-head">
-                        <h4 class="text-sm font-semibold">
-                            @if (deliverable.Name.Length > 0)
-                            {
-                                <UserText Text="@deliverable.Name"/>
-                            }
-                            else
-                            {
-                                @Localizer.Name(ReviewKind.WorkReview)
-                            }
-                        </h4>
-                        @if (deliverable.IsOptional)
-                        {
-                            <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
-                        }
-                        @if (review.Deliverables.Count > 1)
-                        {
-                            <ReviewSummary Id="@($"deliverable-state-{deliverable.Id}")" Review="review" Only="deliverable" IsWaitingShown="deliverable.Reviewers.Count == 0"/>
-                        }
-                    </div>
-                }
-                @if (deliverable.Kind is { } kind)
-                {
-                    <DeliverableKindLine Id="@($"deliverable-kind-{deliverable.Id}")" Kind="kind" Link="@deliverable.Link"/>
-                }
-                @if (deliverable.PullRequest is not null)
-                {
-                    <PullRequestLine Deliverable="deliverable"/>
-                }
-                <ul class="reviewers">
-                    @foreach (PersonSummary person in ListedIn(deliverable))
+    <PageSection Id="task-review" Heading="@Localizer["Review"]" HeadingLevel="3" Class="@Class" Actions="review.Deliverables is [{ IsPending: true, DueDate: not null } dated] ? DueOf(dated) : null">
+        <ChildContent>
+            @foreach (DeliverableView deliverable in review.Deliverables)
+            {
+                <div @key="deliverable.Id" id="deliverable-@deliverable.Id" class="@(review.Deliverables.Count > 1 ? "deliverable" : "deliverable-only")">
+                    @if (deliverable.Name.Length > 0 || review.Deliverables.Count > 1)
                     {
-                        ReviewerView? asked = deliverable.Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == person.Id);
-                        IReadOnlyList<VerdictView> given = deliverable.Rounds[^1].Verdicts.Where(verdict => verdict.Reviewer.Id == person.Id).ToList();
-                        Verdict? decided = given.LastOrDefault(verdict => verdict.Verdict != Verdict.Comment && !verdict.IsStale)?.Verdict;
-                        bool isFromEarlierRound = asked is { IsFromEarlierRound: true };
-
-                        <li @key="person.Id" id="reviewer-@deliverable.Id-@person.Id" class="flex flex-col gap-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
-                                <span class="text-sm font-medium"><UserText Text="@person.Name"/></span>
-                                @if (deliverable.IsLate && deliverable.WaitingOn.Any(waited => waited.Id == person.Id))
+                        <div class="deliverable-head">
+                            <h4 class="text-sm font-semibold">
+                                @if (deliverable.Name.Length > 0)
                                 {
-                                    <LateBadge/>
+                                    <UserText Text="@deliverable.Name"/>
                                 }
-                                @if (asked is { IsRequired: true })
+                                else
                                 {
-                                    <span class="badge badge-outline badge-sm">@Localizer["RequiredReviewer"]</span>
+                                    @Localizer.Name(ReviewKind.WorkReview)
                                 }
-                                @if (decided is not null || isFromEarlierRound || (asked is not null && !deliverable.IsOver))
-                                {
-                                    <VerdictBadge Verdict="decided ?? asked?.Standing" Names="deliverable.Verdicts"/>
-                                }
-                                @if (isFromEarlierRound)
-                                {
-                                    <span class="text-muted text-sm">@Localizer["ApprovedEarlier"]</span>
-                                }
-                                @if (asked is { IsApprovedBeforeChange: true })
-                                {
-                                    <span class="text-muted text-sm">@Localizer["ApprovedBeforeAttachmentsChanged"]</span>
-                                }
-                                @if (given is [.., var latest])
-                                {
-                                    <RelativeTime At="latest.At"/>
-                                }
-                            </div>
-                            @foreach (VerdictView verdict in given.Where(verdict => verdict.Comment.Length > 0))
+                            </h4>
+                            @if (deliverable.IsOptional)
                             {
-                                <div class="verdict-words"><UserText Text="@verdict.Comment" IsBlock="true"/></div>
+                                <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
                             }
-                        </li>
+                            @if (review.Deliverables.Count > 1)
+                            {
+                                @DueOf(deliverable)
+                                <ReviewSummary Id="@($"deliverable-state-{deliverable.Id}")" Review="review" Only="deliverable" IsWaitingShown="deliverable.Reviewers.Count == 0"/>
+                            }
+                        </div>
                     }
-                </ul>
-
-                @if (deliverable.Team is { } team)
-                {
-                    <p id="deliverable-team-@deliverable.Id" class="flex flex-wrap items-center gap-2 text-sm font-medium">
-                        <span>@Localizer.WithUserText("WaitingForTeamToRoute", team.Name)</span>
-                        @if (deliverable.IsLate)
+                    @if (deliverable.Kind is { } kind)
+                    {
+                        <DeliverableKindLine Id="@($"deliverable-kind-{deliverable.Id}")" Kind="kind" Link="@deliverable.Link"/>
+                    }
+                    @if (deliverable.PullRequest is not null)
+                    {
+                        <PullRequestLine Deliverable="deliverable"/>
+                    }
+                    <AttachmentList Id="@($"round-files-{deliverable.Id}")" Items="deliverable.Rounds[^1].Attachments ?? []" OnChanged="OnChanged"/>
+                    <ul class="reviewers">
+                        @foreach (PersonSummary person in ListedIn(deliverable))
                         {
-                            <LateBadge/>
+                            ReviewerView? asked = deliverable.Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == person.Id);
+                            IReadOnlyList<VerdictView> given = deliverable.Rounds[^1].Verdicts.Where(verdict => verdict.Reviewer.Id == person.Id).ToList();
+                            Verdict? decided = given.LastOrDefault(verdict => verdict.Verdict != Verdict.Comment && !verdict.IsStale)?.Verdict;
+                            bool isFromEarlierRound = asked is { IsFromEarlierRound: true };
+
+                            <li @key="person.Id" id="reviewer-@deliverable.Id-@person.Id" class="reviewer">
+                                <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                                <div class="reviewer-name">
+                                    <span class="font-medium"><UserText Text="@person.Name"/></span>
+                                    @if (asked is { IsRequired: true })
+                                    {
+                                        <span class="text-muted">@Localizer["RequiredReviewer"]</span>
+                                    }
+                                    @if (isFromEarlierRound)
+                                    {
+                                        <span class="text-muted">@Localizer["ApprovedEarlier"]</span>
+                                    }
+                                    @if (asked is { IsApprovedBeforeChange: true })
+                                    {
+                                        <span class="text-muted">@Localizer["ApprovedBeforeAttachmentsChanged"]</span>
+                                    }
+                                    @if (given is [.., var latest])
+                                    {
+                                        <RelativeTime At="latest.At"/>
+                                    }
+                                </div>
+                                <div class="reviewer-answer">
+                                    @if (deliverable.IsLate && deliverable.WaitingOn.Any(waited => waited.Id == person.Id))
+                                    {
+                                        <span class="late-note">@Localizer["Late"]</span>
+                                    }
+                                    @if (decided is not null || isFromEarlierRound || (asked is not null && !deliverable.IsOver))
+                                    {
+                                        <VerdictBadge Verdict="decided ?? asked?.Standing" Names="deliverable.Verdicts"/>
+                                    }
+                                </div>
+                                @foreach (VerdictView verdict in given.Where(verdict => verdict.Comment.Length > 0))
+                                {
+                                    <div class="verdict-words"><UserText Text="@verdict.Comment" IsBlock="true"/></div>
+                                }
+                            </li>
                         }
-                    </p>
-                }
-                <AttachmentList Id="@($"round-files-{deliverable.Id}")" Items="deliverable.Rounds[^1].Attachments ?? []" OnChanged="OnChanged"/>
-                @if (deliverable is { IsPending: true, DueDate: { } due })
+                    </ul>
+
+                    @if (deliverable.Team is { } team)
+                    {
+                        <p id="deliverable-team-@deliverable.Id" class="flex flex-wrap items-center gap-2 text-sm font-medium">
+                            <span>@Localizer.WithUserText("WaitingForTeamToRoute", team.Name)</span>
+                            @if (deliverable.IsLate)
+                            {
+                                <span class="late-note">@Localizer["Late"]</span>
+                            }
+                        </p>
+                    }
+                    @if (deliverable.CanAnswer)
+                    {
+                        <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" Names="deliverable.Verdicts" OnAccepted="OnChanged"/>
+                    }
+                    @if (review.Deliverables.Count > 1)
+                    {
+                        <div class="review-actions">
+                            @LeadingActionsOf(deliverable)
+                        </div>
+                        <div class="review-asides">
+                            @AttachTo(deliverable)
+                            @AsidesOf(deliverable)
+                        </div>
+                    }
+                </div>
+            }
+
+            <RefusalAlert Refusal="Refusal"/>
+            <StatusGuard @ref="_statusGuard" OnApproved="SetStatusAsync"/>
+            <div class="review-actions">
+                @if (IsChoosingAfterRejection)
                 {
-                    <p id="deliverable-due-@deliverable.Id" class="text-muted text-sm">@Localizer["ReviewDueOn", due.ToShortDate()]</p>
+                    <ActionButton Id="rework-rejected" Class="btn-primary btn-sm" Text="@Localizer["Rework"]" OnClick="() => _statusGuard.RequestAsync(StatusRequest.From(Detail, WorkStatus.InProgress))"/>
+                    <ActionButton Id="close-rejected" Class="btn-outline btn-sm text-error" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(StatusRequest.From(Detail, WorkStatus.Rejected))"/>
                 }
-                @if (deliverable.CanAnswer)
+                @if (review.Deliverables is [var only])
                 {
-                    <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" Names="deliverable.Verdicts" OnAccepted="OnChanged"/>
-                }
-                @if (review.Deliverables.Count > 1)
-                {
-                    <div class="review-actions">
-                        @ActionsOf(deliverable)
-                        @AttachTo(deliverable)
-                    </div>
+                    @LeadingActionsOf(only)
                 }
             </div>
-        }
-
-        <RefusalAlert Refusal="Refusal"/>
-        <StatusGuard @ref="_statusGuard" OnApproved="SetStatusAsync"/>
-        <div class="review-actions">
-            @if (IsChoosingAfterRejection)
-            {
-                <ActionButton Id="rework-rejected" Class="btn-primary btn-sm" Text="@Localizer["Rework"]" OnClick="() => _statusGuard.RequestAsync(StatusRequest.From(Detail, WorkStatus.InProgress))"/>
-                <ActionButton Id="close-rejected" Class="btn-outline btn-sm text-error" Text="@Localizer["CloseAsRejected"]" OnClick="() => SetStatusAsync(StatusRequest.From(Detail, WorkStatus.Rejected))"/>
-            }
-            @if (review.Deliverables is [var only])
-            {
-                @ActionsOf(only)
-            }
-            @if (review.CanChange)
-            {
-                <FormDialog Id="change-review" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm" Model="_request"
-                            Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="() => Abandon(review)">
-                    <ReviewRequestFields Request="_request" Options="_options" Review="review" Prefill="Prefill"/>
-                </FormDialog>
-            }
-            @if (review.CanCancel)
-            {
-                <ActionButton Id="cancel-review" Class="btn-ghost btn-sm" Text="@Localizer["CancelReview"]" OnClick="CancelAsync"/>
-            }
-            @if (review.Deliverables is [var attached])
-            {
-                @AttachTo(attached)
-            }
-        </div>
+            <div class="review-asides">
+                @if (review.Deliverables is [var aside])
+                {
+                    @AttachTo(aside)
+                    @AsidesOf(aside)
+                }
+                @if (review.CanChange)
+                {
+                    <FormDialog Id="change-review" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm" Model="_request"
+                                Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="() => Abandon(review)">
+                        <ReviewRequestFields Request="_request" Options="_options" Review="review" Prefill="Prefill"/>
+                    </FormDialog>
+                }
+                @if (review.CanCancel)
+                {
+                    <ActionButton Id="cancel-review" Class="btn-ghost btn-sm" Text="@Localizer["CancelReview"]" OnClick="CancelAsync"/>
+                }
+            </div>
+        </ChildContent>
     </PageSection>
 }
 
@@ -177,6 +184,10 @@
     /// <summary>Classes added to the section; null for none.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>The date it is now, which the Review due date is told from; null to write the whole date.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
 
     /// <summary>Whether rejected work waits for the caller to close it or rework it.</summary>
     private bool IsChoosingAfterRejection => Detail is { Status: WorkStatus.ReviewRejected, CanEdit: true };
@@ -265,8 +276,17 @@
         }
     };
 
-    /// <summary>What the person may do with one deliverable beside giving a verdict, what moves the review on first.</summary>
-    private RenderFragment ActionsOf(DeliverableView deliverable) => __builder =>
+    /// <summary>By when a deliverable's review is due; nothing once its round is over.</summary>
+    private RenderFragment DueOf(DeliverableView deliverable) => __builder =>
+    {
+        @if (deliverable is { IsPending: true, DueDate: { } due })
+        {
+            <p id="deliverable-due-@deliverable.Id" class="@($"review-due {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())" title="@due.ToShortDate()">@Localizer["ReviewDueOn", Today is { } today ? Localizer.ShortDate(due, today) : due.ToShortDate()]</p>
+        }
+    };
+
+    /// <summary>What moves a deliverable's review on beside a verdict: routing it to a person, or asking again.</summary>
+    private RenderFragment LeadingActionsOf(DeliverableView deliverable) => __builder =>
     {
         @if (deliverable.CanRoute)
         {
@@ -291,6 +311,11 @@
             <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="@($"{ActionClass} btn-sm")" Text="@Localizer["ResubmitReview"]"
                           OnClick="() => ResubmitAsync(deliverable.Id)"/>
         }
+    };
+
+    /// <summary>How a reviewer passes a deliverable's review on: to a teammate, or back to whoever asked.</summary>
+    private RenderFragment AsidesOf(DeliverableView deliverable) => __builder =>
+    {
         @if (deliverable.CanHand)
         {
             HandReviewForm handForm = HandFormFor(deliverable.Id);

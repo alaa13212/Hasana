@@ -6,14 +6,14 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
-<div id="board" @ref="Root" class="board flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3">
+<div id="board" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
     @foreach (BoardColumn column in Columns.Where(item => !item.IsNamed && item.CanDrop))
     {
         @Column(column)
     }
     @if (Columns.Any(item => item.IsNamed))
     {
-        <div @key="SECTIONS_KEY" class="flex shrink-0 items-start gap-3" data-section-list>
+        <div @key="SECTIONS_KEY" class="flex shrink-0 gap-3" data-section-list>
             @foreach (BoardColumn column in Columns.Where(item => item.IsNamed))
             {
                 @Column(column)
@@ -26,7 +26,7 @@
     }
     @if (Detail.CanEdit)
     {
-        <div class="board-add-section w-72 shrink-0 snap-start rounded-box p-2">
+        <div class="board-add-section snap-start">
             <AddSection ProjectId="Detail.Id" OnAdded="OnChanged"/>
         </div>
     }
@@ -50,7 +50,7 @@
     /// <summary>A column with its heading, its cards and, for an editor, its add-task row.</summary>
     private RenderFragment Column(BoardColumn column) => __builder =>
     {
-        <section @key="column.Key" class="board-column flex w-72 shrink-0 snap-start flex-col gap-2 rounded-box bg-base-200 p-2"
+        <section @key="column.Key" class="board-column snap-start"
                  aria-labelledby="@($"board-heading-{column.Key}")" data-drag-id="@(column.IsNamed ? column.SectionId : null)">
             @if (column.IsNamed)
             {
@@ -58,16 +58,16 @@
                 <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit"
                                 HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync" OnRenamed="OnChanged"
                                 OnRemove="() => RemoveSectionAsync(sectionId)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
-                    <Facts><span class="text-muted text-sm font-normal">@column.Tasks.Count</span></Facts>
+                    <Facts><span class="section-count">@column.Tasks.Count</span></Facts>
                 </SectionHeading>
             }
             else
             {
-                <h2 id="@($"board-heading-{column.Key}")" class="section-title flex items-center justify-between gap-2">
-                    <span>@column.Fallback</span><span class="text-muted text-sm font-normal">@column.Tasks.Count</span>
-                </h2>
+                <div class="section-heading">
+                    <h2 id="@($"board-heading-{column.Key}")" class="section-title"><span>@column.Fallback</span><span class="section-count">@column.Tasks.Count</span></h2>
+                </div>
             }
-            <div id="@($"board-column-{column.Key}")" class="board-cards flex min-h-12 flex-col gap-2" data-drop-list="@(column.CanDrop ? "" : null)"
+            <div id="@($"board-column-{column.Key}")" class="board-cards" data-drop-list="@(column.CanDrop ? "" : null)"
                  data-section-id="@(column.CanDrop ? column.SectionId : null)">
                 @foreach (TaskRow task in column.Tasks)
                 {
@@ -84,34 +84,17 @@
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task) => __builder =>
     {
-            <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
-                <div class="flex items-start gap-2">
-                    <CompletionCheck Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))"/>
-                    <button id="@($"board-task-name-{task.Id}")" type="button" class="link min-w-0 flex-1 text-start" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
-                        <UserText Text="@task.Name"/>
-                    </button>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <StatusBadge Status="task.Status" TypeName="@task.StatusName"/>
-                    @if (task.IsToReassign)
-                    {
-                        <ReassignmentFlag/>
-                    }
-                    @if (task.SubtaskCount > 0)
-                    {
-                        <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
-                    }
-                    <TaskDateFacts Task="task" Today="Today"/>
-                    @if (task.Assignee is { } assignee)
-                    {
-                        <span class="ms-auto"><PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/></span>
-                    }
-                </div>
-            </article>
+        <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+            <TaskCard Task="task" Today="Today" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))">
+                <button id="@($"board-task-name-{task.Id}")" type="button" class="card-link link" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
+                    <UserText Text="@task.Name"/>
+                </button>
+            </TaskCard>
+        </article>
     };
 
     private string CardClass(TaskRow task) =>
-        $"board-card flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
+        $"board-card {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
 
     /// <summary>One column of the board: its heading (the section's name, or <c>Fallback</c> when it has none), its tasks, and the section a drop into it goes to when it takes drops.</summary>
     private sealed record BoardColumn(string Key, string? Name, string Fallback, IReadOnlyList<TaskRow> Tasks, long? SectionId, bool CanDrop)

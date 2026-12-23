@@ -123,6 +123,21 @@
     display: none;
 }
 
+@keyframes picker-foot {
+    from, 85% { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes board-end {
+    from { mask-position: 100% 0; }
+    to { mask-position: 0 0; }
+}
+
+@keyframes board-end-rtl {
+    from { mask-position: 0 0; }
+    to { mask-position: 100% 0; }
+}
+
 @layer components {
     .rich-text {
         overflow-wrap: anywhere;
@@ -750,6 +765,31 @@
         letter-spacing: -0.01em;
     }
 
+    /* How many a section holds, right after its name. */
+    .section-count {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.875rem;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0;
+    }
+
+    .section-name {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        min-inline-size: 0;
+    }
+
+    /* A typed text cut short loses its own end, whichever way it reads, not the end of the line it stands in. */
+    :is(.truncate, .task-name, .attachment-name, .timeline-task-name) > bdi:only-child {
+        display: inline-block;
+        max-inline-size: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: bottom;
+    }
+
     /* A folded section opens on its title, behind a chevron that turns as it unfolds. */
     details > summary.section-title {
         display: flex;
@@ -1149,6 +1189,77 @@
         letter-spacing: -0.015em;
     }
 
+    /* Last in the dialog, so it opens on its first answer, and at the top where a way out is looked for. */
+    .dialog-close {
+        position: absolute;
+        inset-block-start: 0.8rem;
+        inset-inline-end: 0.75rem;
+    }
+
+    .modal-box.dialog-box {
+        position: relative;
+    }
+
+    /* What a request rarely needs to say, under a line and a step quieter. */
+    .dialog-form .request-extras {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        margin-block-start: 0.875rem;
+        padding-block-start: 0.5rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .request-extras:not(:has(*)) {
+        display: none;
+    }
+
+    .dialog-form .fieldset .request-extras :is(label.label, label.select > .label) {
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.875rem;
+        font-weight: 400;
+    }
+
+    .dialog-form .request-extras > :is(fieldset, .fieldset) > label.label {
+        margin-block-start: 0.5rem;
+    }
+
+    .request-row {
+        display: grid;
+        gap: 0.375rem 0.75rem;
+    }
+
+    @media (width >= 40rem) {
+        .request-row:has(> :nth-child(3)) {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+            > label.select {
+                grid-area: 1 / 1 / 3 / 2;
+                align-self: end;
+            }
+
+            > label.label {
+                grid-area: 1 / 2;
+            }
+
+            > .date-picker {
+                grid-area: 2 / 2;
+            }
+        }
+    }
+
+    .dialog-form .textarea {
+        field-sizing: content;
+        max-block-size: 14rem;
+        resize: none;
+    }
+
+    .add-deliverable {
+        align-self: flex-start;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-weight: 500;
+    }
+
     .dialog-form {
         max-inline-size: none;
         padding: 0.75rem 1.25rem 1.25rem;
@@ -1519,10 +1630,74 @@
         font-weight: 400;
     }
 
+    .deliverable-only {
+        display: flex;
+        flex-direction: column;
+        gap: 0.625rem;
+        min-inline-size: 0;
+    }
+
+    .deliverable-head > .review-due {
+        order: 1;
+        margin-inline: auto -0.5rem;
+    }
+
+    .review-due {
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.875rem;
+        white-space: nowrap;
+    }
+
+    .review-due.is-late,
+    .late-note {
+        color: var(--color-error);
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
     .reviewers {
         display: flex;
         flex-direction: column;
-        gap: 0.6rem;
+        gap: 0.25rem;
+    }
+
+    /* A reviewer to a line: who, and at the end of the line what they answered, with their words under their name. */
+    .reviewer {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.125rem 0.5rem;
+        min-block-size: 2rem;
+        font-size: 0.875rem;
+    }
+
+    .reviewer-name {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 0.5rem;
+        min-inline-size: 0;
+    }
+
+    .reviewer-name > :not(:first-child) {
+        font-size: 0.8125rem;
+    }
+
+    .reviewer-answer {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .reviewer-answer > .status-badge {
+        padding-inline-end: 0;
+    }
+
+    .reviewer > .verdict-words {
+        grid-column: 2 / -1;
+        margin: 0;
+        padding-block-end: 0.375rem;
+        font-size: 0.875rem;
     }
 
     .reviewers:not(:has(li)) {
@@ -1551,19 +1726,51 @@
         font-weight: 500;
     }
 
-    .review-actions > .btn-ghost {
-        margin-inline: -0.4rem;
+    /* The verdicts on one line, the one that approves first, and a comment that decides nothing at its far end. */
+    .verdict-form .form-buttons {
+        gap: 0.5rem;
+    }
+
+    .verdict-form .form-buttons > .btn {
+        block-size: 2.25rem;
+        font-size: 0.875rem;
+    }
+
+    .verdict-form .verdict-aside {
+        margin-inline: auto -0.75rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-weight: 500;
+    }
+
+    /* What a review rarely needs: attaching to it, passing it on, changing or ending it, small under a line. */
+    .review-asides {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 1rem;
+        padding-block-start: 0.375rem;
+        border-block-start: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    }
+
+    .review-asides:not(:has(*)) {
+        display: none;
+    }
+
+    .review-asides > .btn-ghost,
+    .review-asides .attach-buttons .btn-ghost {
+        margin-inline-start: -0.4rem;
         padding-inline: 0.4rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
     }
 
-    .review-actions > .btn:not(.btn-ghost) + .btn-ghost {
-        margin-inline-start: 0;
+    .review-asides > .btn-ghost:hover {
+        color: var(--color-base-content);
     }
 
-    @media (width < 40rem) {
-        .verdict-form .form-buttons .btn {
-            padding-inline: 0.55rem;
-        }
+    .review-asides > .btn-ghost svg {
+        display: none;
     }
 
     .attach-buttons {
@@ -1593,6 +1800,7 @@
     .verdict-form .textarea,
     .decide-form .textarea {
         field-sizing: content;
+        resize: none;
         min-block-size: 2.25rem;
         max-block-size: 12rem;
     }
@@ -1644,6 +1852,35 @@
         border-color: var(--color-primary);
         background: color-mix(in oklab, var(--color-primary) 13%, var(--color-base-100));
         font-weight: 600;
+    }
+
+    /* The same choice as one small control, the picked part raised from its track. */
+    .choice-chips.is-segmented {
+        flex-wrap: nowrap;
+        gap: 0;
+        padding: 2px;
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+    }
+
+    .choice-chips.is-segmented .btn {
+        block-size: 1.625rem;
+        padding-inline: 0.625rem;
+        border-color: transparent;
+        border-radius: calc(var(--radius-field) - 2px);
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .choice-chips.is-segmented .btn:hover {
+        color: var(--color-base-content);
+    }
+
+    .choice-chips.is-segmented .btn:checked {
+        background: var(--color-base-100);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+        color: var(--color-base-content);
+        font-weight: 500;
     }
 
     .filter-panel {
@@ -2145,35 +2382,27 @@
         white-space: normal;
     }
 
-    /* What a person owes on a task: a wrapping mark on a card, one line that gives way to the name in a list. */
+    /* What a person owes on a task and by when, in the colour of their own move, one line that gives way to the name. */
     .owed-marks {
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem;
+        gap: 0.625rem;
+        min-inline-size: 0;
         max-inline-size: 100%;
     }
 
-    .badge.owed-mark {
-        block-size: auto;
-        min-block-size: 1.25rem;
-        max-inline-size: 100%;
-        white-space: normal;
+    .owed-mark {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-inline-size: 0;
+        color: var(--color-primary);
+        font-size: 0.8125rem;
+        font-weight: 500;
+        white-space: nowrap;
     }
 
     .task-name-line > .owed-marks {
         flex: 0 1000 auto;
-        flex-wrap: nowrap;
-        min-inline-size: 0;
-    }
-
-    .task-name-line .owed-mark {
-        display: block;
-        font-weight: 500;
-        flex: 0 1 auto;
-        min-inline-size: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .list .list-row {
@@ -2456,15 +2685,6 @@
         font-weight: 400;
     }
 
-    .task-assignee {
-        display: grid;
-        inline-size: 1.6rem;
-    }
-
-    .my-task-assigned .task-assignee {
-        visibility: hidden;
-    }
-
     .task-section > .section-heading {
         min-block-size: 2.75rem;
         padding-block-start: 0.6rem;
@@ -2721,29 +2941,112 @@
         }
     }
 
-    /* Holds what its cards place out of flow, so nothing off its edge widens the page, and leaves room for their menus. */
+    /*
+     * As tall as the page leaves it, each column scrolling its own cards. It holds what its cards place out of flow, so nothing off its edge widens
+     * the page, and fades at the side where more columns lie.
+     */
     .board {
+        --board-fade: 2.5rem;
         position: relative;
+        flex: 1;
         min-block-size: 24rem;
+        scroll-padding-inline-start: 0.125rem;
     }
 
-    .board-column > h2 {
-        padding-inline: 0.5rem;
+    @media (width >= 64rem) {
+        :has(> .board) {
+            block-size: calc(100dvh - var(--topbar-size));
+        }
     }
 
-    /* Beside named columns, whose handle comes first, the unnamed column's name starts where theirs do. */
-    .board:has(> [data-section-list] .drag-handle) > .board-column > h2 {
-        padding-inline-start: 1.75rem;
+    @media (width < 64rem) {
+        .board {
+            flex: none;
+            block-size: calc(100dvh - 9rem);
+        }
+    }
+
+    @supports (animation-timeline: scroll(self inline)) {
+        .board {
+            mask-image: linear-gradient(to left, transparent, black var(--board-fade));
+            mask-size: calc(100% + var(--board-fade)) 100%;
+            mask-repeat: no-repeat;
+            animation: board-end linear both;
+            animation-timeline: scroll(self inline);
+        }
+
+        [dir=rtl] .board {
+            mask-image: linear-gradient(to right, transparent, black var(--board-fade));
+            animation-name: board-end-rtl;
+        }
+    }
+
+    .board-column {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        gap: 0.375rem;
+        inline-size: 18rem;
+        max-block-size: 100%;
+        padding: 0.5rem;
+        border-radius: var(--radius-box);
+        background: var(--color-base-200);
+    }
+
+    @media (width < 40rem) {
+        .board-column {
+            inline-size: min(18rem, 82vw);
+        }
+    }
+
+    /* A column's name starts where its cards' ticks do, its count beside it, and its handle waits in the margin. */
+    .board-column > .section-heading {
+        position: relative;
+        min-block-size: 2rem;
+        padding-inline-start: 0.75rem;
     }
 
     .board-column .section-title {
         display: flex;
-        flex: 1;
-        justify-content: space-between;
+        align-items: baseline;
         gap: 0.5rem;
+        font-size: 0.9375rem;
     }
 
+    .board-column > .section-heading > .drag-handle {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: -0.4rem;
+        block-size: auto;
+        inline-size: 1.125rem;
+    }
+
+    .board-cards {
+        display: flex;
+        flex: 0 1 auto;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-block-size: 3rem;
+        margin-inline: -0.5rem;
+        padding-block: 1px;
+        padding-inline: 0.5rem;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .board-cards > .board-card {
+        flex: none;
+    }
+
+    /* Every card is built the same: the tick and the name, then one line of facts that ends with who has the task. */
     .board-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.625rem 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
         cursor: pointer;
         transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -2752,12 +3055,133 @@
         border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
     }
 
-    .board-card .check-circle {
-        margin-block-start: 0.15rem;
+    .card-name {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        font-size: 0.9375rem;
+        line-height: 1.375rem;
+    }
+
+    .card-name > .check-circle {
+        margin-block-start: 0.11rem;
+    }
+
+    .card-link {
+        flex: 1;
+        min-inline-size: 0;
+        text-align: start;
+        overflow-wrap: anywhere;
+    }
+
+    .card-facts {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        min-inline-size: 0;
+        min-block-size: 1.6rem;
+        padding-inline-start: 1.65rem;
+        font-size: 0.8125rem;
+        white-space: nowrap;
+    }
+
+    .card-facts > :not(.card-who, .status-badge, .owed-marks) {
+        flex: none;
+    }
+
+    /* What is owed is read whole, so a team beside it gives up its icon and then its name. */
+    .card-facts > .owed-marks {
+        flex: none;
+        flex-wrap: wrap;
+        max-inline-size: 100%;
+    }
+
+    .card-facts > .owed-marks ~ .card-who > .team-mark {
+        display: none;
+    }
+
+    .card-facts .text-sm {
+        font-size: 0.8125rem;
+    }
+
+    .card-facts > .status-badge {
+        flex: none;
+        max-inline-size: 7rem;
+        block-size: auto;
+        padding-inline: 0;
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+
+    .card-subtasks {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .card-who {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        min-inline-size: 0;
+        margin-inline-start: auto;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.8125rem;
+        white-space: nowrap;
+    }
+
+    .card-name > .card-who {
+        flex: none;
+        max-inline-size: 45%;
+        margin-block: -0.11rem;
+    }
+
+    /* Adding a task to a column looks as it does in a list, its plus under the cards' ticks. */
+    .board-column > .inline-add {
+        position: relative;
+        align-items: center;
+        gap: 0.5rem;
+        padding-inline-start: 0.8rem;
+    }
+
+    .board-column .inline-add-icon {
+        display: block;
+        flex: none;
+        inline-size: 1.05rem;
+        block-size: 1.05rem;
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    .board-column > .inline-add:focus-within .inline-add-icon {
+        color: var(--color-primary);
+    }
+
+    .board-column > .inline-add .input {
+        block-size: 2.25rem;
+        padding-inline: 0;
+        border: 0;
+        background: transparent;
+        outline: none;
+    }
+
+    .board-column > .inline-add:focus-within {
+        border-radius: var(--radius-field);
+        background: var(--color-base-100);
+        box-shadow: inset 0 0 0 1px var(--color-primary);
+    }
+
+    .board-column > .inline-add:not(:focus-within) .inline-add-submit {
+        position: absolute;
+        inset-inline-end: 0;
+        pointer-events: none;
     }
 
     .board-add-section {
-        padding-block-start: 0.35rem;
+        flex: none;
+        inline-size: 18rem;
+        padding: 0.5rem;
     }
 
     .board-add-section .input {
@@ -4814,17 +5238,9 @@
         border-color: var(--color-base-300);
     }
 
-    /* Status and review progress, read only, under the name, and at the end of the line who follows the task. */
+    /* Where the task stands and whose move it is, then what is known of its review, under the name. */
     .task-status-line {
         display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 0.75rem;
-    }
-
-    .task-status-facts {
-        display: flex;
-        flex: 1;
         flex-wrap: wrap;
         align-items: center;
         gap: 0 0.75rem;
@@ -4832,18 +5248,41 @@
         min-block-size: 2rem;
     }
 
-    .task-status-facts > .status-badge {
+    .task-status-line > .status-badge {
         padding-inline-start: 0;
     }
 
-    .task-status-facts > .btn {
-        margin-inline-start: -0.5rem;
+    .task-status-line > .btn {
+        margin-inline-start: -0.25rem;
+        padding-inline: 0.5rem;
         color: var(--color-primary);
     }
 
-    .task-status-facts > p {
+    .task-status-line > p:not(.task-move) {
         font-weight: 400;
-        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    }
+
+    .task-move {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        min-inline-size: 0;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    .task-move.is-yours {
+        padding-inline: 0.5rem;
+        border-radius: var(--radius-selector);
+        background: color-mix(in oklab, var(--color-primary) 13%, transparent);
+        color: var(--color-primary);
+        font-weight: 600;
+        line-height: 1.5rem;
+    }
+
+    .task-move.is-blocked > svg {
+        color: var(--color-warning);
     }
 
     .subtask-of {
@@ -4913,19 +5352,35 @@
         white-space: nowrap;
     }
 
-    /* Followers and the button that follows the task, at the end of the status line. */
+    /* Who follows the task, and the button that follows it. */
     .task-followers {
         display: flex;
-        flex: none;
         align-items: center;
-        margin-inline-end: -0.25rem;
+        gap: 0;
+        min-block-size: 2rem;
     }
 
     .task-followers > .btn,
     .task-followers > .dropdown > .btn {
         padding-inline: 0.5rem;
-        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-        font-weight: 500;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-weight: 400;
+    }
+
+    .task-followers > :first-child {
+        margin-inline-start: -0.25rem;
+    }
+
+    .task-followers > .dropdown > .btn {
+        padding-inline: 0.25rem;
+    }
+
+    .task-followers > .btn:first-child {
+        margin-inline-start: -0.5rem;
+    }
+
+    .task-followers > .dropdown > .dropdown-content {
+        inset-inline: 0 auto;
     }
 
     .avatar-stack {
@@ -4955,6 +5410,34 @@
 
     .pane-attention + .task-properties {
         padding-block-start: 0;
+    }
+
+    /* A review or a decision that waits on someone else: the same parts on a card, set back from what is the person's own. */
+    .review-card {
+        gap: 0.625rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+    }
+
+    .review-card .deliverable {
+        padding: 0;
+        border: 0;
+    }
+
+    .review-card .deliverable + .deliverable {
+        padding-block-start: 0.75rem;
+        border-block-start: 1px solid var(--color-base-300);
+        border-radius: 0;
+    }
+
+    .pane-attention > .section-head,
+    .review-card > .section-head {
+        min-block-size: 1.5rem;
+    }
+
+    .pane-attention {
+        gap: 0.75rem;
     }
 
     .pane-attention .badge-outline {
@@ -5004,12 +5487,8 @@
 
     .task-pane-foot {
         flex: none;
-        padding: 0.6rem 1.25rem 0.75rem;
+        padding: 0.625rem 1.25rem 0.75rem;
         border-block-start: 1px solid var(--color-base-300);
-        background: var(--color-base-200);
-    }
-
-    .task-pane-foot .textarea {
         background: var(--color-base-100);
     }
 
@@ -5125,90 +5604,183 @@
     }
 
 
-    /* Writing a comment: one short box that grows its tools once the person starts. */
+    /* Writing a comment: the writer beside one box that grows with the words and holds its own tools. */
+    .composer-line {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.625rem;
+    }
+
+    .composer-line > .avatar-initials {
+        margin-block-start: 0.3rem;
+    }
+
+    .composer-box {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        position: relative;
+        min-inline-size: 0;
+        border: 1px solid color-mix(in oklab, var(--color-base-content) 18%, transparent);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .composer-box:hover {
+        border-color: color-mix(in oklab, var(--color-base-content) 32%, transparent);
+    }
+
+    .composer-box:focus-within {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 1px var(--color-primary);
+    }
+
     .composer {
+        gap: 0;
         max-inline-size: none;
     }
 
-    .composer .fieldset {
-        gap: 0.5rem;
+    .composer .fieldset,
+    .composer .fieldset > div {
+        min-inline-size: 0;
+        gap: 0;
         padding: 0;
     }
 
-    /* Until the person writes or attaches something, the box and its two icons share one line. */
-    .task-pane-foot > fieldset:not(:focus-within, :has(#comment-files, #comment-draft)):has(textarea:placeholder-shown) {
+    .composer .editor-text {
+        min-block-size: 4rem;
+        max-block-size: 12rem;
+        padding: 0.5rem 0.75rem;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        box-shadow: none;
+        resize: none;
+    }
+
+    .composer .editor-bar {
+        flex-wrap: nowrap;
+        padding: 0.25rem;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .composer .editor-bar > div {
+        flex-wrap: nowrap;
+    }
+
+    .composer .editor-toolbar {
+        flex: 1;
+        min-inline-size: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .composer .editor-toolbar .btn {
+        flex: none;
+    }
+
+    .composer .editor-bar > div + div {
+        flex: none;
+    }
+
+    /* Beside the comment's files on its last line, where the format tools leave no room for them. */
+    @media (width >= 24rem) {
+        .composer .editor-bar > div + div {
+            position: absolute;
+            z-index: 1;
+            inset-block-end: 0.25rem;
+            inset-inline-start: 4.75rem;
+            block-size: 2rem;
+        }
+    }
+
+    .composer .fieldset div:has(> [id$="mention-insert"]) {
+        padding: 0.5rem 0.75rem;
+    }
+
+    .composer .rich-text {
+        border: 0;
+    }
+
+    .composer :is(.field-refusal, [role=alert]) {
+        padding-inline: 0.75rem;
+    }
+
+    /* Under the words: what goes with the comment and, at the end of the same line, the button that sends it. */
+    .composer-files {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        padding: 0.125rem 0.25rem 0.25rem;
+    }
+
+    .composer-files > .attachment-chip,
+    .composer-files > ul {
+        padding: 0.25rem 0.5rem 0;
+    }
+
+    .composer-files > #comment-attach {
+        order: 1;
+        flex-direction: column-reverse;
+    }
+
+    .composer-files > #comment-draft {
+        padding-inline: 0.5rem;
+        font-size: 0.8125rem;
+    }
+
+    .composer-files .btn-ghost {
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    }
+
+    .composer > button[type=submit] {
+        position: absolute;
+        z-index: 1;
+        inset-block-end: 0.25rem;
+        inset-inline-end: 0.25rem;
+        block-size: 2rem;
+        font-size: 0.875rem;
+    }
+
+    /* There is nothing to send yet. */
+    .composer-box:not(:has(#comment-files)):has(textarea:placeholder-shown) .composer > button[type=submit] {
+        visibility: hidden;
+    }
+
+    /* Until the person writes or attaches something, the box is one line with its two icons at the end. */
+    .composer-box:not(:focus-within, :has(#comment-files, #comment-draft)):has(textarea:placeholder-shown) {
         flex-direction: row;
         align-items: center;
-        gap: 0.25rem;
 
         > .composer {
             flex: 1;
             min-inline-size: 0;
         }
 
-        > .composer > button[type=submit] {
+        > .composer .editor-bar {
             display: none;
         }
 
-        > .composer-files > :last-child {
-            padding-inline-end: 0;
+        > .composer .editor-text {
+            min-block-size: 2.5rem;
+            block-size: 2.5rem;
+            padding-block: 0.5rem;
         }
-    }
 
-    .composer #mention-open {
-        margin-inline-start: -0.75rem;
-    }
-
-    .composer .editor-text {
-        min-block-size: 4rem;
-        max-block-size: 12rem;
-    }
-
-    .composer:not(:focus-within):has(textarea:placeholder-shown) .editor-text {
-        min-block-size: 2.25rem;
-        padding-block: 0.35rem;
-    }
-
-    .composer:not(:focus-within):has(textarea:placeholder-shown) .editor-bar,
-    .composer:not(:focus-within):has(textarea:placeholder-shown) .fieldset > div:has(> #mention-open) {
-        display: none;
-    }
-
-    /* The box, and under it what goes with the comment and, at the other end of the same line, the button that sends it. */
-    .composer > button[type=submit] {
-        position: absolute;
-        inset-block-end: 0;
-        inset-inline-end: 0;
-        block-size: 2rem;
-        font-size: 0.875rem;
-    }
-
-    .task-pane-foot > fieldset {
-        display: flex;
-        flex-direction: column;
-        gap: 0.4rem;
-        position: relative;
-        min-inline-size: 0;
-    }
-
-    .composer-files {
-        display: flex;
-        flex-direction: column;
-        gap: 0.4rem;
-        min-block-size: 2rem;
-    }
-
-    .composer-files > :last-child {
-        padding-inline-end: 7rem;
+        > .composer-files {
+            padding-block: 0;
+        }
     }
 
     /* A task's details: names down one side, answers down the other. */
     .task-properties {
         --property-name: 6.75rem;
+        --property-row: 2.125rem;
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
-        padding-block: 1rem 0.875rem;
+        gap: 0;
+        padding-block: 0.875rem;
         border-block-end: 1px solid var(--color-base-300);
     }
 
@@ -5234,8 +5806,20 @@
 
     .task-property > :is(h3, .property-name) {
         grid-area: 1 / 1;
-        padding-block: 0.375rem;
-        line-height: 1.25rem;
+        line-height: var(--property-row);
+    }
+
+    /* A value that is only read stands as one that opens a picker does: its mark, then its words. */
+    .property-value {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-block-size: var(--property-row);
+        font-size: 0.875rem;
+    }
+
+    .property-value > .text-muted {
+        padding: 0;
     }
 
     .task-property > .btn {
@@ -5246,19 +5830,38 @@
     .assignee-property > .property-picker {
         display: flex;
         align-items: center;
-        min-block-size: 2rem;
+        min-block-size: var(--property-row);
     }
 
-    /* Whatever leads a value stands in one column, as wide as a person's avatar, so every value starts on one line. */
-    .property-icon,
+    /* Whatever leads a value is a round mark as large as a person's avatar, so marks and words each share one edge. */
+    .task-property .property-icon,
     .task-property .date-picker .input > svg {
-        inline-size: 1.5rem;
+        inline-size: 1.6rem;
+        block-size: 1.6rem;
         flex: none;
-        opacity: 0.7;
+        padding: 0.35rem;
+        border-radius: 9999px;
+        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+        opacity: 1;
     }
 
-    .task-property p:is(#task-requested-date, #task-repeat, #task-team) {
-        padding-block: 0.4rem;
+    .task-property .date-picker .input.text-error > svg {
+        background: color-mix(in oklab, var(--color-error) 12%, transparent);
+        color: var(--color-error);
+    }
+
+    .task-property :is(.property-button, .date-picker .input) {
+        margin-inline-start: -0.25rem;
+        padding-inline: 0.25rem 0.5rem;
+        font-weight: 400;
+    }
+
+    /* What opens a picker says so when pointed at; a touch screen always shows it. */
+    @media (hover: hover) {
+        .task-properties .property-button:not(:hover, :focus-visible, [aria-expanded=true]) > svg:last-child {
+            opacity: 0;
+        }
     }
 
     /* One line of items, those that do not fit left out until its last button shows them all. */
@@ -5286,11 +5889,11 @@
         order: -1;
     }
 
-    /* What the task can still have but has not: a quiet button each, on one line where the details end. */
+    /* What the task can still have but has not: words alone, quieter than anything it has, on one line where the details end. */
     .property-chips {
         position: relative;
-        gap: 0.375rem;
-        padding-block: 0.125rem;
+        gap: 0;
+        margin-inline-start: -0.5rem;
     }
 
     .property-chips .dropdown {
@@ -5306,21 +5909,17 @@
         inset-inline-start: 0;
     }
 
-    .property-chips > .overflow-more {
-        border-color: transparent;
-    }
-
     .property-chips .btn:not(:where(.date-menu, .picker-menu, dialog) *),
     .task-property .property-chips .date-picker .input {
-        block-size: 1.75rem;
+        block-size: var(--property-row);
         min-block-size: 0;
         margin: 0;
-        padding-inline: 0.625rem;
-        border: 1px solid var(--color-base-300);
+        padding-inline: 0.5rem;
+        border-color: transparent;
         border-radius: var(--radius-field);
-        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
         font-size: 0.8125rem;
-        font-weight: 500;
+        font-weight: 400;
     }
 
     .property-chips .date-picker .text-muted {
@@ -5329,31 +5928,25 @@
 
     .property-chips .btn:not(:where(.date-menu, .picker-menu, dialog) *):hover,
     .task-property .property-chips .date-picker .input:hover {
-        border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
-        background: transparent;
+        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
         color: var(--color-base-content);
     }
 
-    /* On a touch screen the same buttons are tall enough for a finger. */
-    @media (pointer: coarse) {
-        .property-chips .btn:not(:where(.date-menu, .picker-menu, dialog) *),
-        .task-property .property-chips .date-picker .input {
-            block-size: 2.25rem;
-        }
-    }
-
-    .task-property p.text-muted {
-        padding-block: 0.4rem;
+    .task-property > p.text-muted {
+        padding-block-end: 0.375rem;
         font-size: 0.875rem;
     }
 
-    .task-property .property-notes > p.text-muted {
-        padding-block: 0 0.25rem;
+    /* A note on a value starts where the value's words do. */
+    #task-chain,
+    .task-property > #task-suggested {
+        padding-block-end: 0.375rem;
+        padding-inline-start: 2.1rem;
     }
 
     .task-property .date-picker > .btn {
         inline-size: 1.25rem;
-        margin-inline-start: -0.5rem;
+        margin-inline-start: -0.25rem;
         padding: 0;
     }
 
@@ -5405,8 +5998,6 @@
         gap: 0.5rem;
         inline-size: auto;
         block-size: 2rem;
-        margin-inline-start: -0.5rem;
-        padding-inline: 0.5rem;
         border-color: transparent;
         background: transparent;
         box-shadow: none;
@@ -5427,35 +6018,40 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.25rem;
-        min-block-size: 2rem;
+        gap: 0 0.25rem;
+        min-block-size: var(--property-row);
     }
 
-    .assignee-property > .avatar-initials + p {
+    .assignee-property > :is(.avatar-initials, .property-icon) + p {
         margin-inline-start: 0.25rem;
-    }
-
-    .assignee-property > p {
-        padding-block: 0.4rem;
-    }
-
-    /* Who asked and who passed it on. */
-    .property-notes {
-        display: flex;
-        flex-direction: column;
-        gap: 0.1rem;
     }
 
     .due-date-line {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.25rem 0.5rem;
-        min-block-size: 2rem;
+        gap: 0 0.5rem;
+        min-block-size: var(--property-row);
     }
 
-    .due-date-line > #task-due-date {
-        padding-block: 0.4rem;
+    /* Late reads on from the date it is said of. */
+    .due-date-line:has(.date-picker) > :is(.late-note, #task-due-paused) {
+        margin-inline-start: -0.6rem;
+    }
+
+    .due-date-line > :is(.late-note, #task-due-paused)::before {
+        content: "\00b7" / "";
+        margin-inline: 0.15rem 0.4rem;
+    }
+
+    /* Emptying a date stands at the end of its line, past everything said of it. */
+    .due-date-line .date-picker {
+        display: contents;
+    }
+
+    .due-date-line .date-picker > .btn {
+        order: 1;
+        margin-inline-start: auto;
     }
 
     /* A picker that looks like the value it holds until hovered, its options in a floating list. */
@@ -5477,14 +6073,32 @@
         inline-size: max-content;
         min-inline-size: 13rem;
         max-inline-size: min(20rem, 90vw);
-        max-block-size: 20rem;
+        max-block-size: min(20.5rem, 60dvh);
         margin-block-start: 0.25rem;
         padding: 0.3rem;
         overflow-y: auto;
+        scrollbar-width: thin;
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-box);
         background: var(--color-base-100);
         box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
+    }
+
+    /* A list with more below fades at its foot until it is scrolled to the end. */
+    @supports (animation-timeline: scroll(self)) {
+        .picker-menu::after {
+            content: "";
+            display: block;
+            position: sticky;
+            inset-block-end: -0.3rem;
+            block-size: 2.5rem;
+            margin-block-start: -2.5rem;
+            background: linear-gradient(to top, var(--color-base-100), transparent);
+            opacity: 0;
+            pointer-events: none;
+            animation: picker-foot linear both;
+            animation-timeline: scroll(nearest);
+        }
     }
 
     /* On a phone the assignee's list ends where its row does. */
@@ -5715,76 +6329,84 @@
         inset-inline-start: 0;
     }
 
-    /* The task's dependencies: the tasks it waits on and those waiting on it, a row each with its state, name and type. */
-    .dependency-group {
+    /* The task's dependencies: those it waits on and those waiting on it, each side a row of the details named by its side. */
+    .task-dependencies {
         display: flex;
-        flex-direction: column;
+        gap: 0;
+    }
+
+    .task-dependencies > h3 {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .dependency-group {
+        display: grid;
+        grid-template-columns: var(--property-name) minmax(0, 1fr);
+        gap: 0 0.75rem;
         min-inline-size: 0;
-        padding-block: 0.375rem 0;
     }
 
     .dependency-heading {
-        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-        font-size: 0.8125rem;
-        font-weight: 500;
-        line-height: 1.25rem;
-    }
-
-    .dependency-group.is-waiting > .dependency-heading {
-        color: var(--color-warning);
+        grid-area: 1 / 1;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.875rem;
+        line-height: var(--property-row);
     }
 
     .dependency-row {
+        grid-column: 2;
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        min-block-size: 2rem;
+        min-block-size: var(--property-row);
     }
 
     .dependency-row > .btn {
-        margin-inline-start: -0.25rem;
+        margin-inline: -0.375rem -0.25rem;
     }
 
-    .dependency-row > .dependency-type {
-        flex: 0 1 auto;
-        inline-size: auto;
-        color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
-        font-size: 0.8125rem;
-    }
-
-    .dependency-row > .dependency-type > select {
-        field-sizing: content;
-    }
-
-    /* On a phone the type goes under the name, which needs the whole line. */
-    @media (width < 40rem) {
-        .dependency-row {
-            flex-wrap: wrap;
-            row-gap: 0;
+    @media (hover: hover) {
+        .dependency-row:not(:hover, :focus-within) > .btn {
+            opacity: 0;
         }
+    }
 
-        .dependency-row > .dependency-type {
-            order: 1;
-            flex: 0 0 auto;
-            margin-inline: 1rem 40%;
-        }
+    .dependency-state {
+        display: grid;
+        flex: none;
+        place-items: center;
+        inline-size: 1.6rem;
+        block-size: 1.6rem;
+        border-radius: 9999px;
+    }
+
+    .dependency-state > svg {
+        inline-size: 0.9rem;
+        block-size: 0.9rem;
     }
 
     .dependency-state.is-open {
+        background: color-mix(in oklab, var(--color-warning) 16%, transparent);
         color: var(--color-warning);
     }
 
     .dependency-state.is-done {
+        background: color-mix(in oklab, var(--color-success) 14%, transparent);
         color: var(--color-success);
     }
 
     .dependency-name {
         flex: 1 1 5rem;
         min-inline-size: 0;
-        text-align: start;
-        overflow-wrap: anywhere;
+        overflow: hidden;
         font-size: 0.875rem;
-        font-weight: 500;
+        text-align: start;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     button.dependency-name {
@@ -5795,9 +6417,39 @@
         text-decoration: underline;
     }
 
+    /* The type is a quiet word at the end of the row that opens its choices. */
     .dependency-type {
         flex: 0 0 auto;
-        inline-size: 9.5rem;
+        inline-size: auto;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+
+    .dependency-row > .select.dependency-type {
+        block-size: 1.75rem;
+        padding-inline: 0.375rem 1.375rem;
+        border-color: transparent;
+        background-color: transparent;
+        background-position: calc(100% - 0.75rem) 55%, calc(100% - 0.5rem) 55%;
+        box-shadow: none;
+    }
+
+    [dir=rtl] .dependency-row > .select.dependency-type {
+        background-position: 0.75rem 55%, 0.5rem 55%;
+    }
+
+    .dependency-row > .select.dependency-type:hover {
+        background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+        color: var(--color-base-content);
+    }
+
+    .dependency-row > .dependency-type > select {
+        field-sizing: content;
+        inline-size: auto;
+        margin: 0;
+        padding: 0;
+        background: none;
     }
 
     .task-status-warning {
@@ -5821,28 +6473,8 @@
         --fold: 1.5rem;
         display: flex;
         flex-direction: column;
-        padding-block-start: 0.5rem;
-    }
-
-    .task-projects-head {
-        display: flex;
-        align-items: center;
-        gap: 0.375rem;
-        min-block-size: 2rem;
-    }
-
-    .task-projects-head > h3 {
-        font-size: 0.875rem;
-        font-weight: 600;
-    }
-
-    .task-projects-count {
-        min-inline-size: 1.25rem;
-        padding-inline: 0.3rem;
-        border-radius: var(--radius-selector);
-        background: var(--color-base-300);
-        font-size: 0.8125rem;
-        text-align: center;
+        gap: 0.25rem;
+        margin-block-start: 0.75rem;
     }
 
     .task-homes {
@@ -6132,15 +6764,52 @@
         }
     }
 
-    /* Comments and changes in one line of time: comments stand out, changes stay small between them. */
-    .feed-change {
-        align-items: baseline !important;
-        padding-block: 0.15rem !important;
-        font-size: 0.875rem;
+    /* Comments and changes in one line of time: what people say stands in blocks, what merely changed is a small dotted line between them. */
+    #task-feed > .list-row {
+        display: flex;
+        gap: 0.625rem;
+        padding-inline: 0;
     }
 
-    .feed-change .activity-text {
-        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+    #task-feed > .list-row > .list-col-grow {
+        flex: 1;
+        min-inline-size: 0;
+    }
+
+    .feed-change {
+        align-items: baseline !important;
+        padding-block: 0.125rem !important;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.8125rem;
+        line-height: 1.25rem;
+    }
+
+    .feed-change time {
+        font-size: 0.8125rem;
+    }
+
+    .feed-change:has(+ .feed-change)::before {
+        content: "";
+        position: absolute;
+        inset-block: 1.05rem -0.4rem;
+        inset-inline-start: calc(var(--feed-mark-lane) / 2 - 0.5px);
+        inline-size: 1px;
+        background: var(--color-base-300);
+    }
+
+    #task-feed {
+        --feed-mark-lane: 2rem;
+    }
+
+    #task-feed > .feed-change {
+        position: relative;
+    }
+
+    /* What was said is a block of its own, set off from the changes around it. */
+    #task-feed .comment-block {
+        padding: 0.5rem 0.75rem 0.625rem;
+        border-radius: var(--radius-box);
+        background: var(--color-base-200);
     }
 
     /* A description diff: whole lines, and the words changed inside rewritten ones. */
@@ -6227,20 +6896,28 @@
     }
 
     .feed-mark {
-        justify-self: center;
+        flex: none;
         inline-size: 0.4rem;
         block-size: 0.4rem;
         margin-inline: 0.8rem;
+        translate: 0 -0.15rem;
         border-radius: 9999px;
         background: color-mix(in oklab, var(--color-base-content) 30%, transparent);
     }
 
     .feed-comment {
         align-items: flex-start !important;
-        padding-block: 0.5rem !important;
+        position: relative;
+        padding-block: 0.375rem !important;
     }
 
+    /* Waits in the corner of the comment, out of its words' way. */
     .comment-delete {
+        position: absolute;
+        inset-block-start: 0.6rem;
+        inset-inline-end: 0.375rem;
+        block-size: 1.75rem;
+        font-size: 0.8125rem;
         color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
         font-weight: 500;
     }
@@ -6251,20 +6928,37 @@
         }
     }
 
-    /* What a section of the pane adds or changes, quiet beside its heading and ending where the pane's text ends. */
-    .task-pane-body .section-head > :not(h3) .btn-ghost,
-    .task-pane-body .section-head > .btn-ghost {
-        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-        font-weight: 500;
+    /* Every section of the pane opens the same way: its name and count, and at the end of that line what adds to it or changes it. */
+    .task-pane-body .section-head {
+        flex-wrap: nowrap;
+        min-block-size: 2rem;
     }
 
-    .task-pane-body .section-head > .btn-ghost,
-    .task-pane-body .section-head .attach-buttons {
+    .task-pane-body .section-head .btn-ghost {
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-weight: 400;
+    }
+
+    .task-pane-body .section-head .btn-ghost:hover {
+        color: var(--color-base-content);
+    }
+
+    .task-pane-body .section-head > .btn-ghost:not(.btn-square) {
         margin-inline-end: -0.75rem;
     }
 
-    .task-pane-body .section-head > .btn-square {
+    .task-pane-body .section-head > .btn-square,
+    .task-pane-body .section-head .attach-buttons {
         margin-inline-end: -0.5rem;
+    }
+
+    .task-pane-body > section:not(.review-card, .pane-attention) {
+        gap: 0.25rem;
+    }
+
+    /* A section with nothing in it is its one line. */
+    .task-pane-body > #task-attachments:not(:has(li)) {
+        gap: 0;
     }
 
     /* Naming a task to relate looks like adding a subtask: words until they are used. */
@@ -6273,6 +6967,140 @@
         border-color: transparent;
         background: transparent;
         box-shadow: none;
+    }
+
+    /* A finger takes 44px: the details, the tools of each section, the comment box and the verdicts grow to it. */
+    @media (pointer: coarse), (width < 40rem) {
+        .task-properties {
+            --property-row: 2.95rem;
+        }
+
+        .task-pane :is(.task-pane-bar, .section-head, .task-followers, .assignee-property, .composer-files, .review-actions, .review-asides, .triage-actions, .task-status-line, .dependency-row, .task-home-head, .feed-comment) .btn:not(dialog *, .picker-menu *, .date-menu *),
+        .task-pane .verdict-form .form-buttons > .btn,
+        .task-property .date-picker .input,
+        .task-property .property-button,
+        .task-home-facts .property-button,
+        .dependency-row > .select.dependency-type {
+            min-block-size: 2.95rem;
+        }
+
+        .task-pane :is(.task-pane-bar, .section-head, .composer-files, .review-asides, .dependency-row, .task-home-head) .btn-square:not(dialog *),
+        .task-property .date-picker > .btn {
+            min-inline-size: 2.95rem;
+        }
+
+        .task-pane .picker-option,
+        .task-pane .dependency-name,
+        .task-pane #add-tag-button,
+        .task-pane .inline-add-submit {
+            min-block-size: 2.95rem;
+        }
+
+        .task-property #task-tags {
+            min-block-size: var(--property-row);
+        }
+
+        .task-pane .tag-chip .btn {
+            position: relative;
+        }
+
+        .task-pane .tag-chip .btn::after {
+            content: "";
+            position: absolute;
+            inset: -0.85rem;
+        }
+
+        .task-pane .task-home-name {
+            display: inline-flex;
+            align-items: center;
+            min-block-size: 2.95rem;
+        }
+
+        .task-pane .task-followers > .dropdown > .btn {
+            justify-content: flex-start;
+            min-inline-size: 2.95rem;
+        }
+
+        .task-pane .pane-attention {
+            padding-block-end: 0.25rem;
+        }
+
+        .task-pane #subtask-drag :is(.list-row, .inline-add) {
+            min-block-size: 2.95rem;
+        }
+
+        .task-pane #subtask-drag .inline-add {
+            align-items: center;
+        }
+
+        .task-pane .choice-chips.is-segmented .btn {
+            block-size: 2.7rem;
+        }
+
+        .composer > button[type=submit] {
+            block-size: 2.95rem;
+            padding-inline: 0.65rem;
+        }
+
+        .composer .editor-bar .btn {
+            min-block-size: 2.95rem;
+            min-inline-size: 2.95rem;
+            padding-inline: 0.5rem;
+        }
+
+        .composer .editor-bar > div + div {
+            inset-inline-start: 6.25rem;
+            block-size: 2.95rem;
+            gap: 0;
+        }
+
+        .composer .editor-bar > div + div .btn {
+            padding-inline: 0.3rem;
+        }
+    }
+
+    /* On a phone the verdicts share two even columns, and a dependency's type goes under its name. */
+    @media (width < 40rem) {
+        .verdict-form .form-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .verdict-form .form-buttons > .btn {
+            inline-size: 100%;
+        }
+
+        .verdict-form .verdict-aside {
+            margin-inline: 0;
+        }
+
+        .dependency-row {
+            flex-wrap: wrap;
+            row-gap: 0;
+        }
+
+        .composer-line > .avatar-initials {
+            display: none;
+        }
+
+        .task-pane .task-pane-bar {
+            gap: 0;
+            padding-inline: 0.75rem 0.25rem;
+        }
+
+        .task-pane .task-pane-bar .btn:not(.btn-square, dialog *) {
+            padding-inline: 0.6rem;
+        }
+
+        .dependency-name {
+            flex-basis: calc(100% - 5.6rem);
+        }
+
+        .dependency-row > .dependency-type {
+            order: 1;
+            margin-block-start: -0.75rem;
+            margin-inline-start: 1.725rem;
+        }
     }
 
     /* On a phone only the bar and the comment box stay, and the name scrolls away with the rest. */

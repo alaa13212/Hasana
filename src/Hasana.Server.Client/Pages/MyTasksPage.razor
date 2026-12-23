@@ -73,7 +73,7 @@
         }
         else if (IsBoard)
         {
-            <div id="my-board" @ref="_root" class="board flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-3">
+            <div id="my-board" @ref="_root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
                 @foreach (MyColumn column in Columns(_mine))
                 {
                     @BoardColumn(column)
@@ -247,10 +247,6 @@
                     <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
                     <div class="task-name-line">
                         <a class="task-name row-link" href="@PathWith(row.Task.Id)" title="@row.Task.Name" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
-                        @if (row is { IsAssigned: false, Task.Assignee: { } assignee })
-                        {
-                            <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
-                        }
                         @if (row.IsBack)
                         {
                             <span class="badge badge-primary badge-sm back-mark">@Localizer["BackToYou"]</span>
@@ -292,35 +288,31 @@
         long? sectionId = column.Section?.Id;
         MyTaskSectionView? section = column.Section;
         string name = column.Name;
-        <section @key="key" id="@($"my-column-{key}")" class="board-column flex w-72 shrink-0 snap-start flex-col gap-2 rounded-box bg-base-200 p-2" aria-labelledby="@($"my-column-heading-{key}")">
-            <div class="flex items-center gap-1">
-                <h2 id="@($"my-column-heading-{key}")" class="section-title flex flex-1 items-center justify-between gap-2">
-                    <UserText Text="@name"/><span class="text-muted text-sm font-normal">@rows.Count</span>
-                </h2>
+        <section @key="key" id="@($"my-column-{key}")" class="board-column snap-start" aria-labelledby="@($"my-column-heading-{key}")">
+            <div class="section-heading">
+                <h2 id="@($"my-column-heading-{key}")" class="section-title"><UserText Text="@name"/><span class="section-count">@rows.Count</span></h2>
                 @if (section is not null)
                 {
                     <MyTaskSectionTools SectionId="section.Id" Name="@section.Name" OnChanged="ReloadAsync"/>
                 }
             </div>
-            <div id="@($"my-column-cards-{key}")" class="board-cards flex min-h-12 flex-col gap-2" data-drop-list="@(canDrop && !IsFiltered ? "" : null)"
+            <div id="@($"my-column-cards-{key}")" class="board-cards" data-drop-list="@(canDrop && !IsFiltered ? "" : null)"
                  data-section-id="@sectionId">
                 @foreach (MyTaskRow row in rows)
                 {
                     <article @key="row.Task.Id" id="@($"my-card-{row.Task.Id}")" data-drag-id="@(canDrop ? row.Task.Id : null)"
-                             class="board-card row-linked flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(row.IsAssigned ? "my-task-assigned" : null)">
-                        <div class="flex items-start gap-2">
-                            <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
-                            <a class="row-link link min-w-0 flex-1" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <OwedMarks Row="row" Today="_calendar?.Today"/>
-                            <TaskRowFacts Task="row.Task" Today="_calendar?.Today"/>
-                        </div>
+                             class="board-card row-linked @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null)">
+                        <TaskCard Task="row.Task" Today="_calendar?.Today" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" Cue="row.Owed.Count > 0 ? OwedOf(row) : null"
+                                  OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))">
+                            <a class="row-link card-link link" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
+                        </TaskCard>
                     </article>
                 }
             </div>
         </section>
     };
+
+    private RenderFragment OwedOf(MyTaskRow row) => @<OwedMarks Row="row" Today="_calendar?.Today"/>;
 
     private static string HandleId(MyTaskRow row) => $"my-task-handle-{row.Task.Id}";
 

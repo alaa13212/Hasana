@@ -6588,4 +6588,13 @@
   <data name="SetProjectDates" xml:space="preserve">
     <value>تحديد تواريخ المشروع</value>
   </data>
+  <data name="MoveOf" xml:space="preserve">
+    <value>الدور على {0}</value>
+  </data>
+  <data name="VerdictCommentOnly" xml:space="preserve">
+    <value>تعليق فقط</value>
+  </data>
+  <data name="Requester" xml:space="preserve">
+    <value>طالب المهمة</value>
+  </data>
 </root>

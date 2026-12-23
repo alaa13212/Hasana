@@ -179,8 +179,8 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Huda Karim", "Omar Salem", "Design", "Requested by Mona Al-Saud", "Suggested assignee: Omar Salem")]
-    [InlineData("ar", "Huda Karim", "Omar Salem", "Design", "طالب المهمة: Mona Al-Saud", "المُسنَد إليه المقترح: Omar Salem")]
+    [InlineData("en", "Huda Karim", "Omar Salem", "Design", "Requester", "Suggested assignee: Omar Salem")]
+    [InlineData("ar", "Huda Karim", "Omar Salem", "Design", "طالب المهمة", "المُسنَد إليه المقترح: Omar Salem")]
     public void The_pane_offers_other_teams_and_their_people_and_names_who_asked(string code, string own, string elsewhere, string team, string requester, string suggested)
     {
         UseLanguage(code);
@@ -196,7 +196,8 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Find("#task-assignee").Click();
         Assert.Equal(["Engineering", team], pane.FindAll("#task-assignee-options .picker-group").Select(group => group.TextContent.Trim()));
         Assert.Equal(["Engineering", team], pane.OptionsOf("task-team"));
-        Assert.Equal(requester, pane.Find("#task-requester").TextContent.Trim());
+        Assert.Equal("Mona Al-Saud", pane.Find("#task-requester").TextContent.Trim());
+        Assert.Equal(requester, pane.Find(".task-property:has(#task-requester) h3").TextContent.Trim());
         Assert.Equal(suggested, pane.Find("#task-suggested").TextContent.Trim());
         AssertFitsAPhone(pane);
     }

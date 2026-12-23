@@ -22,46 +22,52 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <DraftNotes IdPrefix="comment-draft" Kind="DraftKind.Comment" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
-<fieldset class="contents" disabled="@(!_keeper.CanTakeTyping)">
-<RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
-    <FormSection>
-        <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
-                       ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
-    </FormSection>
-</RefusalForm>
-<div class="composer-files" @onmousedown:preventDefault>
-    @if (_form.HasAttachments)
+<div class="composer-line">
+    @if (Me is { } me)
     {
-        <ul id="comment-files" class="flex flex-wrap gap-2">
-            @foreach (SentFile file in _files)
+        <PersonAvatar PersonId="me.Id" Name="@me.Name"/>
+    }
+    <fieldset class="composer-box" disabled="@(!_keeper.CanTakeTyping)">
+        <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
+            <FormSection>
+                <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
+                               ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
+            </FormSection>
+        </RefusalForm>
+        <div class="composer-files" @onmousedown:preventDefault>
+            @if (_form.HasAttachments)
             {
-                <li @key="file.Id" id="comment-file-@file.Id" class="attachment-chip">
-                    <UserText Text="@file.Name"/>
-                    @if (_blocked.TryGetValue(file.Id!.Value, out ScanState scan))
+                <ul id="comment-files" class="flex flex-wrap gap-2">
+                    @foreach (SentFile file in _files)
                     {
-                        <ScanBadge Scan="scan"/>
+                        <li @key="file.Id" id="comment-file-@file.Id" class="attachment-chip">
+                            <UserText Text="@file.Name"/>
+                            @if (_blocked.TryGetValue(file.Id!.Value, out ScanState scan))
+                            {
+                                <ScanBadge Scan="scan"/>
+                            }
+                            <ActionButton Id="@($"drop-comment-file-{file.Id}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", file.Name.Isolated()]"
+                                          AriaLabel="@Localizer["RemoveAttachment", file.Name.Isolated()]" OnClick="() => DropAsync(file)"/>
+                        </li>
                     }
-                    <ActionButton Id="@($"drop-comment-file-{file.Id}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", file.Name.Isolated()]"
-                                  AriaLabel="@Localizer["RemoveAttachment", file.Name.Isolated()]" OnClick="() => DropAsync(file)"/>
-                </li>
+                    @foreach (NewLinkForm link in _form.Links)
+                    {
+                        <li @key="link" class="attachment-chip">
+                            <UserText Text="@(link.Name.Length > 0 ? link.Name : link.Url)"/>
+                            <ActionButton Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", link.Url.Isolated()]"
+                                          AriaLabel="@Localizer["RemoveAttachment", link.Url.Isolated()]" OnClick="() => RemoveLink(link)"/>
+                        </li>
+                    }
+                </ul>
             }
-            @foreach (NewLinkForm link in _form.Links)
+            <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="ReadScansAsync"/>
+            @if (_keeper.Version > 0 || _keeper.NotKept is not null)
             {
-                <li @key="link" class="attachment-chip">
-                    <UserText Text="@(link.Name.Length > 0 ? link.Name : link.Url)"/>
-                    <ActionButton Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", link.Url.Isolated()]"
-                                  AriaLabel="@Localizer["RemoveAttachment", link.Url.Isolated()]" OnClick="() => RemoveLink(link)"/>
-                </li>
+                <DraftBar Id="comment-draft" Kind="DraftKind.Comment" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
             }
-        </ul>
-    }
-    <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="ReadScansAsync"/>
-    @if (_keeper.Version > 0 || _keeper.NotKept is not null)
-    {
-        <DraftBar Id="comment-draft" Kind="DraftKind.Comment" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
-    }
+        </div>
+    </fieldset>
 </div>
-</fieldset>
 
 @code {
     private readonly NewCommentForm _form = new();

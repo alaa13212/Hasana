@@ -114,4 +114,8 @@ public enum IconName
     Lock,
 
     Bookmark,
+    Overview,
+    Timeline,
+    Decision,
+    Subtask,
 }

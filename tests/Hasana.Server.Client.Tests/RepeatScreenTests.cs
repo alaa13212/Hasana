@@ -59,7 +59,7 @@ public sealed class RepeatScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
-        Assert.Equal("Every 2 months", pane.Find("p#task-repeat").TextContent);
+        Assert.Equal("Every 2 months", pane.Find("span#task-repeat").TextContent);
         Assert.Empty(pane.FindAll("#change-repeat-open"));
     }
 

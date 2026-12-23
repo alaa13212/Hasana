@@ -16,11 +16,18 @@
             {
                 <Icon Name="IconName.Calendar" Class="size-4 shrink-0 opacity-70"/>
             }
-            @if (Start is { } from && Value is not null)
+            @if (IsShort && Value is not null)
             {
-                <span id="@($"{Id}-from")">@from.ToShortDate() –</span>
+                <span title="@(new DateRange(Start, Value).ToShortDates())">@Localizer.ShortDates(new DateRange(Start, Value), Calendar.Today)</span>
             }
-            <span class="@(Value is null ? "text-muted" : null)">@(Value?.ToShortDate() ?? Placeholder ?? Localizer["PickDate"].Value)</span>
+            else
+            {
+                @if (Start is { } from && Value is not null)
+                {
+                    <span id="@($"{Id}-from")">@from.ToShortDate() –</span>
+                }
+                <span class="@(Value is null ? "text-muted" : null)">@(Value?.ToShortDate() ?? Placeholder ?? Localizer["PickDate"].Value)</span>
+            }
         </button>
     @if (_isOpen)
     {
@@ -190,6 +197,10 @@
     /// <summary>Whether a calendar icon leads the trigger.</summary>
     [Parameter]
     public bool IsIconShown { get; set; }
+
+    /// <summary>Whether the trigger tells the date as read today, such as "Tomorrow" or "24 Dec", with the whole date on hover.</summary>
+    [Parameter]
+    public bool IsShort { get; set; }
 
     /// <summary>The words the trigger shows while no date is picked; "Pick a date" when null.</summary>
     [Parameter]

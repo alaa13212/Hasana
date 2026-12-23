@@ -1,7 +1,7 @@
 @typeparam TValue
 @inherits PickerBase<TValue>
 
-<div id="@Id" class="choice-chips" role="radiogroup" aria-label="@Label">
+<div id="@Id" class="@($"choice-chips {Class}".TrimEnd())" role="radiogroup" aria-label="@Label">
     @foreach (TValue item in Items)
     {
         <input @key="item" id="@($"{Id}-{ItemKey(item)}")" type="radio" name="@Id" class="btn btn-sm" aria-label="@ItemText(item)"
@@ -13,6 +13,10 @@
     /// <summary>The group's element id, which each choice's id starts with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>Classes added to the group, such as <c>is-segmented</c>; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     /// <summary>What a choice's element id ends with.</summary>
     [Parameter]

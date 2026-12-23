@@ -8,7 +8,10 @@
     <span class="owed-marks">
         @foreach (OwedOfKind owed in Row.Owed)
         {
-            <span class="badge badge-sm owed-mark" title="@Localizer["OwedDue", Localizer.Owed(owed), owed.DueDate.ToShortDate()]">@Localizer.WithUserText("OwedDue", Localizer.Owed(owed), WhenDue(owed.DueDate))</span>
+            <span class="owed-mark" title="@Localizer["OwedDue", Localizer.Owed(owed), owed.DueDate.ToShortDate()]">
+                <Icon Name="@(owed.Kind == OwedKind.Review ? IconName.Checks : IconName.Decision)" Class="size-3.5 shrink-0"/>
+                <span class="truncate">@TextOf(owed)</span>
+            </span>
         }
     </span>
 }
@@ -22,6 +25,10 @@
     [Parameter]
     public DateOnly? Today { get; set; }
 
-    /// <summary><paramref name="day" /> in words that read on from the ones before them.</summary>
-    private string WhenDue(DateOnly day) => Today is not { } today ? day.ToShortDate() : Localizer.NearDay(day, today)?.ToLower(CultureInfo.CurrentCulture) ?? day.ToDayAndMonth(today);
+    /// <summary>What is owed and by when, in a few words, with how many when more than one.</summary>
+    private string TextOf(OwedOfKind owed)
+    {
+        string text = Localizer[owed.Kind == OwedKind.Review ? "ReviewDueOn" : "AnswerByDate", Today is { } today ? Localizer.ShortDate(owed.DueDate, today) : owed.DueDate.ToShortDate()];
+        return owed.Count == 1 ? text : $"{owed.Count.ToString(CultureInfo.CurrentCulture)} · {text}";
+    }
 }

@@ -9,17 +9,11 @@
 @inject ITaskHomeService HomeService
 @inject IStringLocalizer<Strings> Localizer
 
-<section id="task-projects-section" class="task-projects" aria-labelledby="task-projects-heading">
-    <div class="task-projects-head">
-        <h3 id="task-projects-heading">@Localizer["TaskProjects"]</h3>
-        @if (Detail.Homes.Count > 1)
-        {
-            <span class="task-projects-count">@Detail.Homes.Count.ToString(CultureInfo.CurrentCulture)</span>
-        }
+<PageSection Id="task-projects-section" Heading="@Localizer["TaskProjects"]" HeadingLevel="3" Class="task-projects" Facts="Detail.Homes.Count > 1 ? HomeCount : null">
+    <Actions>
         @if (Detail.CanAddToProject && _candidates.Count > 0)
         {
-            <FormDialog Id="add-home" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true"
-                        ButtonClass="btn-ghost btn-xs btn-square">
+            <FormDialog Id="add-home" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true">
                 <OptionField TValue="long?" Id="add-home-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText"
                              Value="_form.ProjectId" ValueChanged="PickProjectAsync" ValueExpression="() => _form.ProjectId"/>
                 @if (_form.ProjectId is not null)
@@ -29,64 +23,66 @@
                 }
             </FormDialog>
         }
-    </div>
-    <RefusalAlert Refusal="Refusal"/>
-    @if (Detail.Homes.Count == 0)
-    {
-        <p class="text-muted text-sm">@Localizer["NoTaskProjects"]</p>
-    }
-    else
-    {
-        <ul id="task-homes" class="@($"task-homes {(Detail.Homes.Any(HasFields) ? "has-fields" : null)}")">
-            @foreach (TaskHomeView home in Detail.Homes)
-            {
-                bool hasFields = HasFields(home);
-                bool isOpen = hasFields && !_folded.Contains(home.ProjectId);
-                <li @key="home.ProjectId" id="@($"task-home-{home.ProjectId}")" class="task-home">
-                    <div class="task-home-head">
-                        @if (hasFields)
-                        {
-                            <ExpandButton Id="@($"task-home-fold-{home.ProjectId}")" IsExpanded="isOpen" AriaLabel="@Localizer["ShowProjectFields", home.ProjectName.Isolated()]" OnClick="() => Fold(home.ProjectId)"/>
-                        }
-                        <div class="task-home-facts">
-                            <a class="task-home-name" href="@ProjectLink.TaskPathOf(home.ProjectId, Detail.Id)">
-                                <NameTile ItemId="home.ProjectId" Name="@home.ProjectName" IsSmall="true"/>
-                                <span class="task-home-label"><UserText Text="@home.ProjectName"/></span>
-                            </a>
-                            @if (SectionsOf(home) is { } sections)
+    </Actions>
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+        @if (Detail.Homes.Count == 0)
+        {
+            <p class="text-muted text-sm">@Localizer["NoTaskProjects"]</p>
+        }
+        else
+        {
+            <ul id="task-homes" class="@($"task-homes {(Detail.Homes.Any(HasFields) ? "has-fields" : null)}")">
+                @foreach (TaskHomeView home in Detail.Homes)
+                {
+                    bool hasFields = HasFields(home);
+                    bool isOpen = hasFields && !_folded.Contains(home.ProjectId);
+                    <li @key="home.ProjectId" id="@($"task-home-{home.ProjectId}")" class="task-home">
+                        <div class="task-home-head">
+                            @if (hasFields)
                             {
-                                <PropertyPicker TValue="long?" Id="@($"home-section-{home.ProjectId}")" Label="@Localizer["MoveSection"]" Items="sections.Select(section => section.Id).ToList()"
-                                                ItemText="@(sectionId => sections.FirstOrDefault(section => section.Id == sectionId)?.Name ?? Localizer["NoSection"])"
-                                                Value="home.SectionId" ValueChanged="sectionId => MoveAsync(home, sectionId)"/>
+                                <ExpandButton Id="@($"task-home-fold-{home.ProjectId}")" IsExpanded="isOpen" AriaLabel="@Localizer["ShowProjectFields", home.ProjectName.Isolated()]" OnClick="() => Fold(home.ProjectId)"/>
                             }
-                            else if (home.SectionName is { } section)
+                            <div class="task-home-facts">
+                                <a class="task-home-name" href="@ProjectLink.TaskPathOf(home.ProjectId, Detail.Id)">
+                                    <NameTile ItemId="home.ProjectId" Name="@home.ProjectName" IsSmall="true"/>
+                                    <span class="task-home-label"><UserText Text="@home.ProjectName"/></span>
+                                </a>
+                                @if (SectionsOf(home) is { } sections)
+                                {
+                                    <PropertyPicker TValue="long?" Id="@($"home-section-{home.ProjectId}")" Label="@Localizer["MoveSection"]" Items="sections.Select(section => section.Id).ToList()"
+                                                    ItemText="@(sectionId => sections.FirstOrDefault(section => section.Id == sectionId)?.Name ?? Localizer["NoSection"])"
+                                                    Value="home.SectionId" ValueChanged="sectionId => MoveAsync(home, sectionId)"/>
+                                }
+                                else if (home.SectionName is { } section)
+                                {
+                                    <span class="text-muted text-sm"><UserText Text="@section"/></span>
+                                }
+                                @if (home.IsInherited)
+                                {
+                                    <span class="text-muted text-sm">@Localizer["FromParentTask"]</span>
+                                }
+                            </div>
+                            @if (CanRemove(home))
                             {
-                                <span class="text-muted text-sm"><UserText Text="@section"/></span>
-                            }
-                            @if (home.IsInherited)
-                            {
-                                <span class="text-muted text-sm">@Localizer["FromParentTask"]</span>
+                                <ActionButton Id="@($"remove-home-{home.ProjectId}")" Class="btn-ghost btn-xs btn-square task-home-remove" Text="@Localizer["Remove"]" Icon="IconName.Close"
+                                              AriaLabel="@Localizer["RemoveFromProject", home.ProjectName.Isolated()]" OnClick="() => RemoveAsync(home)"/>
                             }
                         </div>
-                        @if (CanRemove(home))
+                        @if (isOpen)
                         {
-                            <ActionButton Id="@($"remove-home-{home.ProjectId}")" Class="btn-ghost btn-xs btn-square task-home-remove" Text="@Localizer["Remove"]" Icon="IconName.Close"
-                                          AriaLabel="@Localizer["RemoveFromProject", home.ProjectName.Isolated()]" OnClick="() => RemoveAsync(home)"/>
+                            <TaskFields Detail="Detail" ProjectId="home.ProjectId" OnChanged="OnChanged"/>
                         }
-                    </div>
-                    @if (isOpen)
-                    {
-                        <TaskFields Detail="Detail" ProjectId="home.ProjectId" OnChanged="OnChanged"/>
-                    }
-                </li>
-            }
-        </ul>
-    }
-    @if (Detail.ProjectName is null)
-    {
-        <p id="task-private-project" class="text-sm"><a class="link" href="@ProjectLink.PathOf(Detail.ProjectId)">@Localizer["PrivateProject"]</a></p>
-    }
-</section>
+                    </li>
+                }
+            </ul>
+        }
+        @if (Detail.ProjectName is null)
+        {
+            <p id="task-private-project" class="text-sm"><a class="link" href="@ProjectLink.PathOf(Detail.ProjectId)">@Localizer["PrivateProject"]</a></p>
+        }
+    </ChildContent>
+</PageSection>
 
 @code {
     private readonly AddHomeForm _form = new();
@@ -98,6 +94,9 @@
     /// <summary>The task whose projects are shown.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>How many projects the task lives in.</summary>
+    private RenderFragment HomeCount => @<span class="section-count">@Detail.Homes.Count.ToString(CultureInfo.CurrentCulture)</span>;
 
     /// <summary>No project yet, then each project the task does not live in.</summary>
     private IReadOnlyList<long?> ProjectIds => [null, .. _candidates.Select(project => (long?)project.Id)];

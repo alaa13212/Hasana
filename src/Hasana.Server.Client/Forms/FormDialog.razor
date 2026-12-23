@@ -19,9 +19,6 @@
     <div class="modal-box dialog-box">
         <div class="dialog-bar">
             <h2 id="@TitleId" class="dialog-title">@Title</h2>
-            <button type="button" class="btn btn-ghost btn-sm btn-square" commandfor="@Id" command="close" aria-label="@Localizer["Close"]">
-                <Icon Name="IconName.Close" Class="size-4"/>
-            </button>
         </div>
         @Header
         <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="dialog-form" OnAccepted="AcceptedAsync">
@@ -29,6 +26,9 @@
                 @ChildContent
             </FormSection>
         </RefusalForm>
+        <button type="button" class="btn btn-ghost btn-sm btn-square dialog-close" commandfor="@Id" command="close" aria-label="@Localizer["Close"]">
+            <Icon Name="IconName.Close" Class="size-4"/>
+        </button>
     </div>
     <form method="dialog" class="modal-backdrop">
         <button tabindex="-1">@Localizer["Close"]</button>

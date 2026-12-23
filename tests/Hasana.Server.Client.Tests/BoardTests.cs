@@ -51,7 +51,8 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal("In progress", page.Find("#board-task-21 .badge").TextContent);
-        Assert.Equal("2 subtasks", page.Find("#board-task-21 .text-sm").TextContent);
+        Assert.Equal("2 subtasks", page.Find("#board-task-21 .card-subtasks").GetAttribute("title"));
+        Assert.Equal("2 subtasks", page.Find("#board-task-21 .card-subtasks .sr-only").TextContent);
         Assert.Equal(["21", "22"], page.FindAll("#board .board-card").Select(card => card.GetAttribute("data-drag-id")));
         Assert.Equal(["", "31"], page.FindAll("#board [data-drop-list]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
     }
@@ -67,6 +68,18 @@ public sealed class BoardTests : LocalisedContextBase
         TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
         Assert.Equal((21L, WorkStatus.Done), (sent.TaskId, sent.Status));
         Assert.Empty(page.FindAll("#task-pane"));
+    }
+
+    [Fact]
+    public void A_card_of_a_task_nobody_has_yet_names_its_team_and_leaves_out_To_do()
+    {
+        UseLanguage("en");
+        TaskRow task = new(21, "Set up the rig", WorkStatus.ToDo, 0, AssigneeTeamName: "Engineering");
+
+        IRenderedComponent<TaskCard> card = Render<TaskCard>(parameters => parameters.Add(shown => shown.Task, task).Add(shown => shown.CanEdit, true));
+
+        Assert.Equal("Engineering", card.Find(".card-who").TextContent.Trim());
+        Assert.Empty(card.FindAll(".status-badge, .card-facts"));
     }
 
     [Fact]

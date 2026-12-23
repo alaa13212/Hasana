@@ -1,12 +1,22 @@
 <section id="@Id" class="@($"flex flex-col gap-2 {Class}")">
-    @if (Actions is null)
+    @if (Actions is null && Facts is null)
     {
         @HeadingView
     }
     else
     {
         <div class="section-head">
-            @HeadingView
+            @if (Facts is null)
+            {
+                @HeadingView
+            }
+            else
+            {
+                <div class="section-name">
+                    @HeadingView
+                    @Facts
+                </div>
+            }
             @Actions
         </div>
     }
@@ -29,6 +39,10 @@
     /// <summary>Classes added to the section, such as <c>task-section</c>.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>What stands right after the heading, such as a count; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Facts { get; set; }
 
     /// <summary>What can be added to or changed about the section, at the end of the heading's line; null for nothing.</summary>
     [Parameter]
