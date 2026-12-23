@@ -21,11 +21,12 @@ namespace Hasana.Server.Client.Tests;
 public sealed class TaskPaneTests : LocalisedContextBase
 {
     private readonly StubChangeFeed _changes = new();
+    private readonly StubBrowserElements _elements = new();
 
     public TaskPaneTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_changes);
     }
 
@@ -506,6 +507,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
         IRenderedComponent<TaskPane> pane = Show(21);
         pane.EditDescription();
+        Assert.Equal("task-description", _elements.Focused[^1]);
         pane.Find("#task-description").Input("Rig the villain");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
@@ -515,6 +517,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Single(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
         Assert.Empty(pane.FindAll("#task-form"));
         Assert.Equal("Rig the villain", pane.Find("#task-description-text .rich-text").TextContent.Trim());
+        Assert.Equal("edit-description", _elements.Focused[^1]);
     }
 
     [Fact]
