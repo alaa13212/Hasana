@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Hasana.Infrastructure.RichText;
 
 namespace Hasana.Infrastructure.Import;
 
@@ -9,14 +10,14 @@ internal static partial class AsanaText
 {
     private const string SPECIAL = "\\`*_[]<>#~|";
 
-    /// <summary><paramref name="text" /> with its special characters escaped, its line breaks kept and its lists as lists; empty for no text.</summary>
+    /// <summary><paramref name="text" /> with its special characters escaped, its line breaks kept, its lists as lists and its checklists as plain ones; empty for no text.</summary>
     public static string ToMarkdown(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return string.Empty;
 
         string[] paragraphs = Paragraphs().Split(text.Replace("\r\n", "\n").Trim());
-        return string.Join("\n\n", paragraphs.Select(paragraph => WithBreaks(paragraph.Split('\n'))));
+        return string.Join("\n\n", paragraphs.Select(paragraph => WithBreaks(paragraph.Split('\n').Select(WithoutBox).ToArray())));
     }
 
     [GeneratedRegex("\n{2,}")]
@@ -44,6 +45,16 @@ internal static partial class AsanaText
     /// <summary>Whether Markdown reads <paramref name="line" /> as a list item; right under a line outside a list, a numbered one only when it is the first.</summary>
     private static bool IsItem(string line, bool isInList) =>
         ListItem().Match(line) is { Success: true } item && (isInList || !item.Groups["number"].Success || int.Parse(item.Groups["number"].Value, CultureInfo.InvariantCulture) == 1);
+
+    /// <summary><paramref name="line" /> without the box of a checklist item.</summary>
+    private static string WithoutBox(string line)
+    {
+        if (ListItem().Match(line) is not { Success: true } item)
+            return line;
+
+        int start = item.Length - 1;
+        return line.Remove(start, ChecklistMarks.LengthIn(line[start..]));
+    }
 
     private static string Escape(string line)
     {

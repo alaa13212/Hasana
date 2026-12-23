@@ -13,19 +13,20 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Helpers for Markdown text: its syntax tree, its mentions and its HTML.</summary>
 internal static class MarkdownExtensions
 {
+    private const char ESCAPE = '\\';
+
     private static readonly HashSet<string> ALLOWED_SCHEMES = new(["https", "http", "mailto"], StringComparer.OrdinalIgnoreCase);
 
     private static readonly MarkdownPipeline PIPELINE = new MarkdownPipelineBuilder()
         .DisableHtml()
         .UsePipeTables()
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
-        .UseTaskLists()
         .UsePreciseSourceLocation()
         .Use<MentionExtension>()
         .Use<IsolationExtension>()
         .Build();
 
-    /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables, strikethrough and task lists, with raw HTML read as text.</summary>
+    /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text.</summary>
     public static MarkdownDocument ParseMarkdown(this string markdown) => Markdown.Parse(markdown, PIPELINE);
 
     /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
@@ -126,7 +127,7 @@ internal static class MarkdownExtensions
 
     /// <summary>
     ///     The text of <paramref name="markdown" /> as written, with every Hasana link replaced by the text of its item in
-    ///     <paramref name="names" /> or, for a private item, by the mark of its kind, and every link definition that holds a Hasana address
+    ///     <paramref name="names" />, with the size its address carries, or, for a private item, by the mark of its kind, and every link definition that holds a Hasana address
     ///     left out. <paramref name="document" /> is the syntax tree of <paramref name="markdown" />.
     /// </summary>
     public static string NameMentions(this MarkdownDocument document, string markdown, MentionNames names)
@@ -135,7 +136,7 @@ internal static class MarkdownExtensions
         return document.ReplaceMentions(markdown, (kind, link) =>
         {
             LinkedItem item = mentioned.Show(kind, link);
-            return item.PrivateKind is null ? names.Marks.NameStart + item.Text + names.Marks.NameEnd : names.Marks.Of(kind);
+            return item.PrivateKind is null ? names.Marks.NameStart + item.Text + names.Marks.NameEnd + MentionLink.QueryOf(MentionLink.SizeIn(link.Url)) : names.Marks.Of(kind);
         });
     }
 
@@ -144,19 +145,23 @@ internal static class MarkdownExtensions
     ///     <paramref name="textOf" /> answers, so it has no title, and every link definition that holds a Hasana address left out.
     /// </summary>
     public static string RewriteMentions(this MarkdownDocument document, string markdown, MentionText textOf) =>
-        document.ReplaceMentions(markdown, (kind, link) => $"{(link.IsImage ? "!" : string.Empty)}[{textOf(kind, link)}]({AddressOf(kind, link)})");
+        ReplaceSpans(markdown, document.RewrittenMentions(textOf));
 
     /// <summary>
     ///     <paramref name="markdown" /> with every Hasana link of an item <paramref name="mentions" /> holds written as an inline link of its
     ///     address around its current text, and every other one replaced by the private words of its kind, so its address is not told.
     /// </summary>
     public static string ShowMentions(this MarkdownDocument document, string markdown, ReaderMentions mentions) =>
-        document.ReplaceMentions(markdown, (kind, link) => link.ItemOf(kind, mentions.Items).PrivateKind is null && MentionLink.TryParse(link.Url, out MentionLink target)
-            ? $"{(link.IsImage ? "!" : string.Empty)}[{mentions.TextOf(kind, link).EscapeMarkdownLinkText()}]({target.ToAddress()})"
+        document.ReplaceMentions(markdown, (kind, link) => link.ItemOf(kind, mentions.Items).PrivateKind is null
+            ? $"{(link.IsImage ? "!" : string.Empty)}[{mentions.TextOf(kind, link).EscapeMarkdownLinkText()}]({AddressOf(kind, link)})"
             : mentions.PrivateWordsOf(kind));
 
-    /// <summary><paramref name="markdown" /> as it is stored: no Hasana link keeps the text in its brackets or a title.</summary>
-    public static string WithoutMentionNames(this string markdown) => markdown.ParseMarkdown().RewriteMentions(markdown, (_, _) => string.Empty);
+    /// <summary><paramref name="markdown" /> as it is stored: no Hasana link keeps the text in its brackets or a title, and a checklist is a plain list.</summary>
+    public static string ToStoredMarkdown(this string markdown)
+    {
+        MarkdownDocument document = markdown.ParseMarkdown();
+        return ReplaceSpans(markdown, [.. document.PlainListItems(markdown), .. document.RewrittenMentions((_, _) => string.Empty)]);
+    }
 
     /// <summary>The plain text of the document, with every Hasana link reading as the text <paramref name="textOf" /> answers.</summary>
     public static string PlainTextNamed(this MarkdownDocument document, MentionText textOf)
@@ -174,9 +179,36 @@ internal static class MarkdownExtensions
     public static LinkedItem ItemOf(this LinkInline link, MentionKind kind, IReadOnlyDictionary<MentionLink, LinkedItem> items) => new Mentioned(items).Show(kind, link);
 
     private static string AddressOf(MentionKind kind, LinkInline link) =>
-        (MentionLink.TryParse(link.Url, out MentionLink target) ? target : new MentionLink(kind, 0)).ToAddress();
+        (MentionLink.TryParse(link.Url, out MentionLink target) ? target : new MentionLink(kind, 0)).ToAddress() + MentionLink.QueryOf(MentionLink.SizeIn(link.Url));
 
-    private static string ReplaceMentions(this MarkdownDocument document, string markdown, MentionText replacementOf)
+    private static List<SpanReplacement> RewrittenMentions(this MarkdownDocument document, MentionText textOf) =>
+        document.MentionReplacements((kind, link) => $"{(link.IsImage ? "!" : string.Empty)}[{textOf(kind, link)}]({AddressOf(kind, link)})");
+
+    private static string ReplaceMentions(this MarkdownDocument document, string markdown, MentionText replacementOf) => ReplaceSpans(markdown, document.MentionReplacements(replacementOf));
+
+    /// <summary>What leaves out the boxes of the document's checklists and keeps the words after each one words.</summary>
+    private static List<SpanReplacement> PlainListItems(this MarkdownDocument document, string markdown)
+    {
+        List<SpanReplacement> found = new();
+        foreach (ListItemBlock item in document.Descendants<ListItemBlock>())
+        {
+            if (item.FirstOrDefault() is not (ParagraphBlock or HeadingBlock { IsSetext: true }) || item[0].Span is not { Length: > 0 } span)
+                continue;
+
+            string text = markdown.Substring(span.Start, span.Length);
+            int length = ChecklistMarks.LengthIn(text);
+            if (length == 0)
+                continue;
+
+            string words = text[length..];
+            int? escaped = ChecklistMarks.EscapeIndexIn(words);
+            found.Add(new SpanReplacement(new SourceSpan(span.Start, span.Start + length + (escaped ?? 0) - 1), escaped is { } index ? words[..index] + ESCAPE : string.Empty));
+        }
+
+        return found;
+    }
+
+    private static List<SpanReplacement> MentionReplacements(this MarkdownDocument document, MentionText replacementOf)
     {
         List<SpanReplacement> found = new();
         foreach (LinkInline link in document.Descendants<LinkInline>())
@@ -188,7 +220,7 @@ internal static class MarkdownExtensions
         foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url) && !HasAllowedScheme(definition.Url)))
             found.Add(new SpanReplacement(definition.Span, string.Empty));
 
-        return ReplaceSpans(markdown, Outermost(found));
+        return found;
     }
 
     private static List<SpanReplacement> Outermost(List<SpanReplacement> found)
@@ -207,11 +239,12 @@ internal static class MarkdownExtensions
         return outermost;
     }
 
-    private static string ReplaceSpans(string markdown, List<SpanReplacement> replacements)
+    /// <summary><paramref name="markdown" /> with each of <paramref name="found" /> in place, except one that starts inside another.</summary>
+    private static string ReplaceSpans(string markdown, List<SpanReplacement> found)
     {
         StringBuilder text = new(markdown.Length);
         int position = 0;
-        foreach (SpanReplacement replacement in replacements)
+        foreach (SpanReplacement replacement in Outermost(found))
         {
             text.Append(markdown, position, replacement.Span.Start - position).Append(replacement.Text);
             position = replacement.Span.Start + replacement.Span.Length;
@@ -256,13 +289,16 @@ internal static class MarkdownExtensions
 
     private sealed record Mentioned(IReadOnlyDictionary<MentionLink, LinkedItem> Items)
     {
-        /// <summary>What the link shows: only an attached file is written as an image, and a picture written as a link stays one.</summary>
+        /// <summary>What the link shows: only an attached file is written as an image, and a picture or audio written as a link stays one.</summary>
         public LinkedItem Show(MentionKind kind, LinkInline link)
         {
             if (!MentionLink.TryParse(link.Url, out MentionLink target) || !Items.TryGetValue(target, out LinkedItem item) || (link.IsImage && item.File is null))
                 return LinkedItem.Private(kind);
 
-            return !link.IsImage && item.File == AttachmentDisplay.Image ? item with { File = AttachmentDisplay.Browser } : item;
+            if (!link.IsImage && item.File is AttachmentDisplay.Image or AttachmentDisplay.Audio)
+                return item with { File = AttachmentDisplay.Browser };
+
+            return item with { Size = MentionLink.SizeIn(link.Url) ?? PictureSize.Medium };
         }
     }
 

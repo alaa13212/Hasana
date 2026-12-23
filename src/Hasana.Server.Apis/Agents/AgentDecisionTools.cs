@@ -19,6 +19,7 @@ internal sealed class AgentDecisionTools(IProjectDecisionsService decisions, IRe
                  "the ids of the people who decided (none when no one in Hasana did), the date decided (yyyy-MM-dd, not after today) and the ids of the tasks it is about, each one you may read. " +
                  "It may supersede earlier decisions of the same project that stand (neither withdrawn nor superseded): Recorded decisions by their id in supersededDecisionIds, and task Decisions by their requestId in supersededRequestIds, " +
                  "as list_decisions gives them; the decider, asker and assignee of a superseded task Decision are told. " +
-                 "It is never a task, and needs the right to change the project.")]
+                 "It is never a task, and needs the right to change the project. " +
+                 AgentToolText.WRITTEN_MARKDOWN)]
     public async Task<CreatedItem> RecordDecisionAsync(RecordDecisionForm decision, CancellationToken cancellationToken) => new(await recorded.RecordAsync(decision, cancellationToken));
 }

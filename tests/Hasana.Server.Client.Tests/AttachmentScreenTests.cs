@@ -310,7 +310,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         _files.Answer.Add(new SentFile("hero.png", 5, 31));
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#comment-attach-file").Change("hero.png");
-        pane.Find("#comment-body").Input("See ![hero.png](hasana:attachment/31) and ![x](hasana:attachment/311)");
+        pane.Find("#comment-body").Input("See ![hero.png](hasana:attachment/31)![hero.png](hasana:attachment/31?size=small) and ![x](hasana:attachment/311)");
 
         pane.Find("#drop-comment-file-31").Click();
 

@@ -12,6 +12,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 {
     [McpServerTool(Name = "create_task", Title = "Create a task", UseStructuredContent = true)]
     [Description("Creates a task in a project, in a section if given, with a Markdown description (Mentions are links such as [Huda](hasana:person/12)). " +
+                 AgentToolText.WRITTEN_MARKDOWN +
                  "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, which holds no Start date, so a startDate with requestToTeamId is refused. Give dueDate, and a startDate on or before it, to plan the dates as the app does; give repeat (a kind such as Weekly with weekdays, or Monthly with an interval) to make the task repeat from its dueDate, which a repeat needs. isMilestone marks it a Milestone, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise): its dueDate is then a plain date with no Start date. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
                  "under the size limit and the malware scan of the app.")]
     public async Task<CreatedItem> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken) => new(await writer.CreateTaskAsync(task, cancellationToken));
@@ -26,6 +27,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 
     [McpServerTool(Name = "update_task", Title = "Update a task")]
     [Description("Changes a task's name, description, assignee, section, tags, custom field values, Repeat (repeat with no kind stops it), Related tasks and Milestone mark; what you leave out stays. " +
+                 AgentToolText.WRITTEN_MARKDOWN +
                  "isMilestone true marks the task a Milestone, dropping its Start date and Original due date, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise); false makes it an ordinary task again, its date becoming its Due date. " +
                  "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
                  "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
@@ -34,6 +36,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 
     [McpServerTool(Name = "update_project", Title = "Update a project")]
     [Description("Changes a project's Overview text (its description) as Markdown, with the people it newly mentions told, its Project owner and a Delivery project's dates; what is left out stays. " +
+                 AgentToolText.WRITTEN_MARKDOWN +
                  "A description needs previousDescription, the description get_project gave: a change by someone else since is refused. " +
                  "ownerId names a person who works on the owning team's projects, who is told, or 0 for no owner. " +
                  "A Delivery project's start and targetFinish each take a date, or no date to clear it; the first Target finish stays as it was, a start after the Target finish is refused as ProjectStartAfterTargetFinish, and a Backlog's as ProjectDatesNeedDeliveryProject.")]
@@ -41,6 +44,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
 
     [McpServerTool(Name = "post_status_update", Title = "Post a status update", UseStructuredContent = true)]
     [Description("Posts a Status update on a Delivery project: its value, a title and two Markdown parts, the current progress and what is next (Mentions are links such as [Huda](hasana:person/12), and those mentioned are told; nobody else is). " +
+                 AgentToolText.WRITTEN_MARKDOWN +
                  "Hasana takes the snapshot of task and milestone progress itself. A Complete update completes the project, and any other value reopens a completed one.")]
     public async Task<CreatedItem> PostStatusUpdateAsync(NewStatusUpdateForm statusUpdate, CancellationToken cancellationToken) => new(await writer.PostStatusUpdateAsync(statusUpdate, cancellationToken));
 
@@ -81,7 +85,8 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) => writer.SetCompletedAsync(taskId, isCompleted, cancellationToken);
 
     [McpServerTool(Name = "add_comment", Title = "Add a comment", UseStructuredContent = true)]
-    [Description("Comments as Markdown (Mentions are links such as [Huda](hasana:person/12)) on a task, with files (name and Base64 content) and http or https links, where a comment may be only attachments; or, with statusUpdateId instead of taskId, on a Status update, in words only. Exactly one of taskId and statusUpdateId is required.")]
+    [Description("Comments as Markdown (Mentions are links such as [Huda](hasana:person/12)) on a task, with files (name and Base64 content) and http or https links, where a comment may be only attachments; or, with statusUpdateId instead of taskId, on a Status update, in words only. Exactly one of taskId and statusUpdateId is required. " +
+                 AgentToolText.WRITTEN_MARKDOWN)]
     public async Task<CreatedItem> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken) => new(await writer.AddCommentAsync(comment, cancellationToken));
 
     [McpServerTool(Name = "add_attachments", Title = "Attach files and links")]
