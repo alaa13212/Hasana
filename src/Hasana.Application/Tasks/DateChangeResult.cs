@@ -5,10 +5,10 @@ namespace Hasana.Application.Tasks;
 /// <summary>A task's dates before and after a Date change, the dependents it shifted and kept, and the token that undoes it all.</summary>
 public sealed record DateChangeResult
 {
-    /// <summary>What undoes the change until <see cref="UndoExpiresAt" />; null when nothing changed.</summary>
+    /// <summary>What undoes the change until <see cref="UndoExpiresAt" />; null when nothing changed or the change offers no Undo.</summary>
     public Guid? UndoToken { get; init; }
 
-    /// <summary>When <see cref="UndoToken" /> stops working; null when nothing changed.</summary>
+    /// <summary>When <see cref="UndoToken" /> stops working; null when nothing changed or the change offers no Undo.</summary>
     public DateTimeOffset? UndoExpiresAt { get; init; }
 
     public DateMove Due { get; init; }

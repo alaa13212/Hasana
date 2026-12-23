@@ -164,7 +164,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 throw new RefusedException(refusal);
 
             import.Close(clock.GetUtcNow());
-            await db.InboxItems.Where(item => item.Kind == NoticeKind.MappingAwaitsSignOff || item.Kind == NoticeKind.MappingSentBack).ExecuteDeleteAsync(cancellationToken);
+            db.InboxItems.RemoveRange(await db.InboxItems.Where(item => item.Kind == NoticeKind.MappingAwaitsSignOff || item.Kind == NoticeKind.MappingSentBack).ToListAsync(cancellationToken));
             await db.SaveChangesAsync(cancellationToken);
         });
         return await ViewAsync(cancellationToken);
