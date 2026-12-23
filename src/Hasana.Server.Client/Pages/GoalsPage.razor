@@ -35,7 +35,10 @@
                     <FormDialog Id="create-goal" Title="@Localizer["CreateGoal"]" Model="_newGoal" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadChoicesAsync" OnAccepted="OpenCreated">
                         <TextField Id="goal-name" Label="@Localizer["GoalName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newGoal.Name"/>
                         <OptionField TValue="long?" Id="goal-team" Label="@Localizer["Team"]" Items="Makeable" ItemText="TeamText" @bind-Value="_newGoal.TeamId"/>
-                        <p class="field-hint">@Localizer["GoalTeamHint"]</p>
+                        @if (LedTeams.Count > 0)
+                        {
+                            <p id="goal-team-hint" class="field-hint">@Localizer["GoalTeamHint"]</p>
+                        }
                         <GoalPeriodFields Id="goal-period" Calendar="_choices!.Calendar" Value="_newGoal.Period!" ValueChanged="period => _newGoal.Period = period" ValueExpression="() => _newGoal.Period!"/>
                     </FormDialog>
                 }
@@ -53,7 +56,7 @@
         }
         else if (!IsMissing)
         {
-            <ItemTable TItem="GoalSummary" Id="goals" Class="goal-list" Columns="Columns" Items="_goals" ItemKey="goal => goal.Id" EmptyText="@EmptyText" EmptyAction="@(CanFill ? CreateLink : null)">
+            <ItemTable TItem="GoalSummary" Id="goals" Class="goal-list" Columns="Columns" Items="@(_choices is null ? null : _goals)" ItemKey="goal => goal.Id" EmptyText="@EmptyText" EmptyAction="@(CanFill ? CreateLink : null)">
                 <ItemTemplate Context="goal">
                     <span class="item-name">
                         <a class="row-link font-medium" href="@GoalLink.PathOf(goal.Id)" title="@goal.Name"><UserText Text="@goal.Name"/></a>
@@ -89,7 +92,7 @@
                             }
                         </span>
                     }
-                    <span class="item-cell goal-period">@Localizer.PeriodName(goal.Period)</span>
+                    <span class="item-cell goal-period">@Localizer.PeriodName(goal.Period, _choices!.Calendar.Today)</span>
                 </ItemTemplate>
             </ItemTable>
         }

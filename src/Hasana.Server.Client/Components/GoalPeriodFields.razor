@@ -21,7 +21,7 @@
 }
 else
 {
-    <OptionField TValue="GoalPeriod" Id="@Id" Label="@Localizer.Name(Value.Kind)" Items="Periods" ItemText="Localizer.PeriodName" Value="Value" ValueChanged="PickAsync" ValueExpression="ValueExpression"/>
+    <OptionField TValue="GoalPeriod" Id="@Id" Label="@Localizer.Name(Value.Kind)" Items="Periods" ItemText="period => Localizer.PeriodName(period, Calendar.Today)" Value="Value" ValueChanged="PickAsync" ValueExpression="ValueExpression"/>
     <p id="@($"{Id}-months")" class="field-hint">@Value.Months()</p>
 }
 

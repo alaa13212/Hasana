@@ -19,6 +19,19 @@ public static class ClientDateExtensions
     /// <summary>The two ends of <paramref name="range" /> as short dates in the current culture, or the one it has; empty for none.</summary>
     public static string ToShortDates(this DateRange range) => range.Join(day => day.ToShortDate());
 
+    /// <summary>The days of <paramref name="range" /> as read on <paramref name="today" />, such as "24 Dec", "24 – 29 Dec" or "24 Dec – 3 Jan"; empty for none.</summary>
+    public static string ToShortDates(this DateRange range, DateOnly today)
+    {
+        if (range is not { Start: { } start, End: { } end })
+            return range.Join(day => day.ToDayAndMonth(today));
+
+        if (start == end)
+            return end.ToDayAndMonth(today);
+
+        bool isWithinAMonth = start.Year == end.Year && start.Month == end.Month;
+        return (isWithinAMonth ? start.Day.ToString(CultureInfo.CurrentCulture) : start.ToDayAndMonth(today)) + RANGE_MARK + end.ToDayAndMonth(today);
+    }
+
     /// <summary>The day and month of <paramref name="date" />, such as "24 Dec", with its year when it lies in another year far from <paramref name="today" />.</summary>
     public static string ToDayAndMonth(this DateOnly date, DateOnly today)
     {

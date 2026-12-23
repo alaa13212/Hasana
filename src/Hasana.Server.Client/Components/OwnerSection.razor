@@ -7,7 +7,7 @@
     <div class="flex items-center gap-2">
         @if (CanEdit)
         {
-            <PropertyPicker TValue="long?" Id="@Id" Label="@Label" Items="Choices" ItemText="NameOf" SearchLabel="@Localizer["FindPerson"]"
+            <PropertyPicker TValue="long?" Id="@Id" Label="@Label" Items="Choices" ItemText="NameOf" IsReading="IsReading" OnOpening="ReadCandidatesAsync" SearchLabel="@Localizer["FindPerson"]"
                             Value="Owner?.Id" ValueChanged="SetAsync">
                 <Leading Context="personId">
                     <PersonAvatar PersonId="personId!.Value" Name="@NameOf(personId)" IsSmall="true"/>
@@ -27,7 +27,7 @@
 </PageSection>
 
 @code {
-    private IReadOnlyList<PersonSummary> _candidates = [];
+    private IReadOnlyList<PersonSummary>? _candidates;
 
     /// <summary>The owner's element id, which the section's id starts with.</summary>
     [Parameter, EditorRequired]
@@ -41,10 +41,6 @@
     [Parameter, EditorRequired]
     public string NoneText { get; set; } = string.Empty;
 
-    /// <summary>The read the owner came with, after each of which the people who may be named are read again.</summary>
-    [Parameter, EditorRequired]
-    public object Source { get; set; } = null!;
-
     /// <summary>The owner; null for none.</summary>
     [Parameter, EditorRequired]
     public PersonSummary? Owner { get; set; }
@@ -53,7 +49,7 @@
     [Parameter, EditorRequired]
     public bool CanEdit { get; set; }
 
-    /// <summary>Reads the people who may be named.</summary>
+    /// <summary>Reads the people who may be named, each time the picker opens.</summary>
     [Parameter, EditorRequired]
     public Func<CancellationToken, Task<IReadOnlyList<PersonSummary>>> ReadCandidates { get; set; } = null!;
 
@@ -65,15 +61,21 @@
     [Parameter]
     public string? Class { get; set; }
 
-    protected override ReadSource LoadsFor => new(Source);
+    private bool IsReading => _candidates is null && Refusal is null;
 
     /// <summary>No owner, then each person who may be named.</summary>
-    private IReadOnlyList<long?> Choices => [null, .. _candidates.Select(person => (long?)person.Id)];
+    private IReadOnlyList<long?> Choices => [null, .. (_candidates ?? []).Select(person => (long?)person.Id)];
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _candidates = CanEdit ? await ReadCandidates(cancellationToken) : [];
+        _candidates = await ReadCandidates(cancellationToken);
 
-    private string NameOf(long? personId) => _candidates.Append(Owner).FirstOrDefault(person => person?.Id == personId)?.Name ?? NoneText;
+    private Task ReadCandidatesAsync()
+    {
+        _candidates = null;
+        return LoadAsync();
+    }
+
+    private string NameOf(long? personId) => (_candidates ?? []).Append(Owner).FirstOrDefault(person => person?.Id == personId)?.Name ?? NoneText;
 
     private Task SetAsync(long? personId) => ActAsync(() => Send(personId), shouldReload: false);
 }

@@ -36,10 +36,9 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
             GoalScope.Mine => db.Goals.Where(goal => goal.OwnerId == callerId),
             _ => db.Goals.Where(goal => goal.TeamId == null),
         };
-        List<Goal> listed = await goals.AsNoTracking().Include(goal => goal.Team).Include(goal => goal.Owner)
-            .OrderBy(goal => goal.Period.EndsOn).ThenBy(goal => goal.Name).ThenBy(goal => goal.Id).ToListAsync(cancellationToken);
         DateOnly today = (await ReadCalendarAsync(cancellationToken)).Today;
-        return listed.Select(goal => GoalSummary.From(goal, today)).ToList();
+        return await goals.AsNoTracking().OrderBy(goal => goal.Period.EndsOn).ThenBy(goal => goal.Name).ThenBy(goal => goal.Id)
+            .Select(GoalSummary.ReadOn(today)).ToListAsync(cancellationToken);
     }
 
     public async Task<GoalChoices> GetChoicesAsync(CancellationToken cancellationToken) =>
@@ -54,6 +53,7 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         await db.ChangeHoldingPersonAsync(makerId, async () =>
         {
             await db.HoldTeamTreeAsync(cancellationToken);
+            await RequireActiveAsync(makerId, cancellationToken);
             if (form.TeamId is not null)
                 await db.RequireTeamAsync(form.TeamId, cancellationToken);
 
@@ -130,21 +130,13 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         }, cancellationToken);
     }
 
-    public Task SetOwnerAsync(GoalOwnerForm form, CancellationToken cancellationToken) =>
-        access.ChangeAsync(form.GoalId, async goal =>
+    public Task SetOwnerAsync(GoalOwnerForm form, CancellationToken cancellationToken) => form.PersonId is not { } namedId
+        ? ChangeOwnerAsync(form, cancellationToken)
+        : db.ChangeHoldingPersonAsync(namedId, async () =>
         {
-            if (goal.OwnerId == form.PersonId)
-                return;
-
-            if (form.PersonId is { } personId)
-            {
-                await RequireEligibleAsync(goal, personId, cancellationToken);
-                await notices.ProduceNamedGoalOwnerAsync(goal.Id, personId, cancellationToken);
-            }
-
-            activity.Record(new GoalActivity { GoalId = goal.Id, Kind = GoalActivityKind.OwnerChanged, FromOwnerId = goal.OwnerId, ToOwnerId = form.PersonId });
-            goal.OwnerId = form.PersonId;
-        }, cancellationToken);
+            await db.HoldTeamTreeAsync(cancellationToken);
+            await ChangeOwnerAsync(form, cancellationToken);
+        });
 
     public async Task<IReadOnlyList<PersonSummary>> GetOwnerCandidatesAsync(long goalId, CancellationToken cancellationToken)
     {
@@ -152,18 +144,10 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         if (!await access.CanChangeAsync(goal.TeamId, cancellationToken))
             throw new RefusedException(Refusal.GoalChangeNotAllowed);
 
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        IQueryable<TeamMembership> memberships = db.TeamMemberships.AsNoTracking();
-        if (goal.TeamId is { } teamId)
-        {
-            long[] teamIds = tree.SelfAndAbove(teamId);
-            memberships = memberships.Where(membership => teamIds.Contains(membership.TeamId));
-        }
-
-        ILookup<long, TeamMembership> held = (await memberships.ToListAsync(cancellationToken)).ToLookup(membership => membership.PersonId);
-        long[] holderIds = held.Select(holder => holder.Key).ToArray();
-        List<Person> people = await db.People.AsNoTracking().Where(person => person.DeactivatedAt == null && (person.IsWorkspaceAdmin || holderIds.Contains(person.Id))).ToListAsync(cancellationToken);
-        return PersonSummary.ByName(people.Where(person => new GoalRights(tree, WorkspaceStanding.Of(person, held[person.Id])).CanOwn(goal.TeamId)));
+        IQueryable<Person> eligible = goal.TeamId is { } teamId
+            ? db.People.Where(db.WorksOnProjectsOf(teamId, await db.ReadTeamTreeAsync(cancellationToken)))
+            : db.People.Where(person => person.IsWorkspaceAdmin || db.TeamMemberships.Any(membership => membership.PersonId == person.Id && membership.Role != TeamRole.Guest));
+        return PersonSummary.ByName(await eligible.AsNoTracking().Where(person => person.DeactivatedAt == null).ToListAsync(cancellationToken));
     }
 
     public async Task SetPeriodAsync(GoalPeriodForm form, CancellationToken cancellationToken)
@@ -181,16 +165,36 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         }, cancellationToken);
     }
 
-    /// <summary>Refuses a person who may not own the goal, and keeps their teams and account and the team tree from changing until the open change ends.</summary>
+    /// <summary>Names another Goal owner, or none; the caller holds whoever is named and the team tree.</summary>
+    private Task ChangeOwnerAsync(GoalOwnerForm form, CancellationToken cancellationToken) =>
+        access.ChangeAsync(form.GoalId, async goal =>
+        {
+            if (goal.OwnerId == form.PersonId)
+                return;
+
+            if (form.PersonId is { } personId)
+            {
+                await RequireEligibleAsync(goal, personId, cancellationToken);
+                await notices.ProduceNamedGoalOwnerAsync(goal.Id, personId, cancellationToken);
+            }
+
+            activity.Record(new GoalActivity { GoalId = goal.Id, Kind = GoalActivityKind.OwnerChanged, FromOwnerId = goal.OwnerId, ToOwnerId = form.PersonId });
+            goal.OwnerId = form.PersonId;
+        }, cancellationToken);
+
+    /// <summary>Refuses a person who may not own the goal.</summary>
     private async Task RequireEligibleAsync(Goal goal, long personId, CancellationToken cancellationToken)
     {
-        await db.HoldPersonAsync(personId, cancellationToken);
-        await db.HoldTeamTreeAsync(cancellationToken);
-        if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
-            throw new RefusedException(Refusal.UnknownPerson);
-
+        await RequireActiveAsync(personId, cancellationToken);
         if (!(await access.ReadRightsAsync(personId, cancellationToken)).CanOwn(goal.TeamId))
             throw new RefusedException(Refusal.GoalOwnerNotEligible);
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.UnknownPerson" /> unless an active person has <paramref name="personId" />.</summary>
+    private async Task RequireActiveAsync(long personId, CancellationToken cancellationToken)
+    {
+        if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
+            throw new RefusedException(Refusal.UnknownPerson);
     }
 
     private async Task RequireInGoalYearAsync(GoalPeriod period, CancellationToken cancellationToken)

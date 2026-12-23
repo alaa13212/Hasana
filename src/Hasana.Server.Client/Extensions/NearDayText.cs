@@ -54,8 +54,8 @@ public static class NearDayText
     public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, DateOnly today)
     {
         string format = range is { Start: not null, End: not null } ? SHORT_WEEKDAY_FORMAT : WEEKDAY_FORMAT;
-        if (range is { Start: { } start, End: { } end } && IsWithinAMonth(start, end) && NearName(end) is null && NearName(start) is null)
-            return $"{start.Day.ToString(CultureInfo.CurrentCulture)} – {end.ToDayAndMonth(today)}";
+        if (range is { Start: { } start, End: { } end } && start < end && NearName(end) is null && NearName(start) is null)
+            return range.ToShortDates(today);
 
         return range.Join(day => NearName(day) ?? day.ToDayAndMonth(today));
 
@@ -75,6 +75,4 @@ public static class NearDayText
     /// <summary>The days of <paramref name="range" /> in short as read today by <paramref name="calendar" />; whole while the calendar is null, still being read.</summary>
     public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) =>
         calendar is null ? range.ToShortDates() : localizer.ShortDates(range, calendar.Today);
-
-    private static bool IsWithinAMonth(DateOnly start, DateOnly end) => start < end && start.Year == end.Year && start.Month == end.Month;
 }

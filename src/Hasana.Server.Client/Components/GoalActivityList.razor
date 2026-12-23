@@ -16,6 +16,10 @@
     [Parameter, EditorRequired]
     public long GoalId { get; set; }
 
+    /// <summary>The organisation's today, which own dates are read on.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
     private Task<IReadOnlyList<GoalActivityView>> ReadAllAsync(CancellationToken cancellationToken) => Goals.GetActivityAsync(GoalId, cancellationToken);
 
     private Task<DescriptionDiff> ReadChangesAsync(long revisionId, CancellationToken cancellationToken) => Goals.GetDescriptionChangesAsync(GoalId, revisionId, cancellationToken);
@@ -30,7 +34,7 @@
         GoalActivityKind.NameChanged => Localizer.WithUserText("GoalActivityNameChanged", entry.FromName!, entry.ToName!),
         GoalActivityKind.DescriptionChanged => Localizer.WithUserText("ActivityDescriptionChanged"),
         GoalActivityKind.OwnerChanged => OwnerChange(entry),
-        GoalActivityKind.PeriodChanged => Localizer.WithUserText("GoalActivityPeriodChanged", Localizer.PeriodName(entry.FromPeriod!), Localizer.PeriodName(entry.ToPeriod!)),
+        GoalActivityKind.PeriodChanged => Localizer.WithUserText("GoalActivityPeriodChanged", Localizer.PeriodName(entry.FromPeriod!, Today), Localizer.PeriodName(entry.ToPeriod!, Today)),
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "No words write this change."),
     };
 

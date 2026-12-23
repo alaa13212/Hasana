@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Goals;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
@@ -35,6 +36,17 @@ public sealed class GoalScreenTests : LocalisedContextBase
         { APRIL_YEAR.PeriodOf(GoalPeriodKind.Quarter, 4), "Q4 2026/27", "January – March 2027", "الربع الرابع 2026/27", "يناير – مارس 2027" },
     };
 
+    /// <summary>Own dates, then how they read on 8 December 2026 in English and in Arabic.</summary>
+    public static readonly TheoryData<DateOnly, DateOnly, string, string> OWN_DATES = new()
+    {
+        { new DateOnly(2026, 12, 20), new DateOnly(2026, 12, 29), "20 – 29 Dec", "20 – 29 ديسمبر" },
+        { new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 9), "8 – 9 Dec", "8 – 9 ديسمبر" },
+        { new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 9), "9 Dec", "9 ديسمبر" },
+        { new DateOnly(2026, 10, 1), new DateOnly(2026, 12, 29), "1 Oct – 29 Dec", "1 أكتوبر – 29 ديسمبر" },
+        { new DateOnly(2026, 12, 20), new DateOnly(2027, 4, 10), "20 Dec – 10 Apr 2027", "20 ديسمبر – 10 أبريل 2027" },
+        { new DateOnly(2028, 3, 5), new DateOnly(2028, 3, 9), "5 – 9 Mar 2028", "5 – 9 مارس 2028" },
+    };
+
     private readonly StubChangeFeed _feed = new();
 
     public GoalScreenTests() => Services.AddSingleton<IChangeFeed>(_feed);
@@ -46,9 +58,34 @@ public sealed class GoalScreenTests : LocalisedContextBase
         IStringLocalizer<Strings> localizer = Services.GetRequiredService<IStringLocalizer<Strings>>();
 
         UseLanguage("en");
-        Assert.Equal((name, months), (localizer.PeriodName(period), period.Months()));
+        Assert.Equal((name, months), (localizer.PeriodName(period, DefaultServerAnswers.GOAL_CALENDAR.Today), period.Months()));
         UseLanguage("ar");
-        Assert.Equal((arabicName, arabicMonths), (localizer.PeriodName(period), period.Months()));
+        Assert.Equal((arabicName, arabicMonths), (localizer.PeriodName(period, DefaultServerAnswers.GOAL_CALENDAR.Today), period.Months()));
+    }
+
+    [Theory]
+    [MemberData(nameof(OWN_DATES))]
+    public void Own_dates_read_by_day_and_month_in_the_lists_on_the_goals_page_and_in_its_activity(DateOnly startsOn, DateOnly endsOn, string words, string arabicWords)
+    {
+        GoalPeriod period = GoalPeriod.Between(startsOn, endsOn);
+        Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), [DefaultServerAnswers.GOALS[0] with { Period = period }]);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with
+        {
+            Period = period,
+            LatestActivity =
+            [
+                new GoalActivityView(DefaultServerAnswers.HUDA, DefaultServerAnswers.POSTED, GoalActivityKind.PeriodChanged) { FromPeriod = DefaultServerAnswers.NEXT_YEAR, ToPeriod = period },
+            ],
+        });
+
+        foreach ((string code, string expected) in new[] { ("en", words), ("ar", arabicWords) })
+        {
+            UseLanguage(code);
+            Assert.Equal(expected, Render<GoalsPage>().Find("#goals .goal-period").TextContent);
+            IRenderedComponent<GoalPage> page = Show();
+            Assert.Equal(expected, page.Find("#goal-period").TextContent);
+            Assert.EndsWith(expected, page.Find("#goal-activity .activity-text").TextContent.Trim(), StringComparison.Ordinal);
+        }
     }
 
     [Theory]
@@ -143,6 +180,19 @@ public sealed class GoalScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "You can pick a team you lead")]
+    [InlineData("ar", "يمكنك اختيار فريق تقوده")]
+    public void Only_whoever_leads_a_team_is_told_they_can_pick_one(string code, string words)
+    {
+        UseLanguage(code);
+        AllowOrganisationGoals();
+
+        Assert.Empty(Render<GoalsPage>().FindAll("#goal-team-hint"));
+        Lead(DefaultServerAnswers.ART);
+        Assert.StartsWith(words, Render<GoalsPage>().Find("#goal-team-hint").TextContent, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_year_a_half_and_own_dates_are_picked_in_place_of_a_quarter()
     {
@@ -234,6 +284,26 @@ public sealed class GoalScreenTests : LocalisedContextBase
         Assert.Equal((DefaultServerAnswers.GROWTH, "Open in Doha", "Open in *Dubai*"), (described.GoalId, described.Description, described.PreviousDescription));
     }
 
+    [Fact]
+    public async Task The_people_who_may_own_the_goal_are_read_only_as_the_picker_opens()
+    {
+        IRenderedComponent<GoalPage> page = Show();
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Goal, DefaultServerAnswers.GROWTH)));
+        Assert.Empty(CandidateReads());
+        Assert.Equal(DefaultServerAnswers.HUDA.Name, page.Find("#goal-owner").TextContent.Trim());
+        TaskCompletionSource<IReadOnlyList<PersonSummary>> reading = Server.HoldNext<IGoalService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default));
+
+        page.Find("#goal-owner").Click();
+        Assert.NotEmpty(page.FindAll("#goal-owner-menu .placeholder"));
+        reading.SetResult([DefaultServerAnswers.HUDA, DefaultServerAnswers.SAAD]);
+
+        page.WaitForAssertion(() => Assert.Equal(3, page.FindAll("#goal-owner-options button").Count));
+        Assert.Empty(page.FindAll("#goal-owner-menu .placeholder"));
+        page.Find("#goal-owner").Click();
+        page.Find("#goal-owner").Click();
+        Assert.Equal(2, CandidateReads().Count);
+    }
+
     [Theory]
     [InlineData("en", "Hasana removed {0} as Goal owner", "{0} changed the Goal period from Q3 2026 to 2027", "{0} renamed the goal from “Grow” to “Lead”", "{0} changed the Goal owner from {0} to {1}")]
     [InlineData("ar", "Hasana أزال {0} من ملكية الهدف", "{0} غيّر فترة الهدف من الربع الثالث 2026 إلى 2027", "{0} غيّر اسم الهدف من «Grow» إلى «Lead»", "{0} غيّر مالك الهدف من {0} إلى {1}")]
@@ -305,6 +375,8 @@ public sealed class GoalScreenTests : LocalisedContextBase
     private IRenderedComponent<GoalsPage> ShowList(string? list) => Render<GoalsPage>(parameters => parameters.Add(page => page.List, list));
 
     private void AnswerGoal(GoalDetail goal) => Server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), goal);
+
+    private IReadOnlyList<RecordedCall> CandidateReads() => Server.CallsTo<IGoalService>(service => service.GetOwnerCandidatesAsync(0, default));
 
     private void AllowOrganisationGoals() =>
         Server.Answer<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default), new GoalChoices(true, DefaultServerAnswers.GOAL_CALENDAR));

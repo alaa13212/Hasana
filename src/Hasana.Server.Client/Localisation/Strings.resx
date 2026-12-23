@@ -6772,7 +6772,7 @@
     <value>This person cannot own the goal. The owner of a team’s goal works on the team’s projects, and the owner of an Organisation goal belongs to a team as more than a guest, or is a workspace admin.</value>
   </data>
   <data name="RefusalInvalidGoalPeriod" xml:space="preserve">
-    <value>Pick a period that does not end before it starts and that the current goal year offers.</value>
+    <value>Pick a year, half or quarter of a goal year as it starts now, or own dates that do not end before they start.</value>
   </data>
   <data name="RefusalGoalChangeNotForAgents" xml:space="preserve">
     <value>An agent cannot make or change goals. Only people do.</value>

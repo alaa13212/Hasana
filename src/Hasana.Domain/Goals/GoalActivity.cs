@@ -50,7 +50,6 @@ public sealed class GoalActivity : IDescriptionEntry
     /// <summary>The descriptions before and after, when the entry is a description change.</summary>
     public GoalDescriptionRevision? Revision { get; set; }
 
-    /// <remarks>Only a person changes a description, so an entry that holds one has its actor.</remarks>
     long IDescriptionEntry.ActorId => ActorId!.Value;
 
     bool IDescriptionEntry.IsByAgent => false;

@@ -9,7 +9,6 @@ namespace Hasana.Infrastructure.Goals;
 
 internal sealed class DepartedGoalOwners(HasanaDbContext db, IGoalActivityLog activity) : IDepartedGoalOwners
 {
-    /// <remarks>The people and then their goals are held before they are read.</remarks>
     public async Task ClearAsync(IReadOnlyList<long> personIds, IReadOnlyList<long> movedTeamIds, CancellationToken cancellationToken)
     {
         long[] changedIds = personIds.ToArray();

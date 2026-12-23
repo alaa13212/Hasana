@@ -3,7 +3,7 @@
 @inject IProjectService Projects
 @inject IStringLocalizer<Strings> Localizer
 
-<OwnerSection Id="project-owner" Label="@Localizer["ProjectOwner"]" NoneText="@Localizer["NoProjectOwner"]" Source="Overview" Owner="Overview.Owner" CanEdit="Overview.CanEdit"
+<OwnerSection Id="project-owner" Label="@Localizer["ProjectOwner"]" NoneText="@Localizer["NoProjectOwner"]" Owner="Overview.Owner" CanEdit="Overview.CanEdit"
               ReadCandidates="ReadCandidatesAsync" Send="SetAsync" OnChanged="OnChanged" Class="@Class"/>
 
 @code {

@@ -12,15 +12,15 @@ public static class GoalPeriodText
     private const string MONTH_FORMAT = "MMMM";
     private const string MONTH_AND_YEAR_FORMAT = "MMMM yyyy";
 
-    /// <summary>The name of <paramref name="period" />, such as "2027", "H1 2027" or "Q1 2026/27", or its first and last day for own dates.</summary>
-    public static string PeriodName(this IStringLocalizer<Strings> localizer, GoalPeriod period) => period switch
+    /// <summary>The name of <paramref name="period" />, such as "2027", "H1 2027" or "Q1 2026/27", or its first and last day, as read on <paramref name="today" />, for own dates.</summary>
+    public static string PeriodName(this IStringLocalizer<Strings> localizer, GoalPeriod period, DateOnly today) => period switch
     {
-        { Year: not { } } => new DateRange(period.StartsOn, period.EndsOn).ToShortDates(),
+        { Year: not { } } => new DateRange(period.StartsOn, period.EndsOn).ToShortDates(today),
         { Kind: GoalPeriodKind.Year, Year: { } year } => localizer.YearName(year),
         { Year: { } year } => localizer[$"{nameof(GoalPeriod)}{period.Kind}{period.Number}", localizer.YearName(year)],
     };
 
-    /// <summary>The months <paramref name="period" /> runs from and to, such as "January – March 2027"; null for own dates, whose name already tells when they are.</summary>
+    /// <summary>The months <paramref name="period" /> runs from and to, such as "January – March 2027"; null for own dates.</summary>
     public static string? Months(this GoalPeriod period) => period.Kind == GoalPeriodKind.Custom
         ? null
         : new DateRange(period.StartsOn, period.EndsOn).Join(day =>

@@ -261,6 +261,21 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Two_descriptions_saved_at_once_over_the_same_text_keep_one_and_refuse_the_other()
+    {
+        long goal = await Goals(_lina).CreateGoalAsync(New("Double installs", _art), Ct);
+        await DescribeAsync(_sara, (goal, "Start"));
+
+        Refusal?[] outcomes = await Task.WhenAll(new[] { (By: _lina, Text: "Left"), (By: _mona, Text: "Right") }.Select(save =>
+            TestWorkspace.OutcomeAsync(() => Goals(save.By).DescribeAsync(new GoalDescriptionForm { GoalId = goal, Description = save.Text, PreviousDescription = "Start" }, Ct))));
+
+        Assert.Equal([null, Refusal.DescriptionChanged], outcomes.Order());
+        GoalDetail detail = await Goals(_mona).GetGoalAsync(goal, Ct);
+        Assert.Equal(outcomes[0] is null ? "Left" : "Right", detail.Description);
+        Assert.Equal(2, detail.LatestActivity.Count(entry => entry.Kind == GoalActivityKind.DescriptionChanged));
+    }
+
+    [Fact]
     public async Task Whoever_a_description_newly_mentions_is_told_once_in_Activity()
     {
         long goal = await Goals(_lina).CreateGoalAsync(New("Double installs", _art), Ct);
