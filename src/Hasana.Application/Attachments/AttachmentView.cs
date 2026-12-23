@@ -21,7 +21,7 @@ public sealed record AttachmentView(
     public string Address => Url ?? AttachmentRoutes.ContentPathOf(Id);
 
     /// <summary>Whether a click on it opens the Attachment viewer: a ready file of a kind the viewer shows.</summary>
-    public bool IsViewable => Url is null && Scan == ScanState.Ready && AttachmentMedia.Of(Name).IsViewable;
+    public bool IsViewable => Scan == ScanState.Ready && AttachmentMedia.IsViewable(Name, Url);
 
     /// <summary>
     ///     The attachments as a screen lists them, the first added first, each removable when <paramref name="canRemove" /> says so; each

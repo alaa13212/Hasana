@@ -78,7 +78,7 @@ public static class AttachmentEndpointExtensions
         return Results.Stream(((AttachmentStream)file.Source).Content, file.Media.ContentType, enableRangeProcessing: true);
     }
 
-    /// <summary>What a file of <paramref name="media" /> may do in the browser; null for a PDF, which the browser's own viewer needs free.</summary>
+    /// <summary>What a file of <paramref name="media" /> may do in the browser; null for a PDF.</summary>
     private static string? PolicyOf(AttachmentMedia media)
     {
         if (media.Display == AttachmentDisplay.Download)

@@ -12,6 +12,7 @@ using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Viewing;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -25,11 +26,13 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
 
     private readonly StubBrowserViewer _browser = new();
     private readonly StubChangeFeed _changes = new();
+    private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
 
     public AttachmentViewerTests()
     {
         Services.AddSingleton<IBrowserViewer>(_browser);
         Services.AddSingleton<IChangeFeed>(_changes);
+        Services.AddSingleton<TimeProvider>(_clock);
     }
 
     [Theory]
@@ -118,9 +121,55 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         Assert.Empty(viewer.FindAll("img"));
 
         Run(File(1, "hero.png"));
-        await viewer.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        await ChangeAsync(viewer);
 
         Assert.Equal("/api/v1/attachments/1", viewer.Find("img").GetAttribute("src"));
+    }
+
+    [Theory]
+    [InlineData("en", false, false, "This file could not be loaded. Close it and try again.")]
+    [InlineData("en", false, true, "This file could not be loaded. Close it and try again.")]
+    [InlineData("en", true, false, "This file could not be loaded. Close it and try again.")]
+    [InlineData("ar", true, true, "تعذّر تحميل هذا الملف. أغلقه وحاول مرة أخرى.")]
+    public async Task A_read_that_fails_or_never_answers_says_so_from_a_click_and_from_a_link(string code, bool isFromLink, bool isHanging, string reason)
+    {
+        UseLanguage(code);
+        if (isHanging)
+            Server.Hold<IAttachmentService, AttachmentRun>(service => service.GetRunAsync(0, default));
+        else
+            Unreached();
+
+        IRenderedComponent<AttachmentViewer> viewer = isFromLink ? OpenFromLink(1) : Render<AttachmentViewer>();
+        Task opening = isFromLink ? Task.CompletedTask : viewer.InvokeAsync(() => _browser.Actions.Open(1));
+        if (isHanging)
+        {
+            viewer.WaitForAssertion(() => Assert.Single(viewer.FindAll("[role=status].loading")));
+            _clock.Advance(AttachmentViewer.READ_LIMIT);
+        }
+
+        await opening;
+        viewer.WaitForAssertion(() => Assert.Equal(reason, viewer.Find("#viewer-reason").TextContent));
+        Assert.Empty(viewer.FindAll(".loading"));
+    }
+
+    [Theory]
+    [InlineData(ScanState.Ready)]
+    [InlineData(ScanState.Scanning)]
+    public async Task A_file_out_of_reach_shows_once_it_is_read_again(ScanState scan)
+    {
+        UseLanguage("en");
+        Run(File(1, "a.png"), File(2, "hero.png") with { Scan = scan });
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(1);
+        Unreached();
+        viewer.Find("#viewer-next").Click();
+        await viewer.InvokeAsync(() => _browser.Actions.Fail(2));
+        Assert.Equal("This file could not be loaded. Close it and try again.", viewer.Find("#viewer-reason").TextContent);
+
+        Run(File(1, "a.png"), File(2, "hero.png"));
+        await ChangeAsync(viewer);
+
+        Assert.Equal("/api/v1/attachments/2", viewer.Find("img").GetAttribute("src"));
+        Assert.Empty(viewer.FindAll("#viewer-card"));
     }
 
     [Fact]
@@ -131,7 +180,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(2);
 
         Gone();
-        await viewer.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        await ChangeAsync(viewer);
         Assert.Single(viewer.FindAll("video"));
 
         await viewer.InvokeAsync(() => _browser.Actions.Fail(2));
@@ -277,7 +326,20 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
 
     private void Gone() => Server.Refuse<IAttachmentService>(service => service.GetRunAsync(0, default), Refusal.UnknownAttachment);
 
+    private void Unreached() => Server.Fault<IAttachmentService, AttachmentRun>(service => service.GetRunAsync(0, default), new HttpRequestException());
+
+    private Task ChangeAsync(IRenderedComponent<AttachmentViewer> viewer) => viewer.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+
     private void ShowPane() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+    /// <summary>The viewer after the address of the task with the file with <paramref name="attachmentId" /> was opened.</summary>
+    private IRenderedComponent<AttachmentViewer> OpenFromLink(long attachmentId)
+    {
+        IRenderedComponent<AttachmentViewer> viewer = Render<AttachmentViewer>();
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"{Home.PathOf(TASK)}&{ViewerAddress.FILE_QUERY}={attachmentId}");
+        ShowPane();
+        return viewer;
+    }
 
     /// <summary>The viewer after a click on the link of the file with <paramref name="attachmentId" />.</summary>
     private async Task<IRenderedComponent<AttachmentViewer>> OpenAsync(long attachmentId)

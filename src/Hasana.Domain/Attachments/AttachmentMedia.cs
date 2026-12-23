@@ -5,6 +5,7 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
 {
     private const string PDF_EXTENSION = ".pdf";
     private const string SVG_EXTENSION = ".svg";
+    private const string PICTURE_PREFIX = "image/";
     private const string VIDEO_PREFIX = "video/";
     private const string AUDIO_PREFIX = "audio/";
     private const string FILM_TYPE = "video/mp4";
@@ -44,8 +45,7 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
     /// <summary>Whether it is an SVG drawing, which can hold scripts.</summary>
     public bool IsSvg => ContentType == KNOWN[SVG_EXTENSION].ContentType;
 
-    /// <summary>Whether it is a picture.</summary>
-    public bool IsPicture => Display == AttachmentDisplay.Image;
+    public bool IsPicture => ContentType.StartsWith(PICTURE_PREFIX, StringComparison.Ordinal);
 
     public bool IsVideo => ContentType.StartsWith(VIDEO_PREFIX, StringComparison.Ordinal);
 
@@ -54,11 +54,11 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
 
     public bool IsAudio => ContentType.StartsWith(AUDIO_PREFIX, StringComparison.Ordinal);
 
-    /// <summary>Whether the Attachment viewer shows it.</summary>
-    public bool IsViewable => IsPicture || IsVideo || IsAudio;
-
     /// <summary>The media of the file called <paramref name="name" />; a download of unknown content for any other extension.</summary>
     public static AttachmentMedia Of(string name) => KNOWN.GetValueOrDefault(Path.GetExtension(name), UNKNOWN);
+
+    /// <summary>Whether the Attachment viewer shows the attachment called <paramref name="name" />: a picture, video or audio file, not a link, which has a <paramref name="url" />.</summary>
+    public static bool IsViewable(string name, string? url = null) => url is null && Of(name) is { IsPicture: true } or { IsVideo: true } or { IsAudio: true };
 
     private static AttachmentMedia Image(string contentType) => new(contentType, AttachmentDisplay.Image);
 

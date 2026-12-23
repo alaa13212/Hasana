@@ -8,6 +8,9 @@ const PLAYER = "video[data-file], audio[data-file]";
 /** How far a finger goes sideways to move to another file. */
 const SWIPE_PX = 60;
 
+/** The least a swipe goes sideways for each pixel it goes up or down. */
+const SWIPE_SLANT = 1.5;
+
 /** The longest wait between the two taps of a double tap, and how far apart they may land. */
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 30;
@@ -28,6 +31,10 @@ const WHEEL_SPEED = 0.002;
 
 /** How near the second a player stopped at it counts as going on from there. */
 const RENEWED_WITHIN_S = 0.5;
+
+/** How near in the file, and how soon after a renewal, a second error counts as the same one. */
+const SAME_ERROR_WITHIN_S = 1;
+const SAME_ERROR_WITHIN_MS = 60_000;
 
 /**
  * Opens the viewer for clicks on links to viewable files and takes the keys, touches and history of its dialog, until the
@@ -107,7 +114,6 @@ export function attach(dialogId, listener) {
         leave();
     });
 
-    /* The browser closes a dialog on a second Esc or Back whatever the page says. */
     listen(dialog, "close", () => {
         if (openedAt === null)
             return;
@@ -156,7 +162,7 @@ function watchLoading(dialog, fail) {
     const players = new WeakMap();
     const stateOf = player => {
         if (!players.has(player))
-            players.set(player, { isLoaded: false, isPlaying: false, isRenewing: false, time: 0 });
+            players.set(player, { isLoaded: false, isPlaying: false, isRenewing: false, time: 0, renewal: null });
 
         return players.get(player);
     };
@@ -165,9 +171,15 @@ function watchLoading(dialog, fail) {
             handle(event.target);
     }, { signal: removal.signal, capture: true });
 
-    /** Asks for the file at Hasana's own address again, which checks access and signs a new link, and goes on from the same second. */
+    /** Whether the player already stopped here and was renewed for it: the file is damaged, not its link ended. */
+    const isRepeated = ({ renewal, time }) =>
+        renewal !== null && Math.abs(time - renewal.time) <= SAME_ERROR_WITHIN_S && Date.now() - renewal.at < SAME_ERROR_WITHIN_MS;
+
+    /** Asks for the file at Hasana's own address again and goes on from the same second at the same speed. */
     function renew(player, state) {
         state.isRenewing = true;
+        state.renewal = { time: state.time, at: Date.now() };
+        player.defaultPlaybackRate = player.playbackRate;
         player.load();
     }
 
@@ -175,7 +187,7 @@ function watchLoading(dialog, fail) {
     on("error", PICTURE, picture => fail(Number(picture.dataset.file)));
     on("error", PLAYER, player => {
         const state = stateOf(player);
-        if (state.isLoaded && !state.isRenewing)
+        if (state.isLoaded && !state.isRenewing && !isRepeated(state))
             renew(player, state);
         else
             fail(Number(player.dataset.file));
@@ -378,7 +390,7 @@ function watchSwipes(dialog, zoom, moveTowards) {
 
     function swipe(event, end) {
         const dx = end.x - start.x;
-        if (event.pointerType === "mouse" || zoom.isZoomed() || Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(end.y - start.y) * 1.5)
+        if (event.pointerType === "mouse" || zoom.isZoomed() || Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(end.y - start.y) * SWIPE_SLANT)
             return;
 
         moveTowards(dx < 0);

@@ -4,15 +4,17 @@
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Extensions
-@using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Formatting
 @using Hasana.Server.Client.Viewing
+@using Microsoft.Extensions.Logging
 @inject IAttachmentService Attachments
 @inject IViewerRequests Requests
 @inject IBrowserViewer Browser
 @inject IFormatter Formatter
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject ILogger<AttachmentViewer> Logger
 @inject IStringLocalizer<Strings> Localizer
 
 <dialog id="@DIALOG_ID" class="attachment-viewer" aria-labelledby="@NAME_ID" tabindex="-1">
@@ -78,6 +80,9 @@
 </dialog>
 
 @code {
+    /// <summary>How long a read of the open file's run may take.</summary>
+    public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+
     private const string DIALOG_ID = "attachment-viewer";
     private const string NAME_ID = "viewer-name";
 
@@ -236,7 +241,7 @@
         if (_openId != attachmentId)
             return;
 
-        _isFailed = true;
+        _isFailed = Available is not null && !_isUnreached;
         StateHasChanged();
     }
 
@@ -275,23 +280,28 @@
 
         _run = run ?? _run;
         if (run is not null)
+        {
             _isGone = false;
+            _isUnreached = false;
+        }
         else if (isRefused && Available is null)
             _isGone = true;
     }
 
     private async Task<(AttachmentRun? Run, bool IsRefused)> TryReadAsync(long attachmentId)
     {
+        using CancellationTokenSource limit = new(READ_LIMIT, Clock);
         try
         {
-            return (await Attachments.GetRunAsync(attachmentId, CancellationToken.None), false);
+            return (await Attachments.GetRunAsync(attachmentId, limit.Token).WaitAsync(limit.Token), false);
         }
         catch (RefusedException)
         {
             return (null, true);
         }
-        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException)
+        catch (Exception exception)
         {
+            Logger.LogWarning(exception, "Attachment viewer: reading the files beside AttachmentId={AttachmentId} failed or timed out.", attachmentId);
             return (null, false);
         }
     }

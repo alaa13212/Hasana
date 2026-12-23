@@ -113,7 +113,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         List<Attachment> found = await db.ReadableAttachments(mentions.Scope).AsNoTracking().Where(attachment => mentions.Ids.Contains(attachment.Id)).ToListAsync(cancellationToken);
         foreach (Attachment attachment in found)
         {
-            long? viewedId = attachment.Url is null && AttachmentMedia.Of(attachment.Name).IsViewable ? attachment.Id : null;
+            long? viewedId = AttachmentMedia.IsViewable(attachment.Name, attachment.Url) ? attachment.Id : null;
             items[new MentionLink(MentionKind.Attachment, attachment.Id)] = new LinkedItem(attachment.Name, attachment.Url ?? AttachmentRoutes.ContentPathOf(attachment.Id),
                 File: attachment.Url is null ? AttachmentMedia.Of(attachment.Name).Display : AttachmentDisplay.Browser, Scan: attachment.Scan, ViewedId: viewedId);
         }
