@@ -27,7 +27,7 @@ public sealed class SectionReadTests : LocalisedContextBase
     private const long DELIVERABLE = 5;
     private const long DECISION = 7;
 
-    /// <summary>Every read the sections make for <see cref="BUSY_TASK" />: the review and the Decision requests both ask what a request can offer, and the pane asks who can be assigned as triage does.</summary>
+    /// <summary>Every read the sections make for <see cref="BUSY_TASK" />, one entry for each time it is asked.</summary>
     private static readonly string[] SECTION_READS =
     [
         "DecisionRequestService/GetRouteCandidates",
@@ -186,6 +186,20 @@ public sealed class SectionReadTests : LocalisedContextBase
         await ChangeElsewhereAsync(pane);
 
         Assert.Contains(DefaultServerAnswers.OMAR.Name, pane.Find("#accept-assignee").TextContent);
+    }
+
+    [Fact]
+    public async Task Picking_who_to_accept_for_still_lets_in_a_Due_date_someone_else_sets()
+    {
+        AnswerTask(BUSY_TASK);
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Pick("accept-assignee", 1);
+
+        AnswerTask(BUSY_TASK with { DueDate = new DateOnly(2026, 12, 20) });
+        await ChangeElsewhereAsync(pane);
+
+        Assert.Equal(new DateOnly(2026, 12, 20), pane.FindComponents<DatePicker>().Single(picker => picker.Instance.Id == "accept-due-date").Instance.Value);
+        Assert.Contains(DefaultServerAnswers.SARA.Name, pane.Find("#accept-assignee").TextContent);
     }
 
     [Fact]

@@ -335,6 +335,35 @@ public sealed class ActingComponentBaseTests : BunitContext
         Assert.Equal(1, readCount[0]);
     }
 
+    [Fact]
+    public async Task A_change_that_reloads_nothing_is_not_refused_for_a_live_update_of_what_it_deleted()
+    {
+        bool[] isDeleted = [false];
+        Refusal? refusalAfterChange = Refusal.UnknownProject;
+        TaskCompletionSource deletePending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ => isDeleted[0] ? throw new RefusedException(Refusal.UnknownProject) : Task.FromResult("ok"))
+            .Add(component => component.ItemsToWatch, [new LiveItem(LiveItemKind.Project, 1)]));
+
+        await cut.InvokeAsync(async () =>
+        {
+            Task deleting = DeleteAsync();
+            isDeleted[0] = true;
+            Task live = _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, 1));
+            deletePending.SetResult();
+            await Task.WhenAll(deleting, live);
+        });
+
+        Assert.Null(refusalAfterChange);
+        Assert.True(cut.Instance.IsMissingNow);
+
+        async Task DeleteAsync()
+        {
+            await cut.Instance.RunChangeAsync(() => deletePending.Task, false);
+            refusalAfterChange = cut.Instance.CurrentRefusal;
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

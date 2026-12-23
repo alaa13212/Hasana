@@ -103,7 +103,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         if (_actingFinished is { } acting)
         {
             _isReloadOwed = true;
-            return acting.Task;
+            return ReloadIfOwedAfterAsync(acting.Task);
         }
 
         if (_inFlightLoad is null)
@@ -117,8 +117,8 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Runs <paramref name="change" />, keeps the reason it is refused for, if any, reloads and tells its parent. A component that reads for
-    ///     what its parent hands down tells the parent first, and reloads only when that brought no new read.
+    ///     Runs <paramref name="change" />, keeps the reason it is refused for, if any, reads the changed data once and tells its parent.
+    ///     With <paramref name="shouldReload" /> false, only a reload asked for meanwhile is made, after the change has returned.
     /// </summary>
     protected async Task ActAsync(Func<Task> change, bool shouldReload = true)
     {
@@ -139,14 +139,15 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
                 Refusal = refused.Reason;
             }
 
-            shouldReload |= _isReloadOwed;
             changedVersion = _loadVersion;
             if (shouldReload && !isReadByParent)
                 await RunReloadAsync();
+
+            if (shouldReload)
+                _isReloadOwed = false;
         }
         finally
         {
-            _isReloadOwed = false;
             if (_actingFinished == acting)
                 _actingFinished = null;
         }
@@ -168,6 +169,14 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     {
         if (!_isLoadRefusal)
             Refusal = null;
+    }
+
+    /// <summary>Reloads once <paramref name="change" /> has finished, unless a read has begun since the reload was asked for.</summary>
+    private async Task ReloadIfOwedAfterAsync(Task change)
+    {
+        await change;
+        if (_isReloadOwed)
+            await ReloadAsync();
     }
 
     /// <summary>Waits for the renders asked for so far, then reads again unless a read began after the one numbered <paramref name="version" />.</summary>
@@ -219,6 +228,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         if (_isDisposed)
             return;
 
+        _isReloadOwed = false;
         long version = ++_loadVersion;
         CancelInFlightLoad();
         CancellationTokenSource cancellation = new();

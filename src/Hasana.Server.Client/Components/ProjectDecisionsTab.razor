@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@implements IDisposable
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
 @using Hasana.Application.Search
@@ -174,7 +173,11 @@
 
     private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
 
-    public void Dispose() => _typing.Dispose();
+    public override ValueTask DisposeAsync()
+    {
+        _typing.Dispose();
+        return base.DisposeAsync();
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

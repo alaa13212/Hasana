@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@implements IDisposable
 @using Hasana.Application.Calendar
 @using Hasana.Application.Intake
 @using Hasana.Application.People
@@ -89,7 +88,8 @@
     private readonly AskRequesterForm _question = new();
     private readonly MergeDuplicateForm _merge = new();
     private readonly DeclineForm _decline = new();
-    private readonly LiveGuard<(long? PersonId, DateOnly? DueDate)> _acceptGuard = new();
+    private readonly LiveGuard<long?> _assigneeGuard = new();
+    private readonly LiveGuard<DateOnly?> _dueDateGuard = new();
     private AssigneePickerReads _assigneeReads = null!;
     private IReadOnlyList<PersonSummary> _assignable = [];
     private IReadOnlyList<OriginalChoice> _originals = [];
@@ -130,7 +130,11 @@
     /// <summary>Whether the team has nobody the task could be accepted for.</summary>
     private bool IsWithoutPeople => Detail.Triage.CanTriage && _areAssignableRead && _assignable.Count == 0;
 
-    public void Dispose() => _assigneeReads.Dispose();
+    public override ValueTask DisposeAsync()
+    {
+        _assigneeReads.Dispose();
+        return base.DisposeAsync();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -158,20 +162,17 @@
             ? suggested.Id
             : _assignable.FirstOrDefault()?.Id;
         DateOnly? dueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopyInIntake).DueDateWhenNoneNamed;
-        if (_acceptGuard.ShouldFill((personId, dueDate), (_accept.PersonId, _accept.DueDate)))
-        {
+        if (_assigneeGuard.ShouldFill(personId, _accept.PersonId) || _assignable.All(person => person.Id != _accept.PersonId))
             _accept.PersonId = personId;
+
+        if (_dueDateGuard.ShouldFill(dueDate, _accept.DueDate))
             _accept.DueDate = dueDate;
-        }
-        else if (_assignable.All(person => person.Id != _accept.PersonId))
-        {
-            _accept.PersonId = personId;
-        }
     }
 
     private void AbandonAccept()
     {
-        _acceptGuard.Forget();
+        _assigneeGuard.Forget();
+        _dueDateGuard.Forget();
         FillAccept();
     }
 
