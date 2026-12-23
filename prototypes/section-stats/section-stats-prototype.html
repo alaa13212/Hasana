@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. For "Section completion and stats prototype" (alaa13212/Hasana#413).
+     Question: how does a project show how far each of its sections has come?
+     Three looks of the mark on a section's heading, switched by #a, #b, #c or the black bar:
+       A  a short bar and a count after the name
+       B  a ring before the name
+       C  the heading's own line fills up
+     and three forms of the widget (1 table, 2 split bars, 3 side card).
+     Invented data, in memory only: every change resets on reload. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section stats prototype</title>
+<style>
+:root{color-scheme:light dark;
+--b1:light-dark(oklch(100% 0 0),oklch(21.5% .006 250));--b2:light-dark(oklch(97.2% .003 160),oklch(18.5% .006 250));--b3:light-dark(oklch(91.5% .004 160),oklch(30% .008 250));
+--fg:light-dark(oklch(24% .012 250),oklch(93% .006 250));--mut:light-dark(oklch(48% .01 250),oklch(71% .01 250));
+--pri:light-dark(oklch(47% .085 172),oklch(70% .1 172));--pric:light-dark(oklch(98.5% .01 172),oklch(18% .03 172));--pris:light-dark(oklch(94% .03 172),oklch(28% .04 172));
+--err:light-dark(oklch(54% .19 25),oklch(72% .16 25));--rev:light-dark(oklch(55% .15 295),oklch(72% .12 295));--open:light-dark(oklch(82% .008 200),oklch(42% .01 250))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--b1);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.stage{display:flex;justify-content:center;padding-bottom:170px}
+.app{display:flex;width:100%;min-height:calc(100vh - 170px);background:var(--b1)}
+.side{width:210px;flex:none;background:var(--b2);border-inline-end:1px solid var(--b3);padding:16px 10px}
+.side b{display:block;padding:2px 10px 14px;font-size:17px}.side button{display:block;width:100%;text-align:start;border:0;background:none;padding:6px 10px;border-radius:6px;color:var(--mut)}.side small{display:block;padding:16px 10px 4px;color:var(--mut);font-weight:600}
+.side .on{background:var(--pris);color:var(--fg);font-weight:600}
+.main{flex:1;padding:20px 28px 40px}
+h1{font-size:24px;letter-spacing:-.02em;margin:0 0 2px;font-weight:650}[lang=ar] h1{letter-spacing:0}
+h2{font-size:16px;margin:0;font-weight:600}
+.mut{color:var(--mut)}.sm{font-size:13px}.err,.lnk.err{color:var(--err)}.lnk.mut{color:var(--mut)}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--b3);margin:12px 0 0;overflow-x:auto}.tabs button{border:0;background:none;padding:7px 0;color:var(--mut);border-bottom:2px solid transparent;white-space:nowrap}.tabs .on{color:var(--fg);font-weight:600;border-color:var(--pri)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding:12px 0;align-items:center}
+.btn,.tools select{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:3px 11px;min-height:32px}.btn.on{background:var(--pris);font-weight:600}
+.lnk{border:0;background:none;padding:2px 0;color:inherit;text-align:start}.lnk:hover{text-decoration:underline}
+/* headings */
+.sec{padding-top:16px}
+.hd{display:flex;align-items:center;gap:10px;min-height:36px;padding:3px 0;position:relative}
+.hd .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+.fold{border:0;background:none;width:24px;height:28px;padding:0;color:var(--mut);flex:none}.fold i{font-size:17px;line-height:1;position:relative;top:-3px;display:inline-block;font-style:normal;transition:transform .15s}.folded .fold i{transform:rotate(-90deg)}[dir=rtl] .folded .fold i{transform:rotate(90deg)}
+.mk{display:inline-flex;align-items:center;gap:8px;color:var(--mut);font-size:13px;white-space:nowrap;flex:none}
+.bar{height:6px;border-radius:9px;background:var(--b3);overflow:hidden;display:flex}.bar i{display:block;height:100%;background:var(--pri)}
+.mk .bar{width:84px}
+.ring{width:20px;height:20px;flex:none}.ring circle{fill:none;stroke-width:4;stroke:var(--b3)}.ring .p{stroke:var(--pri)}[dir=rtl] .ring{transform:scaleX(-1)}
+.fin{width:17px;height:17px;border-radius:50%;background:var(--pri);color:var(--pric);display:inline-grid;place-items:center;font-size:11px;flex:none}
+.line{position:absolute;inset-inline:0;bottom:0;height:3px;background:var(--b3)}.line i{display:block;height:100%;background:var(--pri)}
+.lk .hd{border-bottom:1px solid var(--b3)}.lk.C .hd{border:0}
+.lk.C .mk{margin-inline-start:auto}
+/* rows */
+.row{display:flex;align-items:center;gap:10px;min-height:38px;border-bottom:1px solid color-mix(in oklab,var(--b3) 70%,transparent);padding-inline-start:26px}
+.ck{width:19px;height:19px;border:1.5px solid var(--mut);border-radius:50%;background:none;flex:none;padding:0;color:var(--pric);font-size:11px;line-height:1}.ck.x{background:var(--pri);border-color:var(--pri)}.ck.r{background:var(--mut);border-color:var(--mut);color:var(--b1)}.ck.m{border-radius:3px;transform:rotate(45deg) scale(.82)}
+.row .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.x .t{color:var(--mut)}
+.row .w1{width:70px}.row .w2{width:84px}.row .w3{width:130px;display:flex;align-items:center;gap:7px}.row .w3::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.none{color:var(--mut);padding:8px 26px}
+/* board */
+.board{display:flex;gap:12px;overflow-x:auto;padding:14px 0;align-items:flex-start}
+.col{width:270px;flex:none;background:var(--b2);border-radius:10px;padding:8px;position:relative;overflow:hidden}
+.col .hd{padding:0 4px;margin-bottom:6px;flex-wrap:nowrap}.lk .col .hd{border:0}.col .mk{margin-inline-start:auto}.col .mk .bar{width:46px}
+.lk.C .col .line{inset-inline:0;top:auto;bottom:-3px}
+.card{background:var(--b1);border:1px solid var(--b3);border-radius:8px;padding:9px;margin-bottom:8px}.card>div{display:flex;gap:8px}.card .f{color:var(--mut);font-size:13px;padding-top:6px}
+.col.folded{width:210px}
+/* timeline */
+.tl{overflow-x:auto;padding-top:12px}.tl .can{min-width:820px;direction:ltr;position:relative}.tl .band{background:var(--b2);border-radius:6px;padding:0 10px;margin-top:8px}.lk .tl .hd{border:0}.tl .band .nm{font-weight:600}
+.tl .ln{position:relative;height:30px;border-bottom:1px solid color-mix(in oklab,var(--b3) 50%,transparent)}.tl .ln span{position:absolute;top:5px;height:20px;border-radius:5px;background:var(--pris);border:1px solid var(--pri);font-size:12px;padding:0 6px;white-space:nowrap;line-height:18px}.tl .ln .d{background:var(--b3);border-color:var(--b3);color:var(--mut)}
+.days{display:flex;font-size:12px;color:var(--mut);direction:ltr}.days span{flex:1}
+/* overview */
+.ov{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:18px;padding-top:16px;align-items:start}.ov>div{display:grid;gap:16px}
+.box{border:1px solid var(--b3);border-radius:10px;padding:12px 16px}.box p{margin:6px 0 0}.box .cn{display:flex;justify-content:space-between;padding:7px 0;align-items:baseline}.box .cn b{font-size:20px}
+.home .main{background:var(--b2)}.home .box{background:var(--b1);border-color:transparent;margin-top:14px}
+table{width:100%;border-collapse:collapse;margin-top:6px}th{font-weight:500;color:var(--mut);font-size:13px;text-align:start;padding:5px 8px;vertical-align:bottom}td{border-top:1px solid var(--b3);padding:7px 8px}th:first-child,td:first-child{padding-inline-start:0}
+td.n,th.n{text-align:end;width:1%;white-space:nowrap}td .lnk{font-weight:600}td.z,.z{color:var(--mut)}td .bar{width:100%;min-width:70px}.pc{display:grid;grid-template-columns:1fr 66px;gap:10px;align-items:center}tr.all td{font-weight:600;border-top:2px solid var(--b3)}
+.secn{font-weight:500}
+.sb{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2.6fr) 74px;gap:12px;align-items:center;min-height:38px}.sb .tr{height:18px;display:flex;gap:2px}.sb .tr button{color:light-dark(#fff,#111)!important;border:0;padding:0;height:100%;min-width:4px;border-radius:3px;color:#fff;font-size:11px;overflow:hidden}.sb .tr button:hover{filter:brightness(1.12)}
+.sb .tr button.rest{color:var(--fg)!important}.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);padding:4px 0 6px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
+.s3{padding:9px 0;border-bottom:1px solid color-mix(in oklab,var(--b3) 70%,transparent)}.s3:last-child{border:0}.s3 .l{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}.s3 .fx{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:13px;margin-top:3px}
+.crd{border-top:1px solid var(--b3);padding:10px 0}.crd dl{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;margin:7px 0 0}.crd dl div{display:flex;justify-content:space-between;font-size:14px}.crd dt{color:var(--mut)}.crd dd{margin:0}
+/* phone */
+.phone .side{display:none}.phone .main{padding:14px 14px 40px}.phone .ov{grid-template-columns:1fr}.phone .row .w1,.phone .row .w3{display:none}.phone .row{min-height:46px;padding-inline-start:4px}
+.framed .app{width:390px;height:780px;min-height:0;margin-top:14px;border:8px solid #222;border-radius:30px;overflow:hidden}.framed .main{overflow-y:auto}
+.phone .sb{grid-template-columns:1fr auto}.phone .sb .tr{grid-column:1/-1;grid-row:2}.phone .sb{gap:4px 10px;padding:7px 0}.phone .lk.A .sec .mk .bar{width:56px}
+/* the black bar */
+#sw{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:99;background:#15181b;color:#fff;border-radius:16px;padding:9px 14px;display:flex;flex-wrap:wrap;gap:7px 14px;align-items:center;justify-content:center;font-size:12.5px;box-shadow:0 8px 30px #0006,0 0 0 1px #555;width:min(1120px,calc(100vw - 20px));max-height:42vh;overflow:auto;direction:ltr}
+#sw button{border:1px solid #555;background:#2a2e33;color:#fff;border-radius:7px;padding:3px 10px;min-height:28px}#sw select{background:#2a2e33;color:#fff;border:1px solid #555;border-radius:6px;padding:2px 4px;margin-inline-start:4px}#sw .l{font-weight:700;font-size:14px}#sw .g{display:flex;gap:6px;align-items:center}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#1b1f23;color:#fff;padding:8px 14px;border-radius:9px;z-index:98;box-shadow:0 0 0 1px #555}
+</style>
+</head>
+<body>
+<div id="stage"></div><div id="sw"></div><div id="toast"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),TODAY=new Date(2026,11,23,12);
+const ui={v:'a',tab:'list',wd:'1',words:'count',kind:'delivery',bk:'health',num:'shown',done:'all',mine:0,link:null,rej:'done',sub:'no',mil:'yes',figs:'rec',empty:'none',fin:'check',home:0,ar:0,phone:0,theme:'',fold:{}};
+const _=(e,a)=>ui.ar?a:e,n_=x=>x[ui.ar?1:0],esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NAMES={a:'Bar and count',b:'Ring',c:'The line fills up'};
+const P={you:['Noor','نور'],lina:['Lina','لينا'],sami:['Sami','سامي'],omar:['Omar','عمر'],'':['','']};
+const ST={todo:['To do','للتنفيذ','var(--open)'],prog:['In progress','قيد التنفيذ','oklch(60% .14 250)'],rev:['In review','قيد المراجعة','var(--rev)'],dec:['Awaiting decision','بانتظار قرار','oklch(74% .15 70)'],done:['Done','منجزة','var(--pri)'],rej:['Rejected','مرفوضة','var(--mut)']};
+/* name en, name ar, status, who, due in days from today, extra: m milestone, s subtasks given to others [done, all], ago days since closed */
+const T=(e,a,st,w,due,o={})=>({n:[e,a],st,w,due,...o});
+const DATA={
+delivery:[
+ {id:0,n:null,t:[T('Agree the release date','الاتفاق على موعد الإصدار','done','you',-20,{ago:19}),T('Invite the outside testers','دعوة المختبرين الخارجيين','todo','sami',6)]},
+ {id:1,n:['Discovery','الاستكشاف'],t:[T('Interview shop owners','مقابلة أصحاب المتاجر','done','lina',-50,{ago:49}),T('Compare payment providers','مقارنة مزودي الدفع','done','you',-46,{ago:44}),T('Map the checkout steps','رسم خطوات الدفع','done','lina',-44,{ago:43}),T('Sell to businesses too','البيع للشركات أيضاً','rej','you',-41,{ago:41}),T('Scope agreed','الاتفاق على النطاق','done','you',-38,{m:1,ago:38})]},
+ {id:2,n:['Design and copy','التصميم والنصوص'],t:[T('Shop screen','شاشة المتجر','done','lina',-25,{ago:24,s:[3,3]}),T('Basket and checkout','السلة والدفع','done','lina',-18,{ago:12,s:[2,2]}),T('Product page','صفحة المنتج','done','lina',-12,{ago:9}),T('Empty and error states','الحالات الفارغة والأخطاء','done','omar',-9,{ago:5}),T('Icon set','مجموعة الأيقونات','rev','lina',-2),T('Arabic copy','النصوص العربية','rev','omar',1),T('Return policy text','نص سياسة الإرجاع','dec','you',2),T('Promotion banners','لافتات العروض','prog','lina',-3,{s:[1,4]}),T('Animated background','خلفية متحركة','rej','lina',-8,{ago:8})]},
+ {id:3,n:['Client','التطبيق'],t:[T('Shop screen in the app','شاشة المتجر في التطبيق','done','sami',-7,{ago:6}),T('Basket and checkout in the app','السلة والدفع في التطبيق','prog','sami',-1,{s:[2,5]}),T('Product page in the app','صفحة المنتج في التطبيق','prog','sami',4),T('Saved cards','البطاقات المحفوظة','todo','',9),T('Order history','سجل الطلبات','todo','sami',11),T('Offline basket','السلة دون اتصال','todo','',null)]},
+ {id:4,n:['Server','الخادم'],t:[T('Prices and stock','الأسعار والمخزون','done','omar',-14,{ago:13}),T('Orders','الطلبات','done','omar',-6,{ago:4}),T('Payment provider link','ربط مزود الدفع','prog','omar',-4,{s:[0,2]}),T('Refunds','المبالغ المستردة','todo','omar',5),T('Order messages','رسائل الطلبات','todo','you',8)]},
+ {id:5,n:['Launch','الإطلاق'],t:[T('Store listing','صفحة المتجر الإلكتروني','todo','you',12),T('Train the support team','تدريب فريق الدعم','todo','',14),T('Shop open to everyone','فتح المتجر للجميع','todo','you',16,{m:1})]},
+ {id:6,n:['After launch','بعد الإطلاق'],t:[]}],
+backlog:[
+ {id:0,n:null,t:[]},
+ {id:11,n:['Crashes','الأعطال'],old:64,t:[T('App closes on an old tablet','يغلق التطبيق على جهاز قديم','prog','sami',-1),T('Crash when a photo is huge','عطل عند صورة كبيرة','rev','sami',1),T('Crash after sign out','عطل بعد الخروج','done','sami',-3,{ago:3}),T('Freeze on slow network','تجمد مع شبكة بطيئة','done','omar',-6,{ago:6}),T('Crash in dark mode','عطل في الوضع الداكن','done','sami',null,{ago:11})]},
+ {id:12,n:['Payments','المدفوعات'],old:37,t:[T('Card refused without a reason','رفض البطاقة دون سبب','todo','omar',3),T('Receipt shows the old address','الإيصال يعرض العنوان القديم','todo','',null),T('Double charge check','فحص الخصم المكرر','dec','you',2),T('Refund mail in Arabic','رسالة الاسترداد بالعربية','done','omar',null,{ago:9})]},
+ {id:13,n:['Look and feel','المظهر'],old:112,t:[T('Buttons too close on small phones','أزرار متقاربة على الهواتف الصغيرة','todo','lina',null),T('Long names cut off','أسماء طويلة مقطوعة','prog','lina',2),T('Wrong arrow in Arabic','سهم خاطئ بالعربية','done','lina',null,{ago:2}),T('Two shades of green','درجتان من الأخضر','rej','lina',null,{ago:7})]},
+ {id:14,n:['Someday','يوماً ما'],old:5,t:[T('Gift cards','بطاقات الهدايا','todo','',null),T('Buy again button','زر الشراء مجدداً','todo','',null),T('Wish list','قائمة الأمنيات','todo','',null)]}]};
+DATA.delivery.concat(DATA.backlog).forEach(s=>s.t.forEach((t,i)=>t.id=s.id+'-'+i));
+const closed=t=>t.st=='done'||t.st=='rej',late=t=>!closed(t)&&t.st!='rev'&&t.st!='dec'&&t.due!=null&&t.due<0;
+const secs=()=>DATA[ui.kind],PN={delivery:['Store relaunch','إعادة إطلاق المتجر'],backlog:['Store bugs and requests','أعطال المتجر وطلباته']};
+const nm=s=>s.n?n_(s.n):_('No section','بلا قسم');
+/* what the list shows */
+const LK={open:t=>!closed(t),done:closed,late,rev:t=>t.st=='rev',dec:t=>t.st=='dec',who:t=>!closed(t)&&!t.w,rd:t=>t.st=='rev'||t.st=='dec',rest:t=>!closed(t)&&!late(t)&&t.st!='rev'&&t.st!='dec',week:t=>closed(t)&&t.ago<=7,all:()=>1};
+const shown=s=>s.t.filter(t=>(ui.link?(s.id==ui.link.s||ui.link.s=='*')&&LK[ui.link.f](t):ui.done=='all'||(ui.done=='open'?!closed(t):!closed(t)||t.ago<=14))&&(!ui.mine||t.w=='you'));
+const filtered=()=>ui.mine||ui.link||ui.done!='all';
+/* what is counted */
+function stats(s,whole){let t=s.t;if(!whole&&ui.num=='filter')t=shown(s);if(ui.mil=='no')t=t.filter(x=>!x.m);if(ui.rej=='out')t=t.filter(x=>x.st!='rej');
+ let done=t.filter(closed).length,all=t.length;const old=whole||ui.num!='filter'?(s.old||0):0;
+ if(ui.sub=='yes')t.forEach(x=>{if(x.s){done+=x.s[0];all+=x.s[1]}});
+ const f=k=>t.filter(LK[k]).length;
+ return{done:done+old,all:all+old,open:all-done,late:f('late'),rev:f('rev'),dec:f('dec'),who:f('who'),week:f('week'),fort:t.filter(x=>closed(x)&&x.ago<=14).length,next:Math.min(...t.filter(x=>!closed(x)&&x.due!=null&&x.due>=0).map(x=>x.due))}}
+const day=d=>{if(d==null||!isFinite(d))return'';const x=new Date(TODAY);x.setDate(x.getDate()+d);return new Intl.DateTimeFormat(ui.ar?'ar-u-nu-latn-ca-gregory':'en-GB',{day:'numeric',month:'short'}).format(x)};
+const health=()=>ui.kind=='backlog'&&ui.bk=='health',noMark=()=>ui.kind=='backlog'&&ui.bk=='none';
+const pct=s=>s.all?Math.floor(s.done/s.all*100):0;
+const words=s=>health()?_(`${s.open} open, ${s.fort} done in 14 days`,`${s.open} مفتوحة، ${s.fort} منجزة في 14 يوماً`):ui.words=='pct'?pct(s)+'%':ui.words=='left'?_(`${s.open} left`,`بقي ${s.open}`):_(`${s.done} of ${s.all}`,`${s.done} من ${s.all}`);
+const say_=s=>_(`${s.done} of ${s.all} completed. Open: ${s.open}, late: ${s.late}, in review: ${s.rev}, awaiting decision: ${s.dec}`,`اكتمل ${s.done} من ${s.all}. مفتوحة: ${s.open}، متأخرة: ${s.late}، قيد المراجعة: ${s.rev}، بانتظار قرار: ${s.dec}`);
+const ring=p=>`<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><circle class="p" cx="10" cy="10" r="7" pathLength="100" stroke-dasharray="${p} 100" transform="rotate(-90 10 10)"/></svg>`;
+function mark(sec){if(noMark())return['','',''];const s=stats(sec),n=shown(sec).length,extra=ui.num=='shown'&&(ui.mine||ui.link)&&n!=s.all?` <span>· ${_(n+' shown','المعروض '+n)}</span>`:'';
+ if(!s.all)return['',`<span class="mk">${ui.empty=='zero'?words(s):''}${extra}</span>`,ui.v=='c'?'<span class="line"></span>':''];
+ const fin=s.done==s.all&&!health(),t=`title="${esc(say_(s))}"`,w=fin&&ui.fin=='check'?_(`All ${s.all} done`,`اكتملت كلها، ${s.all}`):words(s),ch=fin&&ui.fin=='check'?'<span class="fin">✓</span>':'';
+ if(health())return['',`<span class="mk" ${t}>${w}${extra}</span>`,ui.v=='c'?'<span class="line"></span>':''];
+ if(ui.v=='a')return['',`<span class="mk" ${t}>${ch||`<span class="bar"><i style="width:${pct(s)}%"></i></span>`}${w}${extra}</span>`,''];
+ if(ui.v=='b')return[ch||ring(pct(s)),`<span class="mk" ${t}>${w}${extra}</span>`,''];
+ return['',`<span class="mk" ${t}>${ch}${w}${extra}</span>`,`<span class="line"><i style="width:${pct(s)}%"></i></span>`]}
+const head=(s,fold=1)=>{const m=mark(s);return `<div class="hd">${fold?`<button class="fold" data-a="fold:${s.id}" aria-expanded="${!ui.fold[s.id]}" aria-label="${_('Fold','طي')} ${esc(nm(s))}"><i>⌄</i></button>`:''}${m[0]}<h2 class="nm" dir="auto">${esc(nm(s))}</h2>${m[1]}${m[2]}</div>`};
+const ck=t=>`<button class="ck ${t.st=='done'?'x':t.st=='rej'?'r':''} ${t.m?'m':''}" data-a="tick:${t.id}" aria-label="${_('Completed','مكتملة')}">${t.st=='done'?'✓':t.st=='rej'?'✕':''}</button>`;
+const due=t=>`<span class="sm ${late(t)?'err':'mut'}">${day(t.due)}</span>`;
+const vis=()=>secs().filter(s=>(s.n||s.t.length)&&(!ui.link||shown(s).length));
+function list(){return vis().map(s=>`<section class="sec ${ui.fold[s.id]?'folded':''}">${head(s)}${ui.fold[s.id]?'':shown(s).map(t=>`<div class="row ${closed(t)?'x':''}">${ck(t)}<span class="t" dir="auto">${esc(n_(t.n))}${t.s?` <span class="mut sm">${t.s[1]} ${_('subtasks','مهام فرعية')}</span>`:''}</span><span class="w1 sm mut">${n_(P[t.w])}</span><span class="w2">${due(t)}</span><span class="w3 sm" style="--c:${ST[t.st][2]}">${n_(ST[t.st])}</span></div>`).join('')||`<p class="none">${filtered()&&s.t.length?_('Nothing matches the filter','لا شيء يطابق التصفية'):_('No tasks','لا مهام')}</p>`}</section>`).join('')}
+function board(){return `<div class="board">${vis().map(s=>`<section class="col ${ui.fold[s.id]?'folded':''}">${head(s,0)}${shown(s).map(t=>`<div class="card ${closed(t)?'x':''}"><div>${ck(t)}<span class="t" dir="auto">${esc(n_(t.n))}</span></div><div class="f"><span>${n_(ST[t.st])}</span>${due(t)}<span style="margin-inline-start:auto">${n_(P[t.w])}</span></div></div>`).join('')}</section>`).join('')}</div>`}
+function timeline(){const a=-21,b=21,x=d=>Math.max(0,Math.min(100,(d-a)/(b-a)*100));return `<div class="tl"><div class="can"><div class="days">${[-21,-14,-7,0,7,14].map(d=>`<span>${day(d)}</span>`).join('')}</div>${vis().map(s=>`<div dir="${ui.ar?'rtl':'ltr'}" class="band">${head(s,0)}</div>${shown(s).filter(t=>t.due!=null&&t.due>a&&t.due<b).map(t=>`<div class="ln"><span dir="auto" class="${closed(t)?'d':''}" style="left:${x(t.due-6)}%;min-width:14%">${esc(n_(t.n))}</span></div>`).join('')}`).join('')}</div></div>`}
+/* ---------- the widget ---------- */
+const FIG={open:['Open','مفتوحة'],late:['Late','متأخرة'],rev:['In review','قيد المراجعة'],dec:['Awaiting decision','بانتظار قرار'],who:['Nobody assigned','بلا مُسنَد إليه'],week:['Completed, 7 days','مكتملة، 7 أيام'],next:['Next date','أقرب تاريخ']};
+const figs=()=>ui.figs=='all'?Object.keys(FIG):['open','late','rev','dec'];
+const wsecs=()=>secs().filter(s=>s.n||s.t.length);
+const num=(id,k,v)=>k=='next'?`<span class="mut">${day(v)}</span>`:v?`<button class="lnk ${k=='late'?'err':''}" data-a="link:${id}:${k}">${v}</button>`:'<span class="z">0</span>';
+const sname=s=>`<button class="lnk secn" data-a="link:${s.id}:all" dir="auto">${esc(nm(s))}</button>`;
+const total=()=>{const r={};wsecs().map(s=>stats(s,1)).forEach(s=>Object.keys(s).forEach(k=>r[k]=k=='next'?Math.min(r[k]??Infinity,s[k]):(r[k]||0)+s[k]));return r};
+const prog=s=>health()?`<span class="mut">${_(`${s.fort} in 14 days`,`${s.fort} في 14 يوماً`)}</span>`:s.all?`<span class="pc"><span class="bar"><i style="width:${pct(s)}%"></i></span><span class="sm">${_(`${s.done} of ${s.all}`,`${s.done} من ${s.all}`)}</span></span>`:`<span class="z">${_('No tasks','لا مهام')}</span>`;
+const PH=()=>ui.phone||innerWidth<700;
+function table(){const F=figs(),R=wsecs().map(s=>[s,stats(s,1)]);const all=total();
+ if(PH())return [...R,[null,all]].map(([s,x])=>`<div class="crd"><b>${s?sname(s):_('Whole project','المشروع كله')}</b>${prog(x)}${x.all?`<dl>${F.map(k=>`<div><dt>${n_(FIG[k])}</dt><dd>${num(s?s.id:'*',k,x[k])}</dd></div>`).join('')}</dl>`:''}</div>`).join('');
+ return `<table><tr><th>${_('Section','القسم')}</th><th>${_('Completed','مكتملة')}</th>${F.map(k=>`<th class="n">${n_(FIG[k])}</th>`).join('')}</tr>${[...R,[null,all]].map(([s,x])=>`<tr class="${s?'':'all'}"><td>${s?sname(s):_('Whole project','المشروع كله')}</td><td style="width:32%">${prog(x)}</td>${F.map(k=>`<td class="n">${x.all?num(s?s.id:'*',k,x[k]):''}</td>`).join('')}</tr>`).join('')}</table>`}
+const SEG=[['done','var(--pri)',['Completed','مكتملة']],['rd','var(--rev)',['In review or awaiting decision','قيد المراجعة أو بانتظار قرار']],['late','var(--err)',['Late','متأخرة']],['rest','var(--open)',['Other open','مفتوحة أخرى']]];
+function split(){const R=wsecs().map(s=>{const x=stats(s,1);return[s,{...x,done:health()?x.fort:x.done,rd:x.rev+x.dec,rest:x.open-x.rev-x.dec-x.late}]}),mx=Math.max(...R.map(([,x])=>x.done+x.open));
+ return `<div class="leg">${SEG.map(g=>`<span><i style="background:${g[1]}"></i>${g[0]=='done'&&health()?_('Completed in 14 days','مكتملة في 14 يوماً'):n_(g[2])}</span>`).join('')}</div>${R.map(([s,x])=>`<div class="sb">${sname(s)}<span class="tr">${SEG.map(g=>x[g[0]]?`<button class="${g[0]}" style="width:${x[g[0]]/mx*100}%;background:${g[1]}" data-a="link:${s.id}:${g[0]}" aria-label="${n_(g[2])}: ${x[g[0]]}" title="${n_(g[2])}: ${x[g[0]]}">${x[g[0]]}</button>`:'').join('')}</span><span class="sm mut">${x.all?(health()?_(x.open+' open',x.open+' مفتوحة'):words({...x})):_('No tasks','لا مهام')}</span></div>`).join('')}`}
+function small(){return wsecs().map(s=>{const x=stats(s,1),F=figs().filter(k=>k!='open'&&k!='next'&&x[k]);return `<div class="s3"><div class="l">${sname(s)}<span class="sm mut">${x.all?words(x):_('No tasks','لا مهام')}</span></div>${x.all&&!health()?`<span class="bar"><i style="width:${pct(x)}%"></i></span>`:''}${F.length?`<div class="fx">${F.map(k=>`<button class="lnk ${k=='late'?'err':'mut'}" data-a="link:${s.id}:${k}">${x[k]} ${n_(FIG[k]).toLowerCase()}</button>`).join('')}</div>`:''}</div>`}).join('')}
+const widget=()=>`<section class="box"><h2>${_('Sections','الأقسام')}${ui.home?` <span class="mut sm">${n_(PN[ui.kind])} ⌄</span>`:''}</h2>${ui.wd=='1'?table():ui.wd=='2'?split():small()}</section>`;
+function overview(){const t=total(),cn=(k,l)=>`<div class="cn"><span>${l}</span><b>${t[k]||0}</b></div>`,sd=ui.wd=='3',box=(h,b)=>`<section class="box"><h2>${h}</h2>${b}</section>`,D=ui.kind=='delivery';
+ const st=D?box(_('Latest Status update','آخر تحديث حالة'),`<p><b>${_('On track','على المسار')}</b> <span class="mut sm">${day(-5)}, ${n_(P.you)}</span></p><p>${_('Design is nearly closed. The payment link is the one to watch.','التصميم أوشك على الاكتمال. ربط الدفع هو ما يحتاج متابعة.')}</p>`)+box(_('Milestones','المحطات'),`<p>◆ ${_('Scope agreed','الاتفاق على النطاق')} <span class="mut sm">${day(-38)}</span></p><p>◇ ${_('Shop open to everyone','فتح المتجر للجميع')} <span class="mut sm">${day(16)}</span></p>`):'';
+ const about=box(_('Description','الوصف'),`<p>${_('What this project is for, in a few lines.','ما الغرض من هذا المشروع في أسطر قليلة.')}</p>`),act=box(_('Project activity','نشاط المشروع'),`<p class="mut">${_('Noor changed the description, 38 days ago','غيّرت نور الوصف قبل 38 يوماً')}</p>`),cnt=box(_('Tasks waiting','مهام تنتظر'),`<div class="cn"><span>${_('Waiting in Intake','في الوارد')}</span><b>0</b></div>${cn('rev',_('In review','قيد المراجعة'))}${cn('dec',_('Awaiting decision','بانتظار قرار'))}`);
+ return PH()?`<div class="ov"><div>${st}${widget()}${about}${cnt}${act}</div></div>`:`<div class="ov"><div>${st}${sd?'':widget()}${about}${act}</div><div>${cnt}${sd?widget():''}</div></div>`}
+function chip(){const l=ui.link;if(!l)return'';const s=secs().find(x=>x.id==l.s);return `<button class="btn on" data-a="unlink">${s?`${_('Section','القسم')}: ${esc(nm(s))}`:''}${s&&l.f!='all'?' + ':''}${l.f=='all'?'':l.f=='done'?_('Completed','مكتملة'):n_(FIG[l.f]||SEG.find(g=>g[0]==l.f)[2])} ✕</button>`}
+const TABS=()=>[['overview',_('Overview','نظرة عامة')],['list',_('List','قائمة')],['board',_('Board','لوحة')],...(ui.kind=='delivery'?[['timeline',_('Timeline','المخطط الزمني')]]:[])];
+const opts=(k,o)=>`<select data-r="${k}">${o.map(([v,l])=>`<option value="${v}" ${v==ui[k]?'selected':''}>${l}</option>`).join('')}</select>`,lab=(l,k,o)=>`<label>${l}${opts(k,o)}</label>`;
+function render(){const keep=$('.main')?.scrollTop||0,wy=scrollY,bx=$('.board')?.scrollLeft||0;document.documentElement.lang=ui.ar?'ar':'en';if(ui.theme)document.documentElement.dataset.theme=ui.theme;
+ const ph=PH();$('#stage').className=`stage ${ph?'phone':''} ${ui.phone&&innerWidth>=700?'framed':''} ${ui.home?'home':''}`;
+ const body=ui.home?`<h1>${_('Home','الرئيسية')}</h1><p class="mut">${_('If the widget may also stand on Home, for one picked project. Other widgets left out.','لو أمكن وضع الأداة في الرئيسية أيضاً لمشروع مختار. بقية الأدوات محذوفة هنا.')}</p>${widget()}`:
+ `<h1 dir="auto">${n_(PN[ui.kind])}</h1><span class="mut sm">${ui.kind=='delivery'?_('Delivery project','مشروع تسليم'):_('Backlog','قائمة أعمال')}</span><div class="tabs">${TABS().map(([k,l])=>`<button class="${ui.tab==k?'on':''}" data-a="tab:${k}">${l}</button>`).join('')}</div>
+ ${ui.tab=='overview'?overview():`<div class="tools"><label class="sm mut">${_('Tasks','المهام')} ${opts('done',[['all',_('All','الكل')],['open',_('Incomplete','غير المكتملة')],['recent',_('Incomplete + completed in 14 days','غير المكتملة + المكتملة خلال 14 يوماً')]])}</label><button class="btn ${ui.mine?'on':''}" data-a="mine">${_('Only mine','مهامي فقط')}</button>${chip()}</div>${ui.tab=='list'?list():ui.tab=='board'?board():timeline()}`}`;
+ $('#stage').innerHTML=`<div class="app lk ${ui.v.toUpperCase()}" dir="${ui.ar?'rtl':'ltr'}"><nav class="side"><b>${_('Hasana','حسنة')}</b><button class="${ui.home?'on':''}" data-a="home">${_('Home','الرئيسية')}</button><small>${_('Projects','المشاريع')}</small>${['delivery','backlog'].map(k=>`<button class="${!ui.home&&ui.kind==k?'on':''}" data-a="kind:${k}">${n_(PN[k])}</button>`).join('')}</nav><main class="main">${body}</main></div>`;
+ $('#sw').innerHTML=`<span class="g"><button data-a="var:-1" aria-label="Previous">◀</button><span class="l">${ui.v.toUpperCase()}: ${NAMES[ui.v]}</span><button data-a="var:1" aria-label="Next">▶</button></span>
+ ${lab('Words','words',[['count','6 of 9'],['pct','67%'],['left','3 left']])}${lab('With a filter','num',[['whole','whole section'],['shown','whole section + how many shown'],['filter','only what is shown']])}${lab('Finished','fin',[['check','check mark'],['full','full bar']])}${lab('Empty','empty',[['none','nothing'],['zero','0 of 0']])}
+ ${lab('Rejected','rej',[['done','completed'],['out','not counted']])}${lab('Milestones','mil',[['yes','counted'],['no','not counted']])}${lab('Subtasks','sub',[['no','not counted'],['yes','counted if given to others']])}${lab('Backlog','bk',[['health','open + done in 14 days'],['same','like a Delivery project'],['none','nothing on headings']])}
+ ${lab('Widget','wd',[['1','1 table'],['2','2 split bars'],['3','3 side card']])}${lab('Figures','figs',[['rec','four'],['all','all seven']])}
+ <span class="g"><button data-a="lang">${ui.ar?'English':'العربية'}</button><button data-a="phone">${ui.phone?'Desktop':'Phone'}</button><button data-a="theme">Light / dark</button><button data-a="reset">Start over</button></span>`;
+ if($('.main'))$('.main').scrollTop=keep;scrollTo(0,wy);if($('.board'))$('.board').scrollLeft=bx}
+const ACT={var(d){const k=Object.keys(NAMES);ui.v=k[(k.indexOf(ui.v)+ +d+3)%3];history.replaceState(null,'','#'+ui.v)},tab(t){ui.tab=t;if(t=='overview')ui.link=null},mine(){ui.mine^=1},home(){ui.home=1},kind(k){ui.kind=k;ui.home=0;ui.link=null;ui.done=k=='backlog'?'recent':'all';if(k=='backlog'&&ui.tab=='timeline')ui.tab='list'},
+ fold(i){ui.fold[i]=!ui.fold[i]},tick(id){const t=secs().flatMap(s=>s.t).find(t=>t.id==id);if(t.st=='rej'||t.st=='rev'||t.st=='dec')return toast('Its status changes through its review, as today.');if(t.st=='done')t.st='todo';else{t.st='done';t.ago=0}},
+ link(s,f){ui.link={s:s=='*'?'*':+s,f};ui.home=0;ui.tab='list';ui.mine=0;ui.done='all';scrollTo(0,0)},unlink(){ui.link=null;ui.done=ui.kind=='backlog'?'recent':'all'},lang(){ui.ar^=1},phone(){ui.phone^=1},theme(){const d=ui.theme?ui.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;ui.theme=d?'light':'dark'},reset(){location.reload()}};
+let tm;function toast(m){$('#toast').innerHTML=`<div class="toast">${m}</div>`;clearTimeout(tm);tm=setTimeout(()=>$('#toast').innerHTML='',3500)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const [a,...r]=b.dataset.a.split(':'),k=b.dataset.a;ACT[a](...r);render();document.querySelector(`[data-a="${k}"]`)?.focus({preventScroll:true})});
+document.addEventListener('change',e=>{const k=e.target.dataset.r;if(k){ui[k]=e.target.value;render()}});
+document.addEventListener('keydown',e=>{if((e.key=='ArrowLeft'||e.key=='ArrowRight')&&!e.target.closest('select,input')){ACT.var(e.key=='ArrowLeft'?-1:1);render()}});
+addEventListener('resize',render);
+if(NAMES[location.hash.slice(1)])ui.v=location.hash.slice(1);
+window.PROTO={ui,render};render();
+</script>
+</body>
+</html>
