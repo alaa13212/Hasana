@@ -9,7 +9,7 @@ internal sealed class ProjectActivityLog(HasanaDbContext db, IChangeActor actor,
 {
     public ProjectActivity Record(long projectId, ProjectActivityChange change)
     {
-        Maker maker = actor.Kind == ActorKind.Hasana && change.FallbackActorId is { } fallbackId ? new Maker(ActorKind.Person, fallbackId) : actor.RequireMaker();
+        Maker maker = actor.Maker;
         ProjectActivity entry = new()
         {
             ProjectId = projectId,

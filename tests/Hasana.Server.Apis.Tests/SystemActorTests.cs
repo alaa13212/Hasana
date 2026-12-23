@@ -3,17 +3,21 @@ using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
-using Hasana.Infrastructure.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -102,17 +106,85 @@ public sealed class SystemActorTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task With_a_Dispatcher_s_rights_it_changes_a_Due_date_nobody_can_undo()
     {
-        SystemActor dispatcher = new(ActorKind.Hasana, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [_cast.ArtId] = TeamRole.Dispatcher }));
         DateOnly due = new(2026, 12, 17);
         DateChangeResult moved = null!;
-        await ActAsync(dispatcher, async services => moved = await services.GetRequiredService<ITaskDateService>().ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, due), Ct));
+        await ActAsync(Dispatcher(), async services => moved = await services.GetRequiredService<ITaskDateService>().ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, due), Ct));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoNotYours, () => _cast.Mona.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct));
-        await using (AsyncServiceScope job = _cast.Workspace.Server.Services.CreateAsyncScope())
-            await job.ServiceProvider.GetRequiredService<ITaskUndoCoordinator>().ExpireAsync(moved.UndoToken!.Value, Ct);
-
+        Assert.Equal((due, null, null), (moved.Due.To, moved.UndoToken, moved.UndoExpiresAt));
+        await AssertNoDateChangeAsync();
         Assert.Equal(due, (await _cast.Mona.Tasks.GetTaskAsync(_task, Ct)).DueDate);
         Assert.Equal(BY_HASANA, Assert.Single(await HistoryAsync(_task), entry => entry.Kind == ActivityKind.DueDateChanged).Actor);
+    }
+
+    [Fact]
+    public async Task A_Due_date_it_changes_shifts_the_tasks_that_wait_on_it_which_nobody_can_undo_either()
+    {
+        long waiting = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Ink the hero");
+        await _cast.Mona.AssignAsync(waiting, _cast.Mona.Id);
+        DateOnly due = new(2026, 12, 17);
+        DateChangeResult linked = null!;
+        DateChangeResult moved = null!;
+        await ActAsync(Dispatcher(), async services =>
+        {
+            ITaskDateService dates = services.GetRequiredService<ITaskDateService>();
+            await dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, due), Ct);
+            await dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(waiting, due), Ct);
+            linked = await services.GetRequiredService<IDependencyService>().SetDependencyAsync(new DependencyForm { TaskId = waiting, OtherTaskId = _task, Direction = DependencyDirection.BlockedBy, IsNoticeHeld = true }, Ct);
+            ChangeDatesForm later = ChangeDatesForm.ForDueDate(_task, due.AddDays(14));
+            later.IsNoticeHeld = true;
+            moved = await dates.ChangeDatesAsync(later, Ct);
+        });
+
+        Assert.Equal((null, null), (linked.UndoToken, moved.UndoToken));
+        ShiftedTask shifted = Assert.Single(moved.Shifted);
+        Assert.Equal((waiting, true), (shifted.TaskId, shifted.Due.To > due.AddDays(13)));
+        Assert.Equal(shifted.Due.To, (await _cast.Mona.Tasks.GetTaskAsync(waiting, Ct)).DueDate);
+        await AssertNoDateChangeAsync();
+        Assert.Contains(await HistoryAsync(waiting), entry => entry.Kind == ActivityKind.DueDateShifted && entry.Actor == BY_HASANA);
+    }
+
+    [Fact]
+    public async Task A_Milestone_it_reaches_is_in_the_Project_activity_as_its_own_with_or_without_an_assignee()
+    {
+        long unassigned = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Open the doors");
+        await _cast.Mona.AssignAsync(_task, _cast.Mona.Id);
+        foreach (long milestone in new[] { _task, unassigned })
+            await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = milestone, IsMilestone = true }, Ct);
+
+        await ActAsync(_member, async services =>
+        {
+            ITaskService tasks = services.GetRequiredService<ITaskService>();
+            await tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+            await tasks.SetStatusAsync(new TaskStatusForm { TaskId = unassigned, Status = WorkStatus.Done }, Ct);
+        });
+
+        ProjectActivityView[] reached = (await _cast.Workspace.Server.Api<IProjectOverviewService>(_cast.Mona.Browser).GetActivityAsync(_cast.ProjectId, Ct))
+            .Where(entry => entry.Kind == ProjectActivityKind.MilestoneReached).ToArray();
+        Assert.Equal(["Open the doors", "Sketch the hero"], reached.Select(entry => entry.ToLabelOrName).Order());
+        Assert.All(reached, entry => Assert.Equal(BY_HASANA, entry.Actor));
+    }
+
+    [Theory]
+    [InlineData(false, ActorKind.Hasana)]
+    [InlineData(true, ActorKind.GitHub)]
+    public async Task A_late_Milestone_GitHub_touches_is_told_as_Hasana_s_unless_GitHub_s_change_made_it_late(bool isMadeLate, ActorKind expected)
+    {
+        DateOnly today = DateOnly.FromDateTime(_cast.Workspace.Server.Clock.GetUtcNow().UtcDateTime);
+        await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task, IsMilestone = true }, Ct);
+        await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, today.AddDays(1)), Ct);
+        if (!isMadeLate)
+            _cast.MoveTo(today.AddDays(3));
+
+        await ActAsync(SystemActor.GITHUB, services => services.GetRequiredService<IWorkChanges>().ChangeTasksAsync([_task], async () =>
+        {
+            TaskItem milestone = await services.GetRequiredService<HasanaDbContext>().Tasks.SingleAsync(task => task.Id == _task, Ct);
+            if (isMadeLate)
+                milestone.ChangeDueDate(today.AddDays(-7));
+        }, Ct));
+
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        InboxItem told = await db.InboxItems.SingleAsync(item => item.Kind == NoticeKind.MilestoneLate && item.TaskId == _task, Ct);
+        Assert.Equal((_cast.Mona.Id, null, expected), (told.RecipientId, told.ActorId, told.ActorKind));
     }
 
     [Fact]
@@ -160,6 +232,16 @@ public sealed class SystemActorTests(PostgresContainer postgres) : IAsyncLifetim
         await using AsyncServiceScope scope = _cast.Workspace.Server.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IChangeActor>().ActAs(system);
         await change(scope.ServiceProvider);
+    }
+
+    private SystemActor Dispatcher() => new(ActorKind.Hasana, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [_cast.ArtId] = TeamRole.Dispatcher }));
+
+    /// <summary>Checks that no Date change and no held notice waits for somebody to undo or close it.</summary>
+    private async Task AssertNoDateChangeAsync()
+    {
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        Assert.False(await db.DateChanges.AnyAsync(Ct));
+        Assert.False(await db.HeldConflicts.AnyAsync(Ct));
     }
 
     private async Task<InboxItemView> AssignedItemAsync() =>

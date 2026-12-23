@@ -25,6 +25,8 @@ internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session) :
         }
     }
 
+    public Maker Maker => new(Kind, PersonId);
+
     public long? PersonId => _system is null ? _recordedId ?? session.PersonId : null;
 
     public bool IsAgent => _system is null && _recordedId is null && session.IsAgent;
@@ -43,14 +45,10 @@ internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session) :
         _system?.Standing ?? await db.ReadStandingAsync(RequirePersonId(), cancellationToken);
 
     public async Task<TeamRights> RightsInAsync(long teamId, CancellationToken cancellationToken) =>
-        (await RightsInEachAsync([teamId], cancellationToken))[teamId];
+        await db.ReadRightsAsync(await ReadStandingAsync(cancellationToken), teamId, cancellationToken);
 
-    public async Task<IReadOnlyDictionary<long, TeamRights>> RightsInEachAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken)
-    {
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        WorkspaceStanding standing = await ReadStandingAsync(cancellationToken);
-        return teamIds.Distinct().ToDictionary(teamId => teamId, teamId => tree.RightsIn(teamId, standing));
-    }
+    public async Task<IReadOnlyDictionary<long, TeamRights>> RightsInEachAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
+        await db.ReadRightsAsync(await ReadStandingAsync(cancellationToken), teamIds, cancellationToken);
 
     public void ActAs(SystemActor system) => (_system, _recordedId) = (system, null);
 

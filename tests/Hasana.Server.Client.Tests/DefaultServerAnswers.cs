@@ -45,6 +45,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -208,15 +209,15 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<CommentView> COMMENTS =
     [
-        new CommentView(1, HUDA_AL_HARBI, "<p>Looks <strong>good</strong></p>", POSTED, false, false),
-        new CommentView(2, MONA_AL_SAUD, "<p>Mine</p>", POSTED.AddHours(1), false, true),
+        new CommentView(1, HUDA_AL_HARBI.AsActor(), "<p>Looks <strong>good</strong></p>", POSTED, false, false),
+        new CommentView(2, MONA_AL_SAUD.AsActor(), "<p>Mine</p>", POSTED.AddHours(1), false, true),
     ];
 
     public static readonly IReadOnlyList<InboxItemView> INBOX_ITEMS =
     [
-        new InboxItemView(1, NoticeKind.Assigned, MONA_AL_SAUD, 21, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", POSTED.AddHours(2), true),
-        new InboxItemView(2, NoticeKind.Assigned, MONA_AL_SAUD, 22, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Review shots\u2069", POSTED.AddHours(1), false),
-        new InboxItemView(3, NoticeKind.MentionedYou, MONA_AL_SAUD, 21, 1, "\u2068Mona Al-Saud\u2069 mentioned you in a comment on \u2068Set up the rig\u2069", POSTED, true),
+        new InboxItemView(1, NoticeKind.Assigned, MONA_AL_SAUD.AsActor(), 21, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", POSTED.AddHours(2), true),
+        new InboxItemView(2, NoticeKind.Assigned, MONA_AL_SAUD.AsActor(), 22, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Review shots\u2069", POSTED.AddHours(1), false),
+        new InboxItemView(3, NoticeKind.MentionedYou, MONA_AL_SAUD.AsActor(), 21, 1, "\u2068Mona Al-Saud\u2069 mentioned you in a comment on \u2068Set up the rig\u2069", POSTED, true),
     ];
 
     public static readonly IReadOnlyList<IntakeGroup> INTAKE_GROUPS =
@@ -233,13 +234,13 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<ActivityView> ACTIVITY =
     [
-        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(6), ActivityKind.SubtaskMoved, null, "Outline", null),
-        new ActivityView(HUDA_AL_HARBI, POSTED.AddHours(5), ActivityKind.Assigned, null, null, MONA_AL_SAUD),
-        new ActivityView(HUDA_AL_HARBI, POSTED.AddHours(4), ActivityKind.SubtaskAdded, null, "Outline", null),
-        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(3), ActivityKind.StatusChanged, "ToDo", "InProgress", null),
-        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null),
-        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(1), ActivityKind.Renamed, "Sketch", "Sketch the hero", null),
-        new ActivityView(MONA_AL_SAUD, POSTED, ActivityKind.Created, null, null, null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED.AddHours(6), ActivityKind.SubtaskMoved, null, "Outline", null),
+        new ActivityView(HUDA_AL_HARBI.AsActor(), POSTED.AddHours(5), ActivityKind.Assigned, null, null, MONA_AL_SAUD),
+        new ActivityView(HUDA_AL_HARBI.AsActor(), POSTED.AddHours(4), ActivityKind.SubtaskAdded, null, "Outline", null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED.AddHours(3), ActivityKind.StatusChanged, "ToDo", "InProgress", null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED.AddHours(1), ActivityKind.Renamed, "Sketch", "Sketch the hero", null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED, ActivityKind.Created, null, null, null),
     ];
 
     /// <summary>Configures <paramref name="server" /> with default answers for the shared remote services.</summary>

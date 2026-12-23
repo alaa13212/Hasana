@@ -9,6 +9,9 @@ internal interface IChangeActor
     /// <summary>What sort of Actor it is; <see cref="ActorKind.Hasana" /> for a job nobody is behind.</summary>
     ActorKind Kind { get; }
 
+    /// <summary>Who to record as the maker of a change that may happen with nobody behind it.</summary>
+    Maker Maker { get; }
+
     /// <summary>The id of the person, or of the person the agent acts for; null for an Actor that is no person.</summary>
     long? PersonId { get; }
 

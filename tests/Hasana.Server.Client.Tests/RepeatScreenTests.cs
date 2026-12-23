@@ -9,6 +9,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -104,7 +105,7 @@ public sealed class RepeatScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
-            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com"), default, kind, from, to, null)));
+            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com").AsActor(), default, kind, from, to, null)));
 
         Assert.Contains(words, sentence.Markup);
     }

@@ -247,15 +247,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
     }
 
-    public async Task ProduceMilestoneLateAsync(TaskItem milestone, long? changedById, CancellationToken cancellationToken)
+    public async Task ProduceMilestoneLateAsync(TaskItem milestone, Maker maker, CancellationToken cancellationToken)
     {
         Project project = milestone.Project;
         long[] recipients = project.OwnerId is { } ownerId ? [ownerId] : await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken);
         if (recipients.Length == 0)
             return;
 
-        Notice notice = new() { Kind = NoticeKind.MilestoneLate, ActorId = changedById, TaskId = milestone.Id, ProjectId = project.Id, At = clock.GetUtcNow() };
-        await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: changedById is null)], cancellationToken);
+        Notice notice = new() { Kind = NoticeKind.MilestoneLate, ActorId = maker.PersonId, TaskId = milestone.Id, ProjectId = project.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: maker.PersonId is null) { MakerKind = maker.Kind }], cancellationToken);
     }
 
     public async Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<ReviewAsk> asks, CancellationToken cancellationToken)
@@ -498,9 +498,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     /// <summary>The id of the person whose change is told; null when an Actor that is no person made it.</summary>
     private long? MakerId() => actor.RequireMaker().PersonId;
 
-    /// <summary>What sort of Actor the notice comes from: Hasana when it names no person while a person acts.</summary>
+    /// <summary>What sort of Actor the notice comes from: the one the delivery says, or Hasana when it names no person while a person acts.</summary>
     private ActorKind KindOf(Delivery delivery)
     {
+        if (delivery.MakerKind is { } made)
+            return made;
+
         if (delivery.Notice.ActorId is not { } actorId)
             return actor.Kind.HasPerson() ? ActorKind.Hasana : actor.Kind;
 
@@ -563,7 +566,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     private sealed record Addressed(long TeamId, long PersonId);
 
-    private sealed record Delivery(Notice Notice, long[] PersonIds, bool ShouldIncludeActor = false);
+    private sealed record Delivery(Notice Notice, long[] PersonIds, bool ShouldIncludeActor = false)
+    {
+        /// <summary>What sort of Actor the notice comes from; null for the current one.</summary>
+        public ActorKind? MakerKind { get; init; }
+    }
 
     private readonly record struct Mentioning(Notice Notice, IReadOnlyList<MentionLink> Mentions);
 

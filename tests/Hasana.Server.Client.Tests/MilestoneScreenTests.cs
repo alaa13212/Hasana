@@ -16,6 +16,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -186,8 +187,8 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        Assert.Contains(marked, Sentence(new ActivityView(MONA, default, ActivityKind.MilestoneMarked, null, null, null)).Markup);
-        IRenderedComponent<ActivitySentence> change = Sentence(new ActivityView(MONA, default, ActivityKind.MilestoneDateChanged, "2026-12-20", "2026-12-25", null));
+        Assert.Contains(marked, Sentence(new ActivityView(MONA.AsActor(), default, ActivityKind.MilestoneMarked, null, null, null)).Markup);
+        IRenderedComponent<ActivitySentence> change = Sentence(new ActivityView(MONA.AsActor(), default, ActivityKind.MilestoneDateChanged, "2026-12-20", "2026-12-25", null));
         Assert.Contains(moved, change.Markup);
         Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), change.Markup);
     }
@@ -200,8 +201,8 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         UseLanguage(code);
         ProjectActivityView[] latest =
         [
-            new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.MilestoneReached, null, null) { ToLabelOrName = "Ship the beta" },
-            new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.MilestoneMoved, null, null) { ToLabelOrName = "Ship the beta", FromDate = DUE.AddDays(-5), ToDate = DUE },
+            new(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.MilestoneReached, null, null) { ToLabelOrName = "Ship the beta" },
+            new(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.MilestoneMoved, null, null) { ToLabelOrName = "Ship the beta", FromDate = DUE.AddDays(-5), ToDate = DUE },
         ];
 
         IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters

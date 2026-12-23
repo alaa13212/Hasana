@@ -109,9 +109,7 @@ internal sealed class TaskHands(
         {
             bool isInIntake = task.IsInIntake;
             AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
-            bool isTracked = actor.Kind == ActorKind.Person;
-            DateChangeTicket ticket = sharedTicket ?? shifts.IssueTicket(isTracked && form.IsNoticeHeld);
-            AssignmentTrace? trace = isTracked ? StartTrace(task, ticket) : null;
+            AssignmentTrace? trace = actor.Kind == ActorKind.Person && (sharedTicket ?? shifts.IssueTicket(form.IsNoticeHeld)) is { } ticket ? StartTrace(task, ticket) : null;
 
             DateChangeResult? dateResult = null;
             if (placement.AssigneeId is not null)

@@ -4059,7 +4059,7 @@ partial class LetActorsBeNoPerson
                     .HasColumnType("bigint[]")
                     .HasColumnName("activity_ids");
 
-                b.Property<long?>("ActorId")
+                b.Property<long>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
 
@@ -4263,7 +4263,7 @@ partial class LetActorsBeNoPerson
                     .HasColumnType("bigint[]")
                     .HasColumnName("activity_ids");
 
-                b.Property<long?>("ActorId")
+                b.Property<long>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
 
@@ -4642,7 +4642,7 @@ partial class LetActorsBeNoPerson
                     .HasColumnType("bigint[]")
                     .HasColumnName("activity_ids");
 
-                b.Property<long?>("ActorId")
+                b.Property<long>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
 

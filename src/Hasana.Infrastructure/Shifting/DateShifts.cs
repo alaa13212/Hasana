@@ -31,7 +31,8 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
 
         """;
 
-    public DateChangeTicket IssueTicket(bool isNoticeHeld) => new(Guid.NewGuid(), actor.PersonId, clock.GetUtcNow() + DateChangeTicket.UNDO_LIFETIME, isNoticeHeld && actor.PersonId is not null);
+    public DateChangeTicket? IssueTicket(bool isNoticeHeld) =>
+        actor.PersonId is { } personId ? new DateChangeTicket(Guid.NewGuid(), personId, clock.GetUtcNow() + DateChangeTicket.UNDO_LIFETIME, isNoticeHeld) : null;
 
     public Task ChangeWithDependentsAsync(ShiftRoots roots, Func<HeldDownstream?, Task> decide, CancellationToken cancellationToken) =>
         changes.ChangeTogetherAsync(async () =>
@@ -102,7 +103,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
 
         await recorder.RecordAsync(made, cancellationToken);
         conflicts.AddRange(run.Conflicts);
-        return new ShiftList(made.Select(item => ShiftedTask.From(item.Task, item.Change)).ToList(), run.Kept);
+        return new ShiftList(made.Select(item => ShiftedTask.From(item.Task, item.Due)).ToList(), run.Kept);
     }
 
     /// <summary>
@@ -117,36 +118,41 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
             run.MovedByHand[task.Id] = movedByHand;
 
         TaskItem reason = movedByHand ?? pull.Blocking;
-        DateChange change = run.Cause.Ticket.ChangeOf(task.Id);
-        change.OriginalDueDateBefore = task.OriginalDueDate;
+        DateChange? change = run.Cause.Ticket?.ChangeOf(task.Id);
+        DateOnly? originalBefore = task.OriginalDueDate;
         run.Moved[task.Id] = TaskSpan.Of(task);
         DueDateChange due = task.ShiftDates(pull.WorkingDays, run.Calendar);
-        change.Due = new DateMove(due.From, due.To);
-        change.Start = due.Start;
-        change.IsShift = true;
-        change.DidCountPush = !task.IsMilestone;
-        change.ShouldTellRequester = due.ShouldTellRequester;
-        change.DidPassRequested = due.DidPassRequested;
+        if (change is not null)
+        {
+            change.OriginalDueDateBefore = originalBefore;
+            change.Due = new DateMove(due.From, due.To);
+            change.Start = due.Start;
+            change.IsShift = true;
+            change.DidCountPush = !task.IsMilestone;
+            change.ShouldTellRequester = due.ShouldTellRequester;
+            change.DidPassRequested = due.DidPassRequested;
+        }
+
         ActivityKind kind = pull.IsLinked ? ActivityKind.DueDateShiftedByLink : ActivityKind.DueDateShifted;
         List<TaskActivity> entries = [activity.Record(task, new ActivityChange(kind, due.From.ToIsoDate(), due.To.ToIsoDate(), reason.Id, reason.Name))];
         if (activity.RecordStartMoved(task, due.Start) is { } started)
             entries.Add(started);
 
-        return new MadeDateChange(task, change, entries);
+        return new MadeDateChange(task, due, change, entries);
     }
 
     /// <summary>
     ///     Tells the assignees of the tasks with <paramref name="conflictIds" /> that the change of <paramref name="ticket" /> left them in conflict, or, while
     ///     the ticket holds its notices, holds them under its token until its changes are closed, end or are undone.
     /// </summary>
-    private async Task TellConflictsAsync(DateChangeTicket ticket, IReadOnlyList<long> conflictIds, CancellationToken cancellationToken)
+    private async Task TellConflictsAsync(DateChangeTicket? ticket, IReadOnlyList<long> conflictIds, CancellationToken cancellationToken)
     {
         if (conflictIds.Count == 0)
             return;
 
-        if (ticket.IsNoticeHeld)
+        if (ticket is { IsNoticeHeld: true } holding)
         {
-            db.HeldConflicts.AddRange(conflictIds.Distinct().Select(id => new HeldConflict { Token = ticket.Token, TaskId = id }));
+            db.HeldConflicts.AddRange(conflictIds.Distinct().Select(id => new HeldConflict { Token = holding.Token, TaskId = id }));
             return;
         }
 

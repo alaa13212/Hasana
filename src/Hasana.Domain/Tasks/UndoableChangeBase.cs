@@ -11,8 +11,8 @@ public abstract class UndoableChangeBase : ITaskScoped
 
     public long TaskId { get; set; }
 
-    /// <summary>The id of the person who made the change, who may undo it; null when no person did.</summary>
-    public long? ActorId { get; set; }
+    /// <summary>The id of the person who made the change, who may undo it.</summary>
+    public long ActorId { get; set; }
 
     /// <summary>When the change can no longer be undone.</summary>
     public DateTimeOffset ExpiresAt { get; set; }

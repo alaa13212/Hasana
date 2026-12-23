@@ -4,9 +4,11 @@ using Hasana.Application.Activity;
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
@@ -18,6 +20,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed class ActorScreenTests : LocalisedContextBase
 {
     private static readonly ActorSummary GITHUB = new(null, "GitHub", ActorKind.GitHub);
+    private static readonly ActorSummary HASANA = new(null, "Hasana", ActorKind.Hasana);
 
     public ActorScreenTests()
     {
@@ -52,6 +55,25 @@ public sealed class ActorScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Hasana reached the milestone Ship the beta", "Hasana removed Mona Al-Saud as Project owner")]
+    [InlineData("ar", "Hasana حقّق المعلم Ship the beta", "Hasana أزال Mona Al-Saud من ملكية المشروع")]
+    public void The_Project_activity_names_Hasana(string code, string reached, string cleared)
+    {
+        UseLanguage(code);
+        ProjectActivityView[] latest =
+        [
+            new(HASANA, DefaultServerAnswers.POSTED, ProjectActivityKind.MilestoneReached, null, null) { ToLabelOrName = "Ship the beta" },
+            new(HASANA, DefaultServerAnswers.POSTED, ProjectActivityKind.OwnerChanged, null, null, FromOwner: new PersonSummary(3, "Mona Al-Saud", "mona@alnoor.example")),
+        ];
+
+        IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters
+            .Add(activity => activity.ProjectId, DefaultServerAnswers.LAUNCH)
+            .Add(activity => activity.Latest, latest));
+
+        Assert.Equal([reached, cleared], list.FindAll(".activity-text").Select(text => text.TextContent.Trim().Replace("\u2068", "").Replace("\u2069", "")));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void An_Inbox_row_shows_an_icon_in_place_of_a_person_s_picture(string code)
     {
@@ -59,7 +81,7 @@ public sealed class ActorScreenTests : LocalisedContextBase
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), _ =>
         [
             new InboxItemView(5, NoticeKind.Assigned, GITHUB, 21, 1, "\u2068GitHub\u2069 assigned you \u2068Set up the rig\u2069", DefaultServerAnswers.POSTED, true),
-            new InboxItemView(6, NoticeKind.TriageTargetPassed, new ActorSummary(null, "Hasana", ActorKind.Hasana), 22, 1, "Review shots passed the triage target", DefaultServerAnswers.POSTED, true),
+            new InboxItemView(6, NoticeKind.TriageTargetPassed, HASANA, 22, 1, "Review shots passed the triage target", DefaultServerAnswers.POSTED, true),
         ]);
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();

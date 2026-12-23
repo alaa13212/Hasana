@@ -18,6 +18,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -239,8 +240,8 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), queue => queue == InboxQueue.AssignedToMe
             ?
             [
-                new InboxItemView(1, NoticeKind.Assigned, SARA, null, null, "Sara Nasser assigned you Rig the cape", NOW.AddHours(-1), false),
-                new InboxItemView(2, NoticeKind.Assigned, SARA, null, null, "Sara Nasser assigned you Colour the mask", NOW.AddHours(-2), false),
+                new InboxItemView(1, NoticeKind.Assigned, SARA.AsActor(), null, null, "Sara Nasser assigned you Rig the cape", NOW.AddHours(-1), false),
+                new InboxItemView(2, NoticeKind.Assigned, SARA.AsActor(), null, null, "Sara Nasser assigned you Colour the mask", NOW.AddHours(-2), false),
             ]
             : []);
 

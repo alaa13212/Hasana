@@ -47,14 +47,6 @@ internal partial class LetActorsBeNoPerson : Migration
 
         migrationBuilder.AlterColumn<long>(
             name: "actor_id",
-            table: "status_changes",
-            type: "bigint",
-            nullable: true,
-            oldClrType: typeof(long),
-            oldType: "bigint");
-
-        migrationBuilder.AlterColumn<long>(
-            name: "actor_id",
             table: "project_activities",
             type: "bigint",
             nullable: true,
@@ -82,14 +74,6 @@ internal partial class LetActorsBeNoPerson : Migration
             type: "integer",
             nullable: false,
             defaultValue: 0);
-
-        migrationBuilder.AlterColumn<long>(
-            name: "actor_id",
-            table: "date_changes",
-            type: "bigint",
-            nullable: true,
-            oldClrType: typeof(long),
-            oldType: "bigint");
 
         migrationBuilder.AlterColumn<long>(
             name: "author_id",
@@ -105,14 +89,6 @@ internal partial class LetActorsBeNoPerson : Migration
             type: "integer",
             nullable: false,
             defaultValue: 0);
-
-        migrationBuilder.AlterColumn<long>(
-            name: "actor_id",
-            table: "assignment_changes",
-            type: "bigint",
-            nullable: true,
-            oldClrType: typeof(long),
-            oldType: "bigint");
     }
 
     /// <inheritdoc />
@@ -160,16 +136,6 @@ internal partial class LetActorsBeNoPerson : Migration
 
         migrationBuilder.AlterColumn<long>(
             name: "actor_id",
-            table: "status_changes",
-            type: "bigint",
-            nullable: false,
-            defaultValue: 0L,
-            oldClrType: typeof(long),
-            oldType: "bigint",
-            oldNullable: true);
-
-        migrationBuilder.AlterColumn<long>(
-            name: "actor_id",
             table: "project_activities",
             type: "bigint",
             nullable: false,
@@ -201,16 +167,6 @@ internal partial class LetActorsBeNoPerson : Migration
             type: "boolean",
             nullable: false,
             defaultValue: false);
-
-        migrationBuilder.AlterColumn<long>(
-            name: "actor_id",
-            table: "date_changes",
-            type: "bigint",
-            nullable: false,
-            defaultValue: 0L,
-            oldClrType: typeof(long),
-            oldType: "bigint",
-            oldNullable: true);
 
         migrationBuilder.AlterColumn<long>(
             name: "author_id",
@@ -228,15 +184,5 @@ internal partial class LetActorsBeNoPerson : Migration
             type: "boolean",
             nullable: false,
             defaultValue: false);
-
-        migrationBuilder.AlterColumn<long>(
-            name: "actor_id",
-            table: "assignment_changes",
-            type: "bigint",
-            nullable: false,
-            defaultValue: 0L,
-            oldClrType: typeof(long),
-            oldType: "bigint",
-            oldNullable: true);
     }
 }

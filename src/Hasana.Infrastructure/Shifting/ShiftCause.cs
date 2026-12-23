@@ -3,8 +3,9 @@ using Hasana.Domain.Tasks;
 namespace Hasana.Infrastructure.Shifting;
 
 /// <summary>What starts a shift: tasks moved by hand, or dependencies just added or retyped, under one ticket.</summary>
+/// <param name="Ticket">The ticket the shifts can be undone under; null when they offer no Undo and tell at once.</param>
 /// <param name="Downstream">The tasks downstream of the cause that the change already holds; null when it holds only the tasks it moved or linked.</param>
-internal sealed record ShiftCause(DateChangeTicket Ticket, HeldDownstream? Downstream)
+internal sealed record ShiftCause(DateChangeTicket? Ticket, HeldDownstream? Downstream)
 {
     /// <summary>The tasks moved by hand, by id, with their spans before and after the move.</summary>
     public IReadOnlyDictionary<long, SpanMove> Moved { get; init; } = new Dictionary<long, SpanMove>();
