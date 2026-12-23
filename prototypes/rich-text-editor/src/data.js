@@ -1,7 +1,7 @@
 // Invented people and work. Nothing here comes from a real organisation.
 export const params = new URLSearchParams(location.search)
 export const lang = params.get('lang') === 'ar' ? 'ar' : 'en'
-export const variant = ['A', 'B', 'C'].includes(params.get('variant')) ? params.get('variant') : 'A'
+export const variant = 'A'
 export const isTouch = params.has('touch') || matchMedia('(pointer: coarse)').matches
 const words = {
   en: {

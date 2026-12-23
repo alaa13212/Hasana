@@ -68,9 +68,9 @@ function directions(doc) {
 export function directDom(root, side) {
   let last = null
   for (const el of root.children) {
-    if (el.matches('p,h1,h2,h3,h4,h5,h6')) { const c = el.cloneNode(true); c.querySelectorAll('.mention').forEach(m => m.remove()); el.dir = directionOf(c.textContent) ?? side ?? UI; last = el.dir; if (side && side !== el.dir) el.classList.add('other-side') }
-    else if (el.matches('ul,ol,table')) { const c = (el.matches('table') ? el : el.firstElementChild ?? el).cloneNode(true); c.querySelectorAll('.mention').forEach(m => m.remove()); el.dir = side ?? directionOf(c.textContent) ?? last ?? UI; directDom(el, el.dir) }
-    else if (!el.matches('pre,hr')) directDom(el, side)
+    if (el.matches('p,h1,h2,h3,h4,h5,h6')) { const c = el.cloneNode(true); c.querySelectorAll('.mention,.file').forEach(m => m.remove()); el.dir = directionOf(c.textContent) ?? side ?? UI; last = el.dir; if (side && side !== el.dir) el.classList.add('other-side') }
+    else if (el.matches('ul,ol,table')) { const c = (el.matches('table') ? el : el.firstElementChild ?? el).cloneNode(true); c.querySelectorAll('.mention,.file').forEach(m => m.remove()); el.dir = side ?? directionOf(c.textContent) ?? last ?? UI; directDom(el, el.dir) }
+    else if (!el.matches('pre,hr,.code')) directDom(el, side)
   }
 }
 
@@ -125,6 +125,37 @@ function pasteText(view, text, parse, literal) {
   return true
 }
 
+/** An address over selected words links them; a Hasana address alone becomes a Mention, any other a link. */
+function pasteAddress(view, text) {
+  const url = text.trim(), { state } = view, { schema, selection: s } = state
+  if (!/^https?:\/\/\S+$/.test(url) || s.$from.parent.type.spec.code) return false
+  if (!s.empty) { view.dispatch(state.tr.addMark(s.from, s.to, schema.marks.link.create({ href: url }))); return true }
+  const m = mentionOf(url), node = m && find(m.kind, m.id) ? schema.nodes.mention.create(m) : schema.text(url, [schema.marks.link.create({ href: url })])
+  view.dispatch(state.tr.replaceSelectionWith(node, false).insertText(' ').scrollIntoView()); return true
+}
+/**
+ * What a delete should take out, when it touches a Mention or a picture; null leaves the browser to it.
+ * A swipe on the delete key selects by letters, so it can start inside a Mention, where a browser deletes nothing.
+ */
+function deleteRange(view, e) {
+  const { state } = view, atom = n => ['mention', 'image'].includes(n?.type.name)
+  const place = (node, offset, end) => {
+    const at = node.nodeType === 1 ? node : node.parentElement, dom = at?.closest('.mention,.file')
+    if (!view.dom.contains(at)) return null
+    if (dom && view.dom.contains(dom)) { const start = view.posAtDOM(dom.parentNode, [...dom.parentNode.childNodes].indexOf(dom)); return end ? start + 1 : start }
+    return view.posAtDOM(node, offset, end ? 1 : -1)
+  }
+  const s = getSelection(), target = e.getTargetRanges?.()[0], spans = [[state.selection.from, state.selection.to]]
+  if (target) spans.push([place(target.startContainer, target.startOffset), place(target.endContainer, target.endOffset, true)])
+  if (s.rangeCount && !s.isCollapsed) { const r = s.getRangeAt(0); spans.push([place(r.startContainer, r.startOffset), place(r.endContainer, r.endOffset, true)]) }
+  const known = spans.filter(([a, b]) => a != null && b != null), from = Math.min(...known.map(x => x[0])), to = Math.max(...known.map(x => x[1]))
+  let touches = false; if (to > from) state.doc.nodesBetween(from, to, n => { if (atom(n)) touches = true })
+  log('delete', { input: e.inputType, spans, touches, inside: target?.startContainer.parentElement?.className })
+  if (touches) return { from, to }
+  const before = state.selection.$from.nodeBefore
+  return state.selection.empty && e.inputType === 'deleteContentBackward' && atom(before) ? { from: state.selection.from - before.nodeSize, to: state.selection.from } : null
+}
+
 /** Adds chosen, dropped or pasted files: pictures and audio at the cursor, the rest under the text. */
 export function addFiles(view, list, attach) {
   for (const file of list) {
@@ -145,10 +176,12 @@ export async function createEditor({ root, markdown = '', label, placeholder, on
         // Phone keyboards send no Backspace key, only this event: take a Mention out whole ourselves.
         beforeinput(view, e) {
           log('input', { input: e.inputType, data: e.data?.slice(0, 40), composing: view.composing })
-          if (e.inputType !== 'deleteContentBackward' || !view.state.selection.empty) return false
-          const before = view.state.selection.$from.nodeBefore
-          if (!['mention', 'image'].includes(before?.type.name)) return false
-          e.preventDefault(); const at = view.state.selection.from; view.dispatch(view.state.tr.delete(at - before.nodeSize, at)); return true
+          // A keyboard's own clipboard types the text in instead of pasting it.
+          if (e.inputType === 'insertText' && /^https?:\/\/\S+$|\n/.test(e.data?.trim() ?? '')) { e.preventDefault(); return pasteAddress(view, e.data) || pasteText(view, e.data, ctxOf(parserCtx)) }
+          if (!e.inputType.startsWith('delete')) return false
+          const range = deleteRange(view, e)
+          if (!range) return false
+          e.preventDefault(); view.dispatch(view.state.tr.delete(range.from, range.to).scrollIntoView()); return true
         },
         compositionstart: (_, e) => { log('composition', { data: e.data }); return false },
       },
@@ -157,13 +190,7 @@ export async function createEditor({ root, markdown = '', label, placeholder, on
         log('paste', { types: [...data.types], literal, html: html.slice(0, 1500), text: text.slice(0, 300) })
         const wordsInHtml = html && new DOMParser().parseFromString(html, 'text/html').body.textContent.trim()
         if (data.files.length && !wordsInHtml) { addFiles(view, data.files, attach); return true }
-        const url = text.trim(), { state } = view, { schema } = state
-        if (!literal && /^https?:\/\/\S+$/.test(url) && !state.selection.$from.parent.type.spec.code) {
-          if (!state.selection.empty) { view.dispatch(state.tr.addMark(state.selection.from, state.selection.to, schema.marks.link.create({ href: url }))); return true }
-          const m = mentionOf(url)
-          const node = m && find(m.kind, m.id) ? schema.nodes.mention.create(m) : schema.text(url, [schema.marks.link.create({ href: url })])
-          view.dispatch(state.tr.replaceSelectionWith(node, false).insertText(' ').scrollIntoView()); return true
-        }
+        if (!literal && pasteAddress(view, text)) return true
         if (!text) return false
         return literal || !html || isBareHtml(html) ? pasteText(view, text, ctxOf(parserCtx), literal) : false
       },
@@ -201,12 +228,23 @@ export async function createEditor({ root, markdown = '', label, placeholder, on
     .use(hasanaRemark).use(mention).use(history).use(fileView).use(codeView).use(behaviour).create()
   ctxOf = key => editor.ctx.get(key)
   const view = ctxOf(editorViewCtx)
-  return { view, destroy: () => editor.destroy(), markdown: () => ctxOf(serializerCtx)(view.state.doc).trimEnd(), parse: md => ctxOf(parserCtx)(md), call: (c, p) => ctxOf(commandsCtx).call(c.key, p),
+  // A swipe on a phone's delete key selects letters inside a Mention. ProseMirror would move that selection off the
+  // Mention, so nothing gets deleted; widen it to the whole Mention first.
+  const widen = () => {
+    const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed || !view.dom.contains(sel.anchorNode)) return
+    const range = sel.getRangeAt(0), back = sel.anchorNode !== range.startContainer || sel.anchorOffset !== range.startOffset
+    const edge = (node, offset, end) => { const el = (node.nodeType === 1 ? node : node.parentElement).closest('.mention,.file'); return el && view.dom.contains(el) ? [el.parentNode, [...el.parentNode.childNodes].indexOf(el) + (end ? 1 : 0)] : [node, offset] }
+    const a = edge(range.startContainer, range.startOffset), b = edge(range.endContainer, range.endOffset, true)
+    if (a[0] === range.startContainer && b[0] === range.endContainer) return
+    log('widen'); if (back) sel.setBaseAndExtent(...b, ...a); else sel.setBaseAndExtent(...a, ...b)
+  }
+  if (editable) document.addEventListener('selectionchange', widen, true)
+  return { view, destroy: () => { document.removeEventListener('selectionchange', widen, true); return editor.destroy() }, markdown: () => ctxOf(serializerCtx)(view.state.doc).trimEnd(), parse: md => ctxOf(parserCtx)(md), call: (c, p) => ctxOf(commandsCtx).call(c.key, p),
     html(md) { // stands in for the HTML the server renders
       const div = document.createElement('div'); div.append(DOMSerializer.fromSchema(ctxOf(schemaCtx)).serializeFragment(ctxOf(parserCtx)(md).content))
       div.querySelectorAll('img').forEach(i => { const s = document.createElement('span'); fillFile(s, i.getAttribute('src'), i.alt); i.replaceWith(s) })
       div.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable'))
-      div.querySelectorAll('pre').forEach(p => { p.dir = 'ltr' }); directDom(div)
+      div.querySelectorAll('pre').forEach(p => { const w = document.createElement('div'); w.className = 'code'; w.dir = 'ltr'; w.append(Object.assign(document.createElement('span'), { className: 'lang', textContent: p.dataset.language || '' })); p.replaceWith(w); w.append(p) }); directDom(div)
       div.querySelectorAll('table').forEach(tb => { const w = document.createElement('div'); w.className = 'tableWrapper'; w.dir = tb.dir; tb.replaceWith(w); w.append(tb) }); return div
     } }
 }

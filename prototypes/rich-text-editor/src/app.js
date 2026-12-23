@@ -2,12 +2,12 @@
 import { createEditor, TextSelection } from './editor.js'
 import { createMenu } from './menu.js'
 import { createBar, followKeyboard } from './bar.js'
-import { t, lang, variant, isTouch, samples, params, find, files, uploading, log } from './data.js'
+import { t, lang, isTouch, samples, params, find, files, uploading, log } from './data.js'
 
 const $ = s => document.querySelector(s), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
-document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.classList.add(`v-${variant}`, isTouch ? 'touch' : 'mouse')
+document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.classList.add(isTouch ? 'touch' : 'mouse')
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t) })
-for (const [key, value] of [['lang', lang], ['variant', variant]]) document.querySelectorAll(`[data-set-${key}]`).forEach(b => { const v = b.dataset[`set${key[0].toUpperCase()}${key.slice(1)}`]; b.setAttribute('aria-pressed', v === value); b.onclick = () => { const p = new URLSearchParams(location.search); p.set(key, v); location.search = p } })
+for (const [key, value] of [['lang', lang]]) document.querySelectorAll(`[data-set-${key}]`).forEach(b => { const v = b.dataset[`set${key[0].toUpperCase()}${key.slice(1)}`]; b.setAttribute('aria-pressed', v === value); b.onclick = () => { const p = new URLSearchParams(location.search); p.set(key, v); location.search = p } })
 followKeyboard()
 
 let failing = false
@@ -21,15 +21,16 @@ const people = md => new Set([...md.matchAll(/hasana:person\/(\d+)/g)].map(m => 
 const showStored = md => { $('#stored').textContent = md || '(empty)' }
 
 /** One text: its editor, bar and menu, and when the writer leaves it. */
-async function write({ box, markdown, label, placeholder, attach, onKey, onDoc, onLeave }) {
+async function write({ box, head, markdown, label, placeholder, attach, onKey, onDoc, onLeave }) {
   const frame = el('div', { className: 'frame' }), root = el('div', { className: 'root' }); frame.append(root); box.replaceChildren(frame)
   let bar, menu, panel = false, over = false
   const ed = await createEditor({ root, markdown, label, placeholder, attach,
     onChange: (view, changed) => { if (!bar) return; bar.refresh(); menu.changed(changed); if (changed) onDoc?.(); if (isTouch) requestAnimationFrame(keepCaretVisible) },
     onKey: (view, e) => menu?.key(e) || onKey?.(e) || (e.key === 'Escape' && bar?.hasPop() ? (bar.closePop(), true) : false) })
-  bar = createBar({ ed, host: frame, wrap: frame, attach, onPanel: on => { panel = on } })
+  bar = createBar({ ed, host: head ?? frame, wrap: frame, attach, onPanel: on => { panel = on } })
   menu = createMenu({ getEditor: () => ed, run: k => bar.run(k, 'slash'), host: frame })
-  document.documentElement.classList.add('writing')
+  if (!head) frame.prepend(...frame.querySelectorAll('.bar'))
+  box.replaceChildren(frame); document.documentElement.classList.add('writing')
   function keepCaretVisible() {
     if (over || document.activeElement !== ed.view.dom) return
     const caret = ed.view.coordsAtPos(ed.view.state.selection.head), vv = visualViewport, covered = bar.elements[0].offsetHeight + (menu.isOpen() ? document.querySelector('.menu:not([hidden])')?.offsetHeight ?? 0 : 0)
@@ -72,7 +73,7 @@ async function start(at) {
     if (failing) { $('#problem').hidden = false; $('#problem').textContent = t('notSaved'); timer = setTimeout(save, 3000); return false }
     $('#problem').hidden = true; stored = session.ed.markdown(); dirty = false; showStored(stored); note('Saved'); log('stored', { markdown: stored }); return true
   }
-  const s = await write({ box: desc, markdown: stored, label: t('description'), placeholder: t('addDescription'), attach: showFile,
+  const s = await write({ box: desc, head: $('#head'), markdown: stored, label: t('description'), placeholder: t('addDescription'), attach: showFile,
     onDoc: () => { if (!session) return; if (session.ed.view.state.doc.eq(first)) { dirty = stored !== before; } else dirty = true; clearTimeout(timer); timer = setTimeout(save, 2000) },
     onKey: e => { if (e.key === 'Escape' || e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { session.leave(); $('.edit')?.focus(); return true } return false },
     onLeave: () => { if (!save()) return; const old = people(before); [...people(stored)].filter(p => !old.has(p)).forEach(p => note(`${find('person', p)?.name} is told and follows this task`)); clearTimeout(timer); session.end(); session = null; read() } })

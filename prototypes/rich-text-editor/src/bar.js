@@ -1,5 +1,5 @@
 // The formatting bar on a computer, the bar above a phone's keyboard, and the boxes for links and picture sizes.
-import { t, isTouch, variant, log } from './data.js'
+import { t, isTouch, log } from './data.js'
 import { actions, addFiles } from './editor.js'
 
 const svg = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
@@ -24,7 +24,8 @@ export function createBar({ ed, host, wrap, attach, onPanel }) {
     if (key === 'file') return pickFile()
     if (key === 'link') return linkBox()
     if (key === 'aa') return toggleAa()
-    act[key].run(); if (!panelOpen()) view.focus(); refresh()
+    if (key === 'table' && act.inTable() && !isTouch) return tableBox()
+    act[key].run(); view.focus(); refresh()
   }
   const button = (key, text) => {
     const b = document.createElement('button'); b.type = 'button'; b.innerHTML = ICONS[key] ?? ''; if (text || !ICONS[key]) b.append(Object.assign(document.createElement('span'), { textContent: t(key) }))
@@ -32,31 +33,21 @@ export function createBar({ ed, host, wrap, attach, onPanel }) {
     ;(buttons.get(key) ?? buttons.set(key, []).get(key)).push(b); return b
   }
   const group = keys => { const g = document.createElement('span'); g.className = 'grp'; g.append(...keys.map(k => button(k))); return g }
-  const bar = document.createElement('div'); bar.className = `bar bar-${variant}`; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', t('formatting'))
+  const bar = document.createElement('div'); bar.className = 'bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', t('formatting'))
   const tools = document.createElement('div'); tools.className = 'tabletools'; tools.setAttribute('role', 'toolbar'); tools.setAttribute('aria-label', t('tableTools')); tools.append(...TABLE.map(k => button(k, true)))
   let aa = null
   for (const el of [bar, tools]) el.addEventListener('mousedown', e => { if (!e.target.closest('select')) e.preventDefault() })
 
   if (isTouch) {
     // The keyboard bar: @, picture and Aa first, as decided; the looks differ in what Aa opens.
-    bar.classList.add('phone'); aa = document.createElement('div'); aa.className = `aa aa-${variant}`; aa.hidden = true; aa.setAttribute('role', 'group'); aa.setAttribute('aria-label', t('formatting')); aa.addEventListener('mousedown', e => e.preventDefault())
-    if (variant === 'A') aa.append(...ALL.map(group))
-    else aa.append(...ALL.map(keys => { const g = document.createElement('div'); g.className = 'grp'; g.append(...keys.map(k => button(k, variant === 'B'))); return g }))
+    bar.classList.add('phone'); aa = document.createElement('div'); aa.className = 'aa aa-A'; aa.hidden = true; aa.setAttribute('role', 'group'); aa.setAttribute('aria-label', t('formatting')); aa.addEventListener('mousedown', e => e.preventDefault())
+    aa.append(...ALL.map(group))
     const top = document.createElement('div'); top.className = 'row'; top.append(button('mention'), button('file'), button('aa'), Object.assign(document.createElement('span'), { className: 'gap' }), button('undo'))
-    if (variant === 'C') top.insertBefore(group(['bold', 'ul', 'link']), top.querySelector('.gap'))
     bar.append(tools, aa, top); buttons.get('aa')[0].setAttribute('aria-expanded', 'false'); document.body.append(bar)
-  } else if (variant === 'B') {
-    // Short bar: a list of text styles, the common buttons, and + for the rest.
-    const style = document.createElement('select'); style.setAttribute('aria-label', t('text')); for (const k of ['text', 'h1', 'h2', 'h3']) style.add(new Option(t(k), k)); style.onchange = () => run(style.value)
-    const more = document.createElement('details'), sum = document.createElement('summary'); sum.innerHTML = ICONS.more; sum.setAttribute('aria-label', t('more')); sum.title = t('more')
-    const inner = document.createElement('div'); inner.className = 'pop'; inner.append(...['strike', 'code', 'quote', 'codeblock', 'table', 'hr'].map(k => button(k, true))); inner.addEventListener('click', () => { more.open = false }); more.append(sum, inner)
-    bar.append(style, group(['bold', 'italic', 'link']), group(['ul', 'ol']), group(['mention', 'file']), more); bar.styleList = style; host.prepend(bar); bar.after(tools)
-  } else { bar.append(group(['h1', 'h2', 'h3']), group(['bold', 'italic', 'strike', 'link']), group(['ul', 'ol', 'quote']), group(['code', 'codeblock', 'table', 'hr']), group(['mention', 'file'])); host.prepend(bar); bar.after(tools) }
+  } else { bar.append(group(['h1', 'h2', 'h3']), group(['bold', 'italic', 'strike', 'link']), group(['ul', 'ol', 'quote']), group(['code', 'codeblock', 'table', 'hr']), group(['mention', 'file'])); host.append(bar) }
 
-  const panelOpen = () => isTouch && variant === 'B' && !aa.hidden
   function toggleAa() {
     aa.hidden = !aa.hidden; buttons.get('aa')[0].setAttribute('aria-expanded', String(!aa.hidden))
-    if (variant === 'B') { onPanel(!aa.hidden); document.documentElement.classList.toggle('panel', !aa.hidden); if (!aa.hidden) view.dom.blur(); else view.focus() }
     refresh()
   }
   function pickFile() {
@@ -71,6 +62,12 @@ export function createBar({ ed, host, wrap, attach, onPanel }) {
     pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closePop(true) } })
     if (!isTouch) { const c = at ?? view.coordsAtPos(view.state.selection.from), h = wrap.getBoundingClientRect(); requestAnimationFrame(() => { if (!pop) return; pop.style.top = c.bottom - h.top + 6 + 'px'; pop.style.left = Math.max(0, Math.min(c.left - h.left, h.width - pop.offsetWidth)) + 'px' }) }
     return pop
+  }
+  // On a computer the table button opens what can be done with the table, so nothing pushes the text down.
+  function tableBox() {
+    const box = popup(t('tableTools'), buttons.get('table')[0].getBoundingClientRect()); box.classList.add('col')
+    TABLE.forEach(k => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k), disabled: act[k].off?.() ?? false, onclick: () => { closePop(); run(k) } }); box.append(b) })
+    box.querySelector('button').focus()
   }
   const linkRange = () => { const { $from } = view.state.selection, type = view.state.schema.marks.link, near = $from.marksAcross?.($from) ?? $from.marks(), m = type.isInSet($from.marks()) ?? type.isInSet($from.nodeAfter?.marks ?? []) ?? type.isInSet($from.nodeBefore?.marks ?? [])
     if (!m) return null; let from = $from.pos, to = $from.pos; const base = $from.start(); $from.parent.forEach((n, o) => { if (m.isInSet(n.marks) && base + o <= $from.pos && base + o + n.nodeSize >= $from.pos) { from = Math.min(from, base + o); to = Math.max(to, base + o + n.nodeSize) } }); return { from, to, href: m.attrs.href } }
@@ -101,12 +98,11 @@ export function createBar({ ed, host, wrap, attach, onPanel }) {
   function refresh() {
     for (const [k, list] of buttons) { const on = act[k]?.on?.(); if (act[k]?.on) list.forEach(b => b.setAttribute('aria-pressed', String(!!on))); if (act[k]?.off) list.forEach(b => { b.disabled = act[k].off() }) }
     for (const k of ['indent', 'outdent']) buttons.get(k)?.forEach(b => { b.disabled = !act.inList() })
-    if (bar.styleList) bar.styleList.value = ['h1', 'h2', 'h3'].find(k => act[k].on()) ?? 'text'
     tools.hidden = !act.inTable()
   }
   const grown = isTouch && new ResizeObserver(() => document.documentElement.style.setProperty('--bar', bar.offsetHeight + 'px')); if (grown) grown.observe(bar)
   refresh()
-  return { run, refresh, closePop, hasPop: () => !!pop, elements: [bar, tools], destroy: () => { closePop(); bar.remove(); tools.remove(); document.documentElement.classList.remove('panel') } }
+  return { run, refresh, closePop, hasPop: () => !!pop, elements: [bar, tools], destroy: () => { closePop(); bar.remove(); tools.remove(); } }
 }
 /** Keeps things fixed to the bottom above the phone's keyboard; an iPhone does not move them by itself. */
 export function followKeyboard() {
