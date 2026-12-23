@@ -6,7 +6,7 @@ using Hasana.Server.Client.Browser;
 namespace Hasana.Server.Client.Drafts;
 
 /// <summary>Restores one editor's draft and autosaves it, one call at a time, a moment after the person stops typing.</summary>
-internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimeProvider clock) : IAsyncDisposable
+public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimeProvider clock) : IAsyncDisposable
 {
     /// <summary>How long after the last change the draft is saved.</summary>
     public static readonly TimeSpan IDLE = TimeSpan.FromMilliseconds(1500);
@@ -40,6 +40,9 @@ internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, Time
 
     /// <summary>Whether the editor may be typed in: the stored draft is in it, or could not be read.</summary>
     public bool CanTakeTyping => _isStarted || IsUnread;
+
+    /// <summary>Whether a draft stands or the last autosave was refused.</summary>
+    public bool IsKeptOrRefused => Version > 0 || NotKept is not null;
 
     private bool IsChanged => _isStarted && Print(editor.Snapshot()) != _standing;
 
@@ -131,14 +134,7 @@ internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, Time
             _hiddenWatch = watch;
     }
 
-    public void Resume()
-    {
-        _isHeld = false;
-        _noticed = _standing;
-        Notice();
-    }
-
-    /// <summary>Runs <paramref name="post" /> with saving held, resuming when it fails; the caller resumes once the editor is emptied.</summary>
+    /// <summary>Runs <paramref name="post" /> with saving held, resuming when it fails; the caller finishes once the editor shows what stands.</summary>
     public async Task PostAsync(Func<Task> post)
     {
         await HoldAsync();
@@ -151,6 +147,13 @@ internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, Time
             Resume();
             throw;
         }
+    }
+
+    /// <summary>Takes what the editor holds after a post as what stands, with no draft, and saves again from there.</summary>
+    public void Finish()
+    {
+        Start(0);
+        Resume();
     }
 
     /// <summary>Saves first, which ties every uploaded file to the draft, then throws it away and empties the editor.</summary>
@@ -227,6 +230,13 @@ internal sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, Time
     {
         editor.Empty();
         Start(0);
+    }
+
+    private void Resume()
+    {
+        _isHeld = false;
+        _noticed = _standing;
+        Notice();
     }
 
     /// <summary>Lets go of the removed draft, leaving <paramref name="before" />, typed before the removal, unsaved.</summary>

@@ -61,7 +61,7 @@
                 </ul>
             }
             <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="ReadScansAsync"/>
-            @if (_keeper.Version > 0 || _keeper.NotKept is not null)
+            @if (_keeper.IsKeptOrRefused)
             {
                 <DraftBar Id="comment-draft" Kind="DraftKind.Comment" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
             }
@@ -130,8 +130,7 @@
     private Task AddedAsync()
     {
         Clear();
-        _keeper.Start(0);
-        _keeper.Resume();
+        _keeper.Finish();
         return OnAdded.InvokeAsync();
     }
 
