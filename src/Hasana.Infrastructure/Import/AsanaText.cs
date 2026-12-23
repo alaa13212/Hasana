@@ -17,7 +17,7 @@ internal static partial class AsanaText
             return string.Empty;
 
         string[] paragraphs = Paragraphs().Split(text.Replace("\r\n", "\n").Trim());
-        return string.Join("\n\n", paragraphs.Select(paragraph => WithBreaks(paragraph.Split('\n').Select(WithoutBox).ToArray())));
+        return string.Join("\n\n", paragraphs.Select(paragraph => WithBreaks(paragraph.Split('\n'))));
     }
 
     [GeneratedRegex("\n{2,}")]
@@ -30,12 +30,12 @@ internal static partial class AsanaText
     /// <summary>The <paramref name="lines" /> of a paragraph, each on its own: a list item by its mark, any other by a hard break before it.</summary>
     private static string WithBreaks(string[] lines)
     {
-        StringBuilder markdown = new(Escape(lines[0]));
+        StringBuilder markdown = new(ToMarkdownLine(lines[0]));
         bool isInList = ListItem().IsMatch(lines[0]);
         foreach (string line in lines.Skip(1))
         {
             bool isItem = IsItem(line, isInList);
-            markdown.Append(isItem ? "\n" : "\\\n").Append(Escape(line));
+            markdown.Append(isItem ? "\n" : "\\\n").Append(ToMarkdownLine(line));
             isInList |= isItem;
         }
 
@@ -46,14 +46,16 @@ internal static partial class AsanaText
     private static bool IsItem(string line, bool isInList) =>
         ListItem().Match(line) is { Success: true } item && (isInList || !item.Groups["number"].Success || int.Parse(item.Groups["number"].Value, CultureInfo.InvariantCulture) == 1);
 
-    /// <summary><paramref name="line" /> without the box of a checklist item.</summary>
-    private static string WithoutBox(string line)
+    /// <summary><paramref name="line" /> with its special characters escaped, and without the box of a checklist item, whose words stay words.</summary>
+    private static string ToMarkdownLine(string line)
     {
-        if (ListItem().Match(line) is not { Success: true } item)
-            return line;
+        int start = ListItem().Match(line) is { Success: true } item ? item.Length - 1 : line.Length;
+        int boxes = ChecklistMarks.LengthIn(line[start..]);
+        string words = line[(start + boxes)..];
+        if (boxes == 0 || ChecklistMarks.EscapeIndexIn(words) is not { } index || SPECIAL.Contains(words[index]))
+            return Escape(line[..start] + words);
 
-        int start = item.Length - 1;
-        return line.Remove(start, ChecklistMarks.LengthIn(line[start..]));
+        return $"{Escape(line[..start] + words[..index])}\\{Escape(words[index..])}";
     }
 
     private static string Escape(string line)

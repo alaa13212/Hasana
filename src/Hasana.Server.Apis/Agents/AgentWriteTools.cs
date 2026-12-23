@@ -49,7 +49,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public async Task<CreatedItem> PostStatusUpdateAsync(NewStatusUpdateForm statusUpdate, CancellationToken cancellationToken) => new(await writer.PostStatusUpdateAsync(statusUpdate, cancellationToken));
 
     [McpServerTool(Name = "edit_status_update", Title = "Edit a status update")]
-    [Description("Changes a Status update's value, title or Markdown parts; what is left out stays. It keeps its snapshot and posting date and shows as Edited.")]
+    [Description("Changes a Status update's value, title or Markdown parts; what is left out stays. " + AgentToolText.WRITTEN_MARKDOWN + "It keeps its snapshot and posting date and shows as Edited.")]
     public Task EditStatusUpdateAsync(AgentStatusUpdateEdit statusUpdate, CancellationToken cancellationToken) => writer.EditStatusUpdateAsync(statusUpdate, cancellationToken);
 
     [McpServerTool(Name = "delete_status_update", Title = "Delete a status update")]

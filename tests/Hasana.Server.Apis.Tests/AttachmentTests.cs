@@ -403,6 +403,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData("?size=huge", "", "medium")]
     [InlineData("?size=1", "", "medium")]
     [InlineData("?width=20", "", "medium")]
+    [InlineData("?size=1/4", "", "medium")]
     public async Task A_picture_keeps_the_size_its_address_carries_and_is_medium_without_one_of_the_three(string written, string kept, string shown)
     {
         long picture = await UploadAsync(_mona, "hero.png");

@@ -109,8 +109,8 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     [Fact]
     public async Task Checklists_arrive_as_plain_lists_without_their_ticks_in_updates_descriptions_and_comments()
     {
-        const string text = @"Left:\n- [ ] Hero\n- [x] Print\n1. [X] Post\n[ ] Not a list\n- [y] Nor a tick";
-        const string markdown = "Left:\n- Hero\n- Print\n1. Post\\\n\\[ \\] Not a list\n- \\[y\\] Nor a tick";
+        const string text = @"Left:\n- [ ] Hero\n- [x] Print\n1. [X] Post\n[ ] Not a list\n- [y] Nor a tick\n- [ ] 12. March\n- [ ] - dash";
+        const string markdown = "Left:\n- Hero\n- Print\n1. Post\\\n\\[ \\] Not a list\n- \\[y\\] Nor a tick\n- 12\\. March\n- \\- dash";
         Post($$"""{"title":"Lists","status_type":"on_track","text":"{{text}}","created_at":"{{Day(1)}}",{{LINA}}}""");
         _crawl.Fill("1001", $$"""[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"{{text}}"}]""");
         _crawl.Asana.Changed["tasks/2001/stories"] = $$"""{"data":[{"gid":"4005","type":"comment","text":"{{text}}","created_by":{"gid":"600","name":"Lina Haddad"} }]}""";

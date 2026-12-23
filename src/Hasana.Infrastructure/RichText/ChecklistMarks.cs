@@ -12,12 +12,12 @@ internal static partial class ChecklistMarks
     public static int? EscapeIndexIn(string words)
     {
         Match start = BlockStart().Match(words);
-        return start.Success ? start.Groups["number"].Length : null;
+        return start.Success ? start.Groups["before"].Length : null;
     }
 
     [GeneratedRegex(@"^(?>(?:\[[ \txX]\](?>[ \t]+(?:\r?\n[ \t>]*)?|\r?\n[ \t>]*))+)(?=\S)")]
     private static partial Regex Boxes();
 
-    [GeneratedRegex(@"^(?:#{1,6}(?=\s|$)|>|[-+*](?=\s|$)|([-_*])[ \t]*(?:\1[ \t]*){2,}(?=\r?\n|$)|`{3,}[^`\r\n]*(?=[\r\n]|$)|~{3,}|\[(?:\\.|[^\[\]\\])+\]:|(?<number>\d{1,9})[.)](?=\s|$))")]
+    [GeneratedRegex(@"^(?:#{1,6}(?=\s|$)|>|[-+*](?=\s|$)|([-_*])[ \t]*(?:\1[ \t]*){2,}(?=\r?\n|$)|`{3,}[^`\r\n]*(?=[\r\n]|$)|~{3,}|(?<before>\[(?:\\.|[^\[\]\\])+\]):|(?<before>\d{1,9})[.)](?=\s|$))")]
     private static partial Regex BlockStart();
 }

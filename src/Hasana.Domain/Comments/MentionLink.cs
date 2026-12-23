@@ -26,7 +26,7 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
         if (address is null || !address.StartsWith(SCHEME, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        string[] parts = address[SCHEME.Length..].Split(SEPARATOR);
+        string[] parts = address[SCHEME.Length..].Split(SEPARATOR, 2);
         if (parts.Length != 2 || !KINDS.TryGetValue(parts[0], out MentionKind kind))
             return false;
 

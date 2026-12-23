@@ -200,9 +200,12 @@ internal static class MarkdownExtensions
             if (length == 0)
                 continue;
 
-            string words = text[length..];
-            int? escaped = ChecklistMarks.EscapeIndexIn(words);
-            found.Add(new SpanReplacement(new SourceSpan(span.Start, span.Start + length + (escaped ?? 0) - 1), escaped is { } index ? words[..index] + ESCAPE : string.Empty));
+            found.Add(new SpanReplacement(new SourceSpan(span.Start, span.Start + length - 1), string.Empty));
+            if (ChecklistMarks.EscapeIndexIn(text[length..]) is not { } index)
+                continue;
+
+            int escaped = span.Start + length + index;
+            found.Add(new SpanReplacement(new SourceSpan(escaped, escaped), $"{ESCAPE}{markdown[escaped]}"));
         }
 
         return found;

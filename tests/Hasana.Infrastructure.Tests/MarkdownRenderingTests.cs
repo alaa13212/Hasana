@@ -31,6 +31,8 @@ public sealed class MarkdownRenderingTests
     [InlineData("- [x] **bold** and [ ] later", "- **bold** and [ ] later")]
     [InlineData("- [x] named\n\n[x]: https://example.com", "- named\n\n[x]: https://example.com")]
     [InlineData("- [x] Fix\n  ---", "- Fix\n  ---")]
+    [InlineData("- [ ] [Sara]: call\n\n[Sara]: hasana:person/4", "- [](hasana:person/4)\\: call\n\n")]
+    [InlineData("- [ ] [site]: check\n\n[site]: https://example.com", "- [site]\\: check\n\n[site]: https://example.com")]
     public void A_checklist_is_stored_as_a_plain_list(string typed, string stored)
     {
         Assert.Equal(stored, typed.ToStoredMarkdown());
