@@ -255,7 +255,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = task, Due = new DateUpdate(due) }, Ct);
 
         TaskResult result = Assert.Single((await SearchAsync(_omar, "kite")).Tasks.Items);
-        Assert.Equal((task, _mona.Id, (DateOnly?)due), (result.Row?.Id, result.Row?.Assignee?.Id, result.Row?.DueDate));
+        Assert.Equal((task, _mona.Id, due), (result.Row?.Id, result.Row?.Assignee?.Id, result.Row?.DueDate));
     }
 
     [Fact]

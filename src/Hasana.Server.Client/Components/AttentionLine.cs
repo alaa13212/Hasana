@@ -28,8 +28,6 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
 
     public bool IsLate { get; private init; }
 
-    public bool IsMilestone { get; private init; }
-
     /// <summary>The team whose Intake it waits in; null for none.</summary>
     public string? TeamName { get; private init; }
 
@@ -44,7 +42,6 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             IsOwnTask = true,
             DueDate = task.DueDate,
             IsLate = task.IsLate,
-            IsMilestone = task.IsMilestone,
         };
 
     /// <summary>The line of the verdicts or the decisions owed on a task, the soonest due today or overdue.</summary>
@@ -85,7 +82,6 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             TaskId = row.Task.Id,
             IsOwnTask = true,
             DueDate = row.Task.IsPaused ? null : row.Task.DueDate,
-            IsMilestone = row.Task.IsMilestone,
         };
 
     /// <summary>The lines of the tasks waiting in the Intake of <paramref name="group" />.</summary>
