@@ -1,3 +1,4 @@
+@inherits ActingComponentBase
 @using Hasana.Application.SignIn
 @using Hasana.Application.Decisions
 @using Hasana.Application.Reviews
@@ -56,9 +57,7 @@
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
 
-    /// <summary>Runs once a review is asked for.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
+    protected override ReadSource LoadsFor => new(Detail);
 
     private bool IsOffered => Detail.CanEdit && !Detail.Status.IsClosed();
 
@@ -73,12 +72,12 @@
 
     private object Model => _typed is not null && Picked.TypeId is not null ? _typed : Picked.Kind == ReviewKind.DecisionRequest ? _decision : _review;
 
-    protected override async Task OnParametersSetAsync()
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         if (!IsOffered)
             return;
 
-        _options = await Reviews.GetRequestOptionsOrNoneAsync(Detail.Id);
+        _options = await Reviews.GetRequestOptionsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync(ReviewRequestOptions.None);
     }
 
     private void Pick(Choice choice)

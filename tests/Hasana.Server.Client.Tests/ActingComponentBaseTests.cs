@@ -264,6 +264,103 @@ public sealed class ActingComponentBaseTests : BunitContext
         Assert.True(isDisposed[1]);
     }
 
+    [Fact]
+    public void A_component_reads_once_for_one_source_and_its_inputs_and_again_when_either_changes()
+    {
+        int[] readCount = [0];
+        object source = new();
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ =>
+            {
+                readCount[0]++;
+                return Task.FromResult("ok");
+            })
+            .Add(component => component.Source, source)
+            .Add(component => component.Input, 1L));
+        Assert.Equal(1, readCount[0]);
+
+        cut.Render(parameters => parameters.Add(component => component.Source, source).Add(component => component.Input, 1L));
+        Assert.Equal(1, readCount[0]);
+
+        cut.Render(parameters => parameters.Add(component => component.Input, 2L));
+        Assert.Equal(2, readCount[0]);
+
+        cut.Render(parameters => parameters.Add(component => component.Source, new object()));
+        Assert.Equal(3, readCount[0]);
+    }
+
+    [Fact]
+    public async Task A_late_answer_for_an_earlier_source_is_dropped()
+    {
+        TaskCompletionSource<string> late = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Queue<Task<string>> answers = new([late.Task, Task.FromResult("second")]);
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, cancellationToken => answers.Dequeue().WaitAsync(cancellationToken))
+            .Add(component => component.Source, new object()));
+
+        cut.Render(parameters => parameters.Add(component => component.Source, new object()));
+        await cut.InvokeAsync(() => late.SetResult("first"));
+
+        Assert.Equal("second", cut.Instance.Value);
+        Assert.Empty(answers);
+    }
+
+    [Fact]
+    public async Task A_reload_asked_for_while_a_change_that_reloads_nothing_runs_is_made_after_it()
+    {
+        int[] readCount = [0];
+        TaskCompletionSource changePending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ =>
+            {
+                readCount[0]++;
+                return Task.FromResult("ok");
+            }));
+        readCount[0] = 0;
+
+        await cut.InvokeAsync(() => cut.Instance.RunChangeAsync(() => Task.CompletedTask, false));
+        Assert.Equal(0, readCount[0]);
+
+        await cut.InvokeAsync(async () =>
+        {
+            Task acting = cut.Instance.RunChangeAsync(() => changePending.Task, false);
+            Task reload = cut.Instance.TriggerReloadAsync();
+            Assert.Equal(0, readCount[0]);
+            changePending.SetResult();
+            await Task.WhenAll(acting, reload);
+        });
+        Assert.Equal(1, readCount[0]);
+
+        await cut.InvokeAsync(() => cut.Instance.RunChangeAsync(() => Task.CompletedTask, false));
+        Assert.Equal(1, readCount[0]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_change_is_read_once_whether_or_not_the_parent_hands_down_a_new_source(bool isNewHandedDown)
+    {
+        int[] readCount = [0];
+        IRenderedComponent<ProbeComponent>[] shown = new IRenderedComponent<ProbeComponent>[1];
+        shown[0] = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ =>
+            {
+                readCount[0]++;
+                return Task.FromResult("ok");
+            })
+            .Add(component => component.Source, new object())
+            .Add(component => component.OnChanged, EventCallback.Factory.Create(this, () =>
+            {
+                if (isNewHandedDown)
+                    shown[0].Render(handed => handed.Add(component => component.Source, new object()));
+            })));
+        readCount[0] = 0;
+
+        await shown[0].InvokeAsync(() => shown[0].Instance.RunChangeAsync(() => Task.CompletedTask));
+
+        Assert.Equal(1, readCount[0]);
+    }
+
     private sealed class HoldingWatchFeed : IChangeFeed
     {
         private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -302,6 +399,12 @@ public sealed class ActingComponentBaseTests : BunitContext
         [Parameter]
         public IReadOnlyList<LiveItem> ItemsToWatch { get; set; } = [];
 
+        [Parameter]
+        public object? Source { get; set; }
+
+        [Parameter]
+        public long Input { get; set; }
+
         public string Value { get; private set; } = string.Empty;
 
         public bool IsMissingNow => IsMissing;
@@ -310,15 +413,17 @@ public sealed class ActingComponentBaseTests : BunitContext
 
         protected override IEnumerable<LiveItem> Watching => ItemsToWatch;
 
+        protected override ReadSource? LoadsFor => Source is null ? null : new ReadSource(Source, Input);
+
         public Task TriggerLoadAsync() => LoadAsync();
 
         public Task TriggerReloadAsync() => ReloadAsync();
 
         public void Keep(IAsyncDisposable owned) => DisposeWithComponent(owned);
 
-        public Task RunChangeAsync(Func<Task> change) => ActAsync(change);
+        public Task RunChangeAsync(Func<Task> change, bool shouldReload = true) => ActAsync(change, shouldReload);
 
-        protected override Task OnInitializedAsync() => LoadAsync();
+        protected override Task OnInitializedAsync() => Source is null ? LoadAsync() : Task.CompletedTask;
 
         protected override async Task ReadAsync(CancellationToken cancellationToken) =>
             Value = await OnRead(cancellationToken);

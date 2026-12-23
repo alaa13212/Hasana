@@ -1,3 +1,4 @@
+@inherits ActingComponentBase
 @using Hasana.Application.Decisions
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
@@ -30,17 +31,15 @@
     [Parameter]
     public DateOnly? Today { get; set; }
 
-    /// <summary>Runs after a request was answered, changed or withdrawn.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
+    protected override ReadSource LoadsFor => new(Detail);
 
     private IReadOnlyList<DecisionRequestView> Open => (Detail.DecisionRequests ?? []).Where(decision => decision.IsOpen).ToList();
 
-    protected override async Task OnParametersSetAsync()
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         if (!Open.Any(decision => decision.CanChange || decision.CanAskAgain))
             return;
 
-        _options = await Reviews.GetRequestOptionsOrNoneAsync(Detail.Id);
+        _options = await Reviews.GetRequestOptionsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync(ReviewRequestOptions.None);
     }
 }

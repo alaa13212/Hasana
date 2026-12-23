@@ -3,7 +3,6 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Attachments
 @using Hasana.Application.People
-@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Reviews
@@ -171,7 +170,7 @@
     private readonly Dictionary<long, DeclineReviewForm> _declineForms = new();
     private StatusGuard _statusGuard = null!;
     private readonly Dictionary<long, ResubmitForm> _resubmitForms = new();
-    private ReviewRequestOptions _options = new([], [], []);
+    private ReviewRequestOptions _options = ReviewRequestOptions.None;
     private readonly LiveGuard<string> _guard = new();
 
     [CascadingParameter]
@@ -189,39 +188,32 @@
     [Parameter]
     public DateOnly? Today { get; set; }
 
+    protected override ReadSource LoadsFor => new(Detail);
+
     /// <summary>Whether rejected work waits for the caller to close it or rework it.</summary>
     private bool IsChoosingAfterRejection => Detail is { Status: WorkStatus.ReviewRejected, CanEdit: true };
 
     /// <summary>How the review's other actions look: quiet while the two choices after a rejection show.</summary>
     private string ActionClass => IsChoosingAfterRejection ? "btn-ghost" : "btn-primary";
 
-    protected override async Task OnParametersSetAsync()
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         if (Detail.Review is not { } review)
             return;
 
         if (review.CanChange)
         {
-            try
-            {
-                _options = await Reviews.GetRequestOptionsAsync(Detail.Id, CancellationToken.None);
-            }
-            catch (RefusedException)
-            {
-                _options = new([], [], []);
-                return;
-            }
-
+            _options = await Reviews.GetRequestOptionsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync(ReviewRequestOptions.None);
             Fill(review);
         }
 
         foreach (DeliverableView deliverable in review.Deliverables)
         {
             if (deliverable.CanRoute)
-                _routeCandidates[deliverable.Id] = await Reviews.GetRouteCandidatesAsync(Detail.Id, deliverable.Id, CancellationToken.None);
+                _routeCandidates[deliverable.Id] = await Reviews.GetRouteCandidatesAsync(Detail.Id, deliverable.Id, cancellationToken).OrIfRefusedAsync([]);
 
             if (deliverable.CanHand)
-                _handCandidates[deliverable.Id] = await Reviews.GetHandCandidatesAsync(Detail.Id, deliverable.Id, CancellationToken.None);
+                _handCandidates[deliverable.Id] = await Reviews.GetHandCandidatesAsync(Detail.Id, deliverable.Id, cancellationToken).OrIfRefusedAsync([]);
         }
     }
 

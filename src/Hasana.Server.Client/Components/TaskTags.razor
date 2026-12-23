@@ -1,8 +1,8 @@
 @inherits ActingComponentBase
-@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Extensions
 @inject ITagService TagService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -40,8 +40,10 @@ else if (Detail.Tags.Count > 0 || Refusal is not null)
 }
 
 @code {
+    private static readonly TaskTagChoices NO_CHOICES = new([], null);
+
     private readonly NewTaskTagForm _new = new();
-    private TaskTagChoices? _choices;
+    private TaskTagChoices _choices = NO_CHOICES;
     private bool _isPicking;
 
     /// <summary>The task whose tags are shown.</summary>
@@ -56,6 +58,8 @@ else if (Detail.Tags.Count > 0 || Refusal is not null)
     [Parameter]
     public bool IsAdding { get; set; }
 
+    protected override ReadSource LoadsFor => new(Detail, OpenedFromProjectId, IsAdding);
+
     /// <summary>The button that adds a tag, with the tags it offers.</summary>
     private RenderFragment Picker =>
         @<DropdownMenu @bind-IsOpen="_isPicking" ButtonId="add-tag-button" ContentId="tag-choices" ButtonIcon="IconName.Plus" ButtonText="@Localizer[IsAdding ? "Tag" : "AddTag"]"
@@ -66,7 +70,7 @@ else if (Detail.Tags.Count > 0 || Refusal is not null)
                     <TagChip Name="@tag.Name" Colour="tag.Colour"/>
                 </button>
             }
-            @if (_choices!.NewTagProject is not null)
+            @if (_choices.NewTagProject is not null)
             {
                 @if (Unpicked.Any())
                 {
@@ -84,28 +88,17 @@ else if (Detail.Tags.Count > 0 || Refusal is not null)
             }
         </DropdownMenu>;
 
-    private IEnumerable<TagSummary> Unpicked => _choices!.Offered.Where(offered => Detail.Tags.All(tag => tag.Id != offered.Id));
+    private IEnumerable<TagSummary> Unpicked => _choices.Offered.Where(offered => Detail.Tags.All(tag => tag.Id != offered.Id));
 
-    private bool CanPick => Detail.CanEdit && _choices is not null && (_choices.NewTagProject is not null || Unpicked.Any());
+    private bool CanPick => Detail.CanEdit && (_choices.NewTagProject is not null || Unpicked.Any());
 
-    protected override async Task OnParametersSetAsync()
+    /// <summary>Reads the tags to pick from; none when the person may no longer change the task.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _new.TaskId = Detail.Id;
         _new.OpenedFromProjectId = OpenedFromProjectId;
-        _choices = Detail.CanEdit && IsAdding == (Detail.Tags.Count == 0) ? await FetchChoicesAsync() : null;
-    }
-
-    /// <summary>The tags to pick from; null when the person may no longer change the task.</summary>
-    private async Task<TaskTagChoices?> FetchChoicesAsync()
-    {
-        try
-        {
-            return await TagService.GetTaskTagChoicesAsync(new TaskTagQuery { TaskId = Detail.Id, OpenedFromProjectId = OpenedFromProjectId }, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            return null;
-        }
+        TaskTagQuery query = new() { TaskId = Detail.Id, OpenedFromProjectId = OpenedFromProjectId };
+        _choices = Detail.CanEdit && IsAdding == (Detail.Tags.Count == 0) ? await TagService.GetTaskTagChoicesAsync(query, cancellationToken).OrIfRefusedAsync(NO_CHOICES) : NO_CHOICES;
     }
 
     private Task PickAsync(long tagId)

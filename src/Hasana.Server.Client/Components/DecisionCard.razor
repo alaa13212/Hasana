@@ -103,6 +103,8 @@
     [Parameter]
     public DateOnly? Today { get; set; }
 
+    protected override ReadSource LoadsFor => new(Decision, TaskId);
+
     private DecisionRoundView Round => Decision.Rounds[^1];
 
     private IReadOnlyList<long?> RouteCandidateIds => [null, .. _routeCandidates.Select(person => (long?)person.Id)];
@@ -110,9 +112,11 @@
     protected override async Task OnParametersSetAsync()
     {
         Fill();
-        if (Decision.CanRoute)
-            _routeCandidates = await DecisionRequests.GetRouteCandidatesAsync(TaskId, Decision.Id, CancellationToken.None);
+        await base.OnParametersSetAsync();
     }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _routeCandidates = Decision.CanRoute ? await DecisionRequests.GetRouteCandidatesAsync(TaskId, Decision.Id, cancellationToken).OrIfRefusedAsync([]) : [];
 
     private static string Print(DecisionRequestForm form) => JsonSerializer.Serialize(form);
 
