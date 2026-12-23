@@ -32,10 +32,14 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     public ReviewTransition ChangeWork(Action change, DateTimeOffset now)
     {
         WorkStatus before = Reviews.Status;
-        List<Deliverable> waited = Reviews.Work!.Deliverables.Where(deliverable => deliverable is { IsOptional: false, IsPending: true }).ToList();
+        List<Deliverable> asked = Reviews.Work!.Deliverables.ToList();
+        List<Deliverable> waited = asked.Where(deliverable => deliverable is { IsOptional: false, IsPending: true }).ToList();
         change();
         TransitionLog log = new(Task, now, [new(ActivityKind.ReviewChanged)]);
         List<Deliverable> kept = Reviews.Work.Deliverables;
+        foreach (ReviewRound round in asked.Except(kept).SelectMany(deliverable => deliverable.Rounds))
+            round.EndAsks(new AskEnd(AskEnding.TakenBack, now));
+
         ReviewTransition transition = kept.Any(deliverable => !deliverable.IsOver)
             ? FollowReviewsFrom(before, log)
             : log.ToTransition(Reviews);
@@ -110,6 +114,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// <summary>Routes an unrouted team deliverable to a teammate and records the activity entry.</summary>
     public ReviewTransition RouteWork(Deliverable deliverable, ReviewRouting routing)
     {
+        deliverable.CurrentRound.EndAsk(Askee.OfTeam(deliverable.TeamId!.Value), new AskEnd(AskEnding.Routed, routing.At));
         Reviews.Work!.Route(deliverable, routing.TargetId);
         return Unchanged(Reviews, [new(ActivityKind.ReviewRouted, From: routing.TeamName, To: deliverable.Name, TargetId: routing.TargetId)]);
     }
@@ -118,6 +123,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     public ReviewTransition DeclineWork(Deliverable deliverable, ReviewDeclining declining)
     {
         WorkStatus before = Reviews.Status;
+        deliverable.CurrentRound.EndAsk(Askee.OfPerson(declining.PersonId), new AskEnd(AskEnding.Declined, declining.At));
         Reviews.Work!.Decline(deliverable, declining.PersonId);
         return FollowReviewsFrom(before, new TransitionLog(Task, declining.At, [new(ActivityKind.ReviewDeclined, From: deliverable.Name, To: declining.Comment)]));
     }
@@ -125,6 +131,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// <summary>Hands a deliverable review from one teammate to another and records the activity entry.</summary>
     public ReviewTransition HandWork(Deliverable deliverable, ReviewHandOff handOff)
     {
+        deliverable.CurrentRound.EndAsk(Askee.OfPerson(handOff.FromPersonId), new AskEnd(AskEnding.HandedOver, handOff.At));
         Reviews.Work!.Hand(deliverable, handOff);
         return Unchanged(Reviews, [new(ActivityKind.ReviewHanded, To: deliverable.Name, TargetId: handOff.ToPersonId)]);
     }
@@ -132,6 +139,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// <summary>Routes an unrouted team Decision request to a teammate and records the activity entry.</summary>
     public ReviewTransition RouteDecision(DecisionRequest request, ReviewRouting routing)
     {
+        request.CurrentRound.EndAsk(Askee.OfTeam(request.CurrentRound.TeamId!.Value), new AskEnd(AskEnding.Routed, routing.At));
         request.Route(routing.TargetId);
         return Unchanged(Reviews, [new(ActivityKind.DecisionRouted, From: routing.TeamName, To: request.CurrentRound.Question, TargetId: routing.TargetId)]);
     }
@@ -191,9 +199,9 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
     /// <summary>
     ///     Puts the task back as it stood before <paramref name="change" />, opening again the Review rounds it ended and the Decision requests it
-    ///     withdrew; answers whether it did, which a change to those reviews since stops.
+    ///     withdrew, at <paramref name="now" />; answers whether it did, which a change to those reviews since stops.
     /// </summary>
-    public bool Undo(StatusChange change)
+    public bool Undo(StatusChange change, DateTimeOffset now)
     {
         List<Deliverable> ended = (Reviews.Work?.Deliverables ?? []).Where(deliverable => deliverable.IsOver && change.EndedRoundIds.Contains(deliverable.CurrentRound.Id)).ToList();
         List<DecisionRequest> withdrawn = Reviews.DecisionRequests.Where(decision => decision.CurrentRound.EndedAt is not null && change.WithdrawnRequestIds.Contains(decision.Id)).ToList();
@@ -206,7 +214,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             decision.UndoWithdraw();
 
         Task.UndoStatusChange(change);
-        Reviews.NoteAwaitedOn(Task);
+        Reviews.NoteAwaitedOn(Task, now);
         return true;
     }
 

@@ -6633,4 +6633,163 @@
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>Show {0} on the timeline</value>
   </data>
+  <data name="Reports" xml:space="preserve">
+    <value>Reports</value>
+  </data>
+  <data name="MyReport" xml:space="preserve">
+    <value>My report</value>
+  </data>
+  <data name="RefusalInvalidReportPeriod" xml:space="preserve">
+    <value>Pick a first and a last day, the first no later than the last and at most ten years apart.</value>
+  </data>
+  <data name="ReportPeriod" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="ReportPeriodFourWeeks" xml:space="preserve">
+    <value>Last 4 weeks</value>
+  </data>
+  <data name="ReportPeriodThreeMonths" xml:space="preserve">
+    <value>Last 3 months</value>
+  </data>
+  <data name="ReportPeriodSixMonths" xml:space="preserve">
+    <value>Last 6 months</value>
+  </data>
+  <data name="ReportPeriodTwelveMonths" xml:space="preserve">
+    <value>Last 12 months</value>
+  </data>
+  <data name="ReportPeriodOwnDates" xml:space="preserve">
+    <value>Custom dates</value>
+  </data>
+  <data name="ReportFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="ReportTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="ReportDates" xml:space="preserve">
+    <value>{0}, compared with {1}</value>
+  </data>
+  <data name="ReviewsAskedOfMe" xml:space="preserve">
+    <value>Reviews asked of me</value>
+  </data>
+  <data name="ReviewsAskedOfMeHint" xml:space="preserve">
+    <value>Reviews and decisions that reached you in this period.</value>
+  </data>
+  <data name="ReviewsAskedOfMeEmpty" xml:space="preserve">
+    <value>No review or decision reached you in this period or the one before it. A longer period may show some.</value>
+  </data>
+  <data name="ReportAsked" xml:space="preserve">
+    <value>Asked</value>
+  </data>
+  <data name="ReportLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="ReportLateOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="ReportTypicalAnswer" xml:space="preserve">
+    <value>Typical time to answer</value>
+  </data>
+  <data name="ReportTypicalAnswerHint" xml:space="preserve">
+    <value>Half took less, days off left out</value>
+  </data>
+  <data name="ReportTypicalLate" xml:space="preserve">
+    <value>Typically late by</value>
+  </data>
+  <data name="ReportWaiting" xml:space="preserve">
+    <value>Waiting now</value>
+  </data>
+  <data name="ReportWaitingLate" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="ReportNoFigure" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="ReportNothingBefore" xml:space="preserve">
+    <value>Nothing to compare with before</value>
+  </data>
+  <data name="ReportSameAsBefore" xml:space="preserve">
+    <value>Same as before</value>
+  </data>
+  <data name="ReportMoreThanBefore" xml:space="preserve">
+    <value>{0} more than the {1} before</value>
+  </data>
+  <data name="ReportLessThanBefore" xml:space="preserve">
+    <value>{0} less than the {1} before</value>
+  </data>
+  <data name="DurationHoursZero" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursOne" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursTwo" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursFew" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursMany" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursOther" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationDaysZero" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationDaysOne" xml:space="preserve">
+    <value>{0} day</value>
+  </data>
+  <data name="DurationDaysTwo" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationDaysFew" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationDaysMany" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationDaysOther" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationWorkingDaysZero" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="DurationWorkingDaysOne" xml:space="preserve">
+    <value>{0} working day</value>
+  </data>
+  <data name="DurationWorkingDaysTwo" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="DurationWorkingDaysFew" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="DurationWorkingDaysMany" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="DurationWorkingDaysOther" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="PercentagePointsZero" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsOne" xml:space="preserve">
+    <value>{0} point</value>
+  </data>
+  <data name="PercentagePointsTwo" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsFew" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsMany" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsOther" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="ReportWasBefore" xml:space="preserve">
+    <value>{0} before</value>
+  </data>
 </root>

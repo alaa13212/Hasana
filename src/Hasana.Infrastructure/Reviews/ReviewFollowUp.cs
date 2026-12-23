@@ -28,7 +28,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         (TaskItem task, ReviewTransition transition, StatusChange? record) = traced;
         activity.Record(task, transition.Activity);
         bool didAwait = task.IsWithReviewers;
-        transition.Reviews.NoteAwaitedOn(task);
+        transition.Reviews.NoteAwaitedOn(task, clock.GetUtcNow());
         if (task.IsWithReviewers && !didAwait)
             await places.ForgetBackAsync(task, cancellationToken);
 

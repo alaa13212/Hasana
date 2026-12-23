@@ -49,7 +49,7 @@ internal sealed class StatusChangeUndoPart(
             ? await tasks.RequireReadAsync(change.TaskId, cancellationToken)
             : await tasks.FindForChangeAsync(change.TaskId, cancellationToken);
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-        if (!change.IsUntouchedOn(task) || await HasLaterStatusAsync(change, cancellationToken) || !new ReviewedTask(task, state).Undo(change))
+        if (!change.IsUntouchedOn(task) || await HasLaterStatusAsync(change, cancellationToken) || !new ReviewedTask(task, state).Undo(change, clock.GetUtcNow()))
             throw new RefusedException(Refusal.UndoChangedSince);
 
         if (change.IsDecline && !await triage.MayTriageAsync(task, cancellationToken))

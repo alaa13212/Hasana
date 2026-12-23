@@ -1079,6 +1079,70 @@
         font-size: 1.125rem;
     }
 
+    /* The figures of a Report side by side, and under each other on a phone. */
+    .report-figures {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+        border-block: 1px solid var(--color-base-300);
+    }
+
+    .report-figure {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding-block: 1rem;
+        padding-inline-end: 1.25rem;
+    }
+
+    .report-figure > :is(dt, .report-detail, .report-change) {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .report-value {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .report-change {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+
+    .report-change > .icon {
+        margin-block-start: 0.15rem;
+    }
+
+    .report-figure > .report-change.is-better {
+        color: color-mix(in oklab, var(--color-success) 80%, var(--color-base-content));
+    }
+
+    .report-figure > .report-change.is-worse {
+        color: var(--color-error);
+    }
+
+    .report-tools {
+        flex-wrap: wrap;
+    }
+
+    .report-day {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    @media (width < 40rem) {
+        .report-figures {
+            grid-template-columns: 1fr;
+        }
+
+        .report-figure + .report-figure {
+            border-block-start: 1px solid var(--color-base-300);
+        }
+    }
+
     /* How much of a whole is done, drawn and counted the same wherever it stands. */
     .progress-figure {
         display: inline-flex;

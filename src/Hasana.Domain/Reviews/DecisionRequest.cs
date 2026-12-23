@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -107,6 +108,16 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
         CurrentRound.SetAnswerDue(ReviewDue.Again(calendar, CurrentRound.AnswerWorkingDays));
         CurrentRound.AnswerStartedAt = calendar.Now;
         Version++;
+    }
+
+    /// <summary>Keeps the record of who was asked in the current round as the request stands.</summary>
+    public void NoteAsks(AskMoment moment)
+    {
+        DecisionRound round = CurrentRound;
+        AskEnd end = round.DecidedAt is { } decidedAt ? new AskEnd(AskEnding.Answered, decidedAt)
+            : round.EndedAt is { } withdrawnAt ? new AskEnd(AskEnding.Cancelled, withdrawnAt)
+            : new AskEnd(moment.Task.IsClosed ? AskEnding.Settled : AskEnding.TakenBack, moment.At);
+        round.FollowAsks(new AskStanding(IsWaiting && !moment.Task.IsClosed ? [new Askee(round.DeciderId, round.TeamId)] : [], moment, _ => end));
     }
 
     /// <summary>Whether the date the answer is wanted by passed while the decider is waited on.</summary>

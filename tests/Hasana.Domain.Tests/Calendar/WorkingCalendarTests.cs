@@ -194,7 +194,17 @@ public sealed class WorkingCalendarTests
         Assert.Equal(Day(expected), calendar.StartOfWeek(Day(day)));
     }
 
+    [Theory]
+    [InlineData("2026-12-08T09:00Z", "2026-12-08T13:00Z", 4)]
+    [InlineData("2026-12-10T19:00Z", "2026-12-12T22:00Z", 3)]
+    [InlineData("2026-12-11T10:00Z", "2026-12-12T10:00Z", 0)]
+    [InlineData("2026-12-08T13:00Z", "2026-12-08T09:00Z", 0)]
+    public void Time_on_working_days_is_exact_and_leaves_out_the_days_outside_the_work_week(string start, string end, int hours) =>
+        Assert.Equal(TimeSpan.FromHours(hours), Riyadh().TimeOnWorkingDays(Moment(start), Moment(end)));
+
     private WorkingCalendar Riyadh() => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
+
+    private static DateTimeOffset Moment(string isoMoment) => DateTimeOffset.Parse(isoMoment, CultureInfo.InvariantCulture);
 
     private static DateOnly Day(string isoDate) => DateOnly.Parse(isoDate, CultureInfo.InvariantCulture);
 }

@@ -15,8 +15,10 @@ using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
-using Hasana.Infrastructure.GitHub;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.GitHub;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -244,6 +246,24 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         pull.State = "MERGED";
         await DeliverAsync("pull_request.closed", pull);
         Assert.Equal((ReviewOutcome.Approved, WorkStatus.Approved), ((await OnlyAsync()).Outcome, (await DetailAsync()).Status));
+    }
+
+    [Fact]
+    public async Task GitHub_is_asked_once_a_round_and_a_merge_ends_its_ask_as_answered()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.State = "CLOSED";
+        await DeliverAsync("pull_request.closed", pull);
+        pull.State = "OPEN";
+        await DeliverAsync("pull_request.closed", pull);
+        Assert.Equal([AskEnding.Answered, null], await GitHubAsksAsync());
+
+        pull.State = "MERGED";
+        await DeliverAsync("pull_request.closed", pull);
+
+        Assert.Equal([AskEnding.Answered, AskEnding.Answered], await GitHubAsksAsync());
     }
 
     [Theory]
@@ -600,6 +620,13 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         new() { TeamId = _art, Id = kind.Id, Name = kind.Name, Carries = kind.Carries, Icon = kind.Icon, IsOffered = isOffered };
 
     private DeliverableForm Linked(FakePullRequest pull) => new() { PullRequestUrl = pull.Url, KindId = _pullKind };
+
+    /// <summary>How each ask of GitHub ended, the oldest first; null for one still waiting.</summary>
+    private async Task<List<AskEnding?>> GitHubAsksAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        return await db.RoundAsks.Where(ask => ask.PersonId == null && ask.TeamId == null).OrderBy(ask => ask.Id).Select(ask => ask.Ending).ToListAsync(Ct);
+    }
 
     private Task<GitHubSettings> ConnectAsync() => Settings(_workspace.Admin).SaveKeysAsync(Keys(), Ct);
 

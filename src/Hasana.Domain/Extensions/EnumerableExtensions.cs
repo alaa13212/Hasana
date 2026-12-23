@@ -22,4 +22,11 @@ public static class EnumerableExtensions
         TKey[] leading = counts.Where(count => count.Value == counts.Values.Max()).Select(count => count.Key).ToArray();
         return leading.Length == 1 ? leading[0] : null;
     }
+
+    /// <summary>The middle of the values, between the two middle ones when their number is even; null for none.</summary>
+    public static double? Median(this IEnumerable<double> values)
+    {
+        double[] ordered = values.Order().ToArray();
+        return ordered.Length == 0 ? null : (ordered[(ordered.Length - 1) / 2] + ordered[ordered.Length / 2]) / 2;
+    }
 }

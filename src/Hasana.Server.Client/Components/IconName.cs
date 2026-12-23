@@ -65,6 +65,12 @@ public enum IconName
 
     ArrowBackUp,
 
+    ArrowUp,
+
+    ArrowDown,
+
+    Report,
+
     ExclamationMark,
 
     Plus,

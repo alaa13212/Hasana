@@ -1,0 +1,127 @@
+@attribute [Route(MyReportPage.ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Reports
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IReportService Reports
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PaneLayout>
+    <ChildContent>
+        <PageHeading Text="@Localizer["MyReport"]"/>
+        <div class="view-toolbar report-tools">
+            <OptionPicker TValue="ReportPeriod" Id="report-period" Label="@Localizer["ReportPeriod"]" Items="PERIODS" ItemText="PeriodText" Value="Picked"
+                          ValueChanged="PickPeriod"/>
+            @if (Picked == ReportPeriod.OwnDates)
+            {
+                <div class="report-day">
+                    <DatePicker Id="report-from" Label="@Localizer["ReportFrom"]" Value="FirstDay" ValueChanged="day => PickDates(new DateRange(day, LastDay))"/>
+                </div>
+                <div class="report-day">
+                    <DatePicker Id="report-to" Label="@Localizer["ReportTo"]" Value="LastDay" ValueChanged="day => PickDates(new DateRange(FirstDay, day))"/>
+                </div>
+            }
+        </div>
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_report is { } report)
+        {
+            <p id="report-dates" class="text-muted">@Localizer["ReportDates", DatesText(report.Dates).Isolated(), DatesText(report.Dates.Before()).Isolated()]</p>
+            <PageSection Id="report-reviews" Heading="@Localizer["ReviewsAskedOfMe"]" Hint="@Localizer["ReviewsAskedOfMeHint"]">
+                @if (report.Reviews.Asked + report.ReviewsBefore.Asked == 0)
+                {
+                    <EmptyLine Id="report-empty" Text="@Localizer["ReviewsAskedOfMeEmpty"]"/>
+                }
+                else
+                {
+                    <ReviewFigureStrip Figures="report.Reviews" Before="report.ReviewsBefore"/>
+                }
+            </PageSection>
+        }
+        else if (!IsMissing)
+        {
+            <Loading Shape="LoadingShape.Rows" RowCount="3"/>
+        }
+    </ChildContent>
+</PaneLayout>
+
+@code {
+    /// <summary>Where a person's own Report lives.</summary>
+    public const string ROUTE = "/reports/me";
+
+    private const string PERIOD_QUERY = "period";
+
+    private const string FROM_QUERY = "from";
+
+    private const string TO_QUERY = "to";
+
+    private static readonly ReportPeriod[] PERIODS =
+        [ReportPeriod.FourWeeks, ReportPeriod.ThreeMonths, ReportPeriod.SixMonths, ReportPeriod.TwelveMonths, ReportPeriod.OwnDates];
+
+    /// <summary>The name each period but the one a Report starts on has in the address.</summary>
+    private static readonly IReadOnlyDictionary<ReportPeriod, string> ADDRESS_NAMES = new Dictionary<ReportPeriod, string>
+    {
+        [ReportPeriod.FourWeeks] = "4w",
+        [ReportPeriod.SixMonths] = "6m",
+        [ReportPeriod.TwelveMonths] = "12m",
+        [ReportPeriod.OwnDates] = "own",
+    };
+
+    private MyReport? _report;
+    private (string? Period, string? From, string? To)? _loaded;
+
+    /// <summary>The period the address names; null for the one a Report starts on.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = PERIOD_QUERY)]
+    public string? Period { get; set; }
+
+    /// <summary>The first day the address names, for the reader's own dates.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FROM_QUERY)]
+    public string? From { get; set; }
+
+    /// <summary>The last day the address names, for the reader's own dates.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TO_QUERY)]
+    public string? To { get; set; }
+
+    private ReportPeriod Picked => PERIODS.FirstOrDefault(period => Period is not null && ADDRESS_NAMES.GetValueOrDefault(period) == Period, ReportPeriod.ThreeMonths);
+
+    private DateOnly? FirstDay => From.TryParseIsoDate(out DateOnly day) ? day : null;
+
+    private DateOnly? LastDay => To.TryParseIsoDate(out DateOnly day) ? day : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (_loaded == (Period, From, To))
+            return;
+
+        _loaded = (Period, From, To);
+        await LoadAsync();
+        if (IsMissing)
+            _report = null;
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _report = await Reports.GetMineAsync(new ReportPeriodQuery { Period = Picked, From = FirstDay, To = LastDay }, cancellationToken);
+
+    /// <summary>Opens the Report on <paramref name="period" />; the reader's own dates start as those shown.</summary>
+    private void PickPeriod(ReportPeriod period)
+    {
+        bool isOwn = period == ReportPeriod.OwnDates;
+        Open(period, isOwn ? new DateRange(_report?.Dates.From, _report?.Dates.To) : default);
+    }
+
+    private void PickDates(DateRange dates) => Open(ReportPeriod.OwnDates, dates);
+
+    private void Open(ReportPeriod period, DateRange dates) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(ROUTE, new Dictionary<string, object?>
+    {
+        [PERIOD_QUERY] = ADDRESS_NAMES.GetValueOrDefault(period),
+        [FROM_QUERY] = dates.Start.ToIsoDate(),
+        [TO_QUERY] = dates.End.ToIsoDate(),
+    }));
+
+    private string PeriodText(ReportPeriod period) => Localizer[$"ReportPeriod{period}"];
+
+    /// <summary><paramref name="dates" /> as days and months.</summary>
+    private string DatesText(ReportDates dates) =>
+        new DateRange(dates.From, dates.To).Join(day => day.ToDayAndMonth(_report!.Dates.To));
+}
