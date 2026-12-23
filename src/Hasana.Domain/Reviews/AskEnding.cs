@@ -6,7 +6,7 @@ public enum AskEnding
     /// <summary>Whoever was asked answered.</summary>
     Answered,
 
-    /// <summary>The round was decided, or its task closed, without their answer.</summary>
+    /// <summary>Their answer was no longer needed, or the task was closed, before they gave one.</summary>
     Settled,
 
     /// <summary>The review was cancelled, the Decision request withdrawn or the status set by hand.</summary>

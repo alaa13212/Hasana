@@ -15,6 +15,7 @@ public sealed class RoundAskTests
 
     private static readonly DateTimeOffset NOW = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly DUE = new(2026, 12, 3);
+    private static readonly Func<RoundAsk, AskTimes> TIMES_OF = AskTimes.FROM_ASK.Compile();
 
     private static readonly WorkingCalendar CALENDAR = new(
         new CalendarSettings([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "UTC"),
@@ -45,6 +46,68 @@ public sealed class RoundAskTests
     }
 
     [Fact]
+    public void A_settled_ask_is_not_late_while_the_round_goes_on_waiting_on_a_required_reviewer()
+    {
+        Scene scene = Scene.OfReview(TermsOf(OMAR, HUDA, SARA) with { Rule = ApprovalRule.AnyOne, RequiredIds = [OMAR] });
+
+        scene.At(At(6 * 24)).Answer(HUDA, Verdict.Approve);
+        Assert.Equal([(OMAR, null, 2), (HUDA, AskEnding.Answered, 2), (SARA, AskEnding.Settled, 0)], scene.Asks.Select(ask => (ask.PersonId!.Value, ask.Ending, DaysLate(ask, At(6 * 24)))));
+
+        scene.At(At(7 * 24)).Answer(OMAR, Verdict.Approve);
+        Assert.Equal([(AskEnding.Answered, 3), (AskEnding.Answered, 2), (AskEnding.Settled, 0)], scene.Endings());
+    }
+
+    [Fact]
+    public void A_settled_ask_is_not_late_while_an_unrouted_team_is_waited_on()
+    {
+        Scene scene = Scene.OfReview(TermsOf(HUDA, SARA) with { Rule = ApprovalRule.AnyOne, TeamId = TEAM });
+
+        scene.At(At(6 * 24)).Answer(HUDA, Verdict.Approve);
+
+        Assert.Equal([(HUDA, AskEnding.Answered, 2), (SARA, AskEnding.Settled, 0), (null, null, 2)], scene.Asks.Select(ask => (ask.PersonId, ask.Ending, DaysLate(ask, At(6 * 24)))));
+    }
+
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(6, 2)]
+    public void An_answer_after_the_round_was_decided_is_kept_on_the_ask_whose_lateness_stopped_then(int decidedDay, int daysLate)
+    {
+        Scene scene = Scene.OfReview(TermsOf(SARA, OMAR));
+        scene.At(At(decidedDay * 24)).Answer(OMAR, Verdict.RequestChanges);
+
+        scene.At(At(10 * 24)).Answer(SARA, Verdict.Comment);
+        Assert.Equal((AskEnding.Settled, null), (scene.Asks[0].Ending, scene.Asks[0].AnsweredAt));
+
+        scene.At(At(12 * 24)).Answer(SARA, Verdict.Approve);
+        Assert.Equal(2, scene.Asks.Count);
+        Assert.Equal((AskEnding.Answered, At(decidedDay * 24), At(12 * 24)), (scene.Asks[0].Ending, scene.Asks[0].EndedAt, scene.Asks[0].AnsweredAt));
+        Assert.Equal(daysLate, DaysLate(scene.Asks[0], At(20 * 24)));
+    }
+
+    [Fact]
+    public void Undoing_a_status_set_by_hand_keeps_the_answer_given_after_the_ask_was_settled()
+    {
+        Scene scene = Scene.OfReview(TermsOf(OMAR, HUDA, SARA) with { Rule = ApprovalRule.AnyOne, RequiredIds = [OMAR] });
+        scene.At(At(3)).Answer(HUDA, Verdict.Approve);
+        scene.At(At(4)).Answer(SARA, Verdict.Approve);
+        scene.At(At(5)).Apply(reviewed => reviewed.SetStatusByHand(WorkStatus.Done, At(5)));
+
+        scene.UndoCompletion(At(6));
+
+        Assert.Equal([(OMAR, null, null), (HUDA, AskEnding.Answered, At(3)), (SARA, AskEnding.Answered, At(4))],
+            scene.Asks.Select(ask => (ask.PersonId!.Value, ask.Ending, ask.AnsweredAt)));
+    }
+
+    [Fact]
+    public void An_ask_late_while_it_waited_counts_as_late_at_that_moment_also_once_handed_over()
+    {
+        Scene scene = Scene.OfReview(TermsOf(SARA));
+        scene.At(At(6 * 24)).Apply(reviewed => reviewed.HandWork(scene.Deliverable, new ReviewHandOff(SARA, OMAR, At(6 * 24))));
+
+        Assert.Equal((1, 0), (DaysLate(scene.Asks[0], At(5 * 24)), DaysLate(scene.Asks[0], At(6 * 24))));
+    }
+
+    [Fact]
     public void Routing_leaves_the_team_late_by_the_old_date_and_starts_the_person_s_time_and_date_over()
     {
         Scene scene = Scene.OfReview(TermsOf() with { TeamId = TEAM });
@@ -59,8 +122,8 @@ public sealed class RoundAskTests
 
         RoundAsk team = Assert.Single(scene.Asks, ask => ask.TeamId == TEAM);
         RoundAsk person = Assert.Single(scene.Asks, ask => ask.PersonId == SARA);
-        Assert.Equal((AskEnding.Routed, DUE, 2), (team.Ending, team.DueDate, team.DaysLateAt(routedAt, CALENDAR)));
-        Assert.Equal((routedAt, new DateOnly(2026, 12, 9), 0), (person.AskedAt, person.DueDate, person.DaysLateAt(routedAt, CALENDAR)));
+        Assert.Equal((AskEnding.Routed, DUE, 2), (team.Ending, team.DueDate, DaysLate(team, routedAt)));
+        Assert.Equal((routedAt, new DateOnly(2026, 12, 9), 0), (person.AskedAt, person.DueDate, DaysLate(person, routedAt)));
     }
 
     [Fact]
@@ -73,7 +136,7 @@ public sealed class RoundAskTests
         scene.At(handedAt.AddHours(1)).Answer(OMAR, Verdict.Approve);
 
         Assert.Equal([(SARA, AskEnding.HandedOver, 0), (OMAR, AskEnding.Answered, 2)],
-            scene.Asks.Select(ask => (ask.PersonId!.Value, ask.Ending!.Value, ask.DaysLateAt(At(200), CALENDAR))));
+            scene.Asks.Select(ask => (ask.PersonId!.Value, ask.Ending!.Value, DaysLate(ask, At(200)))));
         Assert.Equal((handedAt, DUE), (scene.Asks[1].AskedAt, scene.Asks[1].DueDate));
     }
 
@@ -85,9 +148,9 @@ public sealed class RoundAskTests
         Scene alone = Scene.OfReview(TermsOf(SARA));
         alone.At(At(6 * 24)).Apply(reviewed => reviewed.DeclineWork(alone.Deliverable, new ReviewDeclining(SARA, string.Empty, At(6 * 24))));
 
-        Assert.Equal((AskEnding.Declined, 0), (shared.Asks[0].Ending, shared.Asks[0].DaysLateAt(At(6 * 24), CALENDAR)));
-        Assert.Equal(2, shared.Asks[1].DaysLateAt(At(6 * 24), CALENDAR));
-        Assert.Equal((AskEnding.Declined, 2), (alone.Asks[0].Ending, alone.Asks[0].DaysLateAt(At(6 * 24), CALENDAR)));
+        Assert.Equal((AskEnding.Declined, 0), (shared.Asks[0].Ending, DaysLate(shared.Asks[0], At(6 * 24))));
+        Assert.Equal(2, DaysLate(shared.Asks[1], At(6 * 24)));
+        Assert.Equal((AskEnding.Declined, 2), (alone.Asks[0].Ending, DaysLate(alone.Asks[0], At(6 * 24))));
     }
 
     [Fact]
@@ -99,10 +162,7 @@ public sealed class RoundAskTests
         scene.At(At(3)).Apply(reviewed => reviewed.SetStatusByHand(WorkStatus.Done, At(3)));
         Assert.Equal((AskEnding.Cancelled, At(3)), (scene.Asks[0].Ending, scene.Asks[0].EndedAt));
 
-        scene.Review.UndoEnd([scene.Deliverable]);
-        scene.Task.Status = WorkStatus.InReview;
-        scene.Task.ClosedAt = null;
-        scene.State.NoteAwaitedOn(scene.Task, At(4));
+        scene.UndoCompletion(At(4));
 
         RoundAsk ask = Assert.Single(scene.Asks);
         Assert.Equal((NOW, null, null), (ask.AskedAt, ask.Ending, ask.EndedAt));
@@ -140,10 +200,13 @@ public sealed class RoundAskTests
     {
         RoundAsk ask = new() { AskedAt = NOW, DueDate = DUE };
 
-        Assert.Equal(0, ask.DaysLateAt(new DateTimeOffset(2026, 12, 3, 23, 59, 0, TimeSpan.Zero), CALENDAR));
-        Assert.Equal(1, ask.DaysLateAt(new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero), CALENDAR));
-        Assert.Equal(2, ask.DaysLateAt(new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero), CALENDAR));
+        Assert.Equal(0, DaysLate(ask, new DateTimeOffset(2026, 12, 3, 23, 59, 0, TimeSpan.Zero)));
+        Assert.Equal(1, DaysLate(ask, new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero)));
+        Assert.Equal(2, DaysLate(ask, new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero)));
     }
+
+    /// <summary>The working days late <paramref name="ask" /> is at <paramref name="moment" />.</summary>
+    private static int DaysLate(RoundAsk ask, DateTimeOffset moment) => TIMES_OF(ask).DaysLateAt(moment, CALENDAR);
 
     private static DateTimeOffset At(int hours) => NOW.AddHours(hours);
 
@@ -184,8 +247,17 @@ public sealed class RoundAskTests
         public void Answer(long personId, Verdict verdict) =>
             Apply(reviewed => reviewed.GiveVerdict(Deliverable, new ReviewVerdict { ReviewerId = personId, Kind = verdict, At = _now }));
 
+        /// <summary>Puts the review back as it stood before the task was completed by hand.</summary>
+        public void UndoCompletion(DateTimeOffset now)
+        {
+            Review.UndoEnd([Deliverable]);
+            Task.Status = WorkStatus.InReview;
+            Task.ClosedAt = null;
+            State.NoteAwaitedOn(Task, now);
+        }
+
         public void Apply(Func<ReviewedTask, ReviewTransition> change) => change(new ReviewedTask(Task, State)).Reviews.NoteAwaitedOn(Task, _now);
 
-        public IEnumerable<(AskEnding? Ending, int DaysLate)> Endings() => Asks.Select(ask => (ask.Ending, ask.DaysLateAt(NOW.AddDays(20), CALENDAR)));
+        public IEnumerable<(AskEnding? Ending, int DaysLate)> Endings() => Asks.Select(ask => (ask.Ending, DaysLate(ask, NOW.AddDays(20))));
     }
 }

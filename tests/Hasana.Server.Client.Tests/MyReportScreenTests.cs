@@ -5,6 +5,7 @@ using Hasana.Application.Reports;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -18,7 +19,11 @@ public sealed class MyReportScreenTests : LocalisedContextBase
 
     private readonly List<ReportPeriodQuery> _asked = [];
 
-    public MyReportScreenTests() => Answer(NOW, BEFORE);
+    public MyReportScreenTests()
+    {
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
+        Answer(NOW, BEFORE);
+    }
 
     [Theory]
     [InlineData("en", "My report", "Reviews asked of me", new[]
@@ -27,7 +32,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
         "Late|20%|3 of 15|5 points less than the 25% before",
         "Typical time to answer|4 h|Half took less, days off left out|1.3 days less than the 1.5 days before",
         "Typically late by|1.5 working days|0.5 working days more than the 1 working day before",
-        "Waiting now|2|1 late|Same as before",
+        "Waiting now|2|1 late, 1 more than the 0 before|Same as before",
     })]
     [InlineData("ar", "تقريري", "مراجعات طُلبت مني", new[]
     {
@@ -35,7 +40,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
         "متأخرة|20٪|3 من 15|أقل بمقدار 5 نقاط عن 25٪ سابقًا",
         "الوقت المعتاد للرد|4 ساعات|نصفها أسرع من ذلك، دون أيام العطلة|أقل بمقدار 1.3 يوم عن 1.5 يوم سابقًا",
         "التأخر المعتاد|1.5 يوم عمل|أكثر بمقدار 0.5 يوم عمل عن يوم عمل واحد سابقًا",
-        "بالانتظار الآن|2|المتأخر منها: 1|كالفترة السابقة",
+        "بالانتظار الآن|2|المتأخر منها: 1، أكثر بمقدار 1 عن 0 سابقًا|كالفترة السابقة",
     })]
     public void Each_figure_stands_with_its_change_from_the_period_before(string code, string title, string heading, string[] figures)
     {
@@ -74,6 +79,77 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", new[] { "2 points less than the 22% before", "2 h more than the 2 h before", "2 working days more than the 2 working days before" })]
+    [InlineData("ar", new[] { "أقل بمقدار نقطتين عن 22٪ سابقًا", "أكثر بمقدار ساعتين عن ساعتين سابقًا", "أكثر بمقدار يومي عمل عن يومي عمل سابقًا" })]
+    public void Two_of_anything_is_inflected_inside_a_change(string code, string[] changes)
+    {
+        UseLanguage(code);
+        Answer(NOW with { Asked = 10, Late = 2, TypicalDaysLate = 4 }, BEFORE with { Asked = 50, Late = 11, TypicalAnswer = TimeSpan.FromHours(2), TypicalDaysLate = 2 });
+
+        IRenderedComponent<MyReportPage> page = RenderPage();
+
+        Assert.Equal(changes, ChangesOf(page, "report-late", "report-answer", "report-late-by"));
+    }
+
+    [Theory]
+    [InlineData("en", "2 days more than the 2 days before")]
+    [InlineData("ar", "أكثر بمقدار يومين عن يومين سابقًا")]
+    public void Two_days_are_inflected_inside_a_change(string code, string change)
+    {
+        UseLanguage(code);
+        Answer(NOW with { TypicalAnswer = TimeSpan.FromDays(4) }, BEFORE with { TypicalAnswer = TimeSpan.FromDays(2) });
+
+        IRenderedComponent<MyReportPage> page = RenderPage();
+
+        Assert.Equal([change], ChangesOf(page, "report-answer"));
+    }
+
+    [Theory]
+    [InlineData("en", 20, 240, "Less than 1 h", "Down from 4 h before")]
+    [InlineData("en", 240, 59, "4 h", "Up from less than 1 h before")]
+    [InlineData("en", 20, 40, "Less than 1 h", "Same as before")]
+    [InlineData("en", 60, 120, "1 h", "1 h less than the 2 h before")]
+    [InlineData("ar", 20, 120, "أقل من ساعة", "انخفض من ساعتين سابقًا")]
+    [InlineData("ar", 240, 59, "4 ساعات", "ارتفع من أقل من ساعة سابقًا")]
+    public void A_time_under_an_hour_says_so_and_no_difference_is_made_up_from_it(string code, int minutes, int minutesBefore, string value, string change)
+    {
+        UseLanguage(code);
+        Answer(NOW with { TypicalAnswer = TimeSpan.FromMinutes(minutes) }, BEFORE with { TypicalAnswer = TimeSpan.FromMinutes(minutesBefore) });
+
+        IRenderedComponent<MyReportPage> page = RenderPage();
+
+        Assert.Equal(value, Plain(page.Find("#report-answer .report-value").TextContent));
+        Assert.Equal([change], ChangesOf(page, "report-answer"));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 3, "0 late, 3 less than the 3 before")]
+    [InlineData(4, 2, 2, "2 late, same as before")]
+    [InlineData(0, 0, 0, null)]
+    public void How_many_of_the_waiting_are_late_stands_with_its_change(int waiting, int late, int lateBefore, string? detail)
+    {
+        UseLanguage("en");
+        Answer(NOW with { Waiting = waiting, WaitingLate = late }, BEFORE with { Waiting = 5, WaitingLate = lateBefore });
+
+        IRenderedComponent<MyReportPage> page = RenderPage();
+
+        Assert.Equal(detail, page.FindAll("#report-waiting .report-detail").Select(line => Plain(line.TextContent)).SingleOrDefault());
+    }
+
+    [Theory]
+    [InlineData("en", "1 Jun 2024 – 30 Jun 2024, compared with 2 May 2024 – 31 May 2024")]
+    [InlineData("ar", "1 يونيو 2024 – 30 يونيو 2024، مقارنةً بـ 2 مايو 2024 – 31 مايو 2024")]
+    public void A_period_in_an_earlier_year_says_its_year(string code, string dates)
+    {
+        UseLanguage(code);
+        Answer(new MyReport(new ReportDates(new DateOnly(2024, 6, 1), new DateOnly(2024, 6, 30)), NOW, BEFORE));
+
+        IRenderedComponent<MyReportPage> page = RenderPage("?period=own&from=2024-06-01&to=2024-06-30");
+
+        page.WaitForAssertion(() => Assert.Equal(dates, Plain(page.Find("#report-dates").TextContent)));
+    }
+
+    [Theory]
     [InlineData("en", "9 Sep – 8 Dec, compared with 10 Jun – 8 Sep", new[] { "Last 4 weeks", "Last 3 months", "Last 6 months", "Last 12 months", "Custom dates" })]
     [InlineData("ar", "9 سبتمبر – 8 ديسمبر، مقارنةً بـ 10 يونيو – 8 سبتمبر", new[] { "آخر 4 أسابيع", "آخر 3 أشهر", "آخر 6 أشهر", "آخر 12 شهرًا", "تواريخ محددة" })]
     public void It_starts_on_three_months_and_names_both_periods(string code, string dates, string[] periods)
@@ -85,7 +161,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
         Assert.Equal(ReportPeriod.ThreeMonths, Assert.Single(_asked).Period);
         Assert.Equal("1", page.Find("#report-period").GetAttribute("value"));
         Assert.Equal(periods, page.FindAll("#report-period option").Select(option => option.TextContent.Trim()));
-        Assert.Equal(dates, Plain(page.Find("#report-dates").TextContent));
+        page.WaitForAssertion(() => Assert.Equal(dates, Plain(page.Find("#report-dates").TextContent)));
     }
 
     [Theory]
@@ -123,16 +199,16 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Nothing to compare with before", "None", "0%")]
-    [InlineData("ar", "لا شيء للمقارنة قبلها", "لا يوجد", "0٪")]
-    public void With_nothing_asked_before_no_figure_is_compared_and_one_that_cannot_be_measured_says_so(string code, string nothing, string none, string noShare)
+    [InlineData("en", "Nothing to compare with before", "2 more than the 0 before", "None", "0%")]
+    [InlineData("ar", "لا شيء للمقارنة قبلها", "أكثر بمقدار 2 عن 0 سابقًا", "لا يوجد", "0٪")]
+    public void With_nothing_asked_before_counts_change_from_0_and_what_could_not_be_measured_is_not_compared(string code, string nothing, string more, string none, string noShare)
     {
         UseLanguage(code);
         Answer(new ReviewFigures { Asked = 2, Waiting = 2 }, new ReviewFigures());
 
         IRenderedComponent<MyReportPage> page = RenderPage();
 
-        Assert.All(page.FindAll(".report-change"), change => Assert.Equal(nothing, change.TextContent.Trim()));
+        Assert.Equal([more, nothing, nothing, nothing, more], page.FindAll(".report-change").Select(change => Plain(change.TextContent)));
         Assert.Equal(["2", noShare, none, none, "2"], page.FindAll(".report-value").Select(value => Plain(value.TextContent)));
     }
 
@@ -167,11 +243,16 @@ public sealed class MyReportScreenTests : LocalisedContextBase
 
     private static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Replace("\u200e", string.Empty).Replace("\u200f", string.Empty).Replace("\u061c", string.Empty).Replace('\u00a0', ' ').Trim();
 
-    private void Answer(ReviewFigures now, ReviewFigures before) =>
+    /// <summary>The change lines of the figures with <paramref name="ids" />.</summary>
+    private static IEnumerable<string> ChangesOf(IRenderedComponent<MyReportPage> page, params string[] ids) => ids.Select(id => Plain(page.Find($"#{id} .report-change").TextContent));
+
+    private void Answer(ReviewFigures now, ReviewFigures before) => Answer(new MyReport(DATES, now, before));
+
+    private void Answer(MyReport report) =>
         Server.Answer<IReportService, ReportPeriodQuery, MyReport>(service => service.GetMineAsync(default!, default), query =>
         {
             _asked.Add(query);
-            return new MyReport(DATES, now, before);
+            return report;
         });
 
     private IRenderedComponent<MyReportPage> RenderPage(string query = "")

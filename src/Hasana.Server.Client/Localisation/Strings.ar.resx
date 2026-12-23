@@ -6699,8 +6699,14 @@
   <data name="ReportWaiting" xml:space="preserve">
     <value>بالانتظار الآن</value>
   </data>
-  <data name="ReportWaitingLate" xml:space="preserve">
-    <value>المتأخر منها: {0}</value>
+  <data name="ReportWaitingLateSame" xml:space="preserve">
+    <value>المتأخر منها: {0}، كالفترة السابقة</value>
+  </data>
+  <data name="ReportWaitingLateMore" xml:space="preserve">
+    <value>المتأخر منها: {0}، أكثر بمقدار {1} عن {2} سابقًا</value>
+  </data>
+  <data name="ReportWaitingLateLess" xml:space="preserve">
+    <value>المتأخر منها: {0}، أقل بمقدار {1} عن {2} سابقًا</value>
   </data>
   <data name="ReportNoFigure" xml:space="preserve">
     <value>لا يوجد</value>
@@ -6717,6 +6723,18 @@
   <data name="ReportLessThanBefore" xml:space="preserve">
     <value>أقل بمقدار {0} عن {1} سابقًا</value>
   </data>
+  <data name="ReportUpFromBefore" xml:space="preserve">
+    <value>ارتفع من {0} سابقًا</value>
+  </data>
+  <data name="ReportDownFromBefore" xml:space="preserve">
+    <value>انخفض من {0} سابقًا</value>
+  </data>
+  <data name="DurationUnderHour" xml:space="preserve">
+    <value>أقل من ساعة</value>
+  </data>
+  <data name="DurationUnderHourInPhrase" xml:space="preserve">
+    <value>أقل من ساعة</value>
+  </data>
   <data name="DurationHoursZero" xml:space="preserve">
     <value>{0} ساعة</value>
   </data>
@@ -6725,6 +6743,9 @@
   </data>
   <data name="DurationHoursTwo" xml:space="preserve">
     <value>ساعتان</value>
+  </data>
+  <data name="DurationHoursTwoInPhrase" xml:space="preserve">
+    <value>ساعتين</value>
   </data>
   <data name="DurationHoursFew" xml:space="preserve">
     <value>{0} ساعات</value>
@@ -6744,6 +6765,9 @@
   <data name="DurationDaysTwo" xml:space="preserve">
     <value>يومان</value>
   </data>
+  <data name="DurationDaysTwoInPhrase" xml:space="preserve">
+    <value>يومين</value>
+  </data>
   <data name="DurationDaysFew" xml:space="preserve">
     <value>{0} أيام</value>
   </data>
@@ -6762,6 +6786,9 @@
   <data name="DurationWorkingDaysTwo" xml:space="preserve">
     <value>يوما عمل</value>
   </data>
+  <data name="DurationWorkingDaysTwoInPhrase" xml:space="preserve">
+    <value>يومي عمل</value>
+  </data>
   <data name="DurationWorkingDaysFew" xml:space="preserve">
     <value>{0} أيام عمل</value>
   </data>
@@ -6779,6 +6806,9 @@
   </data>
   <data name="PercentagePointsTwo" xml:space="preserve">
     <value>نقطتان</value>
+  </data>
+  <data name="PercentagePointsTwoInPhrase" xml:space="preserve">
+    <value>نقطتين</value>
   </data>
   <data name="PercentagePointsFew" xml:space="preserve">
     <value>{0} نقاط</value>

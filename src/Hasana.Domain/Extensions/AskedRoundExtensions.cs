@@ -15,6 +15,13 @@ public static class AskedRoundExtensions
             ask.End(end);
     }
 
+    /// <summary>Keeps the answer <paramref name="askee" /> gave at <paramref name="at" /> on their last ask when that was settled without it.</summary>
+    public static void AnswerSettledAsk(this IAskedRound round, Askee askee, DateTimeOffset at)
+    {
+        if (round.Asks.Where(ask => ask.Askee == askee).MaxBy(ask => ask.AskedAt) is { Ending: AskEnding.Settled } settled)
+            settled.AnswerSettled(at);
+    }
+
     /// <summary>
     ///     Ends the open asks of those no longer waited for, and asks those waited for who have none open, opening again an ask that was
     ///     cancelled in the same round.
@@ -22,7 +29,11 @@ public static class AskedRoundExtensions
     public static void FollowAsks(this IAskedRound round, AskStanding standing)
     {
         foreach (RoundAsk ask in round.OpenAsks().Where(ask => !standing.Waited.Contains(ask.Askee)))
-            ask.End(standing.EndOf(ask.Askee));
+        {
+            AskEnd end = standing.EndOf(ask.Askee);
+            ask.End(end);
+            ask.IsPassedOn = end.Ending == AskEnding.Settled && standing.Waited.Count > 0;
+        }
 
         foreach (Askee askee in standing.Waited)
         {

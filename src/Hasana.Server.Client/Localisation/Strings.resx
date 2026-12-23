@@ -6699,8 +6699,14 @@
   <data name="ReportWaiting" xml:space="preserve">
     <value>Waiting now</value>
   </data>
-  <data name="ReportWaitingLate" xml:space="preserve">
-    <value>{0} late</value>
+  <data name="ReportWaitingLateSame" xml:space="preserve">
+    <value>{0} late, same as before</value>
+  </data>
+  <data name="ReportWaitingLateMore" xml:space="preserve">
+    <value>{0} late, {1} more than the {2} before</value>
+  </data>
+  <data name="ReportWaitingLateLess" xml:space="preserve">
+    <value>{0} late, {1} less than the {2} before</value>
   </data>
   <data name="ReportNoFigure" xml:space="preserve">
     <value>None</value>
@@ -6717,6 +6723,18 @@
   <data name="ReportLessThanBefore" xml:space="preserve">
     <value>{0} less than the {1} before</value>
   </data>
+  <data name="ReportUpFromBefore" xml:space="preserve">
+    <value>Up from {0} before</value>
+  </data>
+  <data name="ReportDownFromBefore" xml:space="preserve">
+    <value>Down from {0} before</value>
+  </data>
+  <data name="DurationUnderHour" xml:space="preserve">
+    <value>Less than 1 h</value>
+  </data>
+  <data name="DurationUnderHourInPhrase" xml:space="preserve">
+    <value>less than 1 h</value>
+  </data>
   <data name="DurationHoursZero" xml:space="preserve">
     <value>{0} h</value>
   </data>
@@ -6725,6 +6743,9 @@
   </data>
   <data name="DurationHoursTwo" xml:space="preserve">
     <value>{0} h</value>
+  </data>
+  <data name="DurationHoursTwoInPhrase" xml:space="preserve">
+    <value>2 h</value>
   </data>
   <data name="DurationHoursFew" xml:space="preserve">
     <value>{0} h</value>
@@ -6744,6 +6765,9 @@
   <data name="DurationDaysTwo" xml:space="preserve">
     <value>{0} days</value>
   </data>
+  <data name="DurationDaysTwoInPhrase" xml:space="preserve">
+    <value>2 days</value>
+  </data>
   <data name="DurationDaysFew" xml:space="preserve">
     <value>{0} days</value>
   </data>
@@ -6762,6 +6786,9 @@
   <data name="DurationWorkingDaysTwo" xml:space="preserve">
     <value>{0} working days</value>
   </data>
+  <data name="DurationWorkingDaysTwoInPhrase" xml:space="preserve">
+    <value>2 working days</value>
+  </data>
   <data name="DurationWorkingDaysFew" xml:space="preserve">
     <value>{0} working days</value>
   </data>
@@ -6779,6 +6806,9 @@
   </data>
   <data name="PercentagePointsTwo" xml:space="preserve">
     <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsTwoInPhrase" xml:space="preserve">
+    <value>2 points</value>
   </data>
   <data name="PercentagePointsFew" xml:space="preserve">
     <value>{0} points</value>

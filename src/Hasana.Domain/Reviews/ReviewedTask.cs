@@ -96,6 +96,9 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     {
         WorkStatus before = Reviews.Status;
         Reviews.Work!.Answer(deliverable, verdict);
+        if (verdict.Kind != Verdict.Comment)
+            deliverable.CurrentRound.AnswerSettledAsk(Askee.OfPerson(verdict.ReviewerId), verdict.At);
+
         return FollowReviewsFrom(before, new TransitionLog(Task, verdict.At));
     }
 

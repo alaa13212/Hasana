@@ -3851,6 +3851,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<DateTimeOffset?>("AnsweredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("answered_at");
+
                 b.Property<DateTimeOffset>("AskedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("asked_at");

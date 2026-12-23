@@ -26,14 +26,14 @@ public sealed record ReviewFigures
     public int WaitingLate { get; init; }
 
     /// <summary>The figures of <paramref name="asks" />, with those waiting counted at <paramref name="moment" />.</summary>
-    public static ReviewFigures From(IReadOnlyCollection<RoundAsk> asks, ReportMoment moment)
+    public static ReviewFigures From(IReadOnlyCollection<AskTimes> asks, ReportMoment moment)
     {
         WorkingCalendar calendar = moment.Calendar;
         double[] daysLate = asks.Select(ask => ask.DaysLateAt(calendar.Now, calendar)).Where(days => days > 0).Select(days => (double)days).ToArray();
-        double? answerHours = asks.Where(ask => ask.Ending == AskEnding.Answered)
-            .Select(ask => calendar.TimeOnWorkingDays(ask.AskedAt, ask.EndedAt!.Value).TotalHours)
+        double? answerHours = asks.Where(ask => ask.AnsweredAt is not null)
+            .Select(ask => calendar.TimeOnWorkingDays(ask.AskedAt, ask.AnsweredAt!.Value).TotalHours)
             .Median();
-        RoundAsk[] waiting = asks.Where(ask => ask.IsWaitingAt(moment.WaitingAt)).ToArray();
+        AskTimes[] waiting = asks.Where(ask => ask.IsWaitingAt(moment.WaitingAt)).ToArray();
         return new ReviewFigures
         {
             Asked = asks.Count,

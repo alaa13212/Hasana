@@ -1,4 +1,3 @@
-using Hasana.Domain.Calendar;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -11,10 +10,7 @@ namespace Hasana.Domain.Reviews;
 [Index(nameof(PersonId), nameof(AskedAt))]
 public sealed class RoundAsk : ITaskScoped
 {
-    /// <summary>The fewest working days an ask past its date counts as late.</summary>
-    public const int LEAST_LATE_DAYS = 1;
-
-    /// <summary>The endings that leave a round waiting on someone else when anyone is waited on.</summary>
+    /// <summary>The endings that leave the lateness to whoever the round waits on next, however much later.</summary>
     private static readonly IReadOnlySet<AskEnding> LEAVING = new HashSet<AskEnding> { AskEnding.HandedOver, AskEnding.Declined, AskEnding.TakenBack };
 
     public long Id { get; set; }
@@ -39,8 +35,11 @@ public sealed class RoundAsk : ITaskScoped
     /// <summary>The date their answer was wanted by, as last changed while they were asked.</summary>
     public DateOnly DueDate { get; set; }
 
-    /// <summary>When it ended; null while they are waited on.</summary>
+    /// <summary>When the round stopped waiting on them; null while it does.</summary>
     public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>When they answered, later than <see cref="EndedAt" /> when the round no longer needed it; null without an answer.</summary>
+    public DateTimeOffset? AnsweredAt { get; set; }
 
     /// <summary>How it ended; null while they are waited on.</summary>
     public AskEnding? Ending { get; set; }
@@ -79,6 +78,14 @@ public sealed class RoundAsk : ITaskScoped
     {
         EndedAt = end.At;
         Ending = end.Ending;
+        AnsweredAt = end.Ending == AskEnding.Answered ? end.At : null;
+    }
+
+    /// <summary>Takes the answer given at <paramref name="at" /> to an ask that was settled without it, whose lateness stays as it was.</summary>
+    public void AnswerSettled(DateTimeOffset at)
+    {
+        Ending = AskEnding.Answered;
+        AnsweredAt = at;
     }
 
     /// <summary>Waits for an answer by <paramref name="due" />, as if the ask had never ended.</summary>
@@ -91,17 +98,4 @@ public sealed class RoundAsk : ITaskScoped
 
     /// <summary>Notes that the round waits on someone, who then answers for its lateness instead of one who left it unanswered.</summary>
     public void NoteWaitedOn() => IsPassedOn |= Ending is { } ending && LEAVING.Contains(ending);
-
-    /// <summary>Whether an answer was waited for at <paramref name="moment" />.</summary>
-    public bool IsWaitingAt(DateTimeOffset moment) => AskedAt <= moment && (EndedAt is null || EndedAt > moment);
-
-    /// <summary>
-    ///     The working days past the date when the ask ended, or at <paramref name="moment" /> while it waits: at least
-    ///     <see cref="LEAST_LATE_DAYS" /> once the date passed, and 0 in time or when the lateness passed on to others.
-    /// </summary>
-    public int DaysLateAt(DateTimeOffset moment, WorkingCalendar calendar)
-    {
-        DateOnly day = calendar.DayOf(IsWaitingAt(moment) ? moment : EndedAt ?? moment);
-        return IsPassedOn || day <= DueDate ? 0 : Math.Max(LEAST_LATE_DAYS, calendar.WorkingDaysBetween(DueDate, day));
-    }
 }

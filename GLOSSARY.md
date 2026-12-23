@@ -773,7 +773,7 @@ _Avoid_: Dashboard (charts people build), Status update, Import report
 A person's own Report (Me): what became of the reviews and decisions asked of them in the period, beside the same number of days before it. Only they open it, and Agents have no tool for it. It never tells how often they approve or send back.
 
 **Ask**:
-One asking of a Review round or a round of a Decision request: who was asked (a person, an unrouted team or GitHub), when it reached them, the date they had, and when and how it ended. Routing, handing over, a changed reviewer and a new round each end one ask and start another; Undo opens the same one again. It counts in the period it was asked in, not while its task is deleted, and not when it came pending from Asana.
+One asking of a Review round or a round of a Decision request: who was asked (a person, an unrouted team or GitHub), when it reached them, the date they had, and when and how it ended. An answer given after it was settled without one is kept on it and changes nobody's lateness. Routing, handing over, a changed reviewer and a new round each end one ask and start another; Undo opens the same one again. It counts in the period it was asked in, not while its task is deleted, and not when it came pending from Asana.
 _Avoid_: Assignment, review request (that is what the Author sends)
 
 **Cycle time**:

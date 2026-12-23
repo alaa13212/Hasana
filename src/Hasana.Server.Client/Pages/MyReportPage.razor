@@ -1,6 +1,7 @@
 @attribute [Route(MyReportPage.ROUTE)]
 @inherits ActingComponentBase
 @using Hasana.Application.Reports
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IReportService Reports
@@ -82,6 +83,10 @@
     [Parameter, SupplyParameterFromQuery(Name = TO_QUERY)]
     public string? To { get; set; }
 
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     private ReportPeriod Picked => PERIODS.FirstOrDefault(period => Period is not null && ADDRESS_NAMES.GetValueOrDefault(period) == Period, ReportPeriod.ThreeMonths);
 
     private DateOnly? FirstDay => From.TryParseIsoDate(out DateOnly day) ? day : null;
@@ -121,7 +126,7 @@
 
     private string PeriodText(ReportPeriod period) => Localizer[$"ReportPeriod{period}"];
 
-    /// <summary><paramref name="dates" /> as days and months.</summary>
+    /// <summary><paramref name="dates" /> as days and months, with the year where the day alone is not clear.</summary>
     private string DatesText(ReportDates dates) =>
-        new DateRange(dates.From, dates.To).Join(day => day.ToDayAndMonth(_report!.Dates.To));
+        new DateRange(dates.From, dates.To).Join(day => Calendar?.Today is { } today ? day.ToDayAndMonth(today) : day.ToShortDate());
 }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
@@ -67,6 +68,31 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal((2, 0), await AskedAndLateAsync(_cast.Sara));
         Assert.Equal((2, 2), await AskedAndLateAsync(_cast.Huda));
+    }
+
+    [Fact]
+    public async Task Someone_whose_answer_is_no_longer_needed_is_not_late_while_a_required_reviewer_is_waited_on()
+    {
+        await _cast.Lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _cast.ProjectId, RequiredReviewerIds = [_cast.Lina.Id] }, Ct);
+        long task = await RequestedAsync(new DeliverableForm { ReviewerIds = [_cast.Lina.Id, _cast.Huda.Id, _cast.Sara.Id], Rule = ApprovalRule.AnyOne });
+        GoTo(14);
+        await AnswerAsync(_cast.Huda, task);
+
+        Assert.Equal((1, 0), await AskedAndLateAsync(_cast.Sara));
+        Assert.Equal((1, 1), await AskedAndLateAsync(_cast.Huda));
+        Assert.Equal((1, 1), await AskedAndLateAsync(_cast.Lina));
+    }
+
+    [Fact]
+    public async Task An_answer_given_after_the_round_was_decided_counts_in_the_time_to_answer_and_makes_nobody_late()
+    {
+        long task = await RequestedAsync(_cast.Sara, _cast.Huda);
+        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromHours(1));
+        await AnswerAsync(_cast.Huda, (task, Verdict.RequestChanges));
+        GoTo(14);
+        await AnswerAsync(_cast.Sara, task);
+
+        Assert.Equal(new ReviewFigures { Asked = 1, TypicalAnswer = TimeSpan.FromDays(4) }, (await ReadAsync(_cast.Sara)).Reviews);
     }
 
     [Fact]

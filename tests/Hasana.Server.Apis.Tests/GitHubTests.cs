@@ -388,6 +388,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await ChangeAsync(named);
 
         DeliverableView taken = await OnlyAsync();
+        Assert.Equal([AskEnding.TakenBack], await GitHubAsksAsync());
         Assert.Equal((false, 2), (taken.PullRequest!.IsDeciding, taken.Rounds.Count));
         Assert.Equal(["Sara Nasser"], taken.WaitingOn.Select(person => person.Name));
     }

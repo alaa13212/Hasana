@@ -26,6 +26,7 @@ internal partial class AddRoundAsks : Migration
                 asked_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 due_date = table.Column<DateOnly>(type: "date", nullable: false),
                 ended_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                answered_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 ending = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
                 is_passed_on = table.Column<bool>(type: "boolean", nullable: false),
                 is_from_import = table.Column<bool>(type: "boolean", nullable: false)
