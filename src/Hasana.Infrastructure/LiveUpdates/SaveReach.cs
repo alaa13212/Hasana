@@ -1,0 +1,61 @@
+using Hasana.Application.LiveUpdates;
+
+namespace Hasana.Infrastructure.LiveUpdates;
+
+/// <summary>What the changes of one save reach, gathered from its rows and then resolved against the database.</summary>
+internal sealed class SaveReach
+{
+    public HashSet<LiveItem> Items { get; } = new();
+
+    public List<long> TaskIds { get; } = new();
+
+    public List<long> ClosedAtChangedTaskIds { get; } = new();
+
+    public List<long> DescendantRoots { get; } = new();
+
+    /// <summary>The tasks whose readers or homes the save changed: the descendant roots and the tasks below them.</summary>
+    public HashSet<long> ResightedTaskIds { get; } = new();
+
+    public List<long> ReviewerDeliverableIds { get; } = new();
+
+    public List<long> TeamIds { get; } = new();
+
+    public HashSet<long> PersonIds { get; } = new();
+
+    public HashSet<long> AssigneeIds { get; } = new();
+
+    public HashSet<long> FormerAssigneeIds { get; } = new();
+
+    public HashSet<long> RoutingTeamIds { get; } = new();
+
+    public HashSet<long> ReseatedTeamIds { get; } = new();
+
+    public HashSet<long> DeactivationIds { get; } = new();
+
+    /// <summary>The projects whose readers or rows changed or that posted a Status update, which reach the portfolios listing them and the portfolios above those.</summary>
+    public HashSet<long> ListedProjectIds { get; } = new();
+
+    /// <summary>The portfolios whose name, visibility or readers changed, which reach the Overviews of the projects they list.</summary>
+    public HashSet<long> ListingPortfolioIds { get; } = new();
+
+    /// <summary>The portfolios whose items changed or that an Access request asks for, which reach their pages and the pages of the portfolios above them.</summary>
+    public HashSet<long> ShownPortfolioIds { get; } = new();
+
+    /// <summary>Whether the save changed a Number field, which reaches every Workload.</summary>
+    public bool IsEveryWorkloadReached { get; set; }
+
+    /// <summary>The items reached on their own, whose Workloads, portfolios and people the save leaves as they were.</summary>
+    public HashSet<LiveItem> LoneItems { get; } = new();
+
+    /// <summary>The deliverable kinds whose name or icon changed, which reach the tasks with a deliverable of theirs.</summary>
+    public HashSet<long> RestyledKindIds { get; } = new();
+
+    /// <summary>Whether the save changed the capacity every Intake shows.</summary>
+    public bool IsEveryIntakeReached { get; set; }
+
+    /// <summary>Whether the save changed the completion window every Backlog counts by.</summary>
+    public bool IsEveryBacklogReached { get; set; }
+
+    /// <summary>Adds the item of <paramref name="kind" /> with <paramref name="id" />.</summary>
+    public void Add(LiveItemKind kind, long id) => Items.Add(new LiveItem(kind, id));
+}

@@ -1,16 +1,18 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Import;
+using Hasana.Infrastructure.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Changes;
 
-internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImportedWork
+internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReach reach) : IImportedWork
 {
     /// <summary>How many files are queued for release at once.</summary>
     private const int FILES_PER_PAGE = 500;
@@ -59,16 +61,18 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs) : IImport
         IQueryable<Project> projects = db.Projects.IgnoreQueryFilters().Where(project => project.ImportLoadId == loadId && (gid == null || project.AsanaGid == gid));
         IQueryable<long> projectIds = projects.Select(project => project.Id);
         IQueryable<TaskItem> tasks = db.Tasks.IgnoreQueryFilters().Where(task => task.ImportLoadId == loadId && (gid == null || projectIds.Contains(task.ProjectId)));
+        IQueryable<Portfolio> portfolios = db.Portfolios.Where(portfolio => portfolio.ImportLoadId == loadId && (gid == null || portfolio.AsanaGid == gid));
         IQueryable<Attachment> files = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey != null
                                                                                                 && (tasks.Any(task => task.Id == attachment.TaskId) || projectIds.Contains(attachment.ProjectId!.Value)));
         await db.ChangeHoldingImportAsync(async () =>
         {
+            reach.Record(db, await reach.ReachOfImportedAsync(db, new ImportedReach(projects, portfolios, tasks), cancellationToken));
             await QueueReleasesAsync(files, cancellationToken);
             while (await tasks.Where(task => !db.Tasks.IgnoreQueryFilters().Any(child => child.ParentId == task.Id)).ExecuteDeleteAsync(cancellationToken) > 0)
             {
             }
 
-            await db.Portfolios.Where(portfolio => portfolio.ImportLoadId == loadId && (gid == null || portfolio.AsanaGid == gid)).ExecuteDeleteAsync(cancellationToken);
+            await portfolios.ExecuteDeleteAsync(cancellationToken);
             await projects.ExecuteDeleteAsync(cancellationToken);
             await db.ImportedDependencies.Where(dependency => dependency.LoadId == loadId && (gid == null || dependency.SourceGid == gid)).ExecuteDeleteAsync(cancellationToken);
             await db.ImportReportEntries.Where(entry => entry.LoadId == loadId && (gid == null || entry.SourceGid == gid)).ExecuteDeleteAsync(cancellationToken);

@@ -11,6 +11,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -121,6 +122,38 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         IReadOnlyList<InboxItemView> notices = await _workspace.Server.Api<IInboxService>(_workspace.Admin.Browser).GetItemsAsync(InboxQueue.Activity, Ct);
         Assert.Single(notices, item => item.Kind == NoticeKind.ImportFinished);
         Assert.DoesNotContain(notices, item => item.Kind is NoticeKind.Assigned or NoticeKind.MentionedYou);
+    }
+
+    [Fact]
+    public async Task Removing_the_trial_reaches_the_import_the_lists_and_the_projects_it_added()
+    {
+        await _crawl.CrawlAsync();
+        await _crawl.Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await _crawl.UntilLoadedAsync();
+        long project;
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            project = await db.Projects.Where(added => added.ImportLoadId != null).Select(added => added.Id).SingleAsync(Ct);
+
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_workspace.Admin.Browser);
+        ChangeSignal onImport = new();
+        ChangeSignal onList = new();
+        ChangeSignal onPortfolios = new();
+        ChangeSignal onProject = new();
+        await using IAsyncDisposable importWatch = await feed.WatchAsync(LiveItem.Import, onImport.SignalAsync);
+        await using IAsyncDisposable listWatch = await feed.WatchAsync(LiveItem.ProjectList, onList.SignalAsync);
+        await using IAsyncDisposable portfoliosWatch = await feed.WatchAsync(LiveItem.PortfolioList, onPortfolios.SignalAsync);
+        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, project), onProject.SignalAsync);
+        await onImport.DrainAsync();
+        await onList.DrainAsync();
+        await onPortfolios.DrainAsync();
+        await onProject.DrainAsync();
+
+        await _crawl.Load.RemoveTrialAsync(Ct);
+
+        await onImport.WaitAsync();
+        await onList.WaitAsync();
+        await onPortfolios.WaitAsync();
+        await onProject.WaitAsync();
     }
 
     [Fact]

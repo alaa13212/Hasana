@@ -60,6 +60,22 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
+    public async Task A_crawl_that_changes_only_what_a_portfolio_lists_reaches_an_admin_watching_the_mapping()
+    {
+        _crawl.OfferPortfolios(("4001", "Launches", ["1001"]));
+        await _crawl.CrawlAsync();
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(LiveItem.ImportMapping, signal.SignalAsync);
+        await signal.DrainAsync();
+
+        _crawl.OfferPortfolios(("4001", "Launches", []));
+        await _crawl.CrawlAgainAsync();
+
+        await signal.WaitAsync();
+        Assert.Null((await RowAsync("Launches")).TeamName);
+    }
+
+    [Fact]
     public async Task Only_a_workspace_admin_sees_the_portfolio_rows_and_changes_a_team_of_one_while_the_import_is_open()
     {
         _crawl.OfferPortfolios(("4001", "Launches", ["1001"]), ("4002", "Shelved", []));
