@@ -169,7 +169,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Empty(page.FindAll("#record-decision-open"));
-        Assert.Contains(source, page.FindAll(".decision-table th").Select(heading => heading.TextContent.Trim()));
+        Assert.Contains(source, page.FindAll(".decision-table .item-table-head > *").Select(heading => heading.TextContent.Trim()));
     }
 
     [Theory]

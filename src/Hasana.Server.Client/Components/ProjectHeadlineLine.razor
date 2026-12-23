@@ -53,11 +53,7 @@
         {
             <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
         }
-        @if (Dates is not null)
-        {
-            @Dates
-        }
-        else if (Headline.TargetFinish is { } finish)
+        @if (Headline.TargetFinish is { } finish)
         {
             <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@(IsBrief ? Localizer["TargetFinish"].Value : null)">
                 <span class="@(IsBrief ? "sr-only" : Headline.IsLate ? null : "text-muted")">@Localizer["TargetFinish"]</span>
@@ -83,10 +79,6 @@
     /// <summary>What the project reports at a glance: a Delivery project its progress, Status and Target finish; a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]
     public ProjectHeadline Headline { get; set; } = null!;
-
-    /// <summary>What a Delivery project shows of its dates in place of the Target finish alone, such as the dates it lets the reader change; null for the Target finish.</summary>
-    [Parameter]
-    public RenderFragment? Dates { get; set; }
 
     /// <summary>Whether the line stands in a table's cell, where the done tasks are told in figures alone.</summary>
     [Parameter]

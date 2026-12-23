@@ -10,8 +10,8 @@
 @inject IAsanaImportService Import
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="flex max-w-3xl flex-col gap-6">
-    <PageHeading Text="@Localizer["ImportFromAsana"]" Actions="CrawlButtons"/>
+<SettingsLayout Heading="@Localizer["ImportFromAsana"]" Actions="CrawlButtons">
+    <ChildContent>
 
     @if (!Person.IsWorkspaceAdmin)
     {
@@ -26,7 +26,7 @@
         }
         else
         {
-            <PageSection Id="asana-token" Heading="@Localizer["AsanaToken"]">
+            <PageSection Id="asana-token" Heading="@Localizer["AsanaToken"]" Hint="@(_view.IsClosed ? null : Localizer["AsanaTokenHint"].Value)">
                 @if (_view.Token is { } token)
                 {
                     <p id="asana-token-saved">@Localizer.WithUserText("AsanaTokenSaved", new LeftToRightText(token.Ending), token.SavedByName, token.SavedAt.LocalDateTime)</p>
@@ -37,7 +37,6 @@
                 }
                 else
                 {
-                    <p class="text-muted text-sm">@Localizer["AsanaTokenHint"]</p>
                     <RefusalForm Id="asana-token-form" Model="_tokenForm" Send="SaveTokenAsync" SubmitText="@Localizer[_view.Token is null ? "Save" : "AsanaReplaceToken"]" OnAccepted="ReadTokenAsync">
                         <FormSection>
                             <TextField Id="asana-token-input" Label="@Localizer["AsanaToken"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr" AutoComplete="off"
@@ -167,7 +166,8 @@
             }
         }
     }
-</div>
+    </ChildContent>
+</SettingsLayout>
 
 @code {
     private static readonly LeftToRightText BRAND = new("Asana");

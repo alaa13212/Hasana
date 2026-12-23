@@ -7,9 +7,7 @@
 @inject IOrganisationSettingsService SettingsService
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="flex max-w-xl flex-col gap-6">
-    <PageHeading Text="@Localizer["OrganisationSettings"]"/>
-
+<SettingsLayout Heading="@Localizer["OrganisationSettings"]">
     @if (!Person.IsWorkspaceAdmin)
     {
         <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
@@ -20,23 +18,25 @@
     }
     else
     {
-        <RefusalForm Model="_form" Send="ChangeAsync" SubmitText="@Localizer["SaveChanges"]" OnAccepted="ShowSavedAsync">
-            <NumberField Id="member-capacity" Label="@Localizer.Name(OrganisationSetting.MemberCapacity)" Hint="@Localizer["MemberCapacityHint"]"
-                         @bind-Value="_form.MemberCapacity"/>
-            <NumberField Id="backlog-completion-window" Label="@Localizer.Name(OrganisationSetting.BacklogCompletionWindow)"
-                         Hint="@Localizer["BacklogCompletionWindowHint"]" @bind-Value="_form.BacklogCompletionWindowDays"/>
-            <NameListField TItem="string" Id="due-date-reasons" NameOf="name => name" Rename="(_, name) => name" NewItem="() => string.Empty" Legend="@Localizer.Name(OrganisationSetting.DueDateReasonPresets)" AddText="@Localizer["AddReason"]"
-                           RowLabel="ReasonLabel" FixedLast="@Localizer["OtherReason"]" MaxLength="OrganisationSettings.MAX_DUE_DATE_REASON_PRESET_LENGTH"
-                           @bind-Value="_form.DueDateReasonPresets"/>
-            <NumberField Id="attachment-size-limit" Label="@Localizer["AttachmentSizeLimitMegabytes"]"
-                         Hint="@Localizer["AttachmentSizeLimitHint", _uploadCeilingMegabytes]" @bind-Value="_form.AttachmentSizeLimitMegabytes"/>
-            <ToggleField Id="authenticator-code-required" Label="@Localizer.Name(OrganisationSetting.AuthenticatorCodeRequirement)"
-                         @bind-Value="_form.IsAuthenticatorCodeRequired"/>
-        </RefusalForm>
-        @if (_isSaved)
-        {
-            <p class="text-success" role="status">@Localizer["ChangesSaved"]</p>
-        }
+        <section class="flex flex-col gap-2">
+            <RefusalForm Model="_form" Send="ChangeAsync" SubmitText="@Localizer["SaveChanges"]" OnAccepted="ShowSavedAsync">
+                <NumberField Id="member-capacity" Label="@Localizer.Name(OrganisationSetting.MemberCapacity)" Hint="@Localizer["MemberCapacityHint"]"
+                             @bind-Value="_form.MemberCapacity"/>
+                <NumberField Id="backlog-completion-window" Label="@Localizer.Name(OrganisationSetting.BacklogCompletionWindow)"
+                             Hint="@Localizer["BacklogCompletionWindowHint"]" @bind-Value="_form.BacklogCompletionWindowDays"/>
+                <NameListField TItem="string" Id="due-date-reasons" NameOf="name => name" Rename="(_, name) => name" NewItem="() => string.Empty" Legend="@Localizer.Name(OrganisationSetting.DueDateReasonPresets)" AddText="@Localizer["AddReason"]"
+                               RowLabel="ReasonLabel" FixedLast="@Localizer["OtherReason"]" MaxLength="OrganisationSettings.MAX_DUE_DATE_REASON_PRESET_LENGTH"
+                               @bind-Value="_form.DueDateReasonPresets"/>
+                <NumberField Id="attachment-size-limit" Label="@Localizer["AttachmentSizeLimitMegabytes"]"
+                             Hint="@Localizer["AttachmentSizeLimitHint", _uploadCeilingMegabytes]" @bind-Value="_form.AttachmentSizeLimitMegabytes"/>
+                <ToggleField Id="authenticator-code-required" Label="@Localizer.Name(OrganisationSetting.AuthenticatorCodeRequirement)"
+                             @bind-Value="_form.IsAuthenticatorCodeRequired"/>
+            </RefusalForm>
+            @if (_isSaved)
+            {
+                <p class="text-success" role="status">@Localizer["ChangesSaved"]</p>
+            }
+        </section>
 
         <WeeklyCapacityDefaults/>
 
@@ -48,7 +48,7 @@
 
         <ReleaseLine/>
     }
-</div>
+</SettingsLayout>
 
 @code {
     /// <summary>Where the Organisation settings page lives.</summary>

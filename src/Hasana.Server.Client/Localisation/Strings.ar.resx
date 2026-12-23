@@ -6600,4 +6600,22 @@
   <data name="WaitingColumn" xml:space="preserve">
     <value>الانتظار</value>
   </data>
+  <data name="Progress" xml:space="preserve">
+    <value>التقدم</value>
+  </data>
+  <data name="IntakeAgeMinutes" xml:space="preserve">
+    <value>{0} د</value>
+  </data>
+  <data name="IntakeAgeNow" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="NoStatusYet" xml:space="preserve">
+    <value>لا حالة بعد</value>
+  </data>
+  <data name="EditProjectDescription" xml:space="preserve">
+    <value>عدّل الوصف</value>
+  </data>
+  <data name="DecisionsOutcome" xml:space="preserve">
+    <value>النتيجة</value>
+  </data>
 </root>

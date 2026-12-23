@@ -7,7 +7,7 @@
     {
         <div class="flex flex-col gap-1">
             <p id="milestone-progress" class="text-sm">@Localizer["ProgressMilestones", progress.ReachedCount, progress.Count]</p>
-            <progress class="progress w-full" value="@progress.ReachedCount" max="@progress.Count" aria-labelledby="milestone-progress"></progress>
+            <progress class="progress w-full h-1.5" value="@progress.ReachedCount" max="@progress.Count" aria-labelledby="milestone-progress"></progress>
         </div>
     }
     <ItemList TItem="MilestoneView" Id="overview-milestones" Items="Milestones.Listed" IsPlain="true" EmptyText="@Localizer["NoMilestones"]" ItemKey="@(milestone => milestone.TaskId)"
@@ -32,7 +32,7 @@
     </ItemList>
     @if (Milestones.Progress.Count > 0)
     {
-        <a id="project-milestones-all" class="btn btn-ghost btn-sm self-start" href="@AllHref">@Localizer["AllMilestones"]</a>
+        <a id="project-milestones-all" class="btn btn-ghost btn-sm -ms-3 self-start" href="@AllHref">@Localizer["AllMilestones"]</a>
     }
 </PageSection>
 

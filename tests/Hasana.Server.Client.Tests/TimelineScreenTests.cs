@@ -286,7 +286,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Assert.Equal("ltr", page.Find(".timeline-grid").Closest("[dir]")?.GetAttribute("dir"));
         Assert.All(page.FindAll(".timeline-name"), name => Assert.Equal("ltr", name.Closest("[dir], bdi")?.GetAttribute("dir")));
         Assert.Equal(columns, page.FindAll("#timeline-grid [role=columnheader]").Select(head => head.TextContent.Trim()));
-        Assert.Equal(["Sketch the hero", "Mona Al-Saud", new DateOnly(2026, 12, 6).ToString("d", CultureInfo.CurrentCulture), new DateOnly(2026, 12, 10).ToString("d", CultureInfo.CurrentCulture)],
+        Assert.Equal(["Sketch the hero", "Mona Al-Saud", new DateOnly(2026, 12, 6).ToString("d MMM", CultureInfo.CurrentCulture), new DateOnly(2026, 12, 10).ToString("dddd", CultureInfo.CurrentCulture)],
             page.FindAll("#timeline-grid-task-20 [role=cell]").Select(cell => cell.TextContent.Trim()));
         Assert.Equal(page.FindAll(".timeline-canvas .timeline-row").Count, page.FindAll("#timeline-grid .timeline-row").Count);
     }

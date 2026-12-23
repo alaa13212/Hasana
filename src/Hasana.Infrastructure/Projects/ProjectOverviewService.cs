@@ -113,7 +113,8 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         IQueryable<TaskItem> open = db.TasksListedBy(projectId).AsNoTracking().Where(scope.Tasks)
             .Where(task => task.ClosedAt == null);
         return new OverviewCounts(await CountAsync(open, new FilterRequest(OverviewCounts.IntakeFilter(), scope), cancellationToken),
-            await CountAsync(open, new FilterRequest(OverviewCounts.ReviewFilter(), scope), cancellationToken), await CountAsync(open, new FilterRequest(OverviewCounts.DecisionFilter(), scope), cancellationToken));
+            await CountAsync(open, new FilterRequest(OverviewCounts.ReviewFilter(), scope), cancellationToken), await CountAsync(open, new FilterRequest(OverviewCounts.DecisionFilter(), scope), cancellationToken),
+            await CountAsync(open, new FilterRequest(OverviewCounts.LateFilter(), scope), cancellationToken));
     }
 
     private async Task<int> CountAsync(IQueryable<TaskItem> open, FilterRequest request, CancellationToken cancellationToken)

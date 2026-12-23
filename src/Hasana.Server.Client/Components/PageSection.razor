@@ -20,6 +20,10 @@
             @Actions
         </div>
     }
+    @if (Hint is not null)
+    {
+        <p class="section-hint">@Hint</p>
+    }
     @ChildContent
 </section>
 
@@ -39,6 +43,10 @@
     /// <summary>Classes added to the section, such as <c>task-section</c>.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>One line under the heading on what the section is for; null for none.</summary>
+    [Parameter]
+    public string? Hint { get; set; }
 
     /// <summary>What stands right after the heading, such as a count; null for nothing.</summary>
     [Parameter]

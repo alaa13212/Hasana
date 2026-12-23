@@ -20,7 +20,7 @@
         <div class="workload-name is-head"><span class="workload-who" dir="@Language.Current.HtmlDirection">@Localizer["Members"]</span></div>
         @foreach (DateOnly week in Workload.WeekStarts)
         {
-            <div @key="week" class="@($"workload-week {(week == Workload.CurrentWeek ? "is-current" : null)}")"><bdi>@week.ToShortDate()</bdi></div>
+            <div @key="week" class="@($"workload-week {(week == Workload.CurrentWeek ? "is-current" : null)}")"><bdi title="@week.ToShortDate()">@week.ToDayAndMonth(Workload.CurrentWeek)</bdi></div>
         }
         @foreach (WorkloadGroup group in Workload.Groups)
         {

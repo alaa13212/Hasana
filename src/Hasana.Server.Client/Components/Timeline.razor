@@ -23,27 +23,28 @@
 
 @if (_calendar is { } calendar && _scale is { } scale)
 {
+    <div class="view-toolbar timeline-tools">
+        <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Class="is-segmented" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
+        <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
+        @if (_unscheduled.Count > 0)
+        {
+            <ActionButton Id="timeline-unscheduled-toggle" Class="@($"btn-sm timeline-unscheduled-toggle {(_isUnscheduledOpen ? "btn-soft" : "btn-ghost")}")" Text="@Localizer["Unscheduled"]" OnClick="() => _isUnscheduledOpen = !_isUnscheduledOpen"
+                          aria-expanded="@(_isUnscheduledOpen ? "true" : "false")" aria-controls="@UNSCHEDULED_ID">
+                @Localizer["Unscheduled"]
+                <span class="badge badge-sm">@_unscheduled.Count.ToString(CultureInfo.CurrentCulture)</span>
+            </ActionButton>
+        }
+        @Tools
+    </div>
     <div id="timeline" class="timeline">
-        <div class="timeline-tools">
-            <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
-            <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
-            @if (_unscheduled.Count > 0)
-            {
-                <ActionButton Id="timeline-unscheduled-toggle" Class="@($"btn-sm timeline-unscheduled-toggle {(_isUnscheduledOpen ? "btn-soft" : "btn-ghost")}")" Text="@Localizer["Unscheduled"]" OnClick="() => _isUnscheduledOpen = !_isUnscheduledOpen"
-                              aria-expanded="@(_isUnscheduledOpen ? "true" : "false")" aria-controls="@UNSCHEDULED_ID">
-                    @Localizer["Unscheduled"]
-                    <span class="badge badge-sm">@_unscheduled.Count.ToString(CultureInfo.CurrentCulture)</span>
-                </ActionButton>
-            }
-        </div>
         @if (_rows.All(row => row.Kind == TimelineRowKind.Band))
         {
-            <p id="timeline-empty" class="text-muted">@Localizer["TimelineEmpty"]</p>
+            <EmptyLine Id="timeline-empty" Text="@Localizer["TimelineEmpty"]"/>
         }
         <div @ref="_main" class="timeline-main">
             <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
                  style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
-                <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
+                <TimelineGrid Rows="_rows" Today="calendar.Today" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
                 <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
                     <TimelineHeader Scale="scale" Lines="_lines" CanMove="Detail.CanEdit"/>
                     <div class="timeline-body">
@@ -132,6 +133,10 @@ else
     /// <summary>The Delivery project whose tasks and dates the Timeline lays out, as a chart or, on a phone, as an agenda.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>What picks the tasks shown, at the end of the toolbar; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
 
     /// <summary>The id of the task whose pane is open; null for none.</summary>
     [Parameter]

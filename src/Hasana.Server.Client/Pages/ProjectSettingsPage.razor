@@ -22,11 +22,7 @@ else if (_settings is not { } settings)
 }
 else
 {
-    <div class="flex max-w-3xl flex-col gap-8">
-        <div class="flex flex-col gap-2">
-            <Breadcrumbs Items="Crumbs(settings)"/>
-            <PageHeading Text="@Localizer["ProjectSettings"]"/>
-        </div>
+    <SettingsLayout Heading="@Localizer["ProjectSettings"]" Crumbs="Crumbs(settings)">
 
         <RefusalAlert Refusal="Refusal"/>
 
@@ -49,21 +45,19 @@ else
                            NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
         }
 
-        <PageSection Id="delete-project-section" Heading="@Localizer["DeleteProject"]">
+        <PageSection Id="delete-project-section" Class="danger-section" Heading="@Localizer["DeleteProject"]">
             @if (settings.CanDelete)
             {
-                <div>
-                    <ConfirmButton Id="delete-project" Class="btn-error btn-outline" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
+                <ConfirmButton Id="delete-project" Class="btn-error btn-outline self-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
                         <Message>@Localizer.WithUserText("DeleteProjectIntro", settings.Name, DeletionRetention.DAYS)</Message>
                     </ConfirmButton>
-                </div>
             }
             else
             {
                 <SettingNote Id="delete-project-note" Key="DeleteProjectChangeNote" TeamName="@settings.TeamName"/>
             }
         </PageSection>
-    </div>
+    </SettingsLayout>
 }
 
 @code {

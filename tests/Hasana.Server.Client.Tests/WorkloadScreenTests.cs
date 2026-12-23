@@ -52,15 +52,16 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Workload of Art", "6 a week", "Work in this view", "Other work", "Private tasks", "Over capacity")]
-    [InlineData("ar", "عبء عمل Art", "السعة: 6 في الأسبوع", "عمل هذا العرض", "عمل آخر", "مهام خاصة", "تجاوز السعة")]
+    [InlineData("en", "Workload", "6 a week", "Work in this view", "Other work", "Private tasks", "Over capacity")]
+    [InlineData("ar", "عبء العمل", "السعة: 6 في الأسبوع", "عمل هذا العرض", "عمل آخر", "مهام خاصة", "تجاوز السعة")]
     public void The_grid_shows_each_member_by_week_with_their_capacity_and_a_legend(string code, string title, string capacity, string view, string other, string hidden, string over)
     {
         UseLanguage(code);
 
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
-        Assert.Equal(title, page.Find("h1").TextContent.Trim());
+        Assert.Equal("Art", page.Find("h1").TextContent.Trim());
+        Assert.Equal(title, page.Find("#team-views [aria-selected=true]").TextContent.Trim());
         Assert.Equal("Art", page.Find("#workload-team-1 h2").TextContent.Trim());
         Assert.Equal("Mona Al-Saud", page.Find("#workload-member-1-4 .workload-person").TextContent.Trim());
         Assert.Equal(capacity, page.Find("#workload-member-1-4 .workload-capacity").TextContent);
@@ -236,8 +237,8 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Workload of Programme", "Portfolios")]
-    [InlineData("ar", "عبء عمل Programme", "المحافظ")]
+    [InlineData("en", "Workload", "Portfolios")]
+    [InlineData("ar", "عبء العمل", "المحافظ")]
     public void A_portfolios_Workload_groups_its_rows_by_team_with_no_Intake_row_and_watches_the_portfolio(string code, string title, string portfolios)
     {
         UseLanguage(code);

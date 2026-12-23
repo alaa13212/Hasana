@@ -36,7 +36,7 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Equal(settings, shell.Find("#account-menu").GetAttribute("title"));
         Assert.Equal(home, shell.Find(".drawer-side a[href='']").TextContent);
         Assert.Equal(language, shell.Find("dialog h2").TextContent);
-        Assert.Equal(signOut, shell.Find("#sign-out").TextContent);
+        Assert.Equal(signOut, shell.Find("#sign-out").TextContent.Trim());
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.NotNull(shell.Find("nav.navbar"));
         Assert.NotNull(shell.Find(".drawer > input.drawer-toggle"));
         shell.Find("#account-menu").Click();
-        Assert.NotNull(shell.Find(".dropdown > .dropdown-content > ul.menu"));
+        Assert.NotNull(shell.Find(".dropdown > .dropdown-content.action-menu"));
         IElement dialog = shell.Find("dialog.modal");
         Assert.Equal(dialog.Id, shell.Find("[command=show-modal]").GetAttribute("commandfor"));
     }
@@ -281,7 +281,7 @@ public sealed class ShellTests : LocalisedContextBase
 
         IElement link = shell.Find(".dropdown-content #account-authenticator-code");
         Assert.Equal(AuthenticatorCodePage.ROUTE, link.GetAttribute("href"));
-        Assert.Equal("Authenticator code", link.TextContent);
+        Assert.Equal("Authenticator code", link.TextContent.Trim());
     }
 
     [Theory]

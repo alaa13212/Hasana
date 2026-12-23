@@ -111,11 +111,10 @@ else
                               OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                 }
             </div>
-            @if (IsList || IsBoard || IsTimeline)
+            @if (IsList || IsBoard)
             {
-                LocalizedString shown = CompletionFilters.SummaryOf(detail, Localizer);
                 <div class="view-toolbar">
-                    @if (detail.CanEdit && !IsTimeline)
+                    @if (detail.CanEdit)
                     {
                         <ActionButton Id="add-task" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" OnClick="() => _arrangement!.BeginAddAsync()">
                             <Icon Name="IconName.Plus" Class="size-4"/>
@@ -123,22 +122,8 @@ else
                         </ActionButton>
                     }
                     <div class="view-tools">
-                        <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                       Summary="@shown" ToggleLabel="@Localizer["FilterTasks", shown]">
-                            @if (IsTimeline)
-                            {
-                                <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>
-                            }
-                            else
-                            {
-                                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync"
-                                                   OnGroupDone="GroupDone"/>
-                            }
-                        </FilterBuilder>
-                        @if (!IsTimeline)
-                        {
-                            <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
-                        }
+                        @FilterOf(detail)
+                        <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                     </div>
                 </div>
             }
@@ -148,7 +133,7 @@ else
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Dates="detail.Dates" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Dates="detail.Dates" Today="_calendar?.Today" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenAsync(id, false)"/>
                 }
                 else
                 {
@@ -161,7 +146,7 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Tools="TimelineTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenAsync(id, false)" OnOpenName="id => OpenAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsBoard)
             {
@@ -421,4 +406,18 @@ else
 
         return Task.CompletedTask;
     }
+
+    private RenderFragment TimelineTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
+
+    private RenderFragment FilterOf(ProjectDetail detail) => @<FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
+                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer)]">
+        @if (IsTimeline)
+        {
+            <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>
+        }
+        else
+        {
+            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
+        }
+    </FilterBuilder>;
 }

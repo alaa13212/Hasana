@@ -23,40 +23,47 @@ else if (_project is not { } project)
 }
 else
 {
-    <div class="flex max-w-3xl flex-col gap-4">
-        <div class="flex flex-col gap-2">
-            <Breadcrumbs Items="Crumbs(project)"/>
-            <PageHeading Text="@Heading"/>
-        </div>
+    <div class="update-page">
+        <PageHeading Text="@Heading" Crumbs="Crumbs(project)"/>
 
         <RefusalAlert Refusal="Refusal ?? _notAllowed"/>
 
         @if (_notAllowed is null)
         {
-            @if (_progress is { } progress)
-            {
-                <PageSection Id="status-update-snapshot" Heading="@Localizer[IsEditing ? "ProgressAtPosting" : "ProgressNow"]" Class="rounded-box border border-base-300 bg-base-100 p-4">
-                    <ProgressFacts Id="status-update-snapshot-facts" Progress="progress"/>
-                </PageSection>
-            }
-            <RefusalForm @key="_form" TModel="StatusUpdateContentBase" Id="status-update-form" Model="_form" Send="SendAsync" Class="max-w-3xl!"
+            <RefusalForm @key="_form" TModel="StatusUpdateContentBase" Id="status-update-form" Model="_form" Send="SendAsync" Class="field-form update-form"
                          SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="Leave" OnRefused="ReadOvertakenAsync">
-                <FormSection>
-                    <OptionField TValue="StatusUpdateValue?" Id="status-update-value" Label="@Localizer["StatusUpdateValueLabel"]" Items="VALUES" ItemText="value => Localizer.Name(value!.Value)"
-                                 @bind-Value="_form.Value">
-                        <Control Context="choice">
-                            <ChoiceChips TValue="StatusUpdateValue?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
-                                         IsPicked="value => value == choice.Value" ValueChanged="choice.ValueChanged"/>
-                        </Control>
-                    </OptionField>
-                    <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Title"/>
-                    <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId"
-                                   @bind-Value="_form.CurrentProgress"/>
-                    <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.NextSteps"/>
-                </FormSection>
+                <ChildContent>
+                    <FormSection>
+                        <p class="field-name">@Localizer["StatusUpdateValueLabel"]</p>
+                        <OptionField TValue="StatusUpdateValue?" Id="status-update-value" Label="@Localizer["StatusUpdateValueLabel"]" Items="VALUES" ItemText="value => Localizer.Name(value!.Value)"
+                                     @bind-Value="_form.Value">
+                            <Control Context="choice">
+                                <ChoiceChips TValue="StatusUpdateValue?" Id="@choice.Id" Class="is-status" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
+                                             IsPicked="value => value == choice.Value" ValueChanged="choice.ValueChanged"/>
+                            </Control>
+                        </OptionField>
+                        <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Title"/>
+                        <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId"
+                                       @bind-Value="_form.CurrentProgress"/>
+                        <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.NextSteps"/>
+                        @if (_progress is { } progress)
+                        {
+                            <div id="status-update-snapshot" class="update-snapshot">
+                                <p class="field-name">@Localizer[IsEditing ? "ProgressAtPosting" : "ProgressNow"]</p>
+                                <ProgressFacts Id="status-update-snapshot-facts" Progress="progress"/>
+                            </div>
+                        }
+                    </FormSection>
+                </ChildContent>
+                <BesideSubmit>
+                    <a id="status-update-cancel" class="btn btn-ghost" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["Cancel"]</a>
+                </BesideSubmit>
             </RefusalForm>
         }
-        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["Cancel"]</a>
+        else
+        {
+            <a id="status-update-cancel" class="btn btn-ghost self-start" href="@ProjectLink.OverviewPathOf(ProjectId)">@Localizer["Cancel"]</a>
+        }
     </div>
 }
 

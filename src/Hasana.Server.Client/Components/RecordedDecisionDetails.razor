@@ -15,7 +15,7 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<Modal Id="@Id" Title="@Localizer["RecordedDecision"]" BoxClass="max-w-2xl">
+<Modal Id="@Id" Title="@Localizer["RecordedDecision"]" BoxClass="is-wide">
     <div id="@($"{Id}-body")" class="flex flex-col gap-4">
         <RefusalAlert Refusal="Refusal"/>
         @if (_shown is not { } shown || shown.Summary.Id != DecisionId)
@@ -50,7 +50,7 @@
             {
                 <SupersededByNote Id="@($"{Id}-superseded-by")" Decision="newer" OnOpen="OpenOther"/>
             }
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1.5">
                 <p id="@($"{Id}-what")" class="text-lg font-semibold wrap-break-word"><UserText Text="@shown.Summary.What"/></p>
                 <p class="text-muted flex flex-wrap gap-x-3 text-sm">
                     <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", shown.Summary.DecidedOn.ToShortDate()]</span>
@@ -63,15 +63,15 @@
             </div>
             @if (shown.CanEdit)
             {
-                <div class="flex flex-wrap gap-2">
-                    <ActionButton Id="@($"{Id}-edit-open")" Class="btn-sm" Text="@Localizer["Edit"]" OnClick="StartEditAsync"/>
+                <div class="-ms-3 -mt-2 flex flex-wrap">
+                    <ActionButton Id="@($"{Id}-edit-open")" Class="btn-ghost btn-sm" LeadingIcon="IconName.Pencil" Text="@Localizer["Edit"]" OnClick="StartEditAsync"/>
                     @if (shown.Summary.IsWithdrawn)
                     {
-                        <ActionButton Id="@($"{Id}-reinstate")" Class="btn-sm" Text="@Localizer["RecordedDecisionReinstate"]" OnClick="ReinstateAsync"/>
+                        <ActionButton Id="@($"{Id}-reinstate")" Class="btn-ghost btn-sm" Text="@Localizer["RecordedDecisionReinstate"]" OnClick="ReinstateAsync"/>
                     }
                     else
                     {
-                        <ActionButton Id="@($"{Id}-withdraw")" Class="btn-sm" Text="@Localizer["RecordedDecisionWithdraw"]" OnClick="WithdrawAsync"/>
+                        <ActionButton Id="@($"{Id}-withdraw")" Class="btn-ghost btn-sm" Text="@Localizer["RecordedDecisionWithdraw"]" OnClick="WithdrawAsync"/>
                     }
                 </div>
             }

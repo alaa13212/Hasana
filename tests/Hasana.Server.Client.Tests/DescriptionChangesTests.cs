@@ -57,7 +57,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
         Assert.Equal((TASK, REVISION), (Server.Sent<ITaskActivityService, long>(service => service.GetDescriptionChangesAsync(0, 0, default)).Single(), Server.Sent<ITaskActivityService, long>(service => service.GetDescriptionChangesAsync(0, 0, default), 1).Single()));
         IElement dialog = feed.Find($"#description-changes-{REVISION}-dialog");
         Assert.Equal(title, dialog.QuerySelector("h2")!.TextContent);
-        Assert.Equal(close, dialog.QuerySelector(".modal-action button")!.TextContent);
+        Assert.Equal(close, dialog.QuerySelector(".dialog-close")!.GetAttribute("aria-label"));
         IElement[] lines = dialog.QuerySelector(".description-diff")!.Children.ToArray();
         Assert.Equal(["الخميس"], lines[0].QuerySelectorAll("del").Select(removed => removed.TextContent));
         Assert.Equal(["الأحد"], lines[0].QuerySelectorAll("ins").Select(added => added.TextContent));

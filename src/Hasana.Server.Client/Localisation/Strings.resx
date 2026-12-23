@@ -6600,4 +6600,22 @@
   <data name="WaitingColumn" xml:space="preserve">
     <value>Waiting</value>
   </data>
+  <data name="Progress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="IntakeAgeMinutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="IntakeAgeNow" xml:space="preserve">
+    <value>Just now</value>
+  </data>
+  <data name="NoStatusYet" xml:space="preserve">
+    <value>No status yet</value>
+  </data>
+  <data name="EditProjectDescription" xml:space="preserve">
+    <value>Edit the description</value>
+  </data>
+  <data name="DecisionsOutcome" xml:space="preserve">
+    <value>Outcome</value>
+  </data>
 </root>

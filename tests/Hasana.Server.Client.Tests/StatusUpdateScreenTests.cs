@@ -195,6 +195,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
     {
         IRenderedComponent<ProjectPage> page = ShowOverview();
 
+        page.Find($"#status-update-actions-{LATEST}-button").Click();
         Assert.Equal($"/projects/{DefaultServerAnswers.LAUNCH}/status-updates/{LATEST}/edit", page.Find($"#status-update-edit-{LATEST}").GetAttribute("href"));
         page.Find($"#status-update-delete-{LATEST}-confirm").Click();
         page.WaitForAssertion(() => Assert.Equal([LATEST], Server.Sent<IStatusUpdateService, long>(service => service.DeleteAsync(0, default))));
@@ -203,7 +204,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
             new StatusUpdateList(false, Update(LATEST, StatusUpdateValue.AtRisk) with { CanEdit = false }, []));
         IRenderedComponent<ProjectPage> reading = ShowOverview();
 
-        Assert.Empty(reading.FindAll($"#status-update-edit-{LATEST}, #status-update-delete-{LATEST}"));
+        Assert.Empty(reading.FindAll($"#status-update-actions-{LATEST}-button, #status-update-edit-{LATEST}, #status-update-delete-{LATEST}"));
     }
 
     [Theory]
@@ -217,7 +218,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         IRenderedComponent<StatusUpdateComposerPage> page = Compose(null);
 
         Assert.Equal(heading, page.Find("h1").TextContent);
-        Assert.Equal(progress, page.Find("#status-update-snapshot h2").TextContent);
+        Assert.Equal(progress, page.Find("#status-update-snapshot .field-name").TextContent);
         Assert.Contains("6", page.Find("#status-update-snapshot-facts").TextContent);
         Assert.Equal([onTrack, atRisk, offTrack, onHold, complete, dropped], page.FindAll("#status-update-value input").Select(input => input.GetAttribute("aria-label")));
         Assert.Equal(post, page.Find("#status-update-form button[type=submit]").TextContent);
@@ -262,7 +263,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         IRenderedComponent<StatusUpdateComposerPage> page = Compose(EARLIER);
 
         Assert.Equal(heading, page.Find("h1").TextContent);
-        Assert.Equal(progress, page.Find("#status-update-snapshot h2").TextContent);
+        Assert.Equal(progress, page.Find("#status-update-snapshot .field-name").TextContent);
         Assert.Equal(save, page.Find("#status-update-form button[type=submit]").TextContent);
         Assert.Contains("3", page.Find("#status-update-snapshot-facts").TextContent);
         Assert.True(page.Find("#status-update-value-OnTrack").HasAttribute("checked"));

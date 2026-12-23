@@ -6,15 +6,13 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["GitHub"]"/>
-
-@if (_settings is null)
-{
-    <LoadingOrRefusal Refusal="Refusal"/>
-}
-else
-{
-    <div class="flex max-w-xl flex-col gap-6 py-4">
+<SettingsLayout Heading="@Localizer["GitHub"]">
+    @if (_settings is null)
+    {
+        <LoadingOrRefusal Refusal="Refusal"/>
+    }
+    else
+    {
         <RefusalAlert Refusal="Refusal"/>
         <section class="flex flex-col gap-2">
             @if (_settings.App is { } app)
@@ -33,8 +31,8 @@ else
             }
         </section>
 
-        <p class="label whitespace-normal">@Localizer["GitHubWebhookAddress"]</p>
-        <code id="github-webhook-address" class="rounded-box bg-base-200 block p-2 text-sm break-all" dir="ltr">@_settings.WebhookAddress</code>
+        <p class="field-hint">@Localizer["GitHubWebhookAddress"]</p>
+        <code id="github-webhook-address" class="code-line" dir="ltr">@_settings.WebhookAddress</code>
 
         <PageSection Id="github-create" Heading="@Localizer["GitHubCreateApp"]">
             <RefusalForm Id="github-manifest-form" Model="_manifestForm" Send="StartAsync" SubmitText="@Localizer["GitHubCreate"]" OnAccepted="StateHasChanged">
@@ -51,8 +49,7 @@ else
             }
         </PageSection>
 
-        <PageSection Id="github-keys" Heading="@Localizer["GitHubPasteKeys"]">
-            <p class="text-muted text-sm">@Localizer["GitHubPasteKeysHint"]</p>
+        <PageSection Id="github-keys" Heading="@Localizer["GitHubPasteKeys"]" Hint="@Localizer["GitHubPasteKeysHint"]">
             <RefusalForm Id="github-keys-form" Model="_keysForm" Send="SaveKeysAsync" SubmitText="@Localizer["Save"]" OnAccepted="ForgetSecrets">
                 <FormSection>
                     <TextField Id="github-keys-server" Label="@Localizer["GitHubServerAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
@@ -65,8 +62,8 @@ else
                 </FormSection>
             </RefusalForm>
         </PageSection>
-    </div>
-}
+    }
+</SettingsLayout>
 
 @code {
     private readonly GitHubManifestForm _manifestForm = new();

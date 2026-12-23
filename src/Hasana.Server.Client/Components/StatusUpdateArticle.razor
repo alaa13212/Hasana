@@ -3,10 +3,25 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <article id="status-update-@Summary.Id" class="flex flex-col gap-3">
-    @if (!IsInHistory)
-    {
-        <StatusUpdateHeader Summary="Summary" IsHeading="true" IsStatusLate="IsStatusLate"/>
-    }
+    <div class="update-head">
+        @if (!IsInHistory)
+        {
+            <StatusUpdateHeader Summary="Summary" IsHeading="true" IsStatusLate="IsStatusLate"/>
+        }
+        @if (View.CanEdit)
+        {
+            <MoreActionsMenu Id="@($"status-update-actions-{Summary.Id}")" @bind-IsOpen="_isMenuOpen">
+                <a id="status-update-edit-@Summary.Id" class="btn btn-sm btn-ghost justify-start" href="@ProjectLink.StatusUpdateEditPathOf(View.ProjectId, Summary.Id)">
+                    <Icon Name="IconName.Pencil" Class="size-4"/>
+                    @Localizer["Edit"]
+                </a>
+                <ConfirmButton Id="@($"status-update-delete-{Summary.Id}")" Class="btn-sm btn-ghost justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]"
+                               Title="@Localizer["DeleteStatusUpdate"]" OnConfirm="() => OnDelete.InvokeAsync(Summary.Id)">
+                    <Message>@Localizer["DeleteStatusUpdateIntro"]</Message>
+                </ConfirmButton>
+            </MoreActionsMenu>
+        }
+    </div>
     @if (View.Progress is { } progress)
     {
         <ProgressFacts Id="@($"status-update-progress-{Summary.Id}")" Progress="progress"/>
@@ -14,31 +29,23 @@
     @if (View.CurrentProgressHtml.Length > 0)
     {
         <div>
-            <h4 class="text-sm font-semibold">@Localizer["CurrentProgress"]</h4>
+            <h4 class="update-heading">@Localizer["CurrentProgress"]</h4>
             <RichTextView Html="@View.CurrentProgressHtml" EmptyText="" id="@($"status-update-current-{Summary.Id}")" class="rich-text break-words"/>
         </div>
     }
     @if (View.NextStepsHtml.Length > 0)
     {
         <div>
-            <h4 class="text-sm font-semibold">@Localizer["NextSteps"]</h4>
+            <h4 class="update-heading">@Localizer["NextSteps"]</h4>
             <RichTextView Html="@View.NextStepsHtml" EmptyText="" id="@($"status-update-next-{Summary.Id}")" class="rich-text break-words"/>
-        </div>
-    }
-    @if (View.CanEdit)
-    {
-        <div class="flex flex-wrap gap-2">
-            <a id="status-update-edit-@Summary.Id" class="btn btn-sm btn-ghost" href="@ProjectLink.StatusUpdateEditPathOf(View.ProjectId, Summary.Id)">@Localizer["Edit"]</a>
-            <ConfirmButton Id="@($"status-update-delete-{Summary.Id}")" Class="btn-sm btn-ghost text-error" Text="@Localizer["Delete"]" Title="@Localizer["DeleteStatusUpdate"]"
-                           OnConfirm="() => OnDelete.InvokeAsync(Summary.Id)">
-                <Message>@Localizer["DeleteStatusUpdateIntro"]</Message>
-            </ConfirmButton>
         </div>
     }
     <StatusUpdateComments StatusUpdateId="Summary.Id" ProjectId="View.ProjectId" Comments="Comments" OnChanged="OnChanged"/>
 </article>
 
 @code {
+    private bool _isMenuOpen;
+
     /// <summary>Whether the project is Status late, which the header of the latest update marks.</summary>
     [Parameter]
     public bool IsStatusLate { get; set; }

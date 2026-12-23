@@ -118,4 +118,8 @@ public enum IconName
     Timeline,
     Decision,
     Subtask,
+    Logout,
+    Language,
+    PlugConnected,
+    PersonOff,
 }

@@ -12,10 +12,16 @@
     {
         <div class="form-buttons" @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@Buttons(_isSending)</div>
     }
+    else if (BesideSubmit is not null)
+    {
+        <div class="form-buttons">
+            @Submit
+            @BesideSubmit
+        </div>
+    }
     else
     {
-        <button type="submit" class="@ButtonClass" disabled="@_isSending"
-                @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@SubmitText</button>
+        @Submit
     }
 </EditForm>
 
@@ -45,6 +51,10 @@
     [Parameter]
     public RenderFragment<bool>? Buttons { get; set; }
 
+    /// <summary>What stands after the submit button, such as the way out of the form; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? BesideSubmit { get; set; }
+
     /// <summary>The form's fields.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
@@ -53,7 +63,7 @@
     [Parameter]
     public bool IsInline { get; set; }
 
-    /// <summary>Classes added to a form that is not inline, such as <c>composer</c>; null for none.</summary>
+    /// <summary>Classes added to the form, such as <c>composer</c>; null for one whose fields stand one under another, each under its name.</summary>
     [Parameter]
     public string? Class { get; set; }
 
@@ -69,9 +79,12 @@
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
 
-    private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class}".TrimEnd();
+    private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class ?? "field-form"}";
 
-    private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start";
+    private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start form-submit";
+
+    private RenderFragment Submit => @<button type="submit" class="@ButtonClass" disabled="@_isSending"
+                                              @onmousedown="() => _isPressing = true" @onmouseup="() => _isPressing = false" @onmouseleave="() => _isPressing = false">@SubmitText</button>;
 
     /// <summary>Where refusals about no single answer show.</summary>
     private FieldIdentifier WholeForm => new(Model, string.Empty);

@@ -1,10 +1,10 @@
 @using Hasana.Application.Agents
 @inject IStringLocalizer<Strings> Localizer
 
-<ItemList TItem="AgentClientView" Items="Clients" EmptyText="@EmptyText" ItemId="@(client => $"agent-client-{client.Id}")">
+<ItemList TItem="AgentClientView" Items="Clients" EmptyText="@EmptyText" IsPlain="true" ItemId="@(client => $"agent-client-{client.Id}")">
     <ItemTemplate Context="client">
         <div class="list-col-grow flex min-w-0 flex-col gap-1">
-            <p class="font-semibold"><UserText Text="@client.Name"/></p>
+            <p class="font-medium"><UserText Text="@client.Name"/></p>
             @foreach (string address in client.ReturnAddresses)
             {
                 <p class="text-muted text-sm break-all" dir="ltr">@address</p>

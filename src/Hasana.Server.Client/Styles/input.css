@@ -737,10 +737,6 @@
     }
 
     /* Page furniture */
-    :root {
-        scrollbar-gutter: stable;
-    }
-
     .page-title {
         font-size: 1.35rem;
         font-weight: 650;
@@ -750,6 +746,173 @@
 
     main > .page-title {
         margin-block-end: 1rem;
+    }
+
+    /* The pages before the shell: one narrow card under Hasana's name, a little above the middle of the window. */
+    .entry {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.75rem;
+        min-block-size: 100dvh;
+        padding: clamp(2.5rem, 14vh, 9rem) 1rem 2rem;
+        background: var(--color-base-200);
+        overflow-wrap: anywhere;
+    }
+
+    .entry:has(.entry-long) {
+        padding-block-start: 3.5rem;
+    }
+
+    .entry > .brand-block {
+        align-items: center;
+        gap: 0.5rem;
+        text-align: center;
+    }
+
+    .entry .brand {
+        font-size: 1.5rem;
+    }
+
+    .entry .brand-mark {
+        inline-size: 2rem;
+        block-size: 2rem;
+    }
+
+    .entry .brand-organisation {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-weight: 500;
+    }
+
+    .entry-card {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        inline-size: 100%;
+        max-inline-size: 26rem;
+        padding: 2rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+    }
+
+    .entry-card:has(.entry-long) {
+        max-inline-size: 32rem;
+    }
+
+    .entry-card > .page-title {
+        margin-block-end: 0.25rem;
+        text-wrap: balance;
+    }
+
+    .entry-card > p {
+        text-wrap: pretty;
+    }
+
+    .entry-card > .btn,
+    .entry-card .form-submit {
+        inline-size: 100%;
+        block-size: 2.75rem;
+    }
+
+    .entry-card > a.link {
+        align-self: center;
+        padding-block: 0.25rem;
+        font-size: 0.875rem;
+    }
+
+    .entry-card p + .field-form > fieldset:first-of-type {
+        margin-block-start: 0.5rem;
+    }
+
+    /* Setup asks in groups, each under its own small heading. */
+    .entry-card .field-form.field-form > fieldset + fieldset {
+        margin-block-start: 1.75rem;
+    }
+
+    .entry-card .field-form .fieldset-legend {
+        margin-block-end: 0.5rem;
+        font-size: 1rem;
+        font-weight: 650;
+    }
+
+    /* The language stands under the card as words, and shows itself a control under the pointer. */
+    .entry > .select {
+        inline-size: auto;
+        border-color: transparent;
+        background-color: transparent;
+        box-shadow: none;
+        font-size: 0.875rem;
+    }
+
+    .entry > .select > .label {
+        margin-inline-end: 0;
+        border: 0;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    }
+
+    .entry > .select:is(:hover, :focus-within) {
+        border-color: var(--color-base-300);
+        background-color: var(--color-base-100);
+    }
+
+    /* Facts one under another, each after its name. */
+    .fact-list {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 0.5rem 1.25rem;
+        padding-block: 0.875rem;
+        border-block: 1px solid var(--color-base-300);
+        font-size: 0.875rem;
+    }
+
+    .task-pane-body .fact-list {
+        padding-block: 0;
+        border: 0;
+    }
+
+    .task-pane-body:has(> .workload-week-task) {
+        gap: 0;
+    }
+
+    .fact-list dt {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    }
+
+    .fact-list dd {
+        font-weight: 500;
+    }
+
+    @media (width < 40rem) {
+        .entry {
+            padding-block-start: 2.5rem;
+        }
+
+        .entry-card {
+            padding: 1.5rem 1.25rem;
+        }
+    }
+
+    @media (pointer: coarse) {
+        .entry-card > .btn,
+        .entry-card .form-submit,
+        .entry > .select {
+            block-size: 2.95rem;
+        }
+    }
+
+    /* A page there is nothing on: what happened and the way back. */
+    .lost {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+        padding-block: clamp(3rem, 18vh, 11rem);
+        text-align: center;
+    }
+
+    .lost > .btn {
+        margin-block-start: 0.5rem;
     }
 
     /* Home: what to do now and next, and beside it what else is in play, which goes under the rest where there is no room. */
@@ -844,6 +1007,261 @@
         vertical-align: bottom;
     }
 
+    /* A project's Overview: one strip on how it is going, then what was said and planned, and beside it who and where. */
+    .overview {
+        display: flex;
+        flex-direction: column;
+        gap: 1.75rem;
+    }
+
+    .overview-main,
+    .overview-side {
+        display: contents;
+    }
+
+    .overview-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0;
+        border-block: 1px solid var(--color-base-300);
+    }
+
+    .overview-fact,
+    .overview-strip > .project-headline > span {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.2rem;
+        min-block-size: 4.25rem;
+        padding: 0.7rem 1.25rem 0.7rem 0;
+        padding-inline: 1.25rem;
+        text-decoration: none;
+    }
+
+    .overview-strip > :first-child > .overview-fact:first-child,
+    .overview-strip > .project-headline > span:first-child {
+        padding-inline-start: 0;
+    }
+
+    @media (width >= 40rem) {
+        .overview-strip .overview-fact + .overview-fact,
+        .overview-strip > #overview-counts-card > .overview-fact,
+        .overview-strip > .project-headline > span + span {
+            border-inline-start: 1px solid var(--color-base-300);
+        }
+    }
+
+    .overview-strip > .project-headline {
+        display: contents;
+    }
+
+    .fact-name,
+    .overview-strip > .project-headline .text-muted {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+        white-space: nowrap;
+    }
+
+    .fact-value,
+    .overview-strip > .project-headline .headline-value {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-block-size: 1.6rem;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    a.overview-fact .fact-value {
+        font-size: 1.125rem;
+    }
+
+    .fact-value .progress {
+        inline-size: 5.5rem;
+    }
+
+    .fact-value .status-badge {
+        padding-inline: 0;
+        font-size: 0.9375rem;
+        font-weight: 600;
+    }
+
+    .fact-value .project-dates-toggle {
+        margin-inline-start: -0.45rem;
+        font-size: 0.9375rem;
+        font-weight: 600;
+    }
+
+    a.overview-fact {
+        flex: 0 1 auto;
+        transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    a.overview-fact:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    .overview-fact.is-none .fact-value {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-weight: 400;
+    }
+
+    .overview-fact.is-problem .fact-value {
+        color: var(--color-error);
+    }
+
+    .overview-side > section {
+        gap: 0.25rem;
+    }
+
+    .overview-side .section-title {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .overview-side .empty-line {
+        padding-block: 0.1rem;
+    }
+
+    @media (width >= 64rem) {
+        .overview {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 17rem;
+            gap: 1.75rem 3.5rem;
+            align-items: start;
+        }
+
+        .overview-strip {
+            grid-column: 1 / -1;
+        }
+
+        .overview-main,
+        .overview-side {
+            display: flex;
+            flex-direction: column;
+            gap: 2.25rem;
+            min-inline-size: 0;
+        }
+
+        .overview-side {
+            gap: 1.5rem;
+        }
+
+        .overview-side > section + section {
+            padding-block-start: 1.25rem;
+            border-block-start: 1px solid var(--color-base-300);
+        }
+    }
+
+    /* On a tablet the facts stand closer, so they keep to one line. */
+    @media (40rem <= width < 64rem) {
+        .overview-strip .overview-fact.overview-fact,
+        .overview-strip > .project-headline > span {
+            padding-inline: 0.7rem;
+        }
+
+        .overview-strip > .project-headline > span:first-child {
+            padding-inline-start: 0;
+        }
+
+        .fact-value .progress {
+            inline-size: 3.5rem;
+        }
+    }
+
+    /* On a phone the facts pair up: how it is going over what needs someone. */
+    @media (width < 40rem) {
+        .overview-strip {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .overview-strip {
+            padding-block: 0.4rem;
+        }
+
+        .overview-strip .overview-fact.overview-fact,
+        .overview-strip > .project-headline > span {
+            min-block-size: 3.5rem;
+            padding: 0.4rem 0;
+        }
+    }
+
+    .update-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .update-head:not(:has(> *)) {
+        display: none;
+    }
+
+    .update-heading {
+        margin-block-end: 0.15rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 600;
+    }
+
+    /* Writing a Status update. */
+    .update-page {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        max-inline-size: 48rem;
+    }
+
+    .field-form.update-form {
+        max-inline-size: none;
+    }
+
+    .update-form .choice-chips {
+        margin-block: 0.125rem 0.25rem;
+    }
+
+    .update-snapshot {
+        margin-block-start: 1rem;
+        padding-block-start: 1rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .choice-chips.is-status .btn {
+        --status-dot: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+        block-size: 2.15rem;
+        padding-inline: 0.8rem 0.95rem;
+        gap: 0.5rem;
+    }
+
+    .choice-chips.is-status .btn::before {
+        content: "";
+        inline-size: 0.55rem;
+        block-size: 0.55rem;
+        border-radius: 2px;
+        background: var(--status-dot);
+    }
+
+    .choice-chips.is-status .btn[data-choice=OnTrack] { --status-dot: var(--color-success); }
+    .choice-chips.is-status .btn[data-choice=AtRisk] { --status-dot: var(--color-warning); }
+    .choice-chips.is-status .btn[data-choice=OffTrack] { --status-dot: var(--color-error); }
+    .choice-chips.is-status .btn[data-choice=OnHold] { --status-dot: var(--color-info); }
+    .choice-chips.is-status .btn[data-choice=Complete] { --status-dot: var(--color-hasana); }
+
+    .choice-chips.is-status .btn:checked {
+        border-color: var(--status-dot);
+        background: color-mix(in oklab, var(--status-dot) 14%, var(--color-base-100));
+    }
+
+    @media (pointer: coarse) {
+        .choice-chips.is-status .btn {
+            block-size: 2.95rem;
+        }
+    }
+
     /* A folded section opens on its title, behind a chevron that turns as it unfolds. */
     details > summary.section-title {
         display: flex;
@@ -886,20 +1304,137 @@
         }
     }
 
-    /* A settings page: a way back to what it configures, then one section after another, divided by a hairline. */
+    /* A settings page: its name and what it is for, then one section after another, divided by a hairline. */
     .settings-page {
         display: flex;
         flex-direction: column;
-        max-inline-size: 48rem;
+        gap: 1.25rem;
+        max-inline-size: 42rem;
     }
 
-    .settings-page > .page-title {
-        margin-block-end: 0.5rem;
+    .settings-page.is-wide {
+        max-inline-size: 60rem;
+    }
+
+    .settings-intro {
+        max-inline-size: 42rem;
+        margin-block-start: -0.75rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        text-wrap: pretty;
     }
 
     .settings-page > section {
-        padding-block: 1.5rem;
+        padding-block-start: 1.5rem;
         border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .settings-page > section:not(:last-child) {
+        padding-block-end: 0.25rem;
+    }
+
+    .settings-page > :is(.page-title, .page-head, .settings-intro) + section {
+        padding-block-start: 0;
+        border-block-start: 0;
+    }
+
+    .settings-page > :is(.btn, .link) {
+        align-self: flex-start;
+    }
+
+    .settings-page > .code-line {
+        inline-size: 100%;
+        max-inline-size: 36rem;
+    }
+
+    .settings-page > section > .btn {
+        align-self: flex-start;
+    }
+
+    .settings-page > section > .select {
+        max-inline-size: 28rem;
+        inline-size: 100%;
+    }
+
+    /* One line under a section's name on what it is for. */
+    .section-hint {
+        max-inline-size: 38rem;
+        margin-block: -0.25rem 0.25rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+        text-wrap: pretty;
+    }
+
+    /* An address or a key to read and copy. */
+    .code-line {
+        display: block;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        background: var(--color-base-200);
+        font-size: 0.8125rem;
+        overflow-wrap: anywhere;
+    }
+
+    .settings-page .code-line + .field-form {
+        margin-block-start: 0.75rem;
+    }
+
+    /* What the answers above add up to, in sentences. */
+    .policy-preview {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding-inline-start: 0.875rem;
+        border-inline-start: 2px solid var(--color-base-300);
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .copy-block,
+    .notice-block {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        max-inline-size: 42rem;
+    }
+
+    .notice-block {
+        padding: 0.875rem 1rem 1rem;
+        border: 1px solid color-mix(in oklab, var(--color-primary) 35%, var(--color-base-300));
+        border-radius: var(--radius-box);
+        background: color-mix(in oklab, var(--color-primary) 6%, var(--color-base-100));
+    }
+
+    .field-form .name-list-add {
+        align-self: flex-start;
+        margin-inline-start: 1.1rem;
+        color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+        font-weight: 500;
+    }
+
+    /* The answer that always ends a list, lined up with the ones that can be changed. */
+    .name-list-fixed {
+        flex: 1;
+        padding-block: 0.35rem;
+        padding-inline: 2.45rem 0;
+        font-size: 0.875rem;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    }
+
+    .person-table { --item-columns: minmax(0, 1fr) 17rem 9rem 2.75rem; }
+    .invite-table { --item-columns: minmax(0, 1fr) 17rem 10rem 6.5rem; }
+
+    .person-table .item-cell > .btn {
+        margin-inline-start: -0.5rem;
+    }
+
+    .invite-resend {
+        justify-content: flex-end;
+        padding-inline: 0;
+    }
+
+    .is-deactivated > :is(.item-name, .item-cell) > :not(.badge, .row-tools) {
+        opacity: 0.6;
     }
 
     .back-link {
@@ -1154,6 +1689,18 @@
         min-inline-size: var(--aim);
     }
 
+    main .btn.btn-sm.btn-square {
+        min-block-size: 2.15rem;
+        min-inline-size: 2.15rem;
+    }
+
+    /* On a phone the words are enough to tell the tabs, and all of them fit. */
+    @media (width < 40rem) {
+        .view-bar > .tabs:has(> .tab:nth-of-type(4)) > .tab > .icon {
+            display: none;
+        }
+    }
+
     @media (pointer: coarse) {
         :is(.view-bar, .view-toolbar, .page-head) .btn.btn-sm {
             --aim: 2.95rem;
@@ -1163,16 +1710,31 @@
             block-size: 2.95rem;
         }
 
+        main .btn:not(.btn-xs, .date-menu *, .picker-menu *, dialog *),
+        .settings-page .select {
+            min-block-size: 2.95rem;
+        }
+
+        main .btn.btn-sm.btn-square:not(.date-menu *, .picker-menu *, .editor-toolbar *) {
+            min-inline-size: 2.95rem;
+        }
+
+        .item-cell .select {
+            min-block-size: 3.2rem;
+        }
+
         .project-dates-toggle,
-        .task-table :is(.check-circle, .expand-button) {
+        .check-circle,
+        .task-table .expand-button {
             position: relative;
         }
 
         .project-dates-toggle::after,
-        .task-table :is(.check-circle, .expand-button)::after {
+        .check-circle::after,
+        .task-table .expand-button::after {
             content: "";
             position: absolute;
-            inset: -0.85rem;
+            inset: -0.95rem;
         }
 
         .task-table .expand-button::after {
@@ -1300,6 +1862,16 @@
         inset-inline-end: 0.75rem;
     }
 
+    /* The page keeps its own scrollbar behind an open dialog, so nothing moves sideways. The dialog holds the scrolling. */
+    :root:has(.modal[open]) {
+        overflow: visible;
+        scrollbar-gutter: auto;
+    }
+
+    .modal {
+        overflow: hidden;
+    }
+
     .modal-box.dialog-box {
         position: relative;
     }
@@ -1366,71 +1938,226 @@
 
     .dialog-form {
         max-inline-size: none;
-        padding: 0.75rem 1.25rem 1.25rem;
+        padding: 1rem 1.25rem 1.25rem;
     }
 
-    /* Every answer in a dialog reads the same: its name, then a control as wide as the form. */
-    .dialog-form .fieldset,
-    .dialog-form .fieldset > fieldset {
+    /* What a dialog says or shows that is not a form, and what can be done about it at its end. */
+    .dialog-body {
+        padding: 1rem 1.25rem 1.25rem;
+    }
+
+    .modal-box.dialog-box.is-wide {
+        max-inline-size: 44rem;
+    }
+
+    .dialog-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-block-start: 1.25rem;
+    }
+
+    /* Every answer reads the same, on a page or in a dialog: its name, then a control as wide as the form, then its help or what is wrong with it. */
+    .field-form {
+        inline-size: 100%;
+    }
+
+    .field-form,
+    .field-form .fieldset,
+    .field-form .fieldset > fieldset {
         display: flex;
         flex-direction: column;
         gap: 0.375rem;
         min-inline-size: 0;
-        padding-block-start: 0;
     }
 
-    .dialog-form .fieldset :is(.select, .input, .date-picker, .date-picker > .dropdown) {
+    .field-form .fieldset,
+    .field-form .fieldset > fieldset {
+        padding-block: 0;
+    }
+
+    .field-form :is(.select, .input, .date-picker, .date-picker > .dropdown) {
         inline-size: 100%;
     }
 
-    .dialog-form .fieldset :is(fieldset, .fieldset) > label.label,
-    .dialog-form .fieldset > label.label,
-    .dialog-form .fieldset label.select > .label {
+    .field-form .fieldset-legend {
+        margin-block-end: 0.375rem;
+    }
+
+    .field-form label.label:has(> input) {
+        color: var(--color-base-content);
+        font-size: 0.875rem;
+    }
+
+    .field-form .input.input-sm {
+        --size: calc(var(--size-field, 0.25rem) * 10);
+        font-size: 0.875rem;
+    }
+
+    .field-form.field-form :is(label.label:not(:has(> input)), span.label:not(.sr-only):has(+ div), label.select > .label),
+    .field-form .fieldset-legend,
+    .field-name {
+        padding: 0;
         color: var(--color-base-content);
         font-size: 0.875rem;
         font-weight: 500;
         line-height: 1.25rem;
+        white-space: normal;
     }
 
-    .dialog-form .fieldset :is(fieldset, .fieldset) > label.label,
-    .dialog-form .fieldset > label.label {
-        margin-block-start: 0.5rem;
+    .field-form .fieldset > label.label:not(:first-child),
+    .field-form > label.label:not(:first-child),
+    .field-form > .fieldset:not(:first-child),
+    .field-form .fieldset > .field-block:not(:first-child),
+    .field-form > .field-block:not(:first-child),
+    .field-form span.label:not(.sr-only):not(:first-child):has(+ div) {
+        margin-block-start: 0.75rem;
     }
 
-    .dialog-form .fieldset label.select {
+    .field-form label.select {
         position: relative;
-        margin-block-start: 2.125rem;
+        margin-block-start: 2.375rem;
         overflow: visible;
     }
 
-    .dialog-form .fieldset label.select > .label:not(.sr-only) {
+    .field-form label.select:first-child,
+    .field-form .people-field > label.select {
+        margin-block-start: 1.625rem;
+    }
+
+    .field-form label.select:has(> .label.sr-only) {
+        margin-block-start: 0;
+    }
+
+    .field-form label.select > .label:not(.sr-only) {
         position: absolute;
         inset-block-end: calc(100% + 0.375rem);
         inset-inline: -1px;
         block-size: auto;
         margin: 0;
-        padding: 0;
         border: 0;
     }
 
-    .dialog-form .fieldset > .btn,
-    .dialog-form .fieldset > fieldset > .btn {
+    .field-form .fieldset > .btn,
+    .field-form .fieldset > fieldset > .btn {
         align-self: flex-start;
         margin-inline-start: -0.75rem;
     }
 
-    .dialog-form .fieldset > .deliverable > .btn {
+    .field-form .fieldset > .deliverable > .btn {
         margin-block-start: 0.25rem;
     }
 
-    .dialog-form .people-field {
+    .field-form .people-field {
         gap: 0.375rem;
+        margin-block-start: 0.75rem;
+    }
+
+    .field-form > .people-field:first-child,
+    .field-form .fieldset > .people-field:first-child {
         margin-block-start: 0;
     }
 
-    .dialog-form > button[type=submit] {
+    .field-form > :is(.form-submit, .form-buttons) {
+        margin-block-start: 1rem;
+    }
+
+    .dialog-form > .form-submit {
         align-self: flex-end;
-        margin-block-start: 0.5rem;
+    }
+
+    /* One line on what an answer is for, and what is wrong with it. */
+    p.field-hint {
+        font-size: 0.8125rem;
+        line-height: 1.4;
+        text-wrap: pretty;
+    }
+
+    /* Every control lights up the same way. */
+    .input:is(:focus, :focus-within, :focus-visible),
+    .select:is(:focus, :focus-within),
+    .textarea:is(:focus, :focus-within) {
+        border-color: var(--color-primary);
+        outline: 1px solid var(--color-primary);
+        outline-offset: 0;
+    }
+
+    @media (pointer: coarse) {
+        .field-form :is(.input, .select),
+        .field-form > :is(.form-submit, .form-buttons > .btn),
+        .dialog-actions > .btn {
+            block-size: 2.95rem;
+        }
+
+        .dialog-close {
+            block-size: 2.95rem;
+            inline-size: 2.95rem;
+            inset-block-start: 0.25rem;
+            inset-inline-end: 0.25rem;
+        }
+    }
+
+    /* A menu: rows of one height, an icon before each, and what removes something last, apart from the rest. */
+    .dropdown-content.action-menu {
+        inline-size: max-content;
+        min-inline-size: 12rem;
+        max-inline-size: min(20rem, 100vw - 2rem);
+        margin-block-start: 0.25rem;
+        padding: 0.3rem;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+    }
+
+    .dropdown-content.action-menu .btn:not(dialog *) {
+        --aim: 2.15rem;
+        justify-content: flex-start;
+        gap: 0.625rem;
+        inline-size: 100%;
+        block-size: auto;
+        min-block-size: var(--aim);
+        margin: 0;
+        padding-block: 0.3rem;
+        padding-inline: 0.6rem;
+        font-size: 0.875rem;
+        font-weight: 400;
+        text-align: start;
+    }
+
+    .dropdown-content.action-menu .btn:not(dialog *) > svg {
+        flex: none;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    }
+
+    .dropdown-content.action-menu .btn.menu-danger:not(dialog *),
+    .dropdown-content.action-menu .btn.menu-danger:not(dialog *) > svg {
+        color: var(--color-error);
+    }
+
+    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child) {
+        position: relative;
+        margin-block-start: 0.6rem;
+    }
+
+    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child)::before {
+        content: "";
+        position: absolute;
+        inset-block-start: -0.35rem;
+        inset-inline: -0.3rem;
+        block-size: 1px;
+        background: var(--color-base-300);
+    }
+
+    .menu-person {
+        padding: 0.4rem 0.6rem 0.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    @media (pointer: coarse) {
+        .dropdown-content.action-menu .btn:not(dialog *) {
+            --aim: 2.95rem;
+        }
     }
 
     .field-hint {
@@ -1877,6 +2604,10 @@
         display: none;
     }
 
+    .dialog-body .attach-buttons {
+        margin-inline-start: -0.75rem;
+    }
+
     .attach-buttons {
         display: flex;
         flex-wrap: wrap;
@@ -2021,7 +2752,7 @@
 
     @media (pointer: coarse) {
         .segments .btn.segment:not(.btn-xs) {
-            block-size: 2.65rem;
+            block-size: 2.95rem;
         }
     }
 
@@ -2219,7 +2950,7 @@
 
     @media (pointer: coarse) {
         .ready-filter {
-            min-block-size: 2.75rem;
+            min-block-size: 2.95rem;
         }
     }
 
@@ -2863,41 +3594,52 @@
         text-decoration: underline;
     }
 
+    .decision-table { --item-columns: minmax(0, 1fr) 11rem 7.5rem minmax(0, 14rem) 8rem; --item-indent: 0rem; }
+
     .decision-table .decision-what {
-        min-inline-size: 11rem;
+        padding-block: 0.6rem;
+        flex-wrap: wrap;
+    }
+
+    .decision-table .decision-what > :is(a, button, span, div) {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+        white-space: normal;
+        text-align: start;
+    }
+
+    .decision-table .item-cell > .truncate {
+        min-inline-size: 0;
+    }
+
+    .decision-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-inline-start: auto;
+    }
+
+    .decision-filters .input {
+        inline-size: 13rem;
+    }
+
+    .decision-filters .select {
+        inline-size: auto;
     }
 
     @media (width < 40rem) {
-        .decision-table thead {
+        .decision-filters {
+            flex-basis: 100%;
+        }
+
+        .decision-filters:not(.is-open) {
             display: none;
         }
 
-        .decision-table,
-        .decision-table tbody {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-        }
-
-        .decision-table tr {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.25rem 0.75rem;
-            padding: 0.75rem;
-            border: 1px solid var(--color-base-300);
-            border-radius: var(--radius-box);
-            background: var(--color-base-100);
-        }
-
-        .decision-table td {
-            padding: 0;
-            border: 0;
-        }
-
-        .decision-table .decision-what {
+        .decision-filters :is(.input, .select) {
             inline-size: 100%;
-            min-inline-size: 0;
         }
     }
 
@@ -3146,7 +3888,9 @@
     /* A handle hangs out before its row, in the page's margin. */
     .task-table .drag-handle {
         position: absolute;
+        inset-block: 0;
         inset-inline-start: -1.25rem;
+        margin-block: auto;
         inline-size: 1.25rem;
     }
 
@@ -3414,8 +4158,8 @@
 
     @media (pointer: coarse) {
         :is(.row-tools, .item-cell) .btn:not(.dropdown-content .btn) {
-            min-block-size: 2.75rem;
-            min-inline-size: 2.75rem;
+            min-block-size: 2.95rem;
+            min-inline-size: 2.95rem;
         }
 
         #inbox-items .list-row.inbox-row {
@@ -3511,7 +4255,7 @@
             font-size: 0.8125rem;
         }
 
-        .item-table.item-table :is(.list-row, .item-row) > .item-cell:empty {
+        .item-table.item-table :is(.list-row, .item-row) > .item-cell:is(:empty, :has(> .truncate:empty)) {
             display: none;
         }
 
@@ -4093,29 +4837,27 @@
         color: var(--color-error);
     }
 
-    .workload-head {
-        display: flex;
+    .workload-tools {
         flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem 1rem;
     }
 
-    .workload-tools {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.25rem 0.75rem;
+    .workload-tools .btn,
+    .workload-legend > span {
+        white-space: nowrap;
     }
 
     .workload-weeks {
         display: flex;
+        flex: none;
         align-items: center;
         gap: 0.25rem;
     }
 
     .workload-range {
-        font-size: 0.85rem;
+        min-inline-size: 8.5rem;
+        text-align: center;
+        font-size: 0.875rem;
+        font-weight: 500;
         font-variant-numeric: tabular-nums;
     }
 
@@ -4123,8 +4865,8 @@
         display: flex;
         flex-wrap: wrap;
         gap: 0.25rem 1rem;
-        margin-block: 0.75rem;
-        font-size: 0.75rem;
+        margin-inline-start: auto;
+        font-size: 0.8125rem;
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
 
@@ -4173,13 +4915,14 @@
     }
 
     .workload-week {
-        font-size: 0.75rem;
+        font-size: 0.8125rem;
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
 
     .workload-week.is-current {
         font-weight: 600;
-        color: var(--color-base-content);
+        color: var(--color-primary);
+        box-shadow: inset 0 -2px var(--color-primary);
     }
 
     .workload-name {
@@ -4218,8 +4961,8 @@
     .workload-group {
         grid-column: 1 / -1;
         display: flex;
-        background: var(--color-base-200);
-        font-size: 0.82rem;
+        background: color-mix(in oklab, var(--color-base-200) 70%, var(--color-base-100));
+        font-size: 0.8125rem;
     }
 
     .workload-group-label {
@@ -4294,8 +5037,17 @@
         transform: scaleX(-1);
     }
 
+    /* A week with nothing in it stays quiet, and one with too much is marked over its whole cell. */
+    .workload-load.is-empty .workload-bar {
+        background: transparent;
+    }
+
+    .workload-cell:has(.is-over):not(.is-picked) {
+        background: color-mix(in oklab, var(--color-error) 9%, transparent);
+    }
+
     .workload-count {
-        font-size: 0.75rem;
+        font-size: 0.8125rem;
         font-variant-numeric: tabular-nums;
         align-self: flex-start;
     }
@@ -4435,13 +5187,21 @@
         opacity: 0.4;
     }
 
+    /* While a bar is held, the day, week or person it would land on is tinted. */
+    .workload-grid:has(.sortable-ghost) .workload-day-off {
+        pointer-events: none;
+    }
+
+    .workload-grid:has(.sortable-ghost) :is(.workload-cell, .workload-day-drop, .workload-name[data-drop-slot]):hover {
+        background: color-mix(in oklab, var(--color-primary) 16%, transparent);
+    }
+
     .workload-week-task {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
-        padding: 0.75rem;
-        border: 1px solid var(--color-base-300);
-        border-radius: var(--radius-box);
+        padding-block: 0.875rem;
+        border-block-end: 1px solid var(--color-base-300);
     }
 
     .workload-seats {
@@ -4587,10 +5347,17 @@
     }
 
     .timeline-tools {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem 1rem;
+        gap: 0.5rem;
+    }
+
+    .timeline-tools > .view-tools {
+        margin-inline-start: auto;
+    }
+
+    @media (width < 40rem) {
+        .timeline-tools > :not(.view-tools) {
+            display: none;
+        }
     }
 
     /* The chart, and beside it, or under it where panes cover the page, the tasks with no date. */
@@ -4621,8 +5388,11 @@
         position: relative;
         max-block-size: max(24rem, calc(100dvh - 9rem));
         overflow-y: auto;
-        border: 1px solid var(--color-base-300);
-        border-radius: var(--radius-box);
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .timeline-unscheduled .agenda-heading {
+        background: var(--color-base-100);
     }
 
     .timeline-unscheduled li:last-child {
@@ -4644,10 +5414,6 @@
 
     .timeline-unscheduled .is-landing {
         opacity: 0.45;
-    }
-
-    .timeline-unscheduled-toggle {
-        margin-inline-start: auto;
     }
 
     /* The day an undated task lands on when it is let go. */
@@ -4805,7 +5571,7 @@
     .timeline-day-off {
         position: absolute;
         inset: 0;
-        background: linear-gradient(to right, color-mix(in oklab, var(--color-base-content) 5%, transparent) var(--timeline-day), transparent 0) calc(var(--timeline-day) * var(--day)) 0 / calc(var(--timeline-day) * 7) 100% repeat-x;
+        background: linear-gradient(to right, color-mix(in oklab, var(--color-base-content) 3%, transparent) var(--timeline-day), transparent 0) calc(var(--timeline-day) * var(--day)) 0 / calc(var(--timeline-day) * 7) 100% repeat-x;
     }
 
     .timeline-row {
@@ -4928,7 +5694,7 @@
         z-index: 1;
         display: flex;
         align-items: center;
-        gap: 1.5rem;
+        gap: 1rem;
         cursor: pointer;
         white-space: nowrap;
         font-size: 0.8125rem;
@@ -4969,7 +5735,22 @@
         margin-inline-start: -0.25rem;
         padding-inline: 0.25rem;
         border-radius: 0.3rem;
-        background: color-mix(in oklab, var(--color-base-100) 80%, transparent);
+        background: color-mix(in oklab, var(--color-base-100) 92%, transparent);
+    }
+
+    /* A name on its way out past the chart's edge fades rather than leaving half a word. */
+    @supports (animation-timeline: view(inline)) {
+        .timeline-label {
+            animation: timeline-label-out linear both;
+            animation-timeline: view(inline);
+            animation-range: exit 0% exit 35%;
+        }
+    }
+
+    @keyframes timeline-label-out {
+        to {
+            opacity: 0;
+        }
     }
 
     .timeline-badges {
@@ -4997,7 +5778,7 @@
     }
 
     .timeline-task.is-completed .timeline-label {
-        opacity: 0.7;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
     :is(.timeline-task, .timeline-row, .agenda-task).is-completed .timeline-task-name,
@@ -5172,7 +5953,7 @@
     .timeline-dot {
         position: absolute;
         inset-block: 0;
-        inset-inline-start: calc(var(--x) + 6px);
+        inset-inline-start: calc(var(--x) + 1px);
         z-index: 2;
         display: grid;
         place-items: center;
@@ -5233,14 +6014,27 @@
     .timeline-row > .timeline-fold {
         position: absolute;
         inset-block-start: calc((var(--timeline-row) - 1.5rem) / 2);
-        inset-inline-start: calc(var(--x) + 1.4rem);
+        inset-inline-start: calc(var(--x) + 1.05rem);
         z-index: 2;
         justify-content: center;
-        inline-size: 2.75rem;
+        inline-size: 2.4rem;
+        background: var(--color-base-100);
     }
 
     .timeline-task.has-subtasks {
-        gap: 4.5rem;
+        gap: 3.6rem;
+    }
+
+    /* The table beside the chart folds the same subtasks, so the chart keeps to its bars there. */
+    @media (width >= 105rem) {
+        .timeline-row > .timeline-task + .timeline-dot + .timeline-fold,
+        .timeline-row > .timeline-task + .timeline-fold {
+            display: none;
+        }
+
+        .timeline-task.has-subtasks {
+            gap: 1.4rem;
+        }
     }
 
     .timeline-scroll[data-drawing] .timeline-fold {
@@ -5273,7 +6067,7 @@
     }
 
     .timeline-link {
-        --timeline-link: color-mix(in oklab, var(--color-base-content) 58%, var(--color-base-100));
+        --timeline-link: color-mix(in oklab, var(--color-base-content) 38%, var(--color-base-100));
         cursor: pointer;
         outline: none;
     }
@@ -6324,6 +7118,19 @@
 
     .composer-files .btn-ghost {
         color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    }
+
+    /* A comment that takes no files keeps the same last line for its two modes and its button. */
+    .composer-box.is-plain .fieldset {
+        padding-block-end: 2.5rem;
+    }
+
+    .composer-box.is-plain .editor-bar > div + div {
+        inset-inline-start: 0.25rem;
+    }
+
+    .composer-box.is-plain:not(:focus-within):has(textarea:placeholder-shown) .fieldset {
+        padding-block-end: 0;
     }
 
     .composer > button[type=submit] {

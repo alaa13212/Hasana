@@ -2,6 +2,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Timelines;
@@ -96,6 +97,9 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
 
     /// <summary>Whether the reader may drag the bar on <paramref name="scale" />: they may change its dates and all of it is on the chart.</summary>
     public bool CanMoveOn(TimelineScale scale) => Rights is { CanChange: true } && !IsBeyond(scale);
+
+    /// <summary>The dates of <see cref="Dates" /> as days and months, a year only where it is not clear on <paramref name="today" />.</summary>
+    public string ShortDatesOn(DateOnly today) => new DateRange(StartDate, Due).Join(day => day.ToDayAndMonth(today));
 
     /// <summary>The task where <paramref name="drag" /> takes it on <paramref name="scale" />: on the chart, with neither edge past the other.</summary>
     public TimelineTask MovedBy(TimelineDrag drag, TimelineScale scale)

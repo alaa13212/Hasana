@@ -25,19 +25,26 @@
                     <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                         <DecisionTag IsRecorded="true"/>
                         <UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/>
-                        <span>@recorded.DecidedOn.ToShortDate()</span>
+                        <span title="@recorded.DecidedOn.ToShortDate()">@(Today is { } today ? Localizer.ShortDate(recorded.DecidedOn, today) : recorded.DecidedOn.ToShortDate())</span>
                     </div>
                 }
             </div>
         </ItemTemplate>
     </ItemList>
-    <a id="project-decisions-all" class="btn btn-ghost btn-sm self-start" href="@ProjectLink.DecisionsPathOf(ProjectId)">@Localizer["AllDecisions"]</a>
+    @if (Decisions.Count > 0)
+    {
+        <a id="project-decisions-all" class="btn btn-ghost btn-sm -ms-3 self-start" href="@ProjectLink.DecisionsPathOf(ProjectId)">@Localizer["AllDecisions"]</a>
+    }
 </PageSection>
 
 @code {
     /// <summary>The id of the project whose Decisions show.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
+
+    /// <summary>The date it is now, which a near day is told from; null until it is known.</summary>
+    [Parameter]
+    public DateOnly? Today { get; set; }
 
     /// <summary>The newest Decisions, newest first.</summary>
     [Parameter, EditorRequired]

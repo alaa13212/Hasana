@@ -13,13 +13,6 @@
         <span>@Localizer["MemberCount", Team.MemberCount]</span>
     </Facts>
     <Actions>
-        @if (Team.Rights.Has(TeamRight.SeeWorkload))
-        {
-            <a id="team-workload" class="btn btn-ghost btn-sm" href="@WorkloadPage.PathOf(Team.Id)">
-                <Icon Name="IconName.Calendar" Class="size-4"/>
-                @Localizer["Workload"]
-            </a>
-        }
         @Menu
     </Actions>
 </PageHeading>
@@ -27,6 +20,10 @@
     <ViewTabs Id="team-views">
         <ViewTab Id="team-overview" IsSelected="Selected == TeamView.Overview" Href="@TeamPage.RouteOf(Team.Id)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
         <ViewTab Id="team-intake" IsSelected="Selected == TeamView.Intake" Href="@IntakePage.PathOf(Team.Id)" Icon="IconName.Inbox">@Localizer["Intake"]</ViewTab>
+        @if (Selected == TeamView.Workload || Team.Rights.Has(TeamRight.SeeWorkload))
+        {
+            <ViewTab Id="team-workload" IsSelected="Selected == TeamView.Workload" Href="@WorkloadPage.PathOf(Team.Id)" Icon="IconName.Calendar">@Localizer["Workload"]</ViewTab>
+        }
     </ViewTabs>
     @Tools
 </div>

@@ -61,13 +61,16 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "No comments yet.")]
-    [InlineData("ar", "لا توجد تعليقات بعد.")]
-    public void An_update_with_no_comments_says_so(string code, string none)
+    [InlineData("en", "Write a comment")]
+    [InlineData("ar", "اكتب تعليقًا")]
+    public void An_update_with_no_comments_shows_the_line_to_write_one_and_no_list(string code, string prompt)
     {
         UseLanguage(code);
 
-        Assert.Contains(none, Show([]).Find($"#status-update-comments-{UPDATE}").TextContent);
+        IRenderedComponent<StatusUpdateComments> comments = Show([]);
+
+        Assert.Equal(prompt, comments.Find($"#status-update-comment-body-{UPDATE}").GetAttribute("placeholder"));
+        Assert.Empty(comments.FindAll($"#status-update-comment-list-{UPDATE}"));
     }
 
     [Fact]

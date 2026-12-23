@@ -6,16 +6,14 @@
 @inject ITaskActivityService Activity
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="flex max-w-2xl flex-col gap-4">
-    <PageHeading Text="@Localizer["AgentActivityTitle"]"/>
-    <p class="text-muted">@Localizer["AgentActivityNote"]</p>
+<SettingsLayout Heading="@Localizer["AgentActivityTitle"]" Intro="@Localizer["AgentActivityNote"]" IsWide="true">
     <RefusalAlert Refusal="Refusal"/>
 
     @if (Refusal is null)
     {
-        <ItemList TItem="AgentActionView" Id="agent-activity" Items="_actions" EmptyText="@Localizer["NoAgentActivity"]" ItemKey="@(action => action)">
+        <ItemList TItem="AgentActionView" Id="agent-activity" Items="_actions" EmptyText="@Localizer["NoAgentActivity"]" IsPlain="true" ItemKey="@(action => action)">
             <ItemTemplate Context="action">
-                <PersonAvatar PersonId="action.Actor.Id" Name="@action.Actor.Name"/>
+                <PersonAvatar PersonId="action.Actor.Id" Name="@action.Actor.Name" IsSmall="true"/>
                 <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
                     <p>
                         @if (action.Change is { } change)
@@ -49,7 +47,7 @@
             </ItemTemplate>
         </ItemList>
     }
-</div>
+</SettingsLayout>
 
 @code {
     /// <summary>Where what a person's agents did is listed.</summary>

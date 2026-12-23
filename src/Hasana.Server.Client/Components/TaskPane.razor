@@ -57,7 +57,7 @@
                 @if (acted.CanEdit && IsOnSimplePath(acted) && !acted.IsTriageAwaited())
                 {
                     <ActionButton Id="pane-complete" Class="@(acted.Status.IsClosed() ? "btn-sm btn-success btn-soft" : "btn-sm btn-outline")"
-                                  Text="@Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]"
+                                  LeadingIcon="IconName.Check" Text="@Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]"
                                   OnClick="() => RequestStatusAsync(acted.Status.IsClosed() ? WorkStatus.ToDo : WorkStatus.Done)">
                         <Icon Name="IconName.Check" Class="size-4"/>
                         @Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]
@@ -101,20 +101,20 @@
                 }
                 @if (CanStart(menued) && IsAttentionAwaited(menued))
                 {
-                    <ActionButton Id="start-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MarkInProgress"]" OnClick="() => MenuStatusAsync(WorkStatus.InProgress)"/>
+                    <ActionButton Id="start-task" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronRight" Text="@Localizer["MarkInProgress"]" OnClick="() => MenuStatusAsync(WorkStatus.InProgress)"/>
                 }
                 @if (menued.CanEdit && menued.Review is null && menued.Status == WorkStatus.InProgress)
                 {
-                    <ActionButton Id="stop-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["MarkNotStarted"]" OnClick="() => MenuStatusAsync(WorkStatus.ToDo)"/>
+                    <ActionButton Id="stop-task" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ArrowBackUp" Text="@Localizer["MarkNotStarted"]" OnClick="() => MenuStatusAsync(WorkStatus.ToDo)"/>
                 }
                 @if (menued.CanMarkMilestone)
                 {
-                    <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
+                    <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
                                   OnClick="() => MarkMilestoneAsync(!menued.IsMilestone)"/>
                 }
                 @if (menued.CanDelete)
                 {
-                    <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm justify-start" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
+                    <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
                         <Message>@Localizer.WithUserText("DeleteTaskIntro", menued.Name, DeletionRetention.DAYS)</Message>
                     </ConfirmButton>
                 }

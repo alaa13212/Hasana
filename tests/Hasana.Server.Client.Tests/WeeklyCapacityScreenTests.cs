@@ -122,7 +122,7 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         page.WaitForElement("#capacity-7-rows-0-value");
         page.Find("#capacity-7-rows-0-value").Change("5");
 
-        Assert.Equal(button, page.Find("#capacity-7-open").TextContent.Trim());
+        Assert.Equal(button, page.Find("#capacity-7-open .cell-words").TextContent);
         Assert.Equal(title, page.Find("#capacity-7 h2").TextContent);
         page.WaitForAssertion(() => Assert.Equal(5m, Assert.Single(Server.Sent<IWeeklyCapacityService, MemberWeeklyCapacityForm>(service => service.SetOverrideAsync(default!, default))).Value));
     }

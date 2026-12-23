@@ -6,7 +6,7 @@
 
 <PageSection Id="team-deliverable-kinds" Heading="@Localizer["DeliverableKinds"]" Actions="@(CanEdit ? AddDialog : null)">
     <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="DeliverableKindView" Id="deliverable-kind-list" Items="Kinds" EmptyText="@Localizer["NoDeliverableKinds"]" ItemId="@(kind => $"deliverable-kind-{kind.Id}")"
+    <ItemList TItem="DeliverableKindView" Id="deliverable-kind-list" IsPlain="true" Items="Kinds" EmptyText="@Localizer["NoDeliverableKinds"]" ItemId="@(kind => $"deliverable-kind-{kind.Id}")"
               ItemKey="@(kind => kind.Id)">
         <ItemTemplate Context="kind">
             <Icon Name="kind.Icon.ToIconName()" Class="size-5 shrink-0"/>
@@ -58,7 +58,7 @@
     [Parameter]
     public bool CanEdit { get; set; }
 
-    private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-primary btn-sm" Model="_forms.New(Seat)"
+    private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-ghost btn-sm" Model="_forms.New(Seat)"
                                                      Send="SaveAsync" OnAccepted="() => _forms.AddedAsync(OnChanged)">
         <DeliverableKindFields Id="new-deliverable-kind-fields" Form="_forms.New(Seat)"/>
     </FormDialog>;

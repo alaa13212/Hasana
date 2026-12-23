@@ -1,0 +1,11 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<button type="button" class="btn btn-ghost btn-sm btn-square dialog-close" commandfor="@DialogId" command="close" aria-label="@Localizer["Close"]">
+    <Icon Name="IconName.Close" Class="size-4"/>
+</button>
+
+@code {
+    /// <summary>The element id of the dialog the button closes.</summary>
+    [Parameter, EditorRequired]
+    public string DialogId { get; set; } = string.Empty;
+}

@@ -4,7 +4,7 @@
 <div id="@Id" class="@($"choice-chips {Class}".TrimEnd())" role="radiogroup" aria-label="@Label">
     @foreach (TValue item in Items)
     {
-        <input @key="item" id="@($"{Id}-{ItemKey(item)}")" type="radio" name="@Id" class="btn btn-sm" aria-label="@ItemText(item)"
+        <input @key="item" id="@($"{Id}-{ItemKey(item)}")" type="radio" name="@Id" class="btn btn-sm" data-choice="@ItemKey(item)" aria-label="@ItemText(item)"
                checked="@IsPicked(item)" @onchange="() => ValueChanged.InvokeAsync(item)"/>
     }
 </div>

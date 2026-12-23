@@ -5,7 +5,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"workload-load {(IsOver ? "is-over" : null)}")" dir="@Language.Current.HtmlDirection">
+<div class="@($"workload-load {(IsOver ? "is-over" : Week is { Total: 0, Unvalued: 0 } ? "is-empty" : null)}")" dir="@Language.Current.HtmlDirection">
     <svg class="workload-bar" role="img" aria-label="@Description">
         <title>@Description</title>
         @foreach ((string kind, decimal start, decimal length) in Segments())

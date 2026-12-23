@@ -6,44 +6,49 @@
 @inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="flex max-w-xl flex-col gap-6">
-    <PageHeading Text="@Localizer["People"]"/>
-
+<SettingsLayout Heading="@Localizer["People"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeactivateIntro"].Value : null)" IsWide="true">
     <AdminOnly Refused="Refusal">
-        <p>@Localizer["DeactivateIntro"]</p>
-
-        <ItemList TItem="ListedPerson" Items="_people" EmptyText="@Localizer["NoPeople"]" ItemId="@(person => $"person-{person.Id}")">
+        <ItemTable TItem="ListedPerson" Id="people" Class="person-table" Columns="Columns" Items="_people" EmptyText="@Localizer["NoPeople"]" ItemId="@(person => $"person-{person.Id}")"
+                   ItemKey="person => person.Id" ItemClass="@(person => person.IsDeactivated ? "is-deactivated" : null)">
             <ItemTemplate Context="person">
-                <div class="list-col-grow min-w-0">
-                    <p><UserText Text="@person.Name"/></p>
-                    <p class="text-sm opacity-70"><UserText Text="@person.Email"/></p>
-                </div>
-                @if (person.IsDeactivated)
-                {
-                    <span class="badge badge-neutral">@Localizer["Deactivated"]</span>
-                }
-                else
-                {
-                    @if (_capacities.GetValueOrDefault(person.Id) is { } capacities)
+                <span class="item-name">
+                    <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                    <span class="item-words font-medium" title="@person.Name"><UserText Text="@person.Name"/></span>
+                    @if (person.IsDeactivated)
                     {
-                        <MemberWeeklyCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" OnChanged="ReloadAsync"/>
+                        <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
                     }
-                    @if (person.Id != Person.Id)
+                </span>
+                <span class="item-cell person-email"><span class="truncate" title="@person.Email"><UserText Text="@person.Email"/></span></span>
+                <span class="item-cell">
+                    @if (!person.IsDeactivated && _capacities.GetValueOrDefault(person.Id) is { } capacities)
                     {
-                        <ActionButton Class="btn-sm btn-outline btn-error" Text="@Localizer["Deactivate"]" OnClick="() => DeactivateAsync(person)"/>
+                        <MemberWeeklyCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
                     }
-                }
+                </span>
+                <span class="item-cell is-tool row-tools">
+                    @if (!person.IsDeactivated && person.Id != Person.Id)
+                    {
+                        <MoreActionsMenu Id="@($"person-actions-{person.Id}")" IsOpen="_menuPersonId == person.Id" IsOpenChanged="isOpen => _menuPersonId = isOpen ? person.Id : null">
+                            <ActionButton Id="@($"deactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.PersonOff" Text="@Localizer["Deactivate"]"
+                                          OnClick="() => DeactivateAsync(person)"/>
+                        </MoreActionsMenu>
+                    }
+                </span>
             </ItemTemplate>
-        </ItemList>
+        </ItemTable>
     </AdminOnly>
-</div>
+</SettingsLayout>
 
 @code {
     /// <summary>Where workspace admins see and deactivate people.</summary>
     public const string ROUTE = "/people";
 
     private IReadOnlyList<ListedPerson>? _people;
+    private long? _menuPersonId;
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
+
+    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Email"], "person-email"), new(Localizer["WeeklyCapacity"]), new(string.Empty, "is-tool")];
 
     protected override async Task ReadForAdminAsync(CancellationToken cancellationToken)
     {
@@ -51,6 +56,9 @@
         _capacities = (await CapacityService.GetForWorkspaceAsync(cancellationToken)).ToDictionary(capacities => capacities.PersonId);
     }
 
-    private Task DeactivateAsync(ListedPerson person) =>
-        ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None));
+    private Task DeactivateAsync(ListedPerson person)
+    {
+        _menuPersonId = null;
+        return ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None));
+    }
 }

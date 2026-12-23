@@ -16,28 +16,30 @@
         <SearchBox/>
     </div>
     <Dropdown ButtonId="account-menu" ContentId="account-menu-content" Title="@Localizer["Settings"]" AriaLabel="@Localizer["Settings"]" ButtonClass="btn-circle btn-ghost"
-              ContentClass="mt-1 w-56 p-2 shadow-lg" @bind-IsOpen="_isMenuOpen">
+              ContentClass="action-menu" @bind-IsOpen="_isMenuOpen">
         <ButtonContent>
             <PersonAvatar PersonId="Person.Id" Name="@Person.Name"/>
         </ButtonContent>
         <ChildContent>
-            <ul class="menu w-full p-0">
-                <li class="menu-title">
-                    <UserText Text="@Person.Name"/>
-                </li>
-                <li>
-                    <a id="account-authenticator-code" href="@AuthenticatorCodePage.ROUTE">@Localizer["AuthenticatorCode"]</a>
-                </li>
-                <li>
-                    <a id="account-connected-agents" href="@ConnectedAgentsPage.ROUTE">@Localizer["ConnectedAgents"]</a>
-                </li>
-                <li>
-                    <button type="button" commandfor="@LanguageDialog.ID" command="show-modal">@Localizer["Language"]</button>
-                </li>
-                <li>
-                    <button id="sign-out" type="button" @onclick="SignOutAsync">@Localizer["SignOut"]</button>
-                </li>
-            </ul>
+            <p class="menu-person">
+                <UserText Text="@Person.Name"/>
+            </p>
+            <a id="account-authenticator-code" class="btn btn-ghost btn-sm justify-start" href="@AuthenticatorCodePage.ROUTE">
+                <Icon Name="IconName.Key" Class="size-4"/>
+                @Localizer["AuthenticatorCode"]
+            </a>
+            <a id="account-connected-agents" class="btn btn-ghost btn-sm justify-start" href="@ConnectedAgentsPage.ROUTE">
+                <Icon Name="IconName.PlugConnected" Class="size-4"/>
+                @Localizer["ConnectedAgents"]
+            </a>
+            <button type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@LanguageDialog.ID" command="show-modal">
+                <Icon Name="IconName.Language" Class="size-4"/>
+                @Localizer["Language"]
+            </button>
+            <button id="sign-out" type="button" class="btn btn-ghost btn-sm justify-start menu-last" @onclick="SignOutAsync">
+                <Icon Name="IconName.Logout" Class="size-4"/>
+                @Localizer["SignOut"]
+            </button>
         </ChildContent>
     </Dropdown>
 </nav>

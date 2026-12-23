@@ -24,7 +24,7 @@
     }
     @if (Span is { } span)
     {
-        <bdi class="@($"agenda-dates {(Task.Row.IsLate ? "text-error" : "text-muted")}")">@Task.Dates</bdi>
+        <bdi class="@($"agenda-dates {(Task.Row.IsLate ? "text-error" : "text-muted")}")" title="@Task.Dates">@Task.ShortDatesOn(Today)</bdi>
         @if (IsInConflict)
         {
             <span class="agenda-conflict text-error"><Icon Name="IconName.ExclamationMark" Class="size-3.5"/>@Localizer["DatesBreakDependency"]</span>
@@ -49,6 +49,10 @@
     /// <summary>The days of the week the task runs; null for a task with no date.</summary>
     [Parameter]
     public AgendaSpan? Span { get; set; }
+
+    /// <summary>The date it is now, which a near year is left out by; not read for a task with no date.</summary>
+    [Parameter]
+    public DateOnly Today { get; set; }
 
     /// <summary>Whether the task's dates break a dependency on a task it waits on.</summary>
     [Parameter]

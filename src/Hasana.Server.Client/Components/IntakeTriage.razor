@@ -104,7 +104,7 @@
                                     <Icon Name="IconName.Exchange" Class="size-4"/>
                                     @Localizer["MergeOrForward"]
                                 </a>
-                                <FormDialog Id="@($"intake-decline-{row.Id}")" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start text-error"
+                                <FormDialog Id="@($"intake-decline-{row.Id}")" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start menu-danger"
                                             Model="decline" Send="form => UndoOffers.DeclineAsync(Intake, new TaskDecline(row.Name, form))" OnAccepted="() => LeaveAsync(row.Id, ChangedAsync)">
                                     <TextField Id="@($"intake-decline-reason-{row.Id}")" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true"
                                                @bind-Value="decline.Reason"/>
@@ -151,8 +151,6 @@
 
 @code {
     private const string EMPTY_ID = "intake-empty";
-    private const int HOURS_IN_DAY = 24;
-
     private readonly Dictionary<long, AskRequesterForm> _asks = new();
     private readonly Dictionary<long, DeclineForm> _declines = new();
     private WorkingCalendar? _calendar;
@@ -219,16 +217,20 @@
 
     private string ShortDay(DateOnly day) => _calendar is { } calendar ? Localizer.ShortDate(day, calendar.Today) : day.ToShortDate();
 
-    /// <summary>How long the task has waited in the Intake: hours on its first day, days after.</summary>
+    /// <summary>How long the task has waited in the Intake: minutes in its first hour, hours on its first day, days after.</summary>
     private string AgeText(IntakeRow row)
     {
         if (row.EnteredAt is not { } entered)
             return Localizer["InIntake"];
 
         TimeSpan waited = Clock.GetUtcNow() - entered;
-        return waited.TotalHours < HOURS_IN_DAY
-            ? Localizer["IntakeAgeHours", Math.Max(1, (int)waited.TotalHours).ToString(CultureInfo.CurrentCulture)]
-            : Localizer["IntakeAgeDays", ((int)waited.TotalDays).ToString(CultureInfo.CurrentCulture)];
+        return waited switch
+        {
+            { TotalMinutes: < 1 } => Localizer["IntakeAgeNow"],
+            { TotalHours: < 1 } => Localizer["IntakeAgeMinutes", ((int)waited.TotalMinutes).ToString(CultureInfo.CurrentCulture)],
+            { TotalDays: < 1 } => Localizer["IntakeAgeHours", ((int)waited.TotalHours).ToString(CultureInfo.CurrentCulture)],
+            _ => Localizer["IntakeAgeDays", ((int)waited.TotalDays).ToString(CultureInfo.CurrentCulture)],
+        };
     }
 
     private string AssignText(IntakeGroup group, long? personId)

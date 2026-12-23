@@ -13,7 +13,7 @@
     }
     else if (_list.Latest is not { } latest)
     {
-        <p class="text-muted">@Localizer["NoStatusUpdates"]</p>
+        <EmptyLine Text="@Localizer["NoStatusUpdates"]"/>
         @if (_list.IsStatusLate)
         {
             <LateBadge Text="@Localizer["StatusLate"]" Class="status-late self-start"/>

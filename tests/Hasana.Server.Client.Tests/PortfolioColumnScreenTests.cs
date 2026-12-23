@@ -313,7 +313,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         page.Find($"#edit-field-{BUDGET}-name").Change("Cost");
         page.Find($"#edit-field-{BUDGET}-form").Submit();
         page.Find($"#field-handle-{BUDGET}").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
-        Assert.Equal(delete, page.Find($"#delete-field-{BUDGET}").TextContent);
+        Assert.Equal(delete, page.Find($"#delete-field-{BUDGET}").TextContent.Trim());
         Assert.Equal(intro, page.Find($"#delete-field-{BUDGET}-dialog p").TextContent.Replace("\u2068", "").Replace("\u2069", ""));
         page.Find($"#delete-field-{BUDGET}-confirm").Click();
 

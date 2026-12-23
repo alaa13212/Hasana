@@ -18,12 +18,12 @@ else if (_details is null)
 }
 else
 {
-    <dl class="flex flex-col gap-1">
-        <dt class="text-sm opacity-70">@Localizer["InviteOrganisation"]</dt>
+    <dl class="fact-list">
+        <dt>@Localizer["InviteOrganisation"]</dt>
         <dd id="invite-organisation"><UserText Text="@_details.OrganisationName"/></dd>
-        <dt class="text-sm opacity-70">@Localizer["Name"]</dt>
+        <dt>@Localizer["Name"]</dt>
         <dd id="invite-name"><UserText Text="@_details.Name"/></dd>
-        <dt class="text-sm opacity-70">@Localizer["Email"]</dt>
+        <dt>@Localizer["Email"]</dt>
         <dd id="invite-email"><UserText Text="@_details.Email"/></dd>
     </dl>
     <p>@Localizer["AcceptInviteIntro"]</p>

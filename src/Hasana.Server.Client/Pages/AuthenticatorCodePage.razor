@@ -4,15 +4,13 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<PageHeading Text="@Localizer["AuthenticatorCode"]"/>
-
-@if (_status is null)
-{
-    <Loading/>
-}
-else
-{
-    <div class="flex max-w-xl flex-col gap-4 py-4">
+<SettingsLayout Heading="@Localizer["AuthenticatorCode"]">
+    @if (_status is null)
+    {
+        <Loading/>
+    }
+    else
+    {
         @if (!_status.HasPasswordAccount)
         {
             <p id="authenticator-status">@Localizer["AuthenticatorNoPasswordAccount"]</p>
@@ -42,7 +40,7 @@ else
             else
             {
                 <p>@Localizer["AuthenticatorSetupSteps"]</p>
-                <code id="setup-secret" class="block rounded-box bg-base-200 p-2 break-all" dir="ltr">@_setup.Secret</code>
+                <code id="setup-secret" class="code-line" dir="ltr">@_setup.Secret</code>
                 <a id="setup-address" class="link" href="@_setup.Address">@Localizer["OpenInAuthenticatorApp"]</a>
                 <RefusalForm Model="_add" Send="AddAsync" SubmitText="@Localizer["AddAuthenticatorCode"]" OnAccepted="AddedAsync">
                     <FormSection>
@@ -52,8 +50,8 @@ else
                 </RefusalForm>
             }
         }
-    </div>
-}
+    }
+</SettingsLayout>
 
 @code {
     /// <summary>Where the authenticator code page lives.</summary>
