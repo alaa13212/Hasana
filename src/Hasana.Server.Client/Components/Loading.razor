@@ -28,9 +28,12 @@
             <i class="placeholder-end"></i>
         </div>
     }
-    @if (Shape is LoadingShape.Table or LoadingShape.Timeline)
+    @if (Shape is LoadingShape.Table or LoadingShape.Timeline or LoadingShape.Calendar)
     {
         <div class="placeholder-columns-head" aria-hidden="true"></div>
+    }
+    @if (Shape is LoadingShape.Table or LoadingShape.Timeline)
+    {
         <div class="placeholder-group" aria-hidden="true">
             <i class="placeholder-line"></i>
         </div>

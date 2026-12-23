@@ -5,13 +5,16 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Projects;
 
-/// <summary>What opening a project's List, Board or Timeline view asks: the project and the completion filter, or null for the project's default.</summary>
+/// <summary>What opening a project's List, Board, Timeline or Calendar view asks: the project and the completion filter, or null for the default of the view.</summary>
 public sealed class ProjectQuery
 {
     public long ProjectId { get; set; }
 
     /// <summary>Whether to read only what the page header shows, leaving the tasks out: the Overview lists none.</summary>
     public bool IsHeaderOnly { get; set; }
+
+    /// <summary>Whether the project's Calendar view asks, whose own default filter then stands in for the project's.</summary>
+    public bool IsCalendar { get; set; }
 
     /// <summary>Whether to read what the caller may do to the dates of the project's open tasks shown, as the Timeline does.</summary>
     public bool ShouldReadDateRights { get; set; }

@@ -6633,4 +6633,55 @@
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>Show {0} on the timeline</value>
   </data>
+  <data name="ViewCalendar" xml:space="preserve">
+    <value>Calendar</value>
+  </data>
+  <data name="CalendarSpan" xml:space="preserve">
+    <value>Days shown</value>
+  </data>
+  <data name="CalendarSpanMonth" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="CalendarSpanWeek" xml:space="preserve">
+    <value>Week</value>
+  </data>
+  <data name="CalendarMoreZero" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreOne" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreTwo" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreFew" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreMany" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreOther" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarDayTasksZero" xml:space="preserve">
+    <value>{1}, no tasks</value>
+  </data>
+  <data name="CalendarDayTasksOne" xml:space="preserve">
+    <value>{1}, {0} task</value>
+  </data>
+  <data name="CalendarDayTasksTwo" xml:space="preserve">
+    <value>{1}, {0} tasks</value>
+  </data>
+  <data name="CalendarDayTasksFew" xml:space="preserve">
+    <value>{1}, {0} tasks</value>
+  </data>
+  <data name="CalendarDayTasksMany" xml:space="preserve">
+    <value>{1}, {0} tasks</value>
+  </data>
+  <data name="CalendarDayTasksOther" xml:space="preserve">
+    <value>{1}, {0} tasks</value>
+  </data>
+  <data name="CalendarDayEmpty" xml:space="preserve">
+    <value>No tasks on this day.</value>
+  </data>
 </root>

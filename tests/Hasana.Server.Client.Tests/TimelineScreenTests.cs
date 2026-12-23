@@ -9,28 +9,15 @@ using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
-using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
-using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class TimelineScreenTests : ProjectPageContextBase
+public sealed class TimelineScreenTests : DatedTasksContextBase
 {
-    private const long SKETCH = 20;
-    private const long PAINT = 21;
-    private const long UNDATED = 22;
-    private const long LATE_TASK = 23;
-    private const long DONE_TASK = 24;
-    private const long BETA = 30;
-    private const long KICK_OFF = 31;
-    private const long SIGN_OFF = 32;
     private const long DROPPED = 33;
     private const long POLISH = 5;
     private const long EMPTY = 6;
-    private const long VIEW = 9;
     private const int MOST_DAYS = 2400;
 
     private static readonly DateOnly START = new(2026, 11, 2);
@@ -60,16 +47,8 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Sections = [DESIGN, POLISHING, new SectionView(EMPTY, "Later", [])],
     };
 
-    private readonly StubBrowserElements _elements = new();
-    private readonly StubChangeFeed _feed = new();
-
-    private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
-
     public TimelineScreenTests()
     {
-        Services.AddSingleton<IBrowserElements>(_elements);
-        Services.AddSingleton<IChangeFeed>(_feed);
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
         DefaultServerAnswers.AnswerProject(Server, LAUNCH);
     }
 
@@ -207,21 +186,21 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = ShowTimeline();
 
-        Assert.Single(_elements.Opened, "timeline-scroll");
+        Assert.Single(Elements.Opened, "timeline-scroll");
         Assert.Equal("1326", page.Find("#timeline-scroll").GetAttribute("data-opens-at"));
 
         TaskRow earlier = new(40, "Brief", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 10, 26));
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [DESIGN with { Tasks = [earlier] }] });
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        await page.InvokeAsync(() => Feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 
-        page.WaitForAssertion(() => Assert.Equal([("timeline-scroll", 238)], _elements.ScrolledBy));
+        page.WaitForAssertion(() => Assert.Equal([("timeline-scroll", 238)], Elements.ScrolledBy));
         Assert.Single(page.FindAll("#timeline-task-40"));
-        Assert.Single(_elements.Opened, "timeline-scroll");
-        Assert.Empty(_elements.ScrolledTo);
+        Assert.Single(Elements.Opened, "timeline-scroll");
+        Assert.Empty(Elements.ScrolledTo);
 
         page.Find("#timeline-today").Click();
 
-        Assert.Equal([("timeline-scroll", 1564)], _elements.ScrolledTo);
+        Assert.Equal([("timeline-scroll", 1564)], Elements.ScrolledTo);
     }
 
     [Fact]
@@ -331,7 +310,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         page.Find(target).Click();
 
         Assert.Single(page.FindAll("#task-pane-heading"));
-        Assert.Equal(selections, _elements.Selections);
+        Assert.Equal(selections, Elements.Selections);
         Assert.Equal("true", page.Find("#timeline-task-21").GetAttribute("aria-current"));
     }
 
@@ -454,7 +433,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         page.Find(".timeline-row:has(#timeline-task-20) > .timeline-away").Click();
 
         Assert.Contains("Sketch the hero", page.Find(".timeline-row:has(#timeline-task-20) > .timeline-away").TextContent);
-        Assert.Contains(("timeline-scroll", 1380), _elements.ScrolledTo);
+        Assert.Contains(("timeline-scroll", 1380), Elements.ScrolledTo);
     }
 
     /// <summary>What the classes of a task's bar say of it, by name.</summary>

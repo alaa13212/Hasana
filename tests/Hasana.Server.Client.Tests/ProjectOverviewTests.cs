@@ -77,7 +77,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     {
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(["view-overview", "view-list", "view-board", "view-timeline", "view-decisions"], page.FindAll("#view-tabs a").Select(tab => tab.Id));
+        Assert.Equal(["view-overview", "view-list", "view-board", "view-calendar", "view-timeline", "view-decisions"], page.FindAll("#view-tabs a").Select(tab => tab.Id));
         Assert.Equal("false", page.Find("#view-list").GetAttribute("aria-selected"));
         Assert.Empty(page.FindAll("#task-list, #filter-menu"));
     }

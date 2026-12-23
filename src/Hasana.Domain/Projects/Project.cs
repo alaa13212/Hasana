@@ -143,7 +143,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public List<ProjectRequiredReviewer> RequiredReviewers { get; set; } = new();
 
     /// <summary>The filter the project's List view starts with.</summary>
-    public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
+    public TaskFilter DefaultFilter => DefaultFilterOf(Kind);
 
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted => IS_COMPLETED(this);
@@ -204,6 +204,12 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     /// <summary>The projects late on <paramref name="today" /> whose Target finish nobody was told of passing yet.</summary>
     public static Expression<Func<Project, bool>> PastTargetFinishNewsOn(DateOnly today) => LATE.With(today).And(PAST_TARGET_FINISH_UNTOLD);
+
+    /// <summary>The filter the List view of a project of <paramref name="kind" /> starts with.</summary>
+    public static TaskFilter DefaultFilterOf(ProjectKind kind) => kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
+
+    /// <summary>The filter the Calendar view of a project of <paramref name="kind" /> starts with.</summary>
+    public static TaskFilter CalendarFilterOf(ProjectKind kind) => kind == ProjectKind.Backlog ? TaskFilter.Incomplete : TaskFilter.All;
 
     /// <summary>The Shift mode a new project of <paramref name="kind" /> starts with: Consume buffer for a Delivery project, None for a Backlog.</summary>
     public static ShiftMode DefaultShiftModeOf(ProjectKind kind) => kind == ProjectKind.Delivery ? ShiftMode.ConsumeBuffer : ShiftMode.None;

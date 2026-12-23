@@ -16,7 +16,7 @@ internal sealed class ProjectListHomesReader(HasanaDbContext db, IWorkingCalenda
     public async Task<ProjectListHomes> ReadAsync(ProjectListRequest request, CancellationToken cancellationToken)
     {
         (Project project, ProjectQuery query, ReadScope scope) = request;
-        TaskFilter filter = query.Filter ?? project.DefaultFilter;
+        TaskFilter filter = query.Filter ?? (query.IsCalendar ? Project.CalendarFilterOf(project.Kind) : project.DefaultFilter);
         bool isWindowed = filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
         int windowDays = query.WindowDays ?? (isWindowed ? await db.ReadBacklogWindowDaysAsync(cancellationToken) : Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS);
         DateTimeOffset since = query.Since is { } day ? (await calendar.ReadCalendarAsync(clock, cancellationToken)).StartOf(day) : clock.GetUtcNow().DaysBefore(windowDays);

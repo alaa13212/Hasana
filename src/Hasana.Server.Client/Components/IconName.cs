@@ -83,6 +83,8 @@ public enum IconName
 
     Dots,
 
+    Flag,
+
     Paperclip,
 
     File,
