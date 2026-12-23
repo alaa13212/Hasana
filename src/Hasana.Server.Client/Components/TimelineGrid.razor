@@ -1,4 +1,5 @@
 @using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
@@ -57,9 +58,9 @@
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
-    /// <summary>The date it is now, which a near day is told from.</summary>
-    [Parameter, EditorRequired]
-    public DateOnly Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>Runs with the subtasks to expand or fold.</summary>
     [Parameter]
@@ -69,5 +70,5 @@
     [Parameter]
     public long? OpenTaskId { get; set; }
 
-    private string? ShortDay(DateOnly? day) => day is { } known ? Localizer.ShortDate(known, Today) : null;
+    private string? ShortDay(DateOnly? day) => day is { } known ? Localizer.ShortDate(known, Calendar) : null;
 }

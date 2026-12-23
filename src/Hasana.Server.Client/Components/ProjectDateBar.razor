@@ -1,11 +1,7 @@
 @inherits ActingComponentBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @inject IProjectService Projects
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 @if (CanEdit || Dates.Start is not null || Dates.TargetFinish is not null)
@@ -15,12 +11,12 @@
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span class="flex items-center gap-1">
                 <span class="text-muted whitespace-nowrap">@Localizer["StartDate"]</span>
-                <DateField Id="project-start-date" Label="@Localizer["StartDate"]" Calendar="_calendar" TriggerClass="input-sm input-ghost"
+                <DateField Id="project-start-date" Label="@Localizer["StartDate"]" CanEdit="CanEdit" TriggerClass="input-sm input-ghost"
                            Placeholder="@Localizer["NoStartDate"]" Value="Dates.Start" ValueChanged="SetStartAsync"/>
             </span>
             <span class="flex flex-wrap items-center gap-1">
                 <span class="text-muted whitespace-nowrap">@Localizer["TargetFinish"]</span>
-                <DateField Id="project-target-finish" Label="@Localizer["TargetFinish"]" Calendar="_calendar" TriggerClass="input-sm input-ghost"
+                <DateField Id="project-target-finish" Label="@Localizer["TargetFinish"]" CanEdit="CanEdit" TriggerClass="input-sm input-ghost"
                            Placeholder="@Localizer["NoTargetFinish"]" IsLate="Dates.IsLate" Value="Dates.TargetFinish" ValueChanged="SetTargetFinishAsync"/>
                 @if (Dates.IsLate)
                 {
@@ -36,8 +32,6 @@
 }
 
 @code {
-    private WorkingCalendar? _calendar;
-
     /// <summary>The id of the Delivery project whose dates are shown.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
@@ -49,12 +43,6 @@
     /// <summary>Whether the caller may change the dates in place.</summary>
     [Parameter]
     public bool CanEdit { get; set; }
-
-    protected override async Task OnInitializedAsync()
-    {
-        if (CanEdit)
-            _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
-    }
 
     private Task SetStartAsync(DateOnly? date) => SetAsync(new ProjectDatesForm { ProjectId = ProjectId, Start = new DateUpdate(date) });
 

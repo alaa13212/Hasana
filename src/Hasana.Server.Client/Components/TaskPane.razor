@@ -1,7 +1,6 @@
 @inherits ActingComponentBase
 @using System.Globalization
 @using Hasana.Application.Attachments
-@using Hasana.Application.Calendar
 @using Hasana.Application.Projects
 @using Hasana.Application.Decisions
 @using Hasana.Application.Deletion
@@ -11,11 +10,11 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
 @using Hasana.Server.Client.Undo
@@ -24,7 +23,7 @@
 @inject IUndoableAssignments UndoableAssignments
 @inject IDeletionService Deletion
 @inject IDraftService Drafts
-@inject IWorkingCalendarService CalendarService
+@inject IOrganisationCalendar OrganisationCalendar
 @inject TimeProvider Clock
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
@@ -183,7 +182,7 @@
                 <TaskTriage Detail="task" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
                 @if (task.IsReviewAwaited())
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (task.IsDecisionAwaited())
                 {
@@ -192,7 +191,7 @@
 
                 @if (!task.IsReviewAwaited() && IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (!task.IsDecisionAwaited() && IsDecisionLeading(task))
                 {
@@ -260,7 +259,7 @@
                             }
                         </PageSection>
                     }
-                    <TaskDates Detail="task" Calendar="_calendar" OnChanged="ReloadPaneAsync"/>
+                    <TaskDates Detail="task" OnChanged="ReloadPaneAsync"/>
                     <TaskRepeat Detail="task" OnChanged="ReloadPaneAsync"/>
                     <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
@@ -292,7 +291,7 @@
                             <OverflowRow Id="task-add" Class="property-chips">
                                 <TaskTags Detail="task" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskDependencyLinks Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskDates Detail="task" Calendar="_calendar" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskDates Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRepeat Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 @if (task.CanEdit)
                                 {
@@ -307,7 +306,7 @@
 
                 @if (!IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Today="_calendar?.Today" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (!IsDecisionLeading(task))
                 {
@@ -316,7 +315,7 @@
 
                 <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
 
-                <SubtaskList Detail="task" Today="_calendar?.Today" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+                <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                 @if (task.CanEdit || task.Attachments is [_, ..])
                 {
                     <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
@@ -364,7 +363,6 @@
     private readonly LiveGuard<string> _nameGuard = new();
     private LiveWatches _watches = null!;
     private DescriptionEditor _description = null!;
-    private WorkingCalendar? _calendar;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
     private TaskDetail? _task;
@@ -436,7 +434,7 @@
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, _description.FollowAsync));
 
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        await OrganisationCalendar.ReadAsync(CancellationToken.None);
         if (!await FetchAsync())
             return;
 

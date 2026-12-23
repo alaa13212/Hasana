@@ -1,20 +1,18 @@
 @attribute [Route(SearchPage.ROUTE)]
 @inherits ActingComponentBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.SavedSearches
 @using Hasana.Application.Search
 @using Hasana.Application.Teams
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject ISearchService Search
 @inject ISavedSearchService SavedSearches
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
 @inject NavigationManager Navigation
+@inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -105,7 +103,7 @@
                         <span class="item-cell">
                             @if (task.Row is { } dated)
                             {
-                                <TaskDue Task="dated" Today="_calendar?.Today"/>
+                                <TaskDue Task="dated"/>
                             }
                         </span>
                         <span class="item-cell"><StatusBadge Status="task.Status" TypeName="@task.StatusName"/></span>
@@ -121,7 +119,7 @@
                         </span>
                         <span class="item-cell project-owner"><span class="truncate" title="@project.TeamName"><UserText Text="@project.TeamName"/></span></span>
                         <span class="item-cell"><ProjectStanding Project="project"/></span>
-                        <span class="item-cell"><ProjectWhen Project="project" Today="_calendar?.Today"/></span>
+                        <span class="item-cell"><ProjectWhen Project="project"/></span>
                     </ItemTemplate>
                 </SearchSection>
 
@@ -174,7 +172,6 @@
 
     private const string DECISION_DETAILS_ID = "search-recorded-decision-details";
 
-    private WorkingCalendar? _calendar;
     private SearchResults? _results;
     private bool _isLoading;
     private long _searchCount;
@@ -260,7 +257,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        await OrganisationCalendar.ReadAsync(CancellationToken.None);
     }
 
     protected override async Task OnParametersSetAsync()

@@ -1,6 +1,5 @@
 @attribute [Route(MyTasksPage.ROUTE)]
 @inherits NamedViewPageBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
@@ -8,11 +7,11 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Views
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @inject IMyWorkService MyWork
@@ -21,8 +20,7 @@
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IBrowserStorage Storage
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
+@inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -83,7 +81,7 @@
                 <p id="reorder-hint" class="text-muted text-sm">@Localizer["ClearFilterToReorder"]</p>
             }
             <div class="task-table my-task-table">
-                <TaskRowEditing Source="_mine" Tasks="AllRows().Select(row => row.Task)" Calendar="_calendar" OnChanged="ReloadAsync">
+                <TaskRowEditing Source="_mine" Tasks="AllRows().Select(row => row.Task)" OnChanged="ReloadAsync">
                 <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
                 <div id="my-lists" data-drag-by-handle @ref="_root">
                     @Group("your-move", Localizer["YourMove"], new MyGroup("your-move-tasks", _mine.YourMove, null, EmptyText("NothingYourMove"), true))
@@ -128,7 +126,6 @@
 
     private readonly NewMyTaskSectionForm _newSection = new();
     private MyTasks? _mine;
-    private WorkingCalendar? _calendar;
 
     /// <summary>The groups the person folded, or unfolded where they start folded.</summary>
     private StoredNames _turned = null!;
@@ -160,7 +157,7 @@
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        _calendar ??= new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
+        await OrganisationCalendar.ReadAsync(cancellationToken);
         _mine = await MyWork.GetMyTasksAsync(new MyTasksQuery { Where = Filter }, cancellationToken);
     }
 
@@ -238,11 +235,11 @@
                         {
                             <span class="badge badge-primary badge-sm back-mark">@Localizer["BackToYou"]</span>
                         }
-                        <OwedMarks Row="row" Today="_calendar?.Today"/>
+                        <OwedMarks Row="row"/>
                         <TaskFlags Task="row.Task"/>
                     </div>
                 </div>
-                <TaskRowCells Task="row.Task" Today="_calendar?.Today">
+                <TaskRowCells Task="row.Task">
                     <Lead>
                         @if (row.ProjectName is { } project)
                         {
@@ -289,7 +286,7 @@
                 {
                     <article @key="row.Task.Id" id="@($"my-card-{row.Task.Id}")" data-drag-id="@(canDrop ? row.Task.Id : null)"
                              class="board-card row-linked @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null)">
-                        <TaskCard Task="row.Task" Today="_calendar?.Today" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" Cue="row.Owed.Count > 0 ? OwedOf(row) : null"
+                        <TaskCard Task="row.Task" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" Cue="row.Owed.Count > 0 ? OwedOf(row) : null"
                                   OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))">
                             <a class="row-link card-link link" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
                         </TaskCard>
@@ -299,7 +296,7 @@
         </section>
     };
 
-    private RenderFragment OwedOf(MyTaskRow row) => @<OwedMarks Row="row" Today="_calendar?.Today"/>;
+    private RenderFragment OwedOf(MyTaskRow row) => @<OwedMarks Row="row"/>;
 
     private static string HandleId(MyTaskRow row) => $"my-task-handle-{row.Task.Id}";
 

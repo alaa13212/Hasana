@@ -20,7 +20,7 @@
             {
                 <StatusBadge Status="Task.Status" TypeName="@Task.StatusName"/>
             }
-            <TaskDue Task="Task" Today="Today"/>
+            <TaskDue Task="Task"/>
         }
         @if (Task.SubtaskCount > 0)
         {
@@ -51,10 +51,6 @@
     /// <summary>The task on the card.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
-
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
 
     /// <summary>Whether the person may complete the task from the card.</summary>
     [Parameter, EditorRequired]

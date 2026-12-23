@@ -24,10 +24,6 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     [Parameter]
     public bool IsDoneGrouped { get; set; }
 
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
-
     /// <summary>The id of the task open beside the layout; null for none.</summary>
     [Parameter]
     public long? OpenTaskId { get; set; }

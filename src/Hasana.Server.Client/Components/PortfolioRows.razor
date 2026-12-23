@@ -20,7 +20,7 @@
         </Lead>
         <Summary>
             <span class="portfolio-kind text-muted text-sm">@Localizer["PortfolioCardKind"]</span>
-            <PortfolioRollupLine Rollup="row.Rollup" Today="Shape.Today"/>
+            <PortfolioRollupLine Rollup="row.Rollup"/>
         </Summary>
         <Cell Context="column">
             @if (NestedPortfolioRow.IsColumnApplicable(column))
@@ -41,10 +41,10 @@
                       RemoveId="@($"remove-portfolio-project-{row.ProjectId}")" CanEdit="CanEdit" OnRemove="() => OnRemoveProject.InvokeAsync(row.ProjectId)"
                       ListingId="row.ItemId" IsColumnApplicable="row.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
         <Summary>
-            <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline" Today="Shape.Today"/>
+            <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
         </Summary>
         <Cell Context="column">
-            <PortfolioProjectCell Row="row" Column="column" Today="Shape.Today"/>
+            <PortfolioProjectCell Row="row" Column="column"/>
         </Cell>
     </PortfolioItemRow>
 }

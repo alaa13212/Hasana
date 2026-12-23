@@ -1,21 +1,19 @@
 @attribute [Route(TeamPage.ROUTE)]
 @inherits LoadOnParametersComponentBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject ITeamService TeamService
 @inject IWeeklyCapacityService CapacityService
 @inject IProjectService ProjectService
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
+@inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
 @if (_list is null)
@@ -118,7 +116,7 @@ else
                                     <VisibilityBadge Visibility="project.Visibility" Class="badge-sm"/>
                                 </span>
                                 <span class="item-cell"><ProjectStanding Project="project"/></span>
-                                <span class="item-cell"><ProjectWhen Project="project" Today="_calendar?.Today"/></span>
+                                <span class="item-cell"><ProjectWhen Project="project"/></span>
                             </ItemTemplate>
                         </ItemTable>
                     </PageSection>
@@ -166,7 +164,6 @@ else
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
     private IReadOnlyList<ProjectSummary> _projects = [];
-    private WorkingCalendar? _calendar;
     private bool _isPoliciesOpen;
     private bool _isMenuOpen;
 
@@ -212,7 +209,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        await OrganisationCalendar.ReadAsync(CancellationToken.None);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)

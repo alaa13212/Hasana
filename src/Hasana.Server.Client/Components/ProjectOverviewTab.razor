@@ -57,10 +57,10 @@
         }
         @if (Overview.Milestones is { } milestones)
         {
-            <ProjectMilestonesCard Milestones="milestones" Today="Today" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
+            <ProjectMilestonesCard Milestones="milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
         }
         <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
-        <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" Today="Today" OnOpen="OnOpen" Class="order-5"/>
+        <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="order-5"/>
         <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="order-8"/>
     </div>
     <div class="overview-side">
@@ -102,10 +102,6 @@
     /// <summary>The project's kind; a Delivery project shows its progress and Status updates, and a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]
     public ProjectKind Kind { get; set; }
-
-    /// <summary>The date it is now, which a near day is told from; null until it is read.</summary>
-    [Parameter, EditorRequired]
-    public DateOnly? Today { get; set; }
 
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]

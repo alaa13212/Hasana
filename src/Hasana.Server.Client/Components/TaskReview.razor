@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Domain.Calendar
 @using System.Text.Json
 @using Hasana.Application.SignIn
 @using Hasana.Application.Attachments
@@ -184,9 +185,9 @@
     [Parameter]
     public string? Class { get; set; }
 
-    /// <summary>The date it is now, which the Review due date is told from; null to write the whole date.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     protected override ReadSource LoadsFor => new(Detail);
 
@@ -273,7 +274,7 @@
     {
         @if (deliverable is { IsPending: true, DueDate: { } due })
         {
-            <p id="deliverable-due-@deliverable.Id" class="@($"review-due {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())" title="@due.ToShortDate()">@Localizer["ReviewDueOn", Today is { } today ? Localizer.ShortDate(due, today) : due.ToShortDate()]</p>
+            <p id="deliverable-due-@deliverable.Id" class="@($"review-due {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())" title="@due.ToShortDate()">@Localizer["ReviewDueOn", Calendar?.Today is { } today ? Localizer.ShortDate(due, today) : due.ToShortDate()]</p>
         }
     };
 

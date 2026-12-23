@@ -1,12 +1,13 @@
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Editing?.Calendar is { } calendar && Dated is { CanChange: true } dated)
+@if (Calendar is not null && Dated is { CanChange: true } dated)
 {
     <span class="cell-edit" @onclick:stopPropagation>
-        <DatePicker Id="@($"due-of-{Task.Id}")" Label="@Localizer[Task.IsMilestone ? "MilestoneDate" : "DueDate"]" IsLabelHidden="true" ButtonLabel="@ButtonLabel" Calendar="calendar" IsClearable="true"
+        <DatePicker Id="@($"due-of-{Task.Id}")" Label="@Localizer[Task.IsMilestone ? "MilestoneDate" : "DueDate"]" IsLabelHidden="true" ButtonLabel="@ButtonLabel" IsClearable="true"
                     HasShortcuts="true" HasStart="dated.CanHaveStart" Start="Task.StartDate" Value="Task.DueDate" RangeChanged="ChangeAsync"
                     ValueChanged="date => ChangeAsync(new DateRange(Task.StartDate, date))">
             <Face>
@@ -16,7 +17,7 @@
                 }
                 else
                 {
-                    <TaskDue Task="Task" Today="Today"/>
+                    <TaskDue Task="Task"/>
                 }
             </Face>
         </DatePicker>
@@ -24,7 +25,7 @@
 }
 else
 {
-    <TaskDue Task="Task" Today="Today"/>
+    <TaskDue Task="Task"/>
 }
 
 @code {
@@ -32,9 +33,9 @@ else
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
 
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, without which no date can be picked.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     [CascadingParameter]
     private TaskRowEditing? Editing { get; set; }

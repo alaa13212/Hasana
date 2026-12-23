@@ -1,6 +1,5 @@
 @attribute [Route(InboxPage.ROUTE)]
 @inherits DefaultedPageBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.Import
 @using Hasana.Application.Inbox
 @using Hasana.Application.Intake
@@ -10,6 +9,7 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
@@ -19,9 +19,8 @@
 @inject IInboxService Inbox
 @inject IIntakeService IntakeService
 @inject ITeamService Teams
-@inject IWorkingCalendarService CalendarService
+@inject IOrganisationCalendar OrganisationCalendar
 @inject IBrowserElements Elements
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -109,7 +108,7 @@
                             }
                             else if (item.Standing.DueDate is { } due)
                             {
-                                <DueWhen Day="due" Today="_calendar?.Today" IsRequested="item.Standing.IsRequestedDate"/>
+                                <DueWhen Day="due" IsRequested="item.Standing.IsRequestedDate"/>
                             }
                             @if (item.Standing.MoreCount > 0)
                             {
@@ -328,7 +327,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
+        _calendar = await OrganisationCalendar.ReadAsync(CancellationToken.None);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -423,7 +422,7 @@
     }
 
     private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
-        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.ShortDate(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(item.At, Clock.LocalTimeZone).DateTime), calendar.Today);
+        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.ShortDate(calendar.DayOf(item.At), calendar);
 
     /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
     private async Task OpenAsync()

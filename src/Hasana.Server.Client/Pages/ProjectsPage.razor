@@ -1,19 +1,15 @@
 @inherits ActingComponentBase
 @attribute [Route(ProjectsPage.ROUTE)]
-@using Hasana.Application.Calendar
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @using Hasana.Domain.Visibility
 @inject IProjectService ProjectService
 @inject ITeamService TeamService
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -53,7 +49,7 @@
                     <span class="item-cell is-wide project-kind">@Localizer.Name(project.Kind)</span>
                 }
                 <span class="item-cell"><ProjectStanding Project="project"/></span>
-                <span class="item-cell"><ProjectWhen Project="project" Today="_calendar?.Today"/></span>
+                <span class="item-cell"><ProjectWhen Project="project"/></span>
                 <span class="@($"item-cell is-tool {(project.IsPinned ? null : "row-tools")}")"><PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="ReloadAsync"/></span>
             </ItemTemplate>
         </ItemTable>
@@ -70,7 +66,6 @@
     private const string ARCHIVED_ROUTE = $"{ROUTE}?{ARCHIVED_QUERY}=true";
 
     private readonly NewProjectForm _newProject = new();
-    private WorkingCalendar? _calendar;
     private IReadOnlyList<ProjectSummary>? _projects;
     private IReadOnlyList<PersonSummary> _people = [];
     private TeamList? _teams;
@@ -107,7 +102,6 @@
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
         _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
         _people = await TeamService.GetPeopleAsync(CancellationToken.None);
     }

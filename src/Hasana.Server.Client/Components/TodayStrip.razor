@@ -15,7 +15,7 @@
     </Facts>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
-        <AttentionList Id="today-list" Lines="Lines" EmptyText="@Localizer["NothingToday"]" Today="Today" OpenTaskId="OpenTaskId" Mine="Mine" OnOpen="OnOpen" OnStatus="OnStatus"/>
+        <AttentionList Id="today-list" Lines="Lines" EmptyText="@Localizer["NothingToday"]" OpenTaskId="OpenTaskId" Mine="Mine" OnOpen="OnOpen" OnStatus="OnStatus"/>
     </ChildContent>
 </PageSection>
 
@@ -25,10 +25,6 @@
     /// <summary>The person's My Tasks, which tell more of the tasks listed; null while they load.</summary>
     [Parameter]
     public MyTasks? Mine { get; set; }
-
-    /// <summary>The date it is now; null while it is not known.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
 
     /// <summary>The id of the task open beside the strip; null for none.</summary>
     [Parameter]

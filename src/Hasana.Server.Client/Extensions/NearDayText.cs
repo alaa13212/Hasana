@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hasana.Application.Filtering;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Localisation;
@@ -67,6 +68,13 @@ public static class NearDayText
             _ => null,
         };
     }
+
+    /// <summary><paramref name="day" /> in short as read today by <paramref name="calendar" />; whole while the calendar is null, still being read.</summary>
+    public static string ShortDate(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar? calendar) => localizer.ShortDates(new DateRange(null, day), calendar);
+
+    /// <summary>The days of <paramref name="range" /> in short as read today by <paramref name="calendar" />; whole while the calendar is null, still being read.</summary>
+    public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) =>
+        calendar is null ? range.ToShortDates() : localizer.ShortDates(range, calendar.Today);
 
     private static bool IsWithinAMonth(DateOnly start, DateOnly end) => start < end && start.Year == end.Year && start.Month == end.Month;
 }

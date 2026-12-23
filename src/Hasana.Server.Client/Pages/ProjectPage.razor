@@ -1,21 +1,19 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits NamedViewPageBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
 @inject IProjectOverviewService OverviewService
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
+@inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -43,9 +41,9 @@ else
                     {
                         <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
                     }
-                    @if (detail.Kind == ProjectKind.Delivery && _calendar is { } calendar)
+                    @if (detail.Kind == ProjectKind.Delivery)
                     {
-                        <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" Today="calendar.Today" OnChanged="ReloadAsync"/>
+                        <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnChanged="ReloadAsync"/>
                     }
                 </Facts>
                 <Actions>
@@ -133,7 +131,7 @@ else
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Today="_calendar?.Today" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => Open(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => Open(id, false)"/>
                 }
                 else
                 {
@@ -150,12 +148,12 @@ else
             }
             else if (IsBoard)
             {
-                <Board @ref="_arrangement" Detail="detail" Today="_calendar?.Today" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
+                <Board @ref="_arrangement" Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
                        OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" Today="_calendar?.Today" Calendar="_calendar" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
+                <ListView @ref="_arrangement" Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
@@ -186,7 +184,6 @@ else
     private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
     private TaskArrangementBase? _arrangement;
-    private WorkingCalendar? _calendar;
     private TaskFilter? _filter;
     private TaskFilter? _ownFilter;
     private int? _windowDays;
@@ -232,7 +229,7 @@ else
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        _calendar ??= new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
+        await OrganisationCalendar.ReadAsync(cancellationToken);
         bool isTimeline = IsTimeline;
         ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(isTimeline), cancellationToken);
         if (isTimeline && detail.Kind == ProjectKind.Backlog)

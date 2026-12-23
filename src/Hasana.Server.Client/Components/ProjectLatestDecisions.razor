@@ -1,5 +1,6 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -25,7 +26,7 @@
                     <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                         <DecisionTag IsRecorded="true"/>
                         <UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/>
-                        <span title="@recorded.DecidedOn.ToShortDate()">@(Today is { } today ? Localizer.ShortDate(recorded.DecidedOn, today) : recorded.DecidedOn.ToShortDate())</span>
+                        <span title="@recorded.DecidedOn.ToShortDate()">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
                     </div>
                 }
             </div>
@@ -42,9 +43,9 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The date it is now, which a near day is told from; null until it is known.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The newest Decisions, newest first.</summary>
     [Parameter, EditorRequired]

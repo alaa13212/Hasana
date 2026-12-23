@@ -1,4 +1,5 @@
 @using Hasana.Application.Portfolios
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -15,7 +16,7 @@
     {
         <span class="rollup-finish flex items-center gap-1 whitespace-nowrap">
             <span class="text-muted">@Localizer["LatestFinish"]</span>
-            <span title="@finish.ToShortDate()">@(Today is { } today ? Localizer.ShortDate(finish, today) : finish.ToShortDate())</span>
+            <span title="@finish.ToShortDate()">@Localizer.ShortDate(finish, Calendar)</span>
         </span>
     }
 </div>
@@ -25,9 +26,9 @@
     [Parameter, EditorRequired]
     public PortfolioRollup Rollup { get; set; } = null!;
 
-    /// <summary>The date it is now, which a near day is told from; null to write whole dates.</summary>
-    [Parameter]
-    public DateOnly? Today { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     private IEnumerable<(StatusUpdateValue Value, int Count)> Counts =>
         [(StatusUpdateValue.OnTrack, Rollup.OnTrackCount), (StatusUpdateValue.AtRisk, Rollup.AtRiskCount), (StatusUpdateValue.OffTrack, Rollup.OffTrackCount)];

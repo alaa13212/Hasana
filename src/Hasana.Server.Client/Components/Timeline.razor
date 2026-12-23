@@ -1,6 +1,5 @@
 @inherits ActingComponentBase
 @using System.Globalization
-@using Hasana.Application.Calendar
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
@@ -10,18 +9,16 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @using Hasana.Server.Client.Undo
-@inject IWorkingCalendarService CalendarService
 @inject IDependencyService Dependencies
 @inject IUndoableDependencies UndoableDependencies
 @inject IUndoableDates UndoableDates
 @inject IProjectService Projects
 @inject IBrowserElements Elements
 @inject IBrowserDragging Dragging
-@inject TimeProvider Clock
 @inject ILogger<Timeline> Logger
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_calendar is { } calendar && _scale is { } scale)
+@if (_scale is { } scale)
 {
     <div class="view-toolbar timeline-tools">
         @if (Detail.CanEdit)
@@ -57,7 +54,7 @@
         <div @ref="_main" class="timeline-main">
             <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
                  style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
-                <TimelineGrid Rows="_rows" Today="calendar.Today" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
+                <TimelineGrid Rows="_rows" OpenTaskId="OpenTaskId" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
                 <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
                     <TimelineHeader Scale="scale" Lines="_lines" CanMove="Detail.CanEdit"/>
                     <div class="timeline-body">
@@ -116,7 +113,7 @@
                               OnRemove="() => RemoveAsync(picked)" OnClose="() => _picked = null"/>
         }
     </div>
-    <TimelineAgenda Detail="Detail" Calendar="calendar" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+    <TimelineAgenda Detail="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
 }
 else
 {
@@ -137,7 +134,6 @@ else
 
     private readonly Dictionary<long, TimelineBar> _bars = new();
 
-    private WorkingCalendar? _calendar;
     private TimelineZoom _zoom;
     private TimelineScale? _scale;
     private TimelineScale? _shownScale;
@@ -180,14 +176,12 @@ else
     [Parameter]
     public EventCallback<ExpandSubtasksForm> OnExpandHere { get; set; }
 
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     /// <summary>The id of the section a new task goes in: the first shown; null for no section.</summary>
     private long? AddSectionId => Detail.Sections.FirstOrDefault(section => section.Id is not null || section.Tasks.Count > 0)?.Id;
-
-    protected override async Task OnInitializedAsync()
-    {
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(CancellationToken.None), Clock);
-        LayOut();
-    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -414,7 +408,7 @@ else
     /// <summary>Puts the project's tasks and those of others that block them on rows, and its dates and theirs on a scale, and closes the card of a dependency that is gone.</summary>
     private void LayOut()
     {
-        if (_calendar is not { } calendar)
+        if (Calendar is not { } calendar)
             return;
 
         _rows = TimelineRow.ListOf(Detail);

@@ -1,30 +1,27 @@
 @inherits ActingComponentBase
-@using Hasana.Application.Calendar
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
-@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Calendar
 @inject IRecordedDecisionService RecordedDecisions
 @inject ITeamService Teams
-@inject IWorkingCalendarService CalendarService
-@inject TimeProvider Clock
+@inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="@Id" Title="@Localizer["RecordADecision"]" Model="_form" Send="SendAsync" ButtonClass="@ButtonClass" ButtonContent="ButtonContent" OnOpening="OpenAsync" OnAccepted="RecordedAsync">
+<FormDialog Id="@Id" Title="@Localizer["RecordADecision"]" Model="_form" Send="SendAsync" ButtonClass="@ButtonClass" ButtonContent="ButtonContent" OnOpening="LoadAsync" OnAccepted="RecordedAsync">
     <RefusalAlert Refusal="Refusal"/>
     @if (Projects.Count > 1)
     {
         <OptionField TValue="long" Id="@($"{Id}-project")" Label="@Localizer["RecordDecisionProject"]" Items="ProjectIds" ItemText="ProjectText"
                      Value="_form.ProjectId" ValueChanged="projectId => _form.ProjectId = projectId" ValueExpression="() => _form.ProjectId"/>
     }
-    <RecordedDecisionFields @key="_form" Id="@($"{Id}-fields")" Form="_form" People="_people" Calendar="_calendar" ProjectId="_form.ProjectId" TaskNames="TaskNames"/>
+    <RecordedDecisionFields @key="_form" Id="@($"{Id}-fields")" Form="_form" People="_people" ProjectId="_form.ProjectId" TaskNames="TaskNames"/>
 </FormDialog>
 
 @code {
     private RecordDecisionForm _form = new();
     private IReadOnlyList<PersonSummary> _people = [];
-    private WorkingCalendar? _calendar;
 
     /// <summary>The dialog's element id, which its button and field ids start with.</summary>
     [Parameter, EditorRequired]
@@ -63,15 +60,14 @@
             Start();
     }
 
-    /// <summary>Reads who can be named and the calendar, once the dialog first opens.</summary>
+    /// <summary>Reads who can be named, once the dialog first opens, and dates a new decision today.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _people = await Teams.GetPeopleAsync(cancellationToken);
-        _calendar = new WorkingCalendar(await CalendarService.GetCalendarSettingsAsync(cancellationToken), Clock);
-        _form.DecidedOn ??= _calendar.Today;
-    }
+        if (_people.Count == 0)
+            _people = await Teams.GetPeopleAsync(cancellationToken);
 
-    private Task OpenAsync() => _calendar is null ? LoadAsync() : Task.CompletedTask;
+        _form.DecidedOn ??= (await OrganisationCalendar.ReadAsync(cancellationToken))?.Today;
+    }
 
     private string ProjectText(long projectId) => Projects.FirstOrDefault(project => project.Id == projectId)?.Name ?? string.Empty;
 
@@ -79,7 +75,6 @@
     {
         ProjectId = Projects.FirstOrDefault()?.Id ?? 0,
         TaskIds = TaskId is { } taskId ? [taskId] : [],
-        DecidedOn = _calendar?.Today,
     };
 
     private Task SendAsync(RecordDecisionForm form) => RecordedDecisions.RecordAsync(form, CancellationToken.None);
