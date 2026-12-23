@@ -32,10 +32,6 @@
     [Parameter, EditorRequired]
     public SavedViewSettings Current { get; set; } = null!;
 
-    /// <summary>What the page opens on while it has no default.</summary>
-    [Parameter]
-    public SavedViewSettings Fallback { get; set; } = new();
-
     /// <summary>Whether the buttons are lines of a menu instead of a row of their own.</summary>
     [Parameter]
     public bool IsInMenu { get; set; }
@@ -46,7 +42,7 @@
 
     private string ButtonClass => IsInMenu ? "btn-ghost btn-sm justify-start" : "btn-ghost btn-sm";
 
-    private SavedViewSettings Baseline => Active?.Settings ?? Default?.View?.Settings ?? Fallback;
+    private SavedViewSettings Baseline => Active?.Settings ?? Default?.View?.Settings ?? new SavedViewSettings();
 
     /// <summary>Saves what the page holds as the view it shows, or as its default when it shows none.</summary>
     private Task SaveAsync() => ActAsync(() => Active is null

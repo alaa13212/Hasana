@@ -66,6 +66,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         ShowProject();
 
         Assert.EndsWith($"?{ProjectLink.VIEW_QUERY}={ProjectLink.OVERVIEW_VIEW}", Navigation.Uri);
+        Assert.True(Assert.Single(ProjectLoads()).IsHeaderOnly);
     }
 
     [Fact]
@@ -400,10 +401,10 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT));
         Assert.DoesNotContain("view=board", Navigation.Uri);
 
-        int loadsBeforeLateRead = ProjectLoads().Count;
+        int rendersBeforeLateRead = page.RenderCount;
         left.SetResult(new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { Layout = ViewLayout.Board, Sort = TaskSort.DueDate }), true));
         await leaving;
-        page.WaitForAssertion(() => Assert.True(ProjectLoads().Count > loadsBeforeLateRead));
+        page.WaitForState(() => page.RenderCount > rendersBeforeLateRead);
 
         Assert.DoesNotContain("view=board", Navigation.Uri);
         Assert.Equal(TaskSort.Position, ProjectLoads()[^1].Sort);
@@ -419,10 +420,10 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Task leaving = page.InvokeAsync(() => page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT + 1)));
 
         page.Render(parameters => parameters.Add(project => project.ProjectId, PROJECT));
-        int loadsBeforeLateRead = ProjectLoads().Count;
+        int rendersBeforeLateRead = page.RenderCount;
         left.SetResult(new PageDefault(null, true));
         await leaving;
-        page.WaitForAssertion(() => Assert.True(ProjectLoads().Count > loadsBeforeLateRead));
+        page.WaitForState(() => page.RenderCount > rendersBeforeLateRead);
 
         Assert.Contains("view=board", Navigation.Uri);
         Assert.Equal(TaskSort.DueDate, ProjectLoads()[^1].Sort);

@@ -1,5 +1,5 @@
 @attribute [Route(SearchPage.ROUTE)]
-@inherits FilteredPageBase
+@inherits ActingComponentBase
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Projects
@@ -10,6 +10,7 @@
 @using Hasana.Server.Client.Extensions
 @inject ISearchService Search
 @inject ISavedSearchService SavedSearches
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -182,6 +183,10 @@
     [Parameter, SupplyParameterFromQuery(Name = SearchAddress.TEXT_QUERY)]
     public string? Text { get; set; }
 
+    /// <summary>The filter builder's conditions as the address writes them; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
+    public string? Where { get; set; }
+
     /// <summary>The kind whose most results the address shows; none for the first few of each kind.</summary>
     [Parameter, SupplyParameterFromQuery(Name = SearchAddress.KIND_QUERY)]
     public string? Kind { get; set; }
@@ -224,7 +229,7 @@
     private bool IsSearchable => Query.IsSearchable;
 
     /// <summary>What the builder shows: the filter the search runs by, or the address's own text when that cannot be read.</summary>
-    private string? BuilderText => IsFiltered || string.IsNullOrWhiteSpace(Where) ? FilterAddress.Write(Query.Where) : Where;
+    private string? BuilderText => string.IsNullOrWhiteSpace(Where) || FilterAddress.Read(Where) is not null ? FilterAddress.Write(Query.Where) : Where;
 
     private long? OpenProjectId => _results?.Tasks.Items.FirstOrDefault(task => task.Id == _openTaskId)?.ProjectId;
 
@@ -311,7 +316,7 @@
 
     private void ShowTask(long taskId) => Navigation.NavigateTo(TaskAddress(taskId));
 
-    protected override void WriteFilter(string? filter) =>
+    private void WriteFilter(string? filter) =>
         WriteWhere(FilterAddress.Read(filter));
 
     /// <summary>Searches by <paramref name="where" />, without the scope when it is a filter of projects.</summary>

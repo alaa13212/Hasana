@@ -38,7 +38,7 @@
                 <div class="view-tools">
                     @if (IsFeed)
                     {
-                        <PageDefaultBar Default="Default" Target="Target" Current="Current" Fallback="Fallback" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                        <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="TryReadDefaultAsync"/>
                         <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" title="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync">
                             <Icon Name="IconName.Checks" Class="size-4"/>
                             <span>@Localizer["MarkQueueSeen"]</span>
@@ -177,7 +177,7 @@
     private readonly HashSet<long> _listedAsNew = [];
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
-    private InboxView? _loaded;
+    private InboxView? _listedView;
     private long? _openItemId;
     private long? _openTaskId;
     private long? _openProjectId;
@@ -242,7 +242,7 @@
 
     protected override SavedViewSettings Current => new() { Queue = Queue };
 
-    protected override SavedViewSettings Fallback => new();
+    protected override object Asked => Shown;
 
     protected override bool IsAddressNaming => View is not null;
 
@@ -313,18 +313,8 @@
         : [new(LiveItemKind.Inbox, Me.Id), .. (_items ?? []).Select(item => item.TaskId).OfType<long>().Distinct().Select(id => new LiveItem(LiveItemKind.Task, id)),
             .. (_intake ?? []).Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId))];
 
-    protected override async Task OnParametersSetAsync()
+    protected override async Task OnLoadedAsync()
     {
-        await base.OnParametersSetAsync();
-        await ApplyDefaultOnceAsync(ROUTE);
-
-        if (_loaded != Shown)
-        {
-            _loaded = Shown;
-            _listedAsNew.Clear();
-            await LoadAsync();
-        }
-
         if (_openItemId != Item)
             await OpenAsync();
 
@@ -354,8 +344,14 @@
         await Elements.FocusAsync(target);
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
+        if (_listedView != Shown)
+        {
+            _listedView = Shown;
+            _listedAsNew.Clear();
+        }
+
         Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
         Task<IReadOnlyList<IntakeGroup>?> intake = IntakeService.GetTriagedAsync(Teams, cancellationToken);
         await Task.WhenAll(queues, intake);
@@ -388,17 +384,7 @@
         return items.DistinctBy(item => item.Id).OrderByDescending(item => _listedAsNew.Contains(item.Id)).ThenByDescending(item => item.At).ToList();
     }
 
-    protected override void Show(SavedViewSettings settings)
-    {
-    }
-
     protected override string AddressOf(SavedViewSettings settings) => PathOf(settings.Queue is { } queue ? ViewOf(queue) : InboxView.All);
-
-    protected override Task ResetAsync(SavedViewSettings settings)
-    {
-        Navigation.NavigateTo(AddressOf(settings), replace: true);
-        return Task.CompletedTask;
-    }
 
     private static string LinkIdOf(long itemId) => $"inbox-open-{itemId}";
 
