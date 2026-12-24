@@ -298,7 +298,7 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IEnumerable<FormQuestionView> more = Enumerable.Range(3, Form.MAX_QUESTIONS - 1)
-            .Select(id => new FormQuestionView(id, FormQuestionKind.Number, FormAnswerPlace.Description, $"Number {id}", string.Empty, IsRequired: false));
+            .Select(id => new FormQuestionView(id, FormQuestionKind.Number, FormAnswerPlace.Unlinked, $"Number {id}", string.Empty, IsRequired: false));
         Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM with { Questions = [.. BANNER_FORM.Questions, .. more] });
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
 

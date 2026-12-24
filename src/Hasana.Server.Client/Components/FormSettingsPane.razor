@@ -18,6 +18,7 @@
                     <CopyLink Id="form-link" Label="@Localizer["FormLinkLabel"]" Link="@Navigation.ToAbsoluteUri(FormLink.PathOf(Form.Id)).ToString()"/>
                 </div>
             }
+            <FormNaming Content="Content" NameQuestion="@Form.NameQuestion" OnChanged="OnChanged"/>
             <div class="field-form">
                 <TextField Id="form-after-sending" Label="@Localizer["AfterSending"]" Hint="@Localizer["AfterSendingHint"]" IsMultiline="true" @bind-Value="Content.AfterSending"/>
             </div>
@@ -41,4 +42,8 @@
     /// <summary>Opens the Form for answers, or closes an open one.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnToggled { get; set; }
+
+    /// <summary>Runs once tasks are named another way.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
 }

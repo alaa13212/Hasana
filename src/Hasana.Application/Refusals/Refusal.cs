@@ -1095,8 +1095,8 @@ public enum Refusal
     TooManyFormQuestions,
 
     /// <summary>
-    ///     A Form's questions are not one required short text for the task's name, at most one date for the Requested date and others of a known kind, or one has
-    ///     limits or options its kind does not.
+    ///     A Form's questions are not one required short text for the task's name, unless the name is built from answers, at most one date for the Requested date and others of a known kind, one has
+    ///     limits or options its kind does not or fills what its kind cannot, or a part of the name is no answer a name can hold.
     /// </summary>
     InvalidFormQuestions,
 
@@ -1105,6 +1105,9 @@ public enum Refusal
 
     /// <summary>A choice question of a Form has more options than a question may.</summary>
     TooManyFormOptions,
+
+    /// <summary>A yes or no question of a Form fills a Dropdown field without naming an option of it for each answer.</summary>
+    MissingFieldOption,
 
     /// <summary>A question's smallest number is over its largest, or no whole number lies between them.</summary>
     InvalidNumberLimits,

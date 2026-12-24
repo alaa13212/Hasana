@@ -1,0 +1,124 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="field-form">
+    <OptionPicker TValue="bool" Id="@PICKER_ID" Label="@Localizer["TaskNameComesFrom"]" Items="[false, true]" ItemText="@(isPattern => Localizer[isPattern ? "NamedByPattern" : "NamedByQuestion"])"
+                  Value="Content.IsNamedByPattern" ValueChanged="ChangeNamingAsync"/>
+    @if (!Content.IsNamedByPattern)
+    {
+        @if (Content.NameQuestion is { } naming)
+        {
+            <p id="form-named-by" class="field-hint">@Localizer.WithUserText("NamedByThisQuestion", Localizer.QuestionName(naming))</p>
+        }
+    }
+    else
+    {
+        <fieldset class="fieldset">
+            <legend class="fieldset-legend">@Localizer["NameParts"]</legend>
+            <DragByHandle Id="name-parts-drag" OnDropped="drop => MoveAsync((int)drop.ItemId, drop.Position - 1)">
+                <ol id="name-parts" class="flex flex-col gap-2" data-drop-list>
+                    @for (int place = 0; place < Content.NameParts.Count; place++)
+                    {
+                        int index = place;
+                        string words = Localizer.NamePart(Content, Content.NameParts[index]);
+                        <li class="flex items-center gap-1" data-drag-id="@index">
+                            <DragHandle Id="@HandleId(index)" Name="@words" OnNudged="places => NudgeAsync(index, places)"/>
+                            <span class="min-w-0 flex-1 wrap-anywhere"><UserText Text="@words"/></span>
+                            <ActionButton Id="@($"name-part-{index}-remove")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                                          AriaLabel="@Localizer["RemoveNamePart", words.Isolated()]" OnClick="() => RemoveAsync(index)"/>
+                        </li>
+                    }
+                </ol>
+            </DragByHandle>
+            @if (Content.OfferedNameParts() is { Count: > 0 } offered)
+            {
+                <DropdownMenu ButtonId="add-name-part" ContentId="@MENU_ID" ButtonIcon="IconName.Plus" ButtonText="@Localizer["AddNamePart"]" AriaLabel="@Localizer["AddNamePart"]" IsTextShown="true"
+                              IsStartAligned="true" ContentClass="action-menu question-menu" IsOpen="_isAdding" IsOpenChanged="ShowMenu">
+                    @foreach ((FormNamePartForm part, int place) in offered.Select((part, place) => (part, place)))
+                    {
+                        <ActionButton @key="part" Id="@($"add-name-part-{place}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer["AddNamePart"]" OnClick="() => AddAsync(part)">
+                            <span class="btn-words"><UserText Text="@Localizer.NamePart(Content, part)"/></span>
+                        </ActionButton>
+                    }
+                </DropdownMenu>
+            }
+            <p class="field-hint">@Localizer["NamePartsHint"]</p>
+        </fieldset>
+    }
+</div>
+
+@code {
+    /// <summary>The element id of what picks where the name comes from.</summary>
+    public const string PICKER_ID = "form-naming";
+
+    private const string MENU_ID = "add-name-part-menu";
+
+    private bool _isAdding;
+    private bool _shouldShowMenu;
+
+    /// <summary>The Form's texts and questions, whose way of naming tasks is changed.</summary>
+    [Parameter, EditorRequired]
+    public FormContentForm Content { get; set; } = null!;
+
+    /// <summary>The words a question that names the task starts with.</summary>
+    [Parameter, EditorRequired]
+    public string NameQuestion { get; set; } = string.Empty;
+
+    /// <summary>Runs once tasks are named another way.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_shouldShowMenu)
+            return;
+
+        _shouldShowMenu = false;
+        await Elements.ShowMenuAsync(MENU_ID);
+    }
+
+    private static string HandleId(int index) => $"name-part-{index}-handle";
+
+    /// <summary>Opens or closes the menu of parts, scrolled whole into sight.</summary>
+    private void ShowMenu(bool isOpen) => _isAdding = _shouldShowMenu = isOpen;
+
+    private Task ChangeNamingAsync(bool isPattern)
+    {
+        if (isPattern)
+            Content.NameByPattern();
+        else
+            Content.NameByQuestion(NameQuestion);
+
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task AddAsync(FormNamePartForm part)
+    {
+        _isAdding = false;
+        Content.NameParts.Add(part);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RemoveAsync(int index)
+    {
+        Content.NameParts.RemoveAt(index);
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Moves a part one place up or down with the arrow keys on its handle, which keeps focus.</summary>
+    private Task NudgeAsync(int index, int places) =>
+        Elements.NudgeAsync(new ListNudge(index, places, Content.NameParts.Count) { HandleId = HandleId(index + places) }, () => MoveAsync(index, index + places));
+
+    private Task MoveAsync(int from, int to)
+    {
+        FormNamePartForm moved = Content.NameParts[from];
+        Content.NameParts.RemoveAt(from);
+        Content.NameParts.Insert(to, moved);
+        return OnChanged.InvokeAsync();
+    }
+}

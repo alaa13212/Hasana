@@ -30,6 +30,9 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>Whether the form takes answers.</summary>
     public bool IsOpen { get; set; }
 
+    /// <summary>Whether tasks are named by <see cref="NameParts" /> instead of by the question that fills the name.</summary>
+    public bool IsNamedByPattern { get; set; }
+
     /// <summary>How many times the form's texts and questions were saved.</summary>
     public int Version { get; set; } = 1;
 
@@ -41,15 +44,18 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>The questions and headings, by <see cref="FormQuestion.Position" />.</summary>
     public List<FormQuestion> Questions { get; set; } = new();
 
+    /// <summary>The parts of the name of a Form named by them, by <see cref="FormNamePart.Position" />.</summary>
+    public List<FormNamePart> NameParts { get; set; } = new();
+
     /// <summary>Replaces the text above the questions.</summary>
     public void Introduce(StoredText introduction) => Introduction = introduction.Value;
 
     /// <summary>
-    ///     Whether <paramref name="questions" /> suit a form: one required short text question for the task's name, at most one date question for the Requested
-    ///     date, headings that fill nothing and require nothing, and each option only once.
+    ///     Whether <paramref name="questions" /> suit a form: one required short text question for the task's name, or none when <paramref name="isNamedByPattern" />, at
+    ///     most one date question for the Requested date, headings that fill nothing and require nothing, and each option only once.
     /// </summary>
-    public static bool AreQuestionsValid(IReadOnlyCollection<FormQuestionShape> questions) =>
-        questions.Count(question => question.Fills == FormAnswerPlace.Name) == 1
+    public static bool AreQuestionsValid(IReadOnlyCollection<FormQuestionShape> questions, bool isNamedByPattern) =>
+        questions.Count(question => question.Fills == FormAnswerPlace.Name) == (isNamedByPattern ? 0 : 1)
         && questions.Count(question => question.Fills == FormAnswerPlace.RequestedDate) <= 1
         && questions.All(question => question.IsValid)
         && questions.SelectMany(question => question.Options).GroupBy(option => option.Key).All(same => same.Count() == 1);

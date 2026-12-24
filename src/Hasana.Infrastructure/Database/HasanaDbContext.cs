@@ -177,6 +177,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<FormCondition> FormConditions => Set<FormCondition>();
 
+    public DbSet<FormNamePart> FormNameParts => Set<FormNamePart>();
+
     public DbSet<Rule> Rules => Set<Rule>();
 
     public DbSet<RuleAction> RuleActions => Set<RuleAction>();

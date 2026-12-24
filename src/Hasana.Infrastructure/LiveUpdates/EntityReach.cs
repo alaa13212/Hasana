@@ -145,6 +145,7 @@ internal static class EntityReach
         [typeof(DraftLink)] = typeof(Draft),
         [typeof(Form)] = typeof(ProjectActivity),
         [typeof(FormCondition)] = typeof(ProjectActivity),
+        [typeof(FormNamePart)] = typeof(ProjectActivity),
         [typeof(FormOption)] = typeof(ProjectActivity),
         [typeof(FormQuestion)] = typeof(ProjectActivity),
         [typeof(GitHubReview)] = typeof(WorkReview),

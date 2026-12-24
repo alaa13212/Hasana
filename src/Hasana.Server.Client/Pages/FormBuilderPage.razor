@@ -50,10 +50,11 @@ else
                                     <RichTextField Id="form-introduction" Label="@Localizer["FormIntroduction"]" CanMention="true" MentionProjectId="ProjectId"
                                                    @bind-Value="content.Introduction"/>
                                 </div>
-                                <FormQuestionList Content="content" Selected="_selected" RequestedDateQuestion="@form.RequestedDateQuestion" OnOpened="Open" OnChanged="MarkChanged"/>
+                                <FormQuestionList Content="content" Places="form.Places" Selected="_selected" RequestedDateQuestion="@form.RequestedDateQuestion" OnOpened="Open" OnChanged="MarkChanged"/>
                             </div>
                             <div id="form-task-side" class="@SideClass(!_isTaskShown)">
-                                <FormTaskOutline Content="content" TeamName="@form.Project.TeamName" OnOpened="Open"/>
+                                <FormTaskOutline Content="content" Places="form.Places" TeamName="@form.Project.TeamName" RequestedDateQuestion="@form.RequestedDateQuestion" OnOpened="Open"
+                                                 OnAsked="Ask" OnNamingOpened="OpenNaming"/>
                             </div>
                         </div>
                     </div>
@@ -68,17 +69,18 @@ else
                 <Pane>
                     @if (_selected is { } question)
                     {
-                        <FormQuestionSettings Content="content" Question="question" OnClose="ClosePane" OnChanged="MarkChanged"/>
+                        <FormQuestionSettings Content="content" Question="question" Places="form.Places" ProjectId="ProjectId" ReadPlaces="ReadPlacesAsync" OnClose="ClosePane" OnChanged="MarkChanged"/>
                     }
                     else if (_isInSettings)
                     {
-                        <FormSettingsPane Form="form" Content="content" OnClose="ClosePane" OnToggled="ToggleAsync"/>
+                        <FormSettingsPane Form="form" Content="content" OnClose="ClosePane" OnToggled="ToggleAsync" OnChanged="MarkChanged"/>
                     }
                 </Pane>
             </PaneLayout>
         </Frame>
     </RefusalForm>
     <SectionOutlet SectionName="@FormQuestionSettings.DIALOG_SECTION"/>
+    <SectionOutlet SectionName="@FormAnswerFills.DIALOG_SECTION"/>
 }
 
 @code {
@@ -87,6 +89,8 @@ else
 
     private const string NAME_ID = "form-name";
     private const string AFTER_SENDING_ID = "form-after-sending";
+
+    private static readonly LiveItemKind[] WATCHED = [LiveItemKind.Project, LiveItemKind.ProjectFields, LiveItemKind.ProjectTags];
 
     private FormBuilderView? _form;
     private FormContentForm? _content;
@@ -100,7 +104,7 @@ else
     [Parameter]
     public long ProjectId { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => _form is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
+    protected override IEnumerable<LiveItem> Watching => _form is not null ? WATCHED.Select(kind => new LiveItem(kind, ProjectId)) : [];
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -109,6 +113,8 @@ else
             throw new RefusedException(Application.Refusals.Refusal.UnknownForm);
 
         _content ??= FormContentForm.From(form);
+        _content.Follow(form.Places.Fields);
+        _content.DropLostConditions();
         _form = form;
     }
 
@@ -149,6 +155,20 @@ else
 
     private void MarkChanged() => _isChangedSinceSent = true;
 
+    private async Task<FormTaskPlaces> ReadPlacesAsync()
+    {
+        await ReloadAsync();
+        return _form?.Places ?? FormTaskPlaces.NONE;
+    }
+
+    /// <summary>Adds <paramref name="question" /> at the end and opens its settings.</summary>
+    private void Ask(FormQuestionForm question)
+    {
+        _content!.Questions.Add(question);
+        MarkChanged();
+        Open(question);
+    }
+
     private void Open(FormQuestionForm question) => Open(question, nameof(FormQuestionForm.Label));
 
     /// <summary>Opens the settings of <paramref name="question" /> at its answer <paramref name="field" />.</summary>
@@ -163,6 +183,12 @@ else
     {
         ClosePane();
         _isInSettings = true;
+    }
+
+    private void OpenNaming()
+    {
+        OpenSettings();
+        FocusOnceShown(FormNaming.PICKER_ID);
     }
 
     private void ClosePane()

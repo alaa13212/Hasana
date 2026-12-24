@@ -1,0 +1,168 @@
+@using Hasana.Application.Forms
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Forms
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject ICustomFieldService FieldService
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionField TValue="FormAnswerLink" Id="question-link" Label="@Localizer["QuestionFills"]" Items="Links" ItemText="LinkText" Value="Question.Link" ValueChanged="LinkAsync" ValueExpression="() => Question.Link"/>
+@if (Places.IsFieldMissing(Question))
+{
+    <div id="question-field-missing" class="alert alert-soft alert-warning" role="status">
+        <div>
+            <p class="font-medium">@Localizer["FieldIsMissing"]</p>
+            <p>
+                @if (Field is { } missing)
+                {
+                    @Localizer.WithUserText("MissingFieldExplained", missing.Name)
+                }
+                else
+                {
+                    @Localizer["MissingFieldUnnamed"]
+                }
+            </p>
+        </div>
+    </div>
+}
+@if (Question.Kind == FormQuestionKind.YesNo && Field is { } field)
+{
+    @for (int place = 0; place < Question.Options.Count; place++)
+    {
+        int index = place;
+        <OptionPicker TValue="long?" Id="@($"{OptionsId}-{index}")" Label="@Localizer[Question.Options[index].IsYes == true ? "FieldOptionForYes" : "FieldOptionForNo"]"
+                      Items="[null, .. field.Options.Select(option => (long?)option.Id)]" ItemText="id => FieldOptionText(field, id)" Value="Question.Options[index].FieldOptionId"
+                      ValueChanged="id => SetFieldOption(index, id)"/>
+    }
+    <FieldMessages Id="@($"{OptionsId}-refusal")" Field="OptionsField"/>
+}
+@if (CanAddField)
+{
+    <div>
+        <NewFieldDialog TForm="NewCustomFieldForm" Title="@Localizer["NewFieldFromQuestion"]" IsKindFixed="true" DialogSection="@DIALOG_SECTION" OnOpening="Describe" Send="CreateAsync" OnAccepted="LinkCreatedAsync"/>
+    </div>
+}
+
+@code {
+    /// <summary>The name of the section outlet, outside the form, that the dialog of a new field stands in.</summary>
+    public const string DIALOG_SECTION = "question-field-dialog";
+
+    private long _createdId;
+
+    /// <summary>The question whose answer fills something.</summary>
+    [Parameter, EditorRequired]
+    public FormQuestionForm Question { get; set; } = null!;
+
+    /// <summary>What the project has for answers to fill.</summary>
+    [Parameter, EditorRequired]
+    public FormTaskPlaces Places { get; set; } = FormTaskPlaces.NONE;
+
+    /// <summary>The id of the project a new field goes to.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>What the element ids of the options of the question start with.</summary>
+    [Parameter, EditorRequired]
+    public string OptionsId { get; set; } = string.Empty;
+
+    /// <summary>Reads again what the project has for answers to fill.</summary>
+    [Parameter, EditorRequired]
+    public Func<Task<FormTaskPlaces>> ReadPlaces { get; set; } = null!;
+
+    /// <summary>Runs once the answer fills something else.</summary>
+    [Parameter]
+    public EventCallback OnLinked { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private CustomFieldSummary? Field => Places.FieldOf(Question);
+
+    private bool CanAddField => Places.CanAddFields && Question.Fills != FormAnswerPlace.CustomField && Question.Kind.FieldKind() is not null;
+
+    private FieldIdentifier OptionsField => new(Question, nameof(FormQuestionForm.Options));
+
+    private IReadOnlyList<FormAnswerLink> Links => LinksFor(Question, Places);
+
+    /// <summary>Whether an answer to <paramref name="question" /> can fill one thing or another among <paramref name="places" />, or a field made for it.</summary>
+    public static bool IsOfferedFor(FormQuestionForm question, FormTaskPlaces places) =>
+        question.Fills is FormAnswerPlace.Unlinked or FormAnswerPlace.Description or FormAnswerPlace.CustomField
+        && (LinksFor(question, places).Count > 1 || (places.CanAddFields && question.Kind.FieldKind() is not null));
+
+    /// <summary>What an answer to <paramref name="question" /> can fill, what it fills now included.</summary>
+    private static IReadOnlyList<FormAnswerLink> LinksFor(FormQuestionForm question, FormTaskPlaces places)
+    {
+        List<FormAnswerLink> links = [new(FormAnswerPlace.Unlinked)];
+        if (question.Kind == FormQuestionKind.LongText)
+            links.Add(new FormAnswerLink(FormAnswerPlace.Description));
+
+        links.AddRange(places.FieldsFor(question.Kind).Select(field => new FormAnswerLink(FormAnswerPlace.CustomField, field.Id)));
+        if (!links.Contains(question.Link))
+            links.Add(question.Link);
+
+        return links;
+    }
+
+    private string LinkText(FormAnswerLink link)
+    {
+        if (link.Place != FormAnswerPlace.CustomField)
+            return Localizer.Name(link.Place);
+
+        return Places.Fields.FirstOrDefault(item => item.Id == link.CustomFieldId) is { } field
+            ? Localizer.OptionText(new OptionWords(field.IsListed ? "AnswerFillsField" : "AnswerFillsMissingField", field.Name))
+            : Localizer["FieldIsMissing"];
+    }
+
+    private string FieldOptionText(CustomFieldSummary field, long? id) => field.Options.FirstOrDefault(option => option.Id == id)?.Name ?? Localizer["ChooseFieldOption"];
+
+    private Task LinkAsync(FormAnswerLink link)
+    {
+        if (link.Place != FormAnswerPlace.CustomField)
+            Question.Fill(link.Place);
+        else if (Places.Fields.FirstOrDefault(field => field.Id == link.CustomFieldId) is { } field)
+            Question.Fill(field);
+
+        return TellLinkedAsync();
+    }
+
+    private void SetFieldOption(int index, long? id)
+    {
+        Question.Options = Question.Options.Select((option, place) => place == index ? option with { FieldOptionId = id } : option).ToList();
+        EditContext.NotifyFieldChanged(OptionsField);
+    }
+
+    /// <summary>Has <paramref name="form" /> ask for a field like the question: its words, its kind and its options.</summary>
+    private void Describe(NewCustomFieldForm form)
+    {
+        form.ProjectId = ProjectId;
+        form.Name = Question.Label.Trim();
+        form.Kind = Question.Kind.FieldKind()!.Value;
+        form.OptionNames = form.Kind == CustomFieldKind.Dropdown
+            ? Localizer.OptionNames(Question, Question.Options.Where(option => option.IsYes is not null || !string.IsNullOrWhiteSpace(option.Name)).Select(option => option.Key).ToList())
+            : [];
+    }
+
+    private async Task CreateAsync(NewCustomFieldForm form) => _createdId = await FieldService.CreateCustomFieldAsync(form, CancellationToken.None);
+
+    /// <summary>Has the answer fill the field just made, yes and no naming its first two options.</summary>
+    private async Task LinkCreatedAsync()
+    {
+        FormQuestionForm question = Question;
+        FormTaskPlaces places = await ReadPlaces();
+        if (places.Fields.FirstOrDefault(field => field.Id == _createdId) is not { } created)
+            return;
+
+        question.Fill(created);
+        if (question.Kind == FormQuestionKind.YesNo)
+            question.Options = question.Options.Select((option, place) => option with { FieldOptionId = created.Options.ElementAtOrDefault(place)?.Id }).ToList();
+
+        await TellLinkedAsync();
+    }
+
+    private Task TellLinkedAsync()
+    {
+        EditContext.NotifyFieldChanged(OptionsField);
+        return OnLinked.InvokeAsync();
+    }
+}

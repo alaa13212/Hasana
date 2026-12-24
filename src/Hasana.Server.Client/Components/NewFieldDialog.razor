@@ -4,9 +4,13 @@
 @using Hasana.Domain.Tasks
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="new-field" Title="@Title" SubmitText="@Localizer["CreateField"]" ButtonClass="@ButtonClass" Model="_form" Send="Send" OnAccepted="AcceptedAsync">
+<FormDialog Id="new-field" Title="@Title" SubmitText="@Localizer["CreateField"]" ButtonClass="@ButtonClass" Model="_form" DialogSection="@DialogSection"
+            OnOpening="() => OnOpening.InvokeAsync(_form)" Send="Send" OnAccepted="AcceptedAsync">
     <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
-    <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_form.Kind"/>
+    @if (!IsKindFixed)
+    {
+        <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_form.Kind"/>
+    }
     @if (_form.Kind == CustomFieldKind.Dropdown)
     {
         <NameListField TItem="string" Id="new-field-options" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel"
@@ -28,6 +32,18 @@
     /// <summary>The daisyUI classes of the button that opens the dialog.</summary>
     [Parameter]
     public string ButtonClass { get; set; } = "btn-ghost btn-sm";
+
+    /// <summary>Whether the field is of the kind it is given as the dialog opens.</summary>
+    [Parameter]
+    public bool IsKindFixed { get; set; }
+
+    /// <summary>The section outlet the dialog stands in; null to stand beside its button.</summary>
+    [Parameter]
+    public string? DialogSection { get; set; }
+
+    /// <summary>Runs with the answers as the button opens the dialog, such as to fill them in.</summary>
+    [Parameter]
+    public EventCallback<TForm> OnOpening { get; set; }
 
     /// <summary>Runs once the field is created and the dialog closed.</summary>
     [Parameter]

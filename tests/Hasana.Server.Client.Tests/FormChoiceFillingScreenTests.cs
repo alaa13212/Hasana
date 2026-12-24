@@ -26,18 +26,18 @@ public sealed class FormChoiceFillingScreenTests : LocalisedContextBase
     private static readonly OpenFormView BANNER_FORM = new(BANNER, 1, "Banner request", string.Empty,
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true) { Limits = new FormAnswerLimits { MaxCharacters = 60 } },
-        new FormQuestionView(2, FormQuestionKind.SingleChoice, FormAnswerPlace.Description, "Which channel?", string.Empty, IsRequired: false) { Options = [new FormOptionView(21, "Web"), new FormOptionView(22, "تطبيق")] },
-        new FormQuestionView(3, FormQuestionKind.YesNo, FormAnswerPlace.Description, "New screen?", string.Empty, IsRequired: true)
+        new FormQuestionView(2, FormQuestionKind.SingleChoice, FormAnswerPlace.Unlinked, "Which channel?", string.Empty, IsRequired: false) { Options = [new FormOptionView(21, "Web"), new FormOptionView(22, "تطبيق")] },
+        new FormQuestionView(3, FormQuestionKind.YesNo, FormAnswerPlace.Unlinked, "New screen?", string.Empty, IsRequired: true)
         {
             Options = [new FormOptionView(31, string.Empty, true), new FormOptionView(32, string.Empty, false)],
             ShownFor = [22],
         },
-        new FormQuestionView(4, FormQuestionKind.Number, FormAnswerPlace.Description, "How wide?", string.Empty, IsRequired: true)
+        new FormQuestionView(4, FormQuestionKind.Number, FormAnswerPlace.Unlinked, "How wide?", string.Empty, IsRequired: true)
         {
             Limits = new FormAnswerLimits { MinNumber = 1, MaxNumber = 2500, IsWholeNumber = true },
             ShownFor = [31],
         },
-        new FormQuestionView(5, FormQuestionKind.MultipleChoice, FormAnswerPlace.Description, "Which colours?", string.Empty, IsRequired: false) { Options = [new FormOptionView(51, "Red"), new FormOptionView(52, "Blue")] },
+        new FormQuestionView(5, FormQuestionKind.MultipleChoice, FormAnswerPlace.Unlinked, "Which colours?", string.Empty, IsRequired: false) { Options = [new FormOptionView(51, "Red"), new FormOptionView(52, "Blue")] },
         new FormQuestionView(6, FormQuestionKind.Files, FormAnswerPlace.Attachments, "Any pictures?", string.Empty, IsRequired: false),
     ]);
 

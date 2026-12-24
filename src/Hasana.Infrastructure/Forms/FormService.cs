@@ -3,12 +3,15 @@ using Hasana.Application.Forms;
 using Hasana.Application.Localisation;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -25,6 +28,7 @@ internal sealed class FormService(
     IProjectAccess projects,
     IProjectActivityLog activity,
     IFormTasks formTasks,
+    ICustomFieldService fields,
     INewTaskMentions mentions,
     IRichText richText,
     IMarkdownText markdownText,
@@ -68,22 +72,17 @@ internal sealed class FormService(
     {
         await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
-        return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), InPageLanguage(DATE_QUESTION_KEY)));
+        FormStartingWords words = new(InPageLanguage(NAME_QUESTION_KEY), InPageLanguage(DATE_QUESTION_KEY));
+        return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken)));
     }
 
     public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        List<FormQuestionShape> shapes = form.Questions.Select(question => question.ToShape()).ToList();
-        if (!Form.AreQuestionsValid(shapes))
-            throw new RefusedException(Refusal.InvalidFormQuestions);
-
-        if (!Form.AreConditionsValid(shapes))
-            throw new RefusedException(Refusal.InvalidCondition);
-
         IReadOnlyList<WrittenQuestion> written = [];
-        await ChangeFormAsync(form.FormId, saved =>
+        await ChangeFormAsync(form.FormId, async saved =>
         {
+            await RequireValidAsync(form, saved, cancellationToken);
             written = Write(form, saved);
             if (!db.ChangeTracker.HasChanges())
                 return;
@@ -98,10 +97,11 @@ internal sealed class FormService(
         ChangeFormAsync(form.FormId, changed =>
         {
             if (changed.IsOpen == form.IsOpen)
-                return;
+                return Task.CompletedTask;
 
             changed.IsOpen = form.IsOpen;
             Record(changed, form.IsOpen ? ProjectActivityKind.FormOpened : ProjectActivityKind.FormClosed);
+            return Task.CompletedTask;
         }, cancellationToken);
 
     public async Task<OpenFormView> GetOpenFormAsync(long formId, CancellationToken cancellationToken)
@@ -155,17 +155,59 @@ internal sealed class FormService(
         form.Name = content.Name.Trim();
         form.AfterSending = content.AfterSending.Trim();
         form.Introduce(TextLimit.OF_FORM_INTRODUCTION.Store(content.Introduction, markdownText));
-        return form.WriteQuestions(content.Questions);
+        return form.WriteQuestions(content);
+    }
+
+    /// <summary>
+    ///     Has the choices of <paramref name="content" /> that are linked to a Dropdown offer its options as they are now, and refuses questions, conditions and links that
+    ///     do not hold together or name what the project of <paramref name="saved" /> does not have.
+    /// </summary>
+    private async Task RequireValidAsync(FormContentForm content, Form saved, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<CustomFieldSummary> offered = await fields.GetProjectFieldsAsync(saved.ProjectId, cancellationToken);
+        content.Follow(offered);
+        List<FormQuestionShape> shapes = content.Questions.Select(question => question.ToShape()).ToList();
+        if (!Form.AreQuestionsValid(shapes, content.IsNamedByPattern) || (content.IsNamedByPattern && !content.HasValidNameParts))
+            throw new RefusedException(Refusal.InvalidFormQuestions);
+
+        if (!Form.AreConditionsValid(shapes))
+            throw new RefusedException(Refusal.InvalidCondition);
+
+        foreach (FormQuestionForm question in content.Questions.Where(question => question.CustomFieldId is not null))
+        {
+            CustomFieldSummary field = offered.FirstOrDefault(item => item.Id == question.CustomFieldId) ?? throw new RefusedException(Refusal.UnknownField);
+            if (field.Kind != question.Kind.FieldKind() || question.Options.Any(option => field.Options.All(item => item.Id != option.FieldOptionId)))
+                throw new RefusedException(Refusal.InvalidFormQuestions);
+        }
+
+        HashSet<long> tagIds = (await ReadTagsAsync(saved, cancellationToken)).Select(tag => tag.Id).ToHashSet();
+        if (content.Questions.SelectMany(question => question.Options).Any(option => option.TagId is { } id && !tagIds.Contains(id)))
+            throw new RefusedException(Refusal.UnknownTag);
+    }
+
+    /// <summary>What the project of <paramref name="form" />, read with it, has for answers to fill.</summary>
+    private async Task<FormTaskPlaces> ReadPlacesAsync(Form form, CancellationToken cancellationToken) =>
+        new(await fields.GetProjectFieldsAsync(form.ProjectId, cancellationToken), await ReadTagsAsync(form, cancellationToken),
+            await projects.CanWorkAsync(form.Project.TeamId, cancellationToken), form.Project.Visibility == ItemVisibility.Private);
+
+    /// <summary>The Tags the project of <paramref name="form" />, read with its options, lists, and those its options name besides, by name.</summary>
+    private async Task<IReadOnlyList<FormTag>> ReadTagsAsync(Form form, CancellationToken cancellationToken)
+    {
+        List<long> namedIds = form.Questions.SelectMany(question => question.Options).Select(option => option.TagId).OfType<long>().Distinct().ToList();
+        return await db.Tags.Where(tag => namedIds.Contains(tag.Id) || tag.Listings.Any(listing => listing.ProjectId == form.ProjectId))
+            .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id)
+            .Select(tag => new FormTag(tag.Id, tag.Name, tag.Listings.Any(listing => listing.ProjectId == form.ProjectId)))
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>Changes a Form the caller may change, holding its project.</summary>
-    private async Task ChangeFormAsync(long formId, Action<Form> change, CancellationToken cancellationToken)
+    private async Task ChangeFormAsync(long formId, Func<Form, Task> change, CancellationToken cancellationToken)
     {
         long projectId = await FindProjectIdAsync(formId, cancellationToken);
         await changes.ChangeOnProjectAsync(projectId, async () =>
         {
             await RequireChangeAsync(await ReadProjectAsync(projectId, cancellationToken), cancellationToken);
-            change(await db.Forms.WithQuestions().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
+            await change(await db.Forms.WithQuestions().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
         }, cancellationToken);
     }
 

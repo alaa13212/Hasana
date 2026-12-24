@@ -17,17 +17,17 @@ public sealed class FormChoiceMakingScreenTests : LocalisedContextBase
     private static readonly FormBuilderView BANNER_FORM = new(BANNER, new FormProject(DefaultServerAnswers.LAUNCH, "Launch", "Art", IsTakingAnswers: true), "Banner request", string.Empty, string.Empty, IsOpen: false,
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true),
-        new FormQuestionView(2, FormQuestionKind.SingleChoice, FormAnswerPlace.Description, "Which channel?", string.Empty, IsRequired: false)
+        new FormQuestionView(2, FormQuestionKind.SingleChoice, FormAnswerPlace.Unlinked, "Which channel?", string.Empty, IsRequired: false)
         {
             Options = [new FormOptionView(21, "Web"), new FormOptionView(22, "App"), new FormOptionView(23, "Print")],
         },
-        new FormQuestionView(3, FormQuestionKind.YesNo, FormAnswerPlace.Description, "New screen?", string.Empty, IsRequired: false)
+        new FormQuestionView(3, FormQuestionKind.YesNo, FormAnswerPlace.Unlinked, "New screen?", string.Empty, IsRequired: false)
         {
             Options = [new FormOptionView(31, string.Empty, true), new FormOptionView(32, string.Empty, false)],
             ShownFor = [22, 23],
         },
-        new FormQuestionView(4, FormQuestionKind.Heading, FormAnswerPlace.Description, "Sizes", string.Empty, IsRequired: false),
-        new FormQuestionView(5, FormQuestionKind.Number, FormAnswerPlace.Description, "How wide?", string.Empty, IsRequired: false) { ShownFor = [31] },
+        new FormQuestionView(4, FormQuestionKind.Heading, FormAnswerPlace.Unlinked, "Sizes", string.Empty, IsRequired: false),
+        new FormQuestionView(5, FormQuestionKind.Number, FormAnswerPlace.Unlinked, "How wide?", string.Empty, IsRequired: false) { ShownFor = [31] },
     ], "When do you need it?");
 
     private readonly StubBrowserElements _elements = new();
@@ -62,7 +62,7 @@ public sealed class FormChoiceMakingScreenTests : LocalisedContextBase
     {
         Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM with
         {
-            Questions = Enumerable.Range(0, 8).Select(place => new FormQuestionView(place + 1, FormQuestionKind.YesNo, FormAnswerPlace.Description, $"Question {place}", string.Empty, IsRequired: false)
+            Questions = Enumerable.Range(0, 8).Select(place => new FormQuestionView(place + 1, FormQuestionKind.YesNo, FormAnswerPlace.Unlinked, $"Question {place}", string.Empty, IsRequired: false)
             {
                 Options = [new FormOptionView(10 * place + 1, string.Empty, true), new FormOptionView(10 * place + 2, string.Empty, false)],
                 ShownFor = place == 0 ? [] : [10 * (place - 1) + 1],
@@ -313,7 +313,7 @@ public sealed class FormChoiceMakingScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
-        Assert.Empty(page.FindAll("#form-task-attachments"));
+        Assert.NotEmpty(page.FindAll("#ask-attachments"));
 
         Add(page, FormQuestionKind.Files);
         page.Find("#question-label").Change("Any pictures?");
