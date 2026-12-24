@@ -63,22 +63,26 @@
                       aria-pressed="@(isChosen ? "true" : "false")" OnClick="() => SizeAsync(isFullWidth)"/>
     };
 
+    /// <summary>Moves the Widget by an arrow key and returns focus to its handle as soon as it stands in its new place, so the next press finds it.</summary>
     private async Task NudgeByKeyAsync(KeyboardEventArgs args)
     {
         bool isRightToLeft = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
         bool? isEarlier = args.Key switch
         {
-            "ArrowUp" => true,
-            "ArrowDown" => false,
-            "ArrowLeft" => !isRightToLeft,
-            "ArrowRight" => isRightToLeft,
+            KeyNames.ARROW_UP => true,
+            KeyNames.ARROW_DOWN => false,
+            KeyNames.ARROW_LEFT => !isRightToLeft,
+            KeyNames.ARROW_RIGHT => isRightToLeft,
             _ => null,
         };
         if (isEarlier is not { } earlier)
             return;
 
-        await Grid.NudgeAsync(Slot, earlier);
+        Task nudging = Grid.NudgeAsync(Slot, earlier);
+        await Task.Yield();
         await Elements.FocusAsync(HandleId);
+        await nudging;
+        await Elements.FocusIfLostAsync(HandleId);
     }
 
     private Task NudgeAsync(bool isEarlier) => ChooseAsync(() => Grid.NudgeAsync(Slot, isEarlier));

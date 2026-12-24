@@ -14,7 +14,7 @@ internal interface IMyTaskWaits
 
     /// <summary>
     ///     By task, the moment the longest wait of each of <paramref name="taskIds" /> began: when the round still waited for was sent or asked, the Requester was
-    ///     asked, or the later of the blocking task being linked and last reopened. A wait whose beginning was not recorded counts from when its tasks were added.
+    ///     asked, or the latest of the blocking task being linked and either of the two last being reopened. A wait whose beginning was not recorded counts from when its tasks were added.
     /// </summary>
     Task<IReadOnlyDictionary<long, DateTimeOffset>> ReadSinceAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
 }

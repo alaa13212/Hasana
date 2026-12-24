@@ -1,64 +1,75 @@
+import { followPointer, HANDLE, keepPageStill, MOVE_KEYS, pointOf, pullOf, TOP_SCROLL_PX_PER_MS } from "./gestures.js";
 import { DRAG_THRESHOLD_PX } from "./page.js";
 
 const WIDGET = "[data-widget]";
-const HANDLE = "[data-drag-handle]";
-const MOVE_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+const TOP_BAR = ".app-topbar";
+const WIDGET_MOVE_KEYS = [...MOVE_KEYS, "ArrowLeft", "ArrowRight"];
 const DROPPED_CALLBACK = "OnWidgetDropped";
 const DRAGGED_CLASS = "is-dragged";
 const LINE_CLASS = "widget-drop-line";
 const LINE_PX = 4;
-const EDGE_PX = 80;
-const SCROLL_STEP_PX = 14;
 
-/** Lets the Widgets in the grid root be dragged by their handles, with a line where one will land, until the returned handle's remove is called. Escape puts one back. */
+/** Lets the Widgets in the grid root be dragged by their handles, with a line where one will land, until the returned handle's remove is called. The page scrolls while the pointer is held at its top or bottom and Escape puts the Widget back. */
 export function enableWidgetDragging(root, receiver) {
     let drag = null;
 
     function press(event) {
         const handle = event.target.closest(HANDLE);
-        if (!handle || event.button !== 0 || drag)
+        if (!handle || drag || !event.isPrimary || event.button !== 0)
             return;
 
-        drag = { widget: handle.closest(WIDGET), handle, pointerId: event.pointerId, x: event.clientX, y: event.clientY, line: null, target: null, frame: 0 };
+        const stopFollowing = followPointer(event, { move, release, cancel: stop, blur: stop, escape: stopOnEscape });
+        drag = { widget: handle.closest(WIDGET), stopFollowing, first: pointOf(event), point: pointOf(event), line: null, target: null };
         handle.setPointerCapture(event.pointerId);
     }
 
     function move(event) {
-        if (event.pointerId !== drag?.pointerId)
-            return;
-
+        drag.point = pointOf(event);
         if (!drag.line) {
-            if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_THRESHOLD_PX)
+            if (Math.hypot(drag.point.x - drag.first.x, drag.point.y - drag.first.y) < DRAG_THRESHOLD_PX)
                 return;
 
-            drag.widget.classList.add(DRAGGED_CLASS);
-            drag.line = document.body.appendChild(document.createElement("div"));
-            drag.line.className = LINE_CLASS;
-            drag.frame = requestAnimationFrame(scrollAtEdge);
+            begin();
         }
-        drag.x = event.clientX;
-        drag.y = event.clientY;
+
         aim();
     }
 
-    /** Scrolls the page while the pointer rests near its top or bottom. */
-    function scrollAtEdge() {
-        const step = drag.y < EDGE_PX ? -SCROLL_STEP_PX : drag.y > innerHeight - EDGE_PX ? SCROLL_STEP_PX : 0;
-        if (step) {
-            scrollBy(0, step);
-            aim();
-        }
-        drag.frame = requestAnimationFrame(scrollAtEdge);
+    function begin() {
+        drag.widget.classList.add(DRAGGED_CLASS);
+        drag.line = document.body.appendChild(document.createElement("div"));
+        drag.line.className = LINE_CLASS;
+        drag.frame = requestAnimationFrame(step);
     }
 
+    /** Scrolls the page for the time since the last frame while the pointer is held at its bottom or under its top bar, and aims at what came under the pointer. */
+    function step(now) {
+        const reach = TOP_SCROLL_PX_PER_MS * (now - (drag.steppedAt ?? now));
+        const top = document.querySelector(TOP_BAR)?.offsetHeight ?? 0;
+        drag.steppedAt = now;
+        scrollBy({ top: reach * pullOf(drag.point.y, drag.first.y, top, innerHeight), behavior: "instant" });
+        aim();
+        if (drag)
+            drag.frame = requestAnimationFrame(step);
+    }
+
+    /** Draws the line where the Widget would land, and gives the drag up when the Widget is gone. */
     function aim() {
-        drag.target = targetAt(root, drag);
+        if (!drag.widget.isConnected) {
+            stop();
+            return;
+        }
+
+        drag.target = targetAt(root, drag.point);
         const { x, y, width, height } = drag.target.line;
         Object.assign(drag.line.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
     }
 
-    function drop(event) {
-        if (event.pointerId !== drag?.pointerId)
+    function release(event) {
+        if (drag.line)
+            move(event);
+
+        if (!drag)
             return;
 
         const { widget, target } = drag;
@@ -67,29 +78,33 @@ export function enableWidgetDragging(root, receiver) {
             receiver.invokeMethodAsync(DROPPED_CALLBACK, { kind: kindOf(widget), before: target.before && kindOf(target.before) });
     }
 
-    function stop() {
-        if (!drag)
+    function stopOnEscape(event) {
+        if (!drag.line)
             return;
 
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        stop();
+    }
+
+    function stop() {
         cancelAnimationFrame(drag.frame);
+        drag.stopFollowing();
         drag.widget.classList.remove(DRAGGED_CLASS);
         drag.line?.remove();
         drag = null;
     }
 
-    function key(event) {
-        if (event.key === "Escape")
-            stop();
-        else if (MOVE_KEYS.includes(event.key) && event.target.closest(HANDLE))
-            event.preventDefault();
-    }
-
-    const listeners = { pointerdown: press, pointermove: move, pointerup: drop, pointercancel: stop, keydown: key };
-    Object.entries(listeners).forEach(([name, listener]) => root.addEventListener(name, listener));
+    const key = event => keepPageStill(event, WIDGET_MOVE_KEYS);
+    root.addEventListener("pointerdown", press);
+    root.addEventListener("keydown", key);
 
     function remove() {
-        stop();
-        Object.entries(listeners).forEach(([name, listener]) => root.removeEventListener(name, listener));
+        if (drag)
+            stop();
+
+        root.removeEventListener("pointerdown", press);
+        root.removeEventListener("keydown", key);
     }
 
     return { remove };

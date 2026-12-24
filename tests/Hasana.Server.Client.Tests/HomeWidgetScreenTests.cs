@@ -101,6 +101,46 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Quick_arrow_presses_find_the_handle_focused_before_the_server_answers()
+    {
+        IRenderedComponent<Home> home = Render<Home>();
+        TaskCompletionSource<object?> held = Server.Hold<IHomePageService>(service => service.MoveWidgetAsync(default!, default));
+
+        Task first = Handle(home, DRAFTS).KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+        home.WaitForAssertion(() => Assert.Equal([$"{DRAFTS}-handle"], _elements.Focused));
+        Assert.Equal([TODAY, UP_NEXT, DRAFTS, WAITING], Order(home));
+        Task second = Handle(home, DRAFTS).KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+        home.WaitForAssertion(() => Assert.Equal([$"{DRAFTS}-handle", $"{DRAFTS}-handle"], _elements.Focused));
+
+        Assert.Equal([TODAY, DRAFTS, UP_NEXT, WAITING], Order(home));
+        Assert.Single(Server.CallsTo<IHomePageService>(service => service.MoveWidgetAsync(default!, default)));
+        _stored = _stored.Moved(WidgetKind.Drafts, WidgetKind.UpNext);
+        held.SetResult(null);
+        await Task.WhenAll(first, second);
+        Assert.Equal([TODAY, DRAFTS, UP_NEXT, WAITING], Order(home));
+    }
+
+    [Fact]
+    public void What_Today_and_Up_next_list_is_read_only_while_Home_has_one_of_them()
+    {
+        _stored = _stored.Without(WidgetKind.TodayStrip).Without(WidgetKind.UpNext);
+        AnswerWaiting(1, Waiting(7, TimeSpan.FromHours(2)));
+        IRenderedComponent<Home> home = Render<Home>();
+        home.Find("#waiting-list-check-7").Click();
+
+        Assert.Empty(Server.CallsTo<IMyWorkService>(service => service.GetTodayAsync(default)));
+
+        home.Find("#add-widget").Click();
+        home.Find("#add-widget-upnext").Click();
+        Assert.Single(Server.CallsTo<IMyWorkService>(service => service.GetTodayAsync(default)));
+        OpenMenu(home, UP_NEXT);
+        home.Find($"#{UP_NEXT}-remove").Click();
+        home.Find("#waiting-list-check-7").Click();
+
+        Assert.Single(Server.CallsTo<IMyWorkService>(service => service.GetTodayAsync(default)));
+    }
+
+    [Fact]
     public async Task A_dropped_Widget_stands_in_its_new_place_before_the_server_answers_and_quick_changes_are_sent_in_order()
     {
         IRenderedComponent<Home> home = Render<Home>();
@@ -201,14 +241,19 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Resetting_a_Home_that_was_never_changed_offers_no_Undo()
+    public void A_second_Reset_does_nothing_and_leaves_the_first_its_Undo()
     {
+        _stored = _stored.Without(WidgetKind.TodayStrip);
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<Home> home = Render<Home>();
+        Reset(home);
 
-        Reset(Render<Home>());
+        Reset(home);
 
-        message.WaitForAssertion(() => Assert.NotEmpty(message.FindAll("#undo-message")));
-        Assert.Empty(message.FindAll("#undo-button"));
+        Assert.Single(Server.CallsTo<IHomePageService>(service => service.ResetAsync(default)));
+        Assert.Equal("home-actions-button", _elements.Focused[^1]);
+        message.Find("#undo-button").Click();
+        home.WaitForAssertion(() => Assert.Equal([UP_NEXT, WAITING, DRAFTS], Order(home)));
     }
 
     [Theory]

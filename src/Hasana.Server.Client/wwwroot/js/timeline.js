@@ -1,3 +1,4 @@
+import { EDGE_PX, followPointer, LEAST_MOVE_PX, pointOf, pullOf, TOP_SCROLL_PX_PER_MS } from "./gestures.js";
 import { DRAG_THRESHOLD_PX, NARROW, TOUCH_HOLD_MS } from "./page.js";
 
 const CHART = ".timeline-scroll";
@@ -23,12 +24,8 @@ const MOVED = "Moved";
 const DROPPED = "Dropped";
 const CANCELLED = "Cancelled";
 const REFUSED = "Refused";
-/** How far the pointer goes along an axis before it moves dates or scrolls the chart. */
-const LEAST_MOVE_PX = 8;
-const EDGE_PX = 56;
 /** How long a task carried in from beside the chart rests at an edge of it before the chart scrolls. */
 const EDGE_REST_MS = 400;
-const TOP_SCROLL_PX_PER_MS = 0.6;
 
 /** The day under a point of the window on a Timeline's canvas, counted from the first day of year 1, with the part of that day left of the point as its fraction. */
 export function dayAt(canvas, clientX) {
@@ -55,12 +52,8 @@ export function enableTimeline(timeline, receiver) {
         if (!gesture)
             return;
 
-        press = { gesture, pointerId: event.pointerId, isMouse: event.pointerType === "mouse", first: pointOf(event), point: pointOf(event), isUnderWay: false, isOver: false };
-        window.addEventListener("pointermove", move);
-        window.addEventListener("pointerup", release);
-        window.addEventListener("pointercancel", cancel);
-        window.addEventListener("blur", giveUp);
-        window.addEventListener("keydown", giveUpOnEscape, true);
+        const stopFollowing = followPointer(event, { move, release, cancel, blur: giveUp, escape: giveUpOnEscape });
+        press = { gesture, stopFollowing, pointerId: event.pointerId, isMouse: event.pointerType === "mouse", first: pointOf(event), point: pointOf(event), isUnderWay: false, isOver: false };
         if (gesture.isImmediate) {
             event.preventDefault();
             begin();
@@ -76,14 +69,6 @@ export function enableTimeline(timeline, receiver) {
     }
 
     function move(event) {
-        if (event.pointerId !== press.pointerId)
-            return;
-
-        if (press.isMouse && event.buttons === 0) {
-            cancel(event);
-            return;
-        }
-
         if (press.isOver)
             return;
 
@@ -136,9 +121,6 @@ export function enableTimeline(timeline, receiver) {
     }
 
     function release(event) {
-        if (event.pointerId !== press.pointerId)
-            return;
-
         const { gesture } = press;
         if (press.isUnderWay && !press.isOver) {
             press.point = pointOf(event);
@@ -153,16 +135,13 @@ export function enableTimeline(timeline, receiver) {
         end();
     }
 
-    function cancel(event) {
-        if (event.pointerId !== press.pointerId)
-            return;
-
+    function cancel() {
         giveUp();
         end();
     }
 
     function giveUpOnEscape(event) {
-        if (event.key !== "Escape" || !press.isUnderWay || press.isOver)
+        if (!press.isUnderWay || press.isOver)
             return;
 
         event.preventDefault();
@@ -190,12 +169,8 @@ export function enableTimeline(timeline, receiver) {
         if (chart.hasPointerCapture(press.pointerId))
             chart.releasePointerCapture(press.pointerId);
 
+        press.stopFollowing();
         press = null;
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", release);
-        window.removeEventListener("pointercancel", cancel);
-        window.removeEventListener("blur", giveUp);
-        window.removeEventListener("keydown", giveUpOnEscape, true);
     }
 
     /** The drag of the dates of the bar pressed, by one of its edges or as a whole; null when the press is on no bar or on one whose dates are being saved. */
@@ -477,10 +452,6 @@ export function enableTimeline(timeline, receiver) {
     return { remove };
 }
 
-function pointOf(event) {
-    return { x: event.clientX, y: event.clientY };
-}
-
 /** A point in whole pixels. */
 function wholePointOf({ x, y }) {
     return { x: Math.round(x), y: Math.round(y) };
@@ -511,17 +482,6 @@ function barBeside(element) {
 /** Whether the person may change the task of this bar. */
 function isChangeable(bar) {
     return "changeable" in bar.dataset;
-}
-
-/** Which way along one axis a pointer at position that started at first pulls the chart, whose edges are near and far, from -1 to 1: further from 0 the further it is into or past the edge it moved towards. */
-function pullOf(position, first, near, far) {
-    if (first - position >= LEAST_MOVE_PX && position < near + EDGE_PX)
-        return -Math.min(1, (near + EDGE_PX - position) / EDGE_PX);
-
-    if (position - first >= LEAST_MOVE_PX && position > far - EDGE_PX)
-        return Math.min(1, (position - far + EDGE_PX) / EDGE_PX);
-
-    return 0;
 }
 
 /** Clicks the line that has focus on Enter or Space, on the middle of the part of it in sight. */

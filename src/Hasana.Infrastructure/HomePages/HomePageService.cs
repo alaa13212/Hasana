@@ -32,7 +32,6 @@ internal sealed class HomePageService(HasanaDbContext db, ICurrentSession sessio
     public Task PutWidgetBackAsync(PutWidgetBackForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        RequireSound(form.Earlier);
         if (!form.Earlier.Holds(form.Kind))
             throw new RefusedException(Refusal.UnknownWidget);
 
@@ -43,16 +42,8 @@ internal sealed class HomePageService(HasanaDbContext db, ICurrentSession sessio
 
     public Task UndoResetAsync(UndoHomePageResetForm form, CancellationToken cancellationToken)
     {
-        RequireSound(form.Earlier);
+        RefusalRules.Enforce(form);
         return ChangeAsync(held => held.IsChanged ? throw new RefusedException(Refusal.HomePageChangedSince) : form.Earlier, cancellationToken);
-    }
-
-    /// <summary>Refuses an arrangement that names a Widget there is none of, or one twice.</summary>
-    private static void RequireSound(WidgetArrangement arrangement)
-    {
-        List<WidgetKind> kinds = arrangement.Places.Select(place => place.Kind).ToList();
-        if (!kinds.TrueForAll(Enum.IsDefined) || kinds.Distinct().Count() < kinds.Count)
-            throw new RefusedException(Refusal.UnknownWidget);
     }
 
     private static WidgetArrangement ArrangementOf(HomePage? page) => page?.ToArrangement() ?? WidgetArrangement.START;

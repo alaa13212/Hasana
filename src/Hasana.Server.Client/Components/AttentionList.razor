@@ -38,7 +38,7 @@
         <span class="item-cell home-when">
             @if (line.Waiting is { Since: var since })
             {
-                <span class="due-when text-muted" title="@Localizer["WaitingSince", Formatter.BrowserTime(since)]">@Localizer.Duration(WholeHoursSince(since))</span>
+                <span class="due-when text-muted" title="@Localizer["WaitingSince", Formatter.BrowserTime(since)]">@Localizer.Duration((Clock.GetUtcNow() - since).ToWholeHours())</span>
             }
             else if (line is not { StartDate: null, DueDate: null })
             {
@@ -90,13 +90,6 @@
 
     private MyTaskRow? RowOf(AttentionLine line) =>
         line.Waiting?.Row ?? (Mine is { } mine && line.TaskId is { } taskId ? mine.YourMove.FirstOrDefault(row => row.Task.Id == taskId) : null);
-
-    /// <summary>The hours since <paramref name="at" />: whole ones, or from a day on those of whole days.</summary>
-    private double WholeHoursSince(DateTimeOffset at)
-    {
-        TimeSpan span = Clock.GetUtcNow() - at;
-        return span.TotalDays >= 1 ? TimeSpan.FromDays(span.Days).TotalHours : Math.Floor(span.TotalHours);
-    }
 
     private Task OpenAsync(MouseEventArgs click, AttentionLine line) =>
         click is { CtrlKey: false, MetaKey: false, ShiftKey: false } ? OnOpen.InvokeAsync(line) : Task.CompletedTask;

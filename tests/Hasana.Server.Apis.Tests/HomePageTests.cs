@@ -69,6 +69,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.WidgetNotOnHomePage, () => RemoveAsync(WidgetKind.Drafts));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => AddAsync((WidgetKind)999));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = new WidgetArrangement([new WidgetPlace((WidgetKind)999)], true) }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = new WidgetArrangement([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.Drafts, true)], true) }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).PutWidgetBackAsync(new PutWidgetBackForm { Kind = WidgetKind.Drafts, Earlier = new WidgetArrangement([], true) }, Ct));
     }
 

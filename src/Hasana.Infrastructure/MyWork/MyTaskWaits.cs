@@ -31,7 +31,7 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
                 .Concat(decisions.Where(round => round.Team != null).Select(round => new { round.Request.TaskId, round.Team!.Name }))
                 .Distinct().OrderBy(wait => wait.Name)
                 .Select(wait => new Wait(wait.TaskId, wait.Name)).ToListAsync(cancellationToken),
-            .. await db.Tasks.Where(task => taskIds.Contains(task.Id) && task.QuestionAskedById != null && task.Requester != null && task.Requester.DeactivatedAt == null)
+            .. await db.Tasks.Where(TaskWaits.HAS_QUESTION_FOR_REQUESTER).Where(task => taskIds.Contains(task.Id))
                 .Select(task => new Wait(task.Id, task.Requester!.Name)).ToListAsync(cancellationToken),
             .. await db.Dependencies.Where(Dependency.IS_HOLDING).Where(link => taskIds.Contains(link.BlockedTaskId))
                 .OrderBy(link => link.BlockingTaskId)
@@ -51,7 +51,7 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
                 .Select(round => new Beginning(round.Deliverable.Review.TaskId, round.SubmittedAt)).ToListAsync(cancellationToken),
             .. await db.WaitingDecisionRounds().Where(round => taskIds.Contains(round.Request.TaskId))
                 .Select(round => new Beginning(round.Request.TaskId, round.AskedAt)).ToListAsync(cancellationToken),
-            .. await db.Tasks.Where(task => taskIds.Contains(task.Id) && task.QuestionAskedById != null && task.Requester != null && task.Requester.DeactivatedAt == null)
+            .. await db.Tasks.Where(TaskWaits.HAS_QUESTION_FOR_REQUESTER).Where(task => taskIds.Contains(task.Id))
                 .Select(task => new Beginning(
                     task.Id, db.TaskActivities.Where(entry => entry.TaskId == task.Id && entry.Kind == ActivityKind.AskedRequester).Max(entry => (DateTimeOffset?)entry.At) ?? task.CreatedAt))
                 .ToListAsync(cancellationToken),
@@ -68,7 +68,7 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
                 link.BlockedTaskId,
                 db.TaskActivities.Where(entry => entry.TaskId == link.BlockedTaskId && entry.TargetId == link.BlockingTaskId && LINKINGS.Contains(entry.Kind)).Max(entry => (DateTimeOffset?)entry.At),
                 db.TaskActivities
-                    .Where(entry => entry.TaskId == link.BlockingTaskId && entry.Kind == ActivityKind.StatusChanged
+                    .Where(entry => (entry.TaskId == link.BlockingTaskId || entry.TaskId == link.BlockedTaskId) && entry.Kind == ActivityKind.StatusChanged
                                                                         && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) && !WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!))
                     .Max(entry => (DateTimeOffset?)entry.At),
                 link.BlockedTask.CreatedAt,
@@ -80,7 +80,7 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
     /// <summary>The moment one wait of a task began.</summary>
     private sealed record Beginning(long TaskId, DateTimeOffset At);
 
-    /// <summary>The moments a link that holds a task back may have begun to: when it was made, and when its blocking task was reopened, both null for never recorded, and when its tasks were added.</summary>
+    /// <summary>The moments a link that holds a task back may have begun to: when it was made, and when either of its tasks was last reopened, both null for never recorded, and when its tasks were added.</summary>
     private sealed record Hold(long BlockedTaskId, DateTimeOffset? LinkedAt, DateTimeOffset? ReopenedAt, DateTimeOffset BlockedAddedAt, DateTimeOffset BlockingAddedAt);
 
     private sealed record Wait(long TaskId, string? Name);

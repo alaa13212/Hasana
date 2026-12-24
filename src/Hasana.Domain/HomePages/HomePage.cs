@@ -8,7 +8,6 @@ namespace Hasana.Domain.HomePages;
 public sealed class HomePage
 {
     [Key]
-    [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public long PersonId { get; set; }
 
     [ForeignKey(nameof(PersonId))] public Person Person { get; set; } = null!;

@@ -14,14 +14,16 @@ public static class TaskWaits
     public static readonly Expression<Func<TaskItem, bool>> IS_BLOCKING = task =>
         task.ClosedAt == null && task.LinksToBlockedTasks.AsQueryable().Where(Dependency.IS_FINISH_TO_START).Any(link => link.BlockedTask.ClosedAt == null);
 
+    /// <summary>Whether a task's Requester, still active, has a question to answer.</summary>
+    public static readonly Expression<Func<TaskItem, bool>> HAS_QUESTION_FOR_REQUESTER = task =>
+        task.QuestionAskedById != null && task.Requester != null && task.Requester.DeactivatedAt == null;
+
     /// <summary>
     ///     Whether an open task waits on a person: a deliverable of its Work review sits with its reviewers, a Decision request waits on
     ///     its decider, or its Requester has a question to answer.
     /// </summary>
-    public static readonly Expression<Func<TaskItem, bool>> IS_WAITING_ON_A_PERSON = task =>
-        task.ClosedAt == null
-        && (task.IsWithReviewers
-            || (task.QuestionAskedById != null && task.Requester != null && task.Requester.DeactivatedAt == null));
+    public static readonly Expression<Func<TaskItem, bool>> IS_WAITING_ON_A_PERSON =
+        HAS_QUESTION_FOR_REQUESTER.Or(task => task.IsWithReviewers).And(task => task.ClosedAt == null);
 
     /// <summary>
     ///     Whether an open task waits on others: it is Blocked, a deliverable of its Work review sits with its reviewers, a Decision request

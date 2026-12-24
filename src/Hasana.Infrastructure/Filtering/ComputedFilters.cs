@@ -20,7 +20,7 @@ internal sealed class ComputedFilters(HasanaDbContext db, IOwedAnswers owedAnswe
         }
 
         Expression<Func<TaskItem, bool>> assigned = task => task.ClosedAt == null && task.AssigneeId != null && personIds.Contains(task.AssigneeId.Value);
-        Expression<Func<TaskItem, bool>> asked = task => task.ClosedAt == null && task.QuestionAskedById != null && task.Requester != null && task.Requester.DeactivatedAt == null && personIds.Contains(task.Requester.Id);
+        Expression<Func<TaskItem, bool>> asked = TaskWaits.HAS_QUESTION_FOR_REQUESTER.And(task => task.ClosedAt == null && personIds.Contains(task.Requester!.Id));
         Expression<Func<TaskItem, bool>> acts = assigned.And(TaskWaits.IS_WAITING_ON_OTHERS.Not()).Or(asked);
         return owed is null ? acts : acts.Or(task => owed.Any(answer => answer.TaskId == task.Id));
     }

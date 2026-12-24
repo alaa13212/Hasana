@@ -16,7 +16,7 @@ public sealed record UndoOffer
     /// <summary>Puts back what the change of the Home page took away; null when it took nothing, and for a change of a task.</summary>
     public Func<Task>? PutBack { get; init; }
 
-    /// <summary>What undoes the change; null when the message only lists kept dependents.</summary>
+    /// <summary>What undoes the change of a task; null when the message only lists kept dependents, and for a change of the Home page.</summary>
     public Guid? UndoToken { get; init; }
 
     /// <summary>The Date change made, when the change moved dates or shifted dependents.</summary>

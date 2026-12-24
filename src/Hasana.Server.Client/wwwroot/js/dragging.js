@@ -1,12 +1,11 @@
 import Sortable from "./sortable.esm.js";
+import { HANDLE, MOVE_KEYS, keepPageStill } from "./gestures.js";
 import { DRAG_THRESHOLD_PX, NARROW, TOUCH_HOLD_MS } from "./page.js";
 
 const LIST = "[data-drop-list]";
 const ITEM = "[data-drag-id]";
-const HANDLE = "[data-drag-handle]";
 const SECTION_LIST = "[data-section-list]";
 const LISTS = `${LIST}, ${SECTION_LIST}`;
-const MOVE_KEYS = ["ArrowUp", "ArrowDown"];
 const ANIMATION_MS = 120;
 const DROPPED_CALLBACK = "OnDropped";
 const SLOT_LIST = "[data-slot-list]";
@@ -31,20 +30,15 @@ export function enableDragging(root, receiver) {
             onEnd: event => report(event, receiver),
         });
     });
-    root.addEventListener("keydown", keepPageStill);
+    const key = event => keepPageStill(event, MOVE_KEYS);
+    root.addEventListener("keydown", key);
 
     function remove() {
         sortables.forEach(sortable => sortable.destroy());
-        root.removeEventListener("keydown", keepPageStill);
+        root.removeEventListener("keydown", key);
     }
 
     return { remove };
-}
-
-/** Stops the arrow keys that move an item by its handle from scrolling the page as well. */
-function keepPageStill(event) {
-    if (MOVE_KEYS.includes(event.key) && event.target.closest(HANDLE))
-        event.preventDefault();
 }
 
 function report(event, receiver) {

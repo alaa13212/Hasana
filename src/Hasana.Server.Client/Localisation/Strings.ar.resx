@@ -2928,9 +2928,6 @@
   <data name="DraftTaskClosedNote" xml:space="preserve">
     <value>أُغلقت هذه المهمة بعد أن بدأت هذه المسودة.</value>
   </data>
-  <data name="Drafts" xml:space="preserve">
-    <value>المسودات</value>
-  </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>المرفقات: {0}</value>
   </data>
@@ -6317,9 +6314,6 @@
   </data>
   <data name="PastDaysOther" xml:space="preserve">
     <value>قبل {0} يوم</value>
-  </data>
-  <data name="UpNext" xml:space="preserve">
-    <value>التالي</value>
   </data>
   <data name="UpNextTask" xml:space="preserve">
     <value>مهمتك</value>

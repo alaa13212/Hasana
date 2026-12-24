@@ -2928,9 +2928,6 @@
   <data name="DraftTaskClosedNote" xml:space="preserve">
     <value>This task was closed after you started this draft.</value>
   </data>
-  <data name="Drafts" xml:space="preserve">
-    <value>Drafts</value>
-  </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>Attachments: {0}</value>
   </data>
@@ -6317,9 +6314,6 @@
   </data>
   <data name="PastDaysOther" xml:space="preserve">
     <value>{0} days ago</value>
-  </data>
-  <data name="UpNext" xml:space="preserve">
-    <value>Up next</value>
   </data>
   <data name="UpNextTask" xml:space="preserve">
     <value>Your task</value>

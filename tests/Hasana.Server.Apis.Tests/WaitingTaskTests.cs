@@ -103,6 +103,21 @@ public sealed class WaitingTaskTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(reopenedAt, reopened.Since);
     }
 
+    [Fact]
+    public async Task A_blocked_task_completed_anyway_and_reopened_waits_since_it_was_reopened()
+    {
+        long blocked = await _mona.QuickAddOwnAsync(_project, "Print");
+        long blocking = await _sara.QuickAddOwnAsync(_project, "Proof");
+        await _workspace.Server.Api<IDependencyService>(_mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = blocked, OtherTaskId = blocking }, Ct);
+        Step();
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = blocked, Status = WorkStatus.Done }, Ct);
+        DateTimeOffset reopenedAt = Step();
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = blocked, Status = WorkStatus.ToDo }, Ct);
+        Step();
+
+        Assert.Equal(reopenedAt, Assert.Single((await ReadAsync(_mona, 10)).Tasks).Since);
+    }
+
     /// <summary>Moves the clock on by an hour and returns the time it then shows.</summary>
     private DateTimeOffset Step()
     {
