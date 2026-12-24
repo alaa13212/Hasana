@@ -24,9 +24,9 @@ public interface IAuthenticatorCodeService
     Task<AuthenticatorSetup> StartSetupAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Saves the secret as the session's person's authenticator code once the code their app shows for it matches;
-    ///     refuses with <see cref="Refusal.WrongAuthenticatorCode" />, <see cref="Refusal.AuthenticatorCodeAlreadySet" /> or
-    ///     <see cref="Refusal.NoPasswordAccount" />.
+    ///     Saves the secret as the session's person's authenticator code and uses the code up; refuses with
+    ///     <see cref="Refusal.WrongAuthenticatorCode" />, <see cref="Refusal.WrongPassword" />, <see cref="Refusal.TooManyPasswordAttempts" />,
+    ///     <see cref="Refusal.AuthenticatorCodeAlreadySet" /> or <see cref="Refusal.NoPasswordAccount" />.
     /// </summary>
     [Authorize(Policy = SessionPolicy.NAME)]
     Task AddAsync(AddAuthenticatorCodeForm form, CancellationToken cancellationToken);

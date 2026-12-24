@@ -33,11 +33,12 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
         page.Find("#start-setup").Click();
         Assert.Equal(DefaultServerAnswers.AUTHENTICATOR_SETUP.Secret, page.Find("#setup-secret").TextContent);
         Assert.Equal(DefaultServerAnswers.AUTHENTICATOR_SETUP.Address, page.Find("#setup-address").GetAttribute("href"));
+        page.Find("#add-password").Change("correct horse battery staple");
         page.Find("#add-code").Change(" 123456 ");
         page.Find("form").Submit();
 
         AddAuthenticatorCodeForm sent = Assert.Single(Server.Sent<IAuthenticatorCodeService, AddAuthenticatorCodeForm>(service => service.AddAsync(default!, default)));
-        Assert.Equal((DefaultServerAnswers.AUTHENTICATOR_SETUP.Secret, "123456"), (sent.Secret, sent.Code.Trim()));
+        Assert.Equal((DefaultServerAnswers.AUTHENTICATOR_SETUP.Secret, "correct horse battery staple", "123456"), (sent.Secret, sent.Password, sent.Code.Trim()));
     }
 
     [Fact]
@@ -53,6 +54,27 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
 
         Assert.Equal("That code is not right, or was already used. Wait for the next one and try again.", page.Find("[role=alert]").TextContent);
         Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+    }
+
+    [Theory]
+    [InlineData("en", "Password", Refusal.WrongPassword, "That is not your current password.")]
+    [InlineData("ar", "كلمة المرور", Refusal.WrongPassword, "كلمة المرور هذه ليست كلمة مرورك الحالية.")]
+    [InlineData("en", "Password", Refusal.TooManyPasswordAttempts, "Too many wrong passwords. Wait 15 minutes, then try again.")]
+    [InlineData("ar", "كلمة المرور", Refusal.TooManyPasswordAttempts, "أخطأت في إدخال كلمة المرور مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.")]
+    public void Adding_asks_for_the_current_password_and_says_when_it_is_refused(string code, string label, Refusal refusal, string said)
+    {
+        UseLanguage(code);
+        Server.Refuse<IAuthenticatorCodeService>(service => service.AddAsync(default!, default), refusal);
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+        page.Find("#start-setup").Click();
+
+        Assert.Equal(label, page.Find("label[for=add-password]").TextContent);
+        Assert.Equal(("password", "current-password"), (page.Find("#add-password").GetAttribute("type"), page.Find("#add-password").GetAttribute("autocomplete")));
+        page.Find("#add-password").Change("not the right password");
+        page.Find("#add-code").Change("123456");
+        page.Find("form").Submit();
+
+        Assert.Equal(said, page.Find("[role=alert]").TextContent);
     }
 
     [Fact]

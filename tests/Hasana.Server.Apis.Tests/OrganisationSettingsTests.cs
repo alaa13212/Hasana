@@ -326,7 +326,7 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
             IAuthenticatorCodeService codes = Server.Api<IAuthenticatorCodeService>(AdminBrowser);
             AuthenticatorSetup setup = await codes.StartSetupAsync(Ct);
             string code = new AuthenticatorSecret(setup.Secret).CodeAt(AuthenticatorSecret.StepAt(Server.Clock.GetUtcNow()));
-            await codes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Code = code }, Ct);
+            await codes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Password = SetupTests.PASSWORD, Code = code }, Ct);
         }
 
         /// <summary>Checks the workspace admin's form, changed by <paramref name="change" />, is refused and changes nothing.</summary>

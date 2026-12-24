@@ -712,7 +712,7 @@
     <value>إعداد رمز مصادقة</value>
   </data>
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
-    <value>أضف هذا السر إلى تطبيق المصادقة، ثم اكتب الرمز الذي يعرضه.</value>
+    <value>أضف هذا السر إلى تطبيق المصادقة، ثم أدخل كلمة مرورك والرمز الذي يعرضه التطبيق.</value>
   </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">
     <value>فتح في تطبيق المصادقة</value>
@@ -737,6 +737,12 @@
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>أخطأت في إدخال الرمز مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalWrongPassword" xml:space="preserve">
+    <value>كلمة المرور هذه ليست كلمة مرورك الحالية.</value>
+  </data>
+  <data name="RefusalTooManyPasswordAttempts" xml:space="preserve">
+    <value>أخطأت في إدخال كلمة المرور مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>لا يكون رمز المصادقة إلا لحساب كلمة المرور.</value>

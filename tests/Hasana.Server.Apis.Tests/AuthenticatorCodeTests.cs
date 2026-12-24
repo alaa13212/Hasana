@@ -66,10 +66,104 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
 
         await AssertRefusedAsync(Refusal.WrongAuthenticatorCode,
-            () => install.OmarCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Code = install.WrongCode(setup.Secret) }, Ct));
+            () => install.OmarCodes.AddAsync(install.AddForm(setup.Secret, install.WrongCode(setup.Secret)), Ct));
 
         Assert.False((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
         await install.Server.Api<ISignInService>(new CookieContainer()).SignInAsync(install.OmarSignIn(), Ct);
+    }
+
+    [Fact]
+    public async Task A_wrong_password_adds_nothing_however_right_the_code_is()
+    {
+        await using Install install = await SharedInstallAsync();
+        AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
+
+        await install.FailPasswordsAsync(setup.Secret, 1);
+
+        Assert.False((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
+        await install.Server.Api<ISignInService>(new CookieContainer()).SignInAsync(install.OmarSignIn(), Ct);
+    }
+
+    [Fact]
+    public async Task After_five_wrong_passwords_in_a_row_the_right_one_adds_nothing_for_fifteen_minutes()
+    {
+        await using Install install = await SharedInstallAsync();
+        AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
+        await install.FailPasswordsAsync(setup.Secret, 5);
+
+        await AssertRefusedAsync(Refusal.TooManyPasswordAttempts,
+            () => install.OmarCodes.AddAsync(install.AddForm(setup.Secret, install.CodeFor(setup.Secret)), Ct));
+        install.Server.Clock.Advance(TimeSpan.FromMinutes(14));
+        await AssertRefusedAsync(Refusal.TooManyPasswordAttempts,
+            () => install.OmarCodes.AddAsync(install.AddForm(setup.Secret, install.CodeFor(setup.Secret)), Ct));
+        Assert.False((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
+        install.Server.Clock.Advance(TimeSpan.FromMinutes(2));
+        await install.OmarCodes.AddAsync(install.AddForm(setup.Secret, install.CodeFor(setup.Secret)), Ct);
+
+        Assert.True((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
+    }
+
+    [Fact]
+    public async Task Wrong_passwords_before_the_right_one_leave_every_attempt_at_a_code()
+    {
+        await using Install install = await SharedInstallAsync();
+        AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
+        await install.FailPasswordsAsync(setup.Secret, 4);
+        await install.OmarCodes.AddAsync(install.AddForm(setup.Secret, install.CodeFor(setup.Secret)), Ct);
+
+        await install.FailSignInsAsync(setup.Secret, 4);
+
+        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+        await install.Server.Api<ISignInService>(new CookieContainer()).SignInAsync(install.OmarSignIn(install.CodeFor(setup.Secret)), Ct);
+    }
+
+    [Fact]
+    public async Task Wrong_codes_while_adding_do_not_use_up_the_attempts_at_the_password()
+    {
+        await using Install install = await SharedInstallAsync();
+        AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            await AssertRefusedAsync(Refusal.WrongAuthenticatorCode,
+                () => install.OmarCodes.AddAsync(install.AddForm(setup.Secret, install.WrongCode(setup.Secret)), Ct));
+        }
+
+        await install.OmarCodes.AddAsync(install.AddForm(setup.Secret, install.CodeFor(setup.Secret)), Ct);
+
+        Assert.True((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
+    }
+
+    [Fact]
+    public async Task The_code_that_adds_the_authenticator_neither_signs_in_nor_removes_it_and_the_next_one_does()
+    {
+        await using Install install = await SharedInstallAsync();
+        AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
+        string used = install.CodeFor(setup.Secret);
+        await install.OmarCodes.AddAsync(install.AddForm(setup.Secret, used), Ct);
+        ISignInService signIn = install.Server.Api<ISignInService>(new CookieContainer());
+
+        await AssertRefusedAsync(Refusal.WrongAuthenticatorCode, () => signIn.SignInAsync(install.OmarSignIn(used), Ct));
+        await AssertRefusedAsync(Refusal.WrongAuthenticatorCode,
+            () => install.OmarCodes.RemoveAsync(new RemoveAuthenticatorCodeForm { Code = used }, Ct));
+        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+        await signIn.SignInAsync(install.OmarSignIn(install.CodeFor(setup.Secret)), Ct);
+
+        Assert.Equal("Omar Haddad", (await signIn.GetStateAsync(Ct)).Person?.Name);
+    }
+
+    [Fact]
+    public async Task Of_two_authenticators_added_at_once_one_is_kept_and_the_other_refused()
+    {
+        await using Install install = await SharedInstallAsync();
+        string[] secrets = [AuthenticatorSecret.Create().Text, AuthenticatorSecret.Create().Text];
+
+        Exception?[] outcomes = await Task.WhenAll(secrets.Select(secret =>
+            Record.ExceptionAsync(() => install.OmarCodes.AddAsync(install.AddForm(secret, install.CodeFor(secret)), Ct)).AsTask()));
+
+        Assert.Equal(Refusal.AuthenticatorCodeAlreadySet, Assert.IsType<RefusedException>(Assert.Single(outcomes, outcome => outcome is not null)).Reason);
+        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+        string kept = secrets[Array.IndexOf(outcomes, null)];
+        await install.Server.Api<ISignInService>(new CookieContainer()).SignInAsync(install.OmarSignIn(install.CodeFor(kept)), Ct);
     }
 
     [Fact]
@@ -78,7 +172,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         await using Install install = await SharedInstallAsync();
 
         await AssertRefusedAsync(Refusal.WrongAuthenticatorCode,
-            () => install.OmarCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = "AAAA", Code = "000000" }, Ct));
+            () => install.OmarCodes.AddAsync(install.AddForm("AAAA", "000000"), Ct));
 
         Assert.False((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
     }
@@ -91,7 +185,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
 
         await AssertRefusedAsync(Refusal.AuthenticatorCodeAlreadySet,
-            () => install.OmarCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Code = install.CodeFor(setup.Secret) }, Ct));
+            () => install.OmarCodes.AddAsync(install.AddForm(setup.Secret, install.CodeFor(setup.Secret)), Ct));
     }
 
     [Fact]
@@ -149,7 +243,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         Assert.False((await install.OmarCodes.GetStatusAsync(Ct)).HasPasswordAccount);
         await AssertRefusedAsync(Refusal.NoPasswordAccount, () => install.OmarCodes.StartSetupAsync(Ct));
         await AssertRefusedAsync(Refusal.NoPasswordAccount,
-            () => install.OmarCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = secret, Code = install.CodeFor(secret) }, Ct));
+            () => install.OmarCodes.AddAsync(install.AddForm(secret, install.CodeFor(secret)), Ct));
     }
 
     [Fact]
@@ -175,6 +269,8 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         Assert.True((await install.OmarCodes.GetStatusAsync(Ct)).ShouldAddCode);
         RemoteServiceException blocked = await Assert.ThrowsAsync<RemoteServiceException>(() => install.OmarSettings.GetAsync(Ct));
         Assert.Equal((int)HttpStatusCode.Forbidden, blocked.StatusCode);
+        await install.FailPasswordsAsync((await install.OmarCodes.StartSetupAsync(Ct)).Secret, 1);
+        Assert.True((await install.OmarSession.GetStateAsync(Ct)).ShouldAddAuthenticatorCode);
         await install.OmarAddsACodeAsync();
         Assert.False((await install.OmarSession.GetStateAsync(Ct)).ShouldAddAuthenticatorCode);
         Assert.Equal(6, (await install.OmarSettings.GetAsync(Ct)).MemberCapacity);
@@ -199,7 +295,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         await using Install install = await IsolatedInstallAsync();
         IAuthenticatorCodeService adminCodes = install.Server.Api<IAuthenticatorCodeService>(install.AdminBrowser);
         AuthenticatorSetup setup = await adminCodes.StartSetupAsync(Ct);
-        await adminCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Code = install.CodeFor(setup.Secret) }, Ct);
+        await adminCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Password = SetupTests.PASSWORD, Code = install.CodeFor(setup.Secret) }, Ct);
 
         await install.AdminRequiresCodesAsync();
         Assert.True((await install.AdminSettings.GetAsync(Ct)).IsAuthenticatorCodeRequired);
@@ -347,11 +443,27 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         /// <summary>A code that matches <paramref name="secret" /> in no step near now.</summary>
         public string WrongCode(string secret) => new AuthenticatorSecret(secret).CodeAt(AuthenticatorSecret.StepAt(Server.Clock.GetUtcNow()) + 100);
 
-        /// <summary>Omar sets up and adds a code, as with an authenticator app; its secret.</summary>
+        /// <summary>What Omar sends to add <paramref name="secret" />, with his current password.</summary>
+        public AddAuthenticatorCodeForm AddForm(string secret, string code) =>
+            new() { Secret = secret, Password = InviteTests.INVITED_PASSWORD, Code = code };
+
+        /// <summary>Omar's session tries to add <paramref name="secret" /> with <paramref name="count" /> wrong passwords, each refused as wrong.</summary>
+        public async Task FailPasswordsAsync(string secret, int count)
+        {
+            for (int attempt = 0; attempt < count; attempt++)
+            {
+                AddAuthenticatorCodeForm form = AddForm(secret, CodeFor(secret));
+                form.Password = "not the right password";
+                await AssertRefusedAsync(Refusal.WrongPassword, () => OmarCodes.AddAsync(form, Ct));
+            }
+        }
+
+        /// <summary>Omar sets up and adds a code, as with an authenticator app, and waits until the app shows the next one; its secret.</summary>
         public async Task<string> OmarAddsACodeAsync()
         {
             AuthenticatorSetup setup = await OmarCodes.StartSetupAsync(Ct);
-            await OmarCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Code = CodeFor(setup.Secret) }, Ct);
+            await OmarCodes.AddAsync(AddForm(setup.Secret, CodeFor(setup.Secret)), Ct);
+            Server.Clock.Advance(TimeSpan.FromSeconds(31));
             return setup.Secret;
         }
 

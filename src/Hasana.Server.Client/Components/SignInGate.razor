@@ -26,19 +26,24 @@ else
     [Parameter, EditorRequired]
     public RenderFragment<SignInState> ChildContent { get; set; } = null!;
 
+    /// <summary>The browser's sign-in state, wherever it belongs; null until it is read.</summary>
+    private SignInState? _found;
+
+    /// <summary>The sign-in state the content is shown for; null until it belongs here.</summary>
     private SignInState? _state;
 
     protected override async Task OnInitializedAsync()
     {
-        SignInState state = await SignInService.GetStateAsync(CancellationToken.None);
-        string route = RouteOf(state);
+        _found = await SignInService.GetStateAsync(CancellationToken.None);
+        string route = RouteOf(_found);
         if (route != Route)
-        {
             Navigation.NavigateTo(route);
-            return;
-        }
+    }
 
-        _state = state;
+    protected override void OnParametersSet()
+    {
+        if (_state is null && _found is not null && RouteOf(_found) == Route)
+            _state = _found;
     }
 
     /// <summary>

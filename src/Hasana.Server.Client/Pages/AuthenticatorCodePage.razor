@@ -44,6 +44,7 @@
                 <a id="setup-address" class="link" href="@_setup.Address">@Localizer["OpenInAuthenticatorApp"]</a>
                 <RefusalForm Model="_add" Send="AddAsync" SubmitText="@Localizer["AddAuthenticatorCode"]" OnAccepted="AddedAsync">
                     <FormSection>
+                        <PasswordField Id="add-password" @bind-Value="_add.Password"/>
                         <TextField Id="add-code" Label="@Localizer["AuthenticatorCodeFromApp"]" Direction="TextDirection.Ltr"
                                    AutoComplete="one-time-code" @bind-Value="_add.Code"/>
                     </FormSection>
@@ -88,6 +89,7 @@
     private async Task ReloadAsync()
     {
         _setup = null;
+        _add.Password = string.Empty;
         _add.Code = string.Empty;
         _remove.Code = string.Empty;
         _status = await Codes.GetStatusAsync(CancellationToken.None);

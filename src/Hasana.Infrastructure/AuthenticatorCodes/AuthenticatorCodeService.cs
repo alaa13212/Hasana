@@ -40,12 +40,20 @@ internal sealed class AuthenticatorCodeService(
             throw new RefusedException(Refusal.AuthenticatorCodeAlreadySet);
 
         string text = form.Secret.Trim();
-        if (!AuthenticatorSecret.IsValid(text) || new AuthenticatorSecret(text).MatchingStep(form.Code.Trim(), clock.GetUtcNow()) is null)
+        if (!AuthenticatorSecret.IsValid(text) || new AuthenticatorSecret(text).MatchingStep(form.Code.Trim(), clock.GetUtcNow()) is not { } step)
             throw new RefusedException(Refusal.WrongAuthenticatorCode);
 
-        person.EncryptedAuthenticatorSecret = secrets.Encrypt(text);
-        person.AuthenticatorLastStep = null;
-        await db.SaveChangesAsync(cancellationToken);
+        await checks.AcceptPasswordAsync(person, form.Password, cancellationToken);
+        string sealedSecret = secrets.Encrypt(text);
+        int added = await db.People
+            .Where(candidate => candidate.Id == person.Id && candidate.EncryptedAuthenticatorSecret == null)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(candidate => candidate.EncryptedAuthenticatorSecret, sealedSecret)
+                .SetProperty(candidate => candidate.AuthenticatorLastStep, step)
+                .SetProperty(candidate => candidate.AuthenticatorFailedAttempts, 0)
+                .SetProperty(candidate => candidate.AuthenticatorLockedUntil, (DateTimeOffset?)null), cancellationToken);
+        if (added == 0)
+            throw new RefusedException(Refusal.AuthenticatorCodeAlreadySet);
     }
 
     public async Task RemoveAsync(RemoveAuthenticatorCodeForm form, CancellationToken cancellationToken)

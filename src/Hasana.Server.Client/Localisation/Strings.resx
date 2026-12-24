@@ -712,7 +712,7 @@
     <value>Set up an authenticator code</value>
   </data>
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
-    <value>Add this secret to your authenticator app, then type the code it shows.</value>
+    <value>Add this secret to your authenticator app, then enter your password and the code the app shows.</value>
   </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">
     <value>Open in authenticator app</value>
@@ -737,6 +737,12 @@
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>Too many wrong codes. Wait 15 minutes, then try again.</value>
+  </data>
+  <data name="RefusalWrongPassword" xml:space="preserve">
+    <value>That is not your current password.</value>
+  </data>
+  <data name="RefusalTooManyPasswordAttempts" xml:space="preserve">
+    <value>Too many wrong passwords. Wait 15 minutes, then try again.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>Only a password account can have an authenticator code.</value>
