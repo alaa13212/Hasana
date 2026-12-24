@@ -12,6 +12,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
@@ -130,9 +131,55 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
         FilterCondition mood = new() { Field = FilterField.CustomField, Operator = FilterOperator.Is, CustomName = "Mood", CustomKind = CustomFieldKind.Dropdown, Values = ["Dark"] };
 
         Assert.Empty((await Filters(outsider).GetChoicesAsync(null, Ct)).Fields);
-        Assert.Empty(await FindAsync(outsider, All(mood)));
-        Assert.Empty(await FindAsync(outsider, All(Is(FilterField.Project, secret))));
+        Assert.Equal([task], await FindAsync(outsider, All(mood)));
+        Assert.DoesNotContain("Secret", JsonSerializer.Serialize(await Search(outsider).SearchAsync(new SearchForm { Where = All(mood) }, Ct)));
         Assert.Equal([task], await FindAsync(_mona, All(mood)));
+    }
+
+    [Fact]
+    public async Task A_condition_naming_what_the_reader_may_not_read_is_answered_as_one_naming_what_does_not_exist()
+    {
+        long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        long audio = await _workspace.CreateTeamAsync("Audio");
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Aziz", (audio, TeamRole.Member));
+        long sounds = await outsider.CreateProjectAsync("Sounds", audio);
+        long section = await _lead.Projects.AddSectionAsync(new NewSectionForm { ProjectId = secret, Name = "Hidden" }, Ct);
+        long hidden = await _lead.QuickAddAsync(secret, "Hidden task");
+        await _lead.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = hidden, Name = "Hush" }, Ct);
+        long tag = Assert.Single((await Filters(_lead).GetChoicesAsync(secret, Ct)).Tags).Id;
+        await DropdownAsync((secret, "Mood"), "Dark");
+        long cape = await outsider.QuickAddAsync(sounds, "Rig the cape");
+        long walk = await outsider.QuickAddAsync(sounds, "Judge the walk");
+        await outsider.AssignAsync(cape, outsider.Id);
+        await outsider.AssignAsync(walk, outsider.Id);
+        FilterCondition Mood(string name) => new() { Field = FilterField.CustomField, Operator = FilterOperator.Is, CustomName = name, CustomKind = CustomFieldKind.Dropdown, Values = ["Dark"] };
+        (FilterCondition Hidden, FilterCondition Missing)[] pairs =
+        [
+            (Is(FilterField.Project, secret), Is(FilterField.Project, TestWorkspace.UNKNOWN_ID)),
+            (Is(FilterField.Section, section), Is(FilterField.Section, TestWorkspace.UNKNOWN_ID)),
+            (Is(FilterField.Tag, tag), Is(FilterField.Tag, TestWorkspace.UNKNOWN_ID)),
+            (Is(FilterField.RelatedTo, hidden), Is(FilterField.RelatedTo, TestWorkspace.UNKNOWN_ID)),
+            (Mood("Mood"), Mood("Nowhere")),
+        ];
+
+        foreach (FilterCondition condition in pairs.SelectMany(pair => new[] { pair.Hidden, pair.Missing }))
+        {
+            foreach (FilterOperator compared in new[] { FilterOperator.Is, FilterOperator.IsNot })
+            {
+                condition.Operator = compared;
+                Assert.Equal(Sorted(cape, walk), await FindAsync(outsider, All(condition)));
+                Assert.Equal([cape], await FindAsync(outsider, All(condition, Says(FilterField.Name, "cape"))));
+                Assert.Equal([cape], await FindAsync(outsider, Any(condition, Says(FilterField.Name, "cape"))));
+                MyTasks mine = await _workspace.Server.Api<IMyWorkService>(outsider.Browser).GetMyTasksAsync(new MyTasksQuery { Where = All(condition) }, Ct);
+                Assert.Equal(Sorted(cape, walk), mine.Groups.SelectMany(group => group.YourMove).Select(row => row.Task.Id).Order().ToArray());
+            }
+
+            Assert.True((await Filters(outsider).MarkUnavailableAsync(All(condition), null, Ct))!.Conditions.Single().IsUnavailable);
+        }
+
+        FilterGroup named = All(pairs.Select(pair => pair.Hidden).ToArray());
+        Assert.All((await Filters(_lead).MarkUnavailableAsync(named, null, Ct))!.Conditions, condition => Assert.False(condition.IsUnavailable));
+        Assert.True((await Filters(outsider).MarkUnavailableAsync(All(Is(FilterField.Project, secret)), _project, Ct))!.Conditions.Single().IsUnavailable);
     }
 
     [Fact]

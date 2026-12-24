@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Sections;
@@ -110,6 +111,28 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
         Assert.Equal(2, await CountAsync(Of(Named("Poster")), true));
         Assert.Equal(2, await CountAsync(null, false));
         await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.Of(Cast.Omar).CountMatchesAsync(new RuleMatchForm { ProjectId = Cast.ProjectId }, Ct));
+    }
+
+    [Fact]
+    public async Task The_count_answers_a_condition_naming_what_the_asker_may_not_read_as_one_naming_what_does_not_exist()
+    {
+        long hidden = await Cast.Lina.CreateProjectAsync("Secret launch", (Cast.StudioId, ItemVisibility.Private));
+        await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+
+        foreach (long project in new[] { hidden, TestWorkspace.UNKNOWN_ID })
+            Assert.Equal(0, await CountAsync(Of(new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.IsNot, Values = [$"{project}"] }), false));
+    }
+
+    [Fact]
+    public async Task A_rule_still_runs_when_its_condition_names_a_project_the_rule_itself_may_not_read()
+    {
+        long hidden = await Cast.Lina.CreateProjectAsync("Secret launch", (Cast.StudioId, ItemVisibility.Private));
+        await Cast.Lina.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = hidden, PersonId = Cast.Mona.Id }, Ct);
+        await MakeAsync(("File it", RuleCast.Added), form => form.Conditions = Of(new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.IsNot, Values = [$"{hidden}"] }));
+
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+
+        Assert.Equal((WorkStatus.ToDo, "Finished"), await Rules.OutcomeAsync(task));
     }
 
     [Fact]

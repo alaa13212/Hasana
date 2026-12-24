@@ -38,7 +38,7 @@ internal sealed class RuleConditions(
             return true;
 
         _calendar ??= await calendars.ReadCalendarAsync(clock, cancellationToken);
-        FilterRequest request = new(conditions, await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar };
+        FilterRequest request = new(conditions, await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar, IsOfRule = true };
         Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(request, cancellationToken);
         if (test is not null && !conditions.AllConditions().Any(RuleFilter.IsGone))
             return await db.Tasks.Where(task => task.Id == taskId).AnyAsync(test, cancellationToken);
@@ -58,20 +58,20 @@ internal sealed class RuleConditions(
                 KeepIds(condition, fields);
         }
 
-        await stale.MarkAsync(conditions, projectId, cancellationToken);
+        await stale.MarkAsync(conditions, new ThingBounds(null, projectId), cancellationToken);
     }
 
     public async Task<int> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
     {
         (long projectId, FilterGroup? conditions, bool canRunOnSubtasks) = wanted;
         await FollowAsync(conditions, projectId, cancellationToken);
-        if (conditions?.AllConditions().Any(RuleFilter.IsGone) == true)
-            return 0;
-
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.ProjectId == projectId && listing.CanRunOnSubtasks == canRunOnSubtasks);
         IQueryable<TaskItem> open = db.Tasks.Where(scope.Tasks).Where(task => task.ClosedAt == null && listings.Any(listing => listing.TaskId == task.Id));
         Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions, scope, projectId), cancellationToken);
+        if (conditions?.AllConditions().Any(RuleFilter.IsGone) == true)
+            return 0;
+
         return await (test is null ? open : open.Where(test)).CountAsync(cancellationToken);
     }
 

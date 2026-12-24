@@ -4,6 +4,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Views;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
@@ -14,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Views;
 
-internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access, ITeamRights rights, IStaleConditions stale, ICurrentSession session, TimeProvider clock) : ISavedViewService
+internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibility, IProjectAccess access, ITeamRights rights, IStaleConditions stale, ICurrentSession session, TimeProvider clock) : ISavedViewService
 {
     public async Task<PageDefault> GetDefaultAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
@@ -26,7 +27,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
             return new PageDefault(null, canSave);
 
         FilterGroup? where = FilterAddress.Read(view.FilterText);
-        await stale.MarkAsync(where, view.ProjectId, cancellationToken);
+        await stale.MarkAsync(where, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), view.ProjectId), cancellationToken);
         return new PageDefault(SavedViewSummary.From(view, where), canSave);
     }
 
@@ -68,7 +69,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
             return FoundView.None;
 
         FilterGroup? where = FilterAddress.Read(view.FilterText);
-        await stale.MarkAsync(where, view.ProjectId, cancellationToken);
+        await stale.MarkAsync(where, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), view.ProjectId), cancellationToken);
         return FoundView.From(view, where);
     }
 

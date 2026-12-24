@@ -26,7 +26,7 @@ public sealed class SavedViewSettings
 
     public DateOnly? Since { get; set; }
 
-    /// <summary>The filter builder's conditions; null for none. A condition naming something that is gone comes back with <see cref="FilterCondition.IsUnavailable" /> set.</summary>
+    /// <summary>The filter builder's conditions; null for none. A condition naming something that is gone or that the reader may not read comes back with <see cref="FilterCondition.IsUnavailable" /> set.</summary>
     public FilterGroup? Where { get; set; }
 
     [DefinedValue(Refusal.InvalidSavedViewSettings)]

@@ -49,7 +49,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
             Expression<Func<TaskItem, bool>> passes = await filtering.CompileAsync(new FilterRequest(where, scope), cancellationToken) ?? (_ => true);
             if (form.Scope is { } place)
             {
-                if (await ScopeFilterAsync(place, cancellationToken) is not { } inPlace)
+                if (await ScopeFilterAsync(place, scope, cancellationToken) is not { } inPlace)
                     return SearchResults.Empty;
 
                 passes = passes.And(await filtering.CompileAsync(new FilterRequest(inPlace, scope), cancellationToken) ?? (_ => true));
@@ -81,15 +81,15 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
 
     private static int PageSize(SearchForm form) => Math.Clamp(form.Count ?? SearchForm.MAX_COUNT, 1, SearchForm.MAX_COUNT);
 
-    /// <summary>The filter that holds the tasks of <paramref name="place" />, a team's being those of the team and every team below it; null when the place does not exist.</summary>
-    private async Task<FilterGroup?> ScopeFilterAsync(SearchScope place, CancellationToken cancellationToken)
+    /// <summary>The filter that holds the tasks of <paramref name="place" />, a team's being those of the team and every team below it; null when the place does not exist or <paramref name="scope" /> may not read it.</summary>
+    private async Task<FilterGroup?> ScopeFilterAsync(SearchScope place, ReadScope scope, CancellationToken cancellationToken)
     {
         FilterCondition condition = new() { Operator = FilterOperator.Is };
         if (place.Kind == SearchScopeKind.Project)
         {
             condition.Field = FilterField.Project;
             condition.Values = [place.Id.ToString(CultureInfo.InvariantCulture)];
-            return await db.Projects.AnyAsync(project => project.Id == place.Id, cancellationToken) ? new FilterGroup { Conditions = [condition] } : null;
+            return await db.Projects.Where(scope.Projects).AnyAsync(project => project.Id == place.Id, cancellationToken) ? new FilterGroup { Conditions = [condition] } : null;
         }
 
         IReadOnlyList<long> teamIds = (await db.ReadTeamTreeAsync(cancellationToken)).SelfAndBelow(place.Id);

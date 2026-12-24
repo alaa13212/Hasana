@@ -733,7 +733,7 @@ The place a search is limited to, shown as a removable chip: a project (its task
 _Avoid_: Search in, context
 
 **Search link**:
-The address of a search page that holds its words (`q`), Filter (`filter`), Search scope (`scope`, such as `project:12`) and the kind it shows most results of (`kind`), and reopens the search exactly. Its format is not versioned and stays stable for saved searches and an agent's search. A value of it naming a person, team or project the opener may not read shows as a private chip and narrows to nothing they cannot already see.
+The address of a search page that holds its words (`q`), Filter (`filter`), Search scope (`scope`, such as `project:12`) and the kind it shows most results of (`kind`), and reopens the search exactly. Its format is not versioned and stays stable for saved searches and an agent's search. A value of it naming something the opener may not read shows as a private chip, as one naming something gone does, and in its Filter narrows nothing.
 
 **Searched text**:
 What search reads of a task: its name, description, comments, verdict comments, deliverable names, Decision questions, contexts, answers, options and trade-offs, text custom field values the searcher may see, and the names of its attachments. Names inside Mentions and inline attachments are not searched.
@@ -748,7 +748,7 @@ A named record of a page's layout (List, Board, Calendar view or, for a Delivery
 _Avoid_: Saved search, preset
 
 **Page default**:
-The Saved view a page opens on when its address holds no Filter, view or sort. A project page, an Intake page and a team's calendar have a shared one, saved by whoever may change the project, or for an Intake page or a team's calendar by that team's lead and Dispatchers and those of teams above; the last save wins, nobody is told and no history is kept. My Tasks and the Inbox (where it is the queue the Inbox opens on) have a personal one, and a project page has none for a member. "Me" in a shared default means each viewer. A condition that names something gone, such as a Custom field taken off the list, a removed Tag or section or a deactivated person, stays in the default, narrows nothing and shows as unavailable until someone saves the default again. Reset to default puts a page that differs from its default back to it.
+The Saved view a page opens on when its address holds no Filter, view or sort. A project page, an Intake page and a team's calendar have a shared one, saved by whoever may change the project, or for an Intake page or a team's calendar by that team's lead and Dispatchers and those of teams above; the last save wins, nobody is told and no history is kept. My Tasks and the Inbox (where it is the queue the Inbox opens on) have a personal one, and a project page has none for a member. "Me" in a shared default means each viewer. A condition that names something gone, such as a Custom field taken off the list, a removed Tag or section or a deactivated person, or something the viewer may not read, stays in the default, narrows nothing and shows as unavailable until someone saves the default again. Reset to default puts a page that differs from its default back to it.
 _Avoid_: Saved filter, home view
 
 **Filter**:

@@ -1,4 +1,6 @@
 using Hasana.Application.Filtering;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Views;
 
@@ -6,12 +8,15 @@ namespace Hasana.Infrastructure.Views;
 internal interface IStaleConditions
 {
     /// <summary>
-    ///     Sets <see cref="FilterCondition.IsUnavailable" /> on each condition of <paramref name="filter" /> naming a deactivated person, a missing team, project or section, or a Tag
-    ///     or Custom field off the list of <paramref name="projectId" /> (any project's with null), and clears it on the others. In a project, a condition that keeps the ids of its
-    ///     Custom field and options is given their names of now, and is marked when one of them is gone.
+    ///     Sets <see cref="FilterCondition.IsUnavailable" /> on each condition of <paramref name="filter" /> naming a deactivated person, or a team, project, section, task, Tag or
+    ///     Custom field that is missing or left out by <paramref name="bounds" />, and clears it on the others. In a project, a condition that keeps the ids of its Custom field and
+    ///     options is given their names of now, and is marked when one of them is gone.
     /// </summary>
-    Task MarkAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken);
+    Task MarkAsync(FilterGroup? filter, ThingBounds bounds, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="MarkAsync" /> for each of <paramref name="filters" /> of the project template with <paramref name="templateId" />, which has its own sections, Tags and Custom fields and no tasks.</summary>
-    Task MarkInTemplateAsync(IEnumerable<FilterGroup> filters, long templateId, CancellationToken cancellationToken);
+    /// <summary>As <see cref="MarkAsync" /> for each of <paramref name="filters" /> of the project template <paramref name="bounds" /> name, which has its own sections, Tags and Custom fields and no tasks.</summary>
+    Task MarkInTemplateAsync(IEnumerable<FilterGroup> filters, TemplateBounds bounds, CancellationToken cancellationToken);
 }
+
+/// <summary>The project template whose filters are marked and what their reader may read.</summary>
+internal readonly record struct TemplateBounds(ReadScope Scope, long TemplateId);

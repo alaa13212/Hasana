@@ -69,7 +69,7 @@ internal sealed class RuleService(
             {
                 saved = rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule);
                 RuleView view = RuleView.From(saved);
-                await stale.MarkAsync(view.Conditions, form.ProjectId, cancellationToken);
+                await stale.MarkAsync(view.Conditions, new ThingBounds(null, form.ProjectId), cancellationToken);
                 if (form.IsAsSaved(view))
                     return;
 
@@ -192,7 +192,7 @@ internal sealed class RuleService(
     private async Task<IReadOnlyList<RuleView>> ViewsOfAsync(long projectId, List<Rule> rules, CancellationToken cancellationToken)
     {
         Dictionary<long, FilterGroup?> filters = rules.ToDictionary(rule => rule.Id, rule => RuleFilter.Read(rule.ConditionsText));
-        await stale.MarkAsync(new FilterGroup { Groups = filters.Values.OfType<FilterGroup>().ToList() }, projectId, cancellationToken);
+        await stale.MarkAsync(new FilterGroup { Groups = filters.Values.OfType<FilterGroup>().ToList() }, new ThingBounds(null, projectId), cancellationToken);
         IReadOnlyDictionary<long, RecentRuns> recent = await runs.ReadRecentAsync(projectId, cancellationToken);
         return rules.Select(rule => RuleView.From(rule, new RuleReadout(filters[rule.Id], recent.GetValueOrDefault(rule.Id)))).ToList();
     }

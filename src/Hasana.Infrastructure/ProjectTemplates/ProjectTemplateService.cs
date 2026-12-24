@@ -214,7 +214,7 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
         List<SavedView> views = await db.SavedViews.AsNoTracking().Where(view => view.ProjectTemplateId == templateId)
             .OrderByDescending(view => view.IsDefault).ThenBy(view => view.Name.ToLower()).ThenBy(view => view.Id).ToListAsync(cancellationToken);
         List<FilterGroup?> filters = views.Select(view => FilterAddress.Read(view.FilterText)).ToList();
-        await stale.MarkInTemplateAsync(filters.OfType<FilterGroup>(), templateId, cancellationToken);
+        await stale.MarkInTemplateAsync(filters.OfType<FilterGroup>(), new TemplateBounds(await visibility.GetScopeAsync(cancellationToken), templateId), cancellationToken);
         return views.Zip(filters, TemplateViewForm.From).ToList();
     }
 
