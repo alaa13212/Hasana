@@ -9,10 +9,39 @@ internal sealed class FormCast(ArtTeamCast cast)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>An optional question to add to a Form.</summary>
-    public static FormQuestionForm Question(FormQuestionKind kind, string label) => new() { Kind = kind, Label = label };
+    public static FormQuestionForm Question(FormQuestionKind kind, string label)
+    {
+        FormQuestionForm question = FormQuestionForm.New(kind);
+        question.Label = label;
+        return question;
+    }
+
+    /// <summary>The optional question <paramref name="asked" /> with the words of its <paramref name="options" />.</summary>
+    public static FormQuestionForm Choice((FormQuestionKind Kind, string Label) asked, params string[] options)
+    {
+        FormQuestionForm question = Question(asked.Kind, asked.Label);
+        question.Options = options.Select(name => FormOptionForm.New() with { Name = name }).ToList();
+        return question;
+    }
+
+    /// <summary><paramref name="question" />, showing only when one of the options at some places of an earlier question is picked, as <paramref name="condition" /> says.</summary>
+    public static FormQuestionForm ShownFor(FormQuestionForm question, (FormQuestionForm Earlier, int[] Places) condition)
+    {
+        question.DependsOn = condition.Earlier.Key;
+        question.ShownFor = condition.Places.Select(place => condition.Earlier.Options[place].Key).ToList();
+        return question;
+    }
+
+    /// <summary>Picks the options at <paramref name="places" /> as the answer.</summary>
+    public static void Pick(QuestionAnswer answer, params int[] places) => answer.Picked = places.Select(place => answer.Question.Options[place].Id).ToList();
 
     /// <summary>A required question to add to a Form.</summary>
-    public static FormQuestionForm RequiredQuestion(FormQuestionKind kind, string label) => new() { Kind = kind, Label = label, IsRequired = true };
+    public static FormQuestionForm RequiredQuestion(FormQuestionKind kind, string label)
+    {
+        FormQuestionForm question = Question(kind, label);
+        question.IsRequired = true;
+        return question;
+    }
 
     /// <summary>The Forms as <paramref name="member" /> calls them.</summary>
     public IFormService Of(TestWorkspace.Member member) => cast.Workspace.Server.Api<IFormService>(member.Browser);

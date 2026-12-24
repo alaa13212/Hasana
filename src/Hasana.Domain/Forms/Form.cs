@@ -33,6 +33,9 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>How many times the form's texts and questions were saved.</summary>
     public int Version { get; set; } = 1;
 
+    /// <summary>Whether the form is open and its project, which must be loaded, lets it take answers.</summary>
+    public bool IsTakingAnswers => IsOpen && Project.IsTakingFormAnswers;
+
     public Project Project { get; set; } = null!;
 
     /// <summary>The questions and headings, by <see cref="FormQuestion.Position" />.</summary>
@@ -43,10 +46,26 @@ public sealed class Form : INamed, IWorkRecord
 
     /// <summary>
     ///     Whether <paramref name="questions" /> suit a form: one required short text question for the task's name, at most one date question for the Requested
-    ///     date, and headings that fill nothing and require nothing.
+    ///     date, headings that fill nothing and require nothing, and each option only once.
     /// </summary>
     public static bool AreQuestionsValid(IReadOnlyCollection<FormQuestionShape> questions) =>
         questions.Count(question => question.Fills == FormAnswerPlace.Name) == 1
         && questions.Count(question => question.Fills == FormAnswerPlace.RequestedDate) <= 1
-        && questions.All(question => question.IsValid);
+        && questions.All(question => question.IsValid)
+        && questions.SelectMany(question => question.Options).GroupBy(option => option.Key).All(same => same.Count() == 1);
+
+    /// <summary>Whether each of <paramref name="questions" />, in the order they are asked, that shows only for some options takes them from one question asked before it.</summary>
+    public static bool AreConditionsValid(IReadOnlyList<FormQuestionShape> questions)
+    {
+        List<HashSet<Guid>> earlier = new();
+        foreach (FormQuestionShape question in questions)
+        {
+            if (question.ShownFor.Count > 0 && !earlier.Any(options => options.IsSupersetOf(question.ShownFor)))
+                return false;
+
+            earlier.Add(question.Options.Select(option => option.Key).ToHashSet());
+        }
+
+        return true;
+    }
 }

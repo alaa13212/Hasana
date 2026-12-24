@@ -1,0 +1,91 @@
+@implements IAsyncDisposable
+@using Hasana.Application.Attachments
+@using Hasana.Application.Forms
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Drafts
+@using Hasana.Server.Client.LiveUpdates
+@inject IAttachmentService Attachments
+@inject IChangeFeed LiveFeed
+
+@if (Answer.Files.Count > 0)
+{
+    <ul id="@($"{Id}-files")" class="flex flex-wrap gap-2">
+        @foreach (AnswerFile file in Answer.Files)
+        {
+            <AttachmentChip Id="@(file.AttachmentId is { } id ? $"{Id}-file-{id.ToInvariantString()}" : null)" Name="@(file.Name.Length > 0 ? file.Name : file.Url!)" AttachmentId="file.AttachmentId"
+                            Blocked="@(file.AttachmentId is { } uploadedId ? _uploads.BlockOf(uploadedId) : null)" OnRemove="() => DropAsync(file)"/>
+        }
+    </ul>
+}
+<AttachmentAdder Id="@($"{Id}-attach")" Place="Place" DialogSection="@Id" SendLink="KeepLinkAsync" OnSending="ShowSending" OnSent="Keep" OnChanged="ReadScansAsync"/>
+
+@code {
+    private LiveWatches _watches = null!;
+    private UnsentFiles _uploads = null!;
+
+    /// <summary>The id the parts of the field start with, which also names the section outlet its dialog stands in.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the Form the files are for.</summary>
+    [Parameter, EditorRequired]
+    public long FormId { get; set; }
+
+    /// <summary>The answer the files and links are added to and taken off.</summary>
+    [Parameter, EditorRequired]
+    public QuestionAnswer Answer { get; set; } = null!;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private AttachmentPlace Place => new() { FormId = FormId };
+
+    public ValueTask DisposeAsync() => _watches.DisposeAsync();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _watches = new LiveWatches(LiveFeed);
+        _uploads = new UnsentFiles(Attachments);
+        if (Me is not null)
+            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, ReadScansAsync));
+
+        await ReadScansAsync();
+    }
+
+    private Task ReadScansAsync() => _uploads.ReadScansAsync(Answer.Files.Select(file => file.AttachmentId).OfType<long>());
+
+    private void ShowSending(bool isSending)
+    {
+        Answer.IsUploading = isSending;
+        NotifyChanged();
+    }
+
+    private void Keep(SentFile file) => Change([.. Answer.Files, new AnswerFile(file.Name, file.Id)]);
+
+    private Task KeepLinkAsync(NewLinkForm link)
+    {
+        Change([.. Answer.Files, new AnswerFile(link.Name, Url: link.Url)]);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Takes a file or link off the answer, leaving an equal one, and forgets an uploaded file.</summary>
+    private Task DropAsync(AnswerFile file)
+    {
+        Change(Answer.Files.Where(other => !ReferenceEquals(other, file)).ToList());
+        return file.AttachmentId is { } id ? _uploads.ForgetAsync(id) : Task.CompletedTask;
+    }
+
+    private void Change(IReadOnlyList<AnswerFile> files)
+    {
+        Answer.Files = files;
+        NotifyChanged();
+    }
+
+    private void NotifyChanged() => EditContext.NotifyFieldChanged(new FieldIdentifier(Answer, nameof(QuestionAnswer.Files)));
+}

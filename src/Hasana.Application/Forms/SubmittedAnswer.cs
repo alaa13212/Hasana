@@ -11,4 +11,10 @@ public sealed class SubmittedAnswer
     public decimal? Number { get; set; }
 
     public DateOnly? Date { get; set; }
+
+    /// <summary>The ids of the options picked: one for a single choice or yes or no question, any for a multiple choice one.</summary>
+    public List<long>? OptionIds { get; set; }
+
+    /// <summary>The files and links that answer a question for files.</summary>
+    public List<AnswerFile>? Files { get; set; }
 }

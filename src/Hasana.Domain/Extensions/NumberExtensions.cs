@@ -3,13 +3,17 @@ using System.Numerics;
 
 namespace Hasana.Domain.Extensions;
 
-/// <summary>Numbers written in Western digits with no separators, whatever the culture, and read from such text or from what a person types.</summary>
+/// <summary>Numbers written as text, and read from such text or from what a person types.</summary>
 public static class NumberExtensions
 {
     private const int DIGIT_COUNT = 10;
     private const char ARABIC_INDIC_ZERO = '\u0660';
     private const char EASTERN_ARABIC_INDIC_ZERO = '\u06F0';
     private const char ARABIC_DECIMAL_SEPARATOR = '\u066B';
+    private const string GROUPED_FORMAT = "#,##0.############################";
+
+    /// <summary><paramref name="value" /> as <paramref name="culture" /> writes it, with a separator between thousands and as many decimals as it has.</summary>
+    public static string ToGroupedString<TNumber>(this TNumber value, CultureInfo culture) where TNumber : IFormattable => value.ToString(GROUPED_FORMAT, culture);
 
     /// <summary><paramref name="value" /> in Western digits with no separators.</summary>
     public static string ToInvariantString<TNumber>(this TNumber value) where TNumber : IFormattable => value.ToString(null, CultureInfo.InvariantCulture);

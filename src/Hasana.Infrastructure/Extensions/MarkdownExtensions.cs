@@ -1,10 +1,10 @@
 using System.Text;
+using Hasana.Application.Extensions;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.RichText;
 using Markdig;
-using Markdig.Extensions.EmphasisExtras;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -18,18 +18,15 @@ internal static class MarkdownExtensions
     private static readonly HashSet<string> ALLOWED_SCHEMES = new(["https", "http", "mailto"], StringComparer.OrdinalIgnoreCase);
 
     private static readonly MarkdownPipeline PIPELINE = new MarkdownPipelineBuilder()
-        .DisableHtml()
-        .UsePipeTables()
-        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
-        .UsePreciseSourceLocation()
+        .UseStoredSyntax()
         .Use<MentionExtension>()
         .Use<IsolationExtension>()
         .Use<ColouredCodeExtension>()
         .Use<StopExtension>()
         .Build();
 
-    /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text.</summary>
-    public static MarkdownDocument ParseMarkdown(this string markdown, CancellationToken cancellationToken = default) =>
+    /// <summary>As <see cref="MarkdownReadingExtensions.ParseMarkdown" />, until <paramref name="cancellationToken" /> is cancelled.</summary>
+    public static MarkdownDocument ParseMarkdown(this string markdown, CancellationToken cancellationToken) =>
         Markdown.Parse(markdown, PIPELINE, StopExtension.ContextOf(cancellationToken));
 
     /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
@@ -47,47 +44,6 @@ internal static class MarkdownExtensions
         }
 
         return mentions;
-    }
-
-    /// <summary>
-    ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment unless
-    ///     <paramref name="isMentionKept" />. Removes from the document the links it leaves out.
-    /// </summary>
-    public static string PlainText(this MarkdownDocument document, bool isMentionKept = false)
-    {
-        foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => !isMentionKept && MentionLink.TryParse(link.Url, out _)).ToList())
-            link.Remove();
-
-        StringBuilder text = new();
-        foreach (MarkdownObject node in document.Descendants())
-        {
-            switch (node)
-            {
-                case LeafBlock { Inline: null } block:
-                    text.Append(' ').Append(block.Lines.ToString()).Append(' ');
-                    break;
-                case LeafBlock:
-                    text.Append(' ');
-                    break;
-                case LiteralInline literal:
-                    text.Append(literal.Content.ToString());
-                    break;
-                case CodeInline code:
-                    text.Append(code.Content);
-                    break;
-                case AutolinkInline autolink when !MentionLink.TryParse(autolink.Url, out _):
-                    text.Append(autolink.Url);
-                    break;
-                case HtmlEntityInline entity:
-                    text.Append(entity.Transcoded.ToString());
-                    break;
-                case LineBreakInline:
-                    text.Append(' ');
-                    break;
-            }
-        }
-
-        return text.ToString();
     }
 
     /// <summary>Whether <paramref name="markdown" /> says anything besides showing or linking the files of <paramref name="fileIds" />.</summary>

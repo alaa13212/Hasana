@@ -12,7 +12,7 @@
             <span class="@(IsCompact ? "sr-only" : null)">@Localizer["AttachFile"]</span>
             <input @ref="_input" id="@($"{Id}-file")" type="file" multiple class="sr-only" disabled="@_isSending" @onchange="SendAsync"/>
         </label>
-        <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" Send="SendLinkAsync" OnAccepted="LinkedAsync">
+        <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" Send="SendLinkAsync" DialogSection="@DialogSection" OnAccepted="LinkedAsync">
             <TextField Id="@($"{Id}-link-url")" Label="@Localizer["LinkAddress"]" MaxLength="Attachment.MAX_URL_LENGTH" @bind-Value="_link.Url"/>
             <TextField Id="@($"{Id}-link-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="_link.Name"/>
         </FormDialog>
@@ -43,9 +43,17 @@
     [Parameter]
     public bool IsCompact { get; set; }
 
+    /// <summary>The section outlet the dialog for a link stands in, as <see cref="DialogPlace.Section" /> tells; null to stand beside its button.</summary>
+    [Parameter]
+    public string? DialogSection { get; set; }
+
     /// <summary>Takes a link that passes its rules; null to attach it to <see cref="Place" /> straight away.</summary>
     [Parameter]
     public Func<NewLinkForm, Task>? SendLink { get; set; }
+
+    /// <summary>Runs with whether files are on their way, as they set off and once they are sent.</summary>
+    [Parameter]
+    public EventCallback<bool> OnSending { get; set; }
 
     /// <summary>Runs with each file that became an attachment.</summary>
     [Parameter]
@@ -58,6 +66,7 @@
     private async Task SendAsync()
     {
         _isSending = true;
+        await OnSending.InvokeAsync(true);
         try
         {
             _sizeLimit = await Attachments.GetSizeLimitAsync(CancellationToken.None);
@@ -66,6 +75,7 @@
         finally
         {
             _isSending = false;
+            await OnSending.InvokeAsync(false);
         }
 
         foreach (SentFile file in _failed.Where(file => file.Id is not null))

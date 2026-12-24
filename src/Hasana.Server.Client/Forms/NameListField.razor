@@ -1,14 +1,12 @@
 @typeparam TItem
-@implements IAsyncDisposable
 @using System.Linq.Expressions
 @using Hasana.Server.Client.Browser
-@inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <fieldset class="fieldset" aria-describedby="@MessageId">
     <legend class="fieldset-legend">@Legend</legend>
-    <div id="@($"{Id}-drag")" @ref="_root" data-drag-by-handle>
+    <DragByHandle Id="@($"{Id}-drag")" OnDropped="DropAsync">
         <ol class="flex flex-col gap-2" data-drop-list>
             @for (int row = 0; row < Value.Count; row++)
             {
@@ -27,7 +25,7 @@
                 </li>
             }
         </ol>
-    </div>
+    </DragByHandle>
     @if (FixedLast is not null)
     {
         <ol class="flex flex-col gap-2" start="@(Value.Count + 1)">
@@ -42,9 +40,6 @@
 </fieldset>
 
 @code {
-    private ElementReference _root;
-    private IAsyncDisposable? _dragging;
-
     /// <summary>The id the rows, buttons and refusal start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -102,18 +97,6 @@
 
     private string MessageId => $"{Id}-refusal";
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            _dragging = await Dragging.EnableAsync(_root, DropAsync);
-    }
-
     private string RowId(int index) => $"{Id}-{index}";
 
     private string HandleId(int index) => $"{RowId(index)}-handle";
@@ -128,11 +111,7 @@
         return ChangeAsync(items);
     }
 
-    private Task DropAsync(ItemDrop drop) => InvokeAsync(async () =>
-    {
-        await MoveAsync((int)drop.ItemId, drop.Position - 1);
-        StateHasChanged();
-    });
+    private Task DropAsync(ItemDrop drop) => MoveAsync((int)drop.ItemId, drop.Position - 1);
 
     /// <summary>Moves a row one place up or down with the arrow keys on its handle and keeps the handle of the moved item focused.</summary>
     private async Task NudgeAsync(int index, KeyboardEventArgs args)

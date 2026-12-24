@@ -19,8 +19,8 @@ public interface IFormService
     /// <summary>A Form as whoever may change it edits it.</summary>
     Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the texts and questions of a Form; answers the ids of its questions, in the order they are asked.</summary>
-    Task<IReadOnlyList<long>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken);
+    /// <summary>Replaces the texts and questions of a Form; answers the ids of its questions and their options, in the order they are asked.</summary>
+    Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken);
 
     /// <summary>Opens or closes a Form.</summary>
     Task SetOpenAsync(FormOpenForm form, CancellationToken cancellationToken);

@@ -18,4 +18,10 @@
   <data name="WhenDoYouNeedIt" xml:space="preserve">
     <value>When do you need it?</value>
   </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>No</value>
+  </data>
 </root>

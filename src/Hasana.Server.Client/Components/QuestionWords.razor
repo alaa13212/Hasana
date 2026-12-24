@@ -1,10 +1,10 @@
 @using Hasana.Application.Forms
-@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @if (string.IsNullOrWhiteSpace(Question.Label))
 {
-    <span class="text-muted">@Localizer[Question.Kind == FormQuestionKind.Heading ? "HeadingWithoutWords" : "QuestionWithoutWords"]</span>
+    <span class="text-muted">@Localizer.QuestionName(Question)</span>
 }
 else
 {

@@ -1,5 +1,7 @@
 @using Hasana.Application.Forms
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Forms
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @switch (Answer.Question.Kind)
@@ -11,7 +13,7 @@
         </div>
         break;
     case FormQuestionKind.ShortText:
-        <TextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" MaxLength="QuestionAnswer.MAX_LINE_LENGTH" @bind-Value="Answer.Line"/>
+        <TextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" MaxLength="Answer.Question.Limits.MaxCharacters ?? QuestionAnswer.MAX_LINE_LENGTH" @bind-Value="Answer.Line"/>
         break;
     case FormQuestionKind.LongText:
         <RichTextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" Preview="Preview" CanMention="true" @bind-Value="Answer.Text"/>
@@ -22,7 +24,13 @@
     case FormQuestionKind.Date:
         <DatePicker Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" IsClearable="true" IsIconShown="true" TriggerClass="@DateClass"
                     Value="Answer.Date" ValueChanged="PickDate"/>
-        <FieldMessages Id="@($"{Id}-refusal")" Field="DateIdentifier"/>
+        <FieldMessages Id="@($"{Id}-refusal")" Field="Identifier"/>
+        break;
+    case FormQuestionKind.Files:
+        @Group(@<AnswerFilesField Id="@Id" FormId="FormId" Answer="Answer"/>)
+        break;
+    case FormQuestionKind.SingleChoice or FormQuestionKind.MultipleChoice or FormQuestionKind.YesNo:
+        @Group(Choices)
         break;
     default:
         throw new InvalidOperationException($"A question of kind {Answer.Question.Kind} has no field.");
@@ -36,6 +44,10 @@
     [Parameter, EditorRequired]
     public QuestionAnswer Answer { get; set; } = null!;
 
+    /// <summary>The id of the Form the question is asked in.</summary>
+    [Parameter, EditorRequired]
+    public long FormId { get; set; }
+
     /// <summary>Answers the HTML that the Markdown of a long answer shows as.</summary>
     [Parameter, EditorRequired]
     public Func<string, Task<string>> Preview { get; set; } = null!;
@@ -45,9 +57,23 @@
 
     private string Id => IdOf(Answer);
 
-    private FieldIdentifier DateIdentifier => new(Answer, nameof(QuestionAnswer.Date));
+    private bool IsMultiple => Answer.Question.Kind == FormQuestionKind.MultipleChoice;
 
-    private string? DateClass => EditContext.IsValid(DateIdentifier) ? null : INVALID_CLASS;
+    private FieldIdentifier Identifier => new(Answer, Answer.FieldName);
+
+    private string? DateClass => EditContext.IsValid(Identifier) ? null : INVALID_CLASS;
+
+    private RenderFragment Choices =>
+        @<text>
+            <Checkboxes TValue="FormOptionView" Id="@Id" Items="Answer.Question.Options" ItemKey="option => option.Id.ToInvariantString()" IsPicked="option => Answer.Picked.Contains(option.Id)"
+                        IsSingle="!IsMultiple" OnToggle="Pick" LabelClass="choice-row">
+                <ItemTemplate Context="option"><UserText Text="@Localizer.OptionName(option)"/></ItemTemplate>
+            </Checkboxes>
+            @if (!IsMultiple && !Answer.Question.IsRequired && Answer.Picked.Count > 0)
+            {
+                <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm self-start" Text="@Localizer["ClearAnswer"]" OnClick="() => PickOnly([])"/>
+            }
+        </text>;
 
     private RenderFragment Words =>
         @<text>
@@ -57,6 +83,10 @@
                 <span class="text-muted font-normal">@Localizer["OptionalQuestion"]</span>
             }
             @Help
+            @if (Localizer.LimitsOf(Answer.Question) is { Length: > 0 } limits)
+            {
+                <span class="question-help">@limits</span>
+            }
         </text>;
 
     private RenderFragment Help =>
@@ -73,6 +103,32 @@
     private void PickDate(DateOnly? date)
     {
         Answer.Date = date;
-        EditContext.NotifyFieldChanged(DateIdentifier);
+        EditContext.NotifyFieldChanged(Identifier);
     }
+
+    private void Pick(FormOptionView option)
+    {
+        if (!IsMultiple)
+            PickOnly([option.Id]);
+        else if (Answer.Picked.Contains(option.Id))
+            PickOnly(Answer.Picked.Where(id => id != option.Id).ToList());
+        else
+            PickOnly([.. Answer.Picked, option.Id]);
+    }
+
+    private void PickOnly(IReadOnlyList<long> optionIds)
+    {
+        Answer.Picked = optionIds;
+        EditContext.NotifyFieldChanged(Identifier);
+    }
+
+    /// <summary>The parts of one answer, together under the words of the question.</summary>
+    private RenderFragment Group(RenderFragment parts) =>
+        @<text>
+            <fieldset id="@Id" class="question-group" tabindex="-1" aria-describedby="@($"{Id}-refusal")">
+                <legend class="field-name">@Words</legend>
+                @parts
+            </fieldset>
+            <FieldMessages Id="@($"{Id}-refusal")" Field="Identifier"/>
+        </text>;
 }
