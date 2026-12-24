@@ -65,6 +65,9 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         .SelectMany(text => text.Extensions, (text, extension) => (Extension: extension, Media: UNKNOWN with { Text = text.Kind }))
         .ToDictionary(text => text.Extension, text => text.Media, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The extensions, each with its dot, of the files that show as pictures.</summary>
+    public static IReadOnlyCollection<string> PictureExtensions { get; } = KNOWN.Where(known => known.Value.IsPicture).Select(known => known.Key).ToList();
+
     /// <summary>Whether it is a PDF.</summary>
     public bool IsPdf => ContentType == KNOWN[PDF_EXTENSION].ContentType;
 

@@ -60,6 +60,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         Assert.DoesNotContain(optional, page.Find("label[for=question-1]").TextContent);
         Assert.Contains("In a few words", page.Find("label[for=question-1]").TextContent);
         Assert.Contains(optional, page.Find("label[for=question-4]").TextContent);
+        Assert.NotNull(page.Find("#question-5-field.has-long-label > .editor-head > .editor-bar + #question-5-label"));
         AssertFitsAPhone(page);
     }
 

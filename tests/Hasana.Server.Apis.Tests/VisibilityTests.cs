@@ -196,9 +196,9 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
 
         const string expected = "<p dir=\"ltr\"><span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n";
         Assert.Equal(expected, (await engineer.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml);
-        Assert.Equal(expected, await engineer.Tasks.PreviewDescriptionAsync(markdown, Ct));
-        string absent = await engineer.Tasks.PreviewDescriptionAsync($"[the task](hasana:task/{TestWorkspace.UNKNOWN_ID}) [the project](hasana:project/{TestWorkspace.UNKNOWN_ID})", Ct);
-        Assert.Equal(expected, absent);
+        long other = await engineer.QuickAddAsync(engineeringProject, "Other note");
+        await engineer.DescribeAsync(other, $"[the task](hasana:task/{TestWorkspace.UNKNOWN_ID}) [the project](hasana:project/{TestWorkspace.UNKNOWN_ID})");
+        Assert.Equal(expected, (await engineer.Tasks.GetTaskAsync(other, Ct)).DescriptionHtml);
         string html = (await _mona.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml;
         Assert.Contains("#" + secretTask + " Merge teams", html);
         Assert.Contains("Reorganisation", html);

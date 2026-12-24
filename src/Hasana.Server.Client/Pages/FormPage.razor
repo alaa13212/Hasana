@@ -55,7 +55,7 @@ else
                     @foreach (QuestionAnswer answer in filling.Answers.Where(answer => answer.IsShown))
                     {
                         <div @key="answer" class="field-block form-question">
-                            <QuestionField Answer="answer" FormId="FormId" Preview="PreviewAsync"/>
+                            <QuestionField Answer="answer" FormId="FormId"/>
                         </div>
                     }
                 </FormSection>

@@ -80,10 +80,6 @@ public sealed class TextDirectionTests(PostgresContainer postgres) : IAsyncLifet
             recorded.WhyHtml,
             await Decisions.GetWhyBeforeAsync(edited.History.Items[0].Id, Ct),
             Assert.Single((await UpdateComments.GetCommentsAsync([update.Summary.Id], Ct))[update.Summary.Id]).BodyHtml,
-            await UpdateComments.PreviewCommentAsync(MIXED, Ct),
-            await _mona.Tasks.PreviewDescriptionAsync(MIXED, Ct),
-            await Overview.PreviewDescriptionAsync(MIXED, Ct),
-            await Comments.PreviewCommentAsync(MIXED, Ct),
         ];
 
         Assert.All(shown, html => Assert.Equal(MIXED_HTML, html));

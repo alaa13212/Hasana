@@ -27,8 +27,8 @@
     <fieldset class="composer-box" disabled="@(!_keeper.CanTakeTyping)">
         <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
             <FormSection>
-                <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
-                               ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
+                <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
+                               IsSentByKeys="true" ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
             </FormSection>
         </RefusalForm>
         <div class="composer-files" @onmousedown:preventDefault>
@@ -92,7 +92,7 @@
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         _watches = new LiveWatches(LiveFeed);
         _uploads = new UnsentFiles(Attachments);
-        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshPreviewAsync));
+        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshPicturesAsync));
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
 
@@ -110,8 +110,6 @@
     protected override void OnParametersSet() => _form.TaskId = TaskId;
 
     private Task AddAsync(NewCommentForm form) => _keeper.PostAsync(() => Comments.AddCommentAsync(form, CancellationToken.None));
-
-    private Task<string> PreviewAsync(string markdown) => Comments.PreviewCommentAsync(markdown, CancellationToken.None);
 
     private Task AddedAsync()
     {
@@ -153,10 +151,10 @@
     {
         await _keeper.FollowAsync();
         await ReadScansAsync();
-        await RefreshPreviewAsync();
+        await RefreshPicturesAsync();
     }
 
-    private Task RefreshPreviewAsync() => _editor?.RefreshPreviewAsync() ?? Task.CompletedTask;
+    private Task RefreshPicturesAsync() => _editor?.RefreshPicturesAsync() ?? Task.CompletedTask;
 
     private Task ReadScansAsync() => _uploads.ReadScansAsync(_form.AttachmentIds);
 

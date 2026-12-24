@@ -150,28 +150,6 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Contains(colour, text.Find(".scan-state").ClassList);
     }
 
-    [Theory]
-    [InlineData("en")]
-    [InlineData("ar")]
-    public async Task Somebody_who_goes_back_to_writing_while_the_preview_is_read_again_stays_there(string code)
-    {
-        UseLanguage(code);
-        Previews(Blocked(ScanState.Scanning));
-        IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
-        pane.Find("#task-description").Input("![hero.png](hasana:attachment/31)");
-        pane.Find("#task-description-preview").Click();
-        TaskCompletionSource<string> reread = Server.HoldNext<ITaskService, string>(service => service.PreviewDescriptionAsync(default!, default));
-
-        Task raised = pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
-        pane.WaitForAssertion(() => Assert.Equal(2, Server.CallsTo<ITaskService>(service => service.PreviewDescriptionAsync(default!, default)).Count));
-        pane.Find("#task-description-write").Click();
-        reread.SetResult("<p>Done</p>");
-        await raised;
-
-        Assert.NotNull(pane.Find("textarea#task-description"));
-    }
-
     [Fact]
     public void The_pane_reads_the_task_only_once_it_hears_of_changes_to_it()
     {
@@ -220,20 +198,18 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     [InlineData("en", "#comment-body", LiveItemKind.Drafts)]
     [InlineData("ar", "#comment-body", LiveItemKind.Task)]
     [InlineData("ar", "#task-description", LiveItemKind.Task)]
-    public async Task A_picture_that_is_scanned_clears_in_an_open_preview_by_itself(string code, string editor, LiveItemKind kind)
+    public async Task A_picture_in_a_text_being_written_is_asked_for_again_as_its_scan_ends(string code, string editor, LiveItemKind kind)
     {
         UseLanguage(code);
-        Previews(Blocked(ScanState.Scanning));
         IRenderedComponent<TaskPane> pane = Show();
         pane.EditDescription();
         pane.Find(editor).Input("![hero.png](hasana:attachment/31)");
-        pane.Find($"{editor}-preview").Click();
+        int before = _textAreas.PictureRefreshCount;
 
-        Previews("<img src=\"/api/v1/attachments/31\" alt=\"hero.png\">");
         long id = kind == LiveItemKind.Task ? TASK : DefaultServerAnswers.ADMIN.Id;
         await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(kind, id)));
 
-        Assert.NotNull(pane.Find($"{editor}-rendered img"));
+        pane.WaitForAssertion(() => Assert.True(_textAreas.PictureRefreshCount > before));
     }
 
     [Theory]
@@ -395,12 +371,6 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [reviewer], [HUDA], [round], CanAnswer: true, CanAttach: true);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
-    }
-
-    private void Previews(string html)
-    {
-        Server.Answer<ITaskService, string>(service => service.PreviewDescriptionAsync(default!, default), html);
-        Server.Answer<ICommentService, string>(service => service.PreviewCommentAsync(default!, default), html);
     }
 
     private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN)));

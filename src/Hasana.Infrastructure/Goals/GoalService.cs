@@ -93,9 +93,6 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         return await DescriptionDiffer.ChangesOfAsync(revision, richText, cancellationToken);
     }
 
-    public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken) =>
-        await richText.RenderAsync(TextLimit.OF_DESCRIPTION.Store(markdown, markdownText).Value, cancellationToken);
-
     public async Task RenameAsync(GoalNameForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);

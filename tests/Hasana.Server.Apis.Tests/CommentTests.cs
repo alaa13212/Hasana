@@ -76,18 +76,20 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         const long missing = TestWorkspace.UNKNOWN_ID;
         string markdown = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{secretTask}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{secret}) [Plan](hasana:portfolio/{missing})";
         string absent = $"[@Omar](hasana:person/{missing}) [#1 Merge teams](hasana:task/{missing}) [Art](hasana:team/{missing}) [Reorganisation](hasana:project/{missing}) [Plan](hasana:portfolio/{missing})";
-        await CommentAsync(_monaComments, "Unrelated");
         await _workspace.Server.Api<IPersonLanguageService>(_omar.Browser).SaveAsync(Language.ARABIC, Ct);
 
-        string unreadable = await _omarComments.PreviewCommentAsync(markdown, Ct);
-        string gone = await _omarComments.PreviewCommentAsync(absent, Ct);
+        await CommentAsync(_monaComments, markdown);
+        await CommentAsync(_monaComments, absent);
+
+        IReadOnlyList<CommentView> asOutsider = await _omarComments.GetCommentsAsync(_task, Ct);
+        string unreadable = asOutsider[0].BodyHtml;
 
         Assert.Equal(
             "<p dir=\"ltr\"><span class=\"mention mention-private\" data-kind=\"person\"></span> <span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"team\"></span> " +
             "<span class=\"mention mention-private\" data-kind=\"project\"></span> <span class=\"mention mention-private\" data-kind=\"portfolio\"></span></p>\n",
             unreadable);
-        Assert.Equal(unreadable, gone);
-        Assert.Equal(unreadable, await _monaComments.PreviewCommentAsync(absent, Ct));
+        Assert.Equal(unreadable, asOutsider[1].BodyHtml);
+        Assert.Equal(unreadable, (await _monaComments.GetCommentsAsync(_task, Ct))[1].BodyHtml);
     }
 
     [Fact]
@@ -97,8 +99,10 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
         string markdown = $"[x](hasana:task/{secretTask}) [x](hasana:project/{secret}) [x](hasana:task/{_task})";
 
-        string asMember = await _monaComments.PreviewCommentAsync(markdown, Ct);
-        string asOutsider = await _omarComments.PreviewCommentAsync(markdown, Ct);
+        await CommentAsync(_monaComments, markdown);
+
+        string asMember = Assert.Single(await _monaComments.GetCommentsAsync(_task, Ct)).BodyHtml;
+        string asOutsider = Assert.Single(await _omarComments.GetCommentsAsync(_task, Ct)).BodyHtml;
 
         Assert.Contains($"#{secretTask} Merge teams", asMember);
         Assert.Contains("Reorganisation", asMember);
@@ -143,15 +147,6 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask,
             () => _monaComments.AddCommentAsync(new NewCommentForm { TaskId = TestWorkspace.UNKNOWN_ID, Body = "Hello" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _monaComments.GetCommentsAsync(TestWorkspace.UNKNOWN_ID, Ct));
-    }
-
-    [Fact]
-    public async Task A_preview_renders_unsaved_Markdown_the_way_a_comment_is_shown_and_refuses_an_overlong_one()
-    {
-        string html = await _monaComments.PreviewCommentAsync($"**hi** [@x](hasana:person/{_omar.Id}) <script>x</script>", Ct);
-
-        Assert.Equal("<p dir=\"ltr\"><strong>hi</strong> <span class=\"mention\" dir=\"auto\">Omar Haddad</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
-        await TestWorkspace.AssertRefusedAsync(Refusal.CommentTooLong, () => _monaComments.PreviewCommentAsync(new string('x', Comment.MAX_BODY_LENGTH + 1), Ct));
     }
 
     [Fact]

@@ -3,7 +3,6 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.TaskTemplates
 @using Hasana.Server.Client.Extensions
-@inject IProjectOverviewService Overviews
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@($"{Id}-fields")" class="template-task-fields" role="group" aria-label="@Localizer["DetailsOf", Name.Isolated()]">
@@ -46,7 +45,7 @@
     {
         <p id="@($"{Id}-requested")" class="field-hint">@Localizer.WithUserText("TemplateForOutsider", Assignees.Template.Project.TeamName)</p>
     }
-    <RichTextField Id="@($"{Id}-description")" Label="@Localizer["Description"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="Assignees.Template.Project.Id" @bind-Value="Task.Description"/>
+    <RichTextField Id="@($"{Id}-description")" Label="@Localizer["Description"]" CanMention="true" MentionProjectId="Assignees.Template.Project.Id" @bind-Value="Task.Description"/>
 </div>
 
 @code {
@@ -98,6 +97,4 @@
 
     /// <summary>Clears what the Start date was refused for with the earlier Due date.</summary>
     private void CheckStart() => EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Task.StartAfter));
-
-    private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
 }

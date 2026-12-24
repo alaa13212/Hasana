@@ -419,7 +419,9 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains($"<a href=\"{AttachmentRoutes.ContentPathOf(document)}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">brief.pdf</a>", html);
         Assert.Contains($"rel=\"noopener\" data-viewer=\"{picture}\">hero.png</a>", html);
 
-        string elsewhere = await Comments(_omar).PreviewCommentAsync(markdown, Ct);
+        long note = await _omar.QuickAddAsync(await _omar.CreateProjectAsync("Platform", _engineering), "Note");
+        await _omar.DescribeAsync(note, markdown);
+        string elsewhere = (await _omar.Tasks.GetTaskAsync(note, Ct)).DescriptionHtml;
         Assert.DoesNotContain("<img", elsewhere);
         Assert.DoesNotContain("hero.png", elsewhere);
         Assert.Contains("data-kind=\"attachment\"", elsewhere);

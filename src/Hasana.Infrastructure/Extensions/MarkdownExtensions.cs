@@ -15,8 +15,6 @@ internal static class MarkdownExtensions
 {
     private const char ESCAPE = '\\';
 
-    private static readonly HashSet<string> ALLOWED_SCHEMES = new(["https", "http", "mailto"], StringComparer.OrdinalIgnoreCase);
-
     private static readonly MarkdownPipeline PIPELINE = new MarkdownPipelineBuilder()
         .UseStoredSyntax()
         .Use<MentionExtension>()
@@ -73,7 +71,7 @@ internal static class MarkdownExtensions
 
     /// <summary>
     ///     The document as HTML. A mention in <paramref name="items" /> shows that item, any other shows an empty private element of its
-    ///     kind, never its bracket text. A link with another address that is not https, http or mailto
+    ///     kind, never its bracket text. A link with another address that <see cref="LinkAddress" /> does not open
     ///     shows only its bracket text. An image from another site shows as a link. Every block has the direction <see cref="DocumentDirections" /> gives it.
     /// </summary>
     public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken = default)
@@ -85,7 +83,7 @@ internal static class MarkdownExtensions
             Settle(link, mentioned);
         }
 
-        foreach (AutolinkInline autolink in document.Descendants<AutolinkInline>().Where(autolink => !autolink.IsEmail && !HasAllowedScheme(autolink.Url)).ToList())
+        foreach (AutolinkInline autolink in document.Descendants<AutolinkInline>().Where(autolink => !autolink.IsEmail && !LinkAddress.HasOpenedScheme(autolink.Url)).ToList())
             autolink.ReplaceBy(new LiteralInline(autolink.Url));
 
         DocumentDirections.Write(document, cancellationToken);
@@ -229,7 +227,7 @@ internal static class MarkdownExtensions
                 found.Add(new SpanReplacement(link.Span, replacementOf(kind, link)));
         }
 
-        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url) && !HasAllowedScheme(definition.Url)))
+        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url) && !LinkAddress.HasOpenedScheme(definition.Url)))
             found.Add(new SpanReplacement(definition.Span, string.Empty));
 
         return found;
@@ -273,16 +271,10 @@ internal static class MarkdownExtensions
             return;
         }
 
-        if (!HasAllowedScheme(link.Url))
+        if (!LinkAddress.HasOpenedScheme(link.Url))
             KeepOnlyText(link);
         else
             link.IsImage = false;
-    }
-
-    private static bool HasAllowedScheme(string? address)
-    {
-        int colon = address?.IndexOf(':') ?? -1;
-        return colon > 0 && ALLOWED_SCHEMES.Contains(address![..colon]);
     }
 
     private static void KeepOnlyText(LinkInline link)
@@ -310,7 +302,7 @@ internal static class MarkdownExtensions
             if (!link.IsImage && item.File is AttachmentDisplay.Image or AttachmentDisplay.Audio)
                 return item with { File = AttachmentDisplay.Browser };
 
-            return item with { Size = MentionLink.SizeIn(link.Url) ?? PictureSize.Medium };
+            return item with { Size = MentionLink.SizeIn(link.Url) ?? MentionLink.DEFAULT_SIZE };
         }
     }
 

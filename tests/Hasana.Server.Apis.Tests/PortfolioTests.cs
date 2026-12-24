@@ -219,8 +219,10 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         long portfolio = await CreatePrivateAsync("Launches");
         string text = $"See [x](hasana:portfolio/{portfolio})";
 
-        string seen = await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).PreviewDescriptionAsync(text, Ct);
-        string hidden = await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).PreviewDescriptionAsync(text, Ct);
+        await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _release, Description = text }, Ct);
+
+        string seen = (await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_release, Ct)).DescriptionHtml;
+        string hidden = (await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetOverviewAsync(_release, Ct)).DescriptionHtml;
 
         Assert.Contains("Launches", seen);
         Assert.Contains(PortfolioLink.PathOf(portfolio), seen);

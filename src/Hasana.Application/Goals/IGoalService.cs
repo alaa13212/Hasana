@@ -34,9 +34,6 @@ public interface IGoalService
     /// <summary>What a description change changed, by the id its activity entry carries; refuses with <see cref="Refusal.UnknownDescriptionChange" />.</summary>
     Task<DescriptionDiff> GetDescriptionChangesAsync(long goalId, long revisionId, CancellationToken cancellationToken);
 
-    /// <summary>The HTML <paramref name="markdown" /> would show as in a goal's description.</summary>
-    Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
-
     /// <summary>Renames a goal; refuses with <see cref="Refusal.UnknownGoal" /> and with <see cref="Refusal.GoalChangeNotAllowed" />.</summary>
     Task RenameAsync(GoalNameForm form, CancellationToken cancellationToken);
 

@@ -14,7 +14,7 @@ const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`];
 const DIALOG = "dialog[open], [role=dialog]";
 const MENU_BACKDROP = "[data-menu-backdrop]";
 
-/** A list open in the page itself, which closes on Escape pressed in it. */
+/** A list or box open in the page itself, which closes on Escape pressed in it. */
 const OPEN_LIST = "[data-closes-on-escape]";
 
 const PANE_CLOSE = "[data-pane-close]";

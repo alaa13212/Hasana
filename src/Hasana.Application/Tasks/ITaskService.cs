@@ -29,12 +29,6 @@ public interface ITaskService
     /// <remarks>Refuses with <see cref="Refusal.DescriptionChanged" /> when the description is no longer the one the caller last saw.</remarks>
     Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     The HTML a description written as <paramref name="markdown" /> would show, without saving it; refuses with
-    ///     <see cref="Refusal.DescriptionTooLong" />.
-    /// </summary>
-    Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
-
     /// <summary>Sets a task to To do, In progress or Done by hand, under the rule of <see cref="AddSubtaskAsync" />, while it has no open review or Decision request; Done is also set while only requests that are not Required are open, and withdraws them. Answers what undoes completing an open task or taking a Done one back to To do; nothing for an agent or when completing makes the next copy.</summary>
     /// <remarks>
     ///     A Review rejected task may also go back to In progress or close as Rejected. Refuses with <see cref="Refusal.StatusNotSetByHand" />, <see cref="Refusal.ClosedByReviewNotReopened" />, <see cref="Refusal.ReviewOrDecisionOpen" />,

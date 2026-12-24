@@ -849,9 +849,6 @@
   <data name="Description" xml:space="preserve">
     <value>الوصف</value>
   </data>
-  <data name="NothingWritten" xml:space="preserve">
-    <value>لم يُكتب شيء بعد.</value>
-  </data>
   <data name="NoDescription" xml:space="preserve">
     <value>لا يوجد وصف بعد.</value>
   </data>
@@ -891,6 +888,33 @@
   <data name="TaskNotFound" xml:space="preserve">
     <value>هذه المهمة غير موجودة.</value>
   </data>
+  <data name="EditorFormatHeading1" xml:space="preserve">
+    <value>عنوان 1</value>
+  </data>
+  <data name="EditorFormatHeading2" xml:space="preserve">
+    <value>عنوان 2</value>
+  </data>
+  <data name="EditorFormatHeading3" xml:space="preserve">
+    <value>عنوان 3</value>
+  </data>
+  <data name="EditorFormatCodeBlock" xml:space="preserve">
+    <value>كتلة شيفرة</value>
+  </data>
+  <data name="EditorFormatDivider" xml:space="preserve">
+    <value>خط فاصل</value>
+  </data>
+  <data name="PlainTextReasonUnavailable" xml:space="preserve">
+    <value>تعذّر تحميل المحرّر المنسّق، لذا تكتب الآن بصيغة Markdown.</value>
+  </data>
+  <data name="PlainTextReasonWouldLoseText" xml:space="preserve">
+    <value>سيُفقد المحرّر المنسّق جزءًا من هذا النص، لذا تكتب الآن بصيغة Markdown.</value>
+  </data>
+  <data name="CodeLanguage" xml:space="preserve">
+    <value>لغة كتلة الشيفرة {0}</value>
+  </data>
+  <data name="CodeNoLanguage" xml:space="preserve">
+    <value>بلا لغة</value>
+  </data>
   <data name="EditorFormatBold" xml:space="preserve">
     <value>غامق</value>
   </data>
@@ -900,7 +924,7 @@
   <data name="EditorFormatStrikethrough" xml:space="preserve">
     <value>مشطوب</value>
   </data>
-  <data name="EditorFormatLink" xml:space="preserve">
+  <data name="Link" xml:space="preserve">
     <value>رابط</value>
   </data>
   <data name="EditorFormatOrderedList" xml:space="preserve">
@@ -909,20 +933,11 @@
   <data name="EditorFormatBulletList" xml:space="preserve">
     <value>قائمة نقطية</value>
   </data>
-  <data name="EditorFormatHeading" xml:space="preserve">
-    <value>عنوان</value>
-  </data>
   <data name="EditorFormatQuote" xml:space="preserve">
     <value>اقتباس</value>
   </data>
   <data name="EditorFormatCode" xml:space="preserve">
     <value>شيفرة</value>
-  </data>
-  <data name="EditorWrite" xml:space="preserve">
-    <value>كتابة</value>
-  </data>
-  <data name="EditorPreview" xml:space="preserve">
-    <value>معاينة</value>
   </data>
   <data name="SaveMapping" xml:space="preserve">
     <value>حفظ الربط</value>
@@ -2258,6 +2273,12 @@
   </data>
   <data name="LinkAddress" xml:space="preserve">
     <value>العنوان على الويب</value>
+  </data>
+  <data name="LinkWords" xml:space="preserve">
+    <value>الكلمات</value>
+  </data>
+  <data name="LinkSet" xml:space="preserve">
+    <value>ضبط الرابط</value>
   </data>
   <data name="LinkTitle" xml:space="preserve">
     <value>العنوان (اختياري)</value>

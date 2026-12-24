@@ -20,9 +20,6 @@ public interface IStatusUpdateCommentService
     /// </summary>
     Task<long> AddCommentAsync(NewStatusUpdateCommentForm form, CancellationToken cancellationToken);
 
-    /// <summary>The HTML a comment written as <paramref name="markdown" /> shows as; refuses as <see cref="AddCommentAsync" /> does for its words.</summary>
-    Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken);
-
     /// <summary>Deletes the caller's own comment; refuses with <see cref="Refusal.UnknownComment" /> or <see cref="Refusal.CommentChangeNotAllowed" />.</summary>
     Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken);
 

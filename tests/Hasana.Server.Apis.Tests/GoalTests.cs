@@ -257,7 +257,6 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
 
         await DescribeAsync(_mona, (goal, ""));
         Assert.DoesNotContain(await Goals(_mona).GetActivityAsync(goal, Ct), entry => entry.Kind == GoalActivityKind.DescriptionChanged);
-        Assert.Contains("<em>new</em>", await Goals(_mona).PreviewDescriptionAsync("*new*", Ct));
     }
 
     [Fact]

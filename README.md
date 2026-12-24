@@ -71,7 +71,7 @@ Give an MCP client the address `https://your-hasana/mcp`, also shown under **Con
 
 ## Develop
 
-Needs the .NET 11 SDK and Docker (tests run PostgreSQL 16, Redis, an S3 store and an Azure Blob emulator in Testcontainers).
+Needs the .NET 11 SDK, Node.js 22 or later (the build joins the rich text editor's script with it) and Docker (tests run PostgreSQL 16, Redis, an S3 store and an Azure Blob emulator in Testcontainers).
 
 ```sh
 dotnet tool restore
