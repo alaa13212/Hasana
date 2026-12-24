@@ -42,15 +42,11 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
         RefusalRules.Enforce(form);
         string server = ServerOf(form.ServerAddress);
         long appId = form.AppId!.Value;
-        try
+        return await ConnectAsync(server, async () =>
         {
             string slug = await client.ReadSlugAsync(new GitHubCredentials(server, appId, form.PrivateKey), cancellationToken);
-            return await ConnectAsync(server, new GitHubAppKeys(appId, slug, form.PrivateKey, form.WebhookSecret.Trim()), cancellationToken);
-        }
-        catch (GitHubException exception)
-        {
-            throw new RefusedException(exception.Reason);
-        }
+            return new GitHubAppKeys(appId, slug, form.PrivateKey, form.WebhookSecret.Trim());
+        }, cancellationToken);
     }
 
     public async Task<GitHubManifest> StartManifestAsync(GitHubManifestForm form, CancellationToken cancellationToken)
@@ -79,14 +75,7 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         string server = ServerIn(answer.State);
-        try
-        {
-            return await ConnectAsync(server, await client.ConvertManifestAsync(server, answer.Code, cancellationToken), cancellationToken);
-        }
-        catch (GitHubException exception)
-        {
-            throw new RefusedException(exception.Reason);
-        }
+        return await ConnectAsync(server, () => client.ConvertManifestAsync(server, answer.Code, cancellationToken), cancellationToken);
     }
 
     public async Task<GitHubSettings> SwitchBotReviewsAsync(BotReviewsSwitch change, CancellationToken cancellationToken)
@@ -101,16 +90,39 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
     public async Task<GitHubSettings> DisconnectAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        await db.GitHubConnections.ExecuteDeleteAsync(cancellationToken);
+        await ChangeHoldingConnectionAsync(async () =>
+        {
+            await db.GitHubConnections.ExecuteDeleteAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        });
         return SettingsOf(null);
     }
 
-    private async Task<GitHubSettings> ConnectAsync(string server, GitHubAppKeys keys, CancellationToken cancellationToken)
+    /// <summary>
+    ///     Connects the app on <paramref name="server" /> whose keys <paramref name="readKeys" /> asks GitHub for; refuses when GitHub does, and with
+    ///     <see cref="Refusal.GitHubConnectionChanged" /> when the connection changed while GitHub was asked.
+    /// </summary>
+    private async Task<GitHubSettings> ConnectAsync(string server, Func<Task<GitHubAppKeys>> readKeys, CancellationToken cancellationToken)
     {
-        GitHubConnection? connection = null;
-        await db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({CONNECTION_LOCK_KEY})", async () =>
+        string? replacedKey = await db.GitHubConnections.Select(held => held.PrivateKey).SingleOrDefaultAsync(cancellationToken);
+        GitHubAppKeys keys;
+        try
         {
-            connection = await db.GitHubConnections.SingleOrDefaultAsync(cancellationToken) ?? db.GitHubConnections.Add(new GitHubConnection()).Entity;
+            keys = await readKeys();
+        }
+        catch (GitHubException exception)
+        {
+            throw new RefusedException(exception.Reason);
+        }
+
+        GitHubConnection? connection = null;
+        await ChangeHoldingConnectionAsync(async () =>
+        {
+            connection = await db.GitHubConnections.SingleOrDefaultAsync(cancellationToken);
+            if (connection?.PrivateKey != replacedKey)
+                throw new RefusedException(Refusal.GitHubConnectionChanged);
+
+            connection ??= db.GitHubConnections.Add(new GitHubConnection()).Entity;
             connection.ServerAddress = server;
             connection.AppId = keys.AppId;
             connection.Slug = keys.Slug;
@@ -120,6 +132,9 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
         });
         return SettingsOf(connection);
     }
+
+    /// <summary>Runs <paramref name="change" /> while nobody else connects or disconnects an app.</summary>
+    private Task ChangeHoldingConnectionAsync(Func<Task> change) => db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({CONNECTION_LOCK_KEY})", change);
 
     /// <summary>The server the admin asking started creating an app on, refused unless the state is theirs and not expired.</summary>
     private string ServerIn(string state)

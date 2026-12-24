@@ -39,7 +39,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
                 Position = index + 1,
             }));
             db.ImportLoads.Add(load);
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
             await jobs.EnqueueAsync(new ImportSlice(load.Id, load.Slice), cancellationToken);
         });
     }

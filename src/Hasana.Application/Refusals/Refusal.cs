@@ -736,6 +736,9 @@ public enum Refusal
     /// <summary>GitHub does not accept the keys, or the code of the app it was asked to create.</summary>
     GitHubKeysRefused,
 
+    /// <summary>The GitHub App was connected, replaced or disconnected while GitHub was asked about the one to connect.</summary>
+    GitHubConnectionChanged,
+
     /// <summary>The GitHub server is not given as an https address.</summary>
     InvalidGitHubAddress,
 

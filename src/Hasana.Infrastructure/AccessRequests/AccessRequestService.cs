@@ -138,13 +138,11 @@ internal sealed class AccessRequestService(
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         AccessRequest found = await db.AccessRequests.AsNoTracking().SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken)
                               ?? throw new RefusedException(Refusal.UnknownAccessRequest);
-        ItemOwner owner = await OwnerOfAsync(found.Item, cancellationToken) ?? throw new RefusedException(Refusal.UnknownAccessRequest);
-        if (!(await db.ReadAccessAnswerersAsync(owner.TeamId, exceptPersonId: null, cancellationToken)).Contains(scope.PersonId))
-            throw new RefusedException(Refusal.UnknownAccessRequest);
-
+        await RequireAnswererAsync(found.Item, scope.PersonId, cancellationToken);
         await HoldingAsync(found.Item, async () =>
         {
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM access_requests WHERE id = {requestId} FOR NO KEY UPDATE", cancellationToken);
+            await RequireAnswererAsync(found.Item, scope.PersonId, cancellationToken);
             AccessRequest request = await db.AccessRequests.SingleAsync(candidate => candidate.Id == requestId, cancellationToken);
             if (!request.IsOpen)
                 throw new RefusedException(Refusal.AccessRequestClosed);
@@ -156,6 +154,14 @@ internal sealed class AccessRequestService(
 
             await notices.ProduceAccessAnsweredAsync(request, cancellationToken);
         }, cancellationToken);
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.UnknownAccessRequest" /> unless the person with <paramref name="personId" /> is asked to answer for <paramref name="item" />.</summary>
+    private async Task RequireAnswererAsync(AccessItem item, long personId, CancellationToken cancellationToken)
+    {
+        ItemOwner owner = await OwnerOfAsync(item, cancellationToken) ?? throw new RefusedException(Refusal.UnknownAccessRequest);
+        if (!(await db.ReadAccessAnswerersAsync(owner.TeamId, exceptPersonId: null, cancellationToken)).Contains(personId))
+            throw new RefusedException(Refusal.UnknownAccessRequest);
     }
 
     /// <summary>Runs <paramref name="decide" /> while holding <paramref name="item" />, then saves; projects, portfolios and goals each have their own change path.</summary>

@@ -3513,6 +3513,9 @@
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>GitHub did not answer. Try again.</value>
   </data>
+  <data name="RefusalGitHubConnectionChanged" xml:space="preserve">
+    <value>Someone else changed the GitHub connection meanwhile. Reload the page, then connect the app again if it is still needed.</value>
+  </data>
   <data name="RefusalGitHubKeysRefused" xml:space="preserve">
     <value>GitHub did not accept the app's keys.</value>
   </data>

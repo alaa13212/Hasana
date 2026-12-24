@@ -60,7 +60,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
                                        ?? throw new RefusedException(Refusal.UnknownPortfolio);
             await db.RequireTeamAsync(teamId, cancellationToken);
             portfolio.TeamId = teamId;
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);
     }
@@ -126,7 +126,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
 
             Team team = db.Teams.Add(new Team { Name = name, CreatedAt = clock.GetUtcNow() }).Entity;
             db.DeliverableKinds.AddRange(DeliverableKind.BuiltInFor(team));
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
             foreach (ProjectMapping row in rows)
                 row.ChangeTeam(team.Id);
 
@@ -148,7 +148,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
                 throw new RefusedException(Refusal.AsanaUserArrivalFixed);
 
             user.Arrival = choice.Arrival;
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);
     }

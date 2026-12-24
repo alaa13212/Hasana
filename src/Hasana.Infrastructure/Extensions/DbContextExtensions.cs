@@ -128,6 +128,23 @@ internal static class DbContextExtensions
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {personId} FOR SHARE", cancellationToken);
 
     /// <summary>
+    ///     Holds the people with <paramref name="personIds" /> as <see cref="HoldPersonAsync" /> does, and the person with <paramref name="callerId" />, unless one of them,
+    ///     as <see cref="HoldPersonSharedAsync" /> does, in the order of their ids.
+    /// </summary>
+    public static async Task HoldPeopleForAsync(this DbContext db, long callerId, long[] personIds, CancellationToken cancellationToken)
+    {
+        foreach (long id in personIds.Append(callerId).Distinct().Order())
+            await (personIds.Contains(id) ? db.HoldPersonAsync(id, cancellationToken) : db.HoldPersonSharedAsync(id, cancellationToken));
+    }
+
+    /// <summary>
+    ///     Keeps the Team source from switching until the open transaction ends, waiting for a switch that is being made; others may
+    ///     hold it the same way meanwhile.
+    /// </summary>
+    public static Task HoldTeamSourceAsync(this DbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync("SELECT 1 FROM organisations FOR KEY SHARE", cancellationToken);
+
+    /// <summary>
     ///     As <see cref="ChangeHoldingAsync" />, holding the row of the authorization code with <paramref name="hash" />
     ///     while no client is being blocked and nobody deactivated.
     /// </summary>
