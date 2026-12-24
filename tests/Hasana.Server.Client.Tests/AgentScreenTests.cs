@@ -18,7 +18,7 @@ public sealed class AgentScreenTests : LocalisedContextBase
 {
     private const string REQUEST = "?client_id=abc&redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2Fcallback&response_type=code&state=xyz";
 
-    private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false);
+    private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false, HasLetterShortcuts: true);
 
     private readonly StubBrowserStorage _storage = new();
 

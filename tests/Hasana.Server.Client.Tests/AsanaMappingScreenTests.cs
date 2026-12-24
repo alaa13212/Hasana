@@ -13,7 +13,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 {
     private const long ART = DefaultServerAnswers.ART;
     private const long ENGINEERING = DefaultServerAnswers.ENGINEERING;
-    private static readonly SignedInPerson LEAD = new(2, "Lina Haddad", false);
+    private static readonly SignedInPerson LEAD = new(2, "Lina Haddad", false, HasLetterShortcuts: true);
     private static readonly PersonSummary LINA = new(2, "Lina Haddad", "lina@alnoor.example");
     private static readonly DateTimeOffset DECIDED = new(2026, 12, 9, 9, 0, 0, TimeSpan.Zero);
 

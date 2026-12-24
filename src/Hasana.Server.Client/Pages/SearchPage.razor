@@ -7,11 +7,13 @@
 @using Hasana.Application.Search
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject ISearchService Search
 @inject ISavedSearchService SavedSearches
 @inject NavigationManager Navigation
+@inject IBrowserElements Elements
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
@@ -79,7 +81,7 @@
                 }
 
                 <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" TableClass="found-task-table" Columns="TaskColumns"
-                               ItemId="@(task => $"search-task-{task.Id}")" ItemClass="TaskRowClass">
+                               ItemId="task => TaskRowId(task.Id)" ItemClass="TaskRowClass">
                     <ItemTemplate Context="task">
                         <span class="item-name">
                             @if (task.Row is { } row)
@@ -111,7 +113,7 @@
                 </SearchSection>
 
                 <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@(Query.IsProjectsOnly ? null : SeeAllOf(SearchKind.Project))" TableClass="found-project-table"
-                               ItemId="@(project => $"search-project-{project.Id}")">
+                               ItemId="project => ProjectRowId(project.Id)">
                     <ItemTemplate Context="project">
                         <span class="item-name">
                             <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
@@ -123,7 +125,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="_results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" TableClass="found-name-table" ItemId="@(team => $"search-team-{team.Id}")">
+                <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="_results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" TableClass="found-name-table" ItemId="team => TeamRowId(team.Id)">
                     <ItemTemplate Context="team">
                         <span class="item-name">
                             <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
@@ -144,13 +146,15 @@
                 </SearchSection>
 
                 <SearchSection TItem="RecordedDecisionResult" Kind="SearchKind.RecordedDecision" Group="_results.RecordedDecisions" SeeAllHref="@SeeAllOf(SearchKind.RecordedDecision)" TableClass="found-decision-table"
-                               ItemId="@(result => $"search-recorded-decision-{result.Decision.Id}")" ItemClass="@(_ => null)">
+                               ItemId="result => DecisionRowId(result.Decision.Id)" ItemClass="@(_ => null)">
                     <ItemTemplate Context="result">
                         <span class="home-mark"><Icon Name="IconName.Decision" Class="size-4"/></span>
                         <RecordedDecisionRow Id="@($"search-recorded-decision-open-{result.Decision.Id}")" Decision="result.Decision" ProjectName="@result.ProjectName" DetailsId="@DECISION_DETAILS_ID"
                                              OnOpen="decisionId => _openDecisionId = decisionId"/>
                     </ItemTemplate>
                 </SearchSection>
+
+                <RowHighlight @key="_resultsAddress" Rows="RowsOf(_results)" IsPaneOpen="_openTaskId is not null"/>
             }
         }
 
@@ -176,6 +180,9 @@
     private bool _isLoading;
     private long _searchCount;
     private string? _loadedAddress;
+
+    /// <summary>The address of the search whose results show; null while none do.</summary>
+    private string? _resultsAddress;
     private long? _openTaskId;
     private long? _openDecisionId;
     private SavedSearchSummary? _saved;
@@ -295,8 +302,12 @@
             _results = null;
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        string address = SearchAddress.Write(Query);
         _results = await Search.SearchAsync(Query.ToForm(), cancellationToken);
+        _resultsAddress = address;
+    }
 
     private async Task ReadSavedAsync()
     {
@@ -314,6 +325,32 @@
     }
 
     private void SavedAsync(long savedId) => Navigation.NavigateTo(SearchAddress.Write(Query, savedId));
+
+    /// <summary>The results of <paramref name="results" /> that open something, in the order they stand on the page.</summary>
+    private List<ShortcutTarget> RowsOf(SearchResults results) =>
+    [
+        .. results.Tasks.Items.Select(task => LinkRow(TaskRowId(task.Id), task.Id, TaskAddress(task.Id)) with { IsOpen = task.Id == _openTaskId, IsOpenedBeside = true }),
+        .. results.Projects.Items.Select(project => LinkRow(ProjectRowId(project.Id), project.Id, ProjectLink.PathOf(project.Id))),
+        .. results.Teams.Items.Select(team => LinkRow(TeamRowId(team.Id), team.Id, TeamLink.PathOf(team.Id))),
+        .. results.RecordedDecisions.Items.Select(result => new ShortcutTarget(DecisionRowId(result.Decision.Id), result.Decision.Id, () => ShowDecisionAsync(result.Decision.Id)) { IsOpenedBeside = false }),
+    ];
+
+    private static string TaskRowId(long taskId) => $"search-task-{taskId}";
+
+    private static string ProjectRowId(long projectId) => $"search-project-{projectId}";
+
+    private static string TeamRowId(long teamId) => $"search-team-{teamId}";
+
+    private static string DecisionRowId(long decisionId) => $"search-recorded-decision-{decisionId}";
+
+    private ShortcutTarget LinkRow(string elementId, long id, string address) => new(elementId, id, () => InvokeAsync(() => Navigation.NavigateTo(address))) { IsOpenedBeside = false };
+
+    private async Task ShowDecisionAsync(long decisionId)
+    {
+        _openDecisionId = decisionId;
+        StateHasChanged();
+        await Elements.ShowDialogAsync(DECISION_DETAILS_ID);
+    }
 
     private string? SeeAllOf(SearchKind kind) => ShownKind is null ? AddressOf(Query with { Kind = kind }) : null;
 

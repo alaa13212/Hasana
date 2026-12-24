@@ -33,7 +33,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
     private static readonly DateOnly TODAY = new(2026, 12, 9);
     private static readonly CalendarSettings RIYADH = new([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "Asia/Riyadh");
     private static readonly PersonSummary SARA = new(9, "Sara Nasser", "sara@alnoor.example");
-    private static readonly SignedInPerson HUDA = new(1, "Huda", false);
+    private static readonly SignedInPerson HUDA = new(1, "Huda", false, HasLetterShortcuts: true);
 
     private readonly FakeTimeProvider _clock = new(NOW);
 

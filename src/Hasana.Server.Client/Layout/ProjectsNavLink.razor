@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<SideNavLink Href="@ProjectsPage.ROUTE.TrimStart('/')" Text="@Localizer["Projects"]" Icon="IconName.Projects" Match="@(IsOnPinned ? NavLinkMatch.All : NavLinkMatch.Prefix)"/>
+<SideNavLink Href="@ProjectsPage.ROUTE.TrimStart('/')" Text="@Localizer["Projects"]" Icon="IconName.Projects" Shortcut="Shortcut.GoToProjects" Match="@(IsOnPinned ? NavLinkMatch.All : NavLinkMatch.Prefix)"/>
 
 @code {
     private const char PATH_SEPARATOR = '/';

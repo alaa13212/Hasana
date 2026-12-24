@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224052917_AddGoalConnections";
+    public override string LastMigrationId => "20261224053010_AddLetterShortcuts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2548,6 +2548,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("EncryptedAuthenticatorSecret")
                     .HasColumnType("text")
                     .HasColumnName("encrypted_authenticator_secret");
+
+                b.Property<bool>("HasLetterShortcuts")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_letter_shortcuts");
 
                 b.Property<bool>("IsWorkspaceAdmin")
                     .HasColumnType("boolean")

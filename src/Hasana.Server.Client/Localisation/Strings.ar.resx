@@ -7605,4 +7605,85 @@
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>لا مهمة هنا بانتظارك تطابق عامل التصفية.</value>
   </data>
+  <data name="KeyboardShortcuts" xml:space="preserve">
+    <value>اختصارات لوحة المفاتيح</value>
+  </data>
+  <data name="LetterShortcuts" xml:space="preserve">
+    <value>استخدام اختصارات الحروف</value>
+  </data>
+  <data name="LetterShortcutsHint" xml:space="preserve">
+    <value>أوقفها إذا تعارضت الحروف المفردة أو مفاتيح G أو / أو ? مع أداة أخرى. تبقى مفاتيح Ctrl وEsc وEnter والأسهم تعمل.</value>
+  </data>
+  <data name="ShortcutHint" xml:space="preserve">
+    <value>الاختصار: {0}</value>
+  </data>
+  <data name="ShortcutThen" xml:space="preserve">
+    <value>{0} ثم {1}</value>
+  </data>
+  <data name="ShortcutOr" xml:space="preserve">
+    <value>أو</value>
+  </data>
+  <data name="NameWithKey" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ShortcutsAnywhere" xml:space="preserve">
+    <value>في أي مكان</value>
+  </data>
+  <data name="ShortcutsToPages" xml:space="preserve">
+    <value>الانتقال إلى صفحة</value>
+  </data>
+  <data name="ShortcutsInLists" xml:space="preserve">
+    <value>في القوائم واللوحات</value>
+  </data>
+  <data name="ShortcutGoToSearch" xml:space="preserve">
+    <value>الانتقال إلى مربع البحث</value>
+  </data>
+  <data name="ShortcutShowList" xml:space="preserve">
+    <value>عرض هذه القائمة</value>
+  </data>
+  <data name="ShortcutClose" xml:space="preserve">
+    <value>إغلاق القائمة أو النافذة أو اللوحة الظاهرة في الأعلى</value>
+  </data>
+  <data name="ShortcutGoHome" xml:space="preserve">
+    <value>الرئيسية</value>
+  </data>
+  <data name="ShortcutGoToMyTasks" xml:space="preserve">
+    <value>مهامي</value>
+  </data>
+  <data name="ShortcutGoToInbox" xml:space="preserve">
+    <value>الوارد</value>
+  </data>
+  <data name="ShortcutGoToProjects" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="ShortcutGoToTeams" xml:space="preserve">
+    <value>الفرق</value>
+  </data>
+  <data name="ShortcutNextRow" xml:space="preserve">
+    <value>الصف التالي</value>
+  </data>
+  <data name="ShortcutPreviousRow" xml:space="preserve">
+    <value>الصف السابق</value>
+  </data>
+  <data name="ShortcutColumnToTheLeft" xml:space="preserve">
+    <value>العمود الذي على اليسار في اللوحة</value>
+  </data>
+  <data name="ShortcutColumnToTheRight" xml:space="preserve">
+    <value>العمود الذي على اليمين في اللوحة</value>
+  </data>
+  <data name="ShortcutOpenRow" xml:space="preserve">
+    <value>فتح الصف المحدد</value>
+  </data>
+  <data name="ShortcutMoveRowUp" xml:space="preserve">
+    <value>نقل المهمة إلى أعلى</value>
+  </data>
+  <data name="ShortcutMoveRowDown" xml:space="preserve">
+    <value>نقل المهمة إلى أسفل</value>
+  </data>
+  <data name="RowsStayInPlace" xml:space="preserve">
+    <value>لا يمكنك تغيير الترتيب هنا.</value>
+  </data>
+  <data name="SortToReorder" xml:space="preserve">
+    <value>رتّب حسب ترتيب القسم لنقل المهام.</value>
+  </data>
 </root>

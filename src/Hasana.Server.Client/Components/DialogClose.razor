@@ -1,6 +1,8 @@
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<button type="button" class="btn btn-ghost btn-sm btn-square dialog-close" commandfor="@DialogId" command="close" aria-label="@Localizer["Close"]">
+<button type="button" class="btn btn-ghost btn-sm btn-square dialog-close" commandfor="@DialogId" command="close" aria-label="@Localizer["Close"]"
+        title="@Localizer["NameWithKey", Localizer["Close"], ShortcutText.CapOf(KeyNames.ESCAPE)]" aria-keyshortcuts="@KeyNames.ESCAPE">
     <Icon Name="IconName.Close" Class="size-4"/>
 </button>
 

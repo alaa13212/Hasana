@@ -30,6 +30,7 @@ using Hasana.Application.Search;
 using Hasana.Application.Sections;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
+using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.SavedSearches;
@@ -81,7 +82,7 @@ internal static class DefaultServerAnswers
     public static readonly DateTimeOffset POSTED = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
     public static readonly DateTimeOffset CONNECTED = POSTED;
 
-    public static readonly SignedInPerson ADMIN = new(1, "هدى الحربي", true);
+    public static readonly SignedInPerson ADMIN = new(1, "هدى الحربي", true, HasLetterShortcuts: true);
     private static readonly TeamRights ADMIN_RIGHTS = new(null, TeamRight.ManageMembers | TeamRight.CreateSubTeam | TeamRight.Move);
 
     public static readonly PersonSummary HUDA = new(10, "هدى الحربي", "huda@alnoor.example");
@@ -319,6 +320,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAuthenticatorCodeService>(service => service.RemoveAsync(default!, default));
 
         server.Answer<IPersonLanguageService>(service => service.SaveAsync(default, default));
+        server.Answer<ILetterShortcutService>(service => service.SaveAsync(default, default));
 
         server.Answer<IDeletionService>(service => service.DeleteTaskAsync(0, default));
         server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(null));

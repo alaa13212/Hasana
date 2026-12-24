@@ -5,7 +5,6 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Domain.Extensions
 @inject IBrowserStorage Storage
-@inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
 <div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
@@ -65,6 +64,7 @@
     }
     </TaskRowEditing>
 </div>
+<RowHighlight Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync"/>
 
 @code {
     /// <summary>Whether a filter narrows the list.</summary>
@@ -75,7 +75,10 @@
     private const string FOLDED_KEY = "hasana.folded-sections";
 
     private readonly HashSet<long> _expanded = new();
+    private readonly Dictionary<long, IReadOnlyList<TaskRow>> _subtasks = new();
     private StoredNames _folded = null!;
+
+    protected override bool CanMovePastSection => true;
 
     protected override Task OnInitializedAsync()
     {
@@ -92,6 +95,23 @@
         await _folded.ToggleAsync(fold);
         StateHasChanged();
     }
+
+    /// <summary>The rows of the groups that are not folded, each with its subtasks' under it while they show.</summary>
+    private List<ShortcutTarget> VisibleRows()
+    {
+        IEnumerable<ShortcutTarget> open = ShownSections
+            .Where(section => section.Tasks.Count > 0 && !_folded.Contains(FoldOf(SectionKeys.Of(section.Id))))
+            .SelectMany(section => section.Tasks).SelectMany(task => SubtaskRowsOf(task).Prepend(Movable(RowOf(task))));
+        IEnumerable<ShortcutTarget> done = _folded.Contains(FoldOf(DONE_KEY)) ? [] : Shown.Done.SelectMany(task => SubtaskRowsOf(task).Prepend(RowOf(task)));
+        return open.Concat(done).DistinctBy(row => row.ElementId).ToList();
+    }
+
+    private ShortcutTarget RowOf(TaskRow task) => RowOf(RowId(task), task);
+
+    private static string RowId(TaskRow task) => $"task-{task.Id}";
+
+    private IEnumerable<ShortcutTarget> SubtaskRowsOf(TaskRow task) =>
+        _expanded.Contains(task.Id) && task.SubtaskCount > 0 ? _subtasks.GetValueOrDefault(task.Id, []).Select(RowOf) : [];
 
     /// <summary>What the browser keeps a folded group of this project under.</summary>
     private string FoldOf(string key) => $"{Detail.Id}-{key}";
@@ -116,7 +136,7 @@
     {
         @foreach (TaskRow task in tasks)
         {
-            <li @key="task.Id" id="@($"task-{task.Id}")" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
                 <div class="list-row cursor-pointer">
                     <div class="task-cell-name">
                         <span class="task-lane" @onclick:stopPropagation>
@@ -145,7 +165,7 @@
                 </div>
                 @if (_expanded.Contains(task.Id) && task.SubtaskCount > 0)
                 {
-                    <SubtaskRows TaskId="task.Id" Project="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus"/>
+                    <SubtaskRows TaskId="task.Id" Project="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[task.Id] = subtasks"/>
                 }
             </li>
         }

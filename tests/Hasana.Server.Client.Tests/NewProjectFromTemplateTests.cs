@@ -13,7 +13,7 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class NewProjectFromTemplateTests : LocalisedContextBase
 {
-    private static readonly SignedInPerson ME = new(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name, false);
+    private static readonly SignedInPerson ME = new(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name, false, HasLetterShortcuts: true);
 
     public NewProjectFromTemplateTests()
     {

@@ -172,6 +172,13 @@ export function closeDialog(elementId) {
     document.getElementById(elementId)?.close();
 }
 
+/** Opens the dialog with this id over the page, unless it is open. */
+export function showDialog(elementId) {
+    const dialog = document.getElementById(elementId);
+    if (dialog && !dialog.open)
+        dialog.showModal();
+}
+
 const PANE_WIDTH = "--task-pane-width";
 const PANE_WIDTH_KEY = "hasana.task-pane-width";
 const KEY_STEP_PX = 24;

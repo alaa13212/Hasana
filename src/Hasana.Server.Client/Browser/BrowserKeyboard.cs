@@ -1,3 +1,4 @@
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -26,22 +27,7 @@ internal sealed class BrowserKeyboard(IJSRuntime js) : IBrowserKeyboard
     /// <summary>A <c>keydown</c> listener that disposing removes.</summary>
     private sealed class KeyDefaultsListener(IJSObjectReference listener) : IAsyncDisposable
     {
-        private const string REMOVE = "remove";
-
-        public async ValueTask DisposeAsync()
-        {
-            try
-            {
-                await listener.InvokeVoidAsync(REMOVE);
-                await listener.DisposeAsync();
-            }
-            catch (JSException)
-            {
-            }
-            catch (JSDisconnectedException)
-            {
-            }
-        }
+        public ValueTask DisposeAsync() => listener.RemoveAsync();
     }
 
     /// <summary>The handle returned when the browser could not add a listener.</summary>

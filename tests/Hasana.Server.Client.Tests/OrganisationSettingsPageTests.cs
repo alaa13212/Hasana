@@ -14,7 +14,7 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class OrganisationSettingsPageTests : LocalisedContextBase
 {
-    private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false);
+    private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false, HasLetterShortcuts: true);
 
     private static readonly DateTimeOffset NINE_UTC = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 

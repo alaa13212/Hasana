@@ -127,7 +127,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Services.GetRequiredService<NavigationManager>().NavigateTo(MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))));
 
         IRenderedComponent<MyTasksPage> page = Render<CascadingValue<SignedInPerson>>(parameters => parameters
-            .Add(value => value.Value, new SignedInPerson(1, "Huda", false))
+            .Add(value => value.Value, new SignedInPerson(1, "Huda", false, HasLetterShortcuts: true))
             .AddChildContent<MyTasksPage>()).FindComponent<MyTasksPage>();
 
         MyTasksQuery sent = Assert.Single(Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default)));
@@ -180,6 +180,43 @@ public sealed class FilterScreenTests : LocalisedContextBase
 
         Assert.Empty(box.FindAll("#search-filter-0-values-menu"));
         Assert.Single(box.FindAll("#search-panel"));
+    }
+
+    [Fact]
+    public void Escape_in_the_calendar_of_the_builder_closes_it_and_leaves_the_builder()
+    {
+        IRenderedComponent<SearchPage> page = ShowBuilder(new FilterCondition
+        {
+            Field = FilterField.DueDate, Operator = FilterOperator.Is, Date = new FilterDate { Kind = RelativeDay.On, On = new DateOnly(2026, 12, 9) },
+        });
+        page.Find("#filter-0-date").Click();
+
+        page.Find("[data-date][tabindex='0']").KeyDown("Escape");
+
+        Assert.Empty(page.FindAll(".date-menu"));
+        Assert.Single(page.FindAll("#filter-builder-panel"));
+    }
+
+    [Fact]
+    public void Escape_in_the_tasks_found_in_the_builder_closes_them_and_leaves_the_builder()
+    {
+        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), [new SearchSuggestion(31, "Sew the cape")]);
+        IRenderedComponent<SearchPage> page = ShowBuilder(new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["7"] });
+        page.Find("#filter-0-tasks-picker-text").Input("cape");
+        Assert.Single(page.FindAll("#filter-0-tasks-picker-results"));
+
+        page.Find("#filter-0-tasks-picker-pick-31").KeyDown("Escape");
+
+        Assert.Empty(page.FindAll("#filter-0-tasks-picker-results"));
+        Assert.Single(page.FindAll("#filter-builder-panel"));
+    }
+
+    private IRenderedComponent<SearchPage> ShowBuilder(FilterCondition condition)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(new FilterGroup { Conditions = [condition] })));
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-builder-toggle").Click();
+        return page;
     }
 
     private static string FieldIndex(IRenderedComponent<SearchPage> page, string name) =>

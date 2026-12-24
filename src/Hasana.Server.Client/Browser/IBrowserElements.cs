@@ -49,6 +49,9 @@ public interface IBrowserElements
     /// <summary>Closes the dialog with <paramref name="elementId" />.</summary>
     Task CloseDialogAsync(string elementId);
 
+    /// <summary>Opens the dialog with this id over the page.</summary>
+    Task ShowDialogAsync(string elementId);
+
     /// <summary>Lets the separator with <paramref name="elementId" /> resize the pane it sits in, keeping the width on this device.</summary>
     Task EnableResizingAsync(string elementId);
 }

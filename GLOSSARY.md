@@ -764,7 +764,7 @@ A box over the page, opened from the keyboard, where a person types a few letter
 _Avoid_: Search (that finds by content and filters), command bar, launcher
 
 **Shortcut**:
-A key or keys that open the same control a click would, with the same rights and reasons. Each person may turn off those that are plain letters. With a Selection, the keys that can change several tasks act on all of it.
+A key or keys that open the same control a click would, with the same rights and reasons. Each person may turn off those that are plain letters or signs. With a Selection, the keys that can change several tasks act on all of it.
 _Avoid_: Hotkey, accelerator
 
 ## Reports

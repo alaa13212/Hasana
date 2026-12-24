@@ -198,5 +198,5 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
     private IRenderedComponent<ProjectPage> ShowProject() =>
         Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
-    private IRenderedComponent<MyTasksPage> ShowMyTasks() => RenderSignedIn<MyTasksPage>(new SignedInPerson(1, "Huda", IsWorkspaceAdmin: false));
+    private IRenderedComponent<MyTasksPage> ShowMyTasks() => RenderSignedIn<MyTasksPage>(new SignedInPerson(1, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
 }

@@ -460,6 +460,6 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     private IRenderedComponent<ProjectPage> ShowProject() => Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, PROJECT));
 
     private IRenderedComponent<MyTasksPage> ShowMyTasks() => Render<CascadingValue<SignedInPerson>>(parameters => parameters
-        .Add(value => value.Value, new SignedInPerson(1, "Huda", false))
+        .Add(value => value.Value, new SignedInPerson(1, "Huda", false, HasLetterShortcuts: true))
         .AddChildContent<MyTasksPage>()).FindComponent<MyTasksPage>();
 }

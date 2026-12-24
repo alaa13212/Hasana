@@ -2,7 +2,7 @@
 @using Hasana.Application.Search
 @typeparam TItem
 
-<div id="@Id" class="search-picker flex flex-col gap-1" @onkeydown="CloseOnEscape">
+<div id="@Id" class="search-picker flex flex-col gap-1" data-closes-on-escape="@(_found is not null)" @onkeydown="CloseOnEscape" @onkeydown:stopPropagation="_found is not null || _didCloseOnKey">
     <input id="@($"{Id}-text")" type="text" class="input input-sm w-full" dir="auto" role="combobox" aria-expanded="@(_found is null ? "false" : "true")" aria-controls="@($"{Id}-results")"
            aria-label="@Label" placeholder="@Placeholder" maxlength="@MaxLength" value="@_text" @oninput="TypeAsync" @onfocus="SearchAsync"/>
     @if (_found is { } found)
@@ -30,6 +30,7 @@
     private string _text = string.Empty;
     private IReadOnlyList<TItem>? _found;
     private long _version;
+    private bool _didCloseOnKey;
 
     /// <summary>The element id of the picker; its parts start with it.</summary>
     [Parameter, EditorRequired]
@@ -86,7 +87,8 @@
 
     private void CloseOnEscape(KeyboardEventArgs args)
     {
-        if (args.Key == KeyNames.ESCAPE)
+        _didCloseOnKey = _found is not null && args.Key == KeyNames.ESCAPE;
+        if (_didCloseOnKey)
             Close();
     }
 
