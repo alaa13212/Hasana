@@ -8328,9 +8328,6 @@
   <data name="MissingFieldExplained" xml:space="preserve">
     <value>«{0}» ليس في قائمة المشروع، لذا تُكتب الإجابات في الوصف. أعد الحقل إلى القائمة، أو اختر شيئًا آخر تملؤه الإجابة.</value>
   </data>
-  <data name="MissingFieldUnnamed" xml:space="preserve">
-    <value>لم يعد الحقل في المشروع، لذا تُكتب الإجابات في الوصف. اختر شيئًا آخر تملؤه الإجابة.</value>
-  </data>
   <data name="OptionsOfField" xml:space="preserve">
     <value>هذه خيارات الحقل «{0}». غيّرها من الحقول المخصصة للمشروع.</value>
   </data>

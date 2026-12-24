@@ -49,7 +49,7 @@
     }
     @if (!Content.Questions.Any(question => question.Fills == FormAnswerPlace.RequestedDate))
     {
-        <ActionButton Id="add-question-requested-date" Class="btn-ghost btn-sm justify-start" Text="@RequestedDateQuestion" OnClick="AddRequestedDateAsync"/>
+        <ActionButton Id="add-question-requested-date" Class="btn-ghost btn-sm justify-start" Text="@RequestedDateQuestion" OnClick="() => AddAsync(FormQuestionForm.ForRequestedDate(RequestedDateQuestion))"/>
     }
 </DropdownMenu>
 
@@ -148,9 +148,6 @@
         if (Places.AddsTag(question))
             yield return Localizer["AnswerAddsTags"];
     }
-
-    private Task AddRequestedDateAsync() =>
-        AddAsync(new FormQuestionForm { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = RequestedDateQuestion });
 
     private async Task AddAsync(FormQuestionForm question)
     {

@@ -148,6 +148,7 @@ internal static class EntityReach
         [typeof(FormNamePart)] = typeof(ProjectActivity),
         [typeof(FormOption)] = typeof(ProjectActivity),
         [typeof(FormQuestion)] = typeof(ProjectActivity),
+        [typeof(FormerProjectTag)] = typeof(ProjectTag),
         [typeof(GitHubReview)] = typeof(WorkReview),
         [typeof(GoalDescriptionRevision)] = typeof(GoalActivity),
         [typeof(ImportLoadPortfolio)] = typeof(ImportLoad),

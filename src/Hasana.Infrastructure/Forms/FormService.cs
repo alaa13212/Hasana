@@ -180,25 +180,22 @@ internal sealed class FormService(
                 throw new RefusedException(Refusal.InvalidFormQuestions);
         }
 
-        HashSet<long> tagIds = (await ReadTagsAsync(saved, cancellationToken)).Select(tag => tag.Id).ToHashSet();
+        HashSet<long> tagIds = (await ReadTagsAsync(saved.ProjectId, cancellationToken)).Select(tag => tag.Id).ToHashSet();
         if (content.Questions.SelectMany(question => question.Options).Any(option => option.TagId is { } id && !tagIds.Contains(id)))
             throw new RefusedException(Refusal.UnknownTag);
     }
 
     /// <summary>What the project of <paramref name="form" />, read with it, has for answers to fill.</summary>
     private async Task<FormTaskPlaces> ReadPlacesAsync(Form form, CancellationToken cancellationToken) =>
-        new(await fields.GetProjectFieldsAsync(form.ProjectId, cancellationToken), await ReadTagsAsync(form, cancellationToken),
+        new(await fields.GetProjectFieldsAsync(form.ProjectId, cancellationToken), await ReadTagsAsync(form.ProjectId, cancellationToken),
             await projects.CanWorkAsync(form.Project.TeamId, cancellationToken), form.Project.Visibility == ItemVisibility.Private);
 
-    /// <summary>The Tags the project of <paramref name="form" />, read with its options, lists, and those its options name besides, by name.</summary>
-    private async Task<IReadOnlyList<FormTag>> ReadTagsAsync(Form form, CancellationToken cancellationToken)
-    {
-        List<long> namedIds = form.Questions.SelectMany(question => question.Options).Select(option => option.TagId).OfType<long>().Distinct().ToList();
-        return await db.Tags.Where(tag => namedIds.Contains(tag.Id) || tag.Listings.Any(listing => listing.ProjectId == form.ProjectId))
+    /// <summary>The Tags the project with <paramref name="projectId" /> lists, and those it has taken off its list, by name.</summary>
+    private async Task<IReadOnlyList<FormTag>> ReadTagsAsync(long projectId, CancellationToken cancellationToken) =>
+        await db.Tags.Where(tag => tag.Listings.Any(listing => listing.ProjectId == projectId) || tag.FormerListings.Any(former => former.ProjectId == projectId))
             .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id)
-            .Select(tag => new FormTag(tag.Id, tag.Name, tag.Listings.Any(listing => listing.ProjectId == form.ProjectId)))
+            .Select(tag => new FormTag(tag.Id, tag.Name, tag.Listings.Any(listing => listing.ProjectId == projectId)))
             .ToListAsync(cancellationToken);
-    }
 
     /// <summary>Changes a Form the caller may change, holding its project.</summary>
     private async Task ChangeFormAsync(long formId, Func<Form, Task> change, CancellationToken cancellationToken)

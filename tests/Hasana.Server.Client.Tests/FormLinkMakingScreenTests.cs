@@ -1,9 +1,11 @@
 using Bunit;
 using Hasana.Application.Forms;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,12 +55,14 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
 
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserDragging _dragging = new();
+    private readonly StubChangeFeed _changes = new();
 
     public FormLinkMakingScreenTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(_dragging);
+        Services.AddSingleton<IChangeFeed>(_changes);
         Answer(BANNER_FORM);
         Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default),
             content => content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList());
@@ -102,7 +106,7 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
 
         page.Find("#question-link").Change("1");
 
-        Assert.Equal(["Web", "App"], page.FindAll("#question-field-options li > span").Select(option => option.TextContent));
+        Assert.Equal(["Web", "App"], page.FindAll("#question-fixed-options li > span").Select(option => option.TextContent));
         Assert.Empty(page.FindAll("#question-options-add, #question-options-0"));
         Assert.Equal(lost, Flat(page.Find("#conditions-gone").TextContent).Trim());
         FormQuestionForm saved = Save(page).Questions[3];
@@ -346,6 +350,115 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
         Assert.StartsWith(told, ShowBuilder().Find("#private-answers-written").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "Yes", "No", "Tag that “Yes” adds")]
+    [InlineData("ar", "نعم", "لا", "الوسم الذي يضيفه «نعم»")]
+    public void Yes_and_no_each_add_a_Tag_linked_to_a_Dropdown_or_not(string code, string yes, string no, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-question-4").Click();
+        Assert.Equal([yes, no], page.FindAll("#question-fixed-options li > span").Select(option => option.TextContent));
+        Assert.Equal(label, WithoutIsolates(page.Find("label:has(#question-options-0-tag) .label").TextContent));
+
+        page.Find("#question-options-0-tag").Change("1");
+        Assert.Equal("New screen?", page.Find("#form-task-tags").TextContent.Trim());
+        page.Find("#question-link").Change("1");
+        page.Find("#question-options-0").Change("1");
+        page.Find("#question-options-1").Change("2");
+
+        Assert.Equal([(URGENT, 121L), (null, 122L)], Save(page).Questions[4].Options.Select(option => (option.TagId, option.FieldOptionId!.Value)));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void No_Tag_is_offered_where_the_project_lists_none_and_no_option_has_one()
+    {
+        Answer(BANNER_FORM with { Places = PLACES with { Tags = [new FormTag(RETIRED, "Old", IsListed: false)] } });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+
+        page.Find("#form-question-3").Click();
+        Assert.Empty(page.FindAll(".option-tag"));
+        page.Find("#form-question-4").Click();
+        Assert.Empty(page.FindAll(".option-tag, #question-fixed-options"));
+    }
+
+    [Theory]
+    [InlineData("en", "Urgent (off the project's list)")]
+    [InlineData("ar", "Urgent (ليس في قائمة المشروع)")]
+    public async Task A_Tag_that_leaves_the_list_stays_on_the_options_not_saved_yet(string code, string old)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#ask-tags").Click();
+        page.Find("#question-label").Change("What fits it?");
+        page.Find("#form-question-3").Click();
+        page.Find("#question-options-0-tag").Change("1");
+
+        Answer(BANNER_FORM with { Places = PLACES with { Tags = PLACES.Tags.Select(tag => tag with { IsListed = false }).ToList() } });
+        await RaiseAsync(page, LiveItemKind.ProjectTags);
+
+        Assert.Equal(old, page.Find("#question-options-0-tag option[selected]").TextContent);
+        Assert.Empty(page.FindAll("#form-task-tags"));
+        page.Find("#form-question-5").Click();
+        Assert.Equal(old, page.Find("#question-options-0-tag option[selected]").TextContent);
+        FormContentForm saved = Save(page);
+        Assert.Equal([URGENT, null], saved.Questions[3].Options.Select(option => option.TagId));
+        Assert.Equal(("What fits it?", URGENT), (saved.Questions[5].Label, Assert.Single(saved.Questions[5].Options).TagId));
+    }
+
+    [Theory]
+    [InlineData("en", "A field is missing")]
+    [InlineData("ar", "حقل مفقود")]
+    public async Task Changes_not_saved_yet_outlast_a_change_of_the_projects_fields(string code, string missing)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-name").Change("Screen request");
+        page.Find("#form-question-1").Click();
+        page.Find("#question-label").Change("Brand, please");
+        page.Find("#question-link").Change("1");
+        page.Find("#form-question-3").Click();
+        page.Find("#question-link").Change("1");
+        page.Find("#question-options-0-tag").Change("1");
+
+        CustomFieldSummary channel = CHANNEL_FIELD with { Options = [new CustomFieldOptionSummary(123, "Print"), new CustomFieldOptionSummary(121, "Website")] };
+        Answer(BANNER_FORM with { Places = PLACES with { Fields = [channel, BRAND_FIELD with { IsListed = false }] } });
+        await RaiseAsync(page, LiveItemKind.ProjectFields);
+
+        Assert.Equal(["Print", "Website"], page.FindAll("#question-fixed-options li > span").Select(option => option.TextContent));
+        Assert.Equal(missing, page.Find("#form-questions .field-missing").TextContent);
+        FormContentForm saved = Save(page);
+        Assert.Equal(("Screen request", "Brand, please", BRAND), (saved.Name, saved.Questions[1].Label, saved.Questions[1].CustomFieldId));
+        Assert.Equal([("Print", 123L, null), ("Website", 121L, URGENT)], saved.Questions[3].Options.Select(option => (option.Name, option.FieldOptionId!.Value, option.TagId)));
+    }
+
+    [Theory]
+    [InlineData(false, "What do you need?", "Which brand?")]
+    [InlineData(true, "Which brand?", "What do you need?")]
+    public void Going_back_from_a_pattern_takes_the_question_that_named_the_task_before_while_it_suits(bool isLinkedMeanwhile, string naming, string other)
+    {
+        Answer(BANNER_FORM with { Questions = [BANNER_FORM.Questions[1], BANNER_FORM.Questions[0]] });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#change-task-name").Click();
+        page.Find("#form-naming").Change("1");
+        if (isLinkedMeanwhile)
+        {
+            page.Find("#form-question-1").Click();
+            page.Find("#question-link").Change("1");
+            page.Find("#question-required").Change(false);
+            page.Find("#change-task-name").Click();
+        }
+
+        page.Find("#form-naming").Change("0");
+
+        Assert.Contains(naming, page.Find("#form-named-by").TextContent);
+        IReadOnlyList<FormQuestionForm> saved = Save(page).Questions;
+        FormQuestionForm named = Assert.Single(saved, question => question.Fills == FormAnswerPlace.Name);
+        Assert.Equal((naming, true), (named.Label, named.IsRequired));
+        Assert.False(Assert.Single(saved, question => question.Label == other).IsRequired);
+    }
+
     private static string WithoutIsolates(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
 
     private void Answer(FormBuilderView form) => Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), form);
@@ -357,6 +470,10 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
         page.Find("#form-builder").Submit();
         return Assert.Single(Saved());
     }
+
+    /// <summary>Tells <paramref name="page" /> that <paramref name="kind" /> of its project changed.</summary>
+    private Task RaiseAsync(IRenderedComponent<FormBuilderPage> page, LiveItemKind kind) =>
+        page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(kind, DefaultServerAnswers.LAUNCH)));
 
     private IRenderedComponent<FormBuilderPage> ShowBuilder() =>
         Render<FormBuilderPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH).Add(page => page.FormId, BANNER));

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224081841_LinkFormAnswers";
+    public override string LastMigrationId => "20261224085734_LinkFormAnswers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5663,6 +5663,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("due_date_pauses");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.FormerProjectTag", b =>
+            {
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long>("TagId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("tag_id");
+
+                b.HasKey("ProjectId", "TagId")
+                    .HasName("pk_former_project_tags");
+
+                b.HasIndex("TagId")
+                    .HasDatabaseName("ix_former_project_tags_tag_id");
+
+                b.ToTable("former_project_tags");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
             {
                 var id = b.Property<long>("Id")
@@ -8869,6 +8888,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.FormerProjectTag", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_former_project_tags_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
+                    .WithMany("FormerListings")
+                    .HasForeignKey("TagId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_former_project_tags_tags_tag_id");
+
+                b.Navigation("Project");
+
+                b.Navigation("Tag");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -9571,6 +9611,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Tasks.Tag", b =>
             {
+                b.Navigation("FormerListings");
+
                 b.Navigation("Listings");
             });
 

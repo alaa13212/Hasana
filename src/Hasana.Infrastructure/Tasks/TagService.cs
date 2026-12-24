@@ -66,8 +66,12 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             Tag? tag = await db.TagsListedBy([form.ProjectId]).Include(item => item.Listings).SingleOrDefaultAsync(item => item.Id == form.TagId, cancellationToken);
-            if (tag is not null)
-                db.ProjectTags.Remove(tag.Listings.Single(listing => listing.ProjectId == form.ProjectId));
+            if (tag is null)
+                return;
+
+            db.ProjectTags.Remove(tag.Listings.Single(listing => listing.ProjectId == form.ProjectId));
+            if (!await db.FormerProjectTags.AnyAsync(former => former.ProjectId == form.ProjectId && former.TagId == tag.Id, cancellationToken))
+                db.FormerProjectTags.Add(new FormerProjectTag { ProjectId = form.ProjectId, TagId = tag.Id });
         }, cancellationToken);
 
     public async Task<TaskTagChoices> GetTaskTagChoicesAsync(TaskTagQuery query, CancellationToken cancellationToken)

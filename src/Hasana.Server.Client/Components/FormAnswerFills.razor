@@ -8,21 +8,12 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <OptionField TValue="FormAnswerLink" Id="question-link" Label="@Localizer["QuestionFills"]" Items="Links" ItemText="LinkText" Value="Question.Link" ValueChanged="LinkAsync" ValueExpression="() => Question.Link"/>
-@if (Places.IsFieldMissing(Question))
+@if (Field is { IsListed: false } missing)
 {
     <div id="question-field-missing" class="alert alert-soft alert-warning" role="status">
         <div>
             <p class="font-medium">@Localizer["FieldIsMissing"]</p>
-            <p>
-                @if (Field is { } missing)
-                {
-                    @Localizer.WithUserText("MissingFieldExplained", missing.Name)
-                }
-                else
-                {
-                    @Localizer["MissingFieldUnnamed"]
-                }
-            </p>
+            <p>@Localizer.WithUserText("MissingFieldExplained", missing.Name)</p>
         </div>
     </div>
 }
@@ -90,7 +81,7 @@
         question.Fills is FormAnswerPlace.Unlinked or FormAnswerPlace.Description or FormAnswerPlace.CustomField
         && (LinksFor(question, places).Count > 1 || (places.CanAddFields && question.Kind.FieldKind() is not null));
 
-    /// <summary>What an answer to <paramref name="question" /> can fill, what it fills now included.</summary>
+    /// <summary>What an answer to <paramref name="question" /> can fill among <paramref name="places" />, what it fills now included.</summary>
     private static IReadOnlyList<FormAnswerLink> LinksFor(FormQuestionForm question, FormTaskPlaces places)
     {
         List<FormAnswerLink> links = [new(FormAnswerPlace.Unlinked)];
@@ -98,7 +89,8 @@
             links.Add(new FormAnswerLink(FormAnswerPlace.Description));
 
         links.AddRange(places.FieldsFor(question.Kind).Select(field => new FormAnswerLink(FormAnswerPlace.CustomField, field.Id)));
-        if (!links.Contains(question.Link))
+        bool isKnown = question.Fills != FormAnswerPlace.CustomField || places.FieldOf(question) is not null;
+        if (isKnown && !links.Contains(question.Link))
             links.Add(question.Link);
 
         return links;
@@ -109,9 +101,8 @@
         if (link.Place != FormAnswerPlace.CustomField)
             return Localizer.Name(link.Place);
 
-        return Places.Fields.FirstOrDefault(item => item.Id == link.CustomFieldId) is { } field
-            ? Localizer.OptionText(new OptionWords(field.IsListed ? "AnswerFillsField" : "AnswerFillsMissingField", field.Name))
-            : Localizer["FieldIsMissing"];
+        CustomFieldSummary field = Places.Fields.First(item => item.Id == link.CustomFieldId);
+        return Localizer.OptionText(new OptionWords(field.IsListed ? "AnswerFillsField" : "AnswerFillsMissingField", field.Name));
     }
 
     private string FieldOptionText(CustomFieldSummary field, long? id) => field.Options.FirstOrDefault(option => option.Id == id)?.Name ?? Localizer["ChooseFieldOption"];

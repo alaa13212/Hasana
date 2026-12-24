@@ -186,13 +186,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         }
     }
 
-    private IEnumerable<TaskFieldValue> FieldValuesOf(JsonObject json) => FieldMap.AnswersIn(json, scope.Fields).Select(value => new TaskFieldValue
-    {
-        CustomFieldId = value.FieldId,
-        Text = value.Answer.Text,
-        Number = value.Answer.Number,
-        OptionId = value.Answer.OptionId,
-    });
+    private IEnumerable<TaskFieldValue> FieldValuesOf(JsonObject json) => FieldMap.AnswersIn(json, scope.Fields).Select(value => TaskFieldValue.From(value.FieldId, value.Answer));
 
     /// <summary>The comments of an approval that its review does not use, on the approval's parent task.</summary>
     private void AddApprovalComments(TaskItem parent, TaskNode approval)

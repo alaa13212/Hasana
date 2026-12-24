@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261224081841_LinkFormAnswers")]
+[Migration("20261224085734_LinkFormAnswers")]
 partial class LinkFormAnswers
 {
     /// <inheritdoc />
@@ -5661,6 +5661,25 @@ partial class LinkFormAnswers
                 b.ToTable("due_date_pauses");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.FormerProjectTag", b =>
+            {
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long>("TagId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("tag_id");
+
+                b.HasKey("ProjectId", "TagId")
+                    .HasName("pk_former_project_tags");
+
+                b.HasIndex("TagId")
+                    .HasDatabaseName("ix_former_project_tags_tag_id");
+
+                b.ToTable("former_project_tags");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
             {
                 var id = b.Property<long>("Id")
@@ -8867,6 +8886,27 @@ partial class LinkFormAnswers
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.FormerProjectTag", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_former_project_tags_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
+                    .WithMany("FormerListings")
+                    .HasForeignKey("TagId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_former_project_tags_tags_tag_id");
+
+                b.Navigation("Project");
+
+                b.Navigation("Tag");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -9569,6 +9609,8 @@ partial class LinkFormAnswers
 
         modelBuilder.Entity("Hasana.Domain.Tasks.Tag", b =>
             {
+                b.Navigation("FormerListings");
+
                 b.Navigation("Listings");
             });
 

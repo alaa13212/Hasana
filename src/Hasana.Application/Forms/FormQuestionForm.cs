@@ -123,6 +123,9 @@ public sealed class FormQuestionForm
         return question;
     }
 
+    /// <summary>A question that asks for the Requested date with <paramref name="words" />.</summary>
+    public static FormQuestionForm ForRequestedDate(string words) => new() { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = words };
+
     /// <summary>The questions <paramref name="questions" />, to be changed.</summary>
     public static List<FormQuestionForm> ListOf(IReadOnlyList<FormQuestionView> questions)
     {

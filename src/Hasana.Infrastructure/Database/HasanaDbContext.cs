@@ -221,6 +221,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectTag> ProjectTags => Set<ProjectTag>();
 
+    public DbSet<FormerProjectTag> FormerProjectTags => Set<FormerProjectTag>();
+
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
     public DbSet<Dependency> Dependencies => Set<Dependency>();

@@ -64,6 +64,30 @@ internal partial class LinkFormAnswers : Migration
                     onDelete: ReferentialAction.Cascade);
             });
 
+        migrationBuilder.CreateTable(
+            name: "former_project_tags",
+            columns: table => new
+            {
+                project_id = table.Column<long>(type: "bigint", nullable: false),
+                tag_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_former_project_tags", x => new { x.project_id, x.tag_id });
+                table.ForeignKey(
+                    name: "fk_former_project_tags_projects_project_id",
+                    column: x => x.project_id,
+                    principalTable: "projects",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_former_project_tags_tags_tag_id",
+                    column: x => x.tag_id,
+                    principalTable: "tags",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
         migrationBuilder.CreateIndex(
             name: "ix_form_questions_custom_field_id",
             table: "form_questions",
@@ -88,6 +112,11 @@ internal partial class LinkFormAnswers : Migration
             name: "ix_form_name_parts_question_id",
             table: "form_name_parts",
             column: "question_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_former_project_tags_tag_id",
+            table: "former_project_tags",
+            column: "tag_id");
 
         migrationBuilder.AddForeignKey(
             name: "fk_form_options_custom_field_options_field_option_id",
@@ -131,6 +160,9 @@ internal partial class LinkFormAnswers : Migration
 
         migrationBuilder.DropTable(
             name: "form_name_parts");
+
+        migrationBuilder.DropTable(
+            name: "former_project_tags");
 
         migrationBuilder.DropIndex(
             name: "ix_form_questions_custom_field_id",

@@ -33,8 +33,13 @@ internal sealed class FormTasks(
         TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, outcome.Name, made), cancellationToken);
         task.RequestedDate = filling.AnswerFor(FormAnswerPlace.RequestedDate)?.Date;
         task.Describe(TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(), markdownText));
-        db.TaskFieldValues.AddRange(outcome.Fields.Select(value =>
-            new TaskFieldValue { Task = task, CustomFieldId = value.Key, Text = value.Value.Text, Number = value.Value.Number, OptionId = value.Value.OptionId }));
+        foreach ((long fieldId, FieldAnswer answer) in outcome.Fields)
+        {
+            TaskFieldValue value = TaskFieldValue.From(fieldId, answer);
+            value.Task = task;
+            db.TaskFieldValues.Add(value);
+        }
+
         db.TaskTags.AddRange(outcome.TagIds.Select(tagId => new TaskTag { Task = task, TagId = tagId }));
         db.FormMadeTasks.Add(new FormMadeTask { Task = task, FormId = form.Id });
         List<QuestionAnswer> withFiles = filling.Answers.Where(answer => answer.Question.Fills == FormAnswerPlace.Attachments && answer.IsGiven).ToList();

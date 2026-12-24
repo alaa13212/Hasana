@@ -5,8 +5,8 @@ using Hasana.Domain.Forms;
 namespace Hasana.Application.Forms;
 
 /// <summary>
-///     What a Form's project has for answers to fill: its Custom fields, those off its list included, its Tags with those off its list that options still name, whether the
-///     reader may add a field, and whether it is Private, so that answers that fill a field are written into the description too.
+///     What a Form's project has for answers to fill: its Custom fields and its Tags, those taken off its lists included, whether the reader may add a field, and whether it is
+///     Private.
 /// </summary>
 public sealed record FormTaskPlaces(IReadOnlyList<CustomFieldSummary> Fields, IReadOnlyList<FormTag> Tags, bool CanAddFields = false, bool IsPrivate = false)
 {
@@ -21,8 +21,11 @@ public sealed record FormTaskPlaces(IReadOnlyList<CustomFieldSummary> Fields, IR
     /// <summary>The field <paramref name="question" /> is linked to, on the project's list or off it; null for none.</summary>
     public CustomFieldSummary? FieldOf(FormQuestionForm question) => Fields.FirstOrDefault(field => field.Id == question.CustomFieldId);
 
-    /// <summary>Whether <paramref name="question" /> is linked to a field that is off the project's list, so that its answer goes into the description.</summary>
+    /// <summary>Whether <paramref name="question" /> is linked to a field that is off the project's list.</summary>
     public bool IsFieldMissing(FormQuestionForm question) => question.Fills == FormAnswerPlace.CustomField && FieldOf(question) is not { IsListed: true };
+
+    /// <summary>Whether <paramref name="question" /> has options and a Tag they can add: one on the project's list, or one an option adds already.</summary>
+    public bool OffersTags(FormQuestionForm question) => question.Kind.HasOptions() && Tags.Any(tag => tag.IsListed || question.Options.Any(option => option.TagId == tag.Id));
 
     /// <summary>Whether an option of <paramref name="question" /> adds a Tag on the project's list.</summary>
     public bool AddsTag(FormQuestionForm question) => question.Options.Any(option => Tags.Any(tag => tag.IsListed && tag.Id == option.TagId));

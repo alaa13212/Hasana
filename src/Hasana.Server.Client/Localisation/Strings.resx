@@ -8328,9 +8328,6 @@
   <data name="MissingFieldExplained" xml:space="preserve">
     <value>“{0}” is off the project's list, so the answers go into the description. Put the field back on the list, or choose something else to fill.</value>
   </data>
-  <data name="MissingFieldUnnamed" xml:space="preserve">
-    <value>The field is gone from the project, so the answers go into the description. Choose something else to fill.</value>
-  </data>
   <data name="OptionsOfField" xml:space="preserve">
     <value>The options are those of the field “{0}”. Change them on the project's Custom fields.</value>
   </data>

@@ -119,7 +119,11 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
                 db.TaskFieldValues.Remove(existing);
 
             if (!answer.IsEmpty)
-                db.TaskFieldValues.Add(new TaskFieldValue { TaskId = task.Id, CustomFieldId = field.Id, Text = answer.Text, Number = answer.Number, OptionId = answer.OptionId });
+            {
+                TaskFieldValue given = TaskFieldValue.From(field.Id, answer);
+                given.TaskId = task.Id;
+                db.TaskFieldValues.Add(given);
+            }
 
             if (ChangeOf(new FieldEdit(field, existing, answer)) is { } change)
                 activity.Record(task, change);

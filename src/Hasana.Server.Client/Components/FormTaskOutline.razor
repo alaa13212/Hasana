@@ -46,7 +46,7 @@
         else
         {
             <span class="text-muted">@Localizer["NotAsked"]</span>
-            @AskFor("requested-date", Localizer["RequestedDate"], () => new FormQuestionForm { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = RequestedDateQuestion })
+            @AskFor("requested-date", Localizer["RequestedDate"], () => FormQuestionForm.ForRequestedDate(RequestedDateQuestion))
         }
     </dd>
     @foreach (CustomFieldSummary field in Places.ListedFields)
