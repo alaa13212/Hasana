@@ -102,7 +102,7 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
         IReadOnlyList<ProjectActivityView> entries = await _cast.Workspace.Server.Api<IProjectOverviewService>(BrowserOf(_cast.Omar)).GetActivityAsync(_cast.ProjectId, Ct);
         Assert.Equal(
         [
-            (ProjectActivityKind.StartDateMoved, _huda.Id, (DateOnly?)START, (DateOnly?)null),
+            (ProjectActivityKind.StartDateMoved, _huda.Id, START, null),
             (ProjectActivityKind.TargetFinishMoved, _huda.Id, FINISH, MOVED_FINISH),
             (ProjectActivityKind.TargetFinishMoved, _cast.Mona.Id, null, FINISH),
             (ProjectActivityKind.StartDateMoved, _cast.Mona.Id, null, START),
