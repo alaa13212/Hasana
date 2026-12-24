@@ -10,7 +10,7 @@ public interface ITaskActivityService
     Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The latest changes and comments a person's agents made to tasks the caller may read, newest first. Only workspace
+    ///     The latest changes and comments a person's agents made to tasks the caller may read, newest first, with the entries <see cref="GetActivityAsync" /> leaves out left out here too. Only workspace
     ///     admins ask for another person's (<see cref="Refusal.NotWorkspaceAdmin" />).
     /// </summary>
     Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken);
