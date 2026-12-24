@@ -51,7 +51,8 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             await ReadCommentsAsync(detail, cancellationToken),
             AgentRelatedTasks.From(detail.RelatedTasks ?? RelatedTasksView.None),
             AgentRepeat.From(detail.Repeat),
-            detail.IsMilestone);
+            detail.IsMilestone,
+            AgentLikes.From(detail.Likes));
     }
 
     public async Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken)
@@ -143,7 +144,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     {
         StatusUpdate stored = await db.StatusUpdates.AsNoTracking().SingleAsync(update => update.Id == view.Summary.Id, cancellationToken);
         return new AgentStatusUpdate(view.Summary, await richText.NameForAgentAsync(stored.CurrentProgress, view.CanEdit, cancellationToken),
-            await richText.NameForAgentAsync(stored.NextSteps, view.CanEdit, cancellationToken), view.Progress);
+            await richText.NameForAgentAsync(stored.NextSteps, view.CanEdit, cancellationToken), view.Progress, AgentLikes.From(view.Likes));
     }
 
     private static IEnumerable<AgentTaskRow> RowsOf(IEnumerable<MyTaskRow> rows, AgentTaskPlaceReadout place) => rows.Select(row => AgentTaskRow.From(row.Task, place));
@@ -172,7 +173,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         foreach (CommentView view in views)
         {
             string body = view.IsDeleted ? string.Empty : await richText.NameForAgentAsync(bodies[view.Id], task.CanEdit, cancellationToken);
-            read.Add(new AgentComment(view.Id, view.Author.Name, body, view.CreatedAt, view.IsDeleted, (view.Attachments ?? []).Select(AgentAttachment.From).ToList()));
+            read.Add(new AgentComment(view.Id, view.Author.Name, body, view.CreatedAt, view.IsDeleted, (view.Attachments ?? []).Select(AgentAttachment.From).ToList(), AgentLikes.From(view.Likes)));
         }
 
         return read;

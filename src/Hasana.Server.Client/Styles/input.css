@@ -5651,6 +5651,111 @@
         white-space: nowrap;
     }
 
+    .like {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        position: relative;
+        anchor-scope: --like;
+    }
+
+    .like-button {
+        anchor-name: --like;
+        gap: 0.25rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .like-button:not(.btn-square) {
+        padding-inline: 0.45rem;
+    }
+
+    .like-button:not(:hover, :focus-visible) {
+        border-color: transparent;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .like-button[aria-pressed="true"] {
+        color: var(--color-primary);
+        font-weight: 600;
+    }
+
+    .like-button[aria-pressed="true"] > svg {
+        fill: color-mix(in oklab, currentColor 22%, transparent);
+    }
+
+    :is(.task-name-line, .card-facts, .feed-comment) .like-button {
+        min-block-size: 0;
+        block-size: 1.6rem;
+        font-size: 0.8125rem;
+    }
+
+    .feed-comment .like-button.btn-square {
+        inline-size: 1.6rem;
+    }
+
+    /* Hangs from its button in the window rather than in the list, whose edges would cut it off. */
+    .like-names {
+        display: none;
+        position: fixed;
+        position-anchor: --like;
+        position-area: block-end span-inline-end;
+        position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+        z-index: 40;
+        inline-size: max-content;
+        max-inline-size: min(18rem, calc(100vw - 1rem));
+        max-block-size: 40vh;
+        margin-block: 0.25rem;
+        padding: 0.3rem 0.6rem;
+        border-radius: 0.4rem;
+        background: var(--color-neutral);
+        color: var(--color-neutral-content);
+        font-size: 0.8125rem;
+        font-weight: 400;
+        line-height: 1.4;
+        text-align: start;
+        overflow-wrap: anywhere;
+        white-space: normal;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    /* A narrow name gives way to the likes, which stay clear of the next cell. */
+    .task-name-line:has(> .like) > .task-name {
+        min-inline-size: 3.25rem;
+    }
+
+    /* The board fades at its edges, and the names on a card with it, so they keep to their column. */
+    .card-facts .like-names {
+        max-inline-size: 11.5rem;
+    }
+
+    .task-status-line > .like {
+        margin-inline-start: auto;
+    }
+
+    @media (pointer: coarse), (width < 40rem) {
+        .like-button {
+            min-inline-size: 2.95rem;
+        }
+
+        article > .like > .like-button {
+            min-block-size: 2.95rem;
+        }
+    }
+
+    .like-button:is(:hover, :focus-visible) + .like-names {
+        display: block;
+    }
+
+    @media (hover: none) {
+        .like-button:focus + .like-names {
+            display: block;
+        }
+    }
+
     .task-pushes {
         display: inline-flex;
         gap: 0.25rem;

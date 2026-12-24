@@ -33,6 +33,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
+using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
@@ -68,6 +69,7 @@ internal sealed class TaskService(
     ITeamRights rights,
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
+    IGivenLikes likes,
     IDeletionRights deletionRights,
     IRelatedTaskViews relatedTasks,
     IMemberLoadReader memberLoads,
@@ -125,7 +127,10 @@ internal sealed class TaskService(
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
             task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(changer) && (task.Repeat is not null || task.CanHaveRepeat),
             task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
-            task.IsMilestone, task.MayMarkMilestone(canChange));
+            task.IsMilestone, task.MayMarkMilestone(canChange))
+        {
+            Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
+        };
     }
 
     public async Task<IReadOnlyList<TaskRowRights>> GetRowRightsAsync(TaskRowRightsQuery query, CancellationToken cancellationToken)

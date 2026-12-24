@@ -159,6 +159,7 @@
                                 <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
                             }
                             <TaskFlags Task="task"/>
+                            <TaskRowLikes Id="@($"task-like-{task.Id}")" Task="task" OnChanged="OnChanged"/>
                         </div>
                     </div>
                     <TaskRowCells Task="task"><Lead><TaskAssigneeCell Task="task"/></Lead></TaskRowCells>

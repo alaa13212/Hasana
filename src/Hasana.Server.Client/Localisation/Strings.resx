@@ -8307,4 +8307,22 @@
   <data name="RuleQuoted" xml:space="preserve">
     <value>“{0}”</value>
   </data>
+  <data name="RefusalUnknownLikedKind" xml:space="preserve">
+    <value>Only tasks, comments on tasks and Status updates can be liked.</value>
+  </data>
+  <data name="Like" xml:space="preserve">
+    <value>Like</value>
+  </data>
+  <data name="LikeTask" xml:space="preserve">
+    <value>Like {0}</value>
+  </data>
+  <data name="LikeComment" xml:space="preserve">
+    <value>Like the comment by {0}, {1}</value>
+  </data>
+  <data name="LikeStatusUpdate" xml:space="preserve">
+    <value>Like the Status update {0}</value>
+  </data>
+  <data name="LikedBy" xml:space="preserve">
+    <value>Liked by {0}</value>
+  </data>
 </root>

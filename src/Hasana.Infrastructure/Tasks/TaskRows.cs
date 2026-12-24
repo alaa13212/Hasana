@@ -1,14 +1,16 @@
 using System.Linq.Expressions;
+using Hasana.Application.Likes;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Likes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
+internal sealed class TaskRows(HasanaDbContext db, IGivenLikes likes) : ITaskRows
 {
     public async Task<List<SectionView>> ReadAsync<TItem>(TaskRowsSource<TItem> source, IReadOnlyList<TaskRowsSection> sections, CancellationToken cancellationToken)
     {
@@ -26,19 +28,35 @@ internal sealed class TaskRows(HasanaDbContext db) : ITaskRows
             .WherePart(source.Task, source.Reader.Scope.Tasks)
             .Select(GroupedRowOf(source))
             .ToListAsync(cancellationToken);
-        return rows.ToLookup(row => row.GroupId, row => row.Row);
+        return (await WithLikesAsync(rows, cancellationToken)).ToLookup(row => row.GroupId, row => row.Row);
     }
 
-    public Task<List<GroupedTaskRow>> ReadPageAsync<TItem>(TaskRowsSource<TItem> source, TaskRowsWindow window, CancellationToken cancellationToken) =>
-        source.Items
+    public async Task<List<GroupedTaskRow>> ReadPageAsync<TItem>(TaskRowsSource<TItem> source, TaskRowsWindow window, CancellationToken cancellationToken)
+    {
+        List<GroupedTaskRow> rows = await source.Items
             .WherePart(source.Task, source.Reader.Scope.Tasks)
             .Skip(window.Offset)
             .Take(window.Count)
             .Select(GroupedRowOf(source))
             .ToListAsync(cancellationToken);
+        return await WithLikesAsync(rows, cancellationToken);
+    }
 
-    public Task<List<TaskRow>> ReadRowsAsync(IQueryable<TaskItem> tasks, DateOnly today, CancellationToken cancellationToken) =>
-        tasks.Select(RowOf(today)).ToListAsync(cancellationToken);
+    public async Task<List<TaskRow>> ReadRowsAsync(IQueryable<TaskItem> tasks, DateOnly today, CancellationToken cancellationToken)
+    {
+        List<TaskRow> rows = await tasks.Select(RowOf(today)).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, LikesView> given = await ReadLikesAsync(rows, cancellationToken);
+        return rows.Select(row => row.Liked(given[row.Id])).ToList();
+    }
+
+    private async Task<List<GroupedTaskRow>> WithLikesAsync(IReadOnlyList<GroupedTaskRow> rows, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<long, LikesView> given = await ReadLikesAsync(rows.Select(row => row.Row), cancellationToken);
+        return rows.Select(row => row.Liked(given[row.Row.Id])).ToList();
+    }
+
+    private Task<IReadOnlyDictionary<long, LikesView>> ReadLikesAsync(IEnumerable<TaskRow> rows, CancellationToken cancellationToken) =>
+        likes.ReadOfTasksAsync(rows.Select(row => row.Id).Distinct().ToArray(), cancellationToken);
 
     private Expression<Func<TItem, GroupedTaskRow>> GroupedRowOf<TItem>(TaskRowsSource<TItem> source)
     {

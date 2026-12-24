@@ -1,4 +1,5 @@
 using Hasana.Application.Calendar;
+using Hasana.Application.Likes;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -13,6 +14,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +34,7 @@ internal sealed class StatusUpdateService(
     IChangeActor actor,
     IWorkingCalendarService calendars,
     IMilestoneReader milestones,
+    IGivenLikes likes,
     TimeProvider clock) : IStatusUpdateService
 {
     public async Task<StatusUpdateList> GetStatusUpdatesAsync(long projectId, CancellationToken cancellationToken)
@@ -183,7 +186,8 @@ internal sealed class StatusUpdateService(
     {
         (string currentProgress, string currentProgressHtml) = await richText.ShowAsync(update.CurrentProgress, canEdit, cancellationToken);
         (string nextSteps, string nextStepsHtml) = await richText.ShowAsync(update.NextSteps, canEdit, cancellationToken);
-        return StatusUpdateView.From(update, new StatusUpdateReadout(canEdit, currentProgress, currentProgressHtml, nextSteps, nextStepsHtml));
+        LikesView given = await likes.ReadOfStatusUpdateAsync(update.Id, cancellationToken);
+        return StatusUpdateView.From(update, new StatusUpdateReadout(canEdit, currentProgress, currentProgressHtml, nextSteps, nextStepsHtml, given));
     }
 
     private bool StillSays(StatusUpdate update, StatusUpdateContent seen) =>

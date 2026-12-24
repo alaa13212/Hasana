@@ -1,0 +1,40 @@
+using Hasana.Application.Likes;
+using Hasana.Application.SignIn;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Likes;
+
+internal sealed class GivenLikes(HasanaDbContext db, ICurrentSession session) : IGivenLikes
+{
+    public Task<IReadOnlyDictionary<long, LikesView>> ReadOfTasksAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken) =>
+        ReadAsync(taskIds, db.TaskLikes.Where(like => taskIds.Contains(like.TaskId)).Select(like => new GivenLike(like.TaskId, like.PersonId, like.Person.Name)), cancellationToken);
+
+    public Task<IReadOnlyDictionary<long, LikesView>> ReadOfCommentsAsync(IReadOnlyCollection<long> commentIds, CancellationToken cancellationToken) =>
+        ReadAsync(commentIds, db.CommentLikes.Where(like => commentIds.Contains(like.CommentId)).Select(like => new GivenLike(like.CommentId, like.PersonId, like.Person.Name)),
+            cancellationToken);
+
+    public async Task<LikesView> ReadOfStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
+    {
+        IQueryable<GivenLike> given = db.StatusUpdateLikes.Where(like => like.StatusUpdateId == statusUpdateId)
+            .Select(like => new GivenLike(like.StatusUpdateId, like.PersonId, like.Person.Name));
+        return (await ReadAsync([statusUpdateId], given, cancellationToken))[statusUpdateId];
+    }
+
+    public async Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken)
+    {
+        List<long> passedOn = await db.TaskLikes
+            .Where(like => like.TaskId == duplicateId && !db.TaskLikes.Any(own => own.TaskId == originalId && own.PersonId == like.PersonId))
+            .Select(like => like.PersonId)
+            .ToListAsync(cancellationToken);
+        db.TaskLikes.AddRange(passedOn.Select(personId => new TaskLike { TaskId = originalId, PersonId = personId }));
+    }
+
+    /// <summary>The Likes among <paramref name="given" /> of each of <paramref name="itemIds" />.</summary>
+    private async Task<IReadOnlyDictionary<long, LikesView>> ReadAsync(IReadOnlyCollection<long> itemIds, IQueryable<GivenLike> given, CancellationToken cancellationToken)
+    {
+        ILookup<long, GivenLike> byItem = (itemIds.Count == 0 ? [] : await given.ToListAsync(cancellationToken)).ToLookup(like => like.ItemId);
+        return itemIds.Distinct().ToDictionary(id => id, id => LikesView.Of(byItem[id], session.PersonId));
+    }
+}

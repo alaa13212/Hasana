@@ -1249,4 +1249,7 @@ public enum Refusal
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
+
+    /// <summary>Only tasks, comments on tasks and Status updates are liked.</summary>
+    UnknownLikedKind,
 }

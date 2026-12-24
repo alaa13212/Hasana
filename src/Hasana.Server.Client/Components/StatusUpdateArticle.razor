@@ -1,5 +1,7 @@
 @using Hasana.Application.Comments
 @using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Likes
 @inject IStringLocalizer<Strings> Localizer
 
 <article id="status-update-@Summary.Id" class="flex flex-col gap-3">
@@ -40,6 +42,8 @@
             <RichTextView Html="@View.NextStepsHtml" EmptyText="" id="@($"status-update-next-{Summary.Id}")" class="rich-text break-words"/>
         </div>
     }
+    <LikeButton Id="@($"like-status-update-{Summary.Id}")" Kind="LikedKind.StatusUpdate" ItemId="Summary.Id" Likes="View.Likes"
+                Label="@Localizer["LikeStatusUpdate", Summary.Title.Isolated()]" OnChanged="OnChanged"/>
     <StatusUpdateComments StatusUpdateId="Summary.Id" ProjectId="View.ProjectId" Comments="Comments" OnChanged="OnChanged"/>
 </article>
 
@@ -62,7 +66,7 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<CommentView> Comments { get; set; } = [];
 
-    /// <summary>Runs after the person changed the update's comments, so they are read again.</summary>
+    /// <summary>Runs after the person changed the update's comments or their like of it, so they are read again.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 

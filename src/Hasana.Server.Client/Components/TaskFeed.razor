@@ -49,7 +49,7 @@
             </div>
         }
         <ItemList TItem="FeedEntry" Id="task-feed" Items="Shown" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
-                  ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="@(entry => entry)">
+                  ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="KeyOf">
             <ItemTemplate Context="entry">
                 @if (entry.Change is { } change)
                 {
@@ -163,7 +163,7 @@
                 }
                 else if (entry.Comment is { } comment)
                 {
-                    <CommentEntry Comment="comment" OnDelete="id => ActAsync(() => Comments.DeleteCommentAsync(id, CancellationToken.None))"
+                    <CommentEntry Comment="comment" OnLiked="ReloadAsync" OnDelete="id => ActAsync(() => Comments.DeleteCommentAsync(id, CancellationToken.None))"
                                   OnRestore="id => ActAsync(() => Comments.RestoreCommentAsync(id, CancellationToken.None))">
                         <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
                     </CommentEntry>
@@ -214,6 +214,9 @@
 
     /// <summary>The element id of the card that pins a decision above the feed.</summary>
     public static string PinnedIdOf(long decisionId) => $"decision-pinned-{decisionId}";
+
+    /// <summary>What an entry is known by when the feed is read again: a comment by its id, so focus stays in it when its likes change.</summary>
+    private static object KeyOf(FeedEntry entry) => entry.Comment is { } comment ? comment.Id : entry;
 
     /// <summary>Reads the comments and the changes again, the oldest first.</summary>
     public Task RefreshAsync() => ReloadAsync();

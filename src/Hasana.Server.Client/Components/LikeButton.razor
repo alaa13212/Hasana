@@ -1,0 +1,71 @@
+@inherits ActingComponentBase
+@using System.Globalization
+@using Hasana.Application.Likes
+@using Hasana.Domain.Likes
+@using Hasana.Server.Client.Extensions
+@inject ILikeService LikeService
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="like" @onclick:stopPropagation>
+    <button id="@Id" type="button" class="btn btn-ghost btn-sm like-button @(Likes.Count == 0 ? "btn-square" : null)" aria-pressed="@(Likes.IsLiked ? "true" : "false")"
+            aria-label="@Label" aria-describedby="@(Likes.Count > 0 ? NamesId : null)" @onclick="ToggleAsync">
+        <Icon Name="IconName.ThumbUp" Class="size-4"/>
+        @if (Likes.Count > 0)
+        {
+            <span class="like-count">@Likes.Count.ToString(CultureInfo.CurrentCulture)</span>
+        }
+    </button>
+    <span id="@NamesId" class="like-names">@if (Likes.Count > 0)
+        {
+            @Localizer.WithUserText("LikedBy", new ListedText(Likes.Names))
+        }
+        else
+        {
+            @Localizer["Like"]
+        }</span>
+    <RefusalAlert Refusal="Refusal" IsSmall="true"/>
+</span>
+
+@code {
+    private bool _isSaving;
+
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What kind of item is liked.</summary>
+    [Parameter, EditorRequired]
+    public LikedKind Kind { get; set; }
+
+    /// <summary>The id of the liked item.</summary>
+    [Parameter, EditorRequired]
+    public long ItemId { get; set; }
+
+    /// <summary>The item's likes as the reader sees them.</summary>
+    [Parameter, EditorRequired]
+    public LikesView Likes { get; set; } = LikesView.NONE;
+
+    /// <summary>The button's accessible name, which names the item.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    private string NamesId => $"{Id}-names";
+
+    /// <summary>Gives the reader's like, or takes it back; a click made while the last one is saved does nothing.</summary>
+    private async Task ToggleAsync()
+    {
+        if (_isSaving)
+            return;
+
+        _isSaving = true;
+        try
+        {
+            LikeForm form = new() { Kind = Kind, ItemId = ItemId, IsLiked = !Likes.IsLiked };
+            await ActAsync(() => LikeService.SetLikeAsync(form, CancellationToken.None), shouldReload: false);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

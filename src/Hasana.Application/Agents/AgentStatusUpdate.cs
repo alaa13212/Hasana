@@ -5,5 +5,5 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Agents;
 
-/// <summary>A Status update as an agent reads it, its two parts as Markdown.</summary>
-public sealed record AgentStatusUpdate(StatusUpdateSummary Summary, string CurrentProgress, string NextSteps, ProgressSnapshot? Progress);
+/// <summary>A Status update as an agent reads it, its two parts as Markdown, and its Likes.</summary>
+public sealed record AgentStatusUpdate(StatusUpdateSummary Summary, string CurrentProgress, string NextSteps, ProgressSnapshot? Progress, AgentLikes? Likes);

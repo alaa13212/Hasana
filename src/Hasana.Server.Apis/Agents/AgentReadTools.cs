@@ -10,7 +10,7 @@ namespace Hasana.Server.Apis.Agents;
 internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workload)
 {
     [McpServerTool(Name = "get_task", Title = "Get a task", ReadOnly = true, UseStructuredContent = true)]
-    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, its due date and start date, its dependencies both ways with their type (blockingTasks are the tasks it waits on, blockedTasks those waiting on it), its Repeat, and its related tasks (open first, with how many of those you may read are completed). A task you may not read is 'Private task' with whether it is still open. " +
+    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, its due date and start date, its dependencies both ways with their type (blockingTasks are the tasks it waits on, blockedTasks those waiting on it), its Repeat, and its related tasks (open first, with how many of those you may read are completed). The task, its subtasks and its comments have likes: how many people like each, and their names. A task you may not read is 'Private task' with whether it is still open. " +
                  "Mentions are links such as [Huda](hasana:person/12), named as you may read them now; a private item reads as 'Private task' and the like. " +
                  AgentToolText.INLINE_FILES +
                  "Send the description back as previousDescription when you change it.")]
@@ -19,7 +19,7 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     [McpServerTool(Name = "get_project", Title = "Get a project", ReadOnly = true, UseStructuredContent = true)]
     [Description("A project with its team, visibility, Project owner, a Delivery project's dates (start, Target finish, the first Target finish and whether it is late) and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
                  AgentToolText.INLINE_FILES +
-                 "Send the text back as previousDescription when you change it. It has the latest Status update in full, with its frozen progress, and the earlier ones by title; one with isImported came from Asana and has no progress, and no author when that was a Former Asana user. " +
+                 "Send the text back as previousDescription when you change it. It has the latest Status update in full, with its frozen progress and its likes (how many, and the names), and the earlier ones by title; one with isImported came from Asana and has no progress, and no author when that was a Former Asana user. " +
                  "A Backlog posts none and has backlogHealth instead: its open tasks, the oldest one's age in days, and how many it completed in the last windowDays days, subtasks not counted. " +
                  "portfolios names the portfolios listing the project that you may read.")]
     public Task<AgentProject> GetProjectAsync([Description("The project's id.")] long projectId, CancellationToken cancellationToken,
@@ -31,11 +31,11 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
 
     [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Lists tasks by a search query as search takes it, or what the project's List shows: its top-level tasks by section in order, with the section, assignee, due date and start date of each, alone or for one of its sections. 50 at a time, with a cursor for the next page.")]
+    [Description("Lists tasks by a search query as search takes it, or what the project's List shows: its top-level tasks by section in order, with the section, assignee, due date, start date and likes (how many, and the names) of each, alone or for one of its sections. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest list, CancellationToken cancellationToken) => reader.ListTasksAsync(list, cancellationToken);
 
     [McpServerTool(Name = "list_my_tasks", Title = "List my tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the part of each row, whose section is the person's own My Tasks section it sits in or Recently assigned; no tool moves a task between them. " +
+    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the part of each row, whose section is the person's own My Tasks section it sits in or Recently assigned; no tool moves a task between them, and its likes (how many, and the names). " +
                  "An optional query of typed operators narrows them. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
 
