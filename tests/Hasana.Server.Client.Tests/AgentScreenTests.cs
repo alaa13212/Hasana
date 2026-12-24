@@ -10,6 +10,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -271,7 +272,7 @@ public sealed class AgentScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            [new AgentActionView(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example"), DefaultServerAnswers.CONNECTED)]);
+            [new AgentActionView(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor(), DefaultServerAnswers.CONNECTED)]);
         Navigation.NavigateTo(AgentActivityPage.PathOf(7, DefaultServerAnswers.CONNECTED));
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();

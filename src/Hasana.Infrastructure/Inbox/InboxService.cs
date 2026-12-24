@@ -6,6 +6,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Visibility;
@@ -103,7 +104,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         InboxItem item = placed.Item;
         AccessRequest? request = item.AccessRequest;
         NoticeWording wording = request is null
-            ? new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), item.Task?.Name, item.Team?.Name, item.IsInDescription,
+            ? new NoticeWording(item.Kind, item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.IsInDescription,
                 item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name)
             : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.ProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
@@ -114,7 +115,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     private static NoticeWording AccessWordingOf(InboxItem item, bool isReadable)
     {
         AccessRequest request = item.AccessRequest!;
-        return new NoticeWording(item.Kind, item.Actor.NameAs(item.IsByAgent), Task: null, request.ItemTeam.Name, IsInDescription: false, Project: isReadable ? request.ItemName : null,
+        return new NoticeWording(item.Kind, item.ActorKind.NameOf(item.Actor), Task: null, request.ItemTeam.Name, IsInDescription: false, Project: isReadable ? request.ItemName : null,
             AccessKind: request.Item.Kind);
     }
 

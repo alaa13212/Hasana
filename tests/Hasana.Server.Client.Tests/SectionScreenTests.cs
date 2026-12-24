@@ -14,6 +14,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -332,12 +333,12 @@ public sealed class SectionScreenTests : LocalisedContextBase
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
         [
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionRemoved, "Inking", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectioned, "Outline", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectioned, "Outline", "Inking", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionMoved, null, "Inking", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionRenamed, "Ink", "Inking", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionAdded, null, "Ink", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionRemoved, "Inking", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectioned, "Outline", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectioned, "Outline", "Inking", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionMoved, null, "Inking", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionRenamed, "Ink", "Inking", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionAdded, null, "Ink", null),
         ]);
 
         IRenderedComponent<TaskPane> pane = Show();

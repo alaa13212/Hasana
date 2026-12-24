@@ -11,6 +11,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -268,14 +269,14 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
         [
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", "Review", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeRemoved, "Ideas", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeAdded, null, "Ideas", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.TagRemoved, "Urgent", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.TagAdded, null, "Urgent", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.FieldCleared, "Notes", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.FieldSet, "Size", "Large", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", "Review", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeRemoved, "Ideas", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeAdded, null, "Ideas", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.TagRemoved, "Urgent", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.TagAdded, null, "Urgent", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.FieldCleared, "Notes", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.FieldSet, "Size", "Large", null),
         ]);
 
         IRenderedComponent<TaskFeed> list = ShowActivity();

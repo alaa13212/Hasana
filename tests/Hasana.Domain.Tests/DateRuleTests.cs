@@ -48,6 +48,18 @@ public sealed class DateRuleTests
     }
 
     [Fact]
+    public void An_Actor_that_is_no_person_is_not_taken_for_a_missing_Requester_or_assignee()
+    {
+        TaskItem unassigned = new() { Status = WorkStatus.ToDo };
+        TaskChanger nobody = new(PersonId: null, CanChangeTask: false);
+
+        Assert.False(unassigned.MayChangeDates(nobody, TeamRights.NONE));
+        Assert.False(unassigned.MayChangeRequestedDate(nobody));
+        Assert.False(unassigned.MayChangeRepeat(nobody));
+        Assert.False(AssignmentRule.MayPassOn(unassigned.AssigneeId, personId: null));
+    }
+
+    [Fact]
     public void Accepting_sets_due_and_original_due_without_pushing_and_tells_requester_only_when_different()
     {
         TaskItem task = new() { RequesterId = 1, RequestedDate = REQUESTED };

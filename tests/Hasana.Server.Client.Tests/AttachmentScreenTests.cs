@@ -339,7 +339,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         UseLanguage(code);
         Reviewed(new ReviewerView(HUDA, IsApprovedBeforeChange: true));
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
-            [.. DefaultServerAnswers.ACTIVITY, new ActivityView(HUDA, DefaultServerAnswers.POSTED, ActivityKind.ReviewAttachmentAdded, null, "hero.png", null)]);
+            [.. DefaultServerAnswers.ACTIVITY, new ActivityView(HUDA.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.ReviewAttachmentAdded, null, "hero.png", null)]);
 
         IRenderedComponent<TaskPane> pane = Show();
 

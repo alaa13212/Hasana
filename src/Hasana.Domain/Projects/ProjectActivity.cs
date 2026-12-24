@@ -18,10 +18,10 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
 
     public long ProjectId { get; set; }
 
-    public long ActorId { get; set; }
+    /// <summary>The id of the person behind the change; null when it was made by no person.</summary>
+    public long? ActorId { get; set; }
 
-    /// <summary>Whether the actor's agent made the change for them.</summary>
-    public bool IsByAgent { get; set; }
+    public ActorKind ActorKind { get; set; }
 
     public DateTimeOffset At { get; set; }
 
@@ -77,7 +77,7 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
 
     public Person? ToOwner { get; set; }
 
-    public Person Actor { get; set; } = null!;
+    public Person? Actor { get; set; }
 
     /// <summary>The descriptions before and after, when the entry is a description change.</summary>
     public ProjectDescriptionRevision? Revision { get; set; }
