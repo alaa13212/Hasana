@@ -1568,6 +1568,19 @@
         padding-inline: 0.65rem 0.85rem;
     }
 
+    .view-toolbar > .select {
+        inline-size: 14rem;
+        min-inline-size: 0;
+        block-size: 2.15rem;
+        font-size: 0.875rem;
+    }
+
+    @media (pointer: coarse) {
+        .view-toolbar > .select {
+            block-size: 2.95rem;
+        }
+    }
+
     /* On a phone each tool is its icon, named for a screen reader. */
     @media (width < 40rem) {
         :is(.view-tools, #view-menu) > .dropdown > .btn > .btn-words,

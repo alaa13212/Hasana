@@ -19,11 +19,13 @@
     <ChildContent>
         <PageHeading Text="@Localizer["Goals"]"/>
 
-        <ViewTabs Id="goal-lists">
-            <ViewTab Id="goals-organisation" IsSelected="Scope == GoalScope.Organisation" Href="@GoalLink.ROOT">@Localizer["Organisation"]</ViewTab>
-            <ViewTab Id="goals-teams" IsSelected="Scope == GoalScope.Team" Href="@GoalLink.TEAMS">@Localizer["Teams"]</ViewTab>
-            <ViewTab Id="goals-mine" IsSelected="Scope == GoalScope.Mine" Href="@GoalLink.MINE">@Localizer["MyGoals"]</ViewTab>
-        </ViewTabs>
+        <div class="view-bar">
+            <ViewTabs Id="goal-lists">
+                <ViewTab Id="goals-organisation" IsSelected="Scope == GoalScope.Organisation" Href="@GoalLink.ROOT">@Localizer["Organisation"]</ViewTab>
+                <ViewTab Id="goals-teams" IsSelected="Scope == GoalScope.Team" Href="@GoalLink.TEAMS">@Localizer["Teams"]</ViewTab>
+                <ViewTab Id="goals-mine" IsSelected="Scope == GoalScope.Mine" Href="@GoalLink.MINE">@Localizer["MyGoals"]</ViewTab>
+            </ViewTabs>
+        </div>
 
         <RefusalAlert Refusal="Refusal"/>
 
@@ -44,7 +46,7 @@
                 }
                 @if (Scope == GoalScope.Team && Teams.Count > 0)
                 {
-                    <OptionPicker TValue="long?" Id="goals-team" Label="@Localizer["Team"]" IsLabelHidden="true" Class="select-sm" Items="@Teams.Select(team => (long?)team.Id).ToList()" ItemText="TeamText"
+                    <OptionPicker TValue="long?" Id="goals-team" Label="@Localizer["Team"]" IsLabelHidden="true" Items="@Teams.Select(team => (long?)team.Id).ToList()" ItemText="TeamText"
                                   Value="ShownTeamId" ValueChanged="ShowTeam"/>
                 }
             </div>
