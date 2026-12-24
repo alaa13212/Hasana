@@ -419,7 +419,7 @@ The tasks, at most 100, that a person has picked on a List, a Board, My Tasks, a
 _Avoid_: Multi-select, bulk edit, batch
 
 **Rich text**:
-Text with formatting, such as a task's description, written in an editor that shows it formatted, stored as CommonMark Markdown with tables and strikethrough and shown as HTML the server renders; raw HTML in it is shown as text, a checklist becomes a plain list, and only https, http, mailto and Hasana links stay links (ADR 0012). Each part of it runs right to left when at least 40 percent of its words do, whichever language it starts with. A picture in it is small, medium (unless said otherwise) or full.
+Text with formatting, such as a task's description, written in an editor that shows it formatted, stored as CommonMark Markdown with tables and strikethrough and shown as HTML the server renders; raw HTML in it is shown as text, a checklist becomes a plain list, and only https, http, mailto and Hasana links stay links (ADR 0012). Each part of it runs right to left when at least 40 percent of its words do, whichever language it starts with. A picture in it is small, medium (unless said otherwise) or full, and an audio file shows as a small player.
 _Avoid_: HTML description, Formatted text
 
 **Mention**:

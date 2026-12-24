@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Comments;
 using Markdig;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
@@ -42,7 +43,7 @@ internal sealed class MentionExtension : IMarkdownExtension
 
             if (obj.Item is { File: { } display, Address: { } location })
             {
-                WriteFile(renderer, (location, display, obj.Item.Text));
+                WriteFile(renderer, new ShownFile(location, display, obj.Item.Text, obj.Item.Size));
                 return;
             }
 
@@ -63,20 +64,35 @@ internal sealed class MentionExtension : IMarkdownExtension
             renderer.Write(BlockedFileMarkup.CLOSING_TAG);
         }
 
-        /// <summary>A link that opens the file beside the page, holding the picture itself when it is shown in place.</summary>
-        private static void WriteFile(HtmlRenderer renderer, (string Address, AttachmentDisplay Display, string Name) file)
+        /// <summary>A link that opens the file beside the page, holding the picture itself when it is shown in place, and followed by a player for audio.</summary>
+        private static void WriteFile(HtmlRenderer renderer, ShownFile file)
         {
+            if (file.Display == AttachmentDisplay.Audio)
+                renderer.Write("<span class=\"audio-file\">");
+
             renderer.Write("<a href=\"").WriteEscapeUrl(file.Address).Write("\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">");
             if (file.Display == AttachmentDisplay.Image)
             {
                 renderer.Write("<img src=\"").WriteEscapeUrl(file.Address).Write("\" loading=\"lazy\" alt=\"");
                 renderer.WriteEscape(file.Name);
-                renderer.Write("\">");
+                renderer.Write("\" data-size=\"").Write(file.Size.ToString().ToLowerInvariant()).Write("\">");
             }
             else
                 renderer.WriteEscape(file.Name);
 
             renderer.Write("</a>");
+            if (file.Display == AttachmentDisplay.Audio)
+                WritePlayer(renderer, file);
+        }
+
+        private static void WritePlayer(HtmlRenderer renderer, ShownFile file)
+        {
+            renderer.Write("<audio src=\"").WriteEscapeUrl(file.Address).Write("\" controls preload=\"none\" aria-label=\"");
+            renderer.WriteEscape(file.Name);
+            renderer.Write("\"></audio></span>");
         }
     }
+
+    /// <summary>A file that is ready, with where it is read, and how wide it shows when it is a picture.</summary>
+    private readonly record struct ShownFile(string Address, AttachmentDisplay Display, string Name, PictureSize Size);
 }

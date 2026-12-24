@@ -17,14 +17,14 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         [".bmp"] = Image("image/bmp"),
         [".avif"] = Image("image/avif"),
         [PDF_EXTENSION] = Opened("application/pdf"),
-        [".mp3"] = Opened("audio/mpeg"),
-        [".m4a"] = Opened("audio/mp4"),
-        [".aac"] = Opened("audio/aac"),
-        [".wav"] = Opened("audio/wav"),
-        [".oga"] = Opened("audio/ogg"),
-        [".ogg"] = Opened("audio/ogg"),
-        [".opus"] = Opened("audio/ogg"),
-        [".flac"] = Opened("audio/flac"),
+        [".mp3"] = Audio("audio/mpeg"),
+        [".m4a"] = Audio("audio/mp4"),
+        [".aac"] = Audio("audio/aac"),
+        [".wav"] = Audio("audio/wav"),
+        [".oga"] = Audio("audio/ogg"),
+        [".ogg"] = Audio("audio/ogg"),
+        [".opus"] = Audio("audio/ogg"),
+        [".flac"] = Audio("audio/flac"),
         [".mp4"] = Opened("video/mp4"),
         [".m4v"] = Opened("video/mp4"),
         [".webm"] = Opened("video/webm"),
@@ -39,6 +39,8 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
     public static AttachmentMedia Of(string name) => KNOWN.GetValueOrDefault(Path.GetExtension(name), UNKNOWN);
 
     private static AttachmentMedia Image(string contentType) => new(contentType, AttachmentDisplay.Image);
+
+    private static AttachmentMedia Audio(string contentType) => new(contentType, AttachmentDisplay.Audio);
 
     private static AttachmentMedia Opened(string contentType) => new(contentType, AttachmentDisplay.Browser);
 }
