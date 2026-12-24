@@ -1,0 +1,151 @@
+@using System.Globalization
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Viewing
+@inject IStringLocalizer<Strings> Localizer
+
+<section id="@Id" class="wizard-question" aria-labelledby="@TitleId">
+    @if (HeadingId is not null)
+    {
+        <h3 id="@TitleId" class="wizard-title" tabindex="-1"><UserText Text="@Question.Title"/></h3>
+    }
+    else
+    {
+        <h4 id="@TitleId" class="wizard-subtitle"><UserText Text="@Question.Title"/></h4>
+    }
+    @if (Question.Question is { } asked)
+    {
+        <UserText Text="@asked" IsBlock="true" Class="wizard-asked"/>
+    }
+    @if (Question.Context is { } context)
+    {
+        <UserText Text="@context" IsBlock="true" Class="wizard-context"/>
+    }
+    @if (Question.Links is [_, ..])
+    {
+        <ul class="wizard-links">
+            @foreach (WizardLink link in Question.Links)
+            {
+                <li>
+                    @if (link.Address is { } address)
+                    {
+                        <a class="link" href="@address" target="_blank" rel="noopener noreferrer"><UserText Text="@link.Label"/></a>
+                    }
+                    else
+                    {
+                        <UserText Text="@link.Label"/>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (Question.Kind == WizardQuestionKind.Table)
+    {
+        <WizardLines Question="Question" Sheet="Sheet" IdStart="@Id" OnPicked="OnPicked"/>
+    }
+    else
+    {
+        @if (Question.Options is [_, ..])
+        {
+            <div class="wizard-options" role="group" aria-labelledby="@TitleId">
+                @foreach ((int index, WizardOption option) in Question.Options.Index())
+                {
+                    <button id="@($"{Id}-option-{index + 1}")" type="button" class="wizard-option" aria-pressed="@(Reply.Choice == option.Label ? "true" : "false")" @onclick="() => PickAsync(option)">
+                        <span class="wizard-radio" aria-hidden="true"></span>
+                        <span class="wizard-option-words">
+                            <span class="wizard-option-label">
+                                <UserText Text="@option.Label"/>
+                                @if (option.Label == Question.Recommended)
+                                {
+                                    <span class="badge badge-primary badge-sm">@Localizer["WizardRecommended"]</span>
+                                }
+                            </span>
+                            @if (option.Text is { } text)
+                            {
+                                <UserText Text="@text" IsBlock="true" Class="wizard-option-text"/>
+                            }
+                        </span>
+                    </button>
+                }
+            </div>
+        }
+        @if (Question.Range is { } range)
+        {
+            <WizardNumberBox Id="@($"{Id}-number")" Range="range" LabelledBy="@TitleId" Value="Reply.Number" OnTyped="TypeNumberAsync"/>
+            @if (Question.RecommendedNumber is { } wanted)
+            {
+                <ActionButton Id="@($"{Id}-recommended")" Class="btn-sm self-start" Text="@Localizer["WizardUseRecommended", $"{wanted.ToGroupedString(CultureInfo.CurrentCulture)} {range.Unit}".Trim().Isolated()]" OnClick="() => Sheet.AnswerAsync(Blank with { Number = wanted })"/>
+            }
+        }
+    }
+    @if (Question.Because is { } because)
+    {
+        <p class="wizard-because">@Localizer.WithUserText("WizardBecause", because)</p>
+    }
+    @if (Question.IsTypingAllowed)
+    {
+        <WizardTextBox Id="@($"{Id}-typed")" Label="@(Question.TypedLabel ?? Localizer["WizardOwnAnswer"])" IsLabelTyped="Question.TypedLabel is not null" LabelledBy="@TitleId" Value="@(Reply.Typed ?? string.Empty)" OnTyped="TypeAsync"/>
+    }
+    @foreach (WizardQuestion followUp in Sheet.Replies.OpenedBy(Question))
+    {
+        <WizardQuestionFields @key="followUp.Id" Question="followUp" Sheet="Sheet" IdStart="@($"{Id}-{Question.FollowUps.Index().First(entry => entry.Item == followUp).Index + 1}")" OnPicked="OnPicked"/>
+    }
+    <div class="wizard-extras">
+        <WizardNote Id="@($"{Id}-note")" LabelledBy="@TitleId" Value="@Reply.Note" OnTyped="NoteAsync"/>
+        @if (Reply.IsAnswered)
+        {
+            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm self-start" Text="@Localizer["WizardClear"]" AriaLabel="@Localizer["WizardActionOn", Localizer["WizardClear"], Question.Title.Isolated()]" OnClick="() => Sheet.AnswerAsync(Blank)"/>
+        }
+    </div>
+</section>
+
+@code {
+    /// <summary>The question, or a follow-up of one.</summary>
+    [Parameter, EditorRequired]
+    public WizardQuestion Question { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public WizardSheet Sheet { get; set; } = null!;
+
+    /// <summary>The element id of the title of the question that shows; null for a follow-up.</summary>
+    [Parameter]
+    public string? HeadingId { get; set; }
+
+    /// <summary>The section's element id, which those of its controls start with.</summary>
+    [Parameter]
+    public string IdStart { get; set; } = "wizard-question";
+
+    /// <summary>Called when an option was picked.</summary>
+    [Parameter]
+    public EventCallback OnPicked { get; set; }
+
+    private string Id => IdStart;
+
+    private string TitleId => HeadingId ?? $"{Id}-title";
+
+    private WizardReply Reply => Sheet.Replies.Of(Question.Id);
+
+    /// <summary>The question left open, with its note.</summary>
+    private WizardReply Blank => new(Question.Id) { Note = Reply.Note };
+
+    private async Task PickAsync(WizardOption option)
+    {
+        Task saving = Sheet.AnswerAsync(Blank with { Choice = option.Label });
+        await OnPicked.InvokeAsync();
+        await saving;
+    }
+
+    private Task TypeAsync(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text) && Reply.Typed is null)
+            return Task.CompletedTask;
+
+        return Sheet.TypeAsync(Blank with { Typed = string.IsNullOrWhiteSpace(text) ? null : text });
+    }
+
+    private Task TypeNumberAsync(decimal? number) => Sheet.TypeAsync(Blank with { Number = number });
+
+    private Task NoteAsync(string note) => Sheet.TypeAsync(Reply.Noting(note));
+}

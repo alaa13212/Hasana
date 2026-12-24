@@ -133,7 +133,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         string html = (await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml;
 
         Assert.Equal(
-            $"<p dir=\"ltr\"><span class=\"mention\" dir=\"auto\">Mona Al-Saud</span> <a href=\"/projects/{_project}\" class=\"mention\" dir=\"auto\">#{other} Ink the hero</a> " +
+            $"<p dir=\"ltr\"><a href=\"/people/{_mona.Id}\" class=\"mention\" dir=\"auto\">Mona Al-Saud</a> <a href=\"/projects/{_project}\" class=\"mention\" dir=\"auto\">#{other} Ink the hero</a> " +
             $"<a href=\"/projects/{_project}\" class=\"mention\" dir=\"auto\">Spring release</a> {PRIVATE_PERSON} {PRIVATE_TASK} {PRIVATE_PROJECT} <span class=\"mention mention-private\" data-kind=\"attachment\"></span></p>\n",
             html);
     }

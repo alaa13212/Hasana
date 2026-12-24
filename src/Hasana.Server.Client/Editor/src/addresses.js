@@ -2,6 +2,7 @@ import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { LINKED, isInCode, setLink, textBefore } from "./links.js";
+import { isWordsAlone } from "./pasting.js";
 
 const TYPED = new PluginKey("addresses");
 /** What ends a sentence or closes a bracket after an address. */
@@ -35,7 +36,7 @@ export function addressesOf({ linkSchemes, findItem }) {
             },
         },
         props: {
-            handlePaste: (view, event) => paste(view, event.clipboardData?.getData("text/plain") ?? ""),
+            handlePaste: (view, event) => !isWordsAlone(view) && paste(view, event.clipboardData?.getData("text/plain") ?? ""),
             handleTextInput(view, from, to, text) {
                 if (text.length > 1)
                     return text === text.trim() && from === view.state.selection.from && to === view.state.selection.to && paste(view, text);

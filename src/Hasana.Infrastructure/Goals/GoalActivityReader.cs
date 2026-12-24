@@ -28,7 +28,7 @@ internal sealed class GoalActivityReader(HasanaDbContext db, IVisibility visibil
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<GoalActivity> about = db.GoalActivities.Where(entry => entryIds.Contains(entry.Id) && entry.ItemKind != null);
-        return await about.Join(db.Goals, entry => entry.SubgoalId, goal => goal.Id, (entry, goal) => new { entry.Id, goal.Name })
+        return await about.Join(db.Goals.Where(scope.Goals), entry => entry.SubgoalId, goal => goal.Id, (entry, goal) => new { entry.Id, goal.Name })
             .Concat(about.Join(db.Projects.Where(scope.Projects), entry => entry.ProjectId, project => project.Id, (entry, project) => new { entry.Id, project.Name }))
             .Concat(about.Join(db.Portfolios.Where(scope.Portfolios), entry => entry.PortfolioId, portfolio => portfolio.Id, (entry, portfolio) => new { entry.Id, portfolio.Name }))
             .ToDictionaryAsync(named => named.Id, named => named.Name, cancellationToken);

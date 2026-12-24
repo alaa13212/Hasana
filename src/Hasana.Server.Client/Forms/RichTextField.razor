@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @using System.Linq.Expressions
 @using System.Text.Json
+@using System.Text.RegularExpressions
 @using Hasana.Application.Attachments
 @using Hasana.Application.Mentions
 @using Hasana.Domain.Attachments
@@ -9,7 +10,6 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserTextArea TextArea
-@inject IBrowserFiles Files
 @inject IAttachmentService Attachments
 @inject IMentionService Mentions
 @inject NavigationManager Navigation
@@ -37,6 +37,10 @@
         {
             <LinkActions Id="@LinkActionsId" Link="_pressedLink" OnChange="OpenLinkAsync" OnRemove="() => SetLinkAsync(_pressedLink with { Address = string.Empty })" OnClose="CloseLinkAsync"/>
         }
+        else if (_pictureSize is { } size)
+        {
+            <PictureSizes Id="@PictureSizesId" Size="size" OnPick="SetPictureSizeAsync" OnClose="ClosePictureAsync"/>
+        }
         <EditorMenu @ref="_menu" Id="@MenuId" Tools="Tools" CanMention="CanMention" TaskId="MentionTaskId" ProjectId="MentionProjectId"
                     OnMention="MentionAsync" OnTool="UseAsync" OnShown="box => _menuBox = box"/>
     </div>
@@ -48,7 +52,7 @@
     {
         <p id="@($"{Id}-plain")" class="field-hint" role="status">@Localizer.Name(reason)</p>
     }
-    <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
+    <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" OnSent="PutFileAsync"/>
     <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 </div>
 
@@ -57,10 +61,13 @@
 
     private IReadOnlyList<EditorTool> _barTools = [];
     private EditorTool _mentionTool = null!;
+    private EditorTool _fileTool = null!;
+    private EditorFiles _files = null!;
+    private PictureSize? _pictureSize;
     private ElementReference _textArea;
     private IAsyncDisposable? _editor;
-    private IDisposable? _watching;
     private bool _isGone;
+    private bool _isPuttingFile;
     private LinkText? _link;
     private LinkText? _pressedLink;
     private EditorMenu _menu = null!;
@@ -68,8 +75,6 @@
     private EditorBox? _shownBox;
     private PlainTextReason? _plainReason;
     private string _shown = string.Empty;
-    private IReadOnlyList<SentFile> _failed = [];
-    private long _sizeLimit;
 
     /// <summary>The Markdown in the text box.</summary>
     [Parameter]
@@ -90,13 +95,21 @@
     [Parameter]
     public string? Placeholder { get; set; }
 
-    /// <summary>Where a picture pasted into the text box goes; null when pictures cannot be pasted.</summary>
+    /// <summary>Where files pasted, dropped or chosen while writing go; null for a text that takes none.</summary>
     [Parameter]
-    public AttachmentPlace? ImagePlace { get; set; }
+    public AttachmentPlace? FilePlace { get; set; }
 
-    /// <summary>Runs with each pasted picture that became an attachment, once the text shows it.</summary>
+    /// <summary>Runs with each of those files that became an attachment, once the text shows it when it is a picture or audio.</summary>
     [Parameter]
-    public EventCallback<SentFile> OnImageSent { get; set; }
+    public EventCallback<SentFile> OnFileSent { get; set; }
+
+    /// <summary>Runs with each of those files that became an attachment only after the text left the page, in place of <see cref="OnFileSent" />.</summary>
+    [Parameter]
+    public EventCallback<SentFile> OnFileLate { get; set; }
+
+    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in the bar.</summary>
+    [Parameter]
+    public bool HasFileButtonBeside { get; set; }
 
     /// <summary>Whether an @, typed or pressed in the bar, opens a menu of people and work to mention.</summary>
     [Parameter]
@@ -131,13 +144,15 @@
 
     private string LinkActionsId => $"{Id}-link-actions";
 
+    private string PictureSizesId => $"{Id}-picture-sizes";
+
     /// <summary>Where the bar stands: under a text whose label is hidden, or around a label with content of its own, which shows at all times.</summary>
     private string? FieldClass => IsLabelHidden ? "is-bar-under" : LabelContent is not null ? "has-long-label" : null;
 
     private string TextAreaClass => $"textarea editor-text rich-text {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
 
     /// <summary>What the / menu offers: all that the bar does.</summary>
-    private IReadOnlyList<EditorTool> Tools => CanMention ? [.. _barTools, _mentionTool] : _barTools;
+    private IReadOnlyList<EditorTool> Tools => [.. _barTools, .. CanMention ? [_mentionTool] : Array.Empty<EditorTool>(), .. FilePlace is null ? [] : new[] { _fileTool }];
 
     private RenderFragment Bar =>
         @<div class="editor-bar">
@@ -151,18 +166,37 @@
             {
                 <EditorButton Id="@($"{Id}-mention-open")" Tool="_mentionTool" IsMenuOpen="_menuBox is not null && _menu.IsMentioning"/>
             }
+            @if (FilePlace is not null && !HasFileButtonBeside)
+            {
+                <EditorButton Id="@($"{Id}-file-pick")" Tool="_fileTool"/>
+            }
         </div>;
 
     public async ValueTask DisposeAsync()
     {
         _isGone = true;
-        _watching?.Dispose();
         if (_editor is not null)
             await _editor.DisposeAsync();
     }
 
-    /// <summary>Asks again for each picture in the text that did not show, such as one that was still being scanned.</summary>
-    public Task RefreshPicturesAsync() => TextArea.RefreshPicturesAsync(_textArea);
+    /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar.</summary>
+    public Task OfferFilesAsync(ElementReference source) => TextArea.OfferFilesAsync(_textArea, source);
+
+    /// <summary>Asks again for each file in the text that did not show, such as one that was still being scanned.</summary>
+    public Task RefreshFilesAsync() => TextArea.RefreshFilesAsync(_textArea);
+
+    /// <summary>Has <see cref="Value" /> take what was typed up to now.</summary>
+    public Task FlushAsync() => TextArea.FlushAsync(_textArea);
+
+    /// <summary>Takes the file with <paramref name="id" /> out of the text.</summary>
+    public async Task RemoveFileAsync(long id)
+    {
+        string address = new MentionLink(MentionKind.Attachment, id).ToAddress();
+        if (await TextArea.RemoveFileAsync(_textArea, address) is { } text)
+            await ChangeAsync(text);
+        else
+            await ValueChanged.InvokeAsync(Regex.Replace(Value, $@"!?\[(?:\\.|[^\[\]\\])*\]\({Regex.Escape(address)}(?:\?[^()\s]*)?\)", string.Empty));
+    }
 
     protected override void OnInitialized()
     {
@@ -170,6 +204,7 @@
         EditorTool link = ToolOf("Link", IconName.Link, OpenLinkAsync) with { Format = "link" };
         _barTools = [.. FORMATS.SelectMany(format => format == EditorFormat.Strikethrough ? new[] { ToolOf(format), link } : [ToolOf(format)])];
         _mentionTool = ToolOf("Mention", IconName.At, OpenMentionsAsync);
+        _fileTool = ToolOf("PictureOrFile", IconName.Image, () => TextArea.PickFilesAsync(_textArea));
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -178,8 +213,6 @@
         {
             _shown = Value;
             _editor = await TextArea.StartEditorAsync(_textArea, SettingsOf());
-            if (ImagePlace is not null)
-                _watching = await TextArea.WatchPastedImagesAsync(_textArea, () => InvokeAsync(SendPastedAsync));
         }
 
         if (_isGone)
@@ -188,7 +221,7 @@
             return;
         }
 
-        EditorBox? box = _menuBox ?? (_pressedLink is not null && _link is null ? new EditorBox { Id = LinkActionsId } : null);
+        EditorBox? box = _menuBox ?? BoxAtCursor();
         if (box != _shownBox)
         {
             _shownBox = box;
@@ -200,6 +233,15 @@
 
         _shown = Value;
         await TextArea.ShowAsync(_textArea);
+    }
+
+    /// <summary>The box for the link or the picture at the cursor; null while the link box shows, or none.</summary>
+    private EditorBox? BoxAtCursor()
+    {
+        if (_link is not null)
+            return null;
+
+        return _pressedLink is not null ? new EditorBox { Id = LinkActionsId } : _pictureSize is not null ? new EditorBox { Id = PictureSizesId } : null;
     }
 
     private static IconName IconOf(EditorFormat format) => format switch
@@ -232,6 +274,8 @@
         NoLanguage = Localizer["CodeNoLanguage"],
         FilePath = $"/{AttachmentRoutes.PREFIX}/",
         PictureEndings = AttachmentMedia.PictureExtensions,
+        AudioEndings = AttachmentMedia.AudioExtensions,
+        CanTakeFiles = FilePlace is not null,
         PictureSizes = MentionLink.SizeNames,
         DefaultPictureSize = MentionLink.AddressNameOf(MentionLink.DEFAULT_SIZE),
         MentionKinds = MentionLink.KindNames,
@@ -243,6 +287,10 @@
         LinkPressed = link => InvokeAsync(() => ShowPressed(link)),
         MentionPressed = FindPathAsync,
         AddressPasted = FindPastedAsync,
+        FilesOffered = files => InvokeAsync(() => _files.SendAsync(files)),
+        FilesLeftOut = () => InvokeAsync(_files.TellLeftOut),
+        PictureSelected = size => InvokeAsync(() => ShowSizes(size)),
+        FindFileStates = FindFileStatesAsync,
     };
 
     private void Explain(PlainTextReason? reason)
@@ -262,6 +310,28 @@
         _pressedLink = link;
         StateHasChanged();
     }
+
+    private void ShowSizes(PictureSize? size)
+    {
+        _pictureSize = size;
+        StateHasChanged();
+    }
+
+    private async Task SetPictureSizeAsync(PictureSize size)
+    {
+        _pictureSize = size;
+        if (await TextArea.SetPictureSizeAsync(_textArea, size) is { } text)
+            await ChangeAsync(text);
+    }
+
+    private async Task ClosePictureAsync()
+    {
+        _pictureSize = null;
+        await _textArea.FocusAsync();
+    }
+
+    private async Task<IReadOnlyDictionary<long, FileState>> FindFileStatesAsync(IReadOnlyList<long> ids) =>
+        (await Attachments.GetBlockedAsync(ids.ToArray(), CancellationToken.None)).ToDictionary(blocked => blocked.Key, blocked => FileState.Of(blocked.Value, Localizer));
 
     private async Task OpenLinkAsync()
     {
@@ -318,24 +388,31 @@
     private async Task ChangeAsync(string text)
     {
         _shown = text;
+        if (!_isPuttingFile)
+            _files.Forget();
+
         await ValueChanged.InvokeAsync(text);
         EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
     }
 
-    private async Task SendPastedAsync()
+    /// <summary>Puts a picture or audio file in the place it was offered for, or at the end where the browser cannot, and hands on every file that became an attachment.</summary>
+    private async Task PutFileAsync(OfferedFile offered, SentFile sent)
     {
-        _sizeLimit = await Attachments.GetSizeLimitAsync(CancellationToken.None);
-        _failed = await Files.SendAsync(_textArea, new FileDestination(ImagePlace!, _sizeLimit));
-        foreach (SentFile file in _failed.Where(file => file.Id is not null))
+        _isPuttingFile = true;
+        try
         {
-            string name = string.Concat(file.Name.Where(letter => letter is not ('[' or ']' or '\\')));
-            string mark = AttachmentMedia.Of(file.Name).Display == AttachmentDisplay.Image ? "!" : string.Empty;
-            if (await TextArea.InsertAsync(_textArea, $"{mark}[{name}]({new MentionLink(MentionKind.Attachment, file.Id!.Value).ToAddress()})") is { } text)
+            string? text = await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, sent.Markdown));
+            if (text is not null && text != Value)
                 await ChangeAsync(text);
-
-            await OnImageSent.InvokeAsync(file);
+            else if (text is null && sent.Markdown is { } markdown && !_isGone)
+                await ValueChanged.InvokeAsync(Value.AppendWord(markdown));
+        }
+        finally
+        {
+            _isPuttingFile = false;
         }
 
-        StateHasChanged();
+        if (sent.Id is not null)
+            await (_isGone ? OnFileLate : OnFileSent).InvokeAsync(sent);
     }
 }

@@ -14,12 +14,12 @@ internal sealed class PortfolioTree(HasanaDbContext db, IVisibility visibility) 
     public async Task<bool> WouldCycleAsync(long portfolioId, long nestedPortfolioId, CancellationToken cancellationToken) =>
         portfolioId == nestedPortfolioId || await PathsBelow(nestedPortfolioId).AnyAsync(path => path.PortfolioId == portfolioId, cancellationToken);
 
+    public IQueryable<Project> ProjectsUnder(long portfolioId) => ListedThrough(portfolioId, PathsBelow(portfolioId));
+
     public async Task<IQueryable<Project>> ReadReadableProjectsUnderAsync(long portfolioId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> reached = PathsBelow(portfolioId).Where(IsReadable(scope)).Select(path => path.PortfolioId);
-        IQueryable<PortfolioItem> listings = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId || reached.Contains(item.PortfolioId));
-        return db.Projects.Where(scope.Projects).Where(project => listings.Any(item => item.ProjectId == project.Id));
+        return ListedThrough(portfolioId, PathsBelow(portfolioId).Where(IsReadable(scope))).Where(scope.Projects);
     }
 
     public async Task<IReadOnlyList<NestedPortfolioReadout>> ReadNestedAsync(long portfolioId, CancellationToken cancellationToken)
@@ -58,6 +58,14 @@ internal sealed class PortfolioTree(HasanaDbContext db, IVisibility visibility) 
                 ? new PortfolioRollup(0, 0, 0, null)
                 : new PortfolioRollup(row.Rollup.OnTrackCount, row.Rollup.AtRiskCount, row.Rollup.OffTrackCount, row.Rollup.LatestFinish)))
             .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The projects that the portfolio with <paramref name="portfolioId" /> or one at the end of <paramref name="paths" /> lists.</summary>
+    private IQueryable<Project> ListedThrough(long portfolioId, IQueryable<NestingPath> paths)
+    {
+        IQueryable<long> reached = paths.Select(path => path.PortfolioId);
+        IQueryable<PortfolioItem> listings = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId || reached.Contains(item.PortfolioId));
+        return db.Projects.Where(project => listings.Any(item => item.ProjectId == project.Id));
     }
 
     /// <summary>Whether <paramref name="scope" /> may read every portfolio on a path, so the portfolio it ends at is reached through portfolios the reader may read.</summary>

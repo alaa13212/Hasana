@@ -11,23 +11,21 @@ namespace Hasana.Infrastructure.Deletion;
 
 internal sealed class DeletionRights(HasanaDbContext db, ITeamRights teams, ICurrentSession session, ICurrentPerson currentPerson) : IDeletionRights
 {
-    public async Task<bool> MayDeleteTaskAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        long me = session.RequirePersonId();
-        if (await currentPerson.IsWorkspaceAdminAsync(cancellationToken) || await IsRequesterOrCreatorAsync(task, me, cancellationToken))
-            return true;
+    public async Task<bool> MayDeleteTaskAsync(TaskItem task, CancellationToken cancellationToken) =>
+        (await FindDeletableAsync([task], cancellationToken)).Contains(task.Id);
 
-        return (await teams.GetAsync(me, task.AssigningTeamId, cancellationToken)).Has(TeamRight.Dispatch);
+    public async Task<IReadOnlySet<long>> FindDeletableAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken)
+    {
+        if (await currentPerson.IsWorkspaceAdminAsync(cancellationToken))
+            return tasks.Select(task => task.Id).ToHashSet();
+
+        long me = session.RequirePersonId();
+        long[] unrequestedIds = tasks.Where(task => task.RequesterId is null).Select(task => task.Id).ToArray();
+        HashSet<long> createdIds = (await db.CreationsOf(unrequestedIds).Where(entry => entry.ActorId == me).Select(entry => entry.TaskId).ToListAsync(cancellationToken)).ToHashSet();
+        IReadOnlyDictionary<long, TeamRights> teamRights = await teams.GetEachAsync(me, tasks.Select(task => task.AssigningTeamId).Distinct(), cancellationToken);
+        return tasks.Where(task => task.RequesterId == me || createdIds.Contains(task.Id) || teamRights[task.AssigningTeamId].Has(TeamRight.Dispatch)).Select(task => task.Id).ToHashSet();
     }
 
     public async Task<bool> MayDeleteOwnedByAsync(long teamId, CancellationToken cancellationToken) =>
         await currentPerson.IsWorkspaceAdminAsync(cancellationToken) || (await teams.GetAsync(session.RequirePersonId(), teamId, cancellationToken)).Has(TeamRight.Lead);
-
-    private async Task<bool> IsRequesterOrCreatorAsync(TaskItem task, long personId, CancellationToken cancellationToken)
-    {
-        if (task.RequesterId is { } requesterId)
-            return requesterId == personId;
-
-        return await db.CreatorIdsOf(task.Id).ContainsAsync(personId, cancellationToken);
-    }
 }

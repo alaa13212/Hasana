@@ -101,6 +101,23 @@
         }
     }
 
+    /* The greens of an Activity grid, from its quietest days to its busiest, whatever the organisation's brand colour. */
+    :root {
+        --activity-1: oklch(87% 0.09 155);
+        --activity-2: oklch(74% 0.14 153);
+        --activity-3: oklch(58% 0.14 152);
+        --activity-4: oklch(40% 0.1 154);
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --activity-1: oklch(36% 0.07 156);
+            --activity-2: oklch(50% 0.11 154);
+            --activity-3: oklch(66% 0.15 152);
+            --activity-4: oklch(84% 0.17 150);
+        }
+    }
+
     /* The colours of the parts of code. */
     :root {
         --font-code: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
@@ -490,6 +507,453 @@
         outline-offset: -2px;
     }
 
+    .viewer-text-unshown {
+        display: grid;
+        flex: 1;
+        min-block-size: 0;
+        place-items: center;
+    }
+
+    /* One line about the file, over what shows of it. */
+    .viewer-notice {
+        display: flex;
+        flex: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-block-end: 1px solid var(--color-base-300);
+        background: color-mix(in oklab, var(--color-info) 9%, var(--color-base-100));
+        font-size: 0.875rem;
+    }
+
+    .viewer-notice.is-warning {
+        background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+    }
+
+    /* A Wizard round: its questions listed at the start, the one being answered beside them. */
+    .wizard-count {
+        margin-inline-start: auto;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .viewer-text-tools > .wizard-count:not(:last-child) + * {
+        margin-inline-start: 0.25rem;
+    }
+
+    .wizard > .alert {
+        flex: none;
+        margin: 0.5rem 0.75rem;
+    }
+
+    .wizard-body {
+        display: flex;
+        flex: 1;
+        min-block-size: 0;
+    }
+
+    .wizard-list {
+        flex: none;
+        inline-size: 17rem;
+        overflow-y: auto;
+        padding: 0.75rem 0.5rem 4.5rem;
+        border-inline-end: 1px solid var(--color-base-300);
+    }
+
+    .wizard-list-toggle {
+        display: none;
+    }
+
+    .wizard-list-section,
+    .wizard-section {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 600;
+    }
+
+    .wizard-list-section {
+        padding: 0.75rem 0.5rem 0.25rem;
+    }
+
+    .wizard-list-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        inline-size: 100%;
+        min-block-size: 2.25rem;
+        padding: 0.375rem 0.5rem;
+        border-radius: var(--radius-field);
+        font-size: 0.875rem;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .wizard-list-item:hover {
+        background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+    }
+
+    .wizard-list-item[aria-current] {
+        background: color-mix(in oklab, var(--color-primary) 13%, var(--color-base-100));
+        font-weight: 600;
+    }
+
+    .wizard-list-name {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-mark,
+    .wizard-radio {
+        display: grid;
+        flex: none;
+        inline-size: 1.125rem;
+        block-size: 1.125rem;
+        border: 1.5px solid color-mix(in oklab, var(--color-base-content) 45%, transparent);
+        border-radius: 9999px;
+        place-items: center;
+    }
+
+    .is-answered .wizard-mark {
+        border-color: var(--color-success);
+        background: var(--color-success);
+        color: var(--color-success-content);
+    }
+
+    .wizard-mark.is-flag {
+        border-color: transparent;
+    }
+
+    .wizard-stage {
+        flex: 1;
+        min-inline-size: 0;
+        overflow-y: auto;
+        touch-action: pan-y;
+    }
+
+    .wizard-page {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        max-inline-size: 44rem;
+        margin-inline: auto;
+        padding: 1.5rem 1.5rem 5rem;
+    }
+
+    .wizard-question {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .wizard-question .wizard-question {
+        padding-inline-start: 1rem;
+        border-inline-start: 3px solid var(--color-base-300);
+    }
+
+    .wizard-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.35;
+        outline: none;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-subtitle {
+        font-weight: 600;
+    }
+
+    .wizard-asked,
+    .wizard-context,
+    .wizard-option-text,
+    .wizard-read-words,
+    .wizard-read-note {
+        inline-size: fit-content;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-context,
+    .wizard-because,
+    .wizard-option-text,
+    .wizard-read-note {
+        color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .wizard-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        font-size: 0.875rem;
+    }
+
+    .wizard-options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .wizard-option {
+        display: flex;
+        gap: 0.75rem;
+        min-block-size: 3rem;
+        padding: 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .wizard-option:hover {
+        border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+    }
+
+    .wizard-option[aria-pressed=true],
+    .wizard-chip[aria-pressed=true] {
+        border-color: var(--color-primary);
+        background: color-mix(in oklab, var(--color-primary) 13%, var(--color-base-100));
+    }
+
+    .wizard-option[aria-pressed=true] .wizard-radio {
+        border: 5px solid var(--color-primary);
+    }
+
+    .wizard-radio {
+        margin-block-start: 0.1875rem;
+    }
+
+    .wizard-option-words {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-option-label {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        font-weight: 500;
+    }
+
+    .wizard-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .wizard-number {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .wizard-wrong {
+        color: var(--color-error);
+    }
+
+    .wizard-moves {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding-block-start: 0.5rem;
+    }
+
+    .wizard-lines {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .wizard-line {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+        gap: 0.5rem 1rem;
+        padding-block: 0.75rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .wizard-line-label {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-line-answer {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .wizard-line-answer > .btn {
+        margin-inline-start: -0.75rem;
+    }
+
+    .wizard-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+    }
+
+    .wizard-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-block-size: 2rem;
+        max-inline-size: 100%;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-align: start;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+    }
+
+    .wizard-chip:hover {
+        border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+    }
+
+    .wizard-extras {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: start;
+        gap: 0.25rem;
+        margin-inline-start: -0.75rem;
+    }
+
+    .wizard-extras > .wizard-field {
+        flex: 1 1 100%;
+        margin-inline-start: 0.75rem;
+    }
+
+    .wizard-from,
+    .wizard-read {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .wizard-from-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .wizard-read {
+        padding: 0.875rem 1rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+    }
+
+    .wizard-read .wizard-read {
+        padding-block: 0;
+        padding-inline: 0.75rem 0;
+        border: 0;
+        border-inline-start: 3px solid var(--color-base-300);
+        border-radius: 0;
+    }
+
+    .wizard-read-title {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-read-open {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-style: italic;
+    }
+
+    .wizard-read-lines > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+        gap: 0.25rem 1rem;
+        padding-block: 0.375rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .wizard-people {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .wizard-card-name,
+    .wizard-person-name {
+        flex: 1;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-finished {
+        flex: none;
+    }
+
+    .wizard-person {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .wizard-card {
+        display: flex;
+        flex-direction: column;
+    }
+
+    @media (width < 48rem) {
+        .wizard-body {
+            flex-direction: column;
+        }
+
+        .wizard-list {
+            inline-size: 100%;
+            max-block-size: 60%;
+            padding: 0.25rem 0.5rem;
+            border-inline-end: 0;
+            border-block-end: 1px solid var(--color-base-300);
+        }
+
+        .wizard-list-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            inline-size: 100%;
+            min-block-size: 2.75rem;
+            padding-inline: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .wizard-list.is-open .wizard-list-toggle .icon {
+            transform: rotate(180deg);
+        }
+
+        .wizard-list:not(.is-open) .wizard-list-items {
+            display: none;
+        }
+
+        .wizard-list-item {
+            min-block-size: 2.75rem;
+        }
+
+        .wizard-page {
+            padding: 1rem 1rem 5rem;
+        }
+
+        .wizard-line,
+        .wizard-read-lines > div {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .wizard-chip {
+            min-block-size: 2.75rem;
+        }
+    }
+
     .viewer-document {
         max-inline-size: 52rem;
         margin-inline: auto;
@@ -816,6 +1280,16 @@
     /* The warning colour marks the box; its words read in the page's own. */
     .alert-warning.alert-soft {
         color: var(--color-base-content);
+    }
+
+    .wizard-text {
+        inline-size: 100%;
+        min-block-size: 2.5rem;
+        field-sizing: content;
+    }
+
+    .wizard-number .input {
+        inline-size: 9rem;
     }
 
     .viewer-tools .icon {
@@ -1700,6 +2174,126 @@
         background: var(--color-secondary);
     }
 
+    /* An Activity grid: a column for each week, read left to right in every language. Its scroller runs right to left and opens on the latest week. */
+    .activity-scroll {
+        overflow-x: auto;
+        padding: 0.25rem;
+        margin: -0.25rem;
+    }
+
+    .activity-squares {
+        display: grid;
+        grid-template-rows: auto repeat(7, auto);
+        grid-template-columns: auto repeat(var(--weeks), minmax(0.65rem, 1fr));
+        grid-auto-flow: column;
+        gap: var(--activity-gap);
+        inline-size: max-content;
+        min-inline-size: min(100%, calc(var(--weeks) * 1.2rem));
+    }
+
+    /* Where the squares leave room, they stand at the start of the page's own line. */
+    [dir="ltr"] .activity-squares {
+        margin-inline-end: auto;
+    }
+
+    .activity-squares,
+    .activity-legend {
+        --activity-gap: 2px;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.75rem;
+        line-height: 1;
+    }
+
+    /* The names of the weekdays stay in sight over the weeks that scroll under them. */
+    .activity-corner,
+    .activity-weekday {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        background: var(--color-base-100);
+        box-shadow: calc(var(--activity-gap) * -1) 0 0 var(--activity-gap) var(--color-base-100);
+    }
+
+    .activity-weekday {
+        display: flex;
+        align-items: center;
+        block-size: 0;
+        min-block-size: 100%;
+        padding-inline-end: 0.25rem;
+    }
+
+    /* A name's letters reach over the row under it, which has none. */
+    .activity-weekday:not(:empty) {
+        z-index: 2;
+    }
+
+    .activity-month {
+        position: relative;
+        block-size: 1.1rem;
+    }
+
+    .activity-month > span {
+        position: absolute;
+        inset-inline-start: 0;
+        white-space: nowrap;
+    }
+
+    .activity-gap {
+        grid-row: span var(--days);
+    }
+
+    .activity-day {
+        aspect-ratio: 1;
+        border-radius: 2px;
+        background: color-mix(in oklab, var(--color-base-content) 9%, var(--color-base-100));
+    }
+
+    button.activity-day {
+        cursor: pointer;
+    }
+
+    .activity-day.is-day-off {
+        box-shadow: 0 0 0 calc(var(--activity-gap) / 2) color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    .activity-day[data-shade="1"] { background: var(--activity-1); }
+    .activity-day[data-shade="2"] { background: var(--activity-2); }
+    .activity-day[data-shade="3"] { background: var(--activity-3); }
+    .activity-day[data-shade="4"] { background: var(--activity-4); }
+
+    button.activity-day:is(:hover, :focus-visible, [aria-expanded="true"]) {
+        outline: 2px solid var(--color-base-content);
+        outline-offset: 0;
+    }
+
+    .activity-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.25rem 1.5rem;
+        font-size: 0.8125rem;
+    }
+
+    .activity-legend {
+        display: flex;
+        align-items: center;
+        gap: var(--activity-gap);
+        min-block-size: 1.25rem;
+    }
+
+    .activity-legend .activity-day {
+        inline-size: 0.75rem;
+    }
+
+    .activity-private {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+    }
+
     .report-legend {
         display: flex;
         flex-wrap: wrap;
@@ -2198,7 +2792,7 @@
         max-inline-size: none;
     }
 
-    /* A project's Rules: the name with its handle in the page's margin, when, then, the switch and the menu. */
+    /* A project's Rules: the name with its handle in the page's margin, when, then, its last run, the switch and the menu. */
     .rules-page {
         display: flex;
         flex-direction: column;
@@ -2206,8 +2800,8 @@
         max-inline-size: 72rem;
     }
 
-    .rule-table { --item-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr) 5rem; }
-    .rule-table.has-tools { --item-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr) 5rem 2.75rem; }
+    .rule-table { --item-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr) 9.5rem 5rem; }
+    .rule-table.has-tools { --item-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr) 9.5rem 5rem 2.75rem; }
 
     .rule-table .row-linked .drag-handle {
         position: absolute;
@@ -2231,11 +2825,35 @@
         color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
     }
 
-    .rule-does {
+    .rule-starts,
+    .rule-does,
+    .rule-conditions {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
         min-inline-size: 0;
+    }
+
+    .rule-only-if {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .rule-joiner {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .rule-condition.is-group > .rule-conditions {
+        padding-inline-start: 0.65rem;
+        border-inline-start: 2px solid var(--color-base-300);
+    }
+
+    .rule-table .rule-ran {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.25rem;
     }
 
     /* A narrow list stacks each Rule: its name, switch and menu on one line, then when, then. */
@@ -2266,13 +2884,19 @@
             padding: 0;
         }
 
-        .rule-table.item-table.item-table .list-row > :is(.rule-when, .rule-then) {
+        .rule-table.item-table.item-table .list-row > :is(.rule-when, .rule-then, .rule-ran) {
             grid-column: 1 / -1;
             align-items: baseline;
         }
 
         .rule-table.item-table.item-table .list-row > .rule-when { grid-row: 2; }
         .rule-table.item-table.item-table .list-row > .rule-then { grid-row: 3; }
+
+        .rule-table.item-table.item-table .list-row > .rule-ran {
+            grid-row: 4;
+            flex-flow: row wrap;
+            justify-content: flex-start;
+        }
 
         .rule-table :is(.rule-when, .rule-then) > .cell-words {
             flex: none;
@@ -2350,6 +2974,86 @@
     .rule-step-order {
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
+    }
+
+    .rule-reach {
+        max-inline-size: 36rem;
+    }
+
+    /* What a Rule did: the task, when, what set it off and each action, ticked or marked as skipped. */
+    .run-table { --item-columns: minmax(0, 4fr) 8rem minmax(0, 4fr) minmax(0, 6fr); --item-indent: 0rem; }
+
+    .run-table :is(.item-name, .item-cell) {
+        padding-block: 0.6rem;
+        overflow-wrap: anywhere;
+    }
+
+    .run-table .item-name > a {
+        white-space: normal;
+    }
+
+    .run-table :is(.run-cause, .run-did) {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.25rem;
+    }
+
+    @container item-table (width < 38rem) {
+        .run-table.item-table.item-table .list-row > :is(.run-cause, .run-did) {
+            flex: 1 0 100%;
+        }
+
+        .run-table.item-table.item-table .list-row > .run-cause {
+            flex-flow: row wrap;
+            justify-content: flex-start;
+        }
+    }
+
+    .run-action {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.4rem;
+    }
+
+    .run-action > svg {
+        flex: none;
+        margin-block-start: 0.2rem;
+    }
+
+    .run-words {
+        display: flex;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    .run-skipped {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    /* The ready Rules a project without any is offered. */
+    .rule-examples {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+        gap: 0.75rem;
+        margin-block-start: 0.75rem;
+    }
+
+    .rule-example {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        block-size: 100%;
+        padding: 0.9rem 1rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        overflow-wrap: anywhere;
+    }
+
+    .rule-example:hover {
+        border-color: var(--color-primary);
+        background: color-mix(in oklab, var(--color-base-content) 3%, transparent);
     }
 
     .rule-choices {
@@ -3277,24 +3981,24 @@
         min-block-size: 2.25rem;
     }
 
-    .page-head:has(> .name-tile) {
+    .page-head:has(> :is(.name-tile, .avatar-initials)) {
         margin-block: -0.35rem -0.65rem;
     }
 
-    /* The heads of a project, a team and a portfolio are one height, so that their tabs stand in one place. */
+    /* The heads of a project, a team, a portfolio and a person are one height, so that their tabs stand in one place. */
     @media (width >= 40rem) {
-        .page-head:has(> .name-tile) {
+        .page-head:has(> :is(.name-tile, .avatar-initials)) {
             min-block-size: 3.635rem;
         }
     }
 
     /* On a phone the facts wrap to more lines, and the tile stays beside the name. */
     @media (width < 40rem) {
-        .page-head:has(> .name-tile) {
+        .page-head:has(> :is(.name-tile, .avatar-initials)) {
             align-items: flex-start;
         }
 
-        .page-head > :is(.name-tile, .page-actions) {
+        .page-head > :is(.name-tile, .avatar-initials, .page-actions) {
             margin-block-start: 0.3rem;
         }
 
@@ -3310,6 +4014,12 @@
         .page-actions:has(> a) {
             flex-basis: 100%;
         }
+    }
+
+    .page-head > .avatar-initials {
+        inline-size: 2.25rem;
+        block-size: 2.25rem;
+        font-size: 0.875rem;
     }
 
     .page-head-text {
@@ -5027,7 +5737,7 @@
         margin-inline-start: -0.75rem;
     }
 
-    .search-panel .filter-condition {
+    .search-panel .filter-condition > div {
         align-items: flex-start;
     }
 
@@ -6253,6 +6963,260 @@
     .board-card[data-highlighted] {
         border-radius: var(--radius-box);
         outline-offset: -1px;
+    }
+
+    /* The Command palette: a box near the top that keeps its height. */
+    .modal.palette {
+        place-items: start center;
+    }
+
+    .modal-box.palette-box {
+        display: flex;
+        flex-direction: column;
+        inline-size: 100%;
+        max-inline-size: 40rem;
+        block-size: min(30rem, 76dvh);
+        margin-block-start: 12dvh;
+        overflow: hidden;
+    }
+
+    .palette-field {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 0.625rem;
+        min-block-size: 3.25rem;
+        padding-inline: 1rem 3rem;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .palette-field > input {
+        flex: 1;
+        min-inline-size: 0;
+        block-size: 3.25rem;
+        background: transparent;
+        font-size: 1rem;
+        outline: none;
+        text-overflow: ellipsis;
+    }
+
+    .palette-list {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-block-size: 0;
+    }
+
+    .palette-groups {
+        flex: 1;
+        min-block-size: 0;
+        padding: 0.375rem;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .palette-heading {
+        padding: 0.5rem 0.55rem 0.25rem;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .palette-option {
+        min-block-size: 2.5rem;
+        cursor: pointer;
+        scroll-margin-block: 2rem 0.375rem;
+    }
+
+    .palette-option[aria-selected=true] {
+        background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+    }
+
+    /* As wide as a project's tile and a person's avatar. */
+    .palette-mark {
+        display: grid;
+        flex: none;
+        place-items: center;
+        inline-size: 1.5rem;
+        opacity: 0.7;
+    }
+
+    .palette-option :is(.name-tile, .avatar-initials) {
+        flex: none;
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+        border-radius: 0.375rem;
+        font-size: 0.6875rem;
+    }
+
+    .palette-option .avatar-initials {
+        border-radius: 50%;
+    }
+
+    .palette-name {
+        flex: 0 1 auto;
+        min-inline-size: 3rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .palette-note {
+        flex-shrink: 0;
+    }
+
+    .palette-keys {
+        flex: none;
+        margin-inline-start: auto;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.75rem;
+    }
+
+    .palette-search {
+        flex: none;
+        padding: 0.375rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .palette-waiting {
+        padding-inline: 0.55rem;
+    }
+
+    .palette-waiting > .placeholder-row {
+        min-block-size: 2.5rem;
+    }
+
+    .palette-none {
+        padding: 0.5rem 0.55rem;
+        font-size: 0.875rem;
+    }
+
+    @media (width < 40rem) {
+        .modal-box.palette-box {
+            max-inline-size: none;
+            block-size: 80dvh;
+            margin-block-start: 0;
+            border-inline: 0;
+            border-start-start-radius: 0;
+            border-start-end-radius: 0;
+        }
+    }
+
+    /* The rows and cards of a Selection, one of which may be highlighted too. */
+    .task-item[data-selected] > .list-row,
+    .list-row[data-selected],
+    .item-table [data-selected],
+    .board-card[data-selected] {
+        background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+    }
+
+    .board-card[data-selected]:not([data-highlighted]) {
+        outline: 1px solid var(--color-primary);
+        outline-offset: -1px;
+    }
+
+    @media not (any-pointer: fine) {
+        .select-tasks {
+            display: none;
+        }
+    }
+
+    /* The bar stays at the bottom of the window within the column of the tasks, beside an open pane. */
+    .selection-bar-place {
+        position: sticky;
+        inset-block-end: 1rem;
+        z-index: 30;
+        container-type: inline-size;
+        margin-block-start: auto;
+        pointer-events: none;
+    }
+
+    .selection-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        inline-size: fit-content;
+        max-inline-size: 100%;
+        margin-inline: auto;
+        padding: 0.375rem 0.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+        pointer-events: auto;
+    }
+
+    .selection-bar-line {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .selection-bar-count {
+        padding-inline: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .selection-bar-clear {
+        margin-inline-start: 0.25rem;
+    }
+
+    .selection-bar .btn.btn-sm {
+        --aim: 2.15rem;
+        min-block-size: var(--aim);
+        min-inline-size: var(--aim);
+        white-space: nowrap;
+    }
+
+    /* A dimmed action can still be pressed, to say what stops it. */
+    .btn[aria-disabled="true"] {
+        opacity: 0.55;
+        color: var(--color-base-content);
+        pointer-events: auto;
+    }
+
+    @container (width < 42rem) {
+        .selection-bar .selection-bar-line > .btn > .btn-words:not(.btn-main-words) {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+
+        .selection-bar-count {
+            padding-inline: 0.25rem;
+        }
+    }
+
+    @container (width < 28rem) {
+        .selection-bar .selection-bar-line > .btn > .btn-main-words {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+    }
+
+    /* Messages stand above the bar. */
+    body:has(.selection-bar) :is(#undo-message, .shortcut-message) {
+        inset-block-end: 7rem;
+    }
+
+    .selection-note {
+        margin-block-start: 0.375rem;
+        padding: 0.375rem 0.75rem;
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+        font-size: 0.875rem;
+    }
+
+    /* An Intake without a name has only the menu above its requests. */
+    .intake-heading:empty {
+        display: none;
     }
 
     .shortcut-message {
@@ -10370,11 +11334,11 @@
         font-size: 0.75rem;
     }
 
-    .editor-link-actions {
+    .editor-actions {
         min-inline-size: 0;
     }
 
-    .editor-link-actions:popover-open {
+    .editor-actions:popover-open {
         display: flex;
         flex-wrap: wrap;
         gap: 0.125rem;
@@ -10451,14 +11415,68 @@
         text-align: end;
     }
 
-    .editor-text img.is-missing {
-        min-inline-size: 6rem;
+    /* A picture or an audio file in the text. Its name is drawn, not written. */
+    .editor-file-name::before,
+    .editor-file-name > .badge::before {
+        content: attr(data-name);
+        unicode-bidi: isolate;
+    }
+
+    .editor-file:has(audio) {
+        display: inline-flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        inline-size: 20rem;
+        max-inline-size: 100%;
+        vertical-align: top;
+    }
+
+    .editor-file.is-missing {
+        display: inline-flex;
+        align-items: center;
+        max-inline-size: 100%;
         border: 1px dashed var(--color-base-300);
         border-radius: var(--radius-field);
         padding: 1rem;
     }
 
-    .editor-text :is(img, .mention, hr).ProseMirror-selectednode {
+    .editor-file-name > .badge {
+        margin-inline-start: 0.5rem;
+    }
+
+    /* Where a file on its way will stand. */
+    .editor-upload {
+        margin-inline: 0.25rem;
+        vertical-align: middle;
+    }
+
+    .editor-box.is-dropping {
+        border-radius: var(--radius-field);
+        outline: 2px dashed var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .editor-uploads {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.875rem;
+    }
+
+    .editor-uploads > li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(4rem, 10rem);
+        align-items: center;
+        gap: 0.75rem;
+        overflow-wrap: anywhere;
+    }
+
+    .composer .editor-uploads {
+        padding: 0.25rem 0.75rem;
+    }
+
+    .editor-text .ProseMirror-selectednode > :is(img, .editor-file-name),
+    .editor-text :is(.mention, hr).ProseMirror-selectednode {
         border-radius: var(--radius-field);
         outline: 2px solid var(--color-primary);
     }
@@ -10698,7 +11716,7 @@
     }
 
     /* Until the person writes or attaches something, the box is one line with its two icons at the end. */
-    .composer-box:not(:focus-within, :has(#comment-files, #comment-draft)):has(textarea:placeholder-shown) {
+    .composer-box:not(:focus-within, :has(#comment-files, #comment-draft, .editor-uploads, [role=alert])):has(textarea:placeholder-shown) {
         flex-direction: row;
         align-items: center;
 

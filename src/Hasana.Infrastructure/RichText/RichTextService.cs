@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Resources;
 using Hasana.Application.Attachments;
 using Hasana.Application.Extensions;
+using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Teams;
@@ -179,7 +180,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     {
         Dictionary<MentionLink, LinkedItem> items = new();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, links.IdsOf(MentionKind.Person), _ => null), items, cancellationToken);
+        await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, links.IdsOf(MentionKind.Person), PersonLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, links.IdsOf(MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, links.IdsOf(MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Portfolio>(db.Portfolios.Where(scope.Portfolios), MentionKind.Portfolio, links.IdsOf(MentionKind.Portfolio), PortfolioLink.PathOf), items, cancellationToken);

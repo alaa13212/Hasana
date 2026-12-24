@@ -1,5 +1,5 @@
 <ActionButton Id="@Id" Class="@($"btn-ghost {Class}".TrimEnd())" Text="@Text" LeadingIcon="Icon" IsDisabled="IsDisabled" OnClick="OnClick" ChildContent="ChildContent"
-              popovertarget="@MoreActionsMenu.ContentIdOf(MenuId)" popovertargetaction="hide"/>
+              popovertarget="@MoreActionsMenu.ContentIdOf(MenuId)" popovertargetaction="hide" aria-disabled="@(IsBlocked ? "true" : null)"/>
 
 @code {
     /// <summary>The element id of the item.</summary>
@@ -25,6 +25,10 @@
     /// <summary>Whether the action is not open now.</summary>
     [Parameter]
     public bool IsDisabled { get; set; }
+
+    /// <summary>Whether the item is dimmed though it can be pressed, to say what stops its action.</summary>
+    [Parameter]
+    public bool IsBlocked { get; set; }
 
     /// <summary>What the item shows in place of its icon and words, for words a person typed; null to show those.</summary>
     [Parameter]

@@ -15,27 +15,32 @@ namespace Hasana.Infrastructure.Reviews;
 
 internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
 {
-    public Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken) =>
-        db.WorkReviews
-            .Include(review => review.Deliverables.OrderBy(deliverable => deliverable.Id)).ThenInclude(deliverable => deliverable.Reviewers)
-            .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Verdicts)
-            .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Attachments)
-            .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Asks)
-            .AsSplitQuery()
-            .SingleOrDefaultAsync(review => review.TaskId == taskId, cancellationToken);
+    /// <summary>The Work reviews with their deliverables, reviewers, rounds and verdicts.</summary>
+    private IQueryable<WorkReview> WholeReviews => db.WorkReviews
+        .Include(review => review.Deliverables.OrderBy(deliverable => deliverable.Id)).ThenInclude(deliverable => deliverable.Reviewers)
+        .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Verdicts)
+        .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Attachments)
+        .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Asks)
+        .AsSplitQuery();
 
-    public async Task<TaskReviewState> FindStateAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        WorkReview? review = await FindAsync(task.Id, cancellationToken);
-        List<DecisionRequest> decisions = await db.DecisionRequests
-            .Include(decision => decision.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Options.OrderBy(option => option.Position))
-            .Include(decision => decision.Rounds).ThenInclude(round => round.Asks)
-            .Where(decision => decision.TaskId == task.Id)
-            .OrderBy(decision => decision.Id)
-            .AsSplitQuery()
-            .ToListAsync(cancellationToken);
-        return new TaskReviewState(review, decisions, task.Project.ShouldCompleteOnApproval) { Return = await types.ReadReturnAsync(task, cancellationToken) };
-    }
+    /// <summary>The Decision requests with their rounds, the first asked first.</summary>
+    private IQueryable<DecisionRequest> WholeDecisions => db.DecisionRequests
+        .Include(decision => decision.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Options.OrderBy(option => option.Position))
+        .Include(decision => decision.Rounds).ThenInclude(round => round.Asks)
+        .OrderBy(decision => decision.Id)
+        .AsSplitQuery();
+
+    public Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken) =>
+        WholeReviews.SingleOrDefaultAsync(review => review.TaskId == taskId, cancellationToken);
+
+    public async Task<TaskReviewState> FindStateAsync(TaskItem task, CancellationToken cancellationToken) =>
+        (await FindStatesAsync([task], cancellationToken))[task.Id] with { Return = await types.ReadReturnAsync(task, cancellationToken) };
+
+    public Task<IReadOnlyDictionary<long, TaskReviewState>> FindStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken) =>
+        StatesOfAsync(tasks, new ReviewSource(WholeReviews, WholeDecisions), cancellationToken);
+
+    public Task<IReadOnlyDictionary<long, TaskReviewState>> ReadStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken) =>
+        StatesOfAsync(tasks, new ReviewSource(WholeReviews.AsNoTrackingWithIdentityResolution(), WholeDecisions.AsNoTrackingWithIdentityResolution()), cancellationToken);
 
     public async Task<IReadOnlyList<DecisionRequestView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
@@ -87,6 +92,14 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables));
     }
 
+    private static async Task<IReadOnlyDictionary<long, TaskReviewState>> StatesOfAsync(IReadOnlyCollection<TaskItem> tasks, ReviewSource source, CancellationToken cancellationToken)
+    {
+        long[] ids = tasks.Select(task => task.Id).ToArray();
+        Dictionary<long, WorkReview> reviews = await source.Reviews.Where(review => ids.Contains(review.TaskId)).ToDictionaryAsync(review => review.TaskId, cancellationToken);
+        ILookup<long, DecisionRequest> decisions = (await source.Decisions.Where(decision => ids.Contains(decision.TaskId)).ToListAsync(cancellationToken)).ToLookup(decision => decision.TaskId);
+        return tasks.ToDictionary(task => task.Id, task => new TaskReviewState(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval));
+    }
+
     /// <summary>The ids of the projects the caller may read among those of the Recorded decisions that supersede <paramref name="decisions" />.</summary>
     private async Task<HashSet<long>> ReadableSupersedingProjectsAsync(List<DecisionRequest> decisions, CancellationToken cancellationToken)
     {
@@ -105,4 +118,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
 
         return (await db.ReadTeamTreeAsync(cancellationToken), await db.ReadStandingAsync(personId, cancellationToken));
     }
+
+    /// <summary>The Work reviews and the Decision requests to read tasks' states from.</summary>
+    private readonly record struct ReviewSource(IQueryable<WorkReview> Reviews, IQueryable<DecisionRequest> Decisions);
 }

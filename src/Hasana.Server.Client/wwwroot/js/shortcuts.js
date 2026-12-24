@@ -1,15 +1,17 @@
 const ROWS = "[data-shortcut-rows]";
 const COLUMNS = "[data-shortcut-rows=columns]";
+const SELECTABLE = "[data-shortcut-rows][data-selectable]";
+const SELECTION = "[data-selected]";
 const HIGHLIGHTED = "data-highlighted";
 
 /** The name of a row, which opens it, and what does so in a row without one. */
-const ROW_NAME = ".row-link, .task-name, .card-link";
+export const ROW_NAME = ".row-link, .task-name, .card-link";
 const ROW_OPENER = "a[href], button";
 
 const ANYWHERE = "body";
 
 /** What must be on the page for a key to do anything, in the order of ShortcutReach. */
-const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`];
+const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];
 
 const DIALOG = "dialog[open], [role=dialog]";
 const MENU_BACKDROP = "[data-menu-backdrop]";
@@ -46,6 +48,11 @@ const MODIFIERS = ["Shift", "Control", "Alt", "Meta", "CapsLock"];
 /** How long after the first key of two the second still counts. */
 const SEQUENCE_MS = 1500;
 
+const SHIFT = "Shift";
+
+/** How long after one press of Shift the next still makes two. */
+const DOUBLE_PRESS_MS = 500;
+
 /** Whether the keyboard is a Mac's, where Cmd stands for Ctrl. */
 export function isMac() {
     return /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform);
@@ -79,19 +86,28 @@ export function listen(keys, receiver) {
     const hasCommand = isMac();
     let areLettersOn = true;
     let first = null;
+    let shift = null;
     let paneClose = null;
     let isLatin = null;
     let running = 0;
 
     const on = (type, handle, isCaptured) => window.addEventListener(type, handle, { capture: isCaptured, signal: removal.signal });
-    on("pointerdown", () => first = null, true);
+    on("pointerdown", () => first = shift = null, true);
     on("keydown", event => {
+        shift = pressShift(event, shift);
         isLatin = isLayoutChanger(event, hasCommand) ? null : isLayoutLatin(event, isLatin);
         paneClose = event.key === "Escape" && !event.isComposing ? takeEscape(event) : null;
     }, true);
+    on("keyup", event => {
+        const pressed = shift;
+        shift = releaseShift(event, shift);
+        const found = pressed?.isSecond && !shift && event.timeStamp - pressed.at < DOUBLE_PRESS_MS && keys.find(key => key.after === SHIFT && key.key === SHIFT);
+        if (found && mayAct(found, event))
+            run(found.shortcut);
+    }, true);
     on("blur", event => {
         if (event.target === window)
-            isLatin = null;
+            isLatin = shift = null;
     }, true);
     on("keydown", event => {
         if (!event.key || event.defaultPrevented || event.isComposing || MODIFIERS.includes(event.key))
@@ -139,12 +155,15 @@ export function listen(keys, receiver) {
         if ((key.isPlainCharacter && !areLettersOn) || !document.querySelector(reach) || (event.repeat && reach === ANYWHERE))
             return false;
 
-        if (document.querySelector(DIALOG))
+        if (document.querySelector(DIALOG) && !key.isHeardInDialogs)
             return false;
 
-        const isSpare = key.isWithControl && reach === ANYWHERE;
+        const isSpare = key.isHeardInDialogs || (key.isWithControl && reach === ANYWHERE);
         if (!isSpare && (isTyping(target) || document.querySelector(`${MENU_BACKDROP}, ${POPOVER}`)))
             return false;
+
+        if (reach === SELECTION)
+            return getSelection().isCollapsed;
 
         if (key.key.startsWith("Arrow"))
             return !target.closest?.(ARROWED);
@@ -163,22 +182,38 @@ export function listen(keys, receiver) {
     };
 }
 
+/** The press of Shift under way after this key went down: the first or second of two, or null when it is another key, held down or held with others. */
+function pressShift({ key, repeat, ctrlKey, altKey, metaKey, isComposing, timeStamp }, last) {
+    if (key !== SHIFT || repeat || ctrlKey || altKey || metaKey || isComposing || last?.isDown)
+        return null;
+
+    return { at: timeStamp, isDown: true, isSecond: last !== null && timeStamp - last.at < DOUBLE_PRESS_MS };
+}
+
+/** The press of Shift that still counts after this key went up; null once the second of two is over. */
+function releaseShift({ key }, last) {
+    if (key !== SHIFT || !last)
+        return last;
+
+    return last.isSecond ? null : { ...last, isDown: false };
+}
+
 function nameOf(row) {
     return row?.querySelector(ROW_NAME) ?? row?.querySelector(ROW_OPENER);
 }
 
 function isStroke(key, stroke) {
-    return key.key === stroke.key && key.isWithControl === stroke.isWithControl;
+    return key.key === stroke.key && key.isWithControl === stroke.isWithControl && key.isWithShift === stroke.isWithShift;
 }
 
-/** The key pressed as an English keyboard names it, and whether Ctrl, or Cmd on a Mac, was held; null for one held with other keys. */
+/** The key pressed as an English keyboard names it, and whether Ctrl, or Cmd on a Mac, and Shift were held; null for one held with other keys. A sign stands for itself, whatever types it. */
 function strokeOf(event, hasCommand, isLatin) {
     const isWithControl = hasCommand ? event.metaKey : event.ctrlKey;
     if (event.altKey || (hasCommand ? event.ctrlKey : event.metaKey))
         return null;
 
     const key = keyOf(event, isLatin);
-    return event.shiftKey && !SIGNS.includes(key) ? null : { key: key.length === 1 ? key.toLowerCase() : key, isWithControl };
+    return { key: key.length === 1 ? key.toLowerCase() : key, isWithControl, isWithShift: event.shiftKey && !SIGNS.includes(key) };
 }
 
 /** Whether the key is one held or pressed to change the layout. */
@@ -215,7 +250,7 @@ function physicalKey({ code, shiftKey }) {
     return code.startsWith("Key") ? code.slice("Key".length) : code;
 }
 
-function isTyping(target) {
+export function isTyping(target) {
     return target.isContentEditable || !!target.closest?.("textarea, select") || (target.matches?.("input") && !NOT_TYPED.includes(target.type));
 }
 

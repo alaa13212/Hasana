@@ -11,13 +11,17 @@ public static class ShortcutText
 {
     private const string CONTROL_KEY = "Ctrl";
     private const string COMMAND_KEY = "Cmd";
+    private const string SHIFT_KEY = "Shift";
     private const string ARIA_CONTROL_KEY = "Control";
     private const string ARIA_COMMAND_KEY = "Meta";
     private const string JOINT = "+";
 
     /// <summary>The keycaps held together for <paramref name="key" />, such as Ctrl and /.</summary>
     public static IReadOnlyList<string> CapsOf(this IShortcuts shortcuts, ShortcutKey key) =>
-        key.IsWithControl ? [shortcuts.IsMac ? COMMAND_KEY : CONTROL_KEY, CapOf(key.Key)] : [CapOf(key.Key)];
+        [.. key.IsWithControl ? [shortcuts.ControlCap()] : Array.Empty<string>(), .. key.IsWithShift ? [SHIFT_KEY] : Array.Empty<string>(), CapOf(key.Key)];
+
+    /// <summary>The keycap of Ctrl, or of Cmd on a Mac.</summary>
+    public static string ControlCap(this IShortcuts shortcuts) => shortcuts.IsMac ? COMMAND_KEY : CONTROL_KEY;
 
     /// <summary>What is printed on the key the browser calls <paramref name="key" />.</summary>
     public static string CapOf(string key) => key switch
@@ -30,10 +34,13 @@ public static class ShortcutText
         _ => key.Length == 1 ? key.ToUpperInvariant() : key,
     };
 
+    /// <summary>The first working key of <paramref name="shortcut" />; null while none works.</summary>
+    public static ShortcutKey? WorkingKeyOf(this IShortcuts shortcuts, Shortcut shortcut) => WorkingKeys(shortcuts, shortcut).FirstOrDefault();
+
     /// <summary>The hint that names the first working key of <paramref name="shortcut" />; null while none works.</summary>
     public static string? HintOf(this IStringLocalizer<Strings> localizer, IShortcuts shortcuts, Shortcut shortcut)
     {
-        if (WorkingKeys(shortcuts, shortcut).FirstOrDefault() is not { } key)
+        if (shortcuts.WorkingKeyOf(shortcut) is not { } key)
             return null;
 
         string caps = string.Join(JOINT, shortcuts.CapsOf(key));
@@ -45,7 +52,7 @@ public static class ShortcutText
     public static string? AriaKeysOf(this IShortcuts shortcuts, Shortcut shortcut)
     {
         string keys = string.Join(' ', WorkingKeys(shortcuts, shortcut).Where(key => key.After is null)
-            .Select(key => key.IsWithControl ? (shortcuts.IsMac ? ARIA_COMMAND_KEY : ARIA_CONTROL_KEY) + JOINT + key.Key : key.Key));
+            .Select(key => (key.IsWithControl ? (shortcuts.IsMac ? ARIA_COMMAND_KEY : ARIA_CONTROL_KEY) + JOINT : null) + (key.IsWithShift ? SHIFT_KEY + JOINT : null) + key.Key));
         return keys.Length == 0 ? null : keys;
     }
 

@@ -44,7 +44,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Answer();
-        Server.Answer<IRuleService, long>(service => service.SaveRuleAsync(default!, default), 83);
+        Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(83, 1));
     }
 
     public static TheoryData<string, string, RuleTrigger> Sentences()
@@ -68,7 +68,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
 
         IRenderedComponent<ProjectRulesPage> page = Render<ProjectRulesPage>(parameters => parameters.Add(rules => rules.ProjectId, DefaultServerAnswers.LAUNCH));
 
-        Assert.Equal(sentence, page.Find("#rules .rule-when > span:last-child").TextContent);
+        Assert.Equal(sentence, page.Find("#rules .rule-starts > p").TextContent);
     }
 
     [Theory]
@@ -209,7 +209,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         }
 
         Answer([.. complete]);
-        string[] told = [.. Render<ProjectRulesPage>(parameters => parameters.Add(rules => rules.ProjectId, DefaultServerAnswers.LAUNCH)).FindAll("#rules .rule-when > span:last-child").Select(cell => cell.TextContent)];
+        string[] told = [.. Render<ProjectRulesPage>(parameters => parameters.Add(rules => rules.ProjectId, DefaultServerAnswers.LAUNCH)).FindAll("#rules .rule-starts > p").Select(cell => cell.TextContent)];
         Assert.Equal(complete.Count, told.Length);
         IStringLocalizer<Strings> words = Services.GetRequiredService<IStringLocalizer<Strings>>();
         foreach ((RuleTrigger trigger, string sentence) in complete.Zip(told))

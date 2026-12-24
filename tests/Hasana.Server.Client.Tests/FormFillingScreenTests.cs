@@ -241,6 +241,20 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         Assert.Equal(new[] { made, changed, opened, closed }.Select(words => $"Mona Al-Saud {words}"), list.FindAll(".activity-text").Select(line => Flat(line.TextContent)));
     }
 
+    [Theory]
+    [InlineData("en", "made the form “Banner” send to Film's Intake", "made the form “Banner” assign nobody")]
+    [InlineData("ar", "جعل النموذج «Banner» يُرسل إلى طلبات فريق Film", "جعل النموذج «Banner» لا يُسند إلى أحد")]
+    public void Project_activity_tells_where_a_form_came_to_send(string code, string sendsTo, string nobody)
+    {
+        UseLanguage(code);
+        ProjectActivityView[] latest = new[] { "Film", null }.Select(team =>
+            new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.FormTargetChanged, null, null) { FromLabelOrName = "Banner", ToLabelOrName = team }).ToArray();
+
+        IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters.Add(shown => shown.ProjectId, 1).Add(shown => shown.Latest, latest));
+
+        Assert.Equal(new[] { sendsTo, nobody }.Select(words => $"Mona Al-Saud {words}"), list.FindAll(".activity-text").Select(line => Flat(line.TextContent)));
+    }
+
     private static void Pick(IRenderedComponent<FormPage> page, string day)
     {
         page.Find("#question-2").Click();

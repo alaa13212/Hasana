@@ -18,10 +18,10 @@ public sealed record ProjectActivityView(ActorSummary Actor, DateTimeOffset At, 
     /// <summary>The person whose role changed.</summary>
     public PersonSummary? RolePerson { get; init; }
 
-    /// <summary>The role's label before, the name of the Key resource taken off, or the title of the Status update deleted.</summary>
+    /// <summary>The role's label before, the name of the Key resource taken off, the title of the Status update deleted, or the name of the Form that sends elsewhere.</summary>
     public string? FromLabelOrName { get; init; }
 
-    /// <summary>The role's label after, the name of the Key resource added or restored, the title of the Status update posted, what a Recorded decision decided, or the name of the Milestone, Form or Rule.</summary>
+    /// <summary>The role's label after, the name of the Key resource added or restored, the title of the Status update posted, what a Recorded decision decided, the name of the Milestone, Form or Rule, or that of the team whose Intake a Form came to send to, null for nobody.</summary>
     public string? ToLabelOrName { get; init; }
 
     /// <summary>The Shift mode before a Shift mode change.</summary>

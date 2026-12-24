@@ -39,6 +39,12 @@ internal interface INoticeProducer
     /// <summary>Tells the leads and Dispatchers of the team with <paramref name="teamId" /> itself, apart from the caller, that <paramref name="task" /> landed in its Intake.</summary>
     Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells the leads and Dispatchers of the team with <paramref name="teamId" />, and while it has no lead those of the nearest team above with one, apart from the caller,
+    ///     that a Form of the team made <paramref name="task" /> and assigned it to nobody.
+    /// </summary>
+    Task ProduceFormTaskUnassignedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
     /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>
     Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken);
 
@@ -192,17 +198,20 @@ internal interface INoticeProducer
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
     Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
-    Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken);
+    /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
+    Task ProduceAddedToPortfolioAsync(long portfolioId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were named owner of the goal with <paramref name="goalId" />.</summary>
     Task ProduceNamedGoalOwnerAsync(long goalId, long personId, CancellationToken cancellationToken);
 
+    /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Goal member of the goal with <paramref name="goalId" />.</summary>
+    Task ProduceAddedToGoalAsync(long goalId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
+
     /// <summary>Tells the people <paramref name="goal" />'s description mentions, and the leads and Dispatchers of the teams it mentions, where <paramref name="previous" /> did not.</summary>
     Task ProduceGoalDescriptionMentionsAsync(Goal goal, string previous, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people asked to act for the team with <paramref name="teamId" />, apart from the requester, of the saved <paramref name="request" />.</summary>
-    Task ProduceAccessRequestedAsync(AccessRequest request, long teamId, CancellationToken cancellationToken);
+    /// <summary>Tells the people who answer for the team with <paramref name="teamId" />, or the workspace admins when it is null, apart from the requester, of the saved <paramref name="request" />.</summary>
+    Task ProduceAccessRequestedAsync(AccessRequest request, long? teamId, CancellationToken cancellationToken);
 
     /// <summary>Tells the requester, and nobody else, that the caller granted or declined the saved <paramref name="request" />.</summary>
     Task ProduceAccessAnsweredAsync(AccessRequest request, CancellationToken cancellationToken);

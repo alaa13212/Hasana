@@ -29,7 +29,7 @@ public sealed class Person : INamed, ISearchable
     /// <summary>The language the person reads Hasana in, which their emails and notices use.</summary>
     public Language Language { get; set; } = Language.WORKSPACE_DEFAULT;
 
-    /// <summary>Whether the Shortcuts that are plain letters or signs work for the person.</summary>
+    /// <summary>Whether the Shortcuts that are plain letters or signs, or Shift pressed twice, work for the person.</summary>
     public bool HasLetterShortcuts { get; set; } = true;
 
     /// <summary>

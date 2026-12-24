@@ -34,6 +34,9 @@ public sealed class FormQuestion : IWorkRecord, IPositioned
 
     public bool IsRequired { get; set; }
 
+    /// <summary>Whether the option picked says which section the task goes in.</summary>
+    public bool IsSectionPicker { get; set; }
+
     /// <summary>The smallest number the answer may be; null for any.</summary>
     public decimal? MinNumber { get; set; }
 

@@ -10,6 +10,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Comments
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Likes
@@ -18,6 +19,8 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
@@ -27,7 +30,9 @@
 @inject IDraftService Drafts
 @inject IOrganisationCalendar OrganisationCalendar
 @inject TimeProvider Clock
+@inject ISelection Selection
 @inject IBrowserDocument Document
+@inject IRecentItems Recent
 @inject IBrowserElements Elements
 @inject IChangeFeed LiveFeed
 @inject NavigationManager Navigation
@@ -128,6 +133,7 @@
         }
     </Tools>
     <Head>
+        <SelectionNote/>
         <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
         @if (_task?.ParentId is { } parentId && _parent is not null)
         {
@@ -324,6 +330,8 @@
                     <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
 
+                <TaskWizardRounds Detail="task"/>
+
                 <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
 
                 <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
@@ -450,6 +458,9 @@
             return;
 
         ResetName();
+        if (Me is not null)
+            await Recent.AddAsync(Me.Id, new MentionLink(MentionKind.Task, TaskId));
+
         await _description.ReadAsync(_task);
     }
 
@@ -524,7 +535,7 @@
             ResetName();
 
         if (_task is not null && _descriptionView is not null)
-            await _descriptionView.RefreshPicturesAsync();
+            await _descriptionView.RefreshFilesAsync();
 
         await _description.ReadAsync(_task);
     }
@@ -615,7 +626,7 @@
         _toFocus = TaskRelated.INPUT_ID;
     }
 
-    private Task SaveNameAsync(TaskRenameForm form) => TaskService.RenameTaskAsync(form, CancellationToken.None);
+    private Task SaveNameAsync(TaskRenameForm form) => Selection.RenameAsync(() => TaskService.RenameTaskAsync(form, CancellationToken.None));
 
     private Task DeleteAsync()
     {

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Hasana.Application.Activity;
+using Hasana.Application.ActivityGrids;
 using Hasana.Application.GitHub;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
@@ -149,6 +150,8 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
         Assert.Contains(await FeedAsync(), entry => entry.Actor == BY_GITHUB);
         Assert.Equal(BY_GITHUB, Assert.Single(await ItemsAsync(_mona), item => item.Kind == NoticeKind.PullRequestApproved).Actor);
+        ActivityGridView grid = await _workspace.Server.Api<IActivityGridService>(_sara.Browser).GetAsync(new ActivityGridQuery { Subject = new ActivityGridSubject(ActivityGridSubjectKind.Project, _project) }, Ct);
+        Assert.Equal((FinishedWorkKind.TaskClosed, 1), Assert.Single(grid.Days).Counts.Select(count => (count.Kind, count.Count)).Single());
     }
 
     [Fact]

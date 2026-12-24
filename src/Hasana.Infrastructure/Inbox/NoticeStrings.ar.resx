@@ -219,6 +219,12 @@
   <data name="MentionedYourTeamInGoal" xml:space="preserve">
     <value>ذكر {0} فريق {2} في وصف الهدف {7}</value>
   </data>
+  <data name="AddedToGoal" xml:space="preserve">
+    <value>أضافك {0} إلى الهدف {7}</value>
+  </data>
+  <data name="FormTaskUnassigned" xml:space="preserve">
+    <value>أرسل {0} المهمة {1} عبر نموذج، ولم تُسنَد إلى أحد</value>
+  </data>
   <data name="CommentedOnStatusUpdate" xml:space="preserve">
     <value>علّق {0} على تحديث الحالة الذي نشرته لمشروع {7}</value>
   </data>
@@ -273,7 +279,31 @@
   <data name="PortfolioPrivate" xml:space="preserve">
     <value>محفظة خاصة لفريق {0}</value>
   </data>
+  <data name="GoalNamed" xml:space="preserve">
+    <value>الهدف {0}</value>
+  </data>
+  <data name="GoalPrivate" xml:space="preserve">
+    <value>هدف خاص لفريق {0}</value>
+  </data>
+  <data name="GoalPrivateOfOrganisation" xml:space="preserve">
+    <value>هدف خاص للمنظمة</value>
+  </data>
   <data name="ARule" xml:space="preserve">
     <value>إحدى القواعد</value>
+  </data>
+  <data name="MoreAboutTaskOne" xml:space="preserve">
+    <value>وإشعار آخر عن هذه المهمة</value>
+  </data>
+  <data name="MoreAboutTaskTwo" xml:space="preserve">
+    <value>وإشعاران آخران عن هذه المهمة</value>
+  </data>
+  <data name="MoreAboutTaskFew" xml:space="preserve">
+    <value>و{0} إشعارات أخرى عن هذه المهمة</value>
+  </data>
+  <data name="MoreAboutTaskMany" xml:space="preserve">
+    <value>و{0} إشعارًا آخر عن هذه المهمة</value>
+  </data>
+  <data name="MoreAboutTaskOther" xml:space="preserve">
+    <value>و{0} إشعار آخر عن هذه المهمة</value>
   </data>
 </root>

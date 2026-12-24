@@ -1,3 +1,4 @@
+using Hasana.Domain.Comments;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
@@ -19,9 +20,6 @@ public interface IBrowserTextArea
     ///     text; null when the browser could not.
     /// </summary>
     Task<string?> FormatAsync(ElementReference textArea, EditorFormat format);
-
-    /// <summary>Puts <paramref name="markdown" /> where the cursor of <paramref name="textArea" /> is and answers the text box's new text; null when the browser could not.</summary>
-    Task<string?> InsertAsync(ElementReference textArea, string markdown);
 
     /// <summary>The link at the cursor of <paramref name="textArea" />, or the selected words with no address.</summary>
     Task<LinkText> ReadLinkAsync(ElementReference textArea);
@@ -47,12 +45,30 @@ public interface IBrowserTextArea
     /// <summary>Shows <paramref name="box" /> at the cursor of <paramref name="textArea" />; null once none is on the page.</summary>
     Task ShowBoxAsync(ElementReference textArea, EditorBox? box);
 
-    /// <summary>Asks again for each picture in the text of <paramref name="textArea" /> that did not show.</summary>
-    Task RefreshPicturesAsync(ElementReference textArea);
+    /// <summary>Asks again for each file in the text of <paramref name="textArea" /> that did not show.</summary>
+    Task RefreshFilesAsync(ElementReference textArea);
 
     /// <summary>
-    ///     Runs <paramref name="pasted" /> each time pictures, with no text, are pasted into <paramref name="textArea" />, which then
-    ///     holds them for <see cref="IBrowserFiles.SendAsync" />; dispose once the text box is gone.
+    ///     Takes the file at <paramref name="address" /> out of the text of <paramref name="textArea" />, with the cursor left where it is, and answers
+    ///     the text box's new text; null when no formatted editor shows the text.
     /// </summary>
-    Task<IDisposable> WatchPastedImagesAsync(ElementReference textArea, Func<Task> pasted);
+    Task<string?> RemoveFileAsync(ElementReference textArea, string address);
+
+    /// <summary>Has <paramref name="textArea" /> take what was typed in its editor up to now.</summary>
+    Task FlushAsync(ElementReference textArea);
+
+    /// <summary>Lets the person choose files for the text of <paramref name="textArea" />, which <see cref="EditorSettings.FilesOffered" /> then hears of.</summary>
+    Task PickFilesAsync(ElementReference textArea);
+
+    /// <summary>Takes the files picked in <paramref name="source" />, a file input, for the text of <paramref name="textArea" />, as if they were chosen there.</summary>
+    Task OfferFilesAsync(ElementReference textArea, ElementReference source);
+
+    /// <summary>
+    ///     Puts what stands for <paramref name="file" /> where it was pasted, dropped or chosen in <paramref name="textArea" />, and answers
+    ///     the text box's new text; null when the browser could not.
+    /// </summary>
+    Task<string?> PutFileAsync(ElementReference textArea, FileInText file);
+
+    /// <summary>Shows the picture selected in <paramref name="textArea" /> in <paramref name="size" /> and answers the text box's new text; null when the browser could not.</summary>
+    Task<string?> SetPictureSizeAsync(ElementReference textArea, PictureSize size);
 }

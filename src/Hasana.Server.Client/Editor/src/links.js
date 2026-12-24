@@ -3,6 +3,11 @@ import { TextSelection } from "@milkdown/kit/prose/state";
 /** What the meta of a change says when it set or took away a link, after which the words before the cursor are not linked again. */
 export const LINKED = "linked";
 
+/** What the addresses that a link opens match, those of schemes. */
+export function openedAddresses(schemes) {
+    return new RegExp(`^(?:${schemes.join("|")}):`, "i");
+}
+
 /** The text of the paragraph before the cursor, with one letter for each piece in it; null in code and while something is selected. */
 export function textBefore(state) {
     const { empty, $from } = state.selection;

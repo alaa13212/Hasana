@@ -19,7 +19,7 @@ public interface IFormService
     /// <summary>A Form as whoever may change it edits it.</summary>
     Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the texts and questions of a Form; answers the ids of its questions and their options, in the order they are asked.</summary>
+    /// <summary>Replaces the texts, questions and target of a Form; answers the ids of its questions and their options, in the order they are asked.</summary>
     Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken);
 
     /// <summary>Opens or closes a Form.</summary>
@@ -29,7 +29,7 @@ public interface IFormService
     Task<OpenFormView> GetOpenFormAsync(long formId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a task of the answers in the Intake of the team that owns the Form's project. Refuses with <see cref="Refusal.FormChanged" /> answers to an
+    ///     Makes a task of the answers and sends it where the Form says. Refuses with <see cref="Refusal.FormChanged" /> answers to an
     ///     earlier version, and with an <see cref="AnswersRefusedException" /> answers that are missing or wrong.
     /// </summary>
     Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken);

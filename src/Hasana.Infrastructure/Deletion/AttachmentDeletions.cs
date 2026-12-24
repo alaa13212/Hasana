@@ -11,12 +11,13 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted attachments.</summary>
-internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskRemoval removal, IDeletedContainers containers, IRichText richText) : IDeletedKindHandler
+internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskRemoval removal, IDeletedContainers containers, IWizardAnswerKeeper wizardAnswers, IRichText richText) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Attachment;
 
@@ -57,13 +58,17 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
         Func<Task> restoreToTask = async () =>
         {
             long taskId = holder.TaskId!.Value;
-            Attachment attachment = await db.Attachments.IgnoreQueryFilters().Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
+            Attachment attachment = await db.Attachments.IgnoreQueryFilters().Include(item => item.Comment).Include(item => item.Answers).SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownDeletedItem);
             TaskItem task = await db.Tasks.SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken) ?? throw new RefusedException(Refusal.DeletedWithin);
             if (attachment.Comment is { IsDeleted: true })
                 throw new RefusedException(Refusal.DeletedWithin);
 
-            attachment.Restore();
+            if (attachment.Answers is null)
+                attachment.Restore();
+            else
+                await wizardAnswers.RestoreAsync(attachment, cancellationToken);
+
             if (attachment.CommentId is null)
                 activity.Record(task, new ActivityChange(attachment.IsOnRound ? ActivityKind.ReviewAttachmentRestored : ActivityKind.AttachmentRestored, To: attachment.Name));
         };

@@ -43,6 +43,7 @@ else
                 {
                     <LateBadge Id="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
                 }
+                <VisibilityBadge Visibility="goal.Visibility" Class="badge-sm"/>
             </Facts>
         </PageHeading>
 
@@ -51,28 +52,30 @@ else
         <div @key="goal.Id" id="goal" class="overview">
             <div class="overview-main">
                 <GoalProgressSection Goal="goal" Progress="progress" OnChanged="ReloadAsync" Class="order-2"/>
+                @if (connections.HasHiddenItems)
+                {
+                    <PrivateItemsBanner Read="ReadHiddenItemsAsync" Source="connections" Class="order-2"/>
+                }
                 @if (goal.CanEdit || connections.Subgoals.Count > 0)
                 {
                     <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
-                                     Kinds="[GoalItemKind.Goal]" EmptyText="@Localizer["NoSubGoals"]" CanEdit="goal.CanEdit" OnChanged="ReloadAsync" Class="order-2">
+                                     Kinds="[GoalItemKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" CanEdit="goal.CanEdit" OnChanged="ReloadAsync" Class="order-2">
                         <Badges Context="row">
                             @if (row.Goal.IsOverdue)
                             {
                                 <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
                             }
+                            <VisibilityBadge Visibility="row.Goal.Visibility" Class="badge-sm"/>
                         </Badges>
                         <Fact Context="row">@Localizer.PeriodName(row.Goal.Period, goal.Calendar.Today)</Fact>
                     </GoalItemSection>
                 }
                 <GoalDescription Goal="goal" OnChanged="ReloadAsync" Class="order-3"/>
-                @if (goal.CanEdit || connections.Work.Count > 0 || connections.HasHiddenItems)
+                @if (goal.CanEdit || connections.Work.Count > 0)
                 {
                     <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["ConnectedWork"]" GoalId="goal.Id" Rows="connections.Work" LineOf="LineOf" FactName="@Localizer["Team"]"
-                                     Kinds="[GoalItemKind.Project, GoalItemKind.Portfolio]" EmptyText="@(connections.HasHiddenItems ? null : Localizer["NoConnectedWork"].Value)" CanEdit="goal.CanEdit"
+                                     Kinds="[GoalItemKind.Project, GoalItemKind.Portfolio]" EmptyText="@(connections.HasHiddenWork ? null : Localizer["NoConnectedWork"].Value)" CanEdit="goal.CanEdit"
                                      OnChanged="ReloadAsync" Class="order-4">
-                        <Notice>
-                            <PrivateItemsBanner Read="ReadHiddenItemsAsync" Source="connections"/>
-                        </Notice>
                         <Badges Context="row">
                             @if (row.IsArchived)
                             {
@@ -120,11 +123,13 @@ else
                             <ItemTemplate Context="parent">
                                 <span class="item-name">
                                     <a class="row-link truncate font-medium" href="@GoalLink.PathOf(parent.Id)" title="@parent.Name"><UserText Text="@parent.Name"/></a>
+                                    <VisibilityBadge Visibility="parent.Visibility" Class="badge-sm"/>
                                 </span>
                             </ItemTemplate>
                         </ItemTable>
                     </PageSection>
                 }
+                <GoalReadersSection Goal="goal" OnChanged="ReloadAsync" Class="order-5"/>
             </div>
         </div>
     </PaneLayout>

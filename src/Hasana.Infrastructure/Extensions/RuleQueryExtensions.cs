@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -12,6 +13,21 @@ internal static class RuleQueryExtensions
 
     /// <summary>The Rules that run: switched on, in a project that is not completed.</summary>
     public static IQueryable<Rule> Running(this IQueryable<Rule> rules) => rules.Standing().Where(rule => rule.IsOn && rule.Project.CompletedAt == null);
+
+    /// <summary>
+    ///     The tasks the Rules of each project are about: those the project lists itself or, for Rules that run on subtasks, those below them too. Take it into a local variable before
+    ///     using it inside another query, which cannot translate the call.
+    /// </summary>
+    public static IQueryable<RuleListing> RuleListings(this HasanaDbContext db) =>
+        db.TaskHomes.Select(home => new RuleListing { TaskId = home.TaskId, ProjectId = home.ProjectId, CanRunOnSubtasks = false })
+            .Concat(db.TaskListings().Select(listing => new RuleListing { TaskId = listing.TaskId, ProjectId = listing.ProjectId, CanRunOnSubtasks = true }));
+
+    /// <summary>Whether a Rule is about the task with <paramref name="taskId" />, as <see cref="RuleListings" /> says.</summary>
+    public static Expression<Func<Rule, bool>> IsForTask(this HasanaDbContext db, long taskId)
+    {
+        IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.TaskId == taskId);
+        return rule => listings.Any(listing => listing.ProjectId == rule.ProjectId && listing.CanRunOnSubtasks == rule.CanRunOnSubtasks);
+    }
 
     /// <summary>Those of the Rules with <paramref name="ruleIds" /> whose project the reader with <paramref name="scope" /> may read, deleted Rules too.</summary>
     public static async Task<IReadOnlySet<long>> ReadKnownRulesAsync(this HasanaDbContext db, ReadScope scope, IEnumerable<long?> ruleIds, CancellationToken cancellationToken)

@@ -27,11 +27,17 @@ public static class AttachmentName
         if (extension.Length >= Attachment.MAX_NAME_LENGTH)
             extension = string.Empty;
 
-        int length = Attachment.MAX_NAME_LENGTH - extension.Length;
-        if (char.IsHighSurrogate(clean[length - 1]))
+        return WithEnding(clean, extension);
+    }
+
+    /// <summary><paramref name="name" /> with <paramref name="ending" /> after it, cut before the ending to the longest name kept.</summary>
+    public static string WithEnding(string name, string ending)
+    {
+        int length = Math.Min(name.Length, Attachment.MAX_NAME_LENGTH - ending.Length);
+        if (length < name.Length && char.IsHighSurrogate(name[length - 1]))
             length--;
 
-        return clean[..length] + extension;
+        return name[..length] + ending;
     }
 
     private static bool IsKept(char character) =>

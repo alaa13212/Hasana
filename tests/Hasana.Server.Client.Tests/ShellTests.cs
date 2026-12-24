@@ -287,6 +287,7 @@ public sealed class ShellTests : LocalisedContextBase
     [Theory]
     [InlineData("/projects", false)]
     [InlineData("/people", true)]
+    [InlineData("/people/7", false)]
     [InlineData("/admin/team-source", true)]
     public void The_admin_places_start_folded_away_unless_one_of_them_is_open(string path, bool isOpen)
     {
@@ -296,6 +297,7 @@ public sealed class ShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
         Assert.Equal(isOpen, shell.Find("#admin-menu").HasAttribute("open"));
+        Assert.Equal(isOpen, shell.FindAll("#admin-menu a.menu-active").Count == 1);
     }
 
     [Fact]

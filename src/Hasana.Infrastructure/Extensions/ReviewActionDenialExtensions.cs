@@ -8,10 +8,13 @@ internal static class ReviewActionDenialExtensions
     /// <summary>Throws a <see cref="RefusedException" /> when <paramref name="denial" /> is present.</summary>
     public static void ThrowIfDenied(this ReviewActionDenial? denial)
     {
-        if (denial is not { } reason)
-            return;
+        if (denial is { } reason)
+            throw new RefusedException(reason.ToRefusal());
+    }
 
-        throw new RefusedException(reason switch
+    /// <summary>The <see cref="Refusal" /> that <paramref name="denial" /> stands for.</summary>
+    public static Refusal ToRefusal(this ReviewActionDenial denial) =>
+        denial switch
         {
             ReviewActionDenial.ProjectChangeNotAllowed => Refusal.ProjectChangeNotAllowed,
             ReviewActionDenial.ClosedTaskNotReviewed => Refusal.ClosedTaskNotReviewed,
@@ -31,6 +34,5 @@ internal static class ReviewActionDenialExtensions
             ReviewActionDenial.AlreadyReviewer => Refusal.AlreadyReviewer,
             ReviewActionDenial.RejectedWorkNotCompleted => Refusal.RejectedWorkNotCompleted,
             _ => throw new ArgumentOutOfRangeException(nameof(denial)),
-        });
-    }
+        };
 }

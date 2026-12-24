@@ -4,6 +4,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
@@ -34,13 +35,16 @@ internal sealed class RuleDayStanding
     {
         long taskId = task.Id;
         List<TaskMoment> moments = await db.TaskActivities
-            .Where(entry => entry.TaskId == taskId && (KINDS.Contains(entry.Kind)
+            .Where(entry => entry.Kind == ActivityKind.HomeAdded && db.TaskAncestors.Any(above => above.TaskId == taskId && above.AncestorId == entry.TaskId)
+                                                                 && !db.TaskHomes.Any(home => home.TaskId == taskId && home.ProjectId == entry.TargetId)
+                            || entry.TaskId == taskId && (KINDS.Contains(entry.Kind)
                                                        || entry.Kind == ActivityKind.StatusChanged && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) && !WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!)))
             .GroupBy(entry => new { entry.Kind, entry.TargetId })
             .Select(entries => new TaskMoment(entries.Key.Kind, entries.Key.TargetId, entries.Max(entry => entry.At))).ToListAsync(cancellationToken);
         DateTimeOffset? resumedAt = await db.DueDatePauses.Where(pause => pause.TaskId == taskId).MaxAsync(pause => pause.ResumedAt, cancellationToken);
+        IQueryable<TaskListing> listings = db.TaskListings();
         Dictionary<long, DateTimeOffset> reopened = await db.ProjectActivities
-            .Where(entry => entry.Kind == ProjectActivityKind.Reopened && db.TaskHomes.Any(home => home.TaskId == taskId && home.ProjectId == entry.ProjectId))
+            .Where(entry => entry.Kind == ProjectActivityKind.Reopened && listings.Any(listing => listing.TaskId == taskId && listing.ProjectId == entry.ProjectId))
             .GroupBy(entry => entry.ProjectId)
             .Select(entries => new { ProjectId = entries.Key, At = entries.Max(entry => entry.At) }).ToDictionaryAsync(entry => entry.ProjectId, entry => entry.At, cancellationToken);
         return new RuleDayStanding(task.CreatedAt, resumedAt, reopened, moments);

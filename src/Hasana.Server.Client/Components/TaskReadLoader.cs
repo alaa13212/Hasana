@@ -1,6 +1,6 @@
 namespace Hasana.Server.Client.Components;
 
-/// <summary>Holds the latest answer of a read about one task, such as its assignees' open task counts, without holding back or failing the control that shows it.</summary>
+/// <summary>Holds the latest answer of a read about one task, such as its assignees' open task counts or its Wizard rounds, without holding back or failing the control that shows it.</summary>
 internal sealed class TaskReadLoader<TAnswer>(Func<long, CancellationToken, Task<TAnswer>> read, TimeProvider clock, ILogger logger, Action onChanged) : IDisposable where TAnswer : class
 {
     private const int READ_LIMIT_SECONDS = 5;
@@ -77,7 +77,7 @@ internal sealed class TaskReadLoader<TAnswer>(Func<long, CancellationToken, Task
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Assignee picker: reading {What} failed or timed out for TaskId={TaskId}.", What, taskId);
+            logger.LogWarning(exception, "Task pane: reading {What} failed or timed out for TaskId={TaskId}.", What, taskId);
             if (!IsLatestKeptOnFailure && !cancellation.IsCancellationRequested && _taskId == taskId)
             {
                 Latest = null;

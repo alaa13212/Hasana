@@ -30,6 +30,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
+using Hasana.Domain.WizardRounds;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,7 +65,8 @@ internal static class EntityReach
         On<PortfolioFieldOption>((option, reach) => AddPortfolio(option.PortfolioField, reach)),
         On<PortfolioFieldValue>((value, reach) => AddPortfolio(value.PortfolioField, reach)),
         On<PortfolioItem>(AddPortfolioItem),
-        On<Goal>(AddGoal),
+        On<Goal>((goal, reach) => AddGoal(goal.Id, reach)),
+        On<GoalMember>((member, reach) => AddGoal(member.GoalId, reach)),
         On<GoalConnection>(AddGoalConnection),
         On<GoalValue>((value, reach) => reach.Add(LiveItemKind.Goal, value.GoalId)),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
@@ -89,6 +91,7 @@ internal static class EntityReach
         On<Dependency>(AddDependency),
         On<TaskLike>(AddTaskLike),
         On<CommentLike>(AddCommentLike),
+        On<WizardAnswerSet>((set, reach) => reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, set.TaskId))),
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
@@ -107,7 +110,7 @@ internal static class EntityReach
     ]);
 
     /// <summary>
-    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices and what is on its way to them, the histories of settings and team policies, the
+    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report, the
     ///     dates a Rule started for, and what only the choices of a form being filled in show.
     /// </summary>
@@ -138,6 +141,7 @@ internal static class EntityReach
         typeof(ProjectTemplateSection),
         typeof(ProjectTemplateTag),
         typeof(ProviderTokenTrade),
+        typeof(PushChoice),
         typeof(PushDevice),
         typeof(PushKeyPair),
         typeof(ReviewType),
@@ -182,12 +186,16 @@ internal static class EntityReach
         [typeof(ReviewVerdict)] = typeof(WorkReview),
         [typeof(RuleAction)] = typeof(ProjectActivity),
         [typeof(TaskAncestor)] = typeof(TaskItem),
+        [typeof(WizardAnswer)] = typeof(WizardAnswerSet),
+        [typeof(WizardAnswersFile)] = typeof(Attachment),
     };
 
-    /// <summary>The entities whose services write them past the change tracker and record what they reach.</summary>
+    /// <summary>The entities whose services record what they reach, those written past the change tracker among them.</summary>
     private static readonly HashSet<Type> RECORDED_BY_SERVICE =
     [
         typeof(ProjectPin),
+        typeof(RuleRun),
+        typeof(RuleRunAction),
         typeof(WeeklyCapacityDefault),
         typeof(WeeklyCapacityOverride),
     ];
@@ -278,11 +286,11 @@ internal static class EntityReach
         AddProject(listing.ProjectId, reach);
     }
 
-    private static void AddGoal(Goal goal, SaveReach reach)
+    private static void AddGoal(long goalId, SaveReach reach)
     {
         reach.Items.Add(LiveItem.GoalList);
-        reach.Add(LiveItemKind.Goal, goal.Id);
-        reach.ConnectedGoalIds.Add(goal.Id);
+        reach.Add(LiveItemKind.Goal, goalId);
+        reach.ConnectedGoalIds.Add(goalId);
     }
 
     private static void AddGoalConnection(GoalConnection connection, SaveReach reach)
@@ -298,6 +306,8 @@ internal static class EntityReach
             reach.ListedProjectIds.Add(projectId);
         else if (request.PortfolioId is { } portfolioId)
             reach.ShownPortfolioIds.Add(portfolioId);
+        else if (request.GoalId is { } goalId)
+            reach.ConnectedGoalIds.Add(goalId);
     }
 
     private static void AddRecordedDecision(RecordedDecision decision, SaveReach reach)

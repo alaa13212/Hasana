@@ -5,10 +5,13 @@ const STAGE = "[data-viewer-stage]";
 const PICTURE = "img[data-file]";
 const PLAYER = "video[data-file], audio[data-file]";
 const TEXT = "[data-viewer-text]";
+const FORM = "[data-viewer-form]";
+/** Marks an open file that holds what is not saved, which only the page may leave. */
+const HELD = "[data-viewer-held]";
 const WIDE_TEXT = `${TEXT}[data-wide]`;
 
 /** What the arrow keys belong to while it has focus. */
-const ARROW_USERS = `${PLAYER}, input, ${WIDE_TEXT}:focus-visible`;
+const ARROW_USERS = `${PLAYER}, input, ${FORM}, ${WIDE_TEXT}:focus-visible`;
 
 /** How far a finger goes sideways to move to another file. */
 const SWIPE_PX = 60;
@@ -52,6 +55,7 @@ export function attach(dialogId, listener) {
     let origin = null;
     let openedAt = null;
     let isLeaving = false;
+    let isReturning = false;
 
     const listen = (target, type, handle, options) => target.addEventListener(type, handle, { signal: removal.signal, ...options });
     const isRightToLeft = () => getComputedStyle(dialog).direction === "rtl";
@@ -75,6 +79,16 @@ export function attach(dialogId, listener) {
 
         isLeaving = true;
         history.back();
+    }
+
+    const isHeld = () => !isLeaving && dialog.querySelector(HELD) !== null;
+
+    /** Leaves as the person asks, by way of the page when the open file is held. */
+    function askToLeave() {
+        if (isHeld())
+            listener.invokeMethodAsync("LeaveAsync");
+        else
+            leave();
     }
 
     function close() {
@@ -110,27 +124,47 @@ export function attach(dialogId, listener) {
         listener.invokeMethodAsync("OpenAsync", Number(link.dataset.viewer));
     }, { capture: true });
 
-    listen(window, "popstate", event => {
+    listen(window, "historystep", event => {
+        if (isReturning) {
+            isReturning = false;
+            event.preventDefault();
+            return;
+        }
+
         if (!dialog.open)
             return;
 
-        if (location.href === openedAt)
-            event.stopImmediatePropagation();
+        if (location.href === openedAt) {
+            event.preventDefault();
+            if (isHeld()) {
+                history.pushState({ ...history.state }, "");
+                askToLeave();
+                return;
+            }
+        }
 
         close();
-    }, { capture: true });
+    });
 
     listen(dialog, "cancel", event => {
         event.preventDefault();
-        leave();
+        askToLeave();
     });
 
     listen(dialog, "close", () => {
         if (openedAt === null)
             return;
 
-        if (!isLeaving)
+        if (isHeld()) {
+            dialog.showModal();
+            askToLeave();
+            return;
+        }
+
+        if (!isLeaving) {
+            isReturning = true;
             history.back();
+        }
 
         close();
     });
@@ -350,7 +384,7 @@ function watchSwipes(dialog, zoom, moveTowards) {
         if (!event.target.closest(STAGE) || event.target.closest("a, button, input, audio") || event.button !== 0)
             return false;
 
-        if (event.target.closest(WIDE_TEXT) || event.pointerType === "mouse" && event.target.closest(TEXT))
+        if (event.target.closest(FORM) || event.target.closest(WIDE_TEXT) || event.pointerType === "mouse" && event.target.closest(TEXT))
             return false;
 
         const video = event.target.closest("video");

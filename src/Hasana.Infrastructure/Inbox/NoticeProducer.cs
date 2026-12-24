@@ -62,15 +62,18 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken) =>
         ProduceForAsync(new Notice { Kind = NoticeKind.AddedToProject, ActorId = actor.RequirePersonId(), ProjectId = projectId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
-    public Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken) =>
-        ProduceForAsync(new Notice { Kind = NoticeKind.AddedToPortfolio, ActorId = actor.RequirePersonId(), PortfolioId = portfolioId, At = clock.GetUtcNow() }, personId, cancellationToken);
+    public Task ProduceAddedToPortfolioAsync(long portfolioId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken) =>
+        DeliverAsync([new Delivery(new Notice { Kind = NoticeKind.AddedToPortfolio, ActorId = actor.RequirePersonId(), PortfolioId = portfolioId, At = clock.GetUtcNow() }, personIds.ToArray())], cancellationToken);
 
     public Task ProduceNamedGoalOwnerAsync(long goalId, long personId, CancellationToken cancellationToken) =>
         ProduceForAsync(new Notice { Kind = NoticeKind.NamedGoalOwner, ActorId = actor.RequirePersonId(), GoalId = goalId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
-    public async Task ProduceAccessRequestedAsync(AccessRequest request, long teamId, CancellationToken cancellationToken)
+    public Task ProduceAddedToGoalAsync(long goalId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken) =>
+        DeliverAsync([new Delivery(new Notice { Kind = NoticeKind.AddedToGoal, ActorId = actor.RequirePersonId(), GoalId = goalId, At = clock.GetUtcNow() }, personIds.ToArray())], cancellationToken);
+
+    public async Task ProduceAccessRequestedAsync(AccessRequest request, long? teamId, CancellationToken cancellationToken)
     {
-        long[] recipients = await TeamLeadersOrAncestorLeadsAsync(teamId, request.RequesterId, cancellationToken);
+        long[] recipients = await db.ReadAccessAnswerersAsync(teamId, request.RequesterId, cancellationToken);
         Notice notice = new() { Kind = NoticeKind.AccessRequested, ActorId = request.RequesterId, AccessRequestId = request.Id, At = request.CreatedAt };
         await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
     }
@@ -85,6 +88,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             AccessRequestId = request.Id,
             ProjectId = isGranted ? request.ProjectId : null,
             PortfolioId = isGranted ? request.PortfolioId : null,
+            GoalId = isGranted ? request.GoalId : null,
             At = clock.GetUtcNow(),
         };
         return ProduceForAsync(notice, request.RequesterId, cancellationToken);
@@ -101,6 +105,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken) =>
         ProducePlacedAsync([new PlacedTask(task, new AssignmentPlacement(teamId))], cancellationToken);
+
+    public async Task ProduceFormTaskUnassignedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.FormTaskUnassigned, ActorId = MakerId(), TaskId = task.Id, TeamId = teamId, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken))], cancellationToken);
+    }
 
     public async Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken)
     {
@@ -222,7 +232,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         if (recipients.Length == 0)
             return;
 
-        Notice notice = new() { Kind = NoticeKind.TriageTargetPassed, ActorId = null, TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
+        Notice notice = new() { Kind = NoticeKind.TriageTargetPassed, ActorId = null, ShouldWaitForReminderHour = true, TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
 
@@ -257,7 +267,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         if (recipients.Length == 0)
             return;
 
-        Notice notice = new() { Kind = NoticeKind.MilestoneLate, ActorId = maker.PersonId, TaskId = milestone.Id, ProjectId = project.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.MilestoneLate, ActorId = maker.PersonId, ShouldWaitForReminderHour = maker == Maker.HASANA, TaskId = milestone.Id, ProjectId = project.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: maker.PersonId is null) { MakerKind = maker.Kind }], cancellationToken);
     }
 
@@ -328,6 +338,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
                 TaskId = task.Id,
                 At = now,
                 IsReminder = true,
+                ShouldWaitForReminderHour = true,
                 TeamId = reminder.TeamId,
                 ReviewRounds = reminder.ReviewRound is { } reviewRound ? [reviewRound] : [],
                 DecisionRounds = reminder.DecisionRound is { } decisionRound ? [decisionRound] : [],
@@ -500,13 +511,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     private Task ProduceForAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
 
-    /// <summary>Delivers a notice no person's change produced, about a project.</summary>
+    /// <summary>Delivers a notice about a project that Hasana makes as a day starts.</summary>
     private async Task ProduceAboutProjectAsync(ProjectNotice told, CancellationToken cancellationToken)
     {
         if (told.PersonIds.Length == 0)
             return;
 
-        Notice notice = new() { Kind = told.Kind, ActorId = null, ProjectId = told.Project.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = told.Kind, ActorId = null, ShouldWaitForReminderHour = true, ProjectId = told.Project.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, told.PersonIds, ShouldIncludeActor: true)], cancellationToken);
     }
 
@@ -527,7 +538,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             if (recipients.Count == 0)
                 continue;
 
-            gathered.Add(delivery.Notice with { ActorKind = KindOf(delivery), RequesterId = task?.RequesterId, AssigneeId = task?.AssigneeId }, recipients);
+            gathered.Add(delivery.Notice with
+            {
+                ActorKind = KindOf(delivery),
+                RequesterId = task?.RequesterId,
+                AssigneeId = task?.AssigneeId,
+                ShouldWaitForReminderHour = delivery.Notice.ShouldWaitForReminderHour || actor.Rule is { IsStartedByDay: true },
+            }, recipients);
         }
     }
 

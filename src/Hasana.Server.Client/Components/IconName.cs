@@ -146,5 +146,6 @@ public enum IconName
     Bolt,
     ThumbUp,
     Bell,
+    BellOff,
     At,
 }

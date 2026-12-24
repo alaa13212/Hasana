@@ -9,7 +9,7 @@ public interface IShortcuts
     /// <summary>Raised with words to show the person for a moment.</summary>
     event EventHandler<string>? Said;
 
-    /// <summary>Whether Shortcuts that are plain letters or signs work.</summary>
+    /// <summary>Whether Shortcuts that are plain letters or signs, or Shift pressed twice, work.</summary>
     bool HasLetters { get; }
 
     /// <summary>Whether the keyboard is a Mac's, where Cmd stands for Ctrl.</summary>

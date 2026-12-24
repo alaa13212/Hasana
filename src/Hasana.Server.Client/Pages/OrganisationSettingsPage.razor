@@ -2,6 +2,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Settings
 @using Hasana.Application.SignIn
+@using Hasana.Application.Validation
 @using Hasana.Domain.Goals
 @using Hasana.Domain.Organisations
 @using Hasana.Server.Client.Extensions
@@ -35,6 +36,11 @@
                 <p class="field-hint">@Localizer["GoalYearStartHint"]</p>
                 <ToggleField Id="authenticator-code-required" Label="@Localizer.Name(OrganisationSetting.AuthenticatorCodeRequirement)"
                              @bind-Value="_form.IsAuthenticatorCodeRequired"/>
+                <ToggleField Id="push-on" Label="@Localizer.Name(OrganisationSetting.PushMessages)" @bind-Value="_form.IsPushOn"/>
+                <p class="field-hint">@Localizer["PushMessagesHint"]</p>
+                <OptionField TValue="int" Id="reminder-hour" Label="@Localizer.Name(OrganisationSetting.ReminderHour)" Items="HOURS" ItemText="hour => hour.HourOfDay()"
+                             @bind-Value="_form.ReminderHour"/>
+                <p class="field-hint">@Localizer["ReminderHourHint"]</p>
             </RefusalForm>
             @if (_isSaved)
             {
@@ -59,6 +65,8 @@
     public const string ROUTE = "/organisation-settings";
 
     private static readonly IReadOnlyList<int> MONTHS = Enumerable.Range(1, GoalYear.MONTHS).ToList();
+
+    private static readonly IReadOnlyList<int> HOURS = Enumerable.Range(0, HourOfDayAttribute.HOURS).ToList();
 
     private OrganisationSettingsForm? _form;
     private int _uploadCeilingMegabytes;

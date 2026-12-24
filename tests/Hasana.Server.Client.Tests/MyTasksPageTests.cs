@@ -365,18 +365,18 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "", "Rename section", "Move up", "Move down", "Remove")]
-    [InlineData("ar", "", "إعادة تسمية القسم", "نقل لأعلى", "نقل لأسفل", "إزالة")]
-    [InlineData("en", "?view=board", "Rename section", "Move up", "Move down", "Remove")]
-    [InlineData("ar", "?view=board", "إعادة تسمية القسم", "نقل لأعلى", "نقل لأسفل", "إزالة")]
-    public void The_menu_of_a_section_renames_moves_and_removes_it_and_Recently_assigned_has_none(string code, string layout, params string[] actions)
+    [InlineData("en", "", "Rename section", "Select all tasks", "Move up", "Move down", "Remove")]
+    [InlineData("ar", "", "إعادة تسمية القسم", "تحديد كل المهام", "نقل لأعلى", "نقل لأسفل", "إزالة")]
+    [InlineData("en", "?view=board", "Rename section", "Select all tasks", "Move up", "Move down", "Remove")]
+    [InlineData("ar", "?view=board", "إعادة تسمية القسم", "تحديد كل المهام", "نقل لأعلى", "نقل لأسفل", "إزالة")]
+    public void The_menu_of_a_section_renames_moves_and_removes_it_and_that_of_Recently_assigned_only_selects(string code, string layout, params string[] actions)
     {
         UseLanguage(code);
         AnswerMine(RECENT, LATER, OTHER);
         Navigation.NavigateTo($"{MyTasksPage.ROUTE}{layout}");
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.Equal(["my-section-actions-5-button", "my-section-actions-6-button"], page.FindAll(".section-tools .sheet-menu-button").Select(button => button.Id));
+        Assert.Equal(["select-recently-assigned-button", "my-section-actions-5-button", "my-section-actions-6-button"], page.FindAll(".section-tools .sheet-menu-button").Select(button => button.Id));
         OpenMenu(page, "my-section-actions-5");
         Assert.Equal(actions, page.FindAll("#my-section-actions-5-menu button").Select(button => button.TextContent.Trim()));
         Assert.True(page.Find("#my-section-up-5").HasAttribute("disabled"));

@@ -67,10 +67,10 @@ public sealed class ProjectActivity : IWorkRecord, IActorEntry, IDescriptionEntr
     /// <summary>The person whose Project role a <see cref="ProjectActivityKind.RoleChanged" /> entry records.</summary>
     public long? RolePersonId { get; set; }
 
-    /// <summary>The label before a role change, the name of a Key resource taken off, the title of a Status update deleted, or what a superseded Recorded decision decided; null otherwise.</summary>
+    /// <summary>The label before a role change, the name of a Key resource taken off, the title of a Status update deleted, what a superseded Recorded decision decided, or the name of a Form that sends elsewhere; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? FromLabelOrName { get; set; }
 
-    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, what a Recorded decision recorded, withdrawn, reinstated or superseding decided, or a Milestone's, Form's or Rule's name; null otherwise.</summary>
+    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, what a Recorded decision recorded, withdrawn, reinstated or superseding decided, a Milestone's, Form's or Rule's name, or that of the team whose Intake a Form came to send to; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? ToLabelOrName { get; set; }
 
     public Project Project { get; set; } = null!;

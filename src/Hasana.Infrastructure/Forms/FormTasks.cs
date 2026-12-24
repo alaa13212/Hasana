@@ -30,7 +30,7 @@ internal sealed class FormTasks(
     {
         FormOutcome outcome = new(await ReadSendingAsync(form, filling, cancellationToken));
         ActivityChange made = new(ActivityKind.CreatedThroughForm, To: form.Name, TargetId: form.Id);
-        TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, outcome.Name, made), cancellationToken);
+        TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, outcome.Name, made) { SectionId = outcome.SectionId }, cancellationToken);
         task.RequestedDate = filling.AnswerFor(FormAnswerPlace.RequestedDate)?.Date;
         task.Describe(TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(), markdownText));
         foreach ((long fieldId, FieldAnswer answer) in outcome.Fields)
@@ -50,11 +50,26 @@ internal sealed class FormTasks(
             (file.Task, file.FormId, file.IsDraft) = (task, null, false);
 
         await changes.SaveSoFarAsync(cancellationToken);
-        await hands.GiveNewAsync([new PlacedTask(task, new AssignmentPlacement(form.Project.TeamId))], cancellationToken);
+        await SendAsync(task, form, cancellationToken);
         foreach (Attachment infected in uploads.Where(file => file.Scan == ScanState.Infected))
             await notices.ProduceFileInfectedAsync(infected, cancellationToken);
 
         return task.Id;
+    }
+
+    /// <summary>Lands the saved <paramref name="task" /> in the Intake <paramref name="form" /> sends to, or leaves it with nobody and tells the team that owns the project.</summary>
+    private async Task SendAsync(TaskItem task, Form form, CancellationToken cancellationToken)
+    {
+        if (!form.IsAssigningNobody)
+        {
+            await hands.GiveNewAsync([new PlacedTask(task, new AssignmentPlacement(form.IntakeTeamId ?? form.Project.TeamId))], cancellationToken);
+            return;
+        }
+
+        long senderId = actor.RequirePersonId();
+        task.RequesterId = senderId;
+        db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = senderId });
+        await notices.ProduceFormTaskUnassignedAsync(task, form.Project.TeamId, cancellationToken);
     }
 
     /// <summary><paramref name="form" /> as the caller sends it, with the answers of <paramref name="filling" />.</summary>

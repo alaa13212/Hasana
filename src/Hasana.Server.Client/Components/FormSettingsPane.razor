@@ -18,6 +18,7 @@
                     <CopyLink Id="form-link" Label="@Localizer["FormLinkLabel"]" Link="@Navigation.ToAbsoluteUri(FormLink.PathOf(Form.Id)).ToString()"/>
                 </div>
             }
+            <FormDestination Form="Form" Content="Content" OnChanged="OnChanged"/>
             <FormNaming Content="Content" NameQuestion="@Form.NameQuestion" OnChanged="OnChanged"/>
             <div class="field-form">
                 <TextField Id="form-after-sending" Label="@Localizer["AfterSending"]" Hint="@Localizer["AfterSendingHint"]" IsMultiline="true" @bind-Value="Content.AfterSending"/>
@@ -31,7 +32,7 @@
     [Parameter, EditorRequired]
     public FormBuilderView Form { get; set; } = null!;
 
-    /// <summary>The Form's texts and questions as they are being changed.</summary>
+    /// <summary>The Form's texts and questions, and where its tasks go, as they are being changed.</summary>
     [Parameter, EditorRequired]
     public FormContentForm Content { get; set; } = null!;
 
@@ -43,7 +44,7 @@
     [Parameter, EditorRequired]
     public EventCallback OnToggled { get; set; }
 
-    /// <summary>Runs once tasks are named another way.</summary>
+    /// <summary>Runs once tasks are named another way or go elsewhere.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 }

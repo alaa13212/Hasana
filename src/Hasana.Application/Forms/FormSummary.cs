@@ -8,5 +8,11 @@ public sealed record FormSummary(long Id, string Name, bool IsOpen, bool HasMiss
 {
     /// <summary>The summary of a Form, as the database reads it.</summary>
     public static readonly Expression<Func<Form, FormSummary>> FROM_FORM = form => new FormSummary(form.Id, form.Name, form.IsOpen,
-        form.Questions.Any(question => question.Fills == FormAnswerPlace.CustomField && (question.CustomField == null || question.CustomField.IsOffList)));
+        form.Questions.Any(question => question.Fills == FormAnswerPlace.CustomField && (question.CustomField == null || question.CustomField.IsOffList)))
+    {
+        IntakeTeamName = form.IsAssigningNobody ? null : form.IntakeTeam == null ? form.Project.Team.Name : form.IntakeTeam.Name,
+    };
+
+    /// <summary>The name of the team whose Intake the Form sends to; null when it assigns nobody.</summary>
+    public string? IntakeTeamName { get; init; }
 }

@@ -73,7 +73,7 @@ public sealed class InboxItem
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
 
-    /// <summary>The id of the goal the recipient was named owner of or whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, or whose description mentions the recipient; null for any other kind.</summary>
     public long? GoalId { get; set; }
 
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
@@ -131,6 +131,17 @@ public sealed class InboxItem
 
     /// <summary>The Decision rounds the item is about.</summary>
     public List<InboxItemDecisionRound> DecisionRounds { get; set; } = new();
+
+    /// <summary>What the recipient chooses for a Notice channel to send it by.</summary>
+    public NoticeTopic Topic => NoticeFacts.Of(Kind).IsMention ? NoticeTopic.Mentions : Queue switch
+    {
+        InboxQueue.AssignedToMe => NoticeTopic.AssignedToMe,
+        InboxQueue.TeamIntake => NoticeTopic.TeamIntake,
+        InboxQueue.ReviewsForMe => NoticeTopic.ReviewsForMe,
+        InboxQueue.WaitingOnOthers => NoticeTopic.WaitingOnOthers,
+        InboxQueue.Activity => NoticeTopic.RestOfActivity,
+        _ => throw new InvalidOperationException($"No notice topic for the queue {Queue}."),
+    };
 
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;

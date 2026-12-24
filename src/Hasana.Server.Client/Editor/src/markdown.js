@@ -5,9 +5,10 @@ import { gfmStrikethroughFromMarkdown, gfmStrikethroughToMarkdown } from "mdast-
 import { gfmTableFromMarkdown, gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { gfmStrikethrough } from "micromark-extension-gfm-strikethrough";
 import { gfmTable } from "micromark-extension-gfm-table";
+import { openedAddresses } from "./links.js";
 
 const HASANA = /^hasana:/i;
-const PICTURE_ID = /^hasana:attachment\/(\d+)/i;
+const FILE_ID = /^hasana:attachment\/(\d+)/i;
 const MENTION_KIND = /^hasana:([a-z]+)\//i;
 /** Hides the kind of a mention from all but screen readers. */
 const HIDDEN_KIND = new CSSStyleSheet();
@@ -87,7 +88,7 @@ export const heading = headingSchema.extendSchema(base => ctx => ({ ...base(ctx)
 /** A link that opens only addresses of linkSchemes. */
 export const linkView = ({ linkSchemes }) => linkSchema.extendSchema(base => ctx => {
     const kit = base(ctx);
-    const opened = new RegExp(`^(?:${linkSchemes.join("|")}):`, "i");
+    const opened = openedAddresses(linkSchemes);
     return {
         ...kit,
         parseDOM: [...kit.parseDOM, { tag: "a[data-address]", getAttrs: dom => ({ href: dom.dataset.address, title: dom.title || null }) }],
@@ -109,25 +110,93 @@ export const cells = [tableCellSchema, tableHeaderSchema].flatMap(schema => sche
     return { ...cell, attrs: { ...cell.attrs, alignment: { default: null } }, parseDOM };
 }));
 
-/** Shows each picture of an attachment from filePath in the size of its address, and any other file by its name. */
-export function pictureView({ filePath, pictureEndings, pictureSizes, defaultPictureSize }) {
+/** How the pictures and audio files of a text show, by the settings of its editor. readFileState answers null for a file that is ready or that nothing is known of. */
+export function filesOf({ filePath, pictureEndings, audioEndings, pictureSizes, defaultPictureSize, readFileState }) {
     const sized = new RegExp(`[?&]size=(${pictureSizes.join("|")})(?:&|$)`, "i");
-    return $view(imageSchema.node, () => ({ attrs }) => {
-        const dom = document.createElement("img");
-        const isPicture = pictureEndings.some(ending => attrs.alt.toLowerCase().endsWith(ending));
-        dom.alt = attrs.alt;
-        dom.draggable = false;
-        dom.dataset.size = sized.exec(attrs.src)?.[1].toLowerCase() ?? defaultPictureSize;
-        dom.addEventListener("error", () => dom.classList.add("is-missing"));
-        dom.addEventListener("load", () => dom.classList.remove("is-missing"));
-        const id = PICTURE_ID.exec(attrs.src)?.[1];
-        if (isPicture && id)
-            dom.src = filePath + id;
-        else
-            dom.classList.add("is-missing");
+    return { view: $view(imageSchema.node, () => showFile), sizeOf, addressIn, isShown: name => endsIn(name, [...pictureEndings, ...audioEndings]) };
 
-        return { dom };
-    });
+    /** The size a picture shows in; null for a node that is no picture. */
+    function sizeOf(node) {
+        return node?.type.name === "image" && endsIn(node.attrs.alt, pictureEndings) ? sized.exec(node.attrs.src)?.[1].toLowerCase() ?? defaultPictureSize : null;
+    }
+
+    /** The address of the picture at address, shown in size. */
+    function addressIn(address, size) {
+        return address.split("?")[0] + (size === defaultPictureSize ? "" : `?size=${size}`);
+    }
+
+    function endsIn(name, endings) {
+        return endings.some(ending => name.toLowerCase().endsWith(ending));
+    }
+
+    /** Shows a picture, or a player under the name of an audio file; a file that is not ready, or no such file, shows only its name and where it stands. */
+    function showFile(node) {
+        const dom = document.createElement("span");
+        dom.className = "editor-file";
+        dom.addEventListener("refresh", show);
+        const id = FILE_ID.exec(node.attrs.src)?.[1];
+        show();
+        return {
+            dom,
+            update(next) {
+                if (next.type !== node.type || next.attrs.alt !== node.attrs.alt || FILE_ID.exec(next.attrs.src)?.[1] !== id)
+                    return false;
+
+                node = next;
+                dom.querySelector("img")?.setAttribute("data-size", sizeOf(node));
+                return true;
+            },
+            stopEvent: event => event.target.tagName === "AUDIO",
+            ignoreMutation: () => true,
+        };
+
+        function show() {
+            if (id && sizeOf(node))
+                showPicture();
+            else
+                showName(id && endsIn(node.attrs.alt, audioEndings));
+        }
+
+        function showPicture() {
+            const picture = document.createElement("img");
+            picture.alt = node.attrs.alt;
+            picture.draggable = false;
+            picture.dataset.size = sizeOf(node);
+            picture.addEventListener("error", () => showName(false), { once: true });
+            picture.src = filePath + id;
+            fill(picture);
+        }
+
+        async function showName(isAudio) {
+            const name = document.createElement("span");
+            name.className = "editor-file-name";
+            name.dataset.name = node.attrs.alt;
+            name.role = "img";
+            name.ariaLabel = node.attrs.alt;
+            fill(name);
+            const state = id ? await readFileState(Number(id)) : null;
+            if (!name.isConnected)
+                return;
+
+            dom.classList.toggle("is-missing", !isAudio || state !== null);
+            if (state) {
+                const badge = document.createElement("span");
+                badge.className = state.class;
+                badge.dataset.name = state.words;
+                name.ariaLabel = `\u2068${node.attrs.alt}\u2069 ${state.words}`;
+                name.append(badge);
+            } else if (isAudio) {
+                const player = document.createElement("audio");
+                Object.assign(player, { controls: true, preload: "none", src: filePath + id, ariaLabel: node.attrs.alt });
+                dom.append(player);
+            }
+        }
+
+        function fill(content) {
+            dom.classList.remove("is-missing");
+            dom.replaceChildren(content);
+        }
+    }
 }
 
 /** Shows a code block with a choice of its language. */

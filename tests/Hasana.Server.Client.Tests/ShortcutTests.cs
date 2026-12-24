@@ -53,8 +53,8 @@ public sealed class ShortcutTests : LocalisedContextBase
     [Fact]
     public void The_letters_and_signs_are_those_the_switch_stops_and_no_two_shortcuts_share_a_key()
     {
-        Assert.Equal(["/", "?", "gh", "gi", "gm", "gp", "gt", "j", "k"], ShortcutKey.ALL.Where(key => key.IsPlainCharacter).Select(key => key.After + key.Key).Order(StringComparer.Ordinal));
-        Assert.Distinct(ShortcutKey.ALL.Select(key => (key.After, key.Key, key.IsWithControl)));
+        Assert.Equal(["/", "?", "Shift j", "Shift k", "ShiftShift", "gh", "gi", "gm", "gp", "gt", "j", "k"], ShortcutKey.ALL.Where(key => key.IsPlainCharacter).Select(key => (key.IsWithShift ? "Shift " : null) + key.After + key.Key).Order(StringComparer.Ordinal));
+        Assert.Distinct(ShortcutKey.ALL.Select(key => (key.After, key.Key, key.IsWithControl, key.IsWithShift)));
     }
 
     [Theory]
@@ -95,7 +95,7 @@ public sealed class ShortcutTests : LocalisedContextBase
         Assert.False(_keyboard.HasLetters);
         Assert.False(shell.Find("a[href=my-tasks]").HasAttribute("title"));
         Assert.False(shell.Find("#search-box").HasAttribute("aria-keyshortcuts"));
-        Assert.Equal(["/", "?", "G then H", "G then M", "G then I", "G then P", "G then T", "J", "K"], shell.FindAll(".shortcut-off").Select(keys => Flat(keys.TextContent).Trim()));
+        Assert.Equal(["Shift then Shift", "/", "?", "G then H", "G then M", "G then I", "G then P", "G then T", "J", "K", "ShiftJ", "ShiftK"], shell.FindAll(".shortcut-off").Select(keys => Flat(keys.TextContent).Trim()));
         Assert.Equal("Shortcut: Ctrl+/", Plain(shell.Find("#account-shortcuts").GetAttribute("title")));
         Assert.Equal("Control+/", shell.Find("#account-shortcuts").GetAttribute("aria-keyshortcuts"));
     }

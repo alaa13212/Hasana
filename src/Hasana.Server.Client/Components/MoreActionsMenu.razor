@@ -1,9 +1,13 @@
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@ButtonIdOf(Id)" type="button" class="btn btn-ghost btn-sm btn-square sheet-menu-button" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
-        aria-label="@(Name is { } named ? Localizer["MoreActionsFor", named.Isolated()] : Localizer["MoreActions"])" title="@Localizer["MoreActions"]" @onclick="() => FollowAsync(true)">
-    <Icon Name="IconName.Dots" Class="size-4"/>
+<button id="@ButtonIdOf(Id)" type="button" class="btn btn-ghost btn-sm @(ButtonText is null ? "btn-square" : null) sheet-menu-button" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
+        aria-label="@(Name is { } named ? Localizer["MoreActionsFor", named.Isolated()] : ButtonName)" title="@ButtonName" @onclick="() => FollowAsync(true)">
+    <Icon Name="ButtonIcon" Class="size-4"/>
+    @if (ButtonText is not null)
+    {
+        <span class="btn-words">@ButtonText</span>
+    }
 </button>
 <div @key="_closings" id="@ContentIdOf(Id)" class="dropdown-content action-menu sheet-menu" popover @onmenutoggle="args => FollowAsync(args.IsOpen)">
     @if (IsOpen)
@@ -30,6 +34,14 @@
     [Parameter]
     public string? Name { get; set; }
 
+    /// <summary>The words on the button, for a menu of one kind of action; null for the dots of further actions.</summary>
+    [Parameter]
+    public string? ButtonText { get; set; }
+
+    /// <summary>The icon on the button.</summary>
+    [Parameter]
+    public IconName ButtonIcon { get; set; } = IconName.Dots;
+
     /// <summary>Whether the menu shows its actions.</summary>
     [Parameter, EditorRequired]
     public bool IsOpen { get; set; }
@@ -41,6 +53,8 @@
     /// <summary>The actions, one button each.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
+
+    private string ButtonName => ButtonText ?? Localizer["MoreActions"];
 
     /// <summary>The element id of the button that opens the menu with <paramref name="id" />.</summary>
     public static string ButtonIdOf(string id) => $"{id}-button";

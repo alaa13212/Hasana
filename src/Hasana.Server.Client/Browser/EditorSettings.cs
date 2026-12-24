@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hasana.Domain.Comments;
 
 namespace Hasana.Server.Client.Browser;
 
@@ -22,6 +23,13 @@ public sealed record EditorSettings
 
     /// <summary>How the names of the files that show as pictures end.</summary>
     public required IReadOnlyCollection<string> PictureEndings { get; init; }
+
+    /// <summary>How the names of the files that play as audio end.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
+    public required IReadOnlyCollection<string> AudioEndings { get; init; }
+
+    /// <summary>Whether pictures and other files may be put in the text.</summary>
+    public required bool CanTakeFiles { get; init; }
 
     /// <summary>The sizes a picture's address may carry.</summary>
     public required IReadOnlyCollection<string> PictureSizes { get; init; }
@@ -54,6 +62,23 @@ public sealed record EditorSettings
     /// <summary>Runs with a link the person pressed, and with null once the cursor left it.</summary>
     [JsonIgnore]
     public Func<LinkText?, Task> LinkPressed { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs with files pasted, dropped or chosen for the text, also for a text that takes none.</summary>
+    [JsonIgnore]
+    public Func<IReadOnlyList<OfferedFile>, Task> FilesOffered { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs once a paste stands in the text without some of its pictures or files, which cannot be read or which the text does not take.</summary>
+    [JsonIgnore]
+    public Func<Task> FilesLeftOut { get; init; } = () => Task.CompletedTask;
+
+    /// <summary>Runs with the size of the picture the person selected, and with null once none is.</summary>
+    [JsonIgnore]
+    public Func<PictureSize?, Task> PictureSelected { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Answers where the files with some ids stand, by id, without those that are ready or not there.</summary>
+    [JsonIgnore]
+    public Func<IReadOnlyList<long>, Task<IReadOnlyDictionary<long, FileState>>> FindFileStates { get; init; } =
+        _ => Task.FromResult<IReadOnlyDictionary<long, FileState>>(new Dictionary<long, FileState>());
 
     /// <summary>Answers the path of the page that shows what the address of a pressed Mention names; null for none.</summary>
     [JsonIgnore]

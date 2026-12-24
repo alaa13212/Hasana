@@ -52,6 +52,12 @@ public interface IBrowserElements
     /// <summary>Scrolls the page until the element with <paramref name="elementId" /> is at its top.</summary>
     Task ScrollIntoViewAsync(string elementId);
 
+    /// <summary>Scrolls the least that shows the whole element with <paramref name="elementId" />.</summary>
+    Task RevealAsync(string elementId);
+
+    /// <summary>Closes every open dialog and takes focus off what was being written, which saves it where leaving it does.</summary>
+    Task LeaveDialogsAsync();
+
     /// <summary>Closes the dialog with <paramref name="elementId" />.</summary>
     Task CloseDialogAsync(string elementId);
 

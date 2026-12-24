@@ -6,6 +6,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Rules
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Extensions
 @inject IRuleService RuleService
 @inject NavigationManager Navigation
 
@@ -15,8 +16,17 @@
 }
 else if (_content is { } content)
 {
-    <LeaveUnsaved IsUnsaved="() => _isChanged"/>
-    <RefusalForm @key="content" Id="rule-builder" Model="content" Send="SaveAsync" SubmitText="@Localizer[RuleId is null ? "SaveNewRule" : "Save"]" Class="form-builder" IsMarkedOnSend="true"
+    <LeaveUnsaved IsUnsaved="() => _isChanged && !_isGone"/>
+    @if (_isOnRuns && RuleId is { } ranId)
+    {
+        <div class="rules-page">
+            @Heading(rules)
+            <RuleRuns ProjectId="ProjectId" RuleId="ranId" Choices="rules.Choices" OnCounted="ShowRunCount"/>
+        </div>
+        return;
+    }
+
+    <RefusalForm @ref="_form" @key="content" Id="rule-builder" Model="content" Send="SaveAsync" SubmitText="@Localizer[RuleId is null ? "SaveNewRule" : "Save"]" Class="form-builder" IsMarkedOnSend="true"
                  OnAnswerChanged="MarkChanged" OnTyped="MarkChanged" OnMarked="OpenFirstMark" OnAccepted="ShowSavedAsync">
         <Frame Context="ending">
             <PaneLayout>
@@ -26,12 +36,20 @@ else if (_content is { } content)
                     <RefusalAlert Refusal="Refusal"/>
 
                     <div class="field-form">
-                        <TextField Id="@NAME_ID" Label="@Localizer["RuleName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="content.Name"/>
+                        <TextField Id="@NAME_ID" Label="@Localizer["RuleName"]" MaxLength="DisplayName.MAX_LENGTH" Value="@content.Name" ValueChanged="NameTyped" ValueExpression="() => content.Name"/>
                     </div>
                     <p id="rule-hint" class="section-hint">@Localizer["RulePressStep"]</p>
-                    <RuleSteps Content="content" Choices="rules.Choices" Selected="_selected" OnOpened="Open" OnChanged="MarkChanged"/>
+                    <RuleSteps Content="content" Choices="rules.Choices" Selected="_selected" OnOpened="Open" OnChanged="ChangeStep"/>
+                    <RuleReach Content="content"/>
                     <div class="form-save-bar">
-                        @ending
+                        @if (_theirs is { LastSave: { } save })
+                        {
+                            <SavedMeanwhileAlert Id="rule-saved-meanwhile" At="save.At" OnSaveMine="SaveMineAsync" OnSeeTheirs="SeeTheirs">@Localizer.WithUserText("RuleSavedBy", save.Name)</SavedMeanwhileAlert>
+                        }
+                        else if (!_isGone)
+                        {
+                            @ending
+                        }
                         @if (_isSaved && !_isChanged)
                         {
                             <p id="rule-saved" class="text-success text-sm" role="status">@Localizer["ChangesSaved"]</p>
@@ -41,11 +59,15 @@ else if (_content is { } content)
                 <Pane>
                     @if (_selected is RuleTriggerForm trigger)
                     {
-                        <RuleTriggerPane Trigger="trigger" Offered="rules.Choices" OnClose="ClosePane" OnChanged="MarkChanged"/>
+                        <RuleTriggerPane Trigger="trigger" Offered="rules.Choices" OnClose="ClosePane" OnChanged="ChangeStep"/>
                     }
                     else if (_selected is RuleActionForm action)
                     {
-                        <RuleActionPane @key="action" Action="action" Sections="rules.Choices.Sections" OnClose="ClosePane" OnChanged="MarkChanged"/>
+                        <RuleActionPane @key="action" Action="action" Sections="rules.Choices.Sections" OnClose="ClosePane" OnChanged="ChangeStep"/>
+                    }
+                    else if (_selected is RuleForm)
+                    {
+                        <RuleConditionsPane Content="content" OnClose="ClosePane" OnEdited="ChangeStep"/>
                     }
                 </Pane>
             </PaneLayout>
@@ -56,7 +78,14 @@ else if (Saved is { } rule)
 {
     <div class="rules-page">
         @Heading(rules)
-        <RuleStepsRead Rule="rule" Choices="rules.Choices"/>
+        @if (_isOnRuns)
+        {
+            <RuleRuns ProjectId="ProjectId" RuleId="rule.Id" Choices="rules.Choices" OnCounted="ShowRunCount"/>
+        }
+        else
+        {
+            <RuleStepsRead Rule="rule" Choices="rules.Choices" Names="rules.ConditionNames"/>
+        }
     </div>
 }
 
@@ -68,12 +97,21 @@ else if (Saved is { } rule)
     public const string ROUTE = ProjectRulesPage.ROUTE + "/{RuleId:long}";
 
     private const string NAME_ID = "rule-name";
+    private const string EXAMPLE_QUERY = "example";
 
     private ProjectRules? _rules;
     private RuleForm? _content;
+    private RefusalForm<RuleForm>? _form;
+    private EditContext? _marks;
+    private RuleView? _theirs;
     private object? _selected;
     private bool _isChanged;
     private bool _isSaved;
+    private bool _isNameTyped;
+    private bool _isOnRuns;
+    private string? _tabAsked;
+    private bool _isGone;
+    private int _runCount;
 
     /// <summary>The id of the project the Rule belongs to.</summary>
     [Parameter]
@@ -83,6 +121,14 @@ else if (Saved is { } rule)
     [Parameter]
     public long? RuleId { get; set; }
 
+    /// <summary>The tab the page opens on: <see cref="ProjectLink.RUNS_TAB" /> or, for none, the Rule itself.</summary>
+    [SupplyParameterFromQuery(Name = ProjectLink.TAB_QUERY)]
+    private string? Tab { get; set; }
+
+    /// <summary>The name of the <see cref="RuleExample" /> a new Rule starts as; null for none.</summary>
+    [SupplyParameterFromQuery(Name = EXAMPLE_QUERY)]
+    private string? Example { get; set; }
+
     protected override (long ProjectId, long? RuleId) Address => (ProjectId, RuleId);
 
     protected override IEnumerable<LiveItem> Watching => _rules is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
@@ -90,16 +136,35 @@ else if (Saved is { } rule)
     /// <summary>The Rule as it is saved; null for a new one.</summary>
     private RuleView? Saved => _rules?.Rules.FirstOrDefault(rule => rule.Id == RuleId);
 
+    /// <summary>Where a new Rule starts as <paramref name="example" />.</summary>
+    public static string ExamplePathOf(long projectId, RuleExample example) => $"{ProjectLink.NewRulePathOf(projectId)}?{EXAMPLE_QUERY}={example}";
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Tab != _tabAsked)
+        {
+            _tabAsked = Tab;
+            _isOnRuns = Tab == ProjectLink.RUNS_TAB;
+        }
+
+        return base.OnParametersSetAsync();
+    }
+
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         ProjectRules rules = await RuleService.GetRulesAsync(ProjectId, cancellationToken);
         RuleView? saved = rules.Rules.FirstOrDefault(rule => rule.Id == RuleId);
+        _isGone = RuleId is not null && saved is null && _content is not null;
+        if (_isGone)
+            return;
+
         if (RuleId is not null && saved is null)
             throw new RefusedException(Application.Refusals.Refusal.UnknownRule);
 
         if (saved is null && !rules.CanChange)
             throw new RefusedException(Application.Refusals.Refusal.RuleChangeNotAllowed);
 
+        _runCount = saved?.Recent?.Count ?? 0;
         _rules = rules.CanChange ? rules with { Choices = await RuleService.GetRuleChoicesAsync(ProjectId, RuleId, cancellationToken) } : rules;
         if (rules.CanChange)
             Fill(saved);
@@ -111,13 +176,18 @@ else if (Saved is { } rule)
     {
         _rules = null;
         _content = null;
+        _theirs = null;
         _selected = null;
         _isChanged = false;
         _isSaved = false;
+        _isNameTyped = false;
+        _isGone = false;
+        _isOnRuns = Tab == ProjectLink.RUNS_TAB;
     }
 
     private RenderFragment Heading(ProjectRules rules) =>
-        @<PageHeading Text="@(Saved?.Name ?? Localizer["NewRule"])" IsTyped="Saved is not null" Crumbs="Crumbs(rules)">
+        @<text>
+        <PageHeading Text="@(Saved?.Name ?? Localizer["NewRule"])" IsTyped="Saved is not null" Crumbs="Crumbs(rules)">
             <Facts>
                 @if (Saved is { } saved && !rules.CanChange)
                 {
@@ -129,12 +199,26 @@ else if (Saved is { } rule)
                 }
             </Facts>
             <Actions>
-                @if (Saved is { } saved && rules.CanChange)
+                @if (Saved is { } saved && rules.CanChange && !_isGone)
                 {
                     <RuleSwitch @key="saved" Rule="saved" OnSwitched="SwitchAsync"/>
                 }
             </Actions>
-        </PageHeading>;
+        </PageHeading>
+        @if (_isGone)
+        {
+            <div id="rule-gone" role="alert" class="alert alert-warning alert-soft text-base-content">
+                <span>@Localizer[_isChanged ? "RuleGoneUnsaved" : "RuleGone"] <a class="link" href="@ProjectLink.RulesPathOf(ProjectId)">@Localizer["Rules"]</a></span>
+            </div>
+        }
+        @if (Saved is { } shown)
+        {
+            <SegmentedTabs Id="rule-tabs" Class="self-start" role="group" aria-label="@shown.Name">
+                <SegmentedTab Id="rule-tab" IsActive="!_isOnRuns" OnClick="() => ShowRuns(false)">@Localizer["RuleColumn"]</SegmentedTab>
+                <SegmentedTab Id="rule-runs-tab" IsActive="_isOnRuns" OnClick="() => ShowRuns(true)">@Localizer["RuleRunsCount", _runCount]</SegmentedTab>
+            </SegmentedTabs>
+        }
+        </text>;
 
     private IReadOnlyList<Crumb> Crumbs(ProjectRules rules) =>
     [
@@ -143,24 +227,43 @@ else if (Saved is { } rule)
         new(ProjectLink.RulesPathOf(rules.ProjectId), Localizer["Rules"], IsTyped: false),
     ];
 
-    /// <summary>Shows the Rule as <paramref name="saved" /> says, or an empty one for null, leaving what the person has changed.</summary>
+    /// <summary>Shows the Rule as <paramref name="saved" /> says, or for null a new one, leaving what the person has changed.</summary>
     private void Fill(RuleView? saved)
     {
         if (_content is { } content && (_isChanged || saved is null || content.IsAsSaved(saved)))
-            return;
+        {
+            if (!_isChanged && saved is not null)
+                content.TakeOver(saved);
 
-        _content = saved is null ? RuleForm.ForNew(ProjectId) : RuleForm.From(saved, ProjectId);
+            return;
+        }
+
+        _content = saved is null ? NewRule() : RuleForm.From(saved, ProjectId);
         _selected = null;
     }
 
-    /// <summary>Saves the Rule; what the person changes meanwhile stays unsaved, as does everything when it is refused.</summary>
+    /// <summary>The answers of a new Rule, those of the example the address names filled in.</summary>
+    private RuleForm NewRule()
+    {
+        RuleForm rule = Enum.TryParse(Example, out RuleExample example) && Enum.IsDefined(example) ? RuleExampleForms.Of(example, new RulePlace(ProjectId, _rules!.Choices.Sections)) : RuleForm.ForNew(ProjectId);
+        rule.Name = Localizer.NameFor(rule, _rules!.Choices);
+        return rule;
+    }
+
+    /// <summary>Saves the Rule; what the person changes meanwhile stays unsaved, as does everything when it is refused, when it was deleted and when someone saved it since it was read.</summary>
     private async Task SaveAsync(RuleForm content)
     {
         _isSaved = false;
         _isChanged = false;
         try
         {
-            await RuleService.SaveRuleAsync(content, CancellationToken.None);
+            content.Version = (await RuleService.SaveRuleAsync(content, CancellationToken.None)).Version;
+        }
+        catch (RefusedException refused) when (RuleId is not null && refused.Reason is Application.Refusals.Refusal.UnknownRule or Application.Refusals.Refusal.RuleSavedMeanwhile)
+        {
+            _isChanged = true;
+            await ReloadAsync();
+            _theirs = _isGone ? null : Saved;
         }
         catch
         {
@@ -169,9 +272,28 @@ else if (Saved is { } rule)
         }
     }
 
+    /// <summary>Saves the answers over what someone else saved, unless the Rule was saved once more since that was shown.</summary>
+    private Task SaveMineAsync()
+    {
+        _content!.Version = _theirs!.Version;
+        _theirs = null;
+        return _form!.SubmitAsync();
+    }
+
+    /// <summary>Drops the answers for the Rule as it is saved now.</summary>
+    private void SeeTheirs()
+    {
+        _theirs = null;
+        _isChanged = false;
+        Fill(Saved);
+    }
+
     /// <summary>Goes back to the list once a new Rule is saved, or says that the changes are saved.</summary>
     private Task ShowSavedAsync()
     {
+        if (_theirs is not null || _isGone)
+            return Task.CompletedTask;
+
         if (RuleId is null)
         {
             Navigation.NavigateTo(ProjectLink.RulesPathOf(ProjectId));
@@ -186,6 +308,33 @@ else if (Saved is { } rule)
 
     private void MarkChanged() => _isChanged = true;
 
+    private void ShowRunCount(int count) => _runCount = count;
+
+    private void ShowRuns(bool isOnRuns) => _isOnRuns = isOnRuns;
+
+    /// <summary>Takes the name the person typed; an emptied one follows the steps of a new Rule again.</summary>
+    private void NameTyped(string? name)
+    {
+        _content!.Name = name ?? string.Empty;
+        _isNameTyped = !string.IsNullOrWhiteSpace(name);
+        ChangeStep();
+    }
+
+    /// <summary>Marks the Rule changed and names a new one after its steps until the person names it.</summary>
+    private void ChangeStep()
+    {
+        MarkChanged();
+        if (RuleId is not null || _isNameTyped)
+            return;
+
+        string name = Localizer.NameFor(_content!, _rules!.Choices);
+        if (name == _content!.Name)
+            return;
+
+        _content.Name = name;
+        _marks?.NotifyFieldChanged(new FieldIdentifier(_content, nameof(RuleForm.Name)));
+    }
+
     private void Open(object? step) => _selected = step;
 
     private void ClosePane() => _selected = null;
@@ -193,12 +342,18 @@ else if (Saved is { } rule)
     /// <summary>Goes to the first answer <paramref name="marks" /> hold, a step's in the choices that change it.</summary>
     private void OpenFirstMark(EditContext marks)
     {
+        _marks = marks;
         RuleForm content = _content!;
-        if (!marks.IsValid(() => content.Name))
+        bool isNameMarked = !marks.IsValid(() => content.Name);
+        if (isNameMarked && RuleId is not null)
             FocusOnceShown(NAME_ID);
         else if (!marks.IsValid(() => content.Trigger.IsComplete))
             Open(content.Trigger);
+        else if (!marks.IsValid(() => content.HasCompleteConditions))
+            Open(content);
         else if (content.Actions.FirstOrDefault(action => !marks.IsValid(() => action.IsComplete)) is { } marked)
             Open(marked);
+        else if (isNameMarked)
+            FocusOnceShown(NAME_ID);
     }
 }

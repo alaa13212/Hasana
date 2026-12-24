@@ -8,8 +8,8 @@ namespace Hasana.Infrastructure.Forms;
 internal interface IFormTasks
 {
     /// <summary>
-    ///     Makes the task <paramref name="filling" /> asks for through <paramref name="form" />, whose project the open change holds, in the Intake of the team
-    ///     that owns the project; refuses with <see cref="Refusal.AnswersTooLong" /> answers longer than a description. Answers its id.
+    ///     Makes the task <paramref name="filling" /> asks for through <paramref name="form" />, whose project the open change holds, sent where the Form
+    ///     says; refuses with <see cref="Refusal.AnswersTooLong" /> answers longer than a description. Answers its id.
     /// </summary>
     Task<long> MakeAsync(Form form, FormFilling filling, CancellationToken cancellationToken);
 }

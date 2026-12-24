@@ -20,6 +20,8 @@ public sealed class Organisation
 
     public const int DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES = 25;
 
+    public const int DEFAULT_REMINDER_HOUR = 8;
+
     private const int MAX_TIME_ZONE_LENGTH = 100;
 
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
@@ -55,6 +57,12 @@ public sealed class Organisation
 
     /// <summary>Whether every password account must have an authenticator code.</summary>
     public bool IsAuthenticatorCodeRequired { get; set; }
+
+    /// <summary>Whether Hasana sends push messages to anyone.</summary>
+    public bool IsPushOn { get; set; } = true;
+
+    /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
+    public int ReminderHour { get; set; } = DEFAULT_REMINDER_HOUR;
 
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public TeamSource TeamSource { get; set; } = TeamSource.Hasana;
@@ -119,6 +127,8 @@ public sealed class Organisation
             (OrganisationSetting.AttachmentSizeLimit, [AttachmentSizeLimitWithin(uploadCeilingMegabytes).ToInvariantString()], [settings.AttachmentSizeLimitMegabytes.ToInvariantString()]),
             (OrganisationSetting.GoalYearStart, [GoalYearStartMonth.ToInvariantString()], [settings.GoalYearStartMonth.ToInvariantString()]),
             (OrganisationSetting.AuthenticatorCodeRequirement, [IsAuthenticatorCodeRequired.ToString()], [settings.IsAuthenticatorCodeRequired.ToString()]),
+            (OrganisationSetting.PushMessages, [IsPushOn.ToString()], [settings.IsPushOn.ToString()]),
+            (OrganisationSetting.ReminderHour, [ReminderHour.ToInvariantString()], [settings.ReminderHour.ToInvariantString()]),
         ];
         MemberCapacity = settings.MemberCapacity;
         BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays;
@@ -126,6 +136,8 @@ public sealed class Organisation
         AttachmentSizeLimitMegabytes = settings.AttachmentSizeLimitMegabytes;
         GoalYearStartMonth = settings.GoalYearStartMonth;
         IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired;
+        IsPushOn = settings.IsPushOn;
+        ReminderHour = settings.ReminderHour;
         return Changes(values);
     }
 

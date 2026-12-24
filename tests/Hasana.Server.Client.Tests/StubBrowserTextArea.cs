@@ -1,3 +1,4 @@
+using Hasana.Domain.Comments;
 using Hasana.Server.Client.Browser;
 using Microsoft.AspNetCore.Components;
 
@@ -6,12 +7,28 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>An <see cref="IBrowserTextArea" /> that records each format applied and answers the text the test sets.</summary>
 internal sealed class StubBrowserTextArea : IBrowserTextArea
 {
-    /// <summary>The text the text area holds after a change; null when the browser could not make it, or for what was inserted alone.</summary>
+    /// <summary>The text the text area holds after a change; null when the browser could not make it, or for what was put in for files alone.</summary>
     public string? Answer { get; set; }
 
     public List<EditorFormat> Formats { get; } = new();
 
-    public List<string> Inserted { get; } = new();
+    /// <summary>What was put in the text for each file offered, in order.</summary>
+    public List<FileInText> Files { get; } = new();
+
+    /// <summary>The addresses of the files taken out of a text, in order.</summary>
+    public List<string> Removed { get; } = new();
+
+    /// <summary>Whether the text areas have left the page.</summary>
+    public bool IsGone { get; set; }
+
+    /// <summary>The sizes set for the selected picture, in order.</summary>
+    public List<PictureSize> Sizes { get; } = new();
+
+    /// <summary>How many times the person was let choose files.</summary>
+    public int PickCount { get; private set; }
+
+    /// <summary>What a file input beside the text holds, offered to the text whose editor started first.</summary>
+    public List<OfferedFile> Picked { get; } = new();
 
     /// <summary>The settings of each editor started, in order.</summary>
     public List<EditorSettings> Started { get; } = new();
@@ -19,8 +36,8 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>How many times an editor was asked to show a text the page changed.</summary>
     public int ShownCount { get; private set; }
 
-    /// <summary>How many times an editor was asked for its pictures again.</summary>
-    public int PictureRefreshCount { get; private set; }
+    /// <summary>How many times an editor was asked for its files again.</summary>
+    public int FileRefreshCount { get; private set; }
 
     /// <summary>The link at the cursor, or the selected words.</summary>
     public LinkText Link { get; set; } = new(string.Empty, string.Empty);
@@ -36,9 +53,6 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
 
     /// <summary>The boxes shown at the cursor, in order, with null for each time none did.</summary>
     public List<EditorBox?> Boxes { get; } = new();
-
-    /// <summary>What each text box watched for pasted pictures runs on a paste, in the order they asked.</summary>
-    public List<Func<Task>> Pastes { get; } = new();
 
     public Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings)
     {
@@ -56,12 +70,6 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     {
         Formats.Add(format);
         return Task.FromResult(Answer);
-    }
-
-    public Task<string?> InsertAsync(ElementReference textArea, string markdown)
-    {
-        Inserted.Add(markdown);
-        return Task.FromResult<string?>(Answer ?? string.Concat(Inserted));
     }
 
     public Task<LinkText> ReadLinkAsync(ElementReference textArea) => Task.FromResult(Link);
@@ -90,15 +98,40 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         return Task.CompletedTask;
     }
 
-    public Task RefreshPicturesAsync(ElementReference textArea)
+    public Task RefreshFilesAsync(ElementReference textArea)
     {
-        PictureRefreshCount++;
+        FileRefreshCount++;
         return Task.CompletedTask;
     }
 
-    public Task<IDisposable> WatchPastedImagesAsync(ElementReference textArea, Func<Task> pasted)
+    public Task<string?> RemoveFileAsync(ElementReference textArea, string address)
     {
-        Pastes.Add(pasted);
-        return Task.FromResult<IDisposable>(new MemoryStream());
+        Removed.Add(address);
+        return Task.FromResult(Answer);
+    }
+
+    public Task FlushAsync(ElementReference textArea) => Task.CompletedTask;
+
+    public Task PickFilesAsync(ElementReference textArea)
+    {
+        PickCount++;
+        return Task.CompletedTask;
+    }
+
+    public Task OfferFilesAsync(ElementReference textArea, ElementReference source) => Started[0].FilesOffered(Picked);
+
+    public Task<string?> PutFileAsync(ElementReference textArea, FileInText file)
+    {
+        Files.Add(file);
+        if (IsGone)
+            return Task.FromResult<string?>(null);
+
+        return Task.FromResult(Answer ?? (file.Markdown is null ? null : string.Concat(Files.Select(put => put.Markdown))));
+    }
+
+    public Task<string?> SetPictureSizeAsync(ElementReference textArea, PictureSize size)
+    {
+        Sizes.Add(size);
+        return Task.FromResult(Answer);
     }
 }

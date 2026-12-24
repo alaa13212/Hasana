@@ -1,0 +1,18 @@
+@implements IDisposable
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Selecting
+@inject ISelection Selection
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Selection.TaskIds.Count is > 1 and var count)
+{
+    <p id="selection-note" class="selection-note">@Localizer["PaneChangesOnlyThis".PluralKey(count), count]</p>
+}
+
+@code {
+    public void Dispose() => Selection.Changed -= Refresh;
+
+    protected override void OnInitialized() => Selection.Changed += Refresh;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

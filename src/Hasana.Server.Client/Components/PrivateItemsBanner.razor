@@ -9,7 +9,7 @@
 
 @if (_items.Count > 0)
 {
-    <section id="private-items" class="alert alert-soft flex flex-col items-stretch gap-2" aria-label="@Localizer["NoAccessToItems".PluralKey(_items.Count), _items.Count]">
+    <section id="private-items" class="@($"alert alert-soft flex flex-col items-stretch gap-2 {Class}".TrimEnd())" aria-label="@Localizer["NoAccessToItems".PluralKey(_items.Count), _items.Count]">
         <div class="flex flex-wrap items-center gap-2">
             <Icon Name="IconName.Key" Class="text-muted size-4"/>
             <p class="flex-1 text-sm">@Localizer["NoAccessToItems".PluralKey(_items.Count), _items.Count]</p>
@@ -24,7 +24,7 @@
                 <ItemTemplate Context="row">
                     <div class="list-col-grow flex min-w-0 flex-col">
                         <span class="font-medium">@Localizer.Name(row.Item.Kind)</span>
-                        <span class="text-muted text-sm">@Localizer.WithUserText("OwnedBy", row.TeamName)</span>
+                        <span class="text-muted text-sm">@(row.TeamName is { } team ? Localizer.WithUserText("OwnedBy", team) : Localizer.WithUserText("OrganisationGoal"))</span>
                     </div>
                     @if (row.IsRequested)
                     {
@@ -52,6 +52,10 @@
     /// <summary>The page's read of what it shows; each new read reads the banner again.</summary>
     [Parameter, EditorRequired]
     public object Source { get; set; } = null!;
+
+    /// <summary>Classes added to the banner.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     protected override ReadSource LoadsFor => new(Source);
 

@@ -1,28 +1,13 @@
 using Hasana.Application.Tasks;
-using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
-using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.People;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class FollowerService(HasanaDbContext db, IWorkChanges changes, IChangeActor actor) : IFollowerService
+internal sealed class FollowerService(IWorkChanges changes, ITaskFollowing following) : IFollowerService
 {
     public async Task FollowTaskAsync(long taskId, CancellationToken cancellationToken) =>
-        await changes.ChangeTaskAsReaderAsync(taskId, async task =>
-        {
-            long personId = actor.RequirePersonId();
-            if (!await db.TaskFollowers.AnyAsync(follower => follower.TaskId == task.Id && follower.PersonId == personId, cancellationToken))
-                db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = personId });
-        }, cancellationToken);
+        await changes.ChangeTaskAsReaderAsync(taskId, task => following.FollowAsync([task.Id], cancellationToken), cancellationToken);
 
     public async Task UnfollowTaskAsync(long taskId, CancellationToken cancellationToken) =>
-        await changes.ChangeTaskAsReaderAsync(taskId, async task =>
-        {
-            long personId = actor.RequirePersonId();
-            TaskFollower? following = await db.TaskFollowers.SingleOrDefaultAsync(follower => follower.TaskId == task.Id && follower.PersonId == personId, cancellationToken);
-            if (following is not null)
-                db.TaskFollowers.Remove(following);
-        }, cancellationToken);
+        await changes.ChangeTaskAsReaderAsync(taskId, task => following.StopAsync([task.Id], cancellationToken), cancellationToken);
 }

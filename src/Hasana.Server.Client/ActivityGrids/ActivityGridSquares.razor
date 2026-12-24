@@ -1,0 +1,153 @@
+@using System.Globalization
+@using Hasana.Application.ActivityGrids
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@implements IAsyncDisposable
+@inject IBrowserKeyboard Keyboard
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="activity-scroll" dir="rtl">
+    <div class="activity-squares" dir="ltr" role="group" aria-label="@PeriodText" style="@($"--weeks: {_weeks.Count}")" @ref="_grid" @onkeydown="MoveAsync" @onpointerleave="() => _pointed = null">
+        <span class="activity-corner" aria-hidden="true"></span>
+        @for (int place = 0; place < WorkingCalendar.DAYS_IN_WEEK; place++)
+        {
+            <span class="activity-weekday" aria-hidden="true">@(place % 2 == 1 ? WeekdayName(place) : null)</span>
+        }
+        @foreach (ActivityGridWeek week in _weeks)
+        {
+            <span class="activity-month" aria-hidden="true"><span>@week.MonthName</span></span>
+            @if (week.DaysBefore > 0)
+            {
+                <span class="activity-gap" style="@($"--days: {week.DaysBefore}")" aria-hidden="true"></span>
+            }
+            @foreach (DateOnly day in week.Days)
+            {
+                <button @key="day" type="button" class="@(Calendar.IsWorkingDay(day) ? "activity-day" : "activity-day is-day-off")" data-date="@day.ToString(DATA_DATE_FORMAT, CultureInfo.InvariantCulture)"
+                        data-shade="@_active.GetValueOrDefault(day)?.Shade" aria-label="@_words[day]" aria-expanded="@(day == OpenDay ? "true" : "false")" tabindex="@(day == _reachable ? 0 : -1)"
+                        @ref="_days[day]" @onclick="() => PickAsync(day)" @onpointerenter="() => _pointed = day" @onfocus="() => Reach(day)" @onblur="() => _focused = null"></button>
+            }
+        }
+    </div>
+</div>
+<div class="activity-foot">
+    <p id="activity-grid-facts">@Facts</p>
+    <p class="activity-legend" aria-hidden="true">
+        <span>@Localizer["FinishedWorkLess"]</span>
+        <span class="activity-day"></span>
+        @for (int shade = 1; shade <= ActivityGridDay.SHADES; shade++)
+        {
+            <span class="activity-day" data-shade="@shade"></span>
+        }
+        <span>@Localizer["FinishedWorkMore"]</span>
+    </p>
+</div>
+
+@code {
+    private const string DATA_DATE_FORMAT = "yyyy-MM-dd";
+    private const string ARROW_RIGHT_KEY = "ArrowRight";
+    private const string ARROW_LEFT_KEY = "ArrowLeft";
+    private const string ARROW_DOWN_KEY = "ArrowDown";
+    private const string ARROW_UP_KEY = "ArrowUp";
+
+    private static readonly string[] ARROW_KEYS = [ARROW_RIGHT_KEY, ARROW_LEFT_KEY, ARROW_DOWN_KEY, ARROW_UP_KEY];
+
+    private readonly Dictionary<DateOnly, ElementReference> _days = [];
+    private ActivityGridView? _shown;
+    private IReadOnlyList<ActivityGridWeek> _weeks = [];
+    private IReadOnlyDictionary<DateOnly, ActivityGridDay> _active = new Dictionary<DateOnly, ActivityGridDay>();
+    private IReadOnlyDictionary<DateOnly, string> _words = new Dictionary<DateOnly, string>();
+    private ElementReference _grid;
+    private IAsyncDisposable? _keyDefaults;
+    private DateOnly _reachable;
+    private DateOnly? _pointed;
+    private DateOnly? _focused;
+
+    /// <summary>The grid whose days are the squares.</summary>
+    [Parameter, EditorRequired]
+    public ActivityGridView Grid { get; set; } = null!;
+
+    /// <summary>The organisation's working calendar, whose first working day starts each column.</summary>
+    [Parameter, EditorRequired]
+    public WorkingCalendar Calendar { get; set; } = null!;
+
+    /// <summary>What the days shown are called together, such as "Last 12 months".</summary>
+    [Parameter, EditorRequired]
+    public string PeriodText { get; set; } = string.Empty;
+
+    /// <summary>The day whose list is open; null for none.</summary>
+    [Parameter]
+    public DateOnly? OpenDay { get; set; }
+
+    /// <summary>Runs with the day whose square is picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<DateOnly> OnPick { get; set; }
+
+    /// <summary>What the day last pointed at or focused holds, else how much the whole grid does.</summary>
+    private string Facts => (_pointed ?? _focused) is { } day ? _words[day] : Localizer["FinishedWorkPeriod", PeriodText.Isolated(), Localizer.FinishedWorkTotal(Grid.Days.Sum(active => active.Total))];
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_keyDefaults is not null)
+            await _keyDefaults.DisposeAsync();
+    }
+
+    /// <summary>Puts the focus on the square the Tab key reaches.</summary>
+    public ValueTask FocusAsync() => _days[_reachable].FocusAsync();
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_shown, Grid))
+            return;
+
+        _shown = Grid;
+        _days.Clear();
+        _weeks = ActivityGridWeek.ListOf(Grid, Calendar);
+        _active = Grid.Days.ToDictionary(active => active.Day);
+        _words = _weeks.SelectMany(week => week.Days).ToDictionary(day => day, day => Localizer.FinishedWorkOn(day, _active.GetValueOrDefault(day)));
+        _reachable = Grid.To;
+        _pointed = null;
+        _focused = null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _keyDefaults = await Keyboard.PreventDefaultsAsync(_grid, ARROW_KEYS);
+    }
+
+    /// <summary>The short name of the weekday at <paramref name="place" /> of a column, from 0.</summary>
+    private string WeekdayName(int place) => CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName(Calendar.StartOfWeek(Grid.To).AddDays(place).DayOfWeek);
+
+    private void Reach(DateOnly day)
+    {
+        _reachable = day;
+        _focused = day;
+        _pointed = null;
+    }
+
+    private Task PickAsync(DateOnly day)
+    {
+        _reachable = day;
+        return OnPick.InvokeAsync(day);
+    }
+
+    private async Task MoveAsync(KeyboardEventArgs key)
+    {
+        int days = key.Key switch
+        {
+            ARROW_RIGHT_KEY => WorkingCalendar.DAYS_IN_WEEK,
+            ARROW_LEFT_KEY => -WorkingCalendar.DAYS_IN_WEEK,
+            ARROW_DOWN_KEY => 1,
+            ARROW_UP_KEY => -1,
+            _ => 0,
+        };
+        DateOnly day = _reachable.AddDays(days);
+        if (days == 0 || day < Grid.From || day > Grid.To)
+            return;
+
+        Reach(day);
+        await FocusAsync();
+    }
+}

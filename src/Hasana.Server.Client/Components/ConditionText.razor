@@ -1,0 +1,15 @@
+@if (Words.IsFieldTyped)
+{
+    <UserText Text="@Words.Field"/>
+}
+else
+{
+    @Words.Field
+}
+@Words.Words<UserTextList Texts="Words.Values"/>
+
+@code {
+    /// <summary>What the condition says.</summary>
+    [Parameter, EditorRequired]
+    public ConditionWords Words { get; set; } = null!;
+}

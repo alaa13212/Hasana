@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Hasana.Infrastructure.Rules;
 
-/// <summary>Reads what the changes a save is about to write do to tasks. A change of a task itself that undoes an earlier one is left out.</summary>
+/// <summary>Reads what the changes a save is about to write do to tasks. A change of a task itself that undoes an earlier one is left out. A new subtask is told as added with no project, which is every project that lists a task above it.</summary>
 internal static class SavedHappenings
 {
     public static IEnumerable<NotedHappening> Read(ChangeTracker tracker) =>
@@ -39,6 +39,9 @@ internal static class SavedHappenings
     {
         TaskItem task = entry.Entity;
         TaskItem? before = entry.State == EntityState.Added ? null : (TaskItem)entry.OriginalValues.ToObject();
+        if (before is null && (task.ParentId ?? task.Parent?.Id) is not null)
+            yield return new TaskHappening(RuleTriggerKind.AddedToProject);
+
         if (before is not null && entry.Property(item => item.Status).IsModified)
             yield return new TaskHappening(RuleTriggerKind.StatusSet, Status: task.Status);
 

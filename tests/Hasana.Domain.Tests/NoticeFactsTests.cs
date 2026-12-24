@@ -70,7 +70,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.CommentedOnStatusUpdate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
         { NoticeKind.MentionedInStatusUpdateComment, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
         { NoticeKind.MentionedYourTeamInStatusUpdateComment, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
-        { NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.StatusUpdate, InboxAnswerer.Reader, InboxPlace.ProjectOverview },
         { NoticeKind.StatusLate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
         { NoticeKind.MentionedInRecordedDecision, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectDecisions },
         { NoticeKind.MentionedYourTeamInRecordedDecision, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectDecisions },
@@ -83,8 +83,10 @@ public sealed class NoticeFactsTests
         { NoticeKind.NamedGoalOwner, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.MentionedInGoal, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.MentionedYourTeamInGoal, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
+        { NoticeKind.AddedToGoal, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.AccessGranted, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.GrantedItem },
         { NoticeKind.AccessDeclined, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.FormTaskUnassigned, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
     };
 
     [Theory]

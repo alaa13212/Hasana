@@ -75,7 +75,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.CommentedOnStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.MentionedInStatusUpdateComment, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
         { NoticeKind.MentionedYourTeamInStatusUpdateComment, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
-        { NoticeKind.StatusUpdateDue, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.ProjectOverview) },
+        { NoticeKind.StatusUpdateDue, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.ProjectOverview, Subject: InboxSubject.StatusUpdate, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.StatusLate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.MentionedInRecordedDecision, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectDecisions, IsMention: true) },
         { NoticeKind.MentionedYourTeamInRecordedDecision, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectDecisions, IsMention: true) },
@@ -90,6 +90,8 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.NamedGoalOwner, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
         { NoticeKind.MentionedInGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
         { NoticeKind.MentionedYourTeamInGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
+        { NoticeKind.AddedToGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
+        { NoticeKind.FormTaskUnassigned, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Intake) },
     }.ToFrozenDictionary();
 
     /// <summary>The facts of <paramref name="kind" />.</summary>

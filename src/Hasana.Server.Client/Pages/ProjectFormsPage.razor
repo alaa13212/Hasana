@@ -4,7 +4,6 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Domain.Names
-@using Hasana.Server.Client.Extensions
 @inject IFormService FormService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -20,11 +19,7 @@ else if (_forms is not { } forms)
 else
 {
     <div class="update-page">
-        <PageHeading Text="@Localizer["Forms"]" Crumbs="Crumbs(forms.Project)">
-            <Facts>
-                <p id="forms-send-to">@Localizer.WithUserText("FormsSendTo", forms.Project.TeamName)</p>
-            </Facts>
-        </PageHeading>
+        <PageHeading Text="@Localizer["Forms"]" Crumbs="Crumbs(forms.Project)"/>
 
         <RefusalAlert Refusal="Refusal"/>
 

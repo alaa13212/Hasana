@@ -8,7 +8,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(TaskId))]
 public sealed class MyTaskPlace
 {
-    /// <summary>How long a completed task stays on its assignee's My Tasks.</summary>
+    /// <summary>How long a completed task stays on its assignee's My Tasks and page.</summary>
     public static readonly TimeSpan COMPLETED_SPAN = TimeSpan.FromDays(7);
 
     public long PersonId { get; set; }

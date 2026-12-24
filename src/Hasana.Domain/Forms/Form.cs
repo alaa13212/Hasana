@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Forms;
@@ -33,13 +34,29 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>Whether tasks are named by <see cref="NameParts" /> instead of by the question that fills the name.</summary>
     public bool IsNamedByPattern { get; set; }
 
-    /// <summary>How many times the form's texts and questions were saved.</summary>
+    /// <summary>Whether the tasks it makes are assigned to nobody.</summary>
+    public bool IsAssigningNobody { get; private set; }
+
+    /// <summary>The id of the other team whose Intake the tasks land in; null for the team that owns the project, and when they are assigned to nobody.</summary>
+    public long? IntakeTeamId { get; private set; }
+
+    /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
+    public long? SectionId { get; set; }
+
+    /// <summary>How many times the form's texts, questions and target were saved.</summary>
     public int Version { get; set; } = 1;
 
     /// <summary>Whether the form is open and its project, which must be loaded, lets it take answers.</summary>
     public bool IsTakingAnswers => IsOpen && Project.IsTakingFormAnswers;
 
+    /// <summary>Where the tasks are sent.</summary>
+    public FormTarget Target => new(IntakeTeamId, IsAssigningNobody);
+
     public Project Project { get; set; } = null!;
+
+    public Team? IntakeTeam { get; set; }
+
+    public Section? Section { get; set; }
 
     /// <summary>The questions and headings, by <see cref="FormQuestion.Position" />.</summary>
     public List<FormQuestion> Questions { get; set; } = new();
@@ -50,13 +67,21 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>Replaces the text above the questions.</summary>
     public void Introduce(StoredText introduction) => Introduction = introduction.Value;
 
+    /// <summary>Sends tasks to <paramref name="target" /> from now on; the team that owns the project, with <paramref name="owningTeamId" />, is its own Intake however it is named.</summary>
+    public void SendTo(FormTarget target, long owningTeamId)
+    {
+        IsAssigningNobody = target.IsNobody;
+        IntakeTeamId = target.IsNobody || target.TeamId == owningTeamId ? null : target.TeamId;
+    }
+
     /// <summary>
     ///     Whether <paramref name="questions" /> suit a form: one required short text question for the task's name, or none when <paramref name="isNamedByPattern" />, at
-    ///     most one date question for the Requested date, headings that fill nothing and require nothing, and each option only once.
+    ///     most one date question for the Requested date, at most one that picks the section, headings that fill nothing and require nothing, and each option only once.
     /// </summary>
     public static bool AreQuestionsValid(IReadOnlyCollection<FormQuestionShape> questions, bool isNamedByPattern) =>
         questions.Count(question => question.Fills == FormAnswerPlace.Name) == (isNamedByPattern ? 0 : 1)
         && questions.Count(question => question.Fills == FormAnswerPlace.RequestedDate) <= 1
+        && questions.Count(question => question.IsSectionPicker) <= 1
         && questions.All(question => question.IsValid)
         && questions.SelectMany(question => question.Options).GroupBy(option => option.Key).All(same => same.Count() == 1);
 

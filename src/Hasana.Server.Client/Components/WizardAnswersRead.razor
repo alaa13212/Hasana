@@ -1,0 +1,105 @@
+@using Hasana.Application.WizardRounds
+@using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="wizard-answers" class="viewer-text wizard">
+    <div class="viewer-text-tools">
+        @Lead
+        <span id="wizard-count" class="wizard-count">@Localizer["WizardAnswered", Reading.Answered, Reading.Total]</span>
+    </div>
+    <div class="wizard-stage" data-viewer-text tabindex="0" role="region" aria-labelledby="viewer-name">
+        <div class="wizard-page">
+            <header class="wizard-from">
+                @if (Reading.Title is { } title)
+                {
+                    <h3 class="wizard-title"><UserText Text="@title"/></h3>
+                }
+                <p id="wizard-from" class="wizard-from-line">
+                    @if (File.AnsweredBy is { } person)
+                    {
+                        <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                        <span>@Localizer.WithUserText("WizardAnswersFrom", person.Name)</span>
+                    }
+                    else
+                    {
+                        <span>@Localizer["WizardAnswersFromUnknown"]</span>
+                    }
+                    @if (File.AnsweredAt is { } at)
+                    {
+                        <RelativeTime At="at"/>
+                    }
+                </p>
+            </header>
+            @foreach ((int index, WizardReadAnswer answer) in Reading.Answers.Index())
+            {
+                @if (answer.Section is { } section && (index == 0 || Reading.Answers[index - 1].Section != section))
+                {
+                    <h4 class="wizard-section"><UserText Text="@section"/></h4>
+                }
+                @AnswerOf(answer)
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The answers file.</summary>
+    [Parameter, EditorRequired]
+    public WizardFileView File { get; set; } = null!;
+
+    /// <summary>What stands at the start of the tools.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    private WizardReading Reading => File.Answers!;
+
+    private RenderFragment<WizardReadAnswer> AnswerOf => answer => @<article class="wizard-read">
+        <p class="wizard-read-title"><UserText Text="@answer.Title"/></p>
+        @if (answer.Question is { } asked && asked != answer.Title)
+        {
+            <UserText Text="@asked" IsBlock="true" Class="wizard-context"/>
+        }
+        @if (answer.State == WizardAnswerState.Table)
+        {
+            <dl class="wizard-read-lines">
+                @foreach (WizardReadLine line in answer.Lines)
+                {
+                    <div>
+                        <dt><UserText Text="@line.Label"/></dt>
+                        <dd>
+                            @WordsOf(line.Words, null)
+                            @if (line.Note.Length > 0)
+                            {
+                                <UserText Text="@line.Note" IsBlock="true" Class="wizard-read-note"/>
+                            }
+                        </dd>
+                    </div>
+                }
+            </dl>
+        }
+        else
+        {
+            @WordsOf(answer.Words, answer.Unit)
+        }
+        @if (answer.Note is { } note)
+        {
+            <UserText Text="@note" IsBlock="true" Class="wizard-read-note"/>
+        }
+        @foreach (WizardReadAnswer followUp in answer.FollowUps.Where(followUp => followUp.State != WizardAnswerState.NotNeeded))
+        {
+            @AnswerOf(followUp)
+        }
+    </article>;
+
+    private RenderFragment WordsOf(string words, string? unit) => @<text>
+        @if (words.Length == 0)
+        {
+            <p class="wizard-read-open">@Localizer["WizardMarkOpen"]</p>
+        }
+        else
+        {
+            <UserText Text="@($"{words} {unit}".TrimEnd())" IsBlock="true" Class="wizard-read-words"/>
+        }
+    </text>;
+}
