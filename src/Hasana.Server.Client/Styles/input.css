@@ -9754,6 +9754,79 @@
         inset-block: auto 0;
     }
 
+    /* What shows at the cursor while the person writes: the script sets its place. */
+    .editor-menu {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        inline-size: max-content;
+        min-inline-size: 14rem;
+        max-inline-size: min(26rem, 95vw);
+        max-block-size: 20rem;
+        padding: 0.3rem;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        color: var(--color-base-content);
+        box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
+    }
+
+    .editor-menu .picker-option[aria-selected=true] {
+        background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+    }
+
+    .editor-menu-words {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    .editor-menu-line {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        min-inline-size: 0;
+    }
+
+    .editor-menu-name {
+        flex: 0 1 auto;
+        min-inline-size: 3rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .editor-menu-hint {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.75rem;
+    }
+
+    .editor-link-actions {
+        min-inline-size: 0;
+    }
+
+    .editor-link-actions:popover-open {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.125rem;
+    }
+
+    @media (width < 40rem) {
+        .editor-menu {
+            max-inline-size: none;
+            max-block-size: 45dvh;
+            border-inline: 0;
+            border-radius: 0;
+        }
+
+        .editor-menu .picker-option {
+            min-block-size: 2.75rem;
+        }
+    }
+
     /* Text is written in the shape it is read in. */
     .editor-box {
         position: relative;
@@ -10002,10 +10075,6 @@
     .composer .editor-bar {
         visibility: visible;
         padding: 0.125rem 0.25rem;
-    }
-
-    .composer .editor-field > div[id$="-mention"] {
-        padding: 0.5rem 0.75rem;
     }
 
     .composer :is(.field-refusal, [role=alert]) {

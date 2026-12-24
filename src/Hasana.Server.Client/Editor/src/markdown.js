@@ -8,6 +8,10 @@ import { gfmTable } from "micromark-extension-gfm-table";
 
 const HASANA = /^hasana:/i;
 const PICTURE_ID = /^hasana:attachment\/(\d+)/i;
+const MENTION_KIND = /^hasana:([a-z]+)\//i;
+/** Hides the kind of a mention from all but screen readers. */
+const HIDDEN_KIND = new CSSStyleSheet();
+HIDDEN_KIND.replaceSync(".kind { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }");
 const LANGUAGES = {
     bash: "Bash", c: "C", cpp: "C++", csharp: "C#", css: "CSS", dart: "Dart", go: "Go", html: "HTML", java: "Java", javascript: "JavaScript", json: "JSON",
     kotlin: "Kotlin", markdown: "Markdown", php: "PHP", powershell: "PowerShell", python: "Python", ruby: "Ruby", rust: "Rust", sql: "SQL", swift: "Swift",
@@ -60,14 +64,20 @@ export const mention = $nodeSchema("mention", () => ({
     },
 }));
 
-/** Shows the name of a mention in a shadow tree. */
-export const mentionView = $view(mention.node, () => ({ attrs }) => {
+/** Shows the name of a mention in a shadow tree, after the word for its kind, which only screen readers read. onMention runs with its address when it is pressed. */
+export const mentionView = ({ mentionWords, onMention }) => $view(mention.node, () => ({ attrs }) => {
     const dom = document.createElement("span");
     dom.className = "mention";
     dom.contentEditable = "false";
     const name = document.createElement("bdi");
     name.textContent = attrs.name || attrs.address;
-    dom.attachShadow({ mode: "open" }).append(name);
+    const kind = document.createElement("span");
+    kind.className = "kind";
+    kind.textContent = `${mentionWords[MENTION_KIND.exec(attrs.address)?.[1].toLowerCase()] ?? ""} `;
+    const shadow = dom.attachShadow({ mode: "open" });
+    shadow.adoptedStyleSheets = [HIDDEN_KIND];
+    shadow.append(kind, name);
+    dom.addEventListener("click", () => onMention(attrs.address));
     return { dom, ignoreMutation: () => true };
 });
 

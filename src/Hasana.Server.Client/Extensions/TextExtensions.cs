@@ -32,6 +32,14 @@ public static class TextExtensions
         return !address.Contains(PATH_START) && EmailAddress.IsValid(address) ? $"mailto:{address}" : $"https://{address}";
     }
 
+    /// <summary>Whether <paramref name="words" /> stand anywhere in <paramref name="text" />, in any case and with or without marks over letters.</summary>
+    public static bool HoldsWords(this string? text, string words) =>
+        text is not null && CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, words, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+    /// <summary>Whether <paramref name="text" /> starts with <paramref name="words" />, matched as <see cref="HoldsWords" /> does.</summary>
+    public static bool StartsWithWords(this string text, string words) =>
+        CultureInfo.CurrentCulture.CompareInfo.IsPrefix(text, words, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
+
     /// <summary>The first letters of the first two words of <paramref name="name" />, as an avatar shows them.</summary>
     public static string Initials(this string name) =>
         string.Join(NON_JOINER, name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(INITIALS_SHOWN).Select(word => StringInfo.GetNextTextElement(word).ToUpperInvariant()));

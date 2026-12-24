@@ -1191,14 +1191,47 @@
   <data name="Mention" xml:space="preserve">
     <value>Mention</value>
   </data>
-  <data name="MentionKind" xml:space="preserve">
-    <value>Mention a</value>
+  <data name="MentionMenu" xml:space="preserve">
+    <value>People and work to mention</value>
   </data>
-  <data name="MentionTarget" xml:space="preserve">
-    <value>Name</value>
-  </data>
-  <data name="InsertMention" xml:space="preserve">
+  <data name="InsertMenu" xml:space="preserve">
     <value>Insert</value>
+  </data>
+  <data name="MentionHint" xml:space="preserve">
+    <value>Type a name or a task's number</value>
+  </data>
+  <data name="MentionLetsIn" xml:space="preserve">
+    <value>Mentioning them lets them read this task</value>
+  </data>
+  <data name="MentionClosed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="MentionKindBeforeName" xml:space="preserve">
+    <value>{0}:</value>
+  </data>
+  <data name="MenuResultsOne" xml:space="preserve">
+    <value>{0} result</value>
+  </data>
+  <data name="MenuResultsTwo" xml:space="preserve">
+    <value>{0} results</value>
+  </data>
+  <data name="MenuResultsFew" xml:space="preserve">
+    <value>{0} results</value>
+  </data>
+  <data name="MenuResultsMany" xml:space="preserve">
+    <value>{0} results</value>
+  </data>
+  <data name="MenuResultsOther" xml:space="preserve">
+    <value>{0} results</value>
+  </data>
+  <data name="LinkOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="LinkChange" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="LinkRemove" xml:space="preserve">
+    <value>Remove link</value>
   </data>
   <data name="MentionKindPerson" xml:space="preserve">
     <value>Person</value>

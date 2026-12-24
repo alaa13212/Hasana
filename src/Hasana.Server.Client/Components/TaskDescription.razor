@@ -22,7 +22,8 @@
                 </div>
             }
             <RichTextField @ref="_field" Id="@FIELD_ID" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]"
-                           ImagePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnImageSent="() => OnChanged.InvokeAsync()" @bind-Value="Editor.Form.Description"/>
+                           ImagePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnImageSent="() => OnChanged.InvokeAsync()"
+                           CanMention="true" MentionTaskId="Detail.Id" MentionProjectId="ProjectId" @bind-Value="Editor.Form.Description"/>
         </FormSection>
     </RefusalForm>
     </fieldset>
@@ -64,6 +65,10 @@ else
     /// <summary>What decides whether the description is read or typed in, and holds what is typed.</summary>
     [Parameter, EditorRequired]
     public DescriptionEditor Editor { get; set; } = null!;
+
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
 
     /// <summary>Runs after the description or a picture in it was saved.</summary>
     [Parameter]

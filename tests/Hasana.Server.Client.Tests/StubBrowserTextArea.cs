@@ -28,6 +28,15 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The links set, in order.</summary>
     public List<LinkText> Links { get; } = new();
 
+    /// <summary>What was put in place of what was typed for a menu, in order.</summary>
+    public List<string> Replaced { get; } = new();
+
+    /// <summary>The signs typed for the person, in order.</summary>
+    public List<char> Signs { get; } = new();
+
+    /// <summary>The boxes shown at the cursor, in order, with null for each time none did.</summary>
+    public List<EditorBox?> Boxes { get; } = new();
+
     /// <summary>What each text box watched for pasted pictures runs on a paste, in the order they asked.</summary>
     public List<Func<Task>> Pastes { get; } = new();
 
@@ -61,6 +70,24 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     {
         Links.Add(link);
         return Task.FromResult(Answer);
+    }
+
+    public Task<string?> ReplaceTypedAsync(ElementReference textArea, string markdown)
+    {
+        Replaced.Add(markdown);
+        return Task.FromResult<string?>(Answer ?? string.Concat(Replaced));
+    }
+
+    public Task<string?> TypeSignAsync(ElementReference textArea, char sign)
+    {
+        Signs.Add(sign);
+        return Task.FromResult(Answer);
+    }
+
+    public Task ShowBoxAsync(ElementReference textArea, EditorBox? box)
+    {
+        Boxes.Add(box);
+        return Task.CompletedTask;
     }
 
     public Task RefreshPicturesAsync(ElementReference textArea)

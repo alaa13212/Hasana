@@ -1,4 +1,5 @@
 import { takeOpening } from "./page.js";
+import { TypedBoxes } from "./typed.js";
 
 /** How long the editor's script may take before the person writes in the plain text box. */
 const LOAD_LIMIT_MS = 10000;
@@ -11,6 +12,11 @@ const WOULD_LOSE_TEXT = "wouldLoseText";
 
 /** The editor over each text box that has one started. */
 const started = new WeakMap();
+
+/** What startEditing started over textArea. */
+export function editingOf(textArea) {
+    return started.get(textArea);
+}
 
 /** The formatted editor shown over textArea; undefined while the person writes in the text box itself. */
 export function editorOf(textArea) {
@@ -45,6 +51,8 @@ class Editing {
     #box;
     #settings;
     #listener;
+    #boxes;
+    #plain;
     #editor = null;
     #loading = null;
     #leaving = new AbortController();
@@ -53,6 +61,7 @@ class Editing {
     #isChanged = false;
     #isSlow = false;
     #isShowing = false;
+    #isTyped = false;
     #isMarkdown = false;
     #reason = null;
 
@@ -61,6 +70,8 @@ class Editing {
         this.#box = textArea.parentElement;
         this.#settings = settings;
         this.#listener = listener;
+        this.#plain = plainSource(textArea);
+        this.#boxes = new TypedBoxes(this.#box, () => this.#source, listener);
     }
 
     get isShown() {
@@ -71,7 +82,15 @@ class Editing {
         const { signal } = this.#leaving;
         const textArea = this.#textArea;
         textArea.addEventListener("focus", () => this.#load(), { signal });
-        textArea.form?.addEventListener("submit", () => this.flush(), { capture: true, signal });
+        textArea.form?.addEventListener("submit", () => this.#leave(), { capture: true, signal });
+        for (const move of ["input", "keyup", "click"]) {
+            textArea.addEventListener(move, () => {
+                if (!this.isShown)
+                    this.#boxes.read(move === "input");
+            }, { signal });
+        }
+
+        this.#boxes.listen(signal);
         if (this.#settings.isSentByKeys)
             this.#box.addEventListener("keydown", event => this.#sendOnKeys(event), { capture: true, signal });
 
@@ -109,6 +128,35 @@ class Editing {
     insert(markdown) {
         this.#editor.insert(markdown);
         return this.flush();
+    }
+
+    /** Puts markdown in place of what is typed from the @ or the / on, and returns the text box's text. */
+    replaceTyped(markdown) {
+        const { typed } = this.#boxes;
+        if (typed !== null)
+            this.#source.replaceBefore(typed.length, markdown);
+
+        return this.isShown ? this.flush() : this.#textArea.value;
+    }
+
+    /** Types sign at the cursor, which opens its menu, or closes the menu that is open. */
+    typeSign(sign) {
+        if (this.#boxes.typed !== null) {
+            this.#boxes.dismiss();
+            return this.#textArea.value;
+        }
+
+        this.#textArea.focus();
+        this.#source.typeSign(sign);
+        if (this.isShown)
+            return this.flush();
+
+        this.#boxes.read(true);
+        return this.#textArea.value;
+    }
+
+    showBox(box) {
+        this.#boxes.show(box);
     }
 
     readLink() {
@@ -150,6 +198,18 @@ class Editing {
         started.delete(this.#textArea);
     }
 
+    get #source() {
+        return this.isShown ? this.#editor : this.#plain;
+    }
+
+    /** Takes what was written before the person goes on elsewhere. */
+    #leave() {
+        if (this.isShown)
+            this.#editor.linkTyped();
+
+        this.flush();
+    }
+
     #load() {
         return this.#loading ??= this.#mount();
     }
@@ -168,7 +228,10 @@ class Editing {
                 attributes: { class: "rich-text editor-text", role: "textbox", "aria-multiline": "true", "aria-labelledby": textArea.getAttribute("aria-labelledby") },
                 isEditable: () => !textArea.matches(":disabled"),
                 onChange: () => this.#change(),
-                onSelect: () => this.#press(),
+                onSelect: () => this.#select(),
+                onLink: link => this.#boxes.pressLink(link),
+                onMention: address => this.#openMention(address),
+                findItem: address => this.#listener.invokeMethodAsync("AddressPastedAsync", address),
             })), late => late.destroy());
             if (signal.aborted) {
                 editor.destroy();
@@ -189,7 +252,7 @@ class Editing {
 
         const editor = this.#editor;
         editor.dom.textArea = textArea;
-        editor.dom.addEventListener("blur", () => this.flush(), { signal });
+        editor.dom.addEventListener("blur", () => this.#leave(), { signal });
         const focus = textArea.focus;
         textArea.focus = options => this.isShown ? editor.focus() : focus.call(textArea, options);
         this.#present();
@@ -246,6 +309,7 @@ class Editing {
         if (this.#isShowing)
             return;
 
+        this.#isTyped = true;
         this.#isMarkdown = true;
         this.#isChanged = true;
         clearTimeout(this.#pause);
@@ -253,6 +317,21 @@ class Editing {
             this.#pause = setTimeout(() => this.flush(), PAUSE_MS);
         else
             this.flush();
+    }
+
+    #select() {
+        this.#press();
+        if (this.isShown && !this.#isShowing)
+            this.#boxes.read(this.#isTyped);
+
+        this.#isTyped = false;
+    }
+
+    /** Opens the page of what a mention names in another tab, when it has one the person may open. */
+    async #openMention(address) {
+        const path = await this.#listener.invokeMethodAsync("MentionPressedAsync", address);
+        if (path)
+            window.open(path, "_blank", "noopener");
     }
 
     /** Marks the buttons of the bar whose format the selected text has. */
@@ -270,6 +349,25 @@ class Editing {
         this.flush();
         this.#textArea.form.requestSubmit();
     }
+}
+
+/** The plain text box as what TypedBoxes reads, with the edits a menu makes. */
+function plainSource(textArea) {
+    return {
+        dom: textArea,
+        beforeCursor: () => textArea.selectionStart === textArea.selectionEnd ? textArea.value.slice(0, textArea.selectionStart) : null,
+        caret: () => textArea.getBoundingClientRect(),
+        linkAddress: () => null,
+        replaceBefore(length, markdown) {
+            const end = textArea.selectionEnd;
+            const isSpaced = /^\s/.test(textArea.value.slice(end));
+            textArea.setRangeText(isSpaced ? markdown.trimEnd() : markdown, end - length, end, "end");
+        },
+        typeSign(sign) {
+            const end = textArea.selectionEnd;
+            textArea.setRangeText((/\S$/.test(textArea.value.slice(0, end)) ? " " : "") + sign, end, end, "end");
+        },
+    };
 }
 
 /** What scrolls the page around element. */

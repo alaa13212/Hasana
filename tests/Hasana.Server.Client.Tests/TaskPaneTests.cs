@@ -425,7 +425,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_person_who_reads_a_task_through_the_project_the_pane_was_opened_from_mentions_that_projects_tasks_though_its_owning_project_refuses_them()
+    public void A_person_who_reads_a_task_through_the_project_the_pane_was_opened_from_mentions_that_projects_tasks_first_though_its_owning_project_refuses_them()
     {
         UseLanguage("en");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
@@ -433,14 +433,11 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
 
-        pane.Find("#comment-body-mention-open").Click();
-        pane.Find("#comment-body-mention-kind").Change("4");
-        Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#comment-body-mention-target option").Select(option => option.TextContent));
-        Assert.DoesNotContain("role=\"alert\"", pane.Find(".task-pane-foot").InnerHtml);
+        Assert.Equal(DefaultServerAnswers.LAUNCH, pane.FindComponent<CommentComposer>().Instance.ProjectId);
     }
 
     [Fact]
-    public void A_person_who_reads_a_task_only_through_a_home_mentions_that_homes_tasks_when_the_pane_was_not_opened_from_a_project()
+    public void A_person_who_reads_a_task_only_through_a_home_mentions_that_homes_tasks_first_when_the_pane_was_not_opened_from_a_project()
     {
         UseLanguage("en");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
@@ -448,9 +445,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        pane.Find("#comment-body-mention-open").Click();
-        pane.Find("#comment-body-mention-kind").Change("4");
-        Assert.Equal(["Set up the rig", "Review shots"], pane.FindAll("#comment-body-mention-target option").Select(option => option.TextContent));
+        Assert.Equal(DefaultServerAnswers.LAUNCH, pane.FindComponent<CommentComposer>().Instance.ProjectId);
     }
 
     [Fact]

@@ -317,7 +317,7 @@
                     <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
 
-                <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
+                <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
 
                 <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                 @if (task.CanEdit || task.Attachments is [_, ..])

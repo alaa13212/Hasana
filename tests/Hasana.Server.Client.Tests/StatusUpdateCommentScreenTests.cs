@@ -1,4 +1,6 @@
 using Bunit;
+using Hasana.Application.Mentions;
+using Hasana.Domain.Comments;
 using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
@@ -76,16 +78,18 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_comment_with_a_mention_is_sent_on_the_update_and_the_composer_empties()
+    public async Task A_comment_with_a_mention_is_sent_on_the_update_and_the_composer_empties()
     {
         UseLanguage("en");
+        Server.Answer<IMentionService, IReadOnlyList<MentionSuggestion>>(service => service.SuggestAsync(default!, default),
+            [new MentionSuggestion { Link = new MentionLink(MentionKind.Person, 10), Name = "هدى الحربي" }]);
         IRenderedComponent<StatusUpdateComments> comments = Show();
         comments.Find($"#status-update-comment-body-{UPDATE}").Input("Nice work ");
         _textArea.Answer = "Nice work [@هدى الحربي](hasana:person/10) ";
-        comments.Find($"#status-update-comment-body-{UPDATE}-mention-open").Click();
-        comments.Find($"#status-update-comment-body-{UPDATE}-mention-insert").Click();
+        await comments.InvokeAsync(() => _textArea.Started[0].Typed("@"));
+        await comments.InvokeAsync(() => _textArea.Started[0].MenuKeyPressed("Enter"));
 
-        Assert.Equal(["[@هدى الحربي](hasana:person/10) "], _textArea.Inserted);
+        Assert.Equal(["[@هدى الحربي](hasana:person/10) "], _textArea.Replaced);
         comments.Find($"#status-update-comment-form-{UPDATE}").Submit();
 
         comments.WaitForAssertion(() =>

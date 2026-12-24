@@ -3,7 +3,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <EditableDescription TForm="ProjectDescriptionForm" Id="project-description" Form="_form" Description="@Overview.Description" DescriptionHtml="@Overview.DescriptionHtml" CanEdit="Overview.CanEdit"
-                     Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" Send="SaveAsync" OnChanged="OnChanged" Class="@Class"/>
+                     Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" ProjectId="ProjectId" Send="SaveAsync" OnChanged="OnChanged" Class="@Class"/>
 
 @code {
     private readonly ProjectDescriptionForm _form = new();
