@@ -320,6 +320,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
+        services.AddJob<MyTaskSectionExpiry, MyTaskSectionExpiryHandler>();
         services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();

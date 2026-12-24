@@ -1053,7 +1053,7 @@
     }
 
     @media (hover: hover) {
-        .saved-search:not(:hover, :focus-within) :is(.drag-handle, .dropdown) {
+        .saved-search:not(:hover, :focus-within) :is(.drag-handle, .sheet-menu-button) {
             opacity: 0;
         }
 
@@ -1173,7 +1173,7 @@
         padding-inline-end: 1.9rem;
     }
 
-    .list-plain .btn-ghost:not(:hover, :focus-visible),
+    .list-plain .btn-ghost:not(:hover, :focus-visible, .sheet-menu *),
     .btn-ghost.btn-square:not(:hover, :focus-visible, [aria-expanded=true], .btn-primary) {
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
@@ -4026,6 +4026,86 @@
         background: var(--color-base-300);
     }
 
+    .menu-heading {
+        padding: 0.3rem 0.6rem;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+
+    /* A menu over everything, which no column or list cuts off: beside its button, and on a phone a sheet from the bottom under the name of what it acts on. */
+    .sheet-menu {
+        max-block-size: min(26rem, 100dvh - 2rem);
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        color: var(--color-base-content);
+        cursor: default;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .sheet-menu:popover-open {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .sheet-menu .btn > bdi {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .sheet-menu-name {
+        display: none;
+    }
+
+    @media (width >= 40rem) {
+        @supports (position-area: block-end) {
+            .sheet-menu {
+                position-area: block-end span-inline-start;
+                position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+                inset: auto;
+                margin: 0;
+            }
+        }
+    }
+
+    @media (width < 40rem) {
+        .dropdown-content.sheet-menu {
+            inset: auto 0 0;
+            inline-size: 100%;
+            max-inline-size: none;
+            max-block-size: 75dvh;
+            margin: 0;
+            padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+            border-width: 1px 0 0;
+            border-end-start-radius: 0;
+            border-end-end-radius: 0;
+        }
+
+        .sheet-menu::backdrop {
+            background: rgb(0 0 0 / 0.4);
+        }
+
+        .dropdown-content.sheet-menu .btn:not(dialog *) {
+            --aim: 2.95rem;
+        }
+
+        .sheet-menu-name {
+            display: block;
+            padding: 0.4rem 0.6rem 0.5rem;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    /* With a mouse and room to spare, the menu of a row or card waits for it to be pointed at. */
+    @media (hover: hover) and (width >= 40rem) {
+        :is(.list-row, .board-card):not(:hover, :focus-within) .sheet-menu-button {
+            opacity: 0;
+        }
+    }
+
     .menu-person {
         padding: 0.4rem 0.6rem 0.5rem;
         font-size: 0.875rem;
@@ -5658,6 +5738,33 @@
         --task-fold-lane: 0rem;
     }
 
+    .my-task-table .task-cell-name {
+        gap: 0;
+    }
+
+    .my-task-table .task-cell-name > .sheet-menu-button {
+        flex: none;
+        margin-inline: 0.25rem -0.5rem;
+    }
+
+    /* What shows of a phone's My Tasks, one line of chips that stays on top. */
+    .group-chips {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 10;
+        flex-wrap: nowrap;
+        margin-inline: -1rem;
+        padding: 0.5rem 1rem;
+        overflow-x: auto;
+        background: var(--color-base-100);
+        scrollbar-width: none;
+    }
+
+    .group-chips .btn {
+        flex: none;
+        block-size: 2.4rem;
+    }
+
     .task-table-head,
     .task-table .list-row {
         display: grid;
@@ -6330,6 +6437,30 @@
             inset-inline-start: -1rem;
             inline-size: 1rem;
         }
+
+        /* A row's menu stands at its end, before the handle where there is one. */
+        .my-task-table .list-row {
+            padding-inline-end: 2.75rem;
+        }
+
+        .my-task-table .list-row:has(.drag-handle) {
+            padding-inline-end: 4.5rem;
+        }
+
+        .my-task-table .task-cell-name > .sheet-menu-button {
+            position: absolute;
+            inset-block: 0;
+            inset-inline-end: 0;
+            block-size: auto;
+            min-block-size: 2.75rem;
+            inline-size: 2.75rem;
+            margin: 0;
+        }
+
+        .my-task-table .list-row:has(.drag-handle) .sheet-menu-button {
+            inset-inline-end: 2rem;
+            inline-size: 2.25rem;
+        }
     }
 
     /*
@@ -6475,7 +6606,7 @@
 
     /* What acts on a row waits for the pointer or the keyboard, and always shows under a finger. */
     @media (hover: hover) {
-        :is(.list-row, tr):not(:hover, :focus-within) .row-tools > :not(.dropdown-open, dialog) {
+        :is(.list-row, tr):not(:hover, :focus-within) .row-tools > :not(.dropdown-open, dialog, [popover]) {
             opacity: 0;
         }
     }
@@ -6871,6 +7002,12 @@
 
     .card-name > .check-circle {
         margin-block-start: 0.11rem;
+    }
+
+    .card-name > .sheet-menu-button {
+        flex: none;
+        margin-block: -0.3rem;
+        margin-inline-end: -0.4rem;
     }
 
     .card-link {
@@ -9741,7 +9878,7 @@
         padding-block-start: 0.25rem;
     }
 
-    .task-pane-title > .dropdown {
+    .task-pane-title > .sheet-menu-button {
         margin-block-start: 0.5rem;
     }
 

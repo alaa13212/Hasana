@@ -223,7 +223,7 @@ public sealed class SavedViewTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((ViewLayout.Board, TaskFilter.CompletedOnly, 30, TaskSort.DueDate, true, true, null), (project.Layout, project.CompletionFilter, project.WindowDays, project.Sort, project.IsSortDescending, project.IsDoneGrouped, project.Queue));
         Assert.Equal((ViewLayout.List, (TaskFilter?)null, (int?)null, TaskSort.DueDate, true, false, (InboxQueue?)null), (intake.Layout, intake.CompletionFilter, intake.WindowDays, intake.Sort, intake.IsSortDescending, intake.IsDoneGrouped, intake.Queue));
         Assert.NotNull(intake.Where);
-        Assert.Equal((ViewLayout.Board, TaskSort.Position, false, (InboxQueue?)null), (myTasks.Layout, myTasks.Sort, myTasks.IsSortDescending, myTasks.Queue));
+        Assert.Equal((ViewLayout.Board, TaskSort.DueDate, false, (InboxQueue?)null), (myTasks.Layout, myTasks.Sort, myTasks.IsSortDescending, myTasks.Queue));
         Assert.NotNull(myTasks.Where);
         Assert.Equal((InboxQueue.Activity, ViewLayout.List, TaskSort.Position), (inbox.Queue, inbox.Layout, inbox.Sort));
         Assert.Null(inbox.Where);

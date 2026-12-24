@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224093148_SearchPortfolios";
+    public override string LastMigrationId => "20261224093304_KeepRemovedMyTaskSections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6212,6 +6212,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Position")
                     .HasColumnType("integer")
                     .HasColumnName("position");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
 
                 b.HasKey("Id")
                     .HasName("pk_my_task_sections");

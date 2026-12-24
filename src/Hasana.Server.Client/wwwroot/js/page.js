@@ -1,6 +1,9 @@
 /** A screen narrower than this shows panes over the page, the Workload's week pane as a sheet from the bottom, and drags nothing on a Workload, Timeline or Calendar view; input.css uses the same width. */
 export const NARROW = "(width < 64rem)";
 
+/** A screen narrower than this shows My Tasks as one list, and menus as sheets from the bottom; input.css uses the same width. */
+const PHONE = "(width < 40rem)";
+
 /** How long a finger rests on an item before it drags it. */
 export const TOUCH_HOLD_MS = 200;
 
@@ -28,6 +31,19 @@ export function takeOpening() {
     const taken = opening;
     opening = null;
     return taken && performance.now() - taken.at < OPENING_MS ? taken : null;
+}
+
+/** Tells the listener whether the screen is a phone's, before it returns and whenever that changes. */
+export async function watchPhone(listener) {
+    const phone = matchMedia(PHONE);
+    const tell = () => listener.invokeMethodAsync('ChangedAsync', phone.matches);
+    phone.addEventListener('change', tell);
+    await tell();
+    return {
+        remove() {
+            phone.removeEventListener('change', tell);
+        }
+    };
 }
 
 export function watchHidden(listener) {

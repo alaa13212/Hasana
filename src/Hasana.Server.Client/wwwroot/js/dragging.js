@@ -7,8 +7,8 @@ const ITEM = "[data-drag-id]";
 const SECTION_LIST = "[data-section-list]";
 const LISTS = `${LIST}, ${SECTION_LIST}`;
 
-/** What is pressed or held for its own ends and drags no item. */
-const UNDRAGGED = ".like";
+/** What is pressed or held for its own ends and drags no item: a like button or an open menu. */
+const UNDRAGGED = ".like, [popover]";
 const ANIMATION_MS = 120;
 const DROPPED_CALLBACK = "OnDropped";
 const SLOT_LIST = "[data-slot-list]";

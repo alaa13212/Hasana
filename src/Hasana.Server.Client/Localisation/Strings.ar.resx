@@ -8790,4 +8790,37 @@
   <data name="RefusalInvalidPushKeys" xml:space="preserve">
     <value>أعطى المتصفح مفاتيح لا يستطيع Hasana استخدامها. حاول مرة أخرى.</value>
   </data>
+  <data name="RefusalTooManyMyTaskSections" xml:space="preserve">
+    <value>لا يمكنك الاحتفاظ بأكثر من 50 قسمًا في مهامي.</value>
+  </data>
+  <data name="MyOrder" xml:space="preserve">
+    <value>ترتيبي</value>
+  </data>
+  <data name="SortByMyOrderToReorder" xml:space="preserve">
+    <value>رتّب حسب ترتيبي لإعادة الترتيب.</value>
+  </data>
+  <data name="QuickFilterYourMove" xml:space="preserve">
+    <value>دورك</value>
+  </data>
+  <data name="QuickFilterWaitingOnOthers" xml:space="preserve">
+    <value>بانتظار الآخرين</value>
+  </data>
+  <data name="MoveToSection" xml:space="preserve">
+    <value>نقل إلى قسم</value>
+  </data>
+  <data name="RenameSection" xml:space="preserve">
+    <value>إعادة تسمية القسم</value>
+  </data>
+  <data name="MySectionRemoved" xml:space="preserve">
+    <value>أُزيل القسم {0}. مهامه الآن في المسندة حديثًا.</value>
+  </data>
+  <data name="FilterHidesTasks" xml:space="preserve">
+    <value>لا مهمة تطابق عامل التصفية، وهو يخفي بقية المهام.</value>
+  </data>
+  <data name="GroupsShown" xml:space="preserve">
+    <value>الأقسام المعروضة</value>
+  </data>
+  <data name="EveryGroup" xml:space="preserve">
+    <value>الكل</value>
+  </data>
 </root>

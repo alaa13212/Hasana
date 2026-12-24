@@ -1,6 +1,5 @@
 @using Hasana.Application.Sections
 @using Hasana.Domain.Extensions
-@using Hasana.Domain.Names
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="section-heading">
@@ -27,10 +26,7 @@
     @if (CanEdit)
     {
         <span class="section-tools">
-            <FormDialog Id="@($"{IdPrefix}edit-{SectionId}")" Title="@Localizer["EditNamed", Name.Isolated()]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
-                        Model="_rename" Send="Rename" OnAccepted="RenamedAsync" OnClosed="Abandon">
-                <TextField Id="@($"{IdPrefix}edit-{SectionId}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
-            </FormDialog>
+            <RenameSectionDialog Id="@($"{IdPrefix}edit-{SectionId}")" SectionId="SectionId" Name="@Name" Rename="RenameAsync" OnRenamed="OnRenamed"/>
             <ActionButton Id="@($"{IdPrefix}remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
                           AriaLabel="@Localizer["RemoveSection", Name.Isolated()]" OnClick="OnRemove"/>
         </span>
@@ -38,9 +34,6 @@
 </div>
 
 @code {
-    private readonly RenameSectionForm _rename = new();
-    private readonly LiveGuard<string> _guard = new();
-
     /// <summary>What the section's element ids start with, apart from those of another kind of section.</summary>
     [Parameter, EditorRequired]
     public string IdPrefix { get; set; } = string.Empty;
@@ -101,28 +94,9 @@
     /// <summary>The element id of a section's handle.</summary>
     public static string HandleIdOf(string idPrefix, long sectionId) => $"{idPrefix}handle-{sectionId}";
 
-    protected override void OnParametersSet()
+    private Task RenameAsync(RenameSectionForm form)
     {
-        _rename.OwnerId = OwnerId;
-        _rename.SectionId = SectionId;
-        Fill();
-    }
-
-    private void Fill()
-    {
-        if (_guard.ShouldFill(Name, _rename.Name))
-            _rename.Name = Name;
-    }
-
-    private void Abandon()
-    {
-        _guard.Forget();
-        Fill();
-    }
-
-    private Task RenamedAsync()
-    {
-        _guard.Forget();
-        return OnRenamed.InvokeAsync();
+        form.OwnerId = OwnerId;
+        return Rename(form);
     }
 }

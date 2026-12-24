@@ -1291,4 +1291,7 @@ public enum Refusal
 
     /// <summary>The keys a browser gave are not ones a message can be encrypted for.</summary>
     InvalidPushKeys,
+
+    /// <summary>The person keeps as many My Tasks sections as a person may.</summary>
+    TooManyMyTaskSections,
 }

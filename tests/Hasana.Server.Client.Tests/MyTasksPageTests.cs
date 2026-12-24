@@ -1,3 +1,4 @@
+using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
@@ -8,6 +9,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
@@ -36,10 +38,12 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
     private static readonly MyTaskGroup LATER = MyTaskLists.Group(new MyTaskRow(new TaskRow(14, "Light the set", WorkStatus.ToDo, 0), null, true)) with { SectionId = 5, Name = "Later" };
 
+    private static readonly MyTaskGroup OTHER = MyTaskLists.Group(new MyTaskRow(new TaskRow(16, "Hang the lamp", WorkStatus.ToDo, 0), null, true)) with { SectionId = 6, Name = "Later" };
+
     private static readonly MyTasks MINE = new([RECENT]);
 
     private readonly StubBrowserDragging _dragging = new();
-    private readonly StubBrowserStorage _storage = new();
+    private readonly StubBrowserDocument _document = new();
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
@@ -47,7 +51,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(_dragging);
-        Services.AddSingleton<IBrowserStorage>(_storage);
+        Services.AddSingleton<IBrowserDocument>(_document);
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(DUE.AddDays(-2), new TimeOnly(9, 0), TimeSpan.Zero)));
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE);
     }
@@ -143,9 +147,11 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         IRenderedComponent<MyTasksPage> page = Show();
         Assert.Empty(page.FindAll(".section-heading .back-mark"));
 
+        AnswerMine(RECENT with { IsFolded = true }, LATER with { IsFolded = true });
         page.Find("#my-recently-assigned-fold").Click();
-        page.Find("#my-section-5-fold").Click();
 
+        Assert.Equal([(null, MyTaskFoldKind.WholeGroup, false)],
+            Server.Sent<IMyWorkService, FoldMyTasksForm>(service => service.SetFoldAsync(default!, default)).Select(form => (form.SectionId, form.Fold, form.IsOpen)));
         Assert.All([page, Show()], shown =>
         {
             Assert.True(shown.Find("div:has(> #my-recently-assigned-tasks)").HasAttribute("hidden"));
@@ -221,6 +227,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         IRenderedComponent<MyTasksPage> page = Show();
 
         Assert.Equal("5", page.Find("#my-section-5-tasks").GetAttribute("data-section-id"));
+        OpenMenu(page, "my-section-actions-5");
         page.Find("#my-section-remove-5").Click();
 
         Assert.Equal([5L], Server.Sent<IMyWorkService, long>(service => service.RemoveSectionAsync(default, default)));
@@ -320,7 +327,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         IRenderedComponent<MyTasksPage> page = Show();
 
         Assert.False(page.Find("#my-task-11 button").HasAttribute("disabled"));
-        Assert.Empty(page.FindAll("#my-task-12 button:not([disabled]):not([data-drag-handle])"));
+        Assert.Empty(page.FindAll("#my-task-12 button:not([disabled]):not([data-drag-handle], .sheet-menu-button)"));
     }
 
     [Fact]
@@ -335,7 +342,298 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Empty(page.FindAll("#my-recently-assigned-tasks > li[data-drag-id]")));
     }
 
+    [Theory]
+    [InlineData("en", "Section \u2068Later\u2069 removed. Its tasks are in Recently assigned.")]
+    [InlineData("ar", "أُزيل القسم \u2068Later\u2069. مهامه الآن في المسندة حديثًا.")]
+    public async Task Removing_a_section_asks_nothing_and_offers_to_put_it_back(string code, string words)
+    {
+        UseLanguage(code);
+        AnswerMine(RECENT, LATER);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<MyTasksPage> page = Show();
+        OpenMenu(page, "my-section-actions-5");
+        AnswerMine(RECENT);
+
+        page.Find("#my-section-remove-5").Click();
+
+        Assert.Empty(page.FindAll("#my-section-5"));
+        Assert.Contains(words, message.Markup);
+        AnswerMine(RECENT, LATER);
+        await message.Find("#undo-button").ClickAsync(new MouseEventArgs());
+        Assert.Equal([5L], Server.Sent<IMyWorkService, long>(service => service.RestoreSectionAsync(default, default)));
+        Assert.Single(page.FindAll("#my-section-5"));
+    }
+
+    [Theory]
+    [InlineData("en", "", "Rename section", "Move up", "Move down", "Remove")]
+    [InlineData("ar", "", "إعادة تسمية القسم", "نقل لأعلى", "نقل لأسفل", "إزالة")]
+    [InlineData("en", "?view=board", "Rename section", "Move up", "Move down", "Remove")]
+    [InlineData("ar", "?view=board", "إعادة تسمية القسم", "نقل لأعلى", "نقل لأسفل", "إزالة")]
+    public void The_menu_of_a_section_renames_moves_and_removes_it_and_Recently_assigned_has_none(string code, string layout, params string[] actions)
+    {
+        UseLanguage(code);
+        AnswerMine(RECENT, LATER, OTHER);
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}{layout}");
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal(["my-section-actions-5-button", "my-section-actions-6-button"], page.FindAll(".section-tools .sheet-menu-button").Select(button => button.Id));
+        OpenMenu(page, "my-section-actions-5");
+        Assert.Equal(actions, page.FindAll("#my-section-actions-5-menu button").Select(button => button.TextContent.Trim()));
+        Assert.True(page.Find("#my-section-up-5").HasAttribute("disabled"));
+        Assert.Equal("my-section-edit-5", page.Find("#my-section-rename-5").GetAttribute("commandfor"));
+
+        page.Find("#my-section-down-5").Click();
+        page.Find("#my-section-edit-5-name").Change("Soon");
+        page.Find("#my-section-edit-5-form").Submit();
+
+        Assert.Equal([(5L, 1)], SectionMoves());
+        Assert.Equal([(5L, "Soon")], Server.Sent<IMyWorkService, RenameMyTaskSectionForm>(service => service.RenameSectionAsync(default!, default)).Select(form => (form.SectionId, form.Name)));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?view=board")]
+    public async Task A_section_is_reordered_by_dragging_its_heading_or_with_the_arrow_keys_on_its_handle(string layout)
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT, LATER, OTHER);
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}{layout}");
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal(["5", "6"], page.FindAll("[data-section-list] > [data-drag-id]").Select(section => section.GetAttribute("data-drag-id")));
+        await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(6, null, 1, true)));
+        page.Find("#my-section-handle-5").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        page.Find("#my-section-handle-5").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
+
+        Assert.Equal([(6L, -1), (5L, 1)], SectionMoves());
+    }
+
+    [Theory]
+    [InlineData("en", "", "Move to section")]
+    [InlineData("ar", "", "نقل إلى قسم")]
+    [InlineData("en", "?view=board", "Move to section")]
+    [InlineData("ar", "?view=board", "نقل إلى قسم")]
+    public void The_menu_of_a_task_moves_it_one_place_or_on_top_of_another_group(string code, string layout, string moveToSection)
+    {
+        UseLanguage(code);
+        AnswerMine(RECENT, LATER, OTHER);
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}{layout}");
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        OpenMenu(page, "my-task-actions-11");
+        Assert.True(page.Find("#my-task-actions-11-up").HasAttribute("disabled"));
+        Assert.Equal(moveToSection, page.Find("#my-task-actions-11-sections").TextContent);
+        Assert.Equal(["my-task-actions-11-to-5", "my-task-actions-11-to-6"], page.FindAll("#my-task-actions-11-menu [role=group] button").Select(button => button.Id));
+        page.Find("#my-task-actions-11-down").Click();
+        page.Find("#my-task-actions-11-to-6").Click();
+        OpenMenu(page, "my-task-actions-14");
+        page.Find("#my-task-actions-14-to-recent").Click();
+
+        Assert.Equal([(11L, null, 13L, false), (11L, 6L, null, true), (14L, null, null, true)], TaskMoves());
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_task_that_waits_moves_by_its_menu_among_those_that_wait_and_a_completed_one_only_to_a_section()
+    {
+        UseLanguage("en");
+        MyTaskRow second = RECENT.WaitingOnOthers[0] with { Task = new TaskRow(22, "Wait for light", WorkStatus.InProgress, 0) };
+        AnswerMine(RECENT with { WaitingOnOthers = [RECENT.WaitingOnOthers[0], second], OpenFolds = [MyTaskFoldKind.WaitingOnOthers, MyTaskFoldKind.CompletedThisWeek] }, LATER);
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        OpenMenu(page, "my-task-actions-22");
+        Assert.True(page.Find("#my-task-actions-22-down").HasAttribute("disabled"));
+        page.Find("#my-task-actions-22-up").Click();
+        OpenMenu(page, "my-task-actions-31");
+        Assert.True(page.Find("#my-task-actions-31-up").HasAttribute("disabled"));
+        Assert.True(page.Find("#my-task-actions-31-down").HasAttribute("disabled"));
+        page.Find("#my-task-actions-31-to-5").Click();
+
+        Assert.Equal([(22L, null, 21L, false), (31L, 5L, null, true)], TaskMoves());
+    }
+
+    [Theory]
+    [InlineData("en", "", "My order", "Due date", "Sort by My order to reorder.")]
+    [InlineData("ar", "", "ترتيبي", "تاريخ الاستحقاق", "رتّب حسب ترتيبي لإعادة الترتيب.")]
+    [InlineData("en", "?view=board", "My order", "Due date", null)]
+    [InlineData("ar", "?view=board", "ترتيبي", "تاريخ الاستحقاق", null)]
+    public void Sorting_by_Due_date_orders_each_group_turns_dragging_off_and_My_order_brings_the_own_order_back(string code, string layout, string myOrder, string dueDate, string? hint)
+    {
+        UseLanguage(code);
+        AnswerMine(RECENT with { YourMove = [Due(11, null), Due(12, DUE.AddDays(3)), Due(13, DUE)] }, LATER with { YourMove = [Due(14, DUE.AddDays(5)), Due(15, DUE.AddDays(1))] });
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}{layout}");
+        IRenderedComponent<MyTasksPage> page = Show();
+        Assert.Equal([11L, 12, 13, 14, 15], Shown(page));
+        Assert.True(_dragging.IsDragging);
+
+        page.Find("#sort-menu").Click();
+        Assert.Equal([myOrder, dueDate], page.FindAll("#task-sort input").Select(choice => choice.GetAttribute("aria-label")));
+        page.Find("#task-sort-DueDate").Change("on");
+
+        page.WaitForAssertion(() => Assert.Equal([13L, 12, 11, 15, 14], Shown(page)));
+        Assert.Contains("sort=", Navigation.Uri);
+        Assert.False(_dragging.IsDragging);
+        Assert.Empty(page.FindAll("[data-drag-handle], #sort-descending"));
+        Assert.Equal(hint, page.FindAll("#reorder-hint").SingleOrDefault()?.TextContent);
+        OpenMenu(page, "my-task-actions-12");
+        Assert.True(page.Find("#my-task-actions-12-up").HasAttribute("disabled"));
+        page.Find("#my-task-actions-12-to-5").Click();
+        Assert.Equal([(12L, 5L, null, true)], TaskMoves());
+
+        page.Find("#task-sort-Position").Change("on");
+        page.WaitForAssertion(() => Assert.Equal([11L, 12, 13, 14, 15], Shown(page)));
+        Assert.True(_dragging.IsDragging);
+    }
+
+    [Theory]
+    [InlineData("en", "Your move", "Waiting on others")]
+    [InlineData("ar", "دورك", "بانتظار الآخرين")]
+    public void Your_move_and_Waiting_on_others_filter_by_who_must_act(string code, string yourMove, string waiting)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MyTasksPage> page = Show();
+        page.Find("#filter-menu").Click();
+        Assert.Equal((yourMove, waiting), (page.Find("#quick-YourMove").TextContent.Trim(), page.Find("#quick-WaitingOnOthers").TextContent.Trim()));
+
+        page.Find("#quick-YourMove").Click();
+        page.WaitForAssertion(() => Assert.Equal(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.WaitingOnMe)), AskedLast()));
+        page.Find("#quick-WaitingOnOthers").Click();
+        page.WaitForAssertion(() => Assert.Equal(FilterAddress.Write(ReadyFilters.WaitingOnOthers()), AskedLast()));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("&view=board")]
+    public void While_a_filter_is_on_groups_without_a_match_hide_and_folds_with_one_open_by_themselves(string layout)
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT with { YourMove = [], CompletedThisWeek = [], IsFolded = true }, LATER with { YourMove = [] }, OTHER);
+        Navigation.NavigateTo(Filtered() + layout);
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Empty(page.FindAll("#my-section-5, #my-column-section-5"));
+        Assert.Equal([21L, 16], Shown(page));
+        Assert.Empty(page.FindAll("div[hidden], [data-drag-handle]"));
+        Assert.False(_dragging.IsDragging);
+        page.Find("[id$=waiting-recently-assigned-fold]").Click();
+        Assert.Equal([16L], Shown(page));
+        Assert.Empty(Server.Sent<IMyWorkService, FoldMyTasksForm>(service => service.SetFoldAsync(default!, default)));
+
+        OpenMenu(page, "my-task-actions-16");
+        page.Find("#my-task-actions-16-to-5").Click();
+        Assert.Equal([(16L, 5L, null, true)], TaskMoves());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("&view=board")]
+    public void While_a_filter_is_on_a_section_moves_from_its_menu_past_the_next_one_shown(string layout)
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT, LATER, LATER with { SectionId = 7, YourMove = [] }, OTHER);
+        Navigation.NavigateTo(Filtered() + layout);
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        OpenMenu(page, "my-section-actions-5");
+        Assert.True(page.Find("#my-section-up-5").HasAttribute("disabled"));
+        page.Find("#my-section-down-5").Click();
+        OpenMenu(page, "my-section-actions-6");
+        Assert.True(page.Find("#my-section-down-6").HasAttribute("disabled"));
+        page.Find("#my-section-up-6").Click();
+
+        Assert.Equal([(5L, 2), (6L, -2)], SectionMoves());
+    }
+
+    [Theory]
+    [InlineData("en", "", "No task matches the filter, which hides the rest.", "Clear filter")]
+    [InlineData("ar", "", "لا مهمة تطابق عامل التصفية، وهو يخفي بقية المهام.", "مسح التصفية")]
+    [InlineData("en", "&view=board", "No task matches the filter, which hides the rest.", "Clear filter")]
+    [InlineData("ar", "&view=board", "لا مهمة تطابق عامل التصفية، وهو يخفي بقية المهام.", "مسح التصفية")]
+    public void An_empty_result_says_that_a_filter_hides_tasks_and_clears_it(string code, string layout, string words, string clear)
+    {
+        UseLanguage(code);
+        AnswerMine(MyTaskLists.Group(), LATER with { YourMove = [] });
+        Navigation.NavigateTo(Filtered() + layout);
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal($"{words} {clear}", page.Find("#nothing-matches").TextContent.Trim());
+        Assert.Empty(page.FindAll(".task-section, .board-column"));
+        page.Find("#clear-filter").Click();
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".task-section, .board-column").Count));
+        Assert.DoesNotContain("filter=", Navigation.Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "Sections shown", "All", "Recently assigned")]
+    [InlineData("ar", "الأقسام المعروضة", "الكل", "المسندة حديثًا")]
+    public async Task A_phone_shows_one_list_under_chips_that_pick_a_group_and_drags_nothing(string code, string label, string all, string recent)
+    {
+        UseLanguage(code);
+        _document.IsPhone = true;
+        AnswerMine(RECENT, LATER with { IsFolded = true });
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}?view=board");
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Empty(page.FindAll("#my-board, #view-tabs, [data-drag-handle]"));
+        Assert.False(_dragging.IsDragging);
+        Assert.Equal(label, page.Find("#my-groups").GetAttribute("aria-label"));
+        Assert.Equal([all, recent, "\u2068Later\u2069"], page.FindAll("#my-groups input").Select(chip => chip.GetAttribute("aria-label")));
+        Assert.Equal([11L, 12, 13], Shown(page));
+
+        page.Find("#my-groups-section-5").Change("on");
+        Assert.Equal([14L], Shown(page));
+        Assert.Equal(["my-section-5"], page.FindAll(".task-section").Select(section => section.Id));
+        OpenMenu(page, "my-task-actions-14");
+        Assert.Equal("Light the set", page.Find("#my-task-actions-14-menu .sheet-menu-name").TextContent);
+
+        page.Find("#my-groups-all").Change("on");
+        Assert.Equal([11L, 12, 13], Shown(page));
+        await page.InvokeAsync(() => _document.ResizeAsync(false));
+        Assert.Single(page.FindAll("#my-board"));
+        Assert.Empty(page.FindAll("#my-groups"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_phone_goes_back_to_all_groups_once_the_picked_one_is_removed()
+    {
+        UseLanguage("en");
+        _document.IsPhone = true;
+        AnswerMine(RECENT, LATER);
+        IRenderedComponent<MyTasksPage> page = Show();
+        page.Find("#my-groups-section-5").Change("on");
+        OpenMenu(page, "my-section-actions-5");
+        AnswerMine(RECENT);
+
+        page.Find("#my-section-remove-5").Click();
+
+        Assert.Equal([11L, 12, 13], Shown(page));
+        Assert.Empty(page.FindAll("#my-groups"));
+    }
+
+    private static MyTaskRow Due(long id, DateOnly? due) => new(new TaskRow(id, $"Task {id}", WorkStatus.ToDo, 0) { DueDate = due }, null, true);
+
+    private static string Filtered() => MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late)));
+
+    private static void OpenMenu(IRenderedComponent<MyTasksPage> page, string id) => page.Find($"#{id}-button").Click();
+
+    /// <summary>The ids of the tasks in sight, in the order they stand.</summary>
+    private static IEnumerable<long> Shown(IRenderedComponent<MyTasksPage> page) =>
+        page.FindAll("div:not([hidden]) > ul > li[id^=my-task-], article[id^=my-card-]").Select(task => long.Parse(task.Id!.Split('-')[^1], CultureInfo.InvariantCulture));
+
     private static string PlainText(IElement element) => element.TextContent.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal).Trim();
+
+    private IEnumerable<(long TaskId, long? SectionId, long? BeforeTaskId, bool IsOnTop)> TaskMoves() =>
+        Server.Sent<IMyWorkService, MoveMyTaskForm>(service => service.MoveAsync(default!, default)).Select(form => (form.TaskId, form.SectionId, form.BeforeTaskId, form.IsOnTop));
+
+    private IEnumerable<(long SectionId, int Places)> SectionMoves() =>
+        Server.Sent<IMyWorkService, MoveMyTaskSectionForm>(service => service.MoveSectionAsync(default!, default)).Select(form => (form.SectionId, form.Places));
+
+    private string? AskedLast() => FilterAddress.Write(Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default))[^1].Where);
 
     private void AnswerMine(params MyTaskGroup[] groups) => Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks(groups));
 

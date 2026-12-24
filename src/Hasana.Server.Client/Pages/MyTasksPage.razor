@@ -9,6 +9,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
+@using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Browser
@@ -20,7 +21,7 @@
 @inject IUndoOffers UndoOffers
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
-@inject IBrowserStorage Storage
+@inject IBrowserDocument Document
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
@@ -32,10 +33,13 @@
         <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
 
         <div class="view-bar">
-            <ViewTabs Id="view-tabs">
-                <ViewTab Id="view-list" IsSelected="!IsBoard" Href="@ViewPath(ViewLayout.List)" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
-                <ViewTab Id="view-board" IsSelected="IsBoard" Href="@ViewPath(ViewLayout.Board)" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
-            </ViewTabs>
+            @if (!_isPhone)
+            {
+                <ViewTabs Id="view-tabs">
+                    <ViewTab Id="view-list" IsSelected="!IsBoard" Href="@ViewPath(ViewLayout.List)" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
+                    <ViewTab Id="view-board" IsSelected="IsBoard" Href="@ViewPath(ViewLayout.Board)" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
+                </ViewTabs>
+            }
             <div class="view-tools">
                 <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu">
                     <div class="filter-popover-section">
@@ -45,17 +49,16 @@
                             {
                                 string? written = FilterAddress.Write(filter);
                                 bool isOn = written == Where;
-                                <button id="@($"quick-{key}")" type="button" class="@(isOn ? "btn btn-sm btn-primary" : "btn btn-sm")" aria-pressed="@(isOn ? "true" : "false")"
-                                        @onclick="() => WriteFilter(isOn ? null : written)">
-                                    @Localizer[$"QuickFilter{key}"]
-                                </button>
+                                <ActionButton Id="@($"quick-{key}")" Class="@(isOn ? "btn-sm btn-primary" : "btn-sm")" Text="@Localizer[$"QuickFilter{key}"]" OnClick="() => WriteFilter(isOn ? null : written)"
+                                              aria-pressed="@(isOn ? "true" : "false")"/>
                             }
                         </div>
                     </div>
                 </FilterBuilder>
-                <FormDialog Id="add-my-section" Title="@Localizer["AddSection"]" SubmitText="@Localizer["AddSection"]" ButtonIcon="IconName.Plus"
+                <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
+                <FormDialog Id="@ADD_SECTION_ID" Title="@Localizer["AddSection"]" SubmitText="@Localizer["AddSection"]" ButtonIcon="IconName.Plus"
                             Model="_newSection" Send="AddSectionAsync" OnAccepted="ReloadAsync">
-                    <TextField Id="add-my-section-name" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newSection.Name"/>
+                    <TextField Id="@($"{ADD_SECTION_ID}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newSection.Name"/>
                 </FormDialog>
                 <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" OnPick="PickViewAsync" OnPickActive="ResetToActiveViewAsync"
                           OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
@@ -66,36 +69,68 @@
         {
             <Loading Shape="@(IsBoard ? LoadingShape.Cards : LoadingShape.Table)" RowCount="8"/>
         }
-        else if (IsBoard)
-        {
-            <div id="my-board" @ref="_root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
-                @foreach (MyTaskGroup group in _mine.Groups)
-                {
-                    @BoardColumn(group)
-                }
-            </div>
-        }
         else
         {
-            @if (IsFiltered && _mine.YourMove.Count > 0)
+            IReadOnlyList<MyTaskGroup> groups = GroupsOf(_mine);
+            @if (groups.Count == 0)
             {
-                <p id="reorder-hint" class="text-muted text-sm">@Localizer["ClearFilterToReorder"]</p>
+                <EmptyLine Id="nothing-matches" Text="@Localizer["FilterHidesTasks"]">
+                    <Action><ActionButton Id="clear-filter" Class="btn-link btn-sm" Text="@Localizer["FilterClear"]" OnClick="() => WriteFilter(null)"/></Action>
+                </EmptyLine>
             }
-            <div class="task-table my-task-table">
-                <TaskRowEditing Source="_mine" Tasks="AllRows().Select(row => row.Task)" OnChanged="ReloadAsync">
-                <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
-                <div id="my-lists" data-drag-by-handle @ref="_root">
-                    @foreach (MyTaskGroup group in _mine.Groups)
+            else if (IsBoard)
+            {
+                <div id="my-board" @ref="_root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
+                    @foreach (MyTaskGroup group in groups.Where(group => group.SectionId is null))
                     {
-                        @ListGroup(group)
+                        @BoardColumn(group)
+                    }
+                    @if (groups.Any(group => group.SectionId is not null))
+                    {
+                        <div @key="SECTIONS_KEY" class="flex shrink-0 gap-3" data-section-list>
+                            @foreach (MyTaskGroup group in groups.Where(group => group.SectionId is not null))
+                            {
+                                @BoardColumn(group)
+                            }
+                        </div>
                     }
                 </div>
-                </TaskRowEditing>
-            </div>
-        }
-        @if (_mine is not null)
-        {
-            <RowHighlight @key="IsBoard" Rows="VisibleRows(_mine)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync"/>
+            }
+            else
+            {
+                @if (_isPhone && groups.Count > 1)
+                {
+                    string picked = IsOnePicked(groups) ? _pickedKey! : EVERY_GROUP;
+                    <ChoiceChips TValue="string" Id="my-groups" Class="group-chips" Label="@Localizer["GroupsShown"]" Items="@([EVERY_GROUP, .. groups.Select(KeyOf)])"
+                                 ItemText="key => ChipText(groups, key)" IsPicked="key => key == picked" ValueChanged="Pick"/>
+                }
+                @if (!CanArrange && _mine.YourMove.Count > 0)
+                {
+                    <p id="reorder-hint" class="text-muted text-sm">@WhyNotArranged</p>
+                }
+                IReadOnlyList<MyTaskGroup> listed = ListedOf(groups);
+                <div class="task-table my-task-table">
+                    <TaskRowEditing Source="_mine" Tasks="AllRows().Select(row => row.Task)" OnChanged="ReloadAsync">
+                    <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
+                    <div id="my-lists" data-drag-by-handle @ref="_root">
+                        @foreach (MyTaskGroup group in listed.Where(group => group.SectionId is null))
+                        {
+                            @ListGroup(group)
+                        }
+                        @if (listed.Any(group => group.SectionId is not null))
+                        {
+                            <div @key="SECTIONS_KEY" data-section-list>
+                                @foreach (MyTaskGroup group in listed.Where(group => group.SectionId is not null))
+                                {
+                                    @ListGroup(group)
+                                }
+                            </div>
+                        }
+                    </div>
+                    </TaskRowEditing>
+                </div>
+            }
+            <RowHighlight @key="IsBoard" Rows="VisibleRows(groups)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync"/>
         }
     </ChildContent>
     <Pane>
@@ -111,27 +146,40 @@
     public const string ROUTE = "/my-tasks";
 
     private const string TASK_QUERY = "task";
-    private const string FOLDED_KEY = "hasana.folded-my-task-groups";
+    private const string SECTIONS_KEY = "sections";
+    private const string EVERY_GROUP = "all";
+    private const string ADD_SECTION_ID = "add-my-section";
 
-    private StatusGuard _guard = null!;
+    private static readonly IReadOnlyList<TaskSort> SORTS = [TaskSort.Position, TaskSort.DueDate];
 
     /// <summary>The filters offered with one click, by the key their button id and name are made from.</summary>
     private static readonly IReadOnlyList<(string Key, FilterGroup Filter)> QUICK_FILTERS =
     [
+        ("YourMove", ReadyFilters.Of(ReadyFilter.WaitingOnMe)),
+        ("WaitingOnOthers", ReadyFilters.WaitingOnOthers()),
         ("Late", ReadyFilters.Of(ReadyFilter.Late)),
         ("DueThisWeek", DueIn(RelativeDay.ThisWeek)),
         ("DueNextWeek", DueIn(RelativeDay.NextWeek)),
     ];
 
     private readonly NewMyTaskSectionForm _newSection = new();
+    private StatusGuard _guard = null!;
     private MyTasks? _mine;
     private HashSet<long> _waitingIds = [];
 
-    /// <summary>The groups the person folded.</summary>
-    private StoredNames _folded = null!;
-
     /// <summary>The folds the person has just opened or closed, until My Tasks are read again.</summary>
     private readonly HashSet<(long? SectionId, MyTaskFoldKind Kind)> _turned = [];
+
+    /// <summary>What the person closed of what opened by itself, for a filter or a picked chip, until they filter or pick anew.</summary>
+    private readonly HashSet<(long? SectionId, MyTaskFoldKind Kind)> _closedHere = [];
+
+    /// <summary>The filter <see cref="_closedHere" /> was closed under.</summary>
+    private string? _closedUnder;
+
+    private bool _isPhone;
+
+    /// <summary>The key of the one group a phone shows; null for all of them.</summary>
+    private string? _pickedKey;
     private ElementReference _root;
     private ListDragging? _dragging;
 
@@ -148,13 +196,21 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new(LiveItemKind.MyWork, Me.Id)];
 
-    private bool IsBoard => LayoutAddress.Read(View) == ViewLayout.Board;
+    /// <summary>The layout the address names, which a phone does not follow.</summary>
+    private ViewLayout Layout => LayoutAddress.Read(View) == ViewLayout.Board ? ViewLayout.Board : ViewLayout.List;
 
-    protected override Task OnInitializedAsync()
-    {
-        _folded = new StoredNames(Storage, FOLDED_KEY);
-        return _folded.LoadAsync();
-    }
+    private bool IsBoard => !_isPhone && Layout == ViewLayout.Board;
+
+    private TaskSort ShownSort => Sort == TaskSort.DueDate ? TaskSort.DueDate : TaskSort.Position;
+
+    /// <summary>Whether the page shows every task in the person's own order, which they may then change.</summary>
+    private bool CanArrange => !IsFiltered && ShownSort == TaskSort.Position;
+
+    private bool CanDrag => CanArrange && !_isPhone;
+
+    private string WhyNotArranged => Localizer[IsFiltered ? "ClearFilterToReorder" : "SortByMyOrderToReorder"];
+
+    protected override async Task OnInitializedAsync() => DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
@@ -162,12 +218,17 @@
         _mine = await MyWork.GetMyTasksAsync(new MyTasksQuery { Where = Filter }, cancellationToken);
         _waitingIds = _mine.WaitingOnOthers.Select(row => row.Task.Id).ToHashSet();
         _turned.Clear();
+        if (_closedUnder == Where)
+            return;
+
+        _closedUnder = Where;
+        _closedHere.Clear();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         _dragging ??= DisposeWithComponent(new ListDragging(Dragging, DropAsync));
-        await _dragging.FollowAsync(_root, _mine is null || IsFiltered ? string.Empty : $"{View}:{string.Join(',', _mine.Groups.Select(group => group.SectionId))}");
+        await _dragging.FollowAsync(_root, _mine is null || !CanDrag ? string.Empty : $"{Layout}:{string.Join(',', _mine.Groups.Select(group => group.SectionId))}");
     }
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
@@ -176,12 +237,11 @@
 
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
-    protected override SavedViewSettings Current => new() { Layout = IsBoard ? ViewLayout.Board : ViewLayout.List, Where = Filter };
+    protected override SavedViewSettings Current => new() { Layout = Layout, Where = Filter, Sort = ShownSort };
 
-    protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new()
+    protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new(base.QueryOf(settings))
     {
         [ProjectLink.VIEW_QUERY] = LayoutAddress.Write(settings.Layout),
-        [FilterAddress.QUERY] = FilterAddress.Write(settings.Where),
     };
 
     private static FilterGroup DueIn(RelativeDay period) => new()
@@ -192,18 +252,44 @@
     private string ViewPath(ViewLayout layout) => PathWith(layout, OpenTask);
 
     /// <summary>The address of the layout the page shows with the pane of the task <paramref name="taskId" /> open, or none for null.</summary>
-    private string PathWith(long? taskId) => PathWith(Current.Layout, taskId);
+    private string PathWith(long? taskId) => PathWith(Layout, taskId);
 
     private string PathWith(ViewLayout layout, long? taskId) => Navigation.GetUriWithQueryParameters(ROUTE, new Dictionary<string, object?>
     {
         [ProjectLink.VIEW_QUERY] = LayoutAddress.Write(layout),
         [TASK_QUERY] = taskId,
         [FilterAddress.QUERY] = string.IsNullOrEmpty(Where) ? null : Where,
+        [SortAddress.QUERY] = string.IsNullOrEmpty(SortText) ? null : SortText,
     });
 
+    private Task FitAsync(bool isPhone) => InvokeAsync(() =>
+    {
+        _isPhone = isPhone;
+        StateHasChanged();
+    });
+
+    /// <summary>The groups the page shows, in the order it is sorted by: all of them, or while a filter is on those with a task that matches.</summary>
+    private List<MyTaskGroup> GroupsOf(MyTasks mine) => (ShownSort == TaskSort.DueDate ? mine.ByDueDate() : mine).Groups
+        .Where(group => !IsFiltered || group.YourMove.Count > 0 || FoldsOf(group).Any()).ToList();
+
+    /// <summary>Those of <paramref name="groups" /> the list shows: the one picked on a phone, or all.</summary>
+    private IReadOnlyList<MyTaskGroup> ListedOf(IReadOnlyList<MyTaskGroup> groups) => IsOnePicked(groups) ? groups.Where(IsPicked).ToList() : groups;
+
+    private bool IsOnePicked(IReadOnlyList<MyTaskGroup> groups) => groups.Count > 1 && groups.Any(IsPicked);
+
+    private bool IsPicked(MyTaskGroup group) => _isPhone && KeyOf(group) == _pickedKey;
+
+    private void Pick(string key)
+    {
+        _pickedKey = key == EVERY_GROUP ? null : key;
+        _closedHere.Clear();
+    }
+
+    private string ChipText(IReadOnlyList<MyTaskGroup> groups, string key) =>
+        key == EVERY_GROUP ? Localizer["EveryGroup"] : groups.First(group => KeyOf(group) == key).Name?.Isolated() ?? Localizer["RecentlyAssigned"];
+
     /// <summary>The tasks that show, group by group with those of each group's open folds last, as Shortcuts act on them.</summary>
-    private List<ShortcutTarget> VisibleRows(MyTasks mine) => mine.Groups
-        .Where(group => IsBoard || !_folded.Contains(IdOf(group)))
+    private List<ShortcutTarget> VisibleRows(IReadOnlyList<MyTaskGroup> groups) => (IsBoard ? groups : ListedOf(groups).Where(group => IsOpen(group, MyTaskFoldKind.WholeGroup)))
         .SelectMany(group => group.YourMove.Select(row => Movable(RowOf(group, row)))
             .Concat(FoldsOf(group).Where(fold => IsOpen(group, fold.Kind)).SelectMany(fold => fold.Rows).Select(row => RowOf(group, row))))
         .ToList();
@@ -214,7 +300,7 @@
         Column = IsBoard ? KeyOf(group) : null,
     };
 
-    private ShortcutTarget Movable(ShortcutTarget row) => row with { CanMove = !IsFiltered, WhyFixed = Localizer["ClearFilterToReorder"].Value };
+    private ShortcutTarget Movable(ShortcutTarget row) => row with { CanMove = CanArrange, WhyFixed = WhyNotArranged };
 
     private static string CardId(MyTaskRow row) => $"my-card-{row.Task.Id}";
 
@@ -224,9 +310,10 @@
     private RenderFragment ListGroup(MyTaskGroup group) => __builder =>
     {
         string id = IdOf(group);
-        bool isFolded = _folded.Contains(id);
-        <section @key="id" id="@id" class="task-section">
-            <TaskGroupHeading Id="@id" Text="@NameOf(group)" IsTyped="group.SectionId is not null" Count="group.YourMove.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(id)">
+        bool isFolded = !IsOpen(group, MyTaskFoldKind.WholeGroup);
+        <section @key="id" id="@id" class="task-section" data-drag-id="@group.SectionId">
+            <TaskGroupHeading Id="@id" Text="@NameOf(group)" IsTyped="group.SectionId is not null" Count="group.YourMove.Count" IsFolded="isFolded" OnFold="() => TurnAsync(group, MyTaskFoldKind.WholeGroup)">
+                <Handle>@SectionHandle(group)</Handle>
                 <Mark>
                     @if (isFolded && group.YourMove.Any(row => row.IsBack))
                     {
@@ -236,8 +323,8 @@
                 <Actions>@ToolsOf(group)</Actions>
             </TaskGroupHeading>
             <div hidden="@isFolded">
-                @Rows(new MyRows($"{id}-tasks", group.YourMove, true) { SectionId = group.SectionId, EmptyText = EmptyText(group) })
-                @Folds(group, fold => Rows(new MyRows($"{fold.Id}-tasks", fold.Rows, false)))
+                @Rows(group, new MyRows($"{id}-tasks", group.YourMove, true) { SectionId = group.SectionId, EmptyText = EmptyText(group) })
+                @Folds(group, fold => Rows(group, new MyRows($"{fold.Id}-tasks", fold.Rows, false)))
             </div>
         </section>
     };
@@ -254,15 +341,15 @@
     };
 
     /// <summary>Rows of a group, which the person orders and moves between groups by the handles when they are their move.</summary>
-    private RenderFragment Rows(MyRows rows) => __builder =>
+    private RenderFragment Rows(MyTaskGroup group, MyRows rows) => __builder =>
     {
         <ItemList TItem="MyTaskRow" Id="@rows.Id" Items="rows.Rows" EmptyText="@rows.EmptyText" IsPlain="true" ItemId="RowId" SectionId="rows.SectionId"
                   ItemKey="row => row.Task.Id" DragId="@(rows.IsOrdered ? row => row.Task.Id : null)" ItemClass="RowClass">
             <ItemTemplate Context="row">
                 <div class="task-cell-name">
-                    @if (rows.IsOrdered && !IsFiltered)
+                    @if (rows.IsOrdered && CanDrag)
                     {
-                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => NudgeAsync(row, places)"/>
+                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => StepAsync(new RowMove(row.Task.Id, places < 0), HandleId(row))"/>
                     }
                     <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
                     <div class="task-name-line">
@@ -278,6 +365,7 @@
                         <OwedMarks Row="row"/>
                         <TaskFlags Task="row.Task"/>
                     </div>
+                    @MenuOf(group, row)
                 </div>
                 <TaskRowCells Task="row.Task">
                     <Lead>
@@ -295,41 +383,60 @@
     private RenderFragment BoardColumn(MyTaskGroup group) => __builder =>
     {
         string key = KeyOf(group);
-        <section @key="key" id="@($"my-column-{key}")" class="board-column snap-start" aria-labelledby="@($"my-column-heading-{key}")">
+        <section @key="key" id="@($"my-column-{key}")" class="board-column snap-start" aria-labelledby="@($"my-column-heading-{key}")" data-drag-id="@group.SectionId">
             <div class="section-heading">
+                @SectionHandle(group)
                 <h2 id="@($"my-column-heading-{key}")" class="section-title"><UserText Text="@NameOf(group)"/><span class="section-count">@group.YourMove.Count</span></h2>
                 @ToolsOf(group)
             </div>
             <div class="my-column-body">
-                <div id="@($"my-column-cards-{key}")" class="board-cards" data-drop-list="@(IsFiltered ? null : "")" data-section-id="@group.SectionId">
+                <div id="@($"my-column-cards-{key}")" class="board-cards" data-drop-list="@(CanDrag ? "" : null)" data-section-id="@group.SectionId">
                     @foreach (MyTaskRow row in group.YourMove)
                     {
-                        @Card(row, true)
+                        @Card(group, row, true)
                     }
                 </div>
-                @Folds(group, FoldedCards)
+                @Folds(group, fold => FoldedCards(group, fold))
             </div>
         </section>
     };
 
-    private RenderFragment FoldedCards(MyFold fold) =>
+    private RenderFragment FoldedCards(MyTaskGroup group, MyFold fold) =>
         @<div class="board-cards">
             @foreach (MyTaskRow row in fold.Rows)
             {
-                @Card(row, false)
+                @Card(group, row, false)
             }
         </div>;
 
     /// <summary>The card of a task, which the person drags when <paramref name="isOrdered" /> says so.</summary>
-    private RenderFragment Card(MyTaskRow row, bool isOrdered) => __builder =>
+    private RenderFragment Card(MyTaskGroup group, MyTaskRow row, bool isOrdered) => __builder =>
     {
         <article @key="row.Task.Id" id="@CardId(row)" data-drag-id="@(isOrdered ? row.Task.Id : null)"
                  class="board-card row-linked @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(IsWaiting(row) ? "my-task-waiting" : null)">
             <TaskCard Task="row.Task" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" AreLikesShown="false" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(row)"
                       OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))">
                 <a class="row-link card-link link" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
+                @MenuOf(group, row)
             </TaskCard>
         </article>
+    };
+
+    /// <summary>What moves a task without dragging it.</summary>
+    private RenderFragment MenuOf(MyTaskGroup group, MyTaskRow row) => __builder =>
+    {
+        long taskId = row.Task.Id;
+        <MyTaskMenu Id="@MenuId(taskId)" Name="@row.Task.Name" Others="OthersThan(group)" CanMoveUp="CanArrange && NeighbourOf(taskId, true) is not null"
+                    CanMoveDown="CanArrange && NeighbourOf(taskId, false) is not null" OnStep="isUp => StepAsync(new RowMove(taskId, isUp), MoreActionsMenu.ButtonIdOf(MenuId(taskId)))" OnMoveTo="sectionId => MoveToAsync(taskId, sectionId)"/>
+    };
+
+    /// <summary>What drags a section of the person's own; nothing for Recently assigned, which stays first.</summary>
+    private RenderFragment SectionHandle(MyTaskGroup group) => __builder =>
+    {
+        if (group is { SectionId: { } sectionId, Name: { } name } && CanDrag)
+        {
+            <DragHandle Id="@SectionHandleId(sectionId)" Name="@name" OnNudged="step => NudgeSectionAsync(sectionId, step, SectionHandleId(sectionId))"/>
+        }
     };
 
     /// <summary>What changes a section of the person's own; nothing for Recently assigned.</summary>
@@ -337,7 +444,9 @@
     {
         if (group is { SectionId: { } sectionId, Name: { } name })
         {
-            <MyTaskSectionTools SectionId="sectionId" Name="@name" OnChanged="ReloadAsync"/>
+            <MyTaskSectionTools SectionId="sectionId" Name="@name" CanMoveUp="PlacesPast(sectionId, -1) != 0" CanMoveDown="PlacesPast(sectionId, 1) != 0"
+                                OnMove="step => NudgeSectionAsync(sectionId, step, MoreActionsMenu.ButtonIdOf(MyTaskSectionTools.MenuIdOf(sectionId)))"
+                                OnRemove="() => RemoveSectionAsync(sectionId, name)" OnRenamed="ReloadAsync"/>
         }
     };
 
@@ -347,6 +456,10 @@
     private RenderFragment OwedOf(MyTaskRow row) => @<OwedMarks Row="row"/>;
 
     private static string HandleId(MyTaskRow row) => $"my-task-handle-{row.Task.Id}";
+
+    private static string MenuId(long taskId) => $"my-task-actions-{taskId}";
+
+    private static string SectionHandleId(long sectionId) => $"my-section-handle-{sectionId}";
 
     private IEnumerable<MyTaskRow> AllRows() =>
         _mine is null ? [] : _mine.YourMove.Concat(_mine.WaitingOnOthers).Concat(_mine.CompletedThisWeek);
@@ -367,22 +480,62 @@
         new($"completed-{KeyOf(group)}", MyTaskFoldKind.CompletedThisWeek, group.CompletedThisWeek),
     }.Where(fold => fold.Rows.Count > 0);
 
-    private bool IsOpen(MyTaskGroup group, MyTaskFoldKind kind) => group.OpenFolds.Contains(kind) != _turned.Contains((group.SectionId, kind));
+    /// <summary>Whether a fold or a whole group shows its tasks: as the person left it, or by itself while a filter is on or its chip is picked.</summary>
+    private bool IsOpen(MyTaskGroup group, MyTaskFoldKind kind)
+    {
+        if (IsOpenByItself(group, kind))
+            return !_closedHere.Contains((group.SectionId, kind));
+
+        return group.IsLeftOpen(kind) != _turned.Contains((group.SectionId, kind));
+    }
+
+    private bool IsOpenByItself(MyTaskGroup group, MyTaskFoldKind kind) => IsFiltered || (kind == MyTaskFoldKind.WholeGroup && IsPicked(group));
 
     private Task TurnAsync(MyTaskGroup group, MyTaskFoldKind kind)
     {
         FoldMyTasksForm form = new() { SectionId = group.SectionId, Fold = kind, IsOpen = !IsOpen(group, kind) };
-        if (!_turned.Remove((group.SectionId, kind)))
-            _turned.Add((group.SectionId, kind));
+        bool isHereOnly = IsOpenByItself(group, kind);
+        HashSet<(long? SectionId, MyTaskFoldKind Kind)> changed = isHereOnly ? _closedHere : _turned;
+        if (!changed.Remove((group.SectionId, kind)))
+            changed.Add((group.SectionId, kind));
 
-        return ActAsync(() => MyWork.SetFoldAsync(form, CancellationToken.None));
+        return isHereOnly ? Task.CompletedTask : ActAsync(() => MyWork.SetFoldAsync(form, CancellationToken.None));
     }
 
     /// <summary>The ids of the tasks that are the person's move in the group of <paramref name="sectionId" />, Recently assigned for null.</summary>
     private List<long> GroupOf(long? sectionId) =>
         (_mine!.Groups.FirstOrDefault(group => group.SectionId == sectionId)?.YourMove ?? []).Select(row => row.Task.Id).ToList();
 
-    private long? SectionOf(long taskId) => _mine?.Groups.FirstOrDefault(group => group.YourMove.Any(row => row.Task.Id == taskId))?.SectionId;
+    private long? SectionOf(long taskId) => _mine?.Groups.FirstOrDefault(group => ArrangedWith(group, taskId).Count > 0)?.SectionId;
+
+    /// <summary>The tasks of <paramref name="group" /> the person orders together with a task: those that are their move, or those that wait; none when it is in neither.</summary>
+    private static List<long> ArrangedWith(MyTaskGroup group, long taskId) =>
+        new[] { group.YourMove, group.WaitingOnOthers }.FirstOrDefault(rows => rows.Any(row => row.Task.Id == taskId))?.Select(row => row.Task.Id).ToList() ?? [];
+
+    /// <summary>The task right above or below a task among those it is ordered with; null at that end of them.</summary>
+    private long? NeighbourOf(long taskId, bool isUp)
+    {
+        List<long> ids = _mine!.Groups.Select(group => ArrangedWith(group, taskId)).FirstOrDefault(found => found.Count > 0) ?? [];
+        int place = ids.IndexOf(taskId) + (isUp ? -1 : 1);
+        return ids.Count > 0 && place >= 0 && place < ids.Count ? ids[place] : null;
+    }
+
+    private List<MyTaskGroup> OthersThan(MyTaskGroup group) => _mine!.Groups.Where(other => other.SectionId != group.SectionId).ToList();
+
+    /// <summary>The ids of the person's own sections among <paramref name="groups" />, in order.</summary>
+    private static List<long> SectionIdsOf(IEnumerable<MyTaskGroup> groups) => groups.Select(group => group.SectionId).OfType<long>().ToList();
+
+    /// <summary>How many places a section moves to pass the one the page shows before it, for a <paramref name="step" /> of -1, or after it, for 1; 0 when there is none.</summary>
+    private int PlacesPast(long sectionId, int step)
+    {
+        List<long> shown = SectionIdsOf(GroupsOf(_mine!));
+        int next = shown.IndexOf(sectionId) + step;
+        if (next < 0 || next >= shown.Count)
+            return 0;
+
+        List<long> ids = SectionIdsOf(_mine!.Groups);
+        return ids.IndexOf(shown[next]) - ids.IndexOf(sectionId);
+    }
 
     private async Task AddSectionAsync(NewMyTaskSectionForm form)
     {
@@ -403,13 +556,10 @@
     private string EmptyText(MyTaskGroup group)
     {
         bool isNothingOnesMove = _mine!.YourMove.Count == 0;
-        if (IsFiltered && !FoldsOf(group).Any())
-            return Localizer["NothingMatchesFilter"];
-
         if (IsFiltered)
             return Localizer[isNothingOnesMove ? "NoMoveMatchesFilter" : "NoMoveHereMatchesFilter"];
 
-        if (group.SectionId is not null)
+        if (group.SectionId is not null && CanDrag)
             return Localizer["DropTasksHere"];
 
         return Localizer[isNothingOnesMove ? "NothingYourMove" : "NothingYourMoveHere"];
@@ -420,35 +570,71 @@
 
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() =>
     {
+        if (drop.IsSection)
+            return MoveSectionAsync(drop.ItemId, drop.Position - 1 - SectionIdsOf(_mine!.Groups).IndexOf(drop.ItemId));
+
         List<long> others = GroupOf(drop.SectionId).Where(id => id != drop.ItemId).ToList();
         return MoveAsync(drop.ItemId, drop.SectionId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
     });
 
-    /// <summary>Moves a task one place up or down in its group with the arrow keys on its handle.</summary>
-    private async Task NudgeAsync(MyTaskRow row, int places)
+    /// <summary>Moves a task one place up or down in its group by its handle or its menu, whose element with <paramref name="focusedId" /> then has focus where the task went.</summary>
+    private async Task StepAsync(RowMove move, string focusedId)
     {
-        if (await MoveWithinGroupAsync(new RowMove(row.Task.Id, places < 0)))
-            await Elements.FocusAsync(HandleId(row));
+        if (await MoveWithinGroupAsync(move))
+            await Elements.FocusAsync(focusedId);
     }
 
-    /// <summary>Moves a task one place up or down in its group; false when it is at that end of it.</summary>
+    /// <summary>Puts a task on top of the group of <paramref name="sectionId" />, Recently assigned for null.</summary>
+    private async Task MoveToAsync(long taskId, long? sectionId)
+    {
+        await ActAsync(() => MyWork.MoveAsync(new MoveMyTaskForm { TaskId = taskId, SectionId = sectionId, IsOnTop = true }, CancellationToken.None));
+        await Elements.FocusAsync(MoreActionsMenu.ButtonIdOf(MenuId(taskId)));
+    }
+
+    /// <summary>Moves a task one place up or down among those it is ordered with; false when it is at that end of them.</summary>
     private async Task<bool> MoveWithinGroupAsync(RowMove move)
     {
-        long? sectionId = SectionOf(move.Id);
-        List<long> ids = GroupOf(sectionId);
-        int target = ids.IndexOf(move.Id) + (move.IsUp ? -1 : 1);
-        if (target < 0 || target >= ids.Count)
+        if (NeighbourOf(move.Id, move.IsUp) is not { } neighbour)
             return false;
 
-        ids.Remove(move.Id);
-        await MoveAsync(move.Id, sectionId, target < ids.Count ? ids[target] : null);
+        await MoveAsync(move.Id, SectionOf(move.Id), move.IsUp ? neighbour : NeighbourOf(neighbour, false));
         return true;
+    }
+
+    private async Task NudgeSectionAsync(long sectionId, int step, string focusedId)
+    {
+        int places = PlacesPast(sectionId, step);
+        if (places == 0)
+            return;
+
+        await MoveSectionAsync(sectionId, places);
+        await Elements.FocusAsync(focusedId);
+    }
+
+    private Task MoveSectionAsync(long sectionId, int places) =>
+        ActAsync(() => MyWork.MoveSectionAsync(new MoveMyTaskSectionForm { SectionId = sectionId, Places = places }, CancellationToken.None));
+
+    /// <summary>Removes a section and offers to put it back.</summary>
+    private async Task RemoveSectionAsync(long sectionId, string name)
+    {
+        await ActAsync(async () =>
+        {
+            await MyWork.RemoveSectionAsync(sectionId, CancellationToken.None);
+            UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["MySectionRemoved", name.Isolated()], PutBackAsync));
+        });
+        await Elements.FocusIfLostAsync($"{ADD_SECTION_ID}-open");
+
+        async Task PutBackAsync()
+        {
+            await MyWork.RestoreSectionAsync(sectionId, CancellationToken.None);
+            await InvokeAsync(ReloadAsync);
+        }
     }
 
     /// <summary>Moves a task one place up or down, in the list also to the end of the group above or the start of the one below, which then unfolds.</summary>
     private async Task MoveRowAsync(RowMove move)
     {
-        if (await MoveWithinGroupAsync(move) || IsBoard)
+        if (await MoveWithinGroupAsync(move) || IsBoard || IsOnePicked(_mine!.Groups))
             return;
 
         List<MyTaskGroup> groups = _mine!.Groups.ToList();
@@ -457,8 +643,8 @@
             return;
 
         MyTaskGroup into = groups[next];
-        if (_folded.Contains(IdOf(into)))
-            await _folded.ToggleAsync(IdOf(into));
+        if (!IsOpen(into, MyTaskFoldKind.WholeGroup))
+            await TurnAsync(into, MyTaskFoldKind.WholeGroup);
 
         await MoveAsync(move.Id, into.SectionId, move.IsUp ? null : into.YourMove.FirstOrDefault()?.Task.Id);
     }

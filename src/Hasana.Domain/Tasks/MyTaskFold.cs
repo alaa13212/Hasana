@@ -2,7 +2,7 @@ using Hasana.Domain.People;
 
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A fold of one group of a person's My Tasks that they left open; nobody else sees it.</summary>
+/// <summary>A fold of a person's My Tasks that they left otherwise than it starts: a group they folded, or a part at its foot they opened; nobody else sees it.</summary>
 public sealed class MyTaskFold
 {
     // ReSharper disable once UnusedAutoPropertyAccessor.Global

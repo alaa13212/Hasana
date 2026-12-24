@@ -14,6 +14,9 @@ const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`];
 const DIALOG = "dialog[open], [role=dialog]";
 const MENU_BACKDROP = "[data-menu-backdrop]";
 
+/** A menu the browser opens over the page and closes itself, on Escape too. */
+const POPOVER = "[popover]:popover-open";
+
 /** A list or box open in the page itself, which closes on Escape pressed in it. */
 const OPEN_LIST = "[data-closes-on-escape]";
 
@@ -140,7 +143,7 @@ export function listen(keys, receiver) {
             return false;
 
         const isSpare = key.isWithControl && reach === ANYWHERE;
-        if (!isSpare && (isTyping(target) || document.querySelector(MENU_BACKDROP)))
+        if (!isSpare && (isTyping(target) || document.querySelector(`${MENU_BACKDROP}, ${POPOVER}`)))
             return false;
 
         if (key.key.startsWith("Arrow"))
@@ -233,7 +236,8 @@ function takeEscape(event) {
         return null;
     }
 
-    if (closeMenu(event))
+    const popover = document.querySelector(POPOVER);
+    if ((popover && !popover.querySelector("dialog[open]")) || closeMenu(event))
         return null;
 
     if (document.querySelector(DIALOG)) {

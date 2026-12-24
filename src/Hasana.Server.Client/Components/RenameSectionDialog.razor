@@ -1,0 +1,61 @@
+@using Hasana.Application.Sections
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Names
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="@Id" IsOpenedElsewhere="IsOpenedElsewhere" Title="@Localizer["EditNamed", Name.Isolated()]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
+            Model="_rename" Send="Rename" OnAccepted="RenamedAsync" OnClosed="Abandon">
+    <TextField Id="@($"{Id}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
+</FormDialog>
+
+@code {
+    private readonly RenameSectionForm _rename = new();
+    private readonly LiveGuard<string> _guard = new();
+
+    /// <summary>The element id of the dialog.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public long SectionId { get; set; }
+
+    /// <summary>The section's name now.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Sends a new name to the server; whoever sends it adds the project or task the section belongs to, if any.</summary>
+    [Parameter, EditorRequired]
+    public Func<RenameSectionForm, Task> Rename { get; set; } = null!;
+
+    /// <summary>Whether something else opens the dialog, which then has no button of its own.</summary>
+    [Parameter]
+    public bool IsOpenedElsewhere { get; set; }
+
+    /// <summary>Runs once the server accepted a new name.</summary>
+    [Parameter]
+    public EventCallback OnRenamed { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _rename.SectionId = SectionId;
+        Fill();
+    }
+
+    private void Fill()
+    {
+        if (_guard.ShouldFill(Name, _rename.Name))
+            _rename.Name = Name;
+    }
+
+    private void Abandon()
+    {
+        _guard.Forget();
+        Fill();
+    }
+
+    private Task RenamedAsync()
+    {
+        _guard.Forget();
+        return OnRenamed.InvokeAsync();
+    }
+}

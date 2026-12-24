@@ -43,6 +43,7 @@ public sealed class RowShortcutTests : LocalisedContextBase
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserStorage _storage = new();
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserDocument _document = new();
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
@@ -54,6 +55,7 @@ public sealed class RowShortcutTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IBrowserDocument>(_document);
         AnswerProject(LAUNCH);
     }
 
@@ -237,8 +239,38 @@ public sealed class RowShortcutTests : LocalisedContextBase
 
         await _keyboard.PressAsync(key);
 
-        MoveMyTaskForm sent = Assert.Single(Server.Sent<IMyWorkService, MoveMyTaskForm>(service => service.MoveAsync(default!, default)));
+        MoveMyTaskForm sent = Assert.Single(MyMoves());
         Assert.Equal((task, section, before), (sent.TaskId, sent.SectionId, sent.BeforeTaskId));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_task_goes_past_the_edge_again_once_the_group_picked_on_a_phone_is_no_longer_shown_alone(bool isRemoved)
+    {
+        _document.IsPhone = true;
+        ShowKeys();
+        IRenderedComponent<MyTasksPage> page = ShowMyTasksPage(MyTasksPage.ROUTE);
+        page.Find("#my-groups-section-5").Change("on");
+        Assert.Equal(["my-task-13"], await PressEachAsync(Shortcut.NextRow, 1));
+        await _keyboard.PressAsync(Shortcut.MoveRowUp);
+        Assert.Empty(MyMoves());
+
+        if (isRemoved)
+        {
+            page.Find("#my-section-actions-5-button").Click();
+            AnswerMyTasks(6);
+            page.Find("#my-section-remove-5").Click();
+        }
+        else
+        {
+            await page.InvokeAsync(() => _document.ResizeAsync(false));
+        }
+
+        await _keyboard.PressAsync(Shortcut.MoveRowUp);
+
+        MoveMyTaskForm sent = Assert.Single(MyMoves());
+        Assert.Equal((13L, null, null), (sent.TaskId, sent.SectionId, sent.BeforeTaskId));
     }
 
     [Fact]
@@ -383,6 +415,8 @@ public sealed class RowShortcutTests : LocalisedContextBase
 
     private IReadOnlyList<MoveTaskForm> Moves() => Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default));
 
+    private IReadOnlyList<MoveMyTaskForm> MyMoves() => Server.Sent<IMyWorkService, MoveMyTaskForm>(service => service.MoveAsync(default!, default));
+
     private Task RefreshProjectAsync() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, LAUNCH.Id));
 
     private IRenderedComponent<ShortcutKeys> ShowKeys() => Render<ShortcutKeys>(parameters => parameters.Add(keys => keys.HasLetters, true));
@@ -401,13 +435,24 @@ public sealed class RowShortcutTests : LocalisedContextBase
 
     private IRenderedComponent<ShortcutKeys> ShowMyTasks(string path)
     {
-        MyTaskGroup recent = MyTaskLists.Group(Mine(11), Mine(12)) with { CompletedThisWeek = [Mine(19)], OpenFolds = [MyTaskFoldKind.CompletedThisWeek] };
-        MyTaskGroup later = MyTaskLists.Group(Mine(13)) with { SectionId = 5, Name = "Later" };
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([recent, later]));
         IRenderedComponent<ShortcutKeys> keys = ShowKeys();
-        Navigation.NavigateTo(path);
-        RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
+        ShowMyTasksPage(path);
         return keys;
+    }
+
+    private IRenderedComponent<MyTasksPage> ShowMyTasksPage(string path)
+    {
+        AnswerMyTasks(5);
+        Navigation.NavigateTo(path);
+        return RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
+    }
+
+    /// <summary>Answers My Tasks of 11 and 12 with 19 completed in Recently assigned, and 13 in the section with <paramref name="sectionId" />.</summary>
+    private void AnswerMyTasks(long sectionId)
+    {
+        MyTaskGroup recent = MyTaskLists.Group(Mine(11), Mine(12)) with { CompletedThisWeek = [Mine(19)], OpenFolds = [MyTaskFoldKind.CompletedThisWeek] };
+        MyTaskGroup later = MyTaskLists.Group(Mine(13)) with { SectionId = sectionId, Name = "Later" };
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([recent, later]));
 
         static MyTaskRow Mine(long id) => new(Row(id), null, true);
     }
