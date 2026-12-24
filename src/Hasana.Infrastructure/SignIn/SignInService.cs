@@ -17,7 +17,8 @@ internal sealed class SignInService(
     IEmailSender sender,
     IProviderSignIns providerSignIns,
     IAdminSignInLinkService adminSignInLinks,
-    IAuthenticatorCodeChecks codeChecks) : ISignInService
+    IAuthenticatorCodeChecks codeChecks,
+    IPasswordSignInCheck passwordSignIn) : ISignInService
 {
     /// <summary>The hash a password is checked against when no password account has the email.</summary>
     private static readonly string NOBODY_HASH = new PasswordHasher<Person>().HashPassword(new Person(), nameof(NOBODY_HASH));
@@ -38,9 +39,7 @@ internal sealed class SignInService(
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
     {
-        if (await db.SignInProviders.AnyAsync(provider => provider.IsPasswordSignInOff, cancellationToken))
-            throw new RefusedException(Refusal.PasswordSignInOff);
-
+        await passwordSignIn.RequireOnAsync(cancellationToken);
         string email = EmailAddress.Normalise(signIn.Email);
         Person? person = await db.People.SingleOrDefaultAsync(
             candidate => candidate.Email == email && candidate.PasswordHash != null, cancellationToken);

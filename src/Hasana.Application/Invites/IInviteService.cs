@@ -17,12 +17,16 @@ public interface IInviteService
 
     /// <summary>
     ///     Invites the person with this email, emailing the link when the install sends email; inviting someone who
-    ///     already has an invite sends them a fresh one. Refuses with <see cref="Refusal.AlreadyHasPasswordAccount" />.
+    ///     already has an invite sends them a fresh one. Refuses with <see cref="Refusal.AlreadyHasPasswordAccount" />,
+    ///     or with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off.
     /// </summary>
     [Authorize]
     Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken);
 
-    /// <summary>Sends the invite again with a fresh link good for <see cref="InviteLink.LIFETIME" />; the old link stops working.</summary>
+    /// <summary>
+    ///     Sends the invite again with a fresh link good for <see cref="InviteLink.LIFETIME" />; the old link stops working.
+    ///     Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off.
+    /// </summary>
     [Authorize]
     Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken);
 
@@ -33,7 +37,10 @@ public interface IInviteService
     [AllowAnonymous]
     Task<InviteDetails> OpenAsync(string token, CancellationToken cancellationToken);
 
-    /// <summary>Sets the invited person's password, uses up the invite and starts their session.</summary>
+    /// <summary>
+    ///     Sets the invited person's password, uses up the invite and starts their session; refuses with
+    ///     <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, leaving the invite waiting.
+    /// </summary>
     [AllowAnonymous]
     Task AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken);
 }

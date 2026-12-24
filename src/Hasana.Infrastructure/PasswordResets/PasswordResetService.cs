@@ -15,6 +15,7 @@ namespace Hasana.Infrastructure.PasswordResets;
 internal sealed class PasswordResetService(
     HasanaDbContext db,
     IPasswordLinkCompletion completion,
+    IPasswordSignInCheck passwordSignIn,
     IEmailSender sender,
     IEmailWriter writer,
     IEmailBranding branding,
@@ -23,6 +24,7 @@ internal sealed class PasswordResetService(
 {
     public async Task RequestAsync(PasswordResetRequest request, CancellationToken cancellationToken)
     {
+        await passwordSignIn.RequireOnAsync(cancellationToken);
         if (!sender.CanSend)
             throw new RefusedException(Refusal.EmailNotSetUp);
 

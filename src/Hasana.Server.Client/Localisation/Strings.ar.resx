@@ -255,6 +255,9 @@
   <data name="InviteIntro" xml:space="preserve">
     <value>ادعُ شخصًا باسمه وبريده الإلكتروني. يختار كلمة مروره بنفسه من رابط الدعوة، الذي يعمل لمدة {0} أيام.</value>
   </data>
+  <data name="InvitesOff" xml:space="preserve">
+    <value>تسجيل الدخول بكلمة المرور متوقف، لذا ينضم الأشخاص بتسجيل الدخول بحساب منظمتهم. لا يمكن إرسال الدعوات أو قبولها حتى يُشغَّل مجددًا.</value>
+  </data>
   <data name="Name" xml:space="preserve">
     <value>الاسم</value>
   </data>

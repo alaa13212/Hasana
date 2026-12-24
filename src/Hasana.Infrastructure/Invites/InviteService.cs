@@ -17,6 +17,7 @@ namespace Hasana.Infrastructure.Invites;
 internal sealed class InviteService(
     HasanaDbContext db,
     IPasswordLinkCompletion completion,
+    IPasswordSignInCheck passwordSignIn,
     ICurrentSession session,
     IEmailSender sender,
     IEmailWriter writer,
@@ -38,6 +39,7 @@ internal sealed class InviteService(
     public async Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken)
     {
         Person admin = await RequireWorkspaceAdminAsync(cancellationToken);
+        await passwordSignIn.RequireOnAsync(cancellationToken);
         RefusalRules.Enforce(form);
         Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
         string email = EmailAddress.Normalise(form.Email);
@@ -60,6 +62,7 @@ internal sealed class InviteService(
     public async Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken)
     {
         Person admin = await RequireWorkspaceAdminAsync(cancellationToken);
+        await passwordSignIn.RequireOnAsync(cancellationToken);
         Invite invite = await db.Invites.Include(candidate => candidate.Person).SingleOrDefaultAsync(candidate => candidate.Id == inviteId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownInvite);
         invite.InvitedBy = admin;
