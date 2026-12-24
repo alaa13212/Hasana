@@ -386,6 +386,11 @@
 /* Hasana's own surfaces: one quiet neutral canvas, one teal accent, colour kept for state.
    A layer declared after Tailwind's and daisyUI's, so these win over both without !important. */
 @layer hasana {
+    /* The warning colour marks the box; its words read in the page's own. */
+    .alert-warning.alert-soft {
+        color: var(--color-base-content);
+    }
+
     .text-muted {
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
@@ -6991,7 +6996,16 @@
     }
 
     .calendar-task.is-late:not(.is-milestone) {
-        box-shadow: inset 0 -2px 0 var(--color-error);
+        --timeline-fill: var(--color-error);
+        --calendar-fill: color-mix(in oklab, var(--color-error) 14%, var(--color-base-100));
+    }
+
+    .calendar-task.is-late.is-bar:hover {
+        background: color-mix(in oklab, var(--color-error) 22%, var(--color-base-100));
+    }
+
+    .calendar-task.is-late .timeline-task-name {
+        color: color-mix(in oklab, var(--color-error), var(--color-base-content) 25%);
     }
 
     .calendar-task.is-completed {
@@ -7148,8 +7162,19 @@
             display: block;
         }
 
+        /* The month and the filter share the first line, Today and the choice of month or week the second. */
         .calendar-heading {
+            flex: 1 1 50%;
             min-inline-size: 0;
+        }
+
+        #calendar-today,
+        #calendar-span {
+            order: 1;
+        }
+
+        #calendar-span {
+            margin-inline-start: auto;
         }
     }
 
