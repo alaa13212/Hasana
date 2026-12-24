@@ -10,6 +10,7 @@ public sealed class MoreActionsMenuTests : LocalisedContextBase
     private const string MENU = "#rig-menu";
 
     private bool _isOpen;
+    private IRenderedComponent<MoreActionsMenu>? _menu;
 
     [Theory]
     [InlineData("en", "Rig", "More actions for \u2068Rig\u2069")]
@@ -50,15 +51,14 @@ public sealed class MoreActionsMenuTests : LocalisedContextBase
 
     private IRenderedComponent<MoreActionsMenu> Show(string? name)
     {
-        IRenderedComponent<MoreActionsMenu> menu = null!;
-        return menu = Render<MoreActionsMenu>(parameters => parameters
+        return _menu = Render<MoreActionsMenu>(parameters => parameters
             .Add(shown => shown.Id, "rig")
             .Add(shown => shown.Name, name)
             .Add(shown => shown.IsOpen, false)
             .Add(shown => shown.IsOpenChanged, isOpen =>
             {
                 _isOpen = isOpen;
-                menu.Render(again => again.Add(shown => shown.IsOpen, isOpen));
+                _menu!.Render(again => again.Add(shown => shown.IsOpen, isOpen));
             })
             .Add(shown => shown.ChildContent, "<button id=\"act\">Act</button>"));
     }

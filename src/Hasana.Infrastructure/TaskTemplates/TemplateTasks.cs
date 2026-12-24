@@ -65,10 +65,10 @@ internal sealed class TemplateTasks(
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
             added.Describe(files.Describe(plan, markdownText));
 
-        foreach (TaskItem subtask in made.Skip(1).Select(planned => planned.Task))
+        foreach (TaskItem subtask in made.Skip(1).Select(item => item.Task))
             activity.Record(subtask.Parent!, new ActivityChange(ActivityKind.SubtaskAdded, To: subtask.Name, TargetId: subtask.Id));
 
-        foreach (TaskItem milestone in made.Select(planned => planned.Task).Where(added => added.IsMilestone))
+        foreach (TaskItem milestone in made.Select(item => item.Task).Where(added => added.IsMilestone))
             projectActivity.Record(milestone.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, milestone));
 
         IReadOnlyDictionary<TaskItem, long> firstFollowers = await GiveAsync(made, template.Project.TeamId, cancellationToken);
@@ -81,7 +81,7 @@ internal sealed class TemplateTasks(
             db.TaskFollowers.AddRange(followerIds.Where(id => firstFollowers.GetValueOrDefault(added) != id).Select(id => new TaskFollower { TaskId = added.Id, PersonId = id }));
         }
 
-        return new MadeTasks(made.Select(planned => planned.Task.Id).ToList(), leftOut.ToLeftOut());
+        return new MadeTasks(made.Select(item => item.Task.Id).ToList(), leftOut.ToLeftOut());
     }
 
     /// <summary>Adds the subtasks <paramref name="planned" /> below <paramref name="task" />, each under the last one a step less deep; answers them in the same order.</summary>

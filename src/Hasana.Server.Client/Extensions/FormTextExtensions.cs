@@ -22,7 +22,7 @@ internal static class FormTextExtensions
     /// <summary>What <paramref name="part" /> of the name puts into it: the answer to a question of <paramref name="content" />, or the name of the sender or the Form.</summary>
     public static string NamePart(this IStringLocalizer<Strings> localizer, FormContentForm content, FormNamePartForm part) => part.Kind switch
     {
-        FormNamePartKind.Answer => content.Questions.Find(question => question.Key == part.Question) is { } question ? localizer.QuestionName(question) : string.Empty,
+        FormNamePartKind.Answer => content.Questions.Find(item => item.Key == part.Question) is { } question ? localizer.QuestionName(question) : string.Empty,
         FormNamePartKind.Sender => localizer["NamePartSender"],
         FormNamePartKind.FormName => localizer["FormName"],
         _ => throw new ArgumentOutOfRangeException(nameof(part), part.Kind, null),

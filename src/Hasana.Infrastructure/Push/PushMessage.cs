@@ -1,3 +1,5 @@
+// ReSharper disable NotAccessedPositionalProperty.Global -- the service worker reads these, not this code.
+
 namespace Hasana.Infrastructure.Push;
 
 /// <summary>

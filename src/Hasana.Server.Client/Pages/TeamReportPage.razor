@@ -13,7 +13,7 @@
 {
     <RefusalAlert Refusal="Refusal"/>
 }
-else if (_teams.FirstOrDefault(team => team.Id == TeamId) is not { } team)
+else if (_teams.FirstOrDefault(item => item.Id == TeamId) is not { } team)
 {
     <Loading Shape="LoadingShape.Rows" RowCount="3" HasHeading="true" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
 }

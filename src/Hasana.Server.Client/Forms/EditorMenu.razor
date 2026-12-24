@@ -154,13 +154,13 @@
         if (typed is null)
             _nothingAfter = null;
 
-        if (typed is [TOOL_SIGN, .. string words])
+        if (typed is [TOOL_SIGN, .. { } words])
         {
             Close();
             _tools = EditorTool.Matching(Tools, words);
             _kind = _tools.Count > 0 ? TOOL_SIGN : null;
         }
-        else if (typed is [MENTION_SIGN, .. string name] && CanMention && (_nothingAfter is null || !name.StartsWith(_nothingAfter, StringComparison.Ordinal)))
+        else if (typed is [MENTION_SIGN, .. { } name] && CanMention && (_nothingAfter is null || !name.StartsWith(_nothingAfter, StringComparison.Ordinal)))
         {
             if (_kind == TOOL_SIGN)
                 Close();

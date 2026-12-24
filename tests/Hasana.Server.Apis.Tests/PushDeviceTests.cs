@@ -229,8 +229,9 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
         await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {nora.Id} FOR NO KEY UPDATE", Ct);
 
+        IPersonService people = workspace.Server.Api<IPersonService>(workspace.Admin.Browser);
         Func<Task> turnOn = () => push.TurnOnAsync(_phone.Form, Ct);
-        Func<Task> deactivate = () => workspace.Server.Api<IPersonService>(workspace.Admin.Browser).DeactivateAsync(nora.Id, Ct);
+        Func<Task> deactivate = () => people.DeactivateAsync(nora.Id, Ct);
         Task<Refusal?> first = TestWorkspace.OutcomeAsync(isDeactivatedFirst ? deactivate : turnOn);
         await workspace.WaitForBlockedAsync(1);
         Task<Refusal?> second = TestWorkspace.OutcomeAsync(isDeactivatedFirst ? turnOn : deactivate);

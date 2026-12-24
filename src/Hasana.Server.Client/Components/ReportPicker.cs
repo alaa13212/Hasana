@@ -17,7 +17,7 @@ public sealed class ReportPicker : SearchPickerBase<ReportLink>
 
     protected override string NameOf(ReportLink item) => item.Name;
 
-    protected override string? DetailOf(ReportLink item) => item.DetailIn(Localizer);
+    protected override string DetailOf(ReportLink item) => item.DetailIn(Localizer);
 
     protected override RenderFragment NoMatch(string text) => Localizer.WithUserText("ReportPickerNoMatch", text);
 }

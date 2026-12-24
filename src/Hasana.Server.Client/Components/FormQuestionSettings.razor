@@ -263,7 +263,7 @@
 
     private string TagText(long? id)
     {
-        if (Places.Tags.FirstOrDefault(tag => tag.Id == id) is not { } tag)
+        if (Places.Tags.FirstOrDefault(item => item.Id == id) is not { } tag)
             return Localizer["NoTagAdded"];
 
         return tag.IsListed ? tag.Name : Localizer.OptionText(new OptionWords("TagOffList", tag.Name));

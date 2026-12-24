@@ -1,5 +1,4 @@
 @inherits TemplateTaskFieldsBase
-@using Hasana.Application.People
 @using Hasana.Application.TaskTemplates
 @using Hasana.Application.Tasks
 @using Hasana.Domain
@@ -75,7 +74,7 @@
         </div>
     }
 </div>
-@if (Choices.PrivateProjectCountOf(Task) is > 0 and int privateCount)
+@if (Choices.PrivateProjectCountOf(Task) is var privateCount and > 0)
 {
     <p id="@($"{Id}-private-projects")" class="field-hint">@Localizer["TemplatePrivateProjects".PluralKey(privateCount), privateCount]</p>
 }
@@ -107,7 +106,7 @@
         return answer;
     }
 
-    private System.Threading.Tasks.Task ListInAsync(IReadOnlyList<long> projectIds)
+    private Task ListInAsync(IReadOnlyList<long> projectIds)
     {
         Task.ProjectIds = projectIds.ToList();
         return Choices.OnProjectsChanged.InvokeAsync();

@@ -111,7 +111,7 @@
     {
         if (link.Place != FormAnswerPlace.CustomField)
             Question.Fill(link.Place);
-        else if (Places.Fields.FirstOrDefault(field => field.Id == link.CustomFieldId) is { } field)
+        else if (Places.Fields.FirstOrDefault(item => item.Id == link.CustomFieldId) is { } field)
             Question.Fill(field);
 
         return TellLinkedAsync();

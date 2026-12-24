@@ -156,7 +156,7 @@ public sealed class MentionSuggestTests(PostgresContainer postgres) : IAsyncLife
         await CommentAsync(_omar, new NewCommentForm { TaskId = earlier, Body = $"[](hasana:project/{_public})" });
 
         Assert.Equal(["Sara Nasser", "Omar Haddad", "Art", "Lina Karim"], (await SuggestAsync(_mona, new MentionSuggestForm { TaskId = task })).Select(item => item.Name));
-        Assert.Equal(["Lina Karim", "Sara Nasser", "Art"], (await SuggestAsync(_mona, " ")).Select(item => item.Name).OrderByDescending(name => name == "Lina Karim").ThenByDescending(name => name));
+        Assert.Equal(["Lina Karim", "Sara Nasser", "Art"], (await SuggestAsync(_mona, " ")).Select(item => item.Name).OrderByDescending(name => name == "Lina Karim").ThenByDescending(name => name, StringComparer.Ordinal));
     }
 
     [Fact]

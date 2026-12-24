@@ -33,6 +33,7 @@ public sealed record EditorSettings
     public required IReadOnlyCollection<string> MentionKinds { get; init; }
 
     /// <summary>What a screen reader says before the name of a Mention, by its kind as an address has it.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public required IReadOnlyDictionary<string, string> MentionWords { get; init; }
 
     /// <summary>The schemes of the addresses a link opens.</summary>

@@ -49,7 +49,7 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
         if (query.Kind == MentionKind.Task)
         {
             TaskPage? page = (await db.ReadTaskPagesAsync(scope, [query.Id], cancellationToken)).SingleOrDefault();
-            return new FoundMention(page is null ? null : new MentionedItem(link, page.Name, page.PageProjectId is { } projectId ? ProjectLink.TaskPathOf(projectId, page.Id) : null));
+            return new FoundMention(page is null ? null : new MentionedItem(page.Name, page.PageProjectId is { } projectId ? ProjectLink.TaskPathOf(projectId, page.Id) : null));
         }
 
         (string? name, string? path) = query.Kind switch
@@ -60,7 +60,7 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
             MentionKind.Portfolio => (await NameOfAsync(db.Portfolios.Where(scope.Portfolios), query.Id, cancellationToken), PortfolioLink.PathOf(query.Id)),
             _ => (null, null),
         };
-        return new FoundMention(name is null ? null : new MentionedItem(link, name, path));
+        return new FoundMention(name is null ? null : new MentionedItem(name, path));
     }
 
     private static Task<string?> NameOfAsync<T>(IQueryable<T> items, long id, CancellationToken cancellationToken) where T : class, INamed =>
@@ -122,7 +122,7 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
     /// <summary>The people on the task written on and then what the writer's comments mentioned last, each once and without the writer.</summary>
     private async Task<IReadOnlyList<MentionCandidate>> FindNearAsync(MentionableItems items, Writing writing, CancellationToken cancellationToken)
     {
-        long?[] onTask = writing.Task is not { } task ? [] : [task.AssigneeId, task.RequesterId, .. task.Followers.OrderBy(follower => follower.Person.Name).Select(follower => (long?)follower.PersonId)];
+        long?[] onTask = writing.Task is not { } task ? [] : [task.AssigneeId, task.RequesterId, .. task.Followers.OrderBy(follower => follower.Person.Name, StringComparer.CurrentCultureIgnoreCase).Select(follower => (long?)follower.PersonId)];
         var recent = await db.Mentions.Where(mention => mention.Comment.AuthorId == writing.Scope.PersonId && mention.Comment.DeletedAt == null)
             .GroupBy(mention => new { mention.Kind, mention.TargetId })
             .Select(group => new { group.Key.Kind, group.Key.TargetId, Last = group.Max(mention => mention.CommentId) })

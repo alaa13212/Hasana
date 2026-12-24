@@ -36,7 +36,8 @@
 
 @for (int row = 0; row <= TaskTemplate.MAX_SUBTASKS; row++)
 {
-    <SectionOutlet @key="row" SectionName="@TemplateFilesField.SectionOf(row == 0 ? TASK_ID : TemplateSubtaskRow.IdOf(row))"/>
+    string rowId = row == 0 ? TASK_ID : TemplateSubtaskRow.IdOf(row);
+    <SectionOutlet @key="rowId" SectionName="@TemplateFilesField.SectionOf(rowId)"/>
 }
 
 <TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTaskTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="OnSaved"/>

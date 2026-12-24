@@ -108,7 +108,7 @@ public sealed class FormContentForm : ICompositeForm
     {
         foreach (FormQuestionForm question in Questions)
         {
-            if (fields.FirstOrDefault(field => field.Id == question.CustomFieldId) is { } field)
+            if (fields.FirstOrDefault(item => item.Id == question.CustomFieldId) is { } field)
                 question.Follow(field);
         }
     }
@@ -192,7 +192,7 @@ public sealed class FormContentForm : ICompositeForm
 
     private bool IsPartValid(FormNamePartForm part) => part.Kind switch
     {
-        FormNamePartKind.Answer => Questions.Find(question => question.Key == part.Question) is { } question && question.Kind.CanNameTask(),
+        FormNamePartKind.Answer => Questions.Find(item => item.Key == part.Question) is { } question && question.Kind.CanNameTask(),
         FormNamePartKind.Sender or FormNamePartKind.FormName => part.Question is null,
         _ => false,
     };

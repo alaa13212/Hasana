@@ -64,7 +64,7 @@
             await _drafts.DisposeAsync();
     }
 
-    protected override async System.Threading.Tasks.Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
         _uploads = new UnsentFiles(Attachments);
         if (Me is { } me)
@@ -83,7 +83,7 @@
 
     private bool IsSaved(TemplateFile file) => SavedFiles.Any(saved => saved.Id == file.AttachmentId);
 
-    private System.Threading.Tasks.Task ReadScansAsync() => _uploads.ReadScansAsync(Task.Files.Where(file => file.AttachmentId is not null && !IsSaved(file)).Select(file => file.AttachmentId!.Value));
+    private Task ReadScansAsync() => _uploads.ReadScansAsync(Task.Files.Where(file => file.AttachmentId is not null && !IsSaved(file)).Select(file => file.AttachmentId!.Value));
 
     private void Wait(bool isSending)
     {
@@ -93,14 +93,14 @@
 
     private void Add(SentFile file) => Task.Files.Add(new TemplateFile(file.Name, file.Id));
 
-    private System.Threading.Tasks.Task AddLinkAsync(NewLinkForm link)
+    private Task AddLinkAsync(NewLinkForm link)
     {
         Task.Files.Add(new TemplateFile(link.Name, Url: link.Url));
         return System.Threading.Tasks.Task.CompletedTask;
     }
 
     /// <summary>Takes a file or link off the task, and forgets a file the template does not hold yet.</summary>
-    private async System.Threading.Tasks.Task TakeOffAsync(TemplateFile file)
+    private async Task TakeOffAsync(TemplateFile file)
     {
         Task.Files.Remove(file);
         EditContext.NotifyFieldChanged(FilesField);

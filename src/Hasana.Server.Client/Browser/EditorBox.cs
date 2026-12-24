@@ -7,6 +7,7 @@ public sealed record EditorBox
     public required string Id { get; init; }
 
     /// <summary>The element id of the list whose options the arrow keys move through; null for a box that is no menu.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public string? ListId { get; init; }
 
     /// <summary>The element id of the option that Enter picks; null for none.</summary>

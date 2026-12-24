@@ -304,6 +304,7 @@ public sealed class LikeTests(PostgresContainer postgres) : IAsyncLifetime
             (await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct)).Count);
     }
 
+    // ReSharper disable NotAccessedPositionalProperty.Local -- two snapshots are compared whole.
     /// <summary>How many Inbox items, Followers and history entries there are.</summary>
     private sealed record Traces(int Told, int Followers, int Activity, int ProjectActivity);
 }

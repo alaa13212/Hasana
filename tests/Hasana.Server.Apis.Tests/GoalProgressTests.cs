@@ -200,10 +200,11 @@ public sealed class GoalProgressTests(PostgresContainer postgres) : IAsyncLifeti
         int kept = 0;
         for (int round = 1; round <= RACES; round++)
         {
+            int value = round;
             GoalProgress seen = await ReadAsync(_mona);
             Refusal?[] outcomes = await Task.WhenAll(
-                TestWorkspace.OutcomeAsync(() => Progress(_lina).SetMeasureAsync(Named(Number($"unit {round}", (0, 100)), seen), Ct)),
-                TestWorkspace.OutcomeAsync(() => Progress(_mona).SetValueAsync(new GoalValueForm { GoalId = _goal, Line = seen.Line, Number = round }, Ct)));
+                TestWorkspace.OutcomeAsync(() => Progress(_lina).SetMeasureAsync(Named(Number($"unit {value}", (0, 100)), seen), Ct)),
+                TestWorkspace.OutcomeAsync(() => Progress(_mona).SetValueAsync(new GoalValueForm { GoalId = _goal, Line = seen.Line, Number = value }, Ct)));
 
             Assert.Null(outcomes[0]);
             Assert.Contains(outcomes[1], new Refusal?[] { null, Refusal.GoalMeasureChanged });

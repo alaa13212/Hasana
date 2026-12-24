@@ -58,7 +58,7 @@ public sealed class EditorMenuTests : LocalisedContextBase
     [Fact]
     public async Task What_is_typed_is_searched_once_typing_pauses_on_the_task_and_project_written_on()
     {
-        IRenderedComponent<TaskPane> pane = Show();
+        Show();
 
         await TypeAsync("@");
         Task first = TypeAsync("@d");
@@ -124,7 +124,7 @@ public sealed class EditorMenuTests : LocalisedContextBase
     [Fact]
     public async Task Enter_pressed_before_the_search_answers_picks_the_best_match_of_what_was_typed()
     {
-        IRenderedComponent<TaskPane> pane = Show();
+        Show();
         await TypeAsync("@");
         AnswerSuggestions([FOUND[1]]);
         Task typing = TypeAsync("@des");
@@ -230,7 +230,7 @@ public sealed class EditorMenuTests : LocalisedContextBase
     [Fact]
     public async Task A_slash_opens_its_menu_while_a_search_never_answers()
     {
-        IRenderedComponent<TaskPane> pane = Show();
+        Show();
         Server.Hold<IMentionService, IReadOnlyList<MentionSuggestion>>(service => service.SuggestAsync(default!, default));
         Task searching = TypeAsync("@");
 
@@ -353,7 +353,7 @@ public sealed class EditorMenuTests : LocalisedContextBase
     public async Task A_pasted_address_of_an_item_becomes_a_Mention_of_it(string path, MentionKind kind, long id)
     {
         Server.Answer<IMentionService, MentionQuery, FoundMention>(service => service.FindAsync(default!, default),
-            query => new FoundMention(new MentionedItem(new MentionLink(query.Kind, query.Id), "Cover", null)));
+            query => new FoundMention(new MentionedItem("Cover", null)));
         IRenderedComponent<TaskPane> pane = Show();
 
         LinkText? pasted = await pane.InvokeAsync(() => _textArea.Started[0].AddressPasted(SITE + path));
@@ -388,7 +388,7 @@ public sealed class EditorMenuTests : LocalisedContextBase
     [Fact]
     public async Task A_pressed_Mention_opens_the_page_of_its_item()
     {
-        Server.Answer<IMentionService, FoundMention>(service => service.FindAsync(default!, default), new FoundMention(new MentionedItem(new MentionLink(MentionKind.Task, 22), "Cover", "/projects/1?task=22")));
+        Server.Answer<IMentionService, FoundMention>(service => service.FindAsync(default!, default), new FoundMention(new MentionedItem("Cover", "/projects/1?task=22")));
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal("/projects/1?task=22", await pane.InvokeAsync(() => _textArea.Started[0].MentionPressed("hasana:task/22")));

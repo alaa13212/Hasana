@@ -16,5 +16,6 @@ public abstract class FieldValueBase : IFieldAnswer
 
     public CustomField CustomField { get; set; } = null!;
 
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public CustomFieldOption? Option { get; set; }
 }

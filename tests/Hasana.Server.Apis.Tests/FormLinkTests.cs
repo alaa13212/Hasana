@@ -197,7 +197,7 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
         FormQuestionView kept = held.Questions[6];
         Assert.Equal(("Which channel?", FormAnswerPlace.CustomField, channel), (kept.Label, kept.Fills, kept.CustomFieldId));
         Assert.Equal(["Web", "App"], kept.Options.Select(option => option.Name));
-        TaskDetail without = await SendAsync();
+        TaskDetail without = await SendAsync(sent);
         Assert.Equal(("**Which channel?**\n\nApp", 0), (without.Description, Values(without).Count));
         await Forms.ChangeAsync(form, content => content.AfterSending = "Thanks");
 
@@ -205,14 +205,14 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
 
         Assert.False(await IsMarkedAsync());
         sent = await Forms.AnswerAsync((Cast.Omar, form, "A banner"), filling => FormCast.Pick(filling.Answers[6], 1));
-        TaskDetail with = await SendAsync();
+        TaskDetail with = await SendAsync(sent);
         Assert.Equal(("", ("Channel", "App")), (with.Description, Assert.Single(Values(with))));
 
         Task SetListedAsync(bool isListed) => Cast.Mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = channel, IsListed = isListed }, Ct);
 
         async Task<bool> IsMarkedAsync() => Assert.Single((await Forms.Of(Cast.Dina).GetFormsAsync(Cast.ProjectId, Ct)).Forms).HasMissingField;
 
-        async Task<TaskDetail> SendAsync() => await Cast.Mona.Tasks.GetTaskAsync((await Forms.Of(Cast.Omar).SendAsync(sent, Ct)).TaskId, Ct);
+        async Task<TaskDetail> SendAsync(FormSubmission answers) => await Cast.Mona.Tasks.GetTaskAsync((await Forms.Of(Cast.Omar).SendAsync(answers, Ct)).TaskId, Ct);
     }
 
     [Fact]

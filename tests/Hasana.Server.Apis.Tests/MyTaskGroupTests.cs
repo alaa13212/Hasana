@@ -18,7 +18,6 @@ using Hasana.Infrastructure.MyWork;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;

@@ -263,9 +263,7 @@ public sealed class RowShortcutTests : LocalisedContextBase
             page.Find("#my-section-remove-5").Click();
         }
         else
-        {
             await page.InvokeAsync(() => _document.ResizeAsync(false));
-        }
 
         await _keyboard.PressAsync(Shortcut.MoveRowUp);
 

@@ -84,7 +84,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         page.Find("#task-template-form").Submit();
 
         TemplateTaskForm task = Sent().Tasks[0];
-        Assert.Equal([(POINTS, 5m, (long?)null), (SIZE, null, 11)], task.Fields.Where(field => field.HasValue).Select(field => (field.FieldId, field.Number, field.OptionId)));
+        Assert.Equal([(POINTS, 5m, null), (SIZE, null, 11)], task.Fields.Where(field => field.HasValue).Select(field => (field.FieldId, field.Number, field.OptionId)));
         Assert.Equal((RepeatKind.Yearly, URGENT, DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.IDEAS, BRIEF),
             (task.Repeat.Kind, Assert.Single(task.TagIds), Assert.Single(task.FollowerIds), Assert.Single(task.ProjectIds), Assert.Single(task.Files).AttachmentId));
         Assert.Equal([new TemplateTaskDependency(TaskTemplateAnswers.SHOTS, DependencyType.StartToStart)], Sent().Tasks[3].BlockedBy);

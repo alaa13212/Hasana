@@ -127,10 +127,10 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         foreach ((TemplateTaskForm form, TaskTemplateTask task) in wanted.Zip(saved))
         {
             Dictionary<TaskTemplateTask, DependencyType> links = form.BlockedBy.ToDictionary(link => byKey[link.BlockingKey], link => link.Type);
-            task.BlockedBy.RemoveAll(link => link.BlockingTask is null || !links.ContainsKey(link.BlockingTask));
+            task.BlockedBy.RemoveAll(link => links.Keys.All(blocking => blocking != link.BlockingTask));
             foreach ((TaskTemplateTask blocking, DependencyType type) in links)
             {
-                if (task.BlockedBy.SingleOrDefault(link => link.BlockingTask == blocking) is { } link)
+                if (task.BlockedBy.SingleOrDefault(item => item.BlockingTask == blocking) is { } link)
                     link.Type = type;
                 else
                     task.BlockedBy.Add(new TemplateDependency { BlockingTask = blocking, Type = type });

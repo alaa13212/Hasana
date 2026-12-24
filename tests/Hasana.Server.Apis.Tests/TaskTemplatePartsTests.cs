@@ -58,7 +58,7 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         Assert.Equal([Cast.ProjectId, second], task.Homes.Select(home => home.ProjectId).Order());
         Assert.Equal(["brief.png", "Guide"], task.Attachments!.Select(file => file.Name));
         TaskDetail ship = await ReadAsync(task.Subtasks[1].Id);
-        Assert.Equal((true, new DateOnly(2026, 12, 21), (DateOnly?)null), (ship.IsMilestone, ship.DueDate, ship.OriginalDueDate));
+        Assert.Equal((true, new DateOnly(2026, 12, 21), null), (ship.IsMilestone, ship.DueDate, ship.OriginalDueDate));
         Assert.Equal(("Write", DependencyType.StartToStart), (Assert.Single(ship.Dependencies.BlockingTasks).Name, ship.Dependencies.BlockingTasks[0].Type));
     }
 

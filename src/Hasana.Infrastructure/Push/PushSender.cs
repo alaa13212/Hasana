@@ -65,7 +65,8 @@ internal sealed class PushSender(IHttpClientFactory clients, IPushKeys keys, Pus
         PushSubscription target = new() { Endpoint = device.Address };
         target.SetKey(PushEncryptionKeyName.P256DH, device.PublicKey);
         target.SetKey(PushEncryptionKeyName.Auth, device.Secret);
-        using VapidAuthentication authentication = new(signing.PublicKey, signing.PrivateKey) { Subject = Contact };
+        using VapidAuthentication authentication = new(signing.PublicKey, signing.PrivateKey);
+        authentication.Subject = Contact;
 
         PushServiceClient service = new(clients.CreateClient(HTTP_CLIENT_NAME)) { AutoRetryAfter = false };
         Lib.Net.Http.WebPush.PushMessage content = new(JsonSerializer.Serialize(message, JSON)) { TimeToLive = (int)LIFETIME.TotalSeconds };
