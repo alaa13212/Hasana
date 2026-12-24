@@ -2,17 +2,19 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="filter-condition flex flex-wrap items-center gap-2">
-    <OptionPicker TValue="FilterFieldOption" Id="@($"{Id}-field")" Label="@Localizer["FilterFieldLabel"]" IsLabelHidden="true" Items="Fields" ItemText="FieldText"
-                  Value="Current" ValueChanged="PickFieldAsync" Class="select-sm w-auto"/>
-    <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="FilterFields.OperatorsOf(Condition)"
-                  ItemText="Localizer.Name" Value="Condition.Operator" ValueChanged="PickOperatorAsync" Class="select-sm w-auto"/>
-    <FilterValueEditor Id="@Id" Condition="Condition" Choices="Setup.Choices" OnChanged="ChangedAsync"/>
-    @if (Condition.IsUnavailable)
-    {
-        <span id="@($"{Id}-unavailable")" class="badge badge-warning badge-sm">@Localizer["FilterUnavailable"]</span>
-    }
-    <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm btn-square ms-auto" Icon="IconName.Close" Text="@Localizer["FilterRemove"]" AriaLabel="@Localizer["FilterRemove"]"
+<div id="@Id" class="filter-condition flex items-start gap-2">
+    <div class="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">
+        <OptionPicker TValue="FilterFieldOption" Id="@($"{Id}-field")" Label="@Localizer["FilterFieldLabel"]" IsLabelHidden="true" Items="Fields" ItemText="FieldText"
+                      Value="Current" ValueChanged="PickFieldAsync" Class="select-sm w-auto"/>
+        <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="FilterFields.OperatorsOf(Condition)"
+                      ItemText="Localizer.Name" Value="Condition.Operator" ValueChanged="PickOperatorAsync" Class="select-sm w-auto"/>
+        <FilterValueEditor Id="@Id" Condition="Condition" Choices="Setup.Choices" HasReader="Setup.HasReader" OnChanged="ChangedAsync"/>
+        @if (Condition.IsUnavailable)
+        {
+            <span id="@($"{Id}-unavailable")" class="badge badge-warning badge-sm">@Localizer["FilterUnavailable"]</span>
+        }
+    </div>
+    <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["FilterRemove"]" AriaLabel="@Localizer["FilterRemove"]"
                   OnClick="OnRemove"/>
 </div>
 
@@ -63,8 +65,11 @@
         if (option.Field != FilterField.CustomField)
             return Localizer.Name(option.Field);
 
-        bool isShared = Setup.Choices.Fields.Count(field => string.Equals(field.Name, option.CustomName, StringComparison.OrdinalIgnoreCase)) > 1;
-        return isShared && option.CustomKind is { } kind ? Localizer.OptionText(new OptionWords("FilterFieldOfKind", option.CustomName ?? string.Empty), Localizer.Name(kind)) : option.CustomName ?? string.Empty;
+        if (option.CustomName is not { } name)
+            return Localizer["RuleSomethingRemoved"];
+
+        bool isShared = Setup.Choices.Fields.Count(field => string.Equals(field.Name, name, StringComparison.OrdinalIgnoreCase)) > 1;
+        return isShared && option.CustomKind is { } kind ? Localizer.OptionText(new OptionWords("FilterFieldOfKind", name), Localizer.Name(kind)) : name;
     }
 
     private Task PickFieldAsync(FilterFieldOption option)
@@ -72,12 +77,13 @@
         Condition.Field = option.Field;
         Condition.CustomName = option.CustomName;
         Condition.CustomKind = option.CustomKind;
+        Condition.FieldId = null;
+        Condition.OptionIds = null;
         Condition.Operator = FilterFields.OperatorsOf(Condition)[0];
         Condition.Values = [];
         Condition.IsNo = false;
-        Condition.IsUnavailable = false;
         Condition.Date = FilterFields.KindOf(Condition) == FilterFieldKind.Date ? new FilterDate() : null;
-        return OnChanged.InvokeAsync();
+        return ChangedAsync();
     }
 
     private Task PickOperatorAsync(FilterOperator filterOperator)
@@ -89,6 +95,7 @@
     private Task ChangedAsync()
     {
         Condition.IsUnavailable = false;
+        Condition.GoneOptions = null;
         return OnChanged.InvokeAsync();
     }
 }

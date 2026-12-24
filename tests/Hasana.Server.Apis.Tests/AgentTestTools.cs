@@ -100,7 +100,7 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
 
     [McpServerTool(Name = "test_save_rule", ReadOnly = false)]
     [Description("Makes a Rule that starts added tasks, or changes one to do so.")]
-    public Task<long> SaveRuleAsync(long projectId, long? ruleId, CancellationToken cancellationToken) =>
+    public Task<SavedRule> SaveRuleAsync(long projectId, long? ruleId, CancellationToken cancellationToken) =>
         rules.SaveRuleAsync(new RuleForm { ProjectId = projectId, RuleId = ruleId, Name = "Start it", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] }, cancellationToken);
 
     [McpServerTool(Name = "test_switch_rule", ReadOnly = false)]
@@ -110,6 +110,11 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [McpServerTool(Name = "test_move_rule", ReadOnly = false)]
     [Description("Moves a Rule up.")]
     public Task MoveRuleAsync(long ruleId, CancellationToken cancellationToken) => rules.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = -1 }, cancellationToken);
+
+    [McpServerTool(Name = "test_duplicate_rule", ReadOnly = false)]
+    [Description("Copies a Rule.")]
+    public Task<long> DuplicateRuleAsync(long ruleId, CancellationToken cancellationToken) =>
+        rules.DuplicateRuleAsync(new DuplicateRuleForm { RuleId = ruleId, Name = "Copy" }, cancellationToken);
 
     [McpServerTool(Name = "test_delete_rule", ReadOnly = false)]
     [Description("Deletes a Rule.")]

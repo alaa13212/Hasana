@@ -250,13 +250,14 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
         await Cast.Mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = size, IsListed = false }, Ct);
         await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Omar.Id, Ct);
 
-        onSize.Name = "Still sized";
-        onOmar.Name = "Still Omar";
+        (onSize.Name, onSize.Version) = ("Still sized", 1);
+        (onOmar.Name, onOmar.Version) = ("Still Omar", 1);
         await Rules.MakeAsync(Cast.Mona, onSize);
         await Rules.MakeAsync(Cast.Mona, onOmar);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => MakeAsync("New", onSize.Trigger));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => MakeAsync("New", onOmar.Trigger));
+        (onSize.Version, onOmar.Version) = (2, 2);
         (onSize.Trigger, onOmar.Trigger) = (onOmar.Trigger, FieldIs(size, RuleTriggerChoice.Cleared));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => Rules.MakeAsync(Cast.Mona, onSize));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => Rules.MakeAsync(Cast.Mona, onOmar));
@@ -311,7 +312,7 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
         Assert.Empty(read.Choices.Tags);
         Assert.Equal(codename, Assert.Single(read.Rules).Trigger.TagId);
 
-        form.Name = "Watch for it";
+        (form.Name, form.Version) = ("Watch for it", 1);
         await Rules.MakeAsync(Cast.Mona, form);
         Assert.Equal("Watch for it", Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules).Name);
     }

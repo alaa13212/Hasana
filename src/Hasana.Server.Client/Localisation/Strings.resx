@@ -9891,4 +9891,235 @@
   <data name="ShortcutCopySelection" xml:space="preserve">
     <value>Copy the names and links of the selected tasks</value>
   </data>
+  <data name="RuleOnlyIf" xml:space="preserve">
+    <value>Only if</value>
+  </data>
+  <data name="RuleNoConditions" xml:space="preserve">
+    <value>Always. No conditions.</value>
+  </data>
+  <data name="RuleConditionsHint" xml:space="preserve">
+    <value>Checked once, after the change and before the first action.</value>
+  </data>
+  <data name="RuleConditionToChoose" xml:space="preserve">
+    <value>(still to choose)</value>
+  </data>
+  <data name="RuleAnd" xml:space="preserve">
+    <value>and</value>
+  </data>
+  <data name="RuleOr" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="RuleGroupAny" xml:space="preserve">
+    <value>any of:</value>
+  </data>
+  <data name="RuleGroupAll" xml:space="preserve">
+    <value>all of:</value>
+  </data>
+  <data name="RuleGroupEnd" xml:space="preserve">
+    <value>end of the group</value>
+  </data>
+  <data name="RuleMatchesZero" xml:space="preserve">
+    <value>No open tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesOne" xml:space="preserve">
+    <value>One open task matches right now.</value>
+  </data>
+  <data name="RuleMatchesTwo" xml:space="preserve">
+    <value>{0} open tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesFew" xml:space="preserve">
+    <value>{0} open tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesMany" xml:space="preserve">
+    <value>{0} open tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesOther" xml:space="preserve">
+    <value>{0} open tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesStay" xml:space="preserve">
+    <value>Tasks stay as they are: the rule starts with the next change.</value>
+  </data>
+  <data name="RuleOnSubtasks" xml:space="preserve">
+    <value>Run on subtasks too</value>
+  </data>
+  <data name="RuleOnSubtasksHint" xml:space="preserve">
+    <value>Subtasks at every depth. A subtask added to the project itself always counts.</value>
+  </data>
+  <data name="RuleByRules" xml:space="preserve">
+    <value>Let other rules set it off</value>
+  </data>
+  <data name="RuleByRulesHint" xml:space="preserve">
+    <value>It never runs again because of its own change.</value>
+  </data>
+  <data name="RuleRunsOnSubtasks" xml:space="preserve">
+    <value>It runs on subtasks too.</value>
+  </data>
+  <data name="RuleSkipsSubtasks" xml:space="preserve">
+    <value>It leaves subtasks alone, unless they were added to the project themselves.</value>
+  </data>
+  <data name="RuleSetOffByRules" xml:space="preserve">
+    <value>Other rules can set it off.</value>
+  </data>
+  <data name="RuleNotSetOffByRules" xml:space="preserve">
+    <value>Other rules do not set it off.</value>
+  </data>
+  <data name="RuleRuns" xml:space="preserve">
+    <value>Runs</value>
+  </data>
+  <data name="RuleRunsCount" xml:space="preserve">
+    <value>Runs ({0})</value>
+  </data>
+  <data name="RuleRunsHint" xml:space="preserve">
+    <value>The last 30 days, newest first.</value>
+  </data>
+  <data name="NoRuleRuns" xml:space="preserve">
+    <value>No runs in 30 days</value>
+  </data>
+  <data name="NoRuleRunsYet" xml:space="preserve">
+    <value>No runs in the last 30 days.</value>
+  </data>
+  <data name="RuleRunsMore" xml:space="preserve">
+    <value>Show older runs</value>
+  </data>
+  <data name="RuleRunsNewest" xml:space="preserve">
+    <value>Only the newest {0} runs are listed.</value>
+  </data>
+  <data name="RuleRunTask" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="RuleRunAt" xml:space="preserve">
+    <value>When it ran</value>
+  </data>
+  <data name="RuleRunCause" xml:space="preserve">
+    <value>What set it off</value>
+  </data>
+  <data name="RuleRunDid" xml:space="preserve">
+    <value>What it did</value>
+  </data>
+  <data name="RuleLastRan" xml:space="preserve">
+    <value>Last ran {0}</value>
+  </data>
+  <data name="RuleSkippedAction" xml:space="preserve">
+    <value>Skipped an action</value>
+  </data>
+  <data name="RuleActionNumber" xml:space="preserve">
+    <value>Action {0}</value>
+  </data>
+  <data name="RuleActionDone" xml:space="preserve">
+    <value>Done:</value>
+  </data>
+  <data name="RuleActionSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="RuleActionSkippedFor" xml:space="preserve">
+    <value>Skipped: {0}</value>
+  </data>
+  <data name="RuleSkippedUnknownSection" xml:space="preserve">
+    <value>The section was removed.</value>
+  </data>
+  <data name="RuleSkippedTaskNotInProject" xml:space="preserve">
+    <value>The project does not list this task itself.</value>
+  </data>
+  <data name="RuleSkippedRuleDateMoved" xml:space="preserve">
+    <value>The date was moved or paused, or the task was closed or left the project, before this action.</value>
+  </data>
+  <data name="RuleSkippedRuleSwitchedOff" xml:space="preserve">
+    <value>The rule was switched off before this action.</value>
+  </data>
+  <data name="RuleSkippedRuleChanged" xml:space="preserve">
+    <value>The rule was changed before this action.</value>
+  </data>
+  <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
+    <value>The project was completed before this action.</value>
+  </data>
+  <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
+    <value>The rule did not get to this action.</value>
+  </data>
+  <data name="RuleTriggerKindAddedToProjectCause" xml:space="preserve">
+    <value>Added to the project</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionCause" xml:space="preserve">
+    <value>Moved to a section</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetCause" xml:space="preserve">
+    <value>Status set</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToPersonCause" xml:space="preserve">
+    <value>Assigned to a person</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToTeamCause" xml:space="preserve">
+    <value>Assigned to a team</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeCause" xml:space="preserve">
+    <value>Landed in an Intake</value>
+  </data>
+  <data name="RuleTriggerKindFieldChangedCause" xml:space="preserve">
+    <value>Field changed</value>
+  </data>
+  <data name="RuleTriggerKindTagAddedCause" xml:space="preserve">
+    <value>Tag added</value>
+  </data>
+  <data name="RuleTriggerKindTagRemovedCause" xml:space="preserve">
+    <value>Tag removed</value>
+  </data>
+  <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
+    <value>Date changed</value>
+  </data>
+  <data name="RuleTriggerKindDateComingCause" xml:space="preserve">
+    <value>Its day came</value>
+  </data>
+  <data name="DuplicateRule" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="RuleCopyName" xml:space="preserve">
+    <value>{0} (copy)</value>
+  </data>
+  <data name="RuleCopied" xml:space="preserve">
+    <value>The copy is below its original and starts switched off.</value>
+  </data>
+  <data name="RuleMadeName" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="RuleSavedBy" xml:space="preserve">
+    <value>{0} saved this rule</value>
+  </data>
+  <data name="RuleGone" xml:space="preserve">
+    <value>This rule was deleted.</value>
+  </data>
+  <data name="RuleGoneUnsaved" xml:space="preserve">
+    <value>This rule was deleted, so your changes were not saved.</value>
+  </data>
+  <data name="RuleExamples" xml:space="preserve">
+    <value>Start from an example</value>
+  </data>
+  <data name="RuleExamplesHint" xml:space="preserve">
+    <value>It opens filled in. Nothing is saved until you save it.</value>
+  </data>
+  <data name="RuleExampleFinishedWork" xml:space="preserve">
+    <value>Finished work closes itself</value>
+  </data>
+  <data name="RuleExampleStartDate" xml:space="preserve">
+    <value>Work starts on its Start date</value>
+  </data>
+  <data name="RuleExampleNewWork" xml:space="preserve">
+    <value>New work goes into one section</value>
+  </data>
+  <data name="RefusalRuleSavedMeanwhile" xml:space="preserve">
+    <value>Someone saved this rule since you opened it. Reload the page.</value>
+  </data>
+  <data name="RefusalRuleDateMoved" xml:space="preserve">
+    <value>The date this rule waited for was moved.</value>
+  </data>
+  <data name="RefusalRuleSwitchedOff" xml:space="preserve">
+    <value>This rule was switched off while it ran.</value>
+  </data>
+  <data name="RefusalRuleChanged" xml:space="preserve">
+    <value>This rule was changed while it ran.</value>
+  </data>
+  <data name="RefusalRuleProjectCompleted" xml:space="preserve">
+    <value>The project was completed while this rule ran.</value>
+  </data>
+  <data name="RefusalRuleActionNotReached" xml:space="preserve">
+    <value>The rule did not get to this action.</value>
+  </data>
 </root>

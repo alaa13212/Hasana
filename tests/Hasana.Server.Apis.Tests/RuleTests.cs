@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
@@ -90,8 +91,8 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member lead = await workspace.AddPersonToAsync("Huda Karim", (team, TeamRole.Lead));
         long project = await lead.CreateProjectAsync("Posters", team);
         IRuleService rules = workspace.Server.Api<IRuleService>(lead.Browser);
-        long first = await rules.SaveRuleAsync(Started(project, "First"), Ct);
-        long second = await rules.SaveRuleAsync(Started(project, "Second"), Ct);
+        long first = (await rules.SaveRuleAsync(Started(project, "First"), Ct)).Id;
+        long second = (await rules.SaveRuleAsync(Started(project, "Second"), Ct)).Id;
         Connected connected = await workspace.Server.Agents.ConnectAsync(lead.Browser);
         await using McpClient agent = await workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
 
@@ -99,6 +100,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         await agent.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, ("test_save_rule", new Dictionary<string, object?> { ["projectId"] = project, ["ruleId"] = first }));
         await agent.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, ("test_switch_rule", new Dictionary<string, object?> { ["ruleId"] = first }));
         await agent.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, ("test_move_rule", new Dictionary<string, object?> { ["ruleId"] = second }));
+        await agent.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, ("test_duplicate_rule", new Dictionary<string, object?> { ["ruleId"] = first }));
         await agent.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, ("test_delete_rule", new Dictionary<string, object?> { ["ruleId"] = first }));
 
         Assert.Equal([("First", true), ("Second", true)], (await rules.GetRulesAsync(project, Ct)).Rules.Select(rule => (rule.Name, rule.IsOn)));
@@ -166,9 +168,9 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         await rules.MoveRuleAsync(new MoveRuleForm { RuleId = first, Places = 9 }, Ct);
         Assert.Equal([third, second, first], (await ReadAsync(_cast.Mona)).Rules.Select(rule => rule.Id));
 
-        RuleForm changed = new() { ProjectId = _cast.ProjectId, RuleId = second, Name = "Second, better", Trigger = RuleCast.MovedAnywhere, Actions = [RuleCast.MoveTo(doing)] };
-        Assert.Equal(second, await rules.SaveRuleAsync(changed, Ct));
-        await rules.SaveRuleAsync(changed, Ct);
+        RuleForm changed = new() { ProjectId = _cast.ProjectId, RuleId = second, Version = 1, Name = "Second, better", Trigger = RuleCast.MovedAnywhere, Actions = [RuleCast.MoveTo(doing)] };
+        Assert.Equal(new SavedRule(second, 2), await rules.SaveRuleAsync(changed, Ct));
+        Assert.Equal(new SavedRule(second, 2), await rules.SaveRuleAsync(changed, Ct));
         await rules.SetOnAsync(new RuleSwitchForm { RuleId = second }, Ct);
         await rules.SetOnAsync(new RuleSwitchForm { RuleId = second }, Ct);
         await rules.SetOnAsync(new RuleSwitchForm { RuleId = second, IsOn = true }, Ct);
@@ -222,6 +224,71 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         await _rules.Of(_cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = rule }, Ct);
     }
 
+    [Fact]
+    public async Task A_copy_comes_right_below_switched_off_and_counts_toward_the_limit()
+    {
+        long doing = await _rules.AddSectionAsync("Doing");
+        RuleForm form = new()
+        {
+            ProjectId = _cast.ProjectId,
+            Name = "First",
+            Trigger = RuleCast.MovedTo(doing),
+            Conditions = new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Milestone, Operator = FilterOperator.Is }] },
+            CanRunOnSubtasks = true,
+            CanBeSetOffByRules = true,
+            Actions = [RuleCast.Set(WorkStatus.InProgress), RuleCast.MoveTo(doing)],
+        };
+        long first = await _rules.MakeAsync(_cast.Mona, form);
+        for (int made = 1; made < 49; made++)
+            await _rules.MakeAsync(_cast.Mona, Started(_cast.ProjectId, $"Rule {made}"));
+        IRuleService rules = _rules.Of(_cast.Sami);
+
+        long copy = await rules.DuplicateRuleAsync(new DuplicateRuleForm { RuleId = first, Name = "First (copy)" }, Ct);
+
+        IReadOnlyList<RuleView> read = (await ReadAsync(_cast.Mona)).Rules;
+        Assert.Equal([(first, "First", true), (copy, "First (copy)", false)], read.Take(2).Select(rule => (rule.Id, rule.Name, rule.IsOn)));
+        RuleForm copied = RuleForm.From(read[1], _cast.ProjectId);
+        copied.Name = "First";
+        Assert.True(copied.IsAsSaved(read[0]));
+        Assert.Equal((null, "Sami Nasser"), (read[1].Recent, read[1].LastSave!.Name));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyRules, () => rules.DuplicateRuleAsync(new DuplicateRuleForm { RuleId = first, Name = "Again" }, Ct));
+    }
+
+    [Fact]
+    public async Task A_change_of_an_older_version_is_refused_until_it_is_one_of_the_latest()
+    {
+        long rule = await _rules.MakeAsync(_cast.Mona, Started(_cast.ProjectId));
+        RuleForm mine = RuleForm.From(Assert.Single((await ReadAsync(_cast.Mona)).Rules), _cast.ProjectId);
+        RuleForm theirs = RuleForm.From(Assert.Single((await ReadAsync(_cast.Sami)).Rules), _cast.ProjectId);
+        (mine.Name, theirs.Name) = ("Mine", "Theirs");
+        IRuleService rules = _rules.Of(_cast.Mona);
+        await _rules.Of(_cast.Sami).SaveRuleAsync(theirs, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.RuleSavedMeanwhile, () => rules.SaveRuleAsync(mine, Ct));
+        RuleView now = Assert.Single((await ReadAsync(_cast.Mona)).Rules);
+        Assert.Equal(("Theirs", "Sami Nasser"), (now.Name, now.LastSave!.Name));
+
+        mine.Version = now.Version;
+        await _rules.Of(_cast.Sami).SetOnAsync(new RuleSwitchForm { RuleId = rule }, Ct);
+        await rules.SaveRuleAsync(mine, Ct);
+        now = Assert.Single((await ReadAsync(_cast.Mona)).Rules);
+        Assert.Equal(("Mine", false), (now.Name, now.IsOn));
+    }
+
+    [Fact]
+    public async Task Two_changes_of_one_version_at_once_save_only_one()
+    {
+        await _rules.MakeAsync(_cast.Mona, Started(_cast.ProjectId));
+        RuleView read = Assert.Single((await ReadAsync(_cast.Mona)).Rules);
+        RuleForm mine = RuleForm.From(read, _cast.ProjectId);
+        RuleForm theirs = RuleForm.From(read, _cast.ProjectId);
+        (mine.Name, theirs.Name) = ("Mine", "Theirs");
+
+        Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => _rules.MakeAsync(_cast.Mona, mine)), TestWorkspace.OutcomeAsync(() => _rules.MakeAsync(_cast.Sami, theirs)));
+
+        Assert.Equal([null, Refusal.RuleSavedMeanwhile], outcomes.Order());
+    }
+
     private static RuleForm Started(long projectId, string name = "Start it") =>
         new() { ProjectId = projectId, Name = name, Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] };
 
@@ -237,5 +304,6 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => rules.SetOnAsync(new RuleSwitchForm { RuleId = ruleId }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => rules.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = 1 }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => rules.DeleteRuleAsync(ruleId, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => rules.DuplicateRuleAsync(new DuplicateRuleForm { RuleId = ruleId, Name = "Copy" }, Ct));
     }
 }

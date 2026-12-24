@@ -190,10 +190,12 @@ internal static class EntityReach
         [typeof(WizardAnswersFile)] = typeof(Attachment),
     };
 
-    /// <summary>The entities whose services write them past the change tracker and record what they reach.</summary>
+    /// <summary>The entities whose services record what they reach, those written past the change tracker among them.</summary>
     private static readonly HashSet<Type> RECORDED_BY_SERVICE =
     [
         typeof(ProjectPin),
+        typeof(RuleRun),
+        typeof(RuleRunAction),
         typeof(WeeklyCapacityDefault),
         typeof(WeeklyCapacityOverride),
     ];

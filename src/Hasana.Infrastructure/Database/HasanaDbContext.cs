@@ -206,6 +206,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<RuleDateRun> RuleDateRuns => Set<RuleDateRun>();
 
+    public DbSet<RuleRun> RuleRuns => Set<RuleRun>();
+
+    public DbSet<RuleRunAction> RuleRunActions => Set<RuleRunAction>();
+
     public DbSet<RuleProgress> RuleProgress => Set<RuleProgress>();
 
     public DbSet<FormMadeTask> FormMadeTasks => Set<FormMadeTask>();

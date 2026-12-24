@@ -9891,4 +9891,235 @@
   <data name="ShortcutCopySelection" xml:space="preserve">
     <value>نسخ أسماء المهام المحددة وروابطها</value>
   </data>
+  <data name="RuleOnlyIf" xml:space="preserve">
+    <value>فقط إذا</value>
+  </data>
+  <data name="RuleNoConditions" xml:space="preserve">
+    <value>دائمًا. لا شروط.</value>
+  </data>
+  <data name="RuleConditionsHint" xml:space="preserve">
+    <value>تُفحص مرة واحدة، بعد التغيير وقبل الإجراء الأول.</value>
+  </data>
+  <data name="RuleConditionToChoose" xml:space="preserve">
+    <value>(لم يُختر بعد)</value>
+  </data>
+  <data name="RuleAnd" xml:space="preserve">
+    <value>و</value>
+  </data>
+  <data name="RuleOr" xml:space="preserve">
+    <value>أو</value>
+  </data>
+  <data name="RuleGroupAny" xml:space="preserve">
+    <value>أي من:</value>
+  </data>
+  <data name="RuleGroupAll" xml:space="preserve">
+    <value>كل من:</value>
+  </data>
+  <data name="RuleGroupEnd" xml:space="preserve">
+    <value>نهاية المجموعة</value>
+  </data>
+  <data name="RuleMatchesZero" xml:space="preserve">
+    <value>لا مهام مفتوحة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesOne" xml:space="preserve">
+    <value>مهمة مفتوحة واحدة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesTwo" xml:space="preserve">
+    <value>مهمتان مفتوحتان تطابقان الآن.</value>
+  </data>
+  <data name="RuleMatchesFew" xml:space="preserve">
+    <value>{0} مهام مفتوحة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesMany" xml:space="preserve">
+    <value>{0} مهمة مفتوحة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesOther" xml:space="preserve">
+    <value>{0} مهمة مفتوحة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesStay" xml:space="preserve">
+    <value>تبقى المهام كما هي: تبدأ القاعدة مع التغيير التالي.</value>
+  </data>
+  <data name="RuleOnSubtasks" xml:space="preserve">
+    <value>التشغيل على المهام الفرعية أيضًا</value>
+  </data>
+  <data name="RuleOnSubtasksHint" xml:space="preserve">
+    <value>المهام الفرعية بكل مستوياتها. المهمة الفرعية المضافة إلى المشروع نفسه تُحسب دائمًا.</value>
+  </data>
+  <data name="RuleByRules" xml:space="preserve">
+    <value>السماح لقواعد أخرى بتشغيلها</value>
+  </data>
+  <data name="RuleByRulesHint" xml:space="preserve">
+    <value>لا تعمل مرة أخرى بسبب تغييرها هي.</value>
+  </data>
+  <data name="RuleRunsOnSubtasks" xml:space="preserve">
+    <value>تعمل على المهام الفرعية أيضًا.</value>
+  </data>
+  <data name="RuleSkipsSubtasks" xml:space="preserve">
+    <value>تترك المهام الفرعية، إلا ما أُضيف منها إلى المشروع نفسه.</value>
+  </data>
+  <data name="RuleSetOffByRules" xml:space="preserve">
+    <value>يمكن لقواعد أخرى أن تشغّلها.</value>
+  </data>
+  <data name="RuleNotSetOffByRules" xml:space="preserve">
+    <value>لا تشغّلها قواعد أخرى.</value>
+  </data>
+  <data name="RuleRuns" xml:space="preserve">
+    <value>مرات التشغيل</value>
+  </data>
+  <data name="RuleRunsCount" xml:space="preserve">
+    <value>مرات التشغيل ({0})</value>
+  </data>
+  <data name="RuleRunsHint" xml:space="preserve">
+    <value>آخر 30 يومًا، الأحدث أولًا.</value>
+  </data>
+  <data name="NoRuleRuns" xml:space="preserve">
+    <value>لا تشغيل منذ 30 يومًا</value>
+  </data>
+  <data name="NoRuleRunsYet" xml:space="preserve">
+    <value>لا تشغيل في آخر 30 يومًا.</value>
+  </data>
+  <data name="RuleRunsMore" xml:space="preserve">
+    <value>عرض مرات أقدم</value>
+  </data>
+  <data name="RuleRunsNewest" xml:space="preserve">
+    <value>لا تُعرض إلا أحدث {0} مرة.</value>
+  </data>
+  <data name="RuleRunTask" xml:space="preserve">
+    <value>المهمة</value>
+  </data>
+  <data name="RuleRunAt" xml:space="preserve">
+    <value>وقت التشغيل</value>
+  </data>
+  <data name="RuleRunCause" xml:space="preserve">
+    <value>ما الذي شغّلها</value>
+  </data>
+  <data name="RuleRunDid" xml:space="preserve">
+    <value>ما فعلته</value>
+  </data>
+  <data name="RuleLastRan" xml:space="preserve">
+    <value>آخر تشغيل {0}</value>
+  </data>
+  <data name="RuleSkippedAction" xml:space="preserve">
+    <value>تخطّت إجراءً</value>
+  </data>
+  <data name="RuleActionNumber" xml:space="preserve">
+    <value>الإجراء {0}</value>
+  </data>
+  <data name="RuleActionDone" xml:space="preserve">
+    <value>تم:</value>
+  </data>
+  <data name="RuleActionSkipped" xml:space="preserve">
+    <value>تم التخطي</value>
+  </data>
+  <data name="RuleActionSkippedFor" xml:space="preserve">
+    <value>تم التخطي: {0}</value>
+  </data>
+  <data name="RuleSkippedUnknownSection" xml:space="preserve">
+    <value>أُزيل القسم.</value>
+  </data>
+  <data name="RuleSkippedTaskNotInProject" xml:space="preserve">
+    <value>المشروع لا يضم هذه المهمة مباشرة.</value>
+  </data>
+  <data name="RuleSkippedRuleDateMoved" xml:space="preserve">
+    <value>تغيّر التاريخ أو أُوقف مؤقتًا، أو أُغلقت المهمة أو خرجت من المشروع، قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleSwitchedOff" xml:space="preserve">
+    <value>أُوقفت القاعدة قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleChanged" xml:space="preserve">
+    <value>تغيّرت القاعدة قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
+    <value>اكتمل المشروع قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
+    <value>لم تصل القاعدة إلى هذا الإجراء.</value>
+  </data>
+  <data name="RuleTriggerKindAddedToProjectCause" xml:space="preserve">
+    <value>أُضيفت إلى المشروع</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionCause" xml:space="preserve">
+    <value>نُقلت إلى قسم</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetCause" xml:space="preserve">
+    <value>ضُبطت الحالة</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToPersonCause" xml:space="preserve">
+    <value>أُسندت إلى شخص</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToTeamCause" xml:space="preserve">
+    <value>أُسندت إلى فريق</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeCause" xml:space="preserve">
+    <value>وصلت إلى طلبات فريق</value>
+  </data>
+  <data name="RuleTriggerKindFieldChangedCause" xml:space="preserve">
+    <value>تغيّر حقل</value>
+  </data>
+  <data name="RuleTriggerKindTagAddedCause" xml:space="preserve">
+    <value>أُضيف وسم</value>
+  </data>
+  <data name="RuleTriggerKindTagRemovedCause" xml:space="preserve">
+    <value>أُزيل وسم</value>
+  </data>
+  <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
+    <value>تغيّر تاريخ</value>
+  </data>
+  <data name="RuleTriggerKindDateComingCause" xml:space="preserve">
+    <value>حلّ يومها</value>
+  </data>
+  <data name="DuplicateRule" xml:space="preserve">
+    <value>تكرار</value>
+  </data>
+  <data name="RuleCopyName" xml:space="preserve">
+    <value>{0} (نسخة)</value>
+  </data>
+  <data name="RuleCopied" xml:space="preserve">
+    <value>النسخة أسفل الأصل وتبدأ متوقفة.</value>
+  </data>
+  <data name="RuleMadeName" xml:space="preserve">
+    <value>{0} ← {1}</value>
+  </data>
+  <data name="RuleSavedBy" xml:space="preserve">
+    <value>حُفظت هذه القاعدة بواسطة {0}</value>
+  </data>
+  <data name="RuleGone" xml:space="preserve">
+    <value>حُذفت هذه القاعدة.</value>
+  </data>
+  <data name="RuleGoneUnsaved" xml:space="preserve">
+    <value>حُذفت هذه القاعدة، لذا لم تُحفظ تغييراتك.</value>
+  </data>
+  <data name="RuleExamples" xml:space="preserve">
+    <value>ابدأ من مثال</value>
+  </data>
+  <data name="RuleExamplesHint" xml:space="preserve">
+    <value>يُفتح معبأً. لا يُحفظ شيء حتى تحفظه.</value>
+  </data>
+  <data name="RuleExampleFinishedWork" xml:space="preserve">
+    <value>العمل المنتهي يُغلق نفسه</value>
+  </data>
+  <data name="RuleExampleStartDate" xml:space="preserve">
+    <value>يبدأ العمل في تاريخ بدئه</value>
+  </data>
+  <data name="RuleExampleNewWork" xml:space="preserve">
+    <value>العمل الجديد يذهب إلى قسم واحد</value>
+  </data>
+  <data name="RefusalRuleSavedMeanwhile" xml:space="preserve">
+    <value>حفظ أحدهم هذه القاعدة منذ فتحتها. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalRuleDateMoved" xml:space="preserve">
+    <value>تغيّر التاريخ الذي انتظرته هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRuleSwitchedOff" xml:space="preserve">
+    <value>أُوقفت هذه القاعدة أثناء عملها.</value>
+  </data>
+  <data name="RefusalRuleChanged" xml:space="preserve">
+    <value>تغيّرت هذه القاعدة أثناء عملها.</value>
+  </data>
+  <data name="RefusalRuleProjectCompleted" xml:space="preserve">
+    <value>اكتمل المشروع أثناء عمل هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRuleActionNotReached" xml:space="preserve">
+    <value>لم تصل القاعدة إلى هذا الإجراء.</value>
+  </data>
 </root>

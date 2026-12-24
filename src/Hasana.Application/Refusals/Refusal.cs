@@ -1330,4 +1330,22 @@ public enum Refusal
 
     /// <summary>No project of the task that the caller may read lists the tag.</summary>
     TagNotOffered,
+
+    /// <summary>Someone saved the Rule after the caller opened it.</summary>
+    RuleSavedMeanwhile,
+
+    /// <summary>The date that started the Rule was moved, cleared or paused while the Rule ran, or its task was closed or left the project.</summary>
+    RuleDateMoved,
+
+    /// <summary>The Rule was switched off while it ran.</summary>
+    RuleSwitchedOff,
+
+    /// <summary>What the Rule does was saved again while it ran.</summary>
+    RuleChanged,
+
+    /// <summary>The Rule's project was completed while the Rule ran.</summary>
+    RuleProjectCompleted,
+
+    /// <summary>The run did not come to the action, or not yet.</summary>
+    RuleActionNotReached,
 }

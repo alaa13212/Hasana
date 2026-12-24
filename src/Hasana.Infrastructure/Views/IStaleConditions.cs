@@ -6,9 +6,9 @@ namespace Hasana.Infrastructure.Views;
 internal interface IStaleConditions
 {
     /// <summary>
-    ///     Sets <see cref="FilterCondition.IsUnavailable" /> on each condition of <paramref name="filter" /> naming a deactivated person,
-    ///     a missing team, project, section or Tag, a Tag off the list of <paramref name="projectId" /> (any project's with null), or a Custom
-    ///     field off it, and clears it on the others.
+    ///     Sets <see cref="FilterCondition.IsUnavailable" /> on each condition of <paramref name="filter" /> naming a deactivated person, a missing team, project or section, or a Tag
+    ///     or Custom field off the list of <paramref name="projectId" /> (any project's with null), and clears it on the others. In a project, a condition that keeps the ids of its
+    ///     Custom field and options is given their names of now, and is marked when one of them is gone.
     /// </summary>
     Task MarkAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken);
 

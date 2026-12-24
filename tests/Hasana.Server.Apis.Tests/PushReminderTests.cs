@@ -74,9 +74,10 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task What_a_Rule_did_waits_for_the_Reminder_hour_only_when_a_date_started_it(bool isStartedByDay)
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task What_a_Rule_did_waits_for_the_Reminder_hour_only_when_a_date_started_it_or_the_Rule_that_set_it_off(bool isStartedByDay, bool isSetOffByRule)
     {
         long waiting = await Mona.QuickAddAsync(ProjectId, "Ink the hero");
         await Huda.AssignAsync(waiting, Huda.Id);
@@ -85,9 +86,21 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
         {
             ProjectId = ProjectId,
             Name = "Finish",
-            Trigger = isStartedByDay ? RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE) : RuleCast.Gets(WorkStatus.InProgress),
+            Trigger = isStartedByDay && !isSetOffByRule ? RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE) : RuleCast.Gets(WorkStatus.InProgress),
+            CanBeSetOffByRules = isSetOffByRule,
             Actions = [RuleCast.Set(WorkStatus.Done)],
         }, Ct);
+        if (isSetOffByRule)
+        {
+            await Workspace.Server.Api<IRuleService>(Mona.Browser).SaveRuleAsync(new RuleForm
+            {
+                ProjectId = ProjectId,
+                Name = "Start",
+                Trigger = RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE),
+                Actions = [RuleCast.Set(WorkStatus.InProgress)],
+            }, Ct);
+        }
+
         await Mona.AssignAsync(TaskId, Mona.Id);
         await Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(TaskId, TOMORROW), Ct);
         MoveTo(new TimeOnly(6, 0));
@@ -96,7 +109,9 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
         else
             await Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = TaskId, Status = WorkStatus.InProgress }, Ct);
 
-        await RunRulesAsync();
+        HashSet<long> handled = new();
+        await RunRulesAsync(handled);
+        await RunRulesAsync(handled);
         Assert.Contains(await HudaInbox.GetItemsAsync(InboxQueue.WaitingOnOthers, Ct), item => item.Kind == NoticeKind.BlockingTaskCompleted);
         await SendAtAsync(new TimeOnly(6, 1));
 
@@ -124,12 +139,12 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
     /// <summary>Moves the clock to <paramref name="time" /> tomorrow in Riyadh.</summary>
     private void MoveTo(TimeOnly time) => Workspace.Server.Clock.SetUtcNow(new DateTimeOffset(TOMORROW.ToDateTime(time), TimeSpan.FromHours(3)).ToUniversalTime());
 
-    /// <summary>Runs the Rules that wait.</summary>
-    private async Task RunRulesAsync()
+    /// <summary>Runs the Rules that wait, except the jobs in <paramref name="handled" />, and adds those it ran.</summary>
+    private async Task RunRulesAsync(HashSet<long> handled)
     {
         await using HasanaDbContext db = Workspace.OpenDatabase();
         List<Job> waiting = await db.Jobs.AsNoTracking().Where(job => job.Type == typeof(RunRules).FullName).ToListAsync(Ct);
-        foreach (Job job in waiting)
+        foreach (Job job in waiting.Where(job => handled.Add(job.Id)))
         {
             await using AsyncServiceScope scope = Workspace.Server.Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<IJobHandler<RunRules>>().HandleAsync(JsonSerializer.Deserialize<RunRules>(job.Payload, JsonSerializerOptions.Web)!, Ct);

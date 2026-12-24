@@ -6,4 +6,5 @@ namespace Hasana.Server.Client.Components;
 ///     What every group and condition of the filter builder offers: the values to pick from, whether the page shows one project, and what the
 ///     filter narrows.
 /// </summary>
-public sealed record FilterEditorSetup(FilterChoices Choices, bool IsInProject, FilterOf Of = FilterOf.Tasks);
+/// <param name="HasReader">Whether a condition may compare with whoever reads.</param>
+public sealed record FilterEditorSetup(FilterChoices Choices, bool IsInProject, FilterOf Of = FilterOf.Tasks, bool HasReader = true);

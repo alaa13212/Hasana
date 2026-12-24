@@ -8,6 +8,11 @@
         <Icon Name="IconName.Pencil" Class="size-4"/>
         @Localizer["Edit"]
     </a>
+    <a id="@($"rule-runs-{Rule.Id}")" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.RuleRunsPathOf(ProjectId, Rule.Id)">
+        <Icon Name="IconName.Clock" Class="size-4"/>
+        @Localizer["RuleRuns"]
+    </a>
+    <ActionButton Id="@($"rule-duplicate-{Rule.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["DuplicateRule"]" IsDisabled="IsFull" OnClick="DuplicateAsync"/>
     <ActionButton Id="@($"rule-up-{Rule.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="IsFirst" OnClick="() => MoveAsync(-1)"/>
     <ActionButton Id="@($"rule-down-{Rule.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]" IsDisabled="IsLast" OnClick="() => MoveAsync(1)"/>
     <ConfirmButton Id="@DeleteId" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]" Title="@Localizer["DeleteRule"]" OnConfirm="DeleteAsync">
@@ -40,6 +45,14 @@
     [Parameter]
     public bool IsLast { get; set; }
 
+    /// <summary>Whether the project has no room for a copy.</summary>
+    [Parameter]
+    public bool IsFull { get; set; }
+
+    /// <summary>Runs when the person copies the Rule.</summary>
+    [Parameter]
+    public EventCallback OnDuplicated { get; set; }
+
     /// <summary>Runs with how many places the person moves the Rule down, less than none for up.</summary>
     [Parameter]
     public EventCallback<int> OnMoved { get; set; }
@@ -53,6 +66,8 @@
     public EventCallback OnDeleted { get; set; }
 
     private string DeleteId => $"rule-delete-{Rule.Id}";
+
+    private Task DuplicateAsync() => CloseAsync(OnDuplicated.InvokeAsync);
 
     private Task MoveAsync(int places) => CloseAsync(() => OnMoved.InvokeAsync(places));
 

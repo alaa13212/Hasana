@@ -59,4 +59,7 @@ public enum LiveItemKind
 
     /// <summary>The Widgets on the Home page of one person, named by the person's id, which only that person watches.</summary>
     HomePage,
+
+    /// <summary>The runs of a project's Rules, named by the project's id.</summary>
+    RuleRuns,
 }

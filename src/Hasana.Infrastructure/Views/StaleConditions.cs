@@ -11,7 +11,10 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
     public Task MarkAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken) =>
         MarkAsync(filter, new Holders(
             type => db.NamedThings(type, new ThingBounds(null, projectId)).Select(thing => thing.Id),
-            db.CustomFields.Where(field => !field.IsOffList && (projectId == null || field.ProjectId == projectId)).Select(field => new HeldField { Name = field.Name, Kind = field.Kind })), cancellationToken);
+            db.CustomFields.Where(field => !field.IsOffList && (projectId == null || field.ProjectId == projectId)).Select(field => new HeldField { Name = field.Name, Kind = field.Kind }))
+        {
+            Followed = projectId == null ? null : db.CustomFields.Where(field => !field.IsOffList && field.ProjectId == projectId),
+        }, cancellationToken);
 
     public Task MarkInTemplateAsync(IEnumerable<FilterGroup> filters, long templateId, CancellationToken cancellationToken) =>
         MarkAsync(new FilterGroup { Groups = filters.ToList() }, new Holders(
@@ -35,8 +38,53 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
             live[type] = await LiveIdsAsync(holders.IdsOf(type), filter.NamedIds(type), cancellationToken);
 
         Live found = new(live, await LiveFieldsAsync(conditions, holders.Fields, cancellationToken));
+        List<CustomField> followed = await FollowedFieldsAsync(conditions, holders.Followed, cancellationToken);
         foreach (FilterCondition condition in conditions)
-            condition.IsUnavailable = IsGone(condition, found);
+        {
+            condition.GoneOptions = null;
+            if (holders.Followed is not null && condition is { Field: FilterField.CustomField, FieldId: { } fieldId })
+                Follow(condition, followed.Find(field => field.Id == fieldId));
+            else
+                condition.IsUnavailable = IsGone(condition, found);
+        }
+    }
+
+    /// <summary>Calls the Custom field and options of <paramref name="condition" /> what they are called now, or marks the condition when one of them is gone.</summary>
+    private static void Follow(FilterCondition condition, CustomField? field)
+    {
+        condition.IsUnavailable = field is null || field.Kind != condition.CustomKind;
+        if (condition.IsUnavailable)
+            return;
+
+        condition.CustomName = field!.Name;
+        if (field.Kind == CustomFieldKind.Dropdown && !FilterFields.IsUnary(condition.Operator))
+            FollowOptions(condition, field.Options);
+    }
+
+    private static void FollowOptions(FilterCondition condition, List<CustomFieldOption> options)
+    {
+        List<string> names = new();
+        List<string> gone = new();
+        Dictionary<string, long> ids = new();
+        foreach (string value in condition.Values)
+        {
+            long? id = condition.OptionIdOf(value);
+            if (options.Find(option => option.Id == id) is { } live)
+            {
+                names.Add(live.Name);
+                ids.TryAdd(live.Name, live.Id);
+                continue;
+            }
+
+            names.Add(value);
+            gone.Add(value);
+            if (id is { } goneId)
+                ids[value] = goneId;
+        }
+
+        (condition.Values, condition.OptionIds) = (names, ids);
+        condition.IsUnavailable = gone.Count > 0;
+        condition.GoneOptions = gone.Count > 0 ? gone : null;
     }
 
     private static bool IsGone(FilterCondition condition, Live found)
@@ -71,6 +119,13 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
             .ToListAsync(cancellationToken)).ToHashSet();
     }
 
+    /// <summary>Those of <paramref name="fields" /> that <paramref name="conditions" /> keep the id of, with their options.</summary>
+    private static async Task<List<CustomField>> FollowedFieldsAsync(List<FilterCondition> conditions, IQueryable<CustomField>? fields, CancellationToken cancellationToken)
+    {
+        long[] ids = conditions.Where(condition => condition.Field == FilterField.CustomField).Select(condition => condition.FieldId).OfType<long>().Distinct().ToArray();
+        return fields is null || ids.Length == 0 ? [] : await fields.AsNoTracking().Include(field => field.Options).Where(field => ids.Contains(field.Id)).ToListAsync(cancellationToken);
+    }
+
     /// <summary>A Custom field's name, lower-cased, and kind.</summary>
     private sealed record FieldKey(string Name, CustomFieldKind Kind);
 
@@ -83,7 +138,11 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
     }
 
     /// <summary>What a filter may name: the ids of the things there are of a type, and the Custom fields.</summary>
-    private readonly record struct Holders(Func<FilterValueType, IQueryable<long>> IdsOf, IQueryable<HeldField> Fields);
+    private readonly record struct Holders(Func<FilterValueType, IQueryable<long>> IdsOf, IQueryable<HeldField> Fields)
+    {
+        /// <summary>The Custom fields a condition may keep the id of; null where it goes by name alone.</summary>
+        public IQueryable<CustomField>? Followed { get; init; }
+    }
 
     /// <summary>What still exists: the ids of each kind of thing and the Custom fields.</summary>
     private readonly record struct Live(Dictionary<FilterValueType, HashSet<long>> Ids, HashSet<FieldKey> Fields);
