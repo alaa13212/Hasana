@@ -23,12 +23,14 @@ public sealed class ObjectStorageContainers : IAsyncLifetime
         .WithEnvironment("AWS_ACCESS_KEY_ID", ACCESS_KEY)
         .WithEnvironment("AWS_SECRET_ACCESS_KEY", SECRET_KEY)
         .WithCommand("server", "-s3", "-dir=/data")
+        .WithCreateParameterModifier(TestContainers.RunInit)
         .WithPortBinding(S3_PORT, true)
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request.ForPort(S3_PORT).ForPath("/healthz")))
         .Build();
 
     private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.35.0")
         .WithCommand("--skipApiVersionCheck")
+        .WithCreateParameterModifier(TestContainers.RunInit)
         .Build();
 
     /// <summary>The install configuration that keeps files in the S3-compatible store.</summary>
