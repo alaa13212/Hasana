@@ -22,6 +22,9 @@ public sealed class WorkingCalendar
     /// <summary>The time of day it is now in the organisation's time zone.</summary>
     public TimeOnly TimeOfDay => TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), _timeZone).DateTime);
 
+    /// <summary>The IANA name of the organisation's time zone.</summary>
+    public string TimeZoneId => _timeZone.Id;
+
     public WorkingCalendar(CalendarSettings settings, TimeProvider clock)
     {
         if (settings.WorkWeek.Count == 0)

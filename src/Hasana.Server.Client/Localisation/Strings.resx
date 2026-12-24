@@ -9315,4 +9315,148 @@
   <data name="RefusalInvalidReminderHour" xml:space="preserve">
     <value>Choose an hour of the day.</value>
   </data>
+  <data name="RefusalInvalidActivityGrid" xml:space="preserve">
+    <value>Finished work is not shown for that year or day. Pick another one.</value>
+  </data>
+  <data name="FinishedWork" xml:space="preserve">
+    <value>Finished work</value>
+  </data>
+  <data name="FinishedWorkPeriod" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="FinishedWorkDay" xml:space="preserve">
+    <value>{0}: {1} ({2})</value>
+  </data>
+  <data name="FinishedWorkQuietDay" xml:space="preserve">
+    <value>{0}: nothing finished</value>
+  </data>
+  <data name="FinishedWorkNone" xml:space="preserve">
+    <value>Nothing was finished on this day.</value>
+  </data>
+  <data name="FinishedWorkLess" xml:space="preserve">
+    <value>Less</value>
+  </data>
+  <data name="FinishedWorkMore" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="FinishedWorkClosedTask" xml:space="preserve">
+    <value>closed {0} as {1}</value>
+  </data>
+  <data name="FinishedWorkPostedStatusUpdate" xml:space="preserve">
+    <value>posted the status update “{0}” in {1}</value>
+  </data>
+  <data name="FinishedWorkCompletedProject" xml:space="preserve">
+    <value>completed the project {0}</value>
+  </data>
+  <data name="FinishedWorkReopenedProject" xml:space="preserve">
+    <value>reopened the project {0}</value>
+  </data>
+  <data name="FinishedWorkTotalZero" xml:space="preserve">
+    <value>nothing finished</value>
+  </data>
+  <data name="FinishedWorkTotalOne" xml:space="preserve">
+    <value>1 finished</value>
+  </data>
+  <data name="FinishedWorkTotalTwo" xml:space="preserve">
+    <value>{0} finished</value>
+  </data>
+  <data name="FinishedWorkTotalFew" xml:space="preserve">
+    <value>{0} finished</value>
+  </data>
+  <data name="FinishedWorkTotalMany" xml:space="preserve">
+    <value>{0} finished</value>
+  </data>
+  <data name="FinishedWorkTotalOther" xml:space="preserve">
+    <value>{0} finished</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedOne" xml:space="preserve">
+    <value>1 task closed</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedTwo" xml:space="preserve">
+    <value>{0} tasks closed</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedFew" xml:space="preserve">
+    <value>{0} tasks closed</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedMany" xml:space="preserve">
+    <value>{0} tasks closed</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedOther" xml:space="preserve">
+    <value>{0} tasks closed</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedOne" xml:space="preserve">
+    <value>1 milestone reached</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedTwo" xml:space="preserve">
+    <value>{0} milestones reached</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedFew" xml:space="preserve">
+    <value>{0} milestones reached</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedMany" xml:space="preserve">
+    <value>{0} milestones reached</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedOther" xml:space="preserve">
+    <value>{0} milestones reached</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedOne" xml:space="preserve">
+    <value>1 status update posted</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedTwo" xml:space="preserve">
+    <value>{0} status updates posted</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedFew" xml:space="preserve">
+    <value>{0} status updates posted</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedMany" xml:space="preserve">
+    <value>{0} status updates posted</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedOther" xml:space="preserve">
+    <value>{0} status updates posted</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedOne" xml:space="preserve">
+    <value>1 project completed</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedTwo" xml:space="preserve">
+    <value>{0} projects completed</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedFew" xml:space="preserve">
+    <value>{0} projects completed</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedMany" xml:space="preserve">
+    <value>{0} projects completed</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedOther" xml:space="preserve">
+    <value>{0} projects completed</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedOne" xml:space="preserve">
+    <value>1 project reopened</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedTwo" xml:space="preserve">
+    <value>{0} projects reopened</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedFew" xml:space="preserve">
+    <value>{0} projects reopened</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedMany" xml:space="preserve">
+    <value>{0} projects reopened</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedOther" xml:space="preserve">
+    <value>{0} projects reopened</value>
+  </data>
+  <data name="FinishedWorkPrivateOne" xml:space="preserve">
+    <value>1 private item</value>
+  </data>
+  <data name="FinishedWorkPrivateTwo" xml:space="preserve">
+    <value>{0} private items</value>
+  </data>
+  <data name="FinishedWorkPrivateFew" xml:space="preserve">
+    <value>{0} private items</value>
+  </data>
+  <data name="FinishedWorkPrivateMany" xml:space="preserve">
+    <value>{0} private items</value>
+  </data>
+  <data name="FinishedWorkPrivateOther" xml:space="preserve">
+    <value>{0} private items</value>
+  </data>
 </root>

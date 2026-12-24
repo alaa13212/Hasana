@@ -9315,4 +9315,148 @@
   <data name="RefusalInvalidReminderHour" xml:space="preserve">
     <value>اختر ساعة من ساعات اليوم.</value>
   </data>
+  <data name="RefusalInvalidActivityGrid" xml:space="preserve">
+    <value>لا يُعرض العمل المنجز لتلك السنة أو ذلك اليوم. اختر غيره.</value>
+  </data>
+  <data name="FinishedWork" xml:space="preserve">
+    <value>العمل المنجز</value>
+  </data>
+  <data name="FinishedWorkPeriod" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="FinishedWorkDay" xml:space="preserve">
+    <value>{0}: {1} ({2})</value>
+  </data>
+  <data name="FinishedWorkQuietDay" xml:space="preserve">
+    <value>{0}: لم يُنجز شيء</value>
+  </data>
+  <data name="FinishedWorkNone" xml:space="preserve">
+    <value>لم يُنجز شيء في هذا اليوم.</value>
+  </data>
+  <data name="FinishedWorkLess" xml:space="preserve">
+    <value>أقل</value>
+  </data>
+  <data name="FinishedWorkMore" xml:space="preserve">
+    <value>أكثر</value>
+  </data>
+  <data name="FinishedWorkClosedTask" xml:space="preserve">
+    <value>أغلق {0} بالحالة «{1}»</value>
+  </data>
+  <data name="FinishedWorkPostedStatusUpdate" xml:space="preserve">
+    <value>نشر تحديث الحالة «{0}» في {1}</value>
+  </data>
+  <data name="FinishedWorkCompletedProject" xml:space="preserve">
+    <value>أكمل المشروع {0}</value>
+  </data>
+  <data name="FinishedWorkReopenedProject" xml:space="preserve">
+    <value>أعاد فتح المشروع {0}</value>
+  </data>
+  <data name="FinishedWorkTotalZero" xml:space="preserve">
+    <value>لم يُنجز شيء</value>
+  </data>
+  <data name="FinishedWorkTotalOne" xml:space="preserve">
+    <value>عمل منجز واحد</value>
+  </data>
+  <data name="FinishedWorkTotalTwo" xml:space="preserve">
+    <value>عملان منجزان</value>
+  </data>
+  <data name="FinishedWorkTotalFew" xml:space="preserve">
+    <value>{0} أعمال منجزة</value>
+  </data>
+  <data name="FinishedWorkTotalMany" xml:space="preserve">
+    <value>{0} عملًا منجزًا</value>
+  </data>
+  <data name="FinishedWorkTotalOther" xml:space="preserve">
+    <value>{0} عمل منجز</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedOne" xml:space="preserve">
+    <value>مهمة مغلقة واحدة</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedTwo" xml:space="preserve">
+    <value>مهمتان مغلقتان</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedFew" xml:space="preserve">
+    <value>{0} مهام مغلقة</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedMany" xml:space="preserve">
+    <value>{0} مهمة مغلقة</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedOther" xml:space="preserve">
+    <value>{0} مهمة مغلقة</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedOne" xml:space="preserve">
+    <value>معلم محقَّق واحد</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedTwo" xml:space="preserve">
+    <value>معلمان محقَّقان</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedFew" xml:space="preserve">
+    <value>{0} معالم محقَّقة</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedMany" xml:space="preserve">
+    <value>{0} معلمًا محقَّقًا</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedOther" xml:space="preserve">
+    <value>{0} معلم محقَّق</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedOne" xml:space="preserve">
+    <value>تحديث حالة واحد</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedTwo" xml:space="preserve">
+    <value>تحديثا حالة</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedFew" xml:space="preserve">
+    <value>{0} تحديثات حالة</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedMany" xml:space="preserve">
+    <value>{0} تحديث حالة</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedOther" xml:space="preserve">
+    <value>{0} تحديث حالة</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedOne" xml:space="preserve">
+    <value>مشروع مكتمل واحد</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedTwo" xml:space="preserve">
+    <value>مشروعان مكتملان</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedFew" xml:space="preserve">
+    <value>{0} مشاريع مكتملة</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedMany" xml:space="preserve">
+    <value>{0} مشروعًا مكتملًا</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedOther" xml:space="preserve">
+    <value>{0} مشروع مكتمل</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedOne" xml:space="preserve">
+    <value>مشروع أُعيد فتحه</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedTwo" xml:space="preserve">
+    <value>مشروعان أُعيد فتحهما</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedFew" xml:space="preserve">
+    <value>{0} مشاريع أُعيد فتحها</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedMany" xml:space="preserve">
+    <value>{0} مشروعًا أُعيد فتحه</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedOther" xml:space="preserve">
+    <value>{0} مشروع أُعيد فتحه</value>
+  </data>
+  <data name="FinishedWorkPrivateOne" xml:space="preserve">
+    <value>عنصر خاص واحد</value>
+  </data>
+  <data name="FinishedWorkPrivateTwo" xml:space="preserve">
+    <value>عنصران خاصان</value>
+  </data>
+  <data name="FinishedWorkPrivateFew" xml:space="preserve">
+    <value>{0} عناصر خاصة</value>
+  </data>
+  <data name="FinishedWorkPrivateMany" xml:space="preserve">
+    <value>{0} عنصرًا خاصًا</value>
+  </data>
+  <data name="FinishedWorkPrivateOther" xml:space="preserve">
+    <value>{0} عنصر خاص</value>
+  </data>
 </root>

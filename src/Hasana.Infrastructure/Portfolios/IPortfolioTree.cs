@@ -3,7 +3,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Portfolios;
 
-/// <summary>Portfolios nested in portfolios at any depth, as the caller may read them.</summary>
+/// <summary>Portfolios nested in portfolios at any depth.</summary>
 internal interface IPortfolioTree
 {
     /// <summary>
@@ -11,6 +11,9 @@ internal interface IPortfolioTree
     ///     listing itself, directly or at any depth.
     /// </summary>
     Task<bool> WouldCycleAsync(long portfolioId, long nestedPortfolioId, CancellationToken cancellationToken);
+
+    /// <summary>The projects, private ones too, that the portfolio with <paramref name="portfolioId" /> or one nested below it at any depth lists, each once.</summary>
+    IQueryable<Project> ProjectsUnder(long portfolioId);
 
     /// <summary>
     ///     The projects the caller may read that the portfolio with <paramref name="portfolioId" /> lists, or that a portfolio the caller may read nested below it

@@ -12,9 +12,9 @@ public sealed class TeamPageTests : LocalisedContextBase
 {
 
     [Theory]
-    [InlineData("en", "Members", "Sub-teams", "Projects", "Project templates", "Lead")]
-    [InlineData("ar", "الأعضاء", "الفرق الفرعية", "المشاريع", "قوالب المشاريع", "قائد")]
-    public void A_team_page_speaks_its_language(string code, string members, string subTeams, string projects, string templates, string lead)
+    [InlineData("en", "Members", "Sub-teams", "Projects", "Project templates", "Finished work", "Lead")]
+    [InlineData("ar", "الأعضاء", "الفرق الفرعية", "المشاريع", "قوالب المشاريع", "العمل المنجز", "قائد")]
+    public void A_team_page_speaks_its_language(string code, string members, string subTeams, string projects, string templates, string finished, string lead)
     {
         UseLanguage(code);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
@@ -22,7 +22,7 @@ public sealed class TeamPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        Assert.Equal([members, projects, templates, subTeams], page.FindAll("h2:not(.dialog-title)").Select(heading => heading.TextContent));
+        Assert.Equal([members, projects, templates, subTeams, finished], page.FindAll("h2:not(.dialog-title)").Select(heading => heading.TextContent));
         Assert.Equal(lead, page.Find("#members .member-role").TextContent);
     }
 

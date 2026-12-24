@@ -1,3 +1,4 @@
+using Hasana.Application.ActivityGrids;
 using Hasana.Application.Reports;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Which imported tasks a project's Report counts.</summary>
+/// <summary>Which imported tasks a project's Report and its Activity grid count.</summary>
 public sealed class AsanaReportImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
     [Fact]
@@ -37,5 +38,7 @@ public sealed class AsanaReportImportTests(PostgresContainer postgres) : AsanaIm
 
         Assert.Equal((1, 3), (report.Tasks.Completed, report.LeftOut));
         Assert.Equal(TimeSpan.FromDays(1), TimeSpan.FromHours(Math.Round(report.Tasks.Typical!.Value.TotalHours)));
+        ActivityGridView grid = await Workspace.Server.Api<IActivityGridService>(Lead.Browser).GetAsync(new ActivityGridQuery { Subject = new ActivityGridSubject(ActivityGridSubjectKind.Project, project) }, Ct);
+        Assert.Equal(2, Assert.Single(grid.Days).Total);
     }
 }

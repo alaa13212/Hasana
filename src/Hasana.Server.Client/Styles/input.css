@@ -101,6 +101,23 @@
         }
     }
 
+    /* The greens of an Activity grid, from its quietest days to its busiest, whatever the organisation's brand colour. */
+    :root {
+        --activity-1: oklch(87% 0.09 155);
+        --activity-2: oklch(74% 0.14 153);
+        --activity-3: oklch(58% 0.14 152);
+        --activity-4: oklch(40% 0.1 154);
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --activity-1: oklch(36% 0.07 156);
+            --activity-2: oklch(50% 0.11 154);
+            --activity-3: oklch(66% 0.15 152);
+            --activity-4: oklch(84% 0.17 150);
+        }
+    }
+
     /* The colours of the parts of code. */
     :root {
         --font-code: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
@@ -1698,6 +1715,126 @@
         flex: none;
         inline-size: var(--share);
         background: var(--color-secondary);
+    }
+
+    /* An Activity grid: a column for each week, read left to right in every language. Its scroller runs right to left and opens on the latest week. */
+    .activity-scroll {
+        overflow-x: auto;
+        padding: 0.25rem;
+        margin: -0.25rem;
+    }
+
+    .activity-squares {
+        display: grid;
+        grid-template-rows: auto repeat(7, auto);
+        grid-template-columns: auto repeat(var(--weeks), minmax(0.65rem, 1fr));
+        grid-auto-flow: column;
+        gap: var(--activity-gap);
+        inline-size: max-content;
+        min-inline-size: min(100%, calc(var(--weeks) * 1.2rem));
+    }
+
+    /* Where the squares leave room, they stand at the start of the page's own line. */
+    [dir="ltr"] .activity-squares {
+        margin-inline-end: auto;
+    }
+
+    .activity-squares,
+    .activity-legend {
+        --activity-gap: 2px;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.75rem;
+        line-height: 1;
+    }
+
+    /* The names of the weekdays stay in sight over the weeks that scroll under them. */
+    .activity-corner,
+    .activity-weekday {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        background: var(--color-base-100);
+        box-shadow: calc(var(--activity-gap) * -1) 0 0 var(--activity-gap) var(--color-base-100);
+    }
+
+    .activity-weekday {
+        display: flex;
+        align-items: center;
+        block-size: 0;
+        min-block-size: 100%;
+        padding-inline-end: 0.25rem;
+    }
+
+    /* A name's letters reach over the row under it, which has none. */
+    .activity-weekday:not(:empty) {
+        z-index: 2;
+    }
+
+    .activity-month {
+        position: relative;
+        block-size: 1.1rem;
+    }
+
+    .activity-month > span {
+        position: absolute;
+        inset-inline-start: 0;
+        white-space: nowrap;
+    }
+
+    .activity-gap {
+        grid-row: span var(--days);
+    }
+
+    .activity-day {
+        aspect-ratio: 1;
+        border-radius: 2px;
+        background: color-mix(in oklab, var(--color-base-content) 9%, var(--color-base-100));
+    }
+
+    button.activity-day {
+        cursor: pointer;
+    }
+
+    .activity-day.is-day-off {
+        box-shadow: 0 0 0 calc(var(--activity-gap) / 2) color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    .activity-day[data-shade="1"] { background: var(--activity-1); }
+    .activity-day[data-shade="2"] { background: var(--activity-2); }
+    .activity-day[data-shade="3"] { background: var(--activity-3); }
+    .activity-day[data-shade="4"] { background: var(--activity-4); }
+
+    button.activity-day:is(:hover, :focus-visible, [aria-expanded="true"]) {
+        outline: 2px solid var(--color-base-content);
+        outline-offset: 0;
+    }
+
+    .activity-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.25rem 1.5rem;
+        font-size: 0.8125rem;
+    }
+
+    .activity-legend {
+        display: flex;
+        align-items: center;
+        gap: var(--activity-gap);
+        min-block-size: 1.25rem;
+    }
+
+    .activity-legend .activity-day {
+        inline-size: 0.75rem;
+    }
+
+    .activity-private {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
     }
 
     .report-legend {
