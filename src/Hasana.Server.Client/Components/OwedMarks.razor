@@ -9,7 +9,7 @@
     <span class="owed-marks">
         @foreach (OwedOfKind owed in Row.Owed)
         {
-            <span class="owed-mark" title="@Localizer["OwedDue", Localizer.Owed(owed), owed.DueDate.ToShortDate()]">
+            <span class="owed-mark" title="@Localizer["OwedDue", Localizer.Owed(owed), Localizer.ShortDate(owed.DueDate, Calendar)]">
                 <Icon Name="@(owed.Kind == OwedKind.Review ? IconName.Checks : IconName.Decision)" Class="size-3.5 shrink-0"/>
                 <span class="truncate">@TextOf(owed)</span>
             </span>
@@ -29,7 +29,7 @@
     /// <summary>What is owed and by when, in a few words, with how many when more than one.</summary>
     private string TextOf(OwedOfKind owed)
     {
-        string text = Localizer[owed.Kind == OwedKind.Review ? "ReviewDueOn" : "AnswerByDate", Calendar?.Today is { } today ? Localizer.ShortDate(owed.DueDate, today) : owed.DueDate.ToShortDate()];
+        string text = Localizer[owed.Kind == OwedKind.Review ? "ReviewDueOn" : "AnswerByDate", Localizer.ShortDate(owed.DueDate, Calendar)];
         return owed.Count == 1 ? text : $"{owed.Count.ToString(CultureInfo.CurrentCulture)} · {text}";
     }
 }

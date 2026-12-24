@@ -121,6 +121,27 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
         Assert.Equal([before, after], change.QuerySelectorAll("dd").Select(value => value.TextContent));
     }
 
+    [Theory]
+    [InlineData("en", "Start of the goal year", "January", "April")]
+    [InlineData("ar", "بداية سنة الأهداف", "يناير", "أبريل")]
+    public void The_month_a_goal_year_starts_is_picked_by_name_and_told_by_name_in_the_change_list(string code, string setting, string first, string fourth)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+            [new SettingChange { Setting = OrganisationSetting.GoalYearStart, From = ["1"], To = ["4"], ChangedBy = "Huda", ChangedAt = NINE_UTC }]);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.Equal(12, page.FindAll("#goal-year-start option").Count);
+        Assert.Equal(first, page.FindAll("#goal-year-start option")[0].TextContent);
+        page.Find("#goal-year-start").Change("3");
+        page.Find("form").Submit();
+
+        Assert.Equal(4, Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default))).GoalYearStartMonth);
+        IElement change = page.Find("#change-list ol > li");
+        Assert.Equal(setting, change.QuerySelector("p")!.TextContent);
+        Assert.Equal([first, fourth], change.QuerySelectorAll("dd").Select(value => value.TextContent));
+    }
+
     [Fact]
     public void Presets_are_added_renamed_reordered_and_removed_while_Other_stays_last()
     {

@@ -1,6 +1,7 @@
 @attribute [Route(InboxPage.ROUTE)]
 @inherits DefaultedPageBase
 @using Hasana.Application.Import
+@using Hasana.Application.Goals
 @using Hasana.Application.Inbox
 @using Hasana.Application.Intake
 @using Hasana.Application.Portfolios
@@ -92,7 +93,7 @@
                         }
                         else
                         {
-                            <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name" IsSmall="true"/>
+                            <ActorAvatar Actor="item.Actor" IsSmall="true"/>
                         }
                         <div class="inbox-words">
                             <a id="@LinkIdOf(item.Id)" class="row-link inbox-sentence" href="@PathOf(Shown, item.Id)" title="@item.Text" aria-current="@(item.Id == Item ? "true" : null)"><InboxSentence Item="item"/></a>
@@ -422,7 +423,7 @@
     }
 
     private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
-        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.ShortDate(calendar.DayOf(item.At), calendar);
+        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.DayHeading(calendar.DayOf(item.At), calendar);
 
     /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
     private async Task OpenAsync()
@@ -443,6 +444,7 @@
     {
         (InboxPlace.Intake, { TeamId: { } teamId }) => IntakePage.PathOf(teamId),
         (InboxPlace.Portfolio or InboxPlace.GrantedItem, { PortfolioId: { } portfolioId }) => PortfolioLink.PathOf(portfolioId),
+        (InboxPlace.Goal, { GoalId: { } goalId }) => GoalLink.PathOf(goalId),
         (InboxPlace.ProjectOverview or InboxPlace.GrantedItem, { ProjectId: { } projectId }) => ProjectLink.OverviewPathOf(projectId),
         (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,

@@ -1,3 +1,4 @@
+@using Hasana.Domain.Calendar
 @using System.Globalization
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
@@ -7,7 +8,7 @@
     <div class="timeline-marks">
         @foreach (TimelineSpan span in Scale.Upper)
         {
-            <span class="timeline-upper" style="@Place(span)"><span class="timeline-name"><bdi>@span.First.ToString(Scale.Zoom == TimelineZoom.Months ? YEAR_FORMAT : MONTH_AND_YEAR_FORMAT, CultureInfo.CurrentCulture)</bdi></span></span>
+            <span class="timeline-upper" style="@Place(span)"><span class="timeline-name"><bdi>@(Scale.Zoom == TimelineZoom.Months ? span.First.ToString(YEAR_FORMAT, CultureInfo.CurrentCulture) : span.First.ToMonthAndYear())</bdi></span></span>
         }
     </div>
     <div class="timeline-marks">
@@ -35,12 +36,12 @@
             <div @key="place.Lines[0].Id" class="@($"timeline-flag-place {(place.IsBefore ? "is-before" : null)}")" style="@($"--x: {place.X.ToPixels()}")">
                 @foreach (TimelineLine line in place.Lines)
                 {
-                    <span @key="line.Id" class="@($"timeline-flag {line.Class} {(line.IsMoving ? "is-moving" : null)}")" dir="@Language.Current.HtmlDirection" title="@line.Date.ToShortDate()"
+                    <span @key="line.Id" class="@($"timeline-flag {line.Class} {(line.IsMoving ? "is-moving" : null)}")" dir="@Language.Current.HtmlDirection" title="@Localizer.ShortDate(line.Date, Calendar)"
                           data-timeline-flag="@line.Flag" data-timeline-fixed="@(!CanMove || !Scale.IsInReach(line.Date))">
                         <bdi>@Localizer[line.TextKey]</bdi>
                         @if (line.IsMoving || !Scale.IsInReach(line.Date))
                         {
-                            <bdi>@line.Date.ToShortDate()</bdi>
+                            <bdi>@Localizer.ShortDate(line.Date, Calendar)</bdi>
                         }
                     </span>
                 }
@@ -52,7 +53,10 @@
 @code {
     private const string YEAR_FORMAT = "yyyy";
     private const string MONTH_FORMAT = "MMMM";
-    private const string MONTH_AND_YEAR_FORMAT = "MMMM yyyy";
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The days the chart shows and where they stand.</summary>
     [Parameter, EditorRequired]

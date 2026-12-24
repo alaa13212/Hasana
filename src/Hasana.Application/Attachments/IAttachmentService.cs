@@ -13,6 +13,10 @@ public interface IAttachmentService
     /// <summary>Of the attachments with <paramref name="attachmentIds" /> the caller may read, those that are not ready, with where each stands.</summary>
     Task<IReadOnlyDictionary<long, ScanState>> GetBlockedAsync(long[] attachmentIds, CancellationToken cancellationToken);
 
+    /// <summary>The files the Attachment viewer moves through from the attachment with <paramref name="attachmentId" />, as far as the caller may read them.</summary>
+    /// <exception cref="RefusedException">The caller reads no file by that id.</exception>
+    Task<AttachmentRun> GetRunAsync(long attachmentId, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Attaches a link to a task or a waiting round of one of its reviews, for whoever may change it, or to a project as a Key resource,
     ///     for whoever works on the owning team's projects; the id of the attachment.

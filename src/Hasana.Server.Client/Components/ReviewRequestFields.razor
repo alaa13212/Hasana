@@ -45,7 +45,7 @@
                 <OptionField TValue="long?" Id="@($"review-team-{index}")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds(teams)"
                              ItemText="id => TeamText(teams, id)" @bind-Value="part.TeamId"/>
             }
-            <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" IsIconShown="true" IsShort="true" @bind-Value="part.DueDate"/>
+            <DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" IsIconShown="true" @bind-Value="part.DueDate"/>
         </div>
         <div class="request-extras">
             @if (part.Id is null && AskedOf(part) is null && KindIdsFor(part) is { Count: > 1 } kindIds)

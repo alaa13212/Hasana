@@ -1,0 +1,127 @@
+@typeparam TForm where TForm : DescriptionFormBase
+@inherits ActingComponentBase
+@using Hasana.Application.Refusals
+@using Hasana.Application.Validation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_isEditing && CanEdit)
+{
+    <PageSection Id="@($"{Id}-section")" Heading="@Localizer["Description"]" Class="@Class">
+        <RefusalForm Id="@($"{Id}-form")" Model="Form" Send="Send" OnAccepted="ReadAcceptedAsync" OnRefused="RefreshRefusedAsync">
+            <ChildContent>
+                <RichTextField Id="@Id" Label="@Localizer["Description"]" IsLabelHidden="true" Placeholder="@Placeholder" CanMention="CanMention" Preview="Preview" @bind-Value="Form.Description"/>
+            </ChildContent>
+            <Buttons Context="isSending">
+                <button type="submit" class="btn btn-primary btn-sm" disabled="@isSending">@Localizer["Save"]</button>
+                <button id="@($"{Id}-cancel")" type="button" class="btn btn-ghost btn-sm" @onclick="Cancel">@Localizer["Cancel"]</button>
+            </Buttons>
+        </RefusalForm>
+    </PageSection>
+}
+else
+{
+    <section id="@($"{Id}-section")" class="@($"description-text {Class}")" data-edit-by="@(CanEdit ? EditId : null)" aria-labelledby="@($"{Id}-heading")">
+        <div class="section-head">
+            <h2 id="@($"{Id}-heading")" class="section-title">@Localizer["Description"]</h2>
+            @if (CanEdit)
+            {
+                <ActionButton Id="@EditId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditDescription"]" AriaLabel="@Localizer["EditDescription"]"
+                              OnClick="() => _isEditing = true"/>
+            }
+        </div>
+        <RichTextView Html="@DescriptionHtml" EmptyText="@(CanEdit ? Placeholder : Localizer["NoDescription"])" id="@($"{Id}-text")"
+                      class="@($"task-description rich-text {(DescriptionHtml.Length == 0 ? "text-muted" : null)}")"/>
+    </section>
+}
+
+@code {
+    private readonly LiveGuard<string> _guard = new();
+    private bool _isRefused;
+    private bool _isEditing;
+
+    /// <summary>The editor's element id, which the ids of what is around it start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What is sent on saving, which already names the item described; one form for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public TForm Form { get; set; } = null!;
+
+    /// <summary>The description as Markdown.</summary>
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>The description as the reader is shown it.</summary>
+    [Parameter, EditorRequired]
+    public string DescriptionHtml { get; set; } = string.Empty;
+
+    /// <summary>Whether the reader may change the description.</summary>
+    [Parameter, EditorRequired]
+    public bool CanEdit { get; set; }
+
+    /// <summary>What an empty description asks of whoever may write it.</summary>
+    [Parameter, EditorRequired]
+    public string Placeholder { get; set; } = string.Empty;
+
+    /// <summary>Whether the editor offers people, teams and projects to mention.</summary>
+    [Parameter]
+    public bool CanMention { get; set; }
+
+    /// <summary>The HTML some Markdown would show as in the description.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, Task<string>> Preview { get; set; } = null!;
+
+    /// <summary>Sends the changed description to the server.</summary>
+    [Parameter, EditorRequired]
+    public Func<TForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private string EditId => $"edit-{Id}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (_guard.ShouldFill(Description, Form.Description))
+        {
+            Fill();
+            return;
+        }
+
+        if (_isRefused)
+            Form.PreviousDescription = Description;
+
+        _isRefused = false;
+    }
+
+    private void Fill()
+    {
+        Form.Description = Description;
+        Form.PreviousDescription = Description;
+    }
+
+    private async Task ReadAcceptedAsync()
+    {
+        _guard.Forget();
+        _isEditing = false;
+        await OnChanged.InvokeAsync();
+    }
+
+    private void Cancel()
+    {
+        _isEditing = false;
+        _guard.Forget();
+        Fill();
+    }
+
+    private async Task RefreshRefusedAsync(Refusal refusal)
+    {
+        if (refusal != Application.Refusals.Refusal.DescriptionChanged)
+            return;
+
+        _isRefused = true;
+        await OnChanged.InvokeAsync();
+    }
+}

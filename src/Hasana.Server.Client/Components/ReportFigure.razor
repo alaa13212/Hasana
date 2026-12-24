@@ -1,0 +1,90 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="report-figure">
+    <dt>@Name</dt>
+    <dd class="report-value">@(Now is { } now ? TextOf(now) : Localizer["ReportNoFigure"].Value)</dd>
+    @if (Detail is not null)
+    {
+        <dd class="report-detail">@Detail</dd>
+    }
+    <dd class="@($"report-change {ChangeClass}")">
+        @if (Direction != 0)
+        {
+            <Icon Name="@(Direction > 0 ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-4 shrink-0"/>
+        }
+        <span>@ChangeText</span>
+    </dd>
+</div>
+
+@code {
+    private const string BETTER_CLASS = "is-better";
+    private const string WORSE_CLASS = "is-worse";
+
+    /// <summary>The figure's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What is counted or measured.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The figure of the period; null when there is nothing to measure.</summary>
+    [Parameter, EditorRequired]
+    public double? Now { get; set; }
+
+    /// <summary>The figure of the period before; null when there was nothing to measure.</summary>
+    [Parameter, EditorRequired]
+    public double? Before { get; set; }
+
+    /// <summary>The words for a value of the figure.</summary>
+    [Parameter, EditorRequired]
+    public Func<double, string> TextOf { get; set; } = value => value.ToCountText();
+
+    /// <summary>The words for a value inside a sentence; null for those of <see cref="TextOf" />.</summary>
+    [Parameter]
+    public Func<double, string>? PhraseOf { get; set; }
+
+    /// <summary>The words for how far two values are apart, inside a sentence; null for those of a value.</summary>
+    [Parameter]
+    public Func<double, string>? DifferenceOf { get; set; }
+
+    /// <summary>The lowest value that is exact; how far one below it lies from another is not said.</summary>
+    [Parameter]
+    public double LeastExact { get; set; }
+
+    /// <summary>One line under the value; null for none.</summary>
+    [Parameter]
+    public string? Detail { get; set; }
+
+    /// <summary>Whether a lower value is the better one, which colours the change; otherwise neither is.</summary>
+    [Parameter]
+    public bool IsLessBetter { get; set; }
+
+    /// <summary>1 for a figure that rose, -1 for one that fell, 0 for one that reads the same or cannot be compared.</summary>
+    private int Direction => Now is { } now && Before is { } before && TextOf(now) != TextOf(before) ? now.CompareTo(before) : 0;
+
+    private string? ChangeClass => !IsLessBetter || Direction == 0 ? null : Direction < 0 ? BETTER_CLASS : WORSE_CLASS;
+
+    private string ChangeText
+    {
+        get
+        {
+            if (Before is not { } before)
+                return Localizer["ReportNothingBefore"];
+
+            if (Now is not { } now)
+                return Localizer["ReportWasBefore", TextOf(before).Isolated()];
+
+            if (Direction == 0)
+                return Localizer["ReportSameAsBefore"];
+
+            Func<double, string> phraseOf = PhraseOf ?? TextOf;
+            string was = phraseOf(before);
+            return Math.Min(now, before) < LeastExact
+                ? Localizer[Direction > 0 ? "ReportUpFromBefore" : "ReportDownFromBefore", was.Isolated()]
+                : Localizer[Direction > 0 ? "ReportMoreThanBefore" : "ReportLessThanBefore", (DifferenceOf ?? phraseOf)(Math.Abs(now - before)).Isolated(), was.Isolated()];
+        }
+    }
+}

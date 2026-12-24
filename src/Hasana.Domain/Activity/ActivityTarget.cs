@@ -26,4 +26,7 @@ public enum ActivityTarget
 
     /// <summary>Another task named as the reason, redacted when the reader may not read it.</summary>
     ReasonTask,
+
+    /// <summary>A Form, whose name is redacted when the reader may not read its project and did not send it.</summary>
+    Form,
 }

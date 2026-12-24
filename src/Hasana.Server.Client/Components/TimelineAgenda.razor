@@ -13,7 +13,7 @@
     }
     @foreach (AgendaWeek week in _weeks)
     {
-        <TimelineAgendaSection @key="week.Id" Id="@week.Id" Heading="@Localizer["WorkloadWeekOf", week.First.ToDayAndMonth(Calendar.Today)]" IsThisWeek="week.FromThisWeek == 0" Entries="week.Entries"
+        <TimelineAgendaSection @key="week.Id" Id="@week.Id" Heading="@Localizer["WorkloadWeekOf", Localizer.ShortDate(week.First, Calendar)]" IsThisWeek="week.FromThisWeek == 0" Entries="week.Entries"
                                TaskIdsInConflict="_taskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
     }
     @if (_unscheduled.Count > 0)
@@ -52,7 +52,7 @@
     {
         TimelineTasks tasks = new(Detail);
         _weeks = AgendaWeek.ListOf(tasks.Dated, Calendar);
-        _unscheduled = tasks.Unscheduled.Select(task => new AgendaEntry(task, null)).ToList();
+        _unscheduled = AgendaEntry.ListOf(tasks.Unscheduled);
         _taskIdsInConflict = Detail.Dependencies.FindTaskIdsInConflict();
     }
 

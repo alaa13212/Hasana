@@ -6,5 +6,5 @@ namespace Hasana.Application.Tasks;
 public sealed record ShiftedTask(long TaskId, string Name, DateMove Due, DateMove Start)
 {
     /// <summary>The shifted <paramref name="task" /> with the moves <paramref name="change" /> made.</summary>
-    public static ShiftedTask From(TaskItem task, DateChange change) => new(task.Id, task.Name, change.Due, change.Start);
+    public static ShiftedTask From(TaskItem task, DueDateChange change) => new(task.Id, task.Name, new DateMove(change.From, change.To), change.Start);
 }

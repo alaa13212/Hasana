@@ -1,0 +1,15 @@
+@using Microsoft.AspNetCore.Components.Sections
+@using Hasana.Server.Client.Undo
+@implements IDisposable
+@inject IUndoOffers UndoOffers
+
+<SectionOutlet SectionName="@SECTION"/>
+
+@code {
+    /// <summary>The section the message that offers to undo a change fills while it stands in a dialog.</summary>
+    public const string SECTION = "undo-message";
+
+    public void Dispose() => UndoOffers.Move(false);
+
+    protected override void OnInitialized() => UndoOffers.Move(true);
+}

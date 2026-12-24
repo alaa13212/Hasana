@@ -14,7 +14,10 @@ public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, b
     /// <summary>The name of the project with <see cref="ProjectId" />; null for none.</summary>
     public string? ProjectName { get; init; }
 
+    /// <summary>Whom and what the task waits on while it waits on others; empty for none.</summary>
+    public IReadOnlyList<WaitedOn> WaitsOn { get; init; } = [];
+
     /// <summary>The row of <paramref name="task" /> with what <paramref name="readout" /> read of it for its reader's My Tasks.</summary>
     public static MyTaskRow From(TaskRow task, MyTaskReadout readout) =>
-        new(task, readout.ProjectId, task.Assignee?.Id == readout.PersonId, readout.IsBack) { Owed = readout.Owed, ProjectName = readout.ProjectName };
+        new(task, readout.ProjectId, task.Assignee?.Id == readout.PersonId, readout.IsBack) { Owed = readout.Owed, ProjectName = readout.ProjectName, WaitsOn = readout.WaitsOn };
 }

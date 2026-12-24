@@ -14,6 +14,9 @@ public sealed class IsolatedNameAnalyzer : ProductionCodeAnalyzerBase
     private const string LOCALIZED = "LocalizedString";
     private const string FORMATTABLE = "IFormattable";
 
+    /// <summary>The types that write a date: the calendar it is read by and what writes a moment in the browser's time zone.</summary>
+    private static readonly string[] DATE_WRITERS = ["WorkingCalendar", "IFormatter"];
+
     private static readonly string[] ISOLATING_METHODS = ["Isolated", "ListOf"];
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Descriptors.NAME_NOT_ISOLATED);
@@ -74,12 +77,12 @@ public sealed class IsolatedNameAnalyzer : ProductionCodeAnalyzerBase
             .Any(source => source is not null && !IsWithoutNames(Unconverted(source)));
     }
 
-    /// <summary>Whether <paramref name="source" /> holds no text a person typed: a number, a date, an enum value, a constant, a culture or a localizer.</summary>
+    /// <summary>Whether <paramref name="source" /> holds no text a person typed: a number, a date, an enum value, a constant, a culture, a localizer or what writes dates.</summary>
     private static bool IsWithoutNames(IOperation source) =>
         source.ConstantValue.HasValue
         || IsLocalizer(source.Type)
         || source.Type is { SpecialType: not SpecialType.System_String } type
-        && (type.IsBoolean() || type.AllInterfaces.Any(contract => contract.Name is FORMATTABLE or nameof(IFormatProvider)));
+        && (type.IsBoolean() || DATE_WRITERS.Contains(type.Name) || type.AllInterfaces.Any(contract => contract.Name is FORMATTABLE or nameof(IFormatProvider)));
 
     private static IOperation Unconverted(IOperation value) => value is IConversionOperation conversion ? conversion.Operand : value;
 }

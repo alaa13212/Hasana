@@ -1,0 +1,26 @@
+using Hasana.Application.Refusals;
+using Hasana.Domain.Goals;
+
+namespace Hasana.Infrastructure.Goals;
+
+/// <summary>What a person may do with goals.</summary>
+internal interface IGoalAccess
+{
+    /// <summary>The goal with <paramref name="goalId" /> with its team and owner, untracked; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
+    Task<Goal> RequireReadAsync(long goalId, CancellationToken cancellationToken);
+
+    /// <summary>What the person with <paramref name="personId" /> may do as their teams stand.</summary>
+    Task<GoalRights> ReadRightsAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>Whether the caller may change goals of the team with <paramref name="teamId" />, or Organisation goals when it is null; an agent may change none.</summary>
+    Task<bool> CanChangeAsync(long? teamId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Runs <paramref name="change" /> on the goal with <paramref name="goalId" />, tracked, while holding its row, then saves; refuses as <see cref="RequireReadAsync" />
+    ///     does and with <see cref="Refusal.GoalChangeNotAllowed" /> or <see cref="Refusal.GoalChangeNotForAgents" /> unless <see cref="CanChangeAsync" />.
+    /// </summary>
+    Task ChangeAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken);
+
+    /// <summary>Refuses an agent with <see cref="Refusal.GoalChangeNotForAgents" />.</summary>
+    void RefuseAgents();
+}

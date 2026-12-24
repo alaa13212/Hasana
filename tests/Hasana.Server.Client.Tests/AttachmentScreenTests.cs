@@ -59,6 +59,22 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Only_a_file_the_viewer_shows_is_marked_to_open_there_in_the_list_and_on_a_comment_being_written()
+    {
+        UseLanguage("en");
+        Attached(File(1, ("hero.png", true)), File(2, ("drawing.svg", true)), File(3, ("take.mp4", false)), File(4, ("theme.mp3", false)), File(5, ("brief.pdf", false)),
+            File(6, ("notes.docx", false)), Link(7, ("shot.png", "https://drive.example/shot.png")));
+        _files.Answer.AddRange([new SentFile("draft.png", 1, 8), new SentFile("draft.zip", 1, 9)]);
+
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#comment-attach-file").Change("draft.png");
+
+        Assert.Equal(["1", "2", "3", "4", null, null, null], pane.FindAll("#task-files a").Select(link => link.GetAttribute(ViewerLinkMarkup.ATTRIBUTE)));
+        Assert.Equal([("/api/v1/attachments/8", "8"), ("/api/v1/attachments/9", null)],
+            pane.FindAll("#comment-files a").Select(link => (link.GetAttribute("href"), link.GetAttribute(ViewerLinkMarkup.ATTRIBUTE))));
+    }
+
+    [Fact]
     public void A_file_is_taken_off_only_where_the_server_allows_it_and_adding_only_where_the_task_may_change()
     {
         UseLanguage("en");
@@ -310,7 +326,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         _files.Answer.Add(new SentFile("hero.png", 5, 31));
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#comment-attach-file").Change("hero.png");
-        pane.Find("#comment-body").Input("See ![hero.png](hasana:attachment/31) and ![x](hasana:attachment/311)");
+        pane.Find("#comment-body").Input("See ![hero.png](hasana:attachment/31)![hero.png](hasana:attachment/31?size=small) and ![x](hasana:attachment/311)");
 
         pane.Find("#drop-comment-file-31").Click();
 
@@ -339,7 +355,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         UseLanguage(code);
         Reviewed(new ReviewerView(HUDA, IsApprovedBeforeChange: true));
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
-            [.. DefaultServerAnswers.ACTIVITY, new ActivityView(HUDA, DefaultServerAnswers.POSTED, ActivityKind.ReviewAttachmentAdded, null, "hero.png", null)]);
+            [.. DefaultServerAnswers.ACTIVITY, new ActivityView(HUDA.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.ReviewAttachmentAdded, null, "hero.png", null)]);
 
         IRenderedComponent<TaskPane> pane = Show();
 

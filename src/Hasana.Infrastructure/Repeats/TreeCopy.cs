@@ -1,5 +1,6 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
@@ -177,13 +178,13 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
     {
         long[] ids = originals.Select(original => original.Id).ToArray();
         Dictionary<long, TaskActivity> creations = (await db.TaskActivities.AsNoTracking()
-                .Where(entry => ids.Contains(entry.TaskId) && (entry.Kind == ActivityKind.Created || entry.Kind == ActivityKind.CreatedByRepeat)).ToListAsync(cancellationToken))
+                .Where(entry => ids.Contains(entry.TaskId) && ActivityKindExtensions.CREATION_KINDS.Contains(entry.Kind)).ToListAsync(cancellationToken))
             .GroupBy(entry => entry.TaskId).ToDictionary(group => group.Key, group => group.OrderBy(entry => entry.Id).First());
         foreach (TaskItem original in originals)
         {
             TaskActivity entry = activity.Record(_copies[original.Id], new ActivityChange(ActivityKind.CreatedByRepeat, To: original.Name, TargetId: original.Id));
             if (creations.TryGetValue(original.Id, out TaskActivity? creation))
-                (entry.ActorId, entry.IsByAgent) = (creation.ActorId, creation.IsByAgent);
+                (entry.ActorId, entry.ActorKind) = (creation.ActorId, creation.ActorKind);
         }
     }
 }

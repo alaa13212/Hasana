@@ -11,17 +11,17 @@ namespace Hasana.Domain.Projects;
 [Index(nameof(ProjectId), nameof(At))]
 public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
 {
-    /// <summary>The room for a Project role's label, a Key resource's name, a Status update's title or what a Recorded decision decided.</summary>
+    /// <summary>The room for a Project role's label, a Key resource's name, a Status update's title, what a Recorded decision decided or a Form's name.</summary>
     public const int MAX_LABEL_OR_NAME_LENGTH = Attachment.MAX_NAME_LENGTH;
 
     public long Id { get; set; }
 
     public long ProjectId { get; set; }
 
-    public long ActorId { get; set; }
+    /// <summary>The id of the person behind the change; null when it was made by no person.</summary>
+    public long? ActorId { get; set; }
 
-    /// <summary>Whether the actor's agent made the change for them.</summary>
-    public bool IsByAgent { get; set; }
+    public ActorKind ActorKind { get; set; }
 
     public DateTimeOffset At { get; set; }
 
@@ -66,7 +66,7 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The label before a role change, the name of a Key resource taken off, the title of a Status update deleted, or what a superseded Recorded decision decided; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? FromLabelOrName { get; set; }
 
-    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, what a Recorded decision recorded, withdrawn, reinstated or superseding decided, or a Milestone's name; null otherwise.</summary>
+    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, what a Recorded decision recorded, withdrawn, reinstated or superseding decided, or a Milestone's or Form's name; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? ToLabelOrName { get; set; }
 
     public Project Project { get; set; } = null!;
@@ -77,7 +77,7 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
 
     public Person? ToOwner { get; set; }
 
-    public Person Actor { get; set; } = null!;
+    public Person? Actor { get; set; }
 
     /// <summary>The descriptions before and after, when the entry is a description change.</summary>
     public ProjectDescriptionRevision? Revision { get; set; }

@@ -2,9 +2,10 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Invites
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Formatting
 @inject IInviteService InviteService
 @inject NavigationManager Navigation
-@inject TimeProvider Clock
+@inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["InvitePeople"]" Intro="@(IsAllowed ? Localizer["InviteIntro", InviteLink.LIFETIME.Days].Value : null)" IsWide="true">
@@ -88,9 +89,5 @@
 
     private string LinkOf(SentInvite sent) => Navigation.ToAbsoluteUri(InviteLink.PathOf(sent.Token)).AbsoluteUri;
 
-    private string ExpiryOf(WaitingInvite invite)
-    {
-        DateTime expires = TimeZoneInfo.ConvertTime(invite.ExpiresAt, Clock.LocalTimeZone).DateTime;
-        return Localizer[invite.IsExpired ? "InviteExpiredOn" : "InviteExpiresOn", expires];
-    }
+    private string ExpiryOf(WaitingInvite invite) => Localizer[invite.IsExpired ? "InviteExpiredOn" : "InviteExpiresOn", Formatter.BrowserDate(invite.ExpiresAt)];
 }

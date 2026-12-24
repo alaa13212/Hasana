@@ -1,5 +1,6 @@
 using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
+using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Domain.Inbox;
@@ -9,11 +10,10 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, for a row sent back the signer, for a reminder of a date the round's Author, for a Status update due or late the Project owner or else the first recipient, or for a passed Target finish whoever made it passed or else the Project owner or the first recipient.</summary>
-    public required long ActorId { get; init; }
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, or for a row sent back the signer; null when no person did, as for a date that passed.</summary>
+    public required long? ActorId { get; init; }
 
-    /// <summary>Whether the actor's agent made the change for them.</summary>
-    public bool IsByAgent { get; init; }
+    public ActorKind ActorKind { get; init; }
 
     /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
     public long? TaskId { get; init; }
@@ -52,6 +52,9 @@ public sealed record Notice
 
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; init; }
+
+    /// <summary>The id of the goal the recipient was named owner of or whose description mentions the recipients; null for any other kind.</summary>
+    public long? GoalId { get; init; }
 
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
     public long? AccessRequestId { get; init; }

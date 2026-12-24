@@ -107,6 +107,23 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     }
 
     [Fact]
+    public async Task Checklists_arrive_as_plain_lists_without_their_ticks_in_updates_descriptions_and_comments()
+    {
+        const string text = @"Left:\n- [ ] Hero\n- [x] Print\n- [ ]\n1. [X] Post\n[ ] Not a list\n- [y] Nor a tick\n- [ ] 12. March\n- [ ] - dash";
+        const string markdown = "Left:\n- Hero\n- Print\n- \n1. Post\\\n\\[ \\] Not a list\n- \\[y\\] Nor a tick\n- 12\\. March\n- \\- dash";
+        Post($$"""{"title":"Lists","status_type":"on_track","text":"{{text}}","created_at":"{{Day(1)}}",{{LINA}}}""");
+        _crawl.Fill("1001", $$"""[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"{{text}}"}]""");
+        _crawl.Asana.Changed["tasks/2001/stories"] = $$"""{"data":[{"gid":"4005","type":"comment","text":"{{text}}","created_by":{"gid":"600","name":"Lina Haddad"} }]}""";
+
+        StatusUpdateView update = (await Updates.GetStatusUpdatesAsync(await ImportAsync(), Ct)).Latest!;
+
+        Assert.Equal(markdown, update.CurrentProgress);
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(markdown, (await db.Tasks.SingleAsync(Ct)).Description);
+        Assert.Equal(markdown, (await db.Comments.SingleAsync(Ct)).Body);
+    }
+
+    [Fact]
     public async Task A_title_cut_within_an_emoji_loses_all_of_it()
     {
         string title = new('t', 199);
@@ -163,7 +180,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         List<StatusUpdate> updates = await db.StatusUpdates.OrderBy(update => update.PostedAt).ToListAsync(Ct);
         Assert.Equal((200, 100_000), (updates[0].Title.Length, updates[0].CurrentProgress.Length));
-        Assert.Equal("2025-03-02", updates[1].Title);
+        Assert.Equal("2 Mar 2025", updates[1].Title);
         Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateShortened, "Spring release", title, new DateOnly(2025, 3, 1))], await ReportAsync());
     }
 

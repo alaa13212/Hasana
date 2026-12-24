@@ -130,7 +130,7 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
     private async Task TakeOverAsync(Mirroring mirroring, CancellationToken cancellationToken)
     {
         (TaskItem task, TaskReviewState state, Deliverable deliverable, PullRequestSnapshot snapshot) = mirroring;
-        actor.ActForGitHub(deliverable.CurrentRound.AuthorId);
+        actor.ActAs(SystemActor.GITHUB);
         ReviewOutcome before = deliverable.Outcome;
         bool isNewRound = deliverable.CallsForNewRound(snapshot);
         ReviewTransition transition = new ReviewedTask(task, state).Mirror(deliverable, await ReadingOfAsync(snapshot, cancellationToken));

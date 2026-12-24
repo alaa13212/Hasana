@@ -20,4 +20,7 @@ public enum LoadingShape
 
     /// <summary>The bars of a Timeline under its days.</summary>
     Timeline,
+
+    /// <summary>The weeks of a Calendar view under the names of their days.</summary>
+    Calendar,
 }

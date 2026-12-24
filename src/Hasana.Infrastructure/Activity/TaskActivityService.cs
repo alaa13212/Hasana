@@ -44,11 +44,11 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         DateTimeOffset since = query.Since ?? DateTimeOffset.MinValue;
         IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
         List<TaskActivity> entries = await db.TaskActivities.AsNoTracking().Include(activity => activity.Actor)
-            .Where(activity => activity.ActorId == personId && activity.IsByAgent && activity.At >= since && readable.Contains(activity.TaskId))
+            .Where(activity => activity.ActorId == personId && activity.ActorKind == ActorKind.Agent && activity.At >= since && readable.Contains(activity.TaskId))
             .OrderByDescending(activity => activity.At).ThenByDescending(activity => activity.Id).Take(MAX_AGENT_ACTIONS)
             .ToListAsync(cancellationToken);
         List<Comment> comments = await db.Comments.AsNoTracking().Include(comment => comment.Author)
-            .Where(comment => comment.AuthorId == personId && comment.IsByAgent && comment.CreatedAt >= since && comment.DeletedAt == null && readable.Contains(comment.TaskId))
+            .Where(comment => comment.AuthorId == personId && comment.AuthorKind == ActorKind.Agent && comment.CreatedAt >= since && comment.DeletedAt == null && readable.Contains(comment.TaskId))
             .OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id).Take(MAX_AGENT_ACTIONS)
             .ToListAsync(cancellationToken);
         long[] taskIds = entries.Select(entry => entry.TaskId).Concat(comments.Select(comment => comment.TaskId)).Distinct().ToArray();
@@ -101,6 +101,8 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             ? await ShownTagIdsAsync(batch.TaskId, batch.Scope, cancellationToken)
             : [];
         HashSet<long> readableTasks = await ReadableTaskIdsAsync(byTarget[ActivityTarget.RelatedTask].Concat(byTarget[ActivityTarget.ReasonTask]), batch.Scope, cancellationToken);
+        HashSet<long> readableForms = await ReadableFormIdsAsync(byTarget[ActivityTarget.Form], batch.Scope, cancellationToken);
+        long readerId = session.RequirePersonId();
 
         List<TaskActivity> visible = new(batch.Entries.Count);
         foreach (TaskActivity entry in batch.Entries)
@@ -134,6 +136,11 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
                         entry.Reason = null;
                     visible.Add(entry);
                     break;
+                case ActivityTarget.Form:
+                    if (entry.ActorId != readerId && !readableForms.Contains(entry.TargetId!.Value))
+                        entry.To = null;
+                    visible.Add(entry);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(entry.Kind), entry.Kind, $"Unsupported activity target for {entry.Kind}.");
             }
@@ -164,6 +171,17 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
         return (await db.CustomFields.Where(field => fieldIds.Contains(field.Id) && readableProjects.Contains(field.ProjectId))
             .Select(field => field.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
+    private async Task<HashSet<long>> ReadableFormIdsAsync(IEnumerable<TaskActivity> entries, ReadScope scope, CancellationToken cancellationToken)
+    {
+        long[] formIds = TargetIds(entries);
+        if (formIds.Length == 0)
+            return [];
+
+        IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        return (await db.Forms.Where(form => formIds.Contains(form.Id) && readableProjects.Contains(form.ProjectId))
+            .Select(form => form.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
     private async Task<HashSet<long>> ShownTagIdsAsync(long taskId, ReadScope scope, CancellationToken cancellationToken)

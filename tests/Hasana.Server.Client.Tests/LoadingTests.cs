@@ -12,6 +12,7 @@ public sealed class LoadingTests : LocalisedContextBase
     [InlineData("en", LoadingShape.Overview, "Loading…")]
     [InlineData("en", LoadingShape.Table, "Loading…")]
     [InlineData("en", LoadingShape.Timeline, "Loading…")]
+    [InlineData("en", LoadingShape.Calendar, "Loading…")]
     [InlineData("ar", LoadingShape.Rows, "جارٍ التحميل…")]
     public void Every_shape_says_it_is_loading_once_and_hides_its_placeholders_from_a_screen_reader(string code, LoadingShape shape, string said)
     {

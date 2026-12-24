@@ -14,6 +14,6 @@ public enum MentionKind
     /// <summary>A portfolio.</summary>
     Portfolio,
 
-    /// <summary>An attachment, shown in place when it is a picture written as an image.</summary>
+    /// <summary>An attachment, shown in place when it is a picture or audio written as an image.</summary>
     Attachment,
 }

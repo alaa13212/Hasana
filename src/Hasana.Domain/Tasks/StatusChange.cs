@@ -50,7 +50,7 @@ public sealed class StatusChange : UndoableChangeBase
     /// <summary>The id of the Due date pause the change ended; null when it ended none.</summary>
     public long? EndedPauseId { get; set; }
 
-    /// <summary>The places in Your move of the tasks waiting on the task that the change moved or marked.</summary>
+    /// <summary>The places on My Tasks, of the task and of those waiting on it, that the change moved or marked.</summary>
     public List<MovedTaskPlace> MovedPlaces { get; set; } = [];
 
     /// <summary>The id of the Project activity entry recording a Milestone as reached; null for none.</summary>

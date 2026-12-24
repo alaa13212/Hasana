@@ -25,7 +25,7 @@
         {
             <span>@Localizer.WithUserText("DeciderIs", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
         }
-        <span>@Localizer["AnswerByDate", Calendar?.Today is { } today ? Localizer.ShortDate(Round.AnswerDue.Date, today) : Round.AnswerDue.Date.ToShortDate()]</span>
+        <span>@Localizer["AnswerByDate", Localizer.ShortDate(Round.AnswerDue.Date, Calendar)]</span>
         @if (Decision.IsLate)
         {
             <span id="decision-late-@Decision.Id" class="late-note">@Localizer["Late"]</span>

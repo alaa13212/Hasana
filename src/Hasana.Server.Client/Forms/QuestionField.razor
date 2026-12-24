@@ -1,0 +1,78 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Forms
+@inject IStringLocalizer<Strings> Localizer
+
+@switch (Answer.Question.Kind)
+{
+    case FormQuestionKind.Heading:
+        <div class="form-heading">
+            <h2><UserText Text="@Answer.Question.Label"/></h2>
+            @Help
+        </div>
+        break;
+    case FormQuestionKind.ShortText:
+        <TextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" MaxLength="QuestionAnswer.MAX_LINE_LENGTH" @bind-Value="Answer.Line"/>
+        break;
+    case FormQuestionKind.LongText:
+        <RichTextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" Preview="Preview" CanMention="true" @bind-Value="Answer.Text"/>
+        break;
+    case FormQuestionKind.Number:
+        <NumberField TValue="decimal?" Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" IsWhole="false" @bind-Value="Answer.Number"/>
+        break;
+    case FormQuestionKind.Date:
+        <DatePicker Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" IsClearable="true" IsIconShown="true" TriggerClass="@DateClass"
+                    Value="Answer.Date" ValueChanged="PickDate"/>
+        <FieldMessages Id="@($"{Id}-refusal")" Field="DateIdentifier"/>
+        break;
+    default:
+        throw new InvalidOperationException($"A question of kind {Answer.Question.Kind} has no field.");
+}
+
+@code {
+    /// <summary>The class Blazor gives a marked input.</summary>
+    private const string INVALID_CLASS = "invalid";
+
+    /// <summary>The answer the field takes, with its question.</summary>
+    [Parameter, EditorRequired]
+    public QuestionAnswer Answer { get; set; } = null!;
+
+    /// <summary>Answers the HTML that the Markdown of a long answer shows as.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, Task<string>> Preview { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private string Id => IdOf(Answer);
+
+    private FieldIdentifier DateIdentifier => new(Answer, nameof(QuestionAnswer.Date));
+
+    private string? DateClass => EditContext.IsValid(DateIdentifier) ? null : INVALID_CLASS;
+
+    private RenderFragment Words =>
+        @<text>
+            <UserText Text="@Answer.Question.Label"/>
+            @if (!Answer.Question.IsRequired)
+            {
+                <span class="text-muted font-normal">@Localizer["OptionalQuestion"]</span>
+            }
+            @Help
+        </text>;
+
+    private RenderFragment Help =>
+        @<text>
+            @if (Answer.Question.HelpText.Length > 0)
+            {
+                <span class="question-help"><UserText Text="@Answer.Question.HelpText"/></span>
+            }
+        </text>;
+
+    /// <summary>The element id of the field that takes <paramref name="answer" />.</summary>
+    public static string IdOf(QuestionAnswer answer) => $"question-{answer.Question.Id}";
+
+    private void PickDate(DateOnly? date)
+    {
+        Answer.Date = date;
+        EditContext.NotifyFieldChanged(DateIdentifier);
+    }
+}

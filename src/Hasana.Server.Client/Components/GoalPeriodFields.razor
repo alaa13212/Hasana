@@ -1,0 +1,75 @@
+@using System.Linq.Expressions
+@using Hasana.Application.Goals
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="label">@Localizer["GoalPeriod"]</span>
+<ChoiceChips TValue="GoalPeriodKind" Id="@($"{Id}-kind")" Label="@Localizer["GoalPeriodKindLabel"]" Items="KINDS" ItemText="Localizer.Name" IsPicked="kind => kind == Value.Kind"
+             ValueChanged="PickKindAsync"/>
+@if (Value is { Kind: GoalPeriodKind.Custom } dates)
+{
+    <div class="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+        <div class="flex flex-col gap-1">
+            <DatePicker Id="@($"{Id}-starts-on")" Label="@Localizer["GoalPeriodStartsOn"]" Value="dates.StartsOn" ValueChanged="day => PickAsync(GoalPeriod.Between(day!.Value, dates.EndsOn))"/>
+        </div>
+        <div class="flex flex-col gap-1">
+            <DatePicker Id="@($"{Id}-ends-on")" Label="@Localizer["GoalPeriodEndsOn"]" Value="dates.EndsOn" ValueChanged="day => PickAsync(GoalPeriod.Between(dates.StartsOn, day!.Value))"/>
+        </div>
+    </div>
+    <FieldMessages Id="@($"{Id}-refusal")" Field="FieldIdentifier.Create(ValueExpression)"/>
+}
+else
+{
+    <OptionField TValue="GoalPeriod" Id="@Id" Label="@Localizer.Name(Value.Kind)" Items="Periods" ItemText="period => Localizer.PeriodName(period, Calendar.Today)" Value="Value" ValueChanged="PickAsync" ValueExpression="ValueExpression"/>
+    <p id="@($"{Id}-months")" class="field-hint">@Value.Months()</p>
+}
+
+@code {
+    /// <summary>How many goal years before this one can be picked.</summary>
+    private const int YEARS_BACK = 1;
+
+    /// <summary>How many goal years after this one can be picked.</summary>
+    private const int YEARS_AHEAD = 4;
+
+    private static readonly IReadOnlyList<GoalPeriodKind> KINDS = Enum.GetValues<GoalPeriodKind>();
+
+    /// <summary>The element id of the list of periods, which the ids of the other controls start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Today and the month goal years start, which the periods offered follow from.</summary>
+    [Parameter, EditorRequired]
+    public GoalCalendar Calendar { get; set; } = null!;
+
+    /// <summary>The period picked, one to start with.</summary>
+    [Parameter, EditorRequired]
+    public GoalPeriod Value { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<GoalPeriod> ValueChanged { get; set; }
+
+    /// <summary>The form property the period goes to.</summary>
+    [Parameter]
+    public Expression<Func<GoalPeriod>> ValueExpression { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    /// <summary>The periods as long as the one picked, that one among them even when it lies in no goal year offered.</summary>
+    private IReadOnlyList<GoalPeriod> Periods =>
+        Enumerable.Range(-YEARS_BACK, YEARS_BACK + 1 + YEARS_AHEAD).SelectMany(years => Calendar.Year.Plus(years).PeriodsOf(Value.Kind)).Append(Value).Distinct()
+            .OrderBy(period => period.StartsOn).ToList();
+
+    /// <summary>Picks the period of <paramref name="kind" /> the picked one starts in, or its dates as own dates.</summary>
+    private Task PickKindAsync(GoalPeriodKind kind) =>
+        PickAsync(kind == GoalPeriodKind.Custom
+            ? GoalPeriod.Between(Value.StartsOn, Value.EndsOn)
+            : GoalYear.Of(Value.StartsOn, Calendar.YearStartMonth).PeriodsOf(kind).First(period => Value.StartsOn <= period.EndsOn));
+
+    private async Task PickAsync(GoalPeriod period)
+    {
+        await ValueChanged.InvokeAsync(period);
+        EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
+    }
+}

@@ -7,10 +7,13 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Visibility;
 
-/// <summary>What one person may read.</summary>
+/// <summary>What one person, or an Actor that is no person, may read.</summary>
 public sealed class ReadScope
 {
-    /// <summary>The id of the person the scope belongs to.</summary>
+    /// <summary>The id the scope of an Actor that is no person carries, which no person has.</summary>
+    public const long NOBODY_ID = 0;
+
+    /// <summary>The id of the person the scope belongs to; <see cref="NOBODY_ID" /> for an Actor that is no person.</summary>
     public long PersonId { get; }
 
     /// <summary>Whether the person works on the projects of at least one team.</summary>

@@ -45,7 +45,7 @@ else
                 <div class="workload-weeks" dir="ltr">
                     <ActionButton Id="workload-previous" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronLeft" Text="@Localizer["PreviousWeek"]"
                                   AriaLabel="@Localizer["PreviousWeek"]" OnClick="() => Move(-1)"/>
-                    <span class="workload-range" title="@Range.ToShortDates()"><bdi>@Range.Join(day => day.ToDayAndMonth(workload.CurrentWeek))</bdi></span>
+                    <span class="workload-range"><WrittenDates Range="Range"/></span>
                     <ActionButton Id="workload-next" Class="btn-ghost btn-sm btn-square" Icon="IconName.ChevronRight" Text="@Localizer["NextWeek"]"
                                   AriaLabel="@Localizer["NextWeek"]" OnClick="() => Move(1)"/>
                 </div>

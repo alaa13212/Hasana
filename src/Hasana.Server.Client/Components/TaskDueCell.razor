@@ -44,7 +44,7 @@ else
 
     private string ButtonLabel => Localizer[Task.IsMilestone ? "MilestoneDateOfTask" : "DueDateOfTask", Task.Name.Isolated(), DatesText.Isolated()];
 
-    private string DatesText => Task.DueDate is null ? Localizer["NoDueDate"] : Dated.Dates.ToShortDates();
+    private string DatesText => Task.DueDate is null ? Localizer["NoDueDate"] : Localizer.ShortDates(Dated.Dates, Calendar);
 
     private Task ChangeAsync(DateRange dates) => Editing!.ChangeDatesAsync(Task, Dated.FormFor(dates));
 }

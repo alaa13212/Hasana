@@ -10,7 +10,7 @@ namespace Hasana.Domain.Reviews;
 /// <summary>One asking of a Decision request: what was asked, of whom, and what they answered.</summary>
 [Index(nameof(RequestId), nameof(Number), IsUnique = true)]
 [Index(nameof(DeciderId))]
-public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthorReminded
+public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthorReminded, IAskedRound
 {
     public const int MAX_QUESTION_LENGTH = 500;
 
@@ -80,6 +80,9 @@ public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthor
 
     public List<Attachment> Attachments { get; set; } = new();
 
+    /// <summary>Every ask of a decider or an unrouted team during the round.</summary>
+    public List<RoundAsk> Asks { get; set; } = new();
+
     public DecisionRequest Request { get; set; } = null!;
 
     public Person Author { get; set; } = null!;
@@ -87,6 +90,8 @@ public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthor
     public Person? Decider { get; set; }
 
     public Team? Team { get; set; }
+
+    DateOnly IAskedRound.AnswerDate => AnswerBy;
 
     /// <summary><see cref="AnswerBy" /> with the working days it allows.</summary>
     public ReviewDue AnswerDue => new(AnswerBy, AnswerWorkingDays);

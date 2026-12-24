@@ -239,7 +239,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     [Theory]
     [InlineData("en", new[] { "Incomplete tasks", "Incomplete and recently completed", "Completed tasks", "All tasks" })]
     [InlineData("ar", new[] { "المهام غير المكتملة", "غير المكتملة والمكتملة حديثًا", "المهام المكتملة", "كل المهام" })]
-    public void The_completion_filter_offers_its_four_modes_and_choosing_one_reads_the_project_again_with_it(string code, string[] words)
+    public void The_completion_filter_offers_its_four_modes_and_choosing_one_reads_the_project_again_with_it_or_with_none_for_its_own(string code, string[] words)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = OpenFilter(Show());
@@ -249,7 +249,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         {
             page.Find($"#task-filter-{filter}").Change("on");
 
-            Assert.Equal(filter, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].Filter);
+            Assert.Equal(filter == TaskFilter.All ? null : filter, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].Filter);
         }
     }
 
@@ -488,9 +488,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Name", "Assignee", "Due date", "Status", "Tomorrow")]
-    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "غدًا")]
-    public void The_list_heads_its_columns_and_names_the_person_or_else_the_team_of_each_task(string code, string name, string assignee, string due, string status, string tomorrow)
+    [InlineData("en", "Name", "Assignee", "Due date", "Status", "9 Dec")]
+    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "9 ديسمبر")]
+    public void The_list_heads_its_columns_and_names_the_person_or_else_the_team_of_each_task(string code, string name, string assignee, string due, string status, string date)
     {
         UseLanguage(code);
         TaskRow row = new(21, "Set up the rig", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 12, 9), AssigneeTeamName: "Rigging");
@@ -506,7 +506,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Contains(DefaultServerAnswers.SARA.Name, page.Find("#task-22 .task-cell-lead").TextContent);
         Assert.DoesNotContain("Rigging", page.Find("#task-22 .task-cell-lead").TextContent);
         Assert.Empty(page.Find("#task-23 .task-cell-lead").TextContent.Trim());
-        Assert.Equal(tomorrow, page.Find("#task-21 .task-cell-due").TextContent.Trim());
+        Assert.Equal(date, page.Find("#task-21 .task-cell-due").TextContent.Trim());
         AssertFitsAPhone(page);
     }
 

@@ -12,7 +12,8 @@ namespace Hasana.Server.Apis.SignIn;
 
 /// <summary>
 ///     A session kept in a sealed cookie, which ends <see cref="LIFETIME" /> after its last use and is re-checked every
-///     <see cref="SessionRecheck.INTERVAL" />; an agent's call has its person, and no cookie.
+///     <see cref="SessionRecheck.INTERVAL" />; an agent's call has its person, and no cookie. Outside a request, such as in
+///     a background job, it is nobody's.
 /// </summary>
 internal sealed class CookieSession(IHttpContextAccessor accessor, TimeProvider clock) : ICurrentSession
 {
@@ -28,9 +29,9 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, TimeProvider 
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("A session exists only inside an HTTP request.");
 
     public long? PersonId =>
-        long.TryParse(Http.User.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out long id) ? id : null;
+        long.TryParse(accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out long id) ? id : null;
 
-    public bool IsAgent => Http.User.HasClaim(claim => claim.Type == AgentClaims.ACCESS);
+    public bool IsAgent => accessor.HttpContext?.User.HasClaim(claim => claim.Type == AgentClaims.ACCESS) ?? false;
 
     /// <summary>Sets the cookie's name, lifetime and protections, and answers the HTTP API with 401 and 403 instead of redirects.</summary>
     public static void Configure(CookieAuthenticationOptions options)

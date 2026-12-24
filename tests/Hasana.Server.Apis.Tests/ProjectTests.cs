@@ -4,6 +4,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
@@ -144,7 +145,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
     }
 
     [Fact]
-    public async Task A_Delivery_project_shows_every_task_by_default_and_a_Backlog_the_open_and_recently_closed()
+    public async Task A_Delivery_project_shows_every_task_by_default_and_a_Backlog_the_open_and_recently_closed_or_on_its_Calendar_the_open()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
         long art = await workspace.CreateTeamAsync("Art");
@@ -174,6 +175,14 @@ public sealed class ProjectTests(PostgresContainer postgres)
         Assert.Equal(["Old", "Recent", "Open"], Names(deliveryView));
         Assert.Equal(["Recent", "Open"], Names(backlogView));
         Assert.Equal(["Old", "Recent", "Open"], Names(backlogAll));
+
+        ProjectDetail deliveryCalendar = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = delivery, Layout = ViewLayout.Calendar }, Ct);
+        ProjectDetail backlogCalendar = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog, Layout = ViewLayout.Calendar }, Ct);
+        ProjectDetail backlogCalendarAll = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog, Layout = ViewLayout.Calendar, Filter = TaskFilter.All }, Ct);
+        Assert.Equal((TaskFilter.All, TaskFilter.Incomplete), (deliveryCalendar.Filter, backlogCalendar.Filter));
+        Assert.Equal(["Old", "Recent", "Open"], Names(deliveryCalendar));
+        Assert.Equal(["Open"], Names(backlogCalendar));
+        Assert.Equal(["Old", "Recent", "Open"], Names(backlogCalendarAll));
     }
 
     [Fact]

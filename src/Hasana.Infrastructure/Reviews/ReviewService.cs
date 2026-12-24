@@ -276,7 +276,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             string teamName = await reviewers.PrepareRoutingAsync(task,
                 new RoutingValidation(deliverable.TeamId!.Value, deliverable.CurrentRound.AuthorId, targetId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
                 cancellationToken);
-            ReviewTransition transition = new ReviewedTask(task, state).RouteWork(deliverable, new ReviewRouting(targetId, teamName));
+            ReviewTransition transition = new ReviewedTask(task, state).RouteWork(deliverable, new ReviewRouting(targetId, teamName, clock.GetUtcNow()));
             deliverable.CurrentRound.StartDueOver(await calendars.ReadCalendarAsync(clock, cancellationToken));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceReviewRequestedAsync(task, [new ReviewAsk(deliverable.CurrentRound, [targetId])], cancellationToken);
@@ -306,7 +306,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (candidates.All(person => person.Id != targetId))
                 throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
 
-            ReviewTransition transition = new ReviewedTask(task, state).HandWork(deliverable, new ReviewHandOff(callerId, targetId));
+            ReviewTransition transition = new ReviewedTask(task, state).HandWork(deliverable, new ReviewHandOff(callerId, targetId, clock.GetUtcNow()));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceReviewHandedAsync(task, new ReviewHandOffNotice(deliverable.CurrentRound, targetId), cancellationToken);
         }, cancellationToken);

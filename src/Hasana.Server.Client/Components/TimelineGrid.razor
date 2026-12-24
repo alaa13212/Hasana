@@ -1,5 +1,4 @@
 @using Hasana.Application.Projects
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
@@ -10,7 +9,6 @@
         <div class="timeline-grid-head" role="row">
             <span role="columnheader">@Localizer["TaskNameColumn"]</span>
             <span role="columnheader">@Localizer["Assignee"]</span>
-            <span role="columnheader">@Localizer["StartDate"]</span>
             <span role="columnheader">@Localizer["DueDate"]</span>
         </div>
         <div class="timeline-body" role="rowgroup">
@@ -34,8 +32,7 @@
                             }
                         </span>
                         <span role="cell"><UserText Text="@(task.Assignee?.Name ?? string.Empty)"/></span>
-                        <span role="cell" title="@task.StartDate?.ToShortDate()">@ShortDay(task.StartDate)</span>
-                        <span role="cell" class="@(task.IsLate ? "text-error" : null)" title="@task.DueDate?.ToShortDate()">@ShortDay(task.DueDate)</span>
+                        <span role="cell"><TaskDue Task="task"/></span>
                     </div>
                 }
                 else
@@ -58,10 +55,6 @@
     [Parameter]
     public EventCallback<long> OnOpenName { get; set; }
 
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
-
     /// <summary>Runs with the subtasks to expand or fold.</summary>
     [Parameter]
     public EventCallback<ParentTask> OnToggle { get; set; }
@@ -69,6 +62,4 @@
     /// <summary>The id of the task whose pane is open; null for none.</summary>
     [Parameter]
     public long? OpenTaskId { get; set; }
-
-    private string? ShortDay(DateOnly? day) => day is { } known ? Localizer.ShortDate(known, Calendar) : null;
 }

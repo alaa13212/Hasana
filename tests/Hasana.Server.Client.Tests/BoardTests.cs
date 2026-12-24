@@ -237,7 +237,7 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
         Assert.Empty(page.FindAll("#board"));
-        Assert.Equal(["/projects/1?view=overview", "/projects/1", "/projects/1?view=board", "/projects/1?view=timeline", "/projects/1?view=decisions"], page.FindAll("#view-tabs a").Select(tab => tab.GetAttribute("href")));
+        Assert.Equal(["/projects/1?view=overview", "/projects/1", "/projects/1?view=board", "/projects/1?view=calendar", "/projects/1?view=timeline", "/projects/1?view=decisions"], page.FindAll("#view-tabs a").Select(tab => tab.GetAttribute("href")));
         Assert.Contains("tab-active", page.Find("#view-list").ClassList);
     }
 

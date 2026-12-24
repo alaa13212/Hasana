@@ -125,9 +125,9 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         MyTasks mine = await myWork.GetMyTasksAsync(new MyTasksQuery { Where = query.Where, Offset = offset, Count = AgentPage<AgentTaskRow>.SIZE + 1 }, cancellationToken);
         List<AgentTaskRow> rows =
         [
-            .. PartOf(mine.YourMove, AgentMyTasksPart.YourMove),
-            .. PartOf(mine.WaitingOnOthers, AgentMyTasksPart.WaitingOnOthers),
-            .. PartOf(mine.CompletedThisWeek, AgentMyTasksPart.CompletedThisWeek),
+            .. mine.Groups.SelectMany(group => RowsOf(group.YourMove, AgentTaskPlaceReadout.InPart(AgentMyTasksPart.YourMove, group.Name))),
+            .. mine.Groups.SelectMany(group => RowsOf(group.WaitingOnOthers, AgentTaskPlaceReadout.InPart(AgentMyTasksPart.WaitingOnOthers, group.Name))),
+            .. mine.Groups.SelectMany(group => RowsOf(group.CompletedThisWeek, AgentTaskPlaceReadout.InPart(AgentMyTasksPart.CompletedThisWeek, group.Name))),
         ];
         bool hasMore = rows.Count > AgentPage<AgentTaskRow>.SIZE;
         return new AgentPage<AgentTaskRow>(rows.Take(AgentPage<AgentTaskRow>.SIZE).ToList(), hasMore ? (offset + AgentPage<AgentTaskRow>.SIZE).ToString(CultureInfo.InvariantCulture) : null);
@@ -146,7 +146,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             await richText.NameForAgentAsync(stored.NextSteps, view.CanEdit, cancellationToken), view.Progress);
     }
 
-    private static IEnumerable<AgentTaskRow> PartOf(IEnumerable<MyTaskRow> rows, AgentMyTasksPart part) => rows.Select(row => AgentTaskRow.From(row.Task, AgentTaskPlaceReadout.InPart(part)));
+    private static IEnumerable<AgentTaskRow> RowsOf(IEnumerable<MyTaskRow> rows, AgentTaskPlaceReadout place) => rows.Select(row => AgentTaskRow.From(row.Task, place));
 
     private static SearchGroup<TOut> Show<TIn, TOut>(SearchGroup<TIn> group, Func<TIn, TOut> show) => new(group.Items.Select(show).ToList(), group.Total);
 

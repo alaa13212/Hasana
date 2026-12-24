@@ -1,0 +1,91 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="question-pane" IsSheet="true" Label="@Localizer["QuestionLabel"]" CloseId="close-question" CloseText="@Localizer["Close"]" OnClose="OnClose">
+    <Bar>
+        <h2 class="text-muted text-sm font-medium">@Localizer.Name(Question.Kind)</h2>
+    </Bar>
+    <ChildContent>
+        <div @key="Question" class="task-pane-body flex flex-1 flex-col gap-6 overflow-y-auto p-5">
+            <div class="field-form">
+                <TextField Id="@LABEL_ID" Label="@Localizer[IsHeading ? "HeadingLabel" : "QuestionLabel"]" IsWrapping="true" InputClass="min-h-10" @bind-Value="Question.Label"/>
+                <TextField Id="question-help" Label="@Localizer[IsHeading ? "HeadingText" : "QuestionHelp"]" IsMultiline="true" @bind-Value="Question.HelpText"/>
+                @if (Question.Fills == FormAnswerPlace.Description)
+                {
+                    <EnumField TEnum="FormQuestionKind" Id="question-kind" Label="@Localizer["QuestionKindLabel"]" Value="Question.Kind" ValueChanged="ChangeKind" ValueExpression="() => Question.Kind"/>
+                }
+            </div>
+            @if (!IsHeading)
+            {
+                <dl class="fact-list">
+                    <dt>@Localizer["QuestionFills"]</dt>
+                    <dd id="question-fills">@Localizer.Name(Question.Fills)</dd>
+                </dl>
+                @if (Question.Fills == FormAnswerPlace.Name)
+                {
+                    <p id="question-always-required" class="field-hint">@Localizer["NameQuestionRequired"]</p>
+                }
+                else
+                {
+                    <ToggleField Id="question-required" Label="@Localizer["QuestionRequired"]" @bind-Value="Question.IsRequired"/>
+                }
+            }
+            <div class="flex flex-wrap gap-2">
+                <ActionButton Id="question-up" Class="btn-sm" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="Place == 0" OnClick="() => MoveAsync(-1)"/>
+                <ActionButton Id="question-down" Class="btn-sm" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]" IsDisabled="Place == Content.Questions.Count - 1" OnClick="() => MoveAsync(1)"/>
+                @if (Question.Fills != FormAnswerPlace.Name)
+                {
+                    <ActionButton Id="question-remove" Class="btn-ghost btn-sm" LeadingIcon="IconName.Trash" Text="@Localizer["RemoveQuestion"]" OnClick="RemoveAsync"/>
+                }
+            </div>
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    /// <summary>The element id of the box that holds the question's words.</summary>
+    public const string LABEL_ID = "question-label";
+
+    /// <summary>The Form's texts and questions, among which the question moves.</summary>
+    [Parameter, EditorRequired]
+    public FormContentForm Content { get; set; } = null!;
+
+    /// <summary>The question the settings change.</summary>
+    [Parameter, EditorRequired]
+    public FormQuestionForm Question { get; set; } = null!;
+
+    /// <summary>Closes the settings.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Runs once the question has moved or is removed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private bool IsHeading => Question.Kind == FormQuestionKind.Heading;
+
+    private int Place => Content.Questions.IndexOf(Question);
+
+    private void ChangeKind(FormQuestionKind kind)
+    {
+        Question.Kind = kind;
+        Question.IsRequired &= kind != FormQuestionKind.Heading;
+    }
+
+    private Task MoveAsync(int step)
+    {
+        int place = Place;
+        Content.Questions.RemoveAt(place);
+        Content.Questions.Insert(place + step, Question);
+        return OnChanged.InvokeAsync();
+    }
+
+    private async Task RemoveAsync()
+    {
+        Content.Questions.Remove(Question);
+        await OnChanged.InvokeAsync();
+        await OnClose.InvokeAsync();
+    }
+}

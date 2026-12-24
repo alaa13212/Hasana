@@ -274,7 +274,7 @@
     {
         @if (deliverable is { IsPending: true, DueDate: { } due })
         {
-            <p id="deliverable-due-@deliverable.Id" class="@($"review-due {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())" title="@due.ToShortDate()">@Localizer["ReviewDueOn", Calendar?.Today is { } today ? Localizer.ShortDate(due, today) : due.ToShortDate()]</p>
+            <p id="deliverable-due-@deliverable.Id" class="@($"review-due {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())">@Localizer["ReviewDueOn", Localizer.ShortDate(due, Calendar)]</p>
         }
     };
 

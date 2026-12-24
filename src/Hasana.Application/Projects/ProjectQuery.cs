@@ -2,16 +2,20 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Views;
 
 namespace Hasana.Application.Projects;
 
-/// <summary>What opening a project's List, Board or Timeline view asks: the project and the completion filter, or null for the project's default.</summary>
+/// <summary>What opening a project's List, Board, Timeline or Calendar view asks: the project and the completion filter, or null for the default of the project's kind in <see cref="Layout" />.</summary>
 public sealed class ProjectQuery
 {
     public long ProjectId { get; set; }
 
     /// <summary>Whether to read only what the page header shows, leaving the tasks out: the Overview lists none.</summary>
     public bool IsHeaderOnly { get; set; }
+
+    /// <summary>The layout the tasks are read for.</summary>
+    public ViewLayout Layout { get; set; }
 
     /// <summary>Whether to read what the caller may do to the dates of the project's open tasks shown, as the Timeline does.</summary>
     public bool ShouldReadDateRights { get; set; }
@@ -21,6 +25,9 @@ public sealed class ProjectQuery
 
     /// <summary>Whether to also read which of the tasks shown have subtasks to expand and the subtasks of those expanded.</summary>
     public bool ShouldReadSubtasks { get; set; }
+
+    /// <summary>Whether to also read the names of the tasks that those the project lists are subtasks of.</summary>
+    public bool ShouldReadParentNames { get; set; }
 
     /// <summary>The ids of the tasks whose subtasks the caller expanded on their own screen; left aside for a caller who expands them for everyone.</summary>
     public List<long> ExpandedTaskIds { get; set; } = [];

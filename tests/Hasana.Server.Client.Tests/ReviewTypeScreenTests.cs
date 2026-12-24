@@ -11,6 +11,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -140,7 +141,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         IRenderedComponent<TeamPolicyChangeList> list = Render<TeamPolicyChangeList>(parameters => parameters
             .Add(component => component.Changes, new[] { new PolicyChange { Policy = TeamPolicy.ReviewTypes, To = record, ChangedBy = "Lina Haddad" } }));
         IRenderedComponent<ActivitySentence> returned = Render<ActivitySentence>(parameters => parameters.Add(component => component.Entry,
-            new ActivityView(DefaultServerAnswers.SAAD, DateTimeOffset.UnixEpoch, ActivityKind.ReturnedOnApprovalToIntake, null, "Art", null)));
+            new ActivityView(DefaultServerAnswers.SAAD.AsActor(), DateTimeOffset.UnixEpoch, ActivityKind.ReturnedOnApprovalToIntake, null, "Art", null)));
 
         Assert.Contains("Rework", list.Markup);
         Assert.Contains("Never", list.Markup);

@@ -103,6 +103,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         {
             DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
             Parents = parents,
+            ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
         });
     }
 
@@ -379,7 +380,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
     private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken) =>
         ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query,
-            query.Filter ?? project.DefaultFilter, query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, [], ProjectDependencies.None, await TodayAsync(cancellationToken)));
+            query.Filter ?? Project.DefaultFilterOf(project.Kind, query.Layout), query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, [], ProjectDependencies.None, await TodayAsync(cancellationToken)));
 
     private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
 

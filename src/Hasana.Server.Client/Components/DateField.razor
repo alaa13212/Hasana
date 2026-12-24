@@ -1,11 +1,9 @@
 @using Hasana.Domain.Calendar
-@using Hasana.Server.Client.Extensions
-@inject IStringLocalizer<Strings> Localizer
 
 @if (CanEdit && Calendar is not null)
 {
     <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" IsClearable="true" IsIconShown="IsIconShown" HasShortcuts="HasShortcuts" Placeholder="@Placeholder"
-                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsShort="IsShort"/>
+                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsLate="IsLate"/>
 }
 else
 {
@@ -13,7 +11,16 @@ else
     {
         <Icon Name="IconName.Calendar" Class="property-icon size-4"/>
     }
-    <span id="@Id" class="@($"text-sm {Colour}")" title="@(Value is null || !IsShort ? null : Dates.ToShortDates())">@(Value is null ? Placeholder : IsShort ? Localizer.ShortDates(Dates, Calendar) : Dates.ToShortDates())</span>
+    <span id="@Id" class="@($"text-sm {Colour}")">
+        @if (Value is null)
+        {
+            @Placeholder
+        }
+        else
+        {
+            <WrittenDates Range="Dates" IsLate="IsLate"/>
+        }
+    </span>
 }
 
 @code {
@@ -49,15 +56,11 @@ else
     [Parameter]
     public EventCallback<DateRange> RangeChanged { get; set; }
 
-    /// <summary>Whether the date is written as read today, such as "Tomorrow" or "24 Dec", instead of whole.</summary>
-    [Parameter]
-    public bool IsShort { get; set; }
-
     /// <summary>What shows while there is no date.</summary>
     [Parameter]
     public string? Placeholder { get; set; }
 
-    /// <summary>Whether a late date is shown: red.</summary>
+    /// <summary>Whether the date has passed, which shows it red.</summary>
     [Parameter]
     public bool IsLate { get; set; }
 
@@ -83,6 +86,5 @@ else
 
     private DateRange Dates => new(Start, Value);
 
-    /// <summary>Red when late, muted while unset or muted.</summary>
-    private string? Colour => IsLate ? "text-error font-medium" : Value is null || IsMuted ? "text-muted" : null;
+    private string? Colour => Value is null || IsMuted ? "text-muted" : null;
 }

@@ -1,4 +1,5 @@
 using System.Net;
+using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -7,6 +8,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Teams;
@@ -88,6 +90,23 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.True(admin?.IsWorkspaceAdmin);
         Assert.False(former?.IsWorkspaceAdmin);
+    }
+
+    [Fact]
+    public async Task An_Organisation_goals_owner_who_stops_being_workspace_admin_is_cleared()
+    {
+        await SwitchToGroupsAsync();
+        CookieContainer sara = new();
+        SignedInPerson? admin = await _server.SignInThroughProviderAsync(sara, SARA with { Groups = ["directory-admins"] });
+        IGoalService goals = _server.Api<IGoalService>(sara);
+        long goal = await goals.CreateGoalAsync(new NewGoalForm { Name = "Enter Egypt", Period = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1) }, Ct);
+        Assert.Equal(admin?.Id, (await goals.GetGoalAsync(goal, Ct)).Owner?.Id);
+
+        await _server.SignInThroughProviderAsync(sara, SARA);
+
+        GoalDetail detail = await goals.GetGoalAsync(goal, Ct);
+        Assert.Null(detail.Owner);
+        Assert.Equal((GoalActivityKind.OwnerChanged, null, admin?.Id), (detail.LatestActivity[0].Kind, detail.LatestActivity[0].Actor, detail.LatestActivity[0].FromOwner?.Id));
     }
 
     [Fact]

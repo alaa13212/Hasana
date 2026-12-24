@@ -1,6 +1,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
-<dialog id="@Id" class="modal" aria-labelledby="@TitleId">
+<dialog id="@Id" class="modal" aria-labelledby="@TitleId" @onclose="OnClosed">
     <div class="modal-box dialog-box @BoxClass">
         <div class="dialog-bar">
             <h2 id="@TitleId" class="dialog-title">@Title</h2>
@@ -13,6 +13,10 @@
     <form method="dialog" class="modal-backdrop">
         <button tabindex="-1">@Localizer["Close"]</button>
     </form>
+    @if (HoldsUndo)
+    {
+        <UndoOutlet/>
+    }
 </dialog>
 
 @code {
@@ -31,6 +35,14 @@
     /// <summary>The dialog's body.</summary>
     [Parameter, EditorRequired]
     public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Whether the message that offers to undo a change stands in the dialog, as it must while the dialog is open for one made there to be undone.</summary>
+    [Parameter]
+    public bool HoldsUndo { get; set; }
+
+    /// <summary>Runs when the dialog closes.</summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
 
     private string TitleId => $"{Id}-title";
 }

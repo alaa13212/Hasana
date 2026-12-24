@@ -1,5 +1,4 @@
-<button id="@Id" type="submit" form="@FormId" class="btn @Class" disabled="@IsSending"
-        @onmousedown="() => OnPressing.InvokeAsync(true)" @onmouseup="() => OnPressing.InvokeAsync(false)" @onmouseleave="() => OnPressing.InvokeAsync(false)">@Text</button>
+<button id="@Id" type="submit" form="@FormId" class="btn @Class" disabled="@IsSending">@Text</button>
 
 @code {
     /// <summary>The button's element id; null for none.</summary>
@@ -21,8 +20,4 @@
     /// <summary>Whether the form is being sent, when the button is off.</summary>
     [Parameter]
     public bool IsSending { get; set; }
-
-    /// <summary>Runs with true as the mouse presses the button and with false as it lets go or leaves.</summary>
-    [Parameter]
-    public EventCallback<bool> OnPressing { get; set; }
 }

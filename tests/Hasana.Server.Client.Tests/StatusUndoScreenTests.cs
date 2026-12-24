@@ -81,7 +81,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
-            new MyTasks([new MyTaskRow(new TaskRow(21, RIG, WorkStatus.InProgress, 0), null, true)], [], []));
+            MyTaskLists.Of(new MyTaskRow(new TaskRow(21, RIG, WorkStatus.InProgress, 0), null, true)));
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
 
         ShowMyTasks().Find("#my-task-21 .check-circle").Click();
