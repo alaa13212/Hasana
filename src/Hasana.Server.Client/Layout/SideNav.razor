@@ -38,7 +38,7 @@
                         <summary class="nav-group-title">@Localizer["WorkspaceAdminMenu"]</summary>
                         <ul>
                             <SideNavLink Href="@OrganisationSettingsPage.ROUTE" Text="@Localizer["OrganisationSettings"]" Icon="IconName.Settings"/>
-                            <SideNavLink Href="@PeoplePage.ROUTE" Text="@Localizer["People"]" Icon="IconName.Person"/>
+                            <SideNavLink Href="@PeoplePage.ROUTE" Match="NavLinkMatch.All" Text="@Localizer["People"]" Icon="IconName.Person"/>
                             <SideNavLink Href="@InvitesPage.ROUTE" Text="@Localizer["InvitePeople"]" Icon="IconName.Invite"/>
                             <SideNavLink Id="nav-sign-in-provider" Href="@SignInProviderPage.ROUTE.TrimStart('/')" Text="@Localizer["SignInProvider"]" Icon="IconName.Key"/>
                             <SideNavLink Id="nav-team-source" Href="@TeamSourcePage.ROUTE.TrimStart('/')" Text="@Localizer["TeamSource"]" Icon="IconName.Exchange"/>
@@ -55,8 +55,9 @@
 </div>
 
 @code {
+    /// <summary>Where the admin places start, apart from the list of people, under whose address each person's page stands.</summary>
     private static readonly string[] ADMIN_ROUTES =
-        [OrganisationSettingsPage.ROUTE, PeoplePage.ROUTE, InvitesPage.ROUTE, SignInProviderPage.ROUTE, TeamSourcePage.ROUTE, AgentConnectionsPage.ROUTE, DeletedPage.ROUTE, GitHubRoutes.SETTINGS_PAGE, RawCrawlRoutes.PAGE];
+        [OrganisationSettingsPage.ROUTE, InvitesPage.ROUTE, SignInProviderPage.ROUTE, TeamSourcePage.ROUTE, AgentConnectionsPage.ROUTE, DeletedPage.ROUTE, GitHubRoutes.SETTINGS_PAGE, RawCrawlRoutes.PAGE];
 
     /// <summary>The person signed in, whose rights decide which places are listed.</summary>
     [CascadingParameter]
@@ -68,7 +69,7 @@
         get
         {
             string path = "/" + Navigation.PagePath();
-            return ADMIN_ROUTES.Any(route => path.StartsWith(route, StringComparison.OrdinalIgnoreCase));
+            return path.Equals(PeoplePage.ROUTE, StringComparison.OrdinalIgnoreCase) || ADMIN_ROUTES.Any(route => path.StartsWith(route, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

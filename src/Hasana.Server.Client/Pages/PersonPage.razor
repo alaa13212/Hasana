@@ -1,0 +1,314 @@
+@attribute [Route(PersonPage.ROUTE)]
+@inherits AddressedPageBase<PersonPageAddress>
+@using Hasana.Application.Filtering
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Projects
+@using Hasana.Domain.Tasks
+@using Hasana.Domain.Views
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
+@inject IPersonPageService People
+@inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
+@inject IBrowserDocument Document
+@inject IOrganisationCalendar OrganisationCalendar
+@inject NavigationManager Navigation
+
+@if (IsMissing && Refusal == Application.Refusals.Refusal.UnknownPerson)
+{
+    <PageHeading Text="@Localizer["PersonNotFound"]"/>
+}
+else
+{
+    <PaneLayout>
+        <ChildContent>
+            @if (_page is { } person)
+            {
+                <PageHeading Text="@person.Name" IsTyped="true" PersonId="person.Id" Facts="@(person.Teams.Count > 0 ? TeamsOf(person) : null)">
+                    <Beside>
+                        @if (person.IsDeactivated)
+                        {
+                            <span id="person-deactivated" class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
+                        }
+                    </Beside>
+                </PageHeading>
+            }
+
+            <RefusalAlert Refusal="Refusal"/>
+            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+
+            <div class="view-bar">
+                @if (!_isPhone)
+                {
+                    <ViewTabs Id="view-tabs">
+                        <ViewTab Id="view-list" IsSelected="!IsBoard" Href="@PathWith(ViewLayout.List, OpenTask)" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
+                        <ViewTab Id="view-board" IsSelected="IsBoard" Href="@PathWith(ViewLayout.Board, OpenTask)" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
+                    </ViewTabs>
+                }
+                <div class="view-tools">
+                    <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"/>
+                    <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["LastAssigned"]" OnSort="WriteSort"/>
+                </div>
+            </div>
+
+            @if (_page is null)
+            {
+                @if (Refusal is null)
+                {
+                    <Loading Shape="@(IsBoard ? LoadingShape.Cards : LoadingShape.Table)" RowCount="8"/>
+                }
+            }
+            else
+            {
+                PersonDetail shown = ShownSort == TaskSort.DueDate ? _page.ByDueDate() : _page;
+                foreach (LiveItem item in Holding(_page))
+                {
+                    <LiveWatch @key="item" Item="item" OnChanged="ReloadAsync"/>
+                }
+                @if (shown.Groups.Count == 0)
+                {
+                    <EmptyLine Id="no-open-tasks" Text="@Localizer[IsFiltered ? "NoFilterResults" : "NoOpenTasksToShow"]" Action="@(IsFiltered ? ClearFilter : null)"/>
+                }
+                @if (IsBoard)
+                {
+                    <div id="person-board" class="board flex snap-x gap-3 overflow-x-auto pb-3">
+                        @foreach (PersonTaskGroup group in shown.Groups)
+                        {
+                            string heading = $"person-column-heading-{group.Kind}";
+                            <section @key="group.Kind" id="@($"person-column-{group.Kind}")" class="board-column snap-start" aria-labelledby="@heading">
+                                <div class="section-heading">
+                                    <h2 id="@heading" class="section-title">@Localizer.Name(group.Kind)<span class="section-count">@group.Rows.Count</span></h2>
+                                </div>
+                                @Cards(group.Rows)
+                            </section>
+                        }
+                        @if (shown.CompletedThisWeek.Count > 0)
+                        {
+                            <section @key="COMPLETED_KEY" class="board-column snap-start" aria-label="@Localizer["CompletedThisWeek"]">
+                                @CompletedFold(shown.CompletedThisWeek, Cards)
+                            </section>
+                        }
+                    </div>
+                }
+                else if (shown.Groups.Count > 0 || shown.CompletedThisWeek.Count > 0)
+                {
+                    <div class="task-table my-task-table">
+                        <TaskRowEditing Source="_page" Tasks="AllRows(_page).Select(row => row.Task)" OnChanged="ReloadAsync">
+                            <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
+                            @foreach (PersonTaskGroup group in shown.Groups)
+                            {
+                                string id = $"person-group-{group.Kind}";
+                                <section @key="group.Kind" id="@id" class="task-section">
+                                    <TaskGroupHeading Id="@id" Text="@Localizer.Name(group.Kind)" Count="group.Rows.Count" IsFolded="_folded.Contains(group.Kind)" OnFold="() => Turn(group.Kind)"/>
+                                    <div hidden="@_folded.Contains(group.Kind)">
+                                        @Rows(group.Rows)
+                                    </div>
+                                </section>
+                            }
+                            @if (shown.CompletedThisWeek.Count > 0)
+                            {
+                                @CompletedFold(shown.CompletedThisWeek, Rows)
+                            }
+                        </TaskRowEditing>
+                    </div>
+                }
+                <RowHighlight @key="IsBoard" Rows="VisibleRows(shown)" IsPaneOpen="OpenTask is not null"/>
+            }
+        </ChildContent>
+        <Pane>
+            <OpenTaskPane TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
+        </Pane>
+    </PaneLayout>
+}
+
+@code {
+    /// <summary>Where a person's page lives.</summary>
+    public const string ROUTE = $"{PersonLink.ROOT}/{{PersonId:long}}";
+
+    private const string TASK_QUERY = "task";
+    private const string COMPLETED_KEY = "completed";
+
+    private static readonly IReadOnlyList<TaskSort> SORTS = [TaskSort.Position, TaskSort.DueDate];
+
+    /// <summary>The groups the reader folded away on this visit.</summary>
+    private readonly HashSet<PersonTaskGroupKind> _folded = [];
+
+    private StatusGuard _guard = null!;
+    private PersonDetail? _page;
+    private bool _isPhone;
+
+    /// <summary>Whether the reader left the fold of closed tasks open; null until they turn it.</summary>
+    private bool? _isCompletedOpen;
+
+    /// <summary>The id of the person the page is about.</summary>
+    [Parameter]
+    public long PersonId { get; set; }
+
+    /// <summary>The filter builder's conditions as the address writes them; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
+    public string? Where { get; set; }
+
+    /// <summary>The sort order as the address writes it; null for the last assigned first.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = SortAddress.QUERY)]
+    public string? SortText { get; set; }
+
+    /// <summary>The id of the task whose pane the address opens; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
+    public long? OpenTask { get; set; }
+
+    /// <summary>How the tasks are shown: "board" for columns, anything else for a list.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
+    public string? View { get; set; }
+
+    protected override PersonPageAddress Address => new(PersonId, FilterAddress.Write(FilterAddress.Read(Where)));
+
+    /// <summary>The layout the address names, which a phone does not follow.</summary>
+    private ViewLayout Layout => LayoutAddress.Read(View) == ViewLayout.Board ? ViewLayout.Board : ViewLayout.List;
+
+    private bool IsBoard => !_isPhone && Layout == ViewLayout.Board;
+
+    private TaskSort ShownSort => SortAddress.Read(SortText)?.Sort == TaskSort.DueDate ? TaskSort.DueDate : TaskSort.Position;
+
+    /// <summary>Whether the page shows a filter that can be run.</summary>
+    private bool IsFiltered => Address.Where is not null;
+
+    /// <summary>Whether the closed tasks show: as the reader left their fold, or by themselves while a filter is on.</summary>
+    private bool IsCompletedOpen => _isCompletedOpen ?? IsFiltered;
+
+    private RenderFragment ClearFilter => @<ActionButton Id="clear-filter" Class="btn-link btn-sm" Text="@Localizer["FilterClear"]" OnClick="() => WriteFilter(null)"/>;
+
+    protected override async Task OnInitializedAsync() => DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
+
+    protected override void Forget()
+    {
+        _isCompletedOpen = null;
+        if (_page?.Id == PersonId)
+            return;
+
+        _page = null;
+        _folded.Clear();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        await OrganisationCalendar.ReadAsync(cancellationToken);
+        _page = await People.GetPageAsync(new PersonPageQuery { PersonId = PersonId, Where = FilterAddress.Read(Where) }, cancellationToken);
+    }
+
+    private static string RowId(PersonTaskRow row) => $"person-task-{row.Task.Id}";
+
+    private static string CardId(PersonTaskRow row) => $"person-card-{row.Task.Id}";
+
+    private static IEnumerable<PersonTaskRow> AllRows(PersonDetail page) => page.Groups.SelectMany(group => group.Rows).Concat(page.CompletedThisWeek);
+
+    /// <summary>What tells that a task of <paramref name="page" /> changed: the project it opens in, or the task itself when the reader may open none.</summary>
+    private static IEnumerable<LiveItem> Holding(PersonDetail page) => AllRows(page)
+        .Select(row => row.ProjectId is { } projectId ? new LiveItem(LiveItemKind.Project, projectId) : new LiveItem(LiveItemKind.Task, row.Task.Id)).Distinct();
+
+    /// <summary>The teams of <paramref name="person" />, each a link to its page.</summary>
+    private RenderFragment TeamsOf(PersonDetail person) => __builder =>
+    {
+        <span class="sr-only">@Localizer["Teams"]</span>
+        foreach (PersonTeam team in person.Teams)
+        {
+            @if (team != person.Teams[0])
+            {
+                <span aria-hidden="true">·</span>
+            }
+            <a class="person-team link link-hover" href="@TeamLink.PathOf(team.Id)"><UserText Text="@team.Name"/></a>
+        }
+    };
+
+    private RenderFragment Rows(IReadOnlyList<PersonTaskRow> rows) =>
+        @<ItemList TItem="PersonTaskRow" Items="rows" EmptyText="" IsPlain="true" ItemId="RowId" ItemKey="row => row.Task.Id" ItemClass="@(row => $"row-linked {StateOf(row, "task-row-open")}")">
+            <ItemTemplate Context="row">
+                <div class="task-cell-name">
+                    <CompletionCheck Task="row.Task" CanEdit="row.CanChange" OnToggle="isDone => ToggleAsync(row, isDone)"/>
+                    <div class="task-name-line">
+                        <a class="task-name row-link" href="@PathWith(Layout, row.Task.Id)" title="@row.Task.Name" aria-current="@(row.Task.Id == OpenTask ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
+                        <TaskFlags Task="row.Task"/>
+                    </div>
+                </div>
+                <TaskRowCells Task="row.Task"><Lead><TaskProjectCell Name="@row.ProjectName"/></Lead></TaskRowCells>
+            </ItemTemplate>
+        </ItemList>;
+
+    private RenderFragment Cards(IReadOnlyList<PersonTaskRow> rows) =>
+        @<div class="board-cards">
+            @foreach (PersonTaskRow row in rows)
+            {
+                <article @key="row.Task.Id" id="@CardId(row)" class="board-card row-linked @StateOf(row, "board-card-open")">
+                    <TaskCard Task="row.Task" CanEdit="row.CanChange" IsAssigneeShown="false" AreLikesShown="false" OnToggle="isDone => ToggleAsync(row, isDone)">
+                        <a class="row-link card-link link" href="@PathWith(Layout, row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
+                    </TaskCard>
+                </article>
+            }
+        </div>;
+
+    /// <summary>The fold of the tasks closed in the last 7 days, which <paramref name="content" /> shows while it is open.</summary>
+    private RenderFragment CompletedFold(IReadOnlyList<PersonTaskRow> rows, RenderFragment<IReadOnlyList<PersonTaskRow>> content) =>
+        @<MyTaskFoldSection Id="person-completed" Kind="MyTaskFoldKind.CompletedThisWeek" Count="rows.Count" IsOpen="IsCompletedOpen" OnTurn="() => _isCompletedOpen = !IsCompletedOpen">
+            @content(rows)
+        </MyTaskFoldSection>;
+
+    /// <summary>The classes of a task that is closed or, with <paramref name="openClass" />, whose pane is open.</summary>
+    private string StateOf(PersonTaskRow row, string openClass) => $"{(row.Task.Id == OpenTask ? openClass : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)}";
+
+    /// <summary>The tasks that show, group by group with the closed ones last, as Shortcuts act on them.</summary>
+    private List<ShortcutTarget> VisibleRows(PersonDetail page) =>
+    [
+        .. page.Groups.Where(group => IsBoard || !_folded.Contains(group.Kind)).SelectMany(group => group.Rows.Select(row => TargetOf(row, group.Kind.ToString()))),
+        .. IsCompletedOpen ? page.CompletedThisWeek.Select(row => TargetOf(row, COMPLETED_KEY)) : [],
+    ];
+
+    private ShortcutTarget TargetOf(PersonTaskRow row, string column) => new(IsBoard ? CardId(row) : RowId(row), row.Task.Id, () => InvokeAsync(() => Open(row.Task.Id)))
+    {
+        IsOpen = row.Task.Id == OpenTask,
+        Column = IsBoard ? column : null,
+    };
+
+    private void Turn(PersonTaskGroupKind kind)
+    {
+        if (!_folded.Remove(kind))
+            _folded.Add(kind);
+    }
+
+    private long? ProjectOf(long? taskId) => _page is null ? null : AllRows(_page).FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
+
+    /// <summary>The address of the page showing <paramref name="layout" /> with the pane of the task <paramref name="taskId" /> open, or none for null.</summary>
+    private string PathWith(ViewLayout layout, long? taskId) => Navigation.GetUriWithQueryParameters(PersonLink.PathOf(PersonId), new Dictionary<string, object?>
+    {
+        [ProjectLink.VIEW_QUERY] = LayoutAddress.Write(layout),
+        [TASK_QUERY] = taskId,
+        [FilterAddress.QUERY] = string.IsNullOrEmpty(Where) ? null : Where,
+        [SortAddress.QUERY] = string.IsNullOrEmpty(SortText) ? null : SortText,
+    });
+
+    private void Open(long taskId) => Navigation.NavigateTo(PathWith(Layout, taskId));
+
+    private void Close() => Navigation.NavigateTo(PathWith(Layout, null));
+
+    private void WriteFilter(string? filter) => WriteQuery(FilterAddress.QUERY, filter);
+
+    private void WriteSort(TaskSort sort) => WriteQuery(SortAddress.QUERY, sort == TaskSort.Position ? null : SortAddress.Write(sort, isDescending: false));
+
+    private void WriteQuery(string name, string? value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(name, value), replace: true);
+
+    private Task FitAsync(bool isPhone) => InvokeAsync(() =>
+    {
+        _isPhone = isPhone;
+        StateHasChanged();
+    });
+
+    private Task ToggleAsync(PersonTaskRow row, bool isDone) => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)));
+
+    private Task SetStatusAsync(StatusRequest request) => ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
+}

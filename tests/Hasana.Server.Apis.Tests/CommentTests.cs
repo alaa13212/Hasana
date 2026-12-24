@@ -63,7 +63,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
 
         string html = (await _monaComments.GetCommentsAsync(_task, Ct)).Single().BodyHtml;
         Assert.Equal(
-            $"<p dir=\"ltr\"><span class=\"mention\" dir=\"auto\">Omar Haddad</span> <a href=\"/projects/{project}\" class=\"mention\" dir=\"auto\">#{_task} Sketch the hero</a> " +
+            $"<p dir=\"ltr\"><a href=\"/people/{_omar.Id}\" class=\"mention\" dir=\"auto\">Omar Haddad</a> <a href=\"/projects/{project}\" class=\"mention\" dir=\"auto\">#{_task} Sketch the hero</a> " +
             $"<a href=\"/teams/{_art}\" class=\"mention\" dir=\"auto\">Art</a> <a href=\"/projects/{project}\" class=\"mention\" dir=\"auto\">Spring release</a></p>\n",
             html);
     }

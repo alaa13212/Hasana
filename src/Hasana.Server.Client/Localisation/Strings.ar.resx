@@ -9141,4 +9141,25 @@
   <data name="RuleTheField" xml:space="preserve">
     <value>الحقل «{0}»</value>
   </data>
+  <data name="PersonNotFound" xml:space="preserve">
+    <value>هذا الشخص غير موجود.</value>
+  </data>
+  <data name="NoOpenTasksToShow" xml:space="preserve">
+    <value>لا توجد مهام مفتوحة لعرضها.</value>
+  </data>
+  <data name="LastAssigned" xml:space="preserve">
+    <value>الأحدث إسنادًا</value>
+  </data>
+  <data name="PersonTaskGroupKindOverdue" xml:space="preserve">
+    <value>متأخرة</value>
+  </data>
+  <data name="PersonTaskGroupKindThisWeek" xml:space="preserve">
+    <value>هذا الأسبوع</value>
+  </data>
+  <data name="PersonTaskGroupKindLater" xml:space="preserve">
+    <value>لاحقًا</value>
+  </data>
+  <data name="PersonTaskGroupKindNoDueDate" xml:space="preserve">
+    <value>بدون تاريخ استحقاق</value>
+  </data>
 </root>

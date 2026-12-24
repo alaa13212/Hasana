@@ -9141,4 +9141,25 @@
   <data name="RuleTheField" xml:space="preserve">
     <value>the field “{0}”</value>
   </data>
+  <data name="PersonNotFound" xml:space="preserve">
+    <value>This person does not exist.</value>
+  </data>
+  <data name="NoOpenTasksToShow" xml:space="preserve">
+    <value>No open tasks to show.</value>
+  </data>
+  <data name="LastAssigned" xml:space="preserve">
+    <value>Last assigned</value>
+  </data>
+  <data name="PersonTaskGroupKindOverdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="PersonTaskGroupKindThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="PersonTaskGroupKindLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="PersonTaskGroupKindNoDueDate" xml:space="preserve">
+    <value>No due date</value>
+  </data>
 </root>

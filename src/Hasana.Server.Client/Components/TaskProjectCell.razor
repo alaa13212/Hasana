@@ -1,0 +1,10 @@
+@if (Name is not null)
+{
+    <span class="truncate" title="@Name"><UserText Text="@Name"/></span>
+}
+
+@code {
+    /// <summary>The name of the project the task opens in; null for none.</summary>
+    [Parameter, EditorRequired]
+    public string? Name { get; set; }
+}
