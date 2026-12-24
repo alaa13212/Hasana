@@ -1222,4 +1222,13 @@ public enum Refusal
 
     /// <summary>The assignee of a task in a Task template is not a person with their team, a team alone, whoever uses the template or nobody.</summary>
     InvalidTemplateAssignee,
+
+    /// <summary>There is no such Widget.</summary>
+    UnknownWidget,
+
+    /// <summary>The Widget is not on the caller's Home page.</summary>
+    WidgetNotOnHomePage,
+
+    /// <summary>The Home page was changed after the reset that is to be undone.</summary>
+    HomePageChangedSince,
 }

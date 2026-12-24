@@ -1,0 +1,64 @@
+@typeparam TItem
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<WidgetFrame Id="@Id" Count="Count">
+    @{ IReadOnlyList<TItem>? shown = Shown; }
+    @ChildContent(shown)
+    @if (shown is not null && Count > shown.Count)
+    {
+        if (RestHref is { } href)
+        {
+            <a id="@($"{Id}-all")" class="btn btn-ghost btn-sm -ms-3 self-start" href="@href">@Localizer["ShowAllCount", Count]</a>
+        }
+        else
+        {
+            <ActionButton Id="@($"{Id}-all")" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer["ShowAllCount", Count]" OnClick="() => ShowAllAsync(Items![shown.Count])"/>
+        }
+    }
+</WidgetFrame>
+
+@code {
+    private bool _isWhole;
+
+    /// <summary>The element id of the Widget's section.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The items, in order; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem>? Items { get; set; }
+
+    /// <summary>How many items there are when <see cref="Items" /> holds only the first; null when it holds them all.</summary>
+    [Parameter]
+    public int? TotalCount { get; set; }
+
+    /// <summary>The address that lists the rest; null to list it in the Widget.</summary>
+    [Parameter]
+    public string? RestHref { get; set; }
+
+    /// <summary>The element id of what opens an item.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string> LinkId { get; set; } = null!;
+
+    /// <summary>The list of the items it is given, those cut off left out; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<IReadOnlyList<TItem>?> ChildContent { get; set; } = null!;
+
+    [CascadingParameter]
+    private WidgetSlot Slot { get; set; } = null!;
+
+    /// <summary>The items it shows, in order, without those cut off; null while they load.</summary>
+    public IReadOnlyList<TItem>? Shown => _isWhole ? Items : Items?.Take(Slot.RowCount).ToList();
+
+    private int Count => TotalCount ?? Items?.Count ?? 0;
+
+    /// <summary>Shows every item and moves on to <paramref name="first" />, the first that was left out.</summary>
+    private async Task ShowAllAsync(TItem first)
+    {
+        _isWhole = true;
+        StateHasChanged();
+        await Elements.FocusAsync(LinkId(first));
+    }
+}

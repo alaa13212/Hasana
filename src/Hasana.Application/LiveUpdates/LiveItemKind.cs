@@ -56,4 +56,7 @@ public enum LiveItemKind
 
     /// <summary>A goal, named by the goal's id.</summary>
     Goal,
+
+    /// <summary>The Widgets on the Home page of one person, named by the person's id, which only that person watches.</summary>
+    HomePage,
 }

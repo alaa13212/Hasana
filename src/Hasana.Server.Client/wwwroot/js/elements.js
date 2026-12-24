@@ -174,6 +174,12 @@ export function showDialog(elementId) {
         dialog.showModal();
 }
 
+/** Scrolls the page until the element with this id is at its top, at once for whoever asked for less motion. */
+export function scrollIntoView(elementId) {
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    document.getElementById(elementId)?.scrollIntoView({ block: "start", behavior });
+}
+
 /** Closes the dialog with this id. */
 export function closeDialog(elementId) {
     document.getElementById(elementId)?.close();

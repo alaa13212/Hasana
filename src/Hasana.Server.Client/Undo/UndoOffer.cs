@@ -4,13 +4,19 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Server.Client.Undo;
 
-/// <summary>A task change the person just made and may still undo.</summary>
+/// <summary>A change of a task or of their Home page the person just made and may still undo.</summary>
 public sealed record UndoOffer
 {
-    /// <summary>The name of the task changed.</summary>
-    public required string TaskName { get; init; }
+    /// <summary>The name of the task changed; null for a change of the Home page.</summary>
+    public string? TaskName { get; init; }
 
-    /// <summary>What undoes the change; null when the message only lists kept dependents.</summary>
+    /// <summary>What the change of the Home page did, in words; null for a change of a task.</summary>
+    public string? Words { get; init; }
+
+    /// <summary>Puts back what the change of the Home page took away; null when it took nothing, and for a change of a task.</summary>
+    public Func<Task>? PutBack { get; init; }
+
+    /// <summary>What undoes the change of a task; null when the message only lists kept dependents, and for a change of the Home page.</summary>
     public Guid? UndoToken { get; init; }
 
     /// <summary>The Date change made, when the change moved dates or shifted dependents.</summary>
@@ -21,6 +27,12 @@ public sealed record UndoOffer
 
     /// <summary>The status given, when the change completed, reopened or declined the task.</summary>
     public WorkStatus? Status { get; init; }
+
+    /// <summary>Whether anything is offered to be undone.</summary>
+    public bool CanUndo => UndoToken is not null || PutBack is not null;
+
+    /// <summary>An offer for a change of the Home page, which <paramref name="putBack" /> undoes; null for one that changed nothing.</summary>
+    public static UndoOffer OfHomePage(string words, Func<Task>? putBack) => new() { Words = words, PutBack = putBack };
 
     /// <summary>An offer for a Date change or dependency shift.</summary>
     public static UndoOffer OfDates(string taskName, DateChangeResult change) =>

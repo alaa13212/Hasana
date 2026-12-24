@@ -1,0 +1,105 @@
+@using System.Globalization
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="@Id" Heading="@Name" Class="is-tabled">
+    <Lead>
+        <DragHandle Id="@HandleId" Name="@Name" OnKeyDown="NudgeByKeyAsync"/>
+    </Lead>
+    <Facts>
+        @if (Count > 0)
+        {
+            <span class="section-count">@Count.ToString(CultureInfo.CurrentCulture)</span>
+        }
+    </Facts>
+    <Actions>
+        <div class="widget-menu">
+            <MoreActionsMenu Id="@($"{Prefix}-actions")" AriaLabel="@Localizer["WidgetActions", Name.Isolated()]" @bind-IsOpen="_isMenuOpen">
+                @WidthChoice(false)
+                @WidthChoice(true)
+                <ActionButton Id="@($"{Prefix}-up")" Class="btn-ghost btn-sm" LeadingIcon="IconName.ArrowUp" Text="@Localizer["MoveUp"]" IsDisabled="Slot.Previous is null" OnClick="() => NudgeAsync(true)"/>
+                <ActionButton Id="@($"{Prefix}-down")" Class="btn-ghost btn-sm" LeadingIcon="IconName.ArrowDown" Text="@Localizer["MoveDown"]" IsDisabled="Slot.Next is null" OnClick="() => NudgeAsync(false)"/>
+                <ActionButton Id="@($"{Prefix}-remove")" Class="btn-ghost btn-sm menu-last" LeadingIcon="IconName.Close" Text="@Localizer["RemoveFromHomePage"]" OnClick="RemoveAsync"/>
+            </MoreActionsMenu>
+        </div>
+    </Actions>
+    <ChildContent>@ChildContent</ChildContent>
+</PageSection>
+
+@code {
+    private bool _isMenuOpen;
+
+    /// <summary>The element id of the Widget's section.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>How many things the Widget lists in all; 0 shows no number.</summary>
+    [Parameter]
+    public int Count { get; set; }
+
+    /// <summary>What the Widget holds.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    [CascadingParameter]
+    private WidgetGrid Grid { get; set; } = null!;
+
+    [CascadingParameter]
+    private WidgetSlot Slot { get; set; } = null!;
+
+    private string Prefix => WidgetGrid.IdOf(Slot.Kind);
+
+    private string HandleId => WidgetGrid.HandleOf(Slot.Kind);
+
+    private string Name => Localizer.Name(Slot.Kind);
+
+    private RenderFragment WidthChoice(bool isFullWidth) => __builder =>
+    {
+        bool isChosen = Slot.Place.IsFullWidth == isFullWidth;
+        <ActionButton Id="@($"{Prefix}-{(isFullWidth ? "full" : "half")}")" Class="btn-ghost btn-sm menu-choice" LeadingIcon="IconName.Check" Text="@Localizer[isFullWidth ? "FullWidth" : "HalfWidth"]"
+                      aria-pressed="@(isChosen ? "true" : "false")" OnClick="() => SizeAsync(isFullWidth)"/>
+    };
+
+    /// <summary>Moves the Widget by an arrow key and returns focus to its handle as soon as it stands in its new place, so the next press finds it.</summary>
+    private async Task NudgeByKeyAsync(KeyboardEventArgs args)
+    {
+        bool isRightToLeft = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+        bool? isEarlier = args.Key switch
+        {
+            KeyNames.ARROW_UP => true,
+            KeyNames.ARROW_DOWN => false,
+            KeyNames.ARROW_LEFT => !isRightToLeft,
+            KeyNames.ARROW_RIGHT => isRightToLeft,
+            _ => null,
+        };
+        if (isEarlier is not { } earlier)
+            return;
+
+        Task nudging = Grid.NudgeAsync(Slot, earlier);
+        await Task.Yield();
+        await Elements.FocusAsync(HandleId);
+        await nudging;
+        await Elements.FocusIfLostAsync(HandleId);
+    }
+
+    private Task NudgeAsync(bool isEarlier) => ChooseAsync(() => Grid.NudgeAsync(Slot, isEarlier));
+
+    private Task SizeAsync(bool isFullWidth) => ChooseAsync(() => Grid.OnSize.InvokeAsync(Slot.Place with { IsFullWidth = isFullWidth }));
+
+    /// <summary>Closes the menu, makes the change picked in it and returns focus to the menu's button.</summary>
+    private async Task ChooseAsync(Func<Task> change)
+    {
+        _isMenuOpen = false;
+        await change();
+        await Elements.FocusIfLostAsync($"{Prefix}-actions-button");
+    }
+
+    private Task RemoveAsync()
+    {
+        _isMenuOpen = false;
+        return Grid.OnRemove.InvokeAsync(Slot.Kind);
+    }
+}

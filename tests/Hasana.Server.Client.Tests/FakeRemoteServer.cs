@@ -29,6 +29,14 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     public void Answer<TService>(Expression<Func<TService, Task>> call) =>
         SetHandler(RouteOf<TService>(call), _ => Task.FromResult<object?>(null));
 
+    /// <summary>Configures a <see cref="Task" /> call to run <paramref name="act" /> with its first serialized argument.</summary>
+    public void Answer<TService, TArg>(Expression<Func<TService, Task>> call, Action<TArg> act) =>
+        SetHandler(RouteOf<TService>(call), arguments =>
+        {
+            act(RecordedCall.Argument<TArg>(arguments));
+            return Task.FromResult<object?>(null);
+        });
+
     /// <summary>Configures a call to return <paramref name="result" />.</summary>
     public void Answer<TService, TResult>(Expression<Func<TService, Task<TResult>>> call, TResult result) =>
         SetHandler(RouteOf<TService>(call), _ => Task.FromResult<object?>(result));

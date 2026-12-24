@@ -8,6 +8,7 @@ using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Goals;
+using Hasana.Domain.HomePages;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -106,6 +107,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
+
+    public DbSet<HomePage> HomePages => Set<HomePage>();
+
+    public DbSet<PlacedWidget> PlacedWidgets => Set<PlacedWidget>();
 
     public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
 

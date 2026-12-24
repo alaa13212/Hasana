@@ -2928,9 +2928,6 @@
   <data name="DraftTaskClosedNote" xml:space="preserve">
     <value>أُغلقت هذه المهمة بعد أن بدأت هذه المسودة.</value>
   </data>
-  <data name="Drafts" xml:space="preserve">
-    <value>المسودات</value>
-  </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>المرفقات: {0}</value>
   </data>
@@ -3802,7 +3799,7 @@
     <value>اليوم</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>لا شيء متأخر أو مستحق اليوم.</value>
+    <value>لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>مهمتك، متأخرة</value>
@@ -6342,9 +6339,6 @@
   <data name="PastDaysOther" xml:space="preserve">
     <value>قبل {0} يوم</value>
   </data>
-  <data name="UpNext" xml:space="preserve">
-    <value>التالي</value>
-  </data>
   <data name="UpNextTask" xml:space="preserve">
     <value>مهمتك</value>
   </data>
@@ -7946,5 +7940,86 @@
   </data>
   <data name="RefusalInvalidTemplateAssignee" xml:space="preserve">
     <value>بيانات المُسنَد إليه غير مكتملة. اختر شخصًا أو فريقًا أو من يستخدم القالب أو لا أحد.</value>
+  </data>
+  <data name="AddWidget" xml:space="preserve">
+    <value>إضافة أداة</value>
+  </data>
+  <data name="Widgets" xml:space="preserve">
+    <value>الأدوات</value>
+  </data>
+  <data name="NoWidgets" xml:space="preserve">
+    <value>لا توجد أدوات في الرئيسية. أعد ما تريده من «إضافة أداة».</value>
+  </data>
+  <data name="NoMissingWidgets" xml:space="preserve">
+    <value>كل الأدوات موجودة في الرئيسية.</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>إضافة</value>
+  </data>
+  <data name="AddNamed" xml:space="preserve">
+    <value>إضافة {0}</value>
+  </data>
+  <data name="WidgetActions" xml:space="preserve">
+    <value>إجراءات {0}</value>
+  </data>
+  <data name="HalfWidth" xml:space="preserve">
+    <value>نصف العرض</value>
+  </data>
+  <data name="FullWidth" xml:space="preserve">
+    <value>العرض الكامل</value>
+  </data>
+  <data name="RemoveFromHomePage" xml:space="preserve">
+    <value>إزالة من الرئيسية</value>
+  </data>
+  <data name="ResetHomePage" xml:space="preserve">
+    <value>إعادة ضبط الرئيسية</value>
+  </data>
+  <data name="WidgetRemoved" xml:space="preserve">
+    <value>أُزيلت {0} من الرئيسية</value>
+  </data>
+  <data name="HomePageReset" xml:space="preserve">
+    <value>عادت الرئيسية إلى ترتيبها الأول</value>
+  </data>
+  <data name="WaitingSince" xml:space="preserve">
+    <value>بالانتظار منذ {0}</value>
+  </data>
+  <data name="NothingWaiting" xml:space="preserve">
+    <value>لا شيء بانتظار الآخرين. تظهر هنا المهمة التي ترسلها للمراجعة حتى يصل الرد.</value>
+  </data>
+  <data name="NoDrafts" xml:space="preserve">
+    <value>لا توجد مسودات. يظهر هنا ما تكتبه في مهمة ولم تنشره بعد.</value>
+  </data>
+  <data name="WidgetKindTodayStrip" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="WidgetKindUpNext" xml:space="preserve">
+    <value>التالي</value>
+  </data>
+  <data name="WidgetKindWaitingOnOthers" xml:space="preserve">
+    <value>بانتظار الآخرين</value>
+  </data>
+  <data name="WidgetKindDrafts" xml:space="preserve">
+    <value>المسودات</value>
+  </data>
+  <data name="AboutWidgetKindTodayStrip" xml:space="preserve">
+    <value>الأعمال المتأخرة والردود المستحقة اليوم</value>
+  </data>
+  <data name="AboutWidgetKindUpNext" xml:space="preserve">
+    <value>مهامك ومراجعاتك وقراراتك التالية، الأقرب موعدًا أولًا</value>
+  </data>
+  <data name="AboutWidgetKindWaitingOnOthers" xml:space="preserve">
+    <value>مهامك التي تنتظر غيرك، الأطول انتظارًا أولًا</value>
+  </data>
+  <data name="AboutWidgetKindDrafts" xml:space="preserve">
+    <value>ما كتبته ولم تنشره بعد</value>
+  </data>
+  <data name="RefusalUnknownWidget" xml:space="preserve">
+    <value>لا توجد أداة كهذه.</value>
+  </data>
+  <data name="RefusalWidgetNotOnHomePage" xml:space="preserve">
+    <value>لم تعد هذه الأداة في الرئيسية.</value>
+  </data>
+  <data name="RefusalHomePageChangedSince" xml:space="preserve">
+    <value>تغيّرت الرئيسية بعد إعادة الضبط، فلم يعد التراجع عنها ممكنًا.</value>
   </data>
 </root>

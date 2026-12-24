@@ -33,7 +33,6 @@ internal sealed class StatusChangeUndoPart(
     IJobQueue jobs,
     TimeProvider clock) : ITaskUndoPart
 {
-    private static readonly string[] CLOSED_STATUSES = Enum.GetValues<WorkStatus>().Where(status => status.IsClosed()).Select(status => status.ToString()).ToArray();
 
     public TaskUndoOrder UndoOrder => TaskUndoOrder.Status;
 
@@ -138,7 +137,7 @@ internal sealed class StatusChangeUndoPart(
 
     /// <summary>Whether the task was opened or closed since <paramref name="change" />, even if it came back.</summary>
     private Task<bool> HasOpenedOrClosedSinceAsync(StatusChange change, CancellationToken cancellationToken) =>
-        EntriesAfter(change).AnyAsync(entry => entry.Kind == ActivityKind.StatusChanged && CLOSED_STATUSES.Contains(entry.From!) != CLOSED_STATUSES.Contains(entry.To!), cancellationToken);
+        EntriesAfter(change).AnyAsync(entry => entry.Kind == ActivityKind.StatusChanged && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) != WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!), cancellationToken);
 
     /// <summary>The activity entries of the task recorded after those of <paramref name="change" />.</summary>
     private IQueryable<TaskActivity> EntriesAfter(StatusChange change)

@@ -9,6 +9,7 @@ using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Goals;
+using Hasana.Domain.HomePages;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -73,6 +74,8 @@ internal static class EntityReach
         On<Draft>((draft, reach) => reach.Add(LiveItemKind.Drafts, draft.AuthorId)),
         On<SavedSearch>((saved, reach) => reach.Add(LiveItemKind.SavedSearches, saved.OwnerId)),
         On<SavedView>(AddSavedView),
+        On<HomePage>((page, reach) => reach.Add(LiveItemKind.HomePage, page.PersonId)),
+        On<PlacedWidget>((widget, reach) => reach.Add(LiveItemKind.HomePage, widget.PersonId)),
         On<InboxItem>((item, reach) => reach.Add(LiveItemKind.Inbox, item.RecipientId)),
         On<Attachment>(AddAttachment),
         OnChange<TaskItem>(AddTask),
