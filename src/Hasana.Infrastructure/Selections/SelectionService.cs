@@ -27,14 +27,13 @@ internal sealed class SelectionService(
         SelectedTags selectedTags = await reader.ReadTagsAsync(tasks, cancellationToken);
         SelectedRemoval removal = await reader.ReadRemovalAsync(tasks, cancellationToken);
         IReadOnlySet<long> waitingIds = await reader.ReadWaitingIdsAsync(tasks, cancellationToken);
-        IReadOnlyList<BlockingTask> unreadable = tasks.BlockingBy(_ => null);
         Dictionary<SelectionAction, IReadOnlyList<BlockingTask>> blocking = new()
         {
             [SelectionAction.MarkComplete] = reviewed.BlockingOf(WorkStatus.Done),
             [SelectionAction.SetToDo] = reviewed.BlockingOf(WorkStatus.ToDo),
             [SelectionAction.SetInProgress] = reviewed.BlockingOf(WorkStatus.InProgress),
-            [SelectionAction.Follow] = unreadable,
-            [SelectionAction.StopFollowing] = unreadable,
+            [SelectionAction.Follow] = await FindBlockingFollowAsync(tasks, cancellationToken),
+            [SelectionAction.StopFollowing] = tasks.BlockingBy(_ => null),
             [SelectionAction.Delete] = removal.BlockingOf(tasks),
         };
         return SelectionStanding.From(new SelectionReadout(blocking, selectedTags.StandingOn(tasks), await reader.ReadLinksAsync(tasks, cancellationToken))
@@ -82,7 +81,7 @@ internal sealed class SelectionService(
     public Task FollowAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
         ChangeAsync(taskIds, async tasks =>
         {
-            RefuseWhenBlocked(tasks.BlockingBy(_ => null));
+            RefuseWhenBlocked(await FindBlockingFollowAsync(tasks, cancellationToken));
             await following.FollowAsync(tasks.Ids, cancellationToken);
         }, cancellationToken);
 
@@ -125,6 +124,13 @@ internal sealed class SelectionService(
     {
         long[] ids = IdsOf(taskIds);
         return changes.ChangeTasksAsync(ids, async () => await change(await reader.ReadAsync(ids, cancellationToken)), cancellationToken);
+    }
+
+    /// <summary>The tasks the caller may not make themselves a follower of.</summary>
+    private async Task<IReadOnlyList<BlockingTask>> FindBlockingFollowAsync(SelectedTasks tasks, CancellationToken cancellationToken)
+    {
+        IReadOnlySet<long> notAllowed = await following.FindNotAllowedAsync(tasks.Ids, cancellationToken);
+        return tasks.BlockingBy(task => notAllowed.Contains(task.Id) ? Refusal.FollowingNotAllowed : null);
     }
 
     /// <summary>Sets the status of one task with its follow-ups, and saves it when it closed or reopened, which the follow-ups of the next task read.</summary>

@@ -4986,6 +4986,9 @@
   <data name="RefusalRelatedTaskChangeNotAllowed" xml:space="preserve">
     <value>لا يمكنك ربط المهام أو فك ارتباطها إلا إذا كان لك أن تغيّر إحداها.</value>
   </data>
+  <data name="RefusalFollowingNotAllowed" xml:space="preserve">
+    <value>لا ترى هذه المهمة إلا لأنك تتابع إحدى مهامها الفرعية، لذا لا يمكنك متابعتها بنفسك. يستطيع من يعمل عليها أن يضيفك بالإشارة إليك.</value>
+  </data>
   <data name="FilterFieldRelatedTo" xml:space="preserve">
     <value>مرتبطة بـ</value>
   </data>
