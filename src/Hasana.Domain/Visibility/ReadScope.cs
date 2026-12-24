@@ -38,6 +38,9 @@ public sealed class ReadScope
     /// <summary>The tasks the person may read because they may read a project that lists them.</summary>
     public Expression<Func<TaskItem, bool>> TasksThroughProjects { get; }
 
+    /// <summary>The tasks the person may read only because they follow a task below them, which they may not make themselves a Follower of.</summary>
+    public Expression<Func<TaskItem, bool>> TasksOnlyFromBelow { get; }
+
     /// <summary>The tasks in the person's hands: assigned to them or to a team they lead or dispatch, and the subtasks of those tasks.</summary>
     public Expression<Func<TaskItem, bool>> HeldTasks { get; }
 
@@ -72,7 +75,9 @@ public sealed class ReadScope
                                                                             (round.DeciderId == personId || (round.TeamId != null && dispatchedTeamIds.Contains(round.TeamId.Value)))
                                                                             && round.EndedAt == null && round.Number == decision.Rounds.Count)));
         Expression<Func<TaskItem, bool>> followedBelow = task => task.Descendants.Any(below => below.Task.Followers.Any(follower => follower.PersonId == personId));
-        Tasks = TasksThroughProjects.Or(HeldTasks.Or(awaited)).Or(followedBelow);
+        Expression<Func<TaskItem, bool>> ownAccess = TasksThroughProjects.Or(HeldTasks.Or(awaited));
+        Tasks = ownAccess.Or(followedBelow);
+        TasksOnlyFromBelow = followedBelow.And(ownAccess.Not());
     }
 
     /// <summary>The tasks satisfying <paramref name="tasks" /> and their subtasks at any depth.</summary>

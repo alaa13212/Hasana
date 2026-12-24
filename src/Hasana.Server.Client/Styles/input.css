@@ -10952,7 +10952,7 @@
         display: flex;
         align-items: center;
         gap: 0;
-        min-block-size: 2rem;
+        min-block-size: var(--property-row);
     }
 
     .task-followers > .btn,
@@ -10962,7 +10962,7 @@
         font-weight: 400;
     }
 
-    .task-followers > :first-child {
+    .task-followers > .dropdown:first-child {
         margin-inline-start: -0.25rem;
     }
 

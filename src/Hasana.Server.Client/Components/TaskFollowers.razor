@@ -34,7 +34,14 @@
                 </ChildContent>
             </Dropdown>
         }
-        <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" OnClick="ToggleAsync"/>
+        @if (Detail.IsFollowing || Detail.CanFollow)
+        {
+            <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" OnClick="ToggleAsync"/>
+        }
+        else if (Detail.Followers.Count == 0)
+        {
+            <p class="text-muted text-sm">@Localizer["NoFollowers"]</p>
+        }
     </div>
 </PageSection>
 

@@ -25,7 +25,7 @@ public interface ISelectionService
     /// </summary>
     Task RemoveTagAsync(SelectionTagForm form, CancellationToken cancellationToken);
 
-    /// <summary>Makes the caller a follower of the tasks.</summary>
+    /// <summary>Makes the caller a follower of the tasks; one they read only by following a task below it refuses with <see cref="Refusal.FollowingNotAllowed" />.</summary>
     Task FollowAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>Stops the caller following the tasks.</summary>

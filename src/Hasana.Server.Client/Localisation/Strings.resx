@@ -4986,6 +4986,9 @@
   <data name="RefusalRelatedTaskChangeNotAllowed" xml:space="preserve">
     <value>You can relate or unrelate tasks only when you may change one of them.</value>
   </data>
+  <data name="RefusalFollowingNotAllowed" xml:space="preserve">
+    <value>You can see this task only because you follow one of its subtasks, so you cannot follow it yourself. Someone who works on it can add you by mentioning you.</value>
+  </data>
   <data name="FilterFieldRelatedTo" xml:space="preserve">
     <value>Related to</value>
   </data>
