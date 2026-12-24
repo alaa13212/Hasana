@@ -50,4 +50,10 @@ public enum LiveItemKind
 
     /// <summary>A portfolio's Workload, named by the portfolio's id.</summary>
     PortfolioWorkload,
+
+    /// <summary>The workspace's lists of goals: the Organisation's, each team's and each person's.</summary>
+    GoalList,
+
+    /// <summary>A goal, named by the goal's id.</summary>
+    Goal,
 }

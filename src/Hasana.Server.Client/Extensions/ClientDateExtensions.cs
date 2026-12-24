@@ -21,4 +21,7 @@ public static class ClientDateExtensions
 
     /// <summary>The month and year of <paramref name="date" />, such as "December 2026".</summary>
     public static string ToMonthAndYear(this DateOnly date) => date.ToString(MONTH_AND_YEAR_FORMAT, CultureInfo.CurrentCulture);
+
+    /// <summary>The name of the month numbered <paramref name="month" />, from 1, in the current culture.</summary>
+    public static string MonthName(this int month) => CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(month);
 }

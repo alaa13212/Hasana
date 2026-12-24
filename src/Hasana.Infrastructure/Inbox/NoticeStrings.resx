@@ -210,6 +210,15 @@
   <data name="AddedToPortfolio" xml:space="preserve">
     <value>{0} added you to the portfolio {7}</value>
   </data>
+  <data name="NamedGoalOwner" xml:space="preserve">
+    <value>{0} named you the owner of the goal {7}</value>
+  </data>
+  <data name="MentionedInGoal" xml:space="preserve">
+    <value>{0} mentioned you in the description of the goal {7}</value>
+  </data>
+  <data name="MentionedYourTeamInGoal" xml:space="preserve">
+    <value>{0} mentioned {2} in the description of the goal {7}</value>
+  </data>
   <data name="CommentedOnStatusUpdate" xml:space="preserve">
     <value>{0} commented on your status update of {7}</value>
   </data>

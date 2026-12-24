@@ -6642,9 +6642,6 @@
   <data name="NoStatusYet" xml:space="preserve">
     <value>لا حالة بعد</value>
   </data>
-  <data name="EditProjectDescription" xml:space="preserve">
-    <value>عدّل الوصف</value>
-  </data>
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>النتيجة</value>
   </data>
@@ -6662,6 +6659,165 @@
   </data>
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>أظهِر {0} على المخطط الزمني</value>
+  </data>
+  <data name="Goals" xml:space="preserve">
+    <value>الأهداف</value>
+  </data>
+  <data name="Organisation" xml:space="preserve">
+    <value>المنظمة</value>
+  </data>
+  <data name="MyGoals" xml:space="preserve">
+    <value>أهدافي</value>
+  </data>
+  <data name="CreateGoal" xml:space="preserve">
+    <value>إنشاء هدف</value>
+  </data>
+  <data name="GoalName" xml:space="preserve">
+    <value>اسم الهدف</value>
+  </data>
+  <data name="GoalTeamHint" xml:space="preserve">
+    <value>يمكنك اختيار فريق تقوده أو فريق تحته. ويستطيع كل من يعمل على مشاريعه تغيير الهدف.</value>
+  </data>
+  <data name="OrganisationGoal" xml:space="preserve">
+    <value>هدف المنظمة</value>
+  </data>
+  <data name="GoalOfTeam" xml:space="preserve">
+    <value>هدف فريق {0}</value>
+  </data>
+  <data name="GoalOwner" xml:space="preserve">
+    <value>مالك الهدف</value>
+  </data>
+  <data name="NoGoalOwner" xml:space="preserve">
+    <value>بلا مالك</value>
+  </data>
+  <data name="GoalPeriod" xml:space="preserve">
+    <value>فترة الهدف</value>
+  </data>
+  <data name="ChangeGoalPeriod" xml:space="preserve">
+    <value>تغيير فترة الهدف</value>
+  </data>
+  <data name="GoalPeriodKindLabel" xml:space="preserve">
+    <value>مدة الهدف</value>
+  </data>
+  <data name="GoalPeriodKindYear" xml:space="preserve">
+    <value>سنة</value>
+  </data>
+  <data name="GoalPeriodKindHalf" xml:space="preserve">
+    <value>نصف سنة</value>
+  </data>
+  <data name="GoalPeriodKindQuarter" xml:space="preserve">
+    <value>ربع سنة</value>
+  </data>
+  <data name="GoalPeriodKindCustom" xml:space="preserve">
+    <value>تواريخ خاصة</value>
+  </data>
+  <data name="GoalPeriodHalf1" xml:space="preserve">
+    <value>النصف الأول {0}</value>
+  </data>
+  <data name="GoalPeriodHalf2" xml:space="preserve">
+    <value>النصف الثاني {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter1" xml:space="preserve">
+    <value>الربع الأول {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter2" xml:space="preserve">
+    <value>الربع الثاني {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter3" xml:space="preserve">
+    <value>الربع الثالث {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter4" xml:space="preserve">
+    <value>الربع الرابع {0}</value>
+  </data>
+  <data name="GoalPeriodStartsOn" xml:space="preserve">
+    <value>أول يوم</value>
+  </data>
+  <data name="GoalPeriodEndsOn" xml:space="preserve">
+    <value>آخر يوم</value>
+  </data>
+  <data name="GoalOverdue" xml:space="preserve">
+    <value>انتهت فترته</value>
+  </data>
+  <data name="NoOrganisationGoals" xml:space="preserve">
+    <value>لا أهداف للمنظمة بعد.</value>
+  </data>
+  <data name="NoTeamGoals" xml:space="preserve">
+    <value>لا أهداف لهذا الفريق بعد.</value>
+  </data>
+  <data name="NoGoalsOfMine" xml:space="preserve">
+    <value>لا تملك أي هدف بعد.</value>
+  </data>
+  <data name="GoalNotFound" xml:space="preserve">
+    <value>هذا الهدف غير موجود.</value>
+  </data>
+  <data name="RenameGoal" xml:space="preserve">
+    <value>إعادة تسمية الهدف</value>
+  </data>
+  <data name="GoalDescriptionPlaceholder" xml:space="preserve">
+    <value>ما الذي ينبغي أن يحققه هذا الهدف؟</value>
+  </data>
+  <data name="GoalActivity" xml:space="preserve">
+    <value>نشاط الهدف</value>
+  </data>
+  <data name="GoalActivityMade" xml:space="preserve">
+    <value>أنشأ الهدف</value>
+  </data>
+  <data name="GoalActivityNameChanged" xml:space="preserve">
+    <value>غيّر اسم الهدف من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="GoalActivityOwnerChanged" xml:space="preserve">
+    <value>غيّر مالك الهدف من {0} إلى {1}</value>
+  </data>
+  <data name="GoalActivityOwnerNamed" xml:space="preserve">
+    <value>عيّن {0} مالكًا للهدف</value>
+  </data>
+  <data name="GoalActivityOwnerCleared" xml:space="preserve">
+    <value>أزال {0} من ملكية الهدف</value>
+  </data>
+  <data name="GoalActivityPeriodChanged" xml:space="preserve">
+    <value>غيّر فترة الهدف من {0} إلى {1}</value>
+  </data>
+  <data name="FindPerson" xml:space="preserve">
+    <value>ابحث عن شخص</value>
+  </data>
+  <data name="OrganisationSettingGoalYearStart" xml:space="preserve">
+    <value>بداية سنة الأهداف</value>
+  </data>
+  <data name="GoalYearStartHint" xml:space="preserve">
+    <value>الشهر الذي تبدأ منه سنوات الأهداف وأنصافها وأرباعها. وتحتفظ الأهداف القائمة بفترتها.</value>
+  </data>
+  <data name="RefusalMissingGoalName" xml:space="preserve">
+    <value>أعطِ الهدف اسمًا.</value>
+  </data>
+  <data name="RefusalUnknownGoal" xml:space="preserve">
+    <value>هذا الهدف لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalGoalCreationNotAllowed" xml:space="preserve">
+    <value>لا يستطيع إنشاء هدف لفريق إلا قادته أو قادة فريق أعلى منه، ولا إنشاء هدف للمنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+  </data>
+  <data name="RefusalGoalChangeNotAllowed" xml:space="preserve">
+    <value>لا يستطيع تغيير هدف الفريق إلا من يعملون على مشاريعه، ولا تغيير هدف المنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+  </data>
+  <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
+    <value>لا يستطيع هذا الشخص امتلاك الهدف. فمالك هدف الفريق يعمل على مشاريعه، ومالك هدف المنظمة عضو في فريق وليس ضيفًا، أو مدير لمساحة العمل.</value>
+  </data>
+  <data name="RefusalInvalidGoalPeriod" xml:space="preserve">
+    <value>اختر سنة أهداف أو نصفها أو ربعها بحسب بدايتها الآن، أو تواريخ خاصة لا تنتهي قبل أن تبدأ.</value>
+  </data>
+  <data name="RefusalGoalChangeNotForAgents" xml:space="preserve">
+    <value>لا يستطيع الوكيل إنشاء الأهداف أو تغييرها. الأشخاص وحدهم يفعلون ذلك.</value>
+  </data>
+  <data name="RefusalUnknownGoalScope" xml:space="preserve">
+    <value>تُعرض الأهداف للمنظمة أو لفريق أو لك.</value>
+  </data>
+  <data name="RefusalInvalidGoalYearStartMonth" xml:space="preserve">
+    <value>اختر شهرًا من الأشهر الاثني عشر.</value>
+  </data>
+  <data name="GoalYearName" xml:space="preserve">
+    <value>{0:yyyy}</value>
+  </data>
+  <data name="GoalYearSpan" xml:space="preserve">
+    <value>{0:yyyy}/{1:yy}</value>
   </data>
   <data name="ViewCalendar" xml:space="preserve">
     <value>تقويم</value>

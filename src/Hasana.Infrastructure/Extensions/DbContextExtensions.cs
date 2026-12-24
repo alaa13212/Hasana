@@ -90,6 +90,10 @@ internal static class DbContextExtensions
     public static Task ChangeHoldingPortfolioAsync(this DbContext db, long portfolioId, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT 1 FROM portfolios WHERE id = {portfolioId} FOR NO KEY UPDATE", change);
 
+    /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the goal with <paramref name="goalId" />.</summary>
+    public static Task ChangeHoldingGoalAsync(this DbContext db, long goalId, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT 1 FROM goals WHERE id = {goalId} FOR NO KEY UPDATE", change);
+
     /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the person with <paramref name="personId" />.</summary>
     public static Task ChangeHoldingPersonAsync(this DbContext db, long personId, Func<Task> change) =>
         db.ChangeHoldingAsync(PersonHold(personId), change);
@@ -101,6 +105,10 @@ internal static class DbContextExtensions
     /// <summary>Holds the row of the person with <paramref name="personId" /> until the open transaction ends, as <see cref="ChangeHoldingPersonAsync" /> does.</summary>
     public static Task HoldPersonAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync(PersonHold(personId), cancellationToken);
+
+    /// <summary>Holds the rows of the people with <paramref name="personIds" /> until the open transaction ends, as <see cref="HoldPersonAsync" /> does.</summary>
+    public static Task HoldPeopleAsync(this DbContext db, long[] personIds, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = ANY({personIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
 
     /// <summary>
     ///     Keeps any team from moving until the open transaction ends, waiting for a move that is being made; others may hold the tree

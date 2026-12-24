@@ -15,6 +15,9 @@ public sealed record OrganisationSettingValues
     /// <summary>The largest file a member attaches, in megabytes.</summary>
     public int AttachmentSizeLimitMegabytes { get; init; }
 
+    /// <summary>The month goal years start, from 1.</summary>
+    public int GoalYearStartMonth { get; init; }
+
     /// <summary>Whether every password account must have an authenticator code.</summary>
     public bool IsAuthenticatorCodeRequired { get; init; }
 }

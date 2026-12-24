@@ -3,6 +3,7 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
@@ -65,6 +66,9 @@ public sealed class InboxItem
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
 
+    /// <summary>The id of the goal the recipient was named owner of or whose description mentions the recipient; null for any other kind.</summary>
+    public long? GoalId { get; set; }
+
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
 
@@ -98,6 +102,10 @@ public sealed class InboxItem
     /// <summary>The portfolio the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public Portfolio? Portfolio { get; set; }
+
+    /// <summary>The goal the notice is about, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public Goal? Goal { get; set; }
 
     /// <summary>The Access request the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]

@@ -6642,9 +6642,6 @@
   <data name="NoStatusYet" xml:space="preserve">
     <value>No status yet</value>
   </data>
-  <data name="EditProjectDescription" xml:space="preserve">
-    <value>Edit the description</value>
-  </data>
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>Outcome</value>
   </data>
@@ -6662,6 +6659,165 @@
   </data>
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>Show {0} on the timeline</value>
+  </data>
+  <data name="Goals" xml:space="preserve">
+    <value>Goals</value>
+  </data>
+  <data name="Organisation" xml:space="preserve">
+    <value>Organisation</value>
+  </data>
+  <data name="MyGoals" xml:space="preserve">
+    <value>My goals</value>
+  </data>
+  <data name="CreateGoal" xml:space="preserve">
+    <value>Create goal</value>
+  </data>
+  <data name="GoalName" xml:space="preserve">
+    <value>Goal name</value>
+  </data>
+  <data name="GoalTeamHint" xml:space="preserve">
+    <value>You can pick a team you lead or a team beneath it. Everyone who works on its projects can change the goal.</value>
+  </data>
+  <data name="OrganisationGoal" xml:space="preserve">
+    <value>Organisation goal</value>
+  </data>
+  <data name="GoalOfTeam" xml:space="preserve">
+    <value>Goal of {0}</value>
+  </data>
+  <data name="GoalOwner" xml:space="preserve">
+    <value>Goal owner</value>
+  </data>
+  <data name="NoGoalOwner" xml:space="preserve">
+    <value>No owner</value>
+  </data>
+  <data name="GoalPeriod" xml:space="preserve">
+    <value>Goal period</value>
+  </data>
+  <data name="ChangeGoalPeriod" xml:space="preserve">
+    <value>Change the Goal period</value>
+  </data>
+  <data name="GoalPeriodKindLabel" xml:space="preserve">
+    <value>How long the goal runs</value>
+  </data>
+  <data name="GoalPeriodKindYear" xml:space="preserve">
+    <value>Year</value>
+  </data>
+  <data name="GoalPeriodKindHalf" xml:space="preserve">
+    <value>Half</value>
+  </data>
+  <data name="GoalPeriodKindQuarter" xml:space="preserve">
+    <value>Quarter</value>
+  </data>
+  <data name="GoalPeriodKindCustom" xml:space="preserve">
+    <value>Own dates</value>
+  </data>
+  <data name="GoalPeriodHalf1" xml:space="preserve">
+    <value>H1 {0}</value>
+  </data>
+  <data name="GoalPeriodHalf2" xml:space="preserve">
+    <value>H2 {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter1" xml:space="preserve">
+    <value>Q1 {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter2" xml:space="preserve">
+    <value>Q2 {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter3" xml:space="preserve">
+    <value>Q3 {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter4" xml:space="preserve">
+    <value>Q4 {0}</value>
+  </data>
+  <data name="GoalPeriodStartsOn" xml:space="preserve">
+    <value>First day</value>
+  </data>
+  <data name="GoalPeriodEndsOn" xml:space="preserve">
+    <value>Last day</value>
+  </data>
+  <data name="GoalOverdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="NoOrganisationGoals" xml:space="preserve">
+    <value>The Organisation has no goals yet.</value>
+  </data>
+  <data name="NoTeamGoals" xml:space="preserve">
+    <value>This team has no goals yet.</value>
+  </data>
+  <data name="NoGoalsOfMine" xml:space="preserve">
+    <value>You own no goals yet.</value>
+  </data>
+  <data name="GoalNotFound" xml:space="preserve">
+    <value>This goal does not exist.</value>
+  </data>
+  <data name="RenameGoal" xml:space="preserve">
+    <value>Rename goal</value>
+  </data>
+  <data name="GoalDescriptionPlaceholder" xml:space="preserve">
+    <value>What should this goal achieve?</value>
+  </data>
+  <data name="GoalActivity" xml:space="preserve">
+    <value>Goal activity</value>
+  </data>
+  <data name="GoalActivityMade" xml:space="preserve">
+    <value>made the goal</value>
+  </data>
+  <data name="GoalActivityNameChanged" xml:space="preserve">
+    <value>renamed the goal from “{0}” to “{1}”</value>
+  </data>
+  <data name="GoalActivityOwnerChanged" xml:space="preserve">
+    <value>changed the Goal owner from {0} to {1}</value>
+  </data>
+  <data name="GoalActivityOwnerNamed" xml:space="preserve">
+    <value>made {0} the Goal owner</value>
+  </data>
+  <data name="GoalActivityOwnerCleared" xml:space="preserve">
+    <value>removed {0} as Goal owner</value>
+  </data>
+  <data name="GoalActivityPeriodChanged" xml:space="preserve">
+    <value>changed the Goal period from {0} to {1}</value>
+  </data>
+  <data name="FindPerson" xml:space="preserve">
+    <value>Find a person</value>
+  </data>
+  <data name="OrganisationSettingGoalYearStart" xml:space="preserve">
+    <value>Start of the goal year</value>
+  </data>
+  <data name="GoalYearStartHint" xml:space="preserve">
+    <value>The month the years, halves and quarters of goals start from. Goals already made keep their period.</value>
+  </data>
+  <data name="RefusalMissingGoalName" xml:space="preserve">
+    <value>Give the goal a name.</value>
+  </data>
+  <data name="RefusalUnknownGoal" xml:space="preserve">
+    <value>This goal no longer exists. Reload the page.</value>
+  </data>
+  <data name="RefusalGoalCreationNotAllowed" xml:space="preserve">
+    <value>Only the leads of a team, or of a team above it, can create a goal for it, and only workspace admins and the leads of teams with no team above them an Organisation goal.</value>
+  </data>
+  <data name="RefusalGoalChangeNotAllowed" xml:space="preserve">
+    <value>Only people who work on the team’s projects can change its goal, and only workspace admins and the leads of teams with no team above them an Organisation goal.</value>
+  </data>
+  <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
+    <value>This person cannot own the goal. The owner of a team’s goal works on the team’s projects, and the owner of an Organisation goal belongs to a team as more than a guest, or is a workspace admin.</value>
+  </data>
+  <data name="RefusalInvalidGoalPeriod" xml:space="preserve">
+    <value>Pick a year, half or quarter of a goal year as it starts now, or own dates that do not end before they start.</value>
+  </data>
+  <data name="RefusalGoalChangeNotForAgents" xml:space="preserve">
+    <value>An agent cannot make or change goals. Only people do.</value>
+  </data>
+  <data name="RefusalUnknownGoalScope" xml:space="preserve">
+    <value>Goals are listed for the Organisation, for a team or for yourself.</value>
+  </data>
+  <data name="RefusalInvalidGoalYearStartMonth" xml:space="preserve">
+    <value>Pick one of the twelve months.</value>
+  </data>
+  <data name="GoalYearName" xml:space="preserve">
+    <value>{0:yyyy}</value>
+  </data>
+  <data name="GoalYearSpan" xml:space="preserve">
+    <value>{0:yyyy}/{1:yy}</value>
   </data>
   <data name="ViewCalendar" xml:space="preserve">
     <value>Calendar</value>

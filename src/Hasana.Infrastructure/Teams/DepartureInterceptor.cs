@@ -1,6 +1,7 @@
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Goals;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +12,12 @@ using Hasana.Domain.Visibility;
 namespace Hasana.Infrastructure.Teams;
 
 /// <summary>
-///     Produces the notices of the departures a save makes, and clears the Project owners they take out, whatever makes it: a membership it removes, or a person it deactivates,
-///     who so leaves every team. Drops the Project roles of people the save stops from reading a project.
+///     Produces the notices of the departures a save makes, and clears the Project owners and Goal owners they take out, whatever makes it: a membership it removes, or a person it deactivates,
+///     who so leaves every team. A Goal owner is cleared too by a role, an admin's standing or a place in the team tree the save takes away. Drops the Project roles of people the save stops from reading a project.
 /// </summary>
-internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<IDepartedOwners> owners, Func<IUnreadableRoles> roles) : SaveChangesInterceptor
+internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<IDepartedOwners> owners, Func<IDepartedGoalOwners> goalOwners, Func<IUnreadableRoles> roles) : SaveChangesInterceptor
 {
-    public static DepartureInterceptor Create(IServiceProvider provider) => new(provider.GetRequiredService<INoticeProducer>, provider.GetRequiredService<IDepartedOwners>, provider.GetRequiredService<IUnreadableRoles>);
+    public static DepartureInterceptor Create(IServiceProvider provider) => new(provider.GetRequiredService<INoticeProducer>, provider.GetRequiredService<IDepartedOwners>, provider.GetRequiredService<IDepartedGoalOwners>, provider.GetRequiredService<IUnreadableRoles>);
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
@@ -54,8 +55,15 @@ internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<I
         if (reached.Length > 0)
             await roles().DropAsync(role => reached.Contains(role.PersonId), cancellationToken);
 
-        if (db.ChangeTracker.Entries<Team>().Any(entry => entry.State == EntityState.Modified && entry.Property(team => team.ParentId).IsModified))
+        long[] moved = db.ChangeTracker.Entries<Team>()
+            .Where(entry => entry.State == EntityState.Modified && entry.Property(team => team.ParentId).IsModified)
+            .Select(entry => entry.Entity.Id)
+            .ToArray();
+        if (moved.Length > 0)
             await roles().DropAsync(role => role.Project.Visibility == ItemVisibility.Private, cancellationToken);
+
+        if (reached.Length > 0 || moved.Length > 0)
+            await goalOwners().ClearAsync(reached, moved, cancellationToken);
 
         return result;
     }

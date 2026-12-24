@@ -2,7 +2,7 @@ using Hasana.Domain.People;
 
 namespace Hasana.Domain.Activity;
 
-/// <summary>What a description edit does to the latest description change of a task or project.</summary>
+/// <summary>What a description edit does to the latest description change of a task, project or goal.</summary>
 public enum DescriptionFold
 {
     /// <summary>The edit starts an entry of its own.</summary>
@@ -15,7 +15,7 @@ public enum DescriptionFold
     Cancelled,
 }
 
-/// <summary>The rule that merges description edits made close together into one entry, for tasks and projects alike.</summary>
+/// <summary>The rule that merges description edits made close together into one entry, for tasks, projects and goals alike.</summary>
 public static class DescriptionFolds
 {
     private static readonly TimeSpan WINDOW = TimeSpan.FromMinutes(5);

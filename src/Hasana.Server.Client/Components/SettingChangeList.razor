@@ -25,6 +25,7 @@
         OrganisationSetting.MemberCapacity => Count("OpenTasksCount", value),
         OrganisationSetting.BacklogCompletionWindow => Count("DaysCount", value),
         OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
+        OrganisationSetting.GoalYearStart => Words(value[0].ParseInvariant<int>().MonthName()),
         OrganisationSetting.AuthenticatorCodeRequirement => Switch(value),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => MappingText(value),

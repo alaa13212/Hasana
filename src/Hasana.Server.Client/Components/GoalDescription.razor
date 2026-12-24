@@ -1,0 +1,28 @@
+@using Hasana.Application.Goals
+@inject IGoalService Goals
+@inject IStringLocalizer<Strings> Localizer
+
+<EditableDescription TForm="GoalDescriptionForm" Id="goal-description" Form="_form" Description="@Goal.Description" DescriptionHtml="@Goal.DescriptionHtml" CanEdit="Goal.CanEdit"
+                     Placeholder="@Localizer["GoalDescriptionPlaceholder"]" CanMention="true" Preview="PreviewAsync" Send="SaveAsync" OnChanged="OnChanged" Class="@Class"/>
+
+@code {
+    private readonly GoalDescriptionForm _form = new();
+
+    /// <summary>The goal whose description is shown.</summary>
+    [Parameter, EditorRequired]
+    public GoalDetail Goal { get; set; } = null!;
+
+    /// <summary>Runs once the description is saved, or refused because it changed meanwhile.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    protected override void OnParametersSet() => _form.GoalId = Goal.Id;
+
+    private Task<string> PreviewAsync(string markdown) => Goals.PreviewDescriptionAsync(markdown, CancellationToken.None);
+
+    private Task SaveAsync(GoalDescriptionForm form) => Goals.DescribeAsync(form, CancellationToken.None);
+}

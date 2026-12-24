@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Organisations;
 
 namespace Hasana.Application.Settings;
@@ -23,6 +24,10 @@ public sealed class OrganisationSettingsForm
     [PositiveNumber(Refusal.InvalidAttachmentSizeLimit)]
     public int AttachmentSizeLimitMegabytes { get; set; } = Organisation.DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES;
 
+    /// <summary>The month goal years start, from 1.</summary>
+    [PositiveNumber(Refusal.InvalidGoalYearStartMonth, Max = GoalYear.MONTHS)]
+    public int GoalYearStartMonth { get; set; } = GoalYear.DEFAULT_START_MONTH;
+
     /// <summary>Whether every password account must have an authenticator code.</summary>
     public bool IsAuthenticatorCodeRequired { get; set; }
 
@@ -33,6 +38,7 @@ public sealed class OrganisationSettingsForm
         BacklogCompletionWindowDays = BacklogCompletionWindowDays,
         DueDateReasonPresets = DueDateReasonPresets,
         AttachmentSizeLimitMegabytes = AttachmentSizeLimitMegabytes,
+        GoalYearStartMonth = GoalYearStartMonth,
         IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
     };
 }

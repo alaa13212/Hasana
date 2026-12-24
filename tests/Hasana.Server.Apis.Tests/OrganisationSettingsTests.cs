@@ -31,6 +31,7 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
         OrganisationSettings settings = await install.Admin.GetAsync(Ct);
 
         Assert.Equal(6, settings.MemberCapacity);
+        Assert.Equal(1, settings.GoalYearStartMonth);
         Assert.Equal(14, settings.BacklogCompletionWindowDays);
         Assert.Empty(settings.DueDateReasonPresets);
         Assert.Equal(Organisation.DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES, settings.AttachmentSizeLimitMegabytes);
@@ -80,6 +81,18 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
             ],
             changes.Select(change => (change.Setting, change.From.ToArray(), change.To.ToArray(), change.ChangedAt)));
         Assert.All(changes, change => Assert.Equal("Huda Al-Harbi", change.ChangedBy));
+    }
+
+    [Fact]
+    public async Task Changing_the_month_goal_years_start_is_listed_by_its_number()
+    {
+        await using Install install = await SetUpAsync();
+
+        await install.Admin.ChangeAsync(Form(form => form.GoalYearStartMonth = 4), Ct);
+
+        SettingChange change = Assert.Single(await install.Admin.GetChangesAsync(Ct));
+        Assert.Equal((OrganisationSetting.GoalYearStart, "1", "4"), (change.Setting, change.From.Single(), change.To.Single()));
+        Assert.Equal(4, (await install.Member.GetAsync(Ct)).GoalYearStartMonth);
     }
 
     [Fact]

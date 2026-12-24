@@ -287,6 +287,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(heading, page.Find("#project-owner-card h2").TextContent.Trim());
         Assert.Equal(MONA.Name, page.Find("#project-owner").TextContent.Trim());
+        Assert.Empty(Server.CallsTo<IProjectService>(service => service.GetOwnerCandidatesAsync(0, default)));
         page.Find("#project-owner").Click();
         Assert.Equal([none, huda.Name, MONA.Name], page.FindAll("#project-owner-options button").Select(option => option.TextContent.Trim()));
         page.Find("#project-owner-option-1").Click();

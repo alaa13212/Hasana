@@ -130,5 +130,6 @@ public enum IconName
     Language,
     PlugConnected,
     PersonOff,
+    Goal,
     Download,
 }

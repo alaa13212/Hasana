@@ -1852,6 +1852,19 @@
         padding-inline: 0.65rem 0.85rem;
     }
 
+    .view-toolbar > .select {
+        inline-size: 14rem;
+        min-inline-size: 0;
+        block-size: 2.15rem;
+        font-size: 0.875rem;
+    }
+
+    @media (pointer: coarse) {
+        .view-toolbar > .select {
+            block-size: 2.95rem;
+        }
+    }
+
     /* On a phone each tool is its icon, named for a screen reader. */
     @media (width < 40rem) {
         :is(.view-tools, #view-menu) > .dropdown > .btn > .btn-words,
@@ -4932,6 +4945,7 @@
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
+    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
     .team-table { --item-columns: minmax(0, 1fr) 15rem 8rem 9rem; }
     .member-table { --item-columns: minmax(0, 1fr) 8.5rem; }
     .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }
