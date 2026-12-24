@@ -39,7 +39,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-${{ inputs.tools == 'true' && 'tools-' || '' }}${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
+        key: ${{ runner.os }}-nuget-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
     - uses: actions/setup-node@v6
       if: steps.affected.outputs.projects
       with:
