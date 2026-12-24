@@ -182,7 +182,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
 
     [Theory]
     [InlineData("&day=2027-02-10", "February 2027")]
-    [InlineData("&day=2027-02-10&span=week", "7 Feb – 13 Feb")]
+    [InlineData("&day=2027-02-10&span=week", "7 – 13 Feb 2027")]
     [InlineData("&day=nonsense&span=year", "December 2026")]
     [InlineData("&day=0001-01-01", "March 0001")]
     [InlineData("&day=9999-12-31", "October 9999")]
