@@ -67,6 +67,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         Assert.Equal(["5", "Urgent", "منى السعود"], page.FindAll("#template-task dd").Take(3).Select(value => value.TextContent.Trim()));
         Assert.Contains(privateProjects, page.FindAll("#template-task dd")[3].TextContent, StringComparison.Ordinal);
         Assert.Single(page.FindAll($"#template-files-{TaskTemplateAnswers.TASK}-{BRIEF}"));
+        Assert.Empty(page.FindAll(".template-task-view > bdi, .template-link > bdi"));
         Assert.StartsWith("Pick shots", page.Find("#template-subtasks dd").TextContent.Trim(), StringComparison.Ordinal);
         Assert.Contains(milestone, page.FindAll("#template-subtasks .template-task-facts")[^1].TextContent, StringComparison.Ordinal);
         AssertFitsAPhone(page);
@@ -86,7 +87,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         Assert.Equal([(POINTS, 5m, (long?)null), (SIZE, null, 11)], task.Fields.Where(field => field.HasValue).Select(field => (field.FieldId, field.Number, field.OptionId)));
         Assert.Equal((RepeatKind.Yearly, URGENT, DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.IDEAS, BRIEF),
             (task.Repeat.Kind, Assert.Single(task.TagIds), Assert.Single(task.FollowerIds), Assert.Single(task.ProjectIds), Assert.Single(task.Files).AttachmentId));
-        Assert.Equal([new TemplateLink(TaskTemplateAnswers.SHOTS, DependencyType.StartToStart)], Sent().Tasks[3].BlockedBy);
+        Assert.Equal([new TemplateTaskDependency(TaskTemplateAnswers.SHOTS, DependencyType.StartToStart)], Sent().Tasks[3].BlockedBy);
     }
 
     [Fact]
@@ -112,6 +113,18 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_fields_of_every_project_are_asked_for_at_once()
+    {
+        TaskTemplateDetail trailer = TaskTemplateAnswers.Trailer();
+        _template = trailer with { Tasks = [trailer.Tasks[0] with { Projects = [new TemplateProject(DefaultServerAnswers.IDEAS, "أفكار")] }, .. trailer.Tasks.Skip(1)] };
+        Server.HoldNext<ICustomFieldService, IReadOnlyList<CustomFieldSummary>>(service => service.GetProjectFieldsAsync(0, default));
+
+        Show();
+
+        Assert.Equal([DefaultServerAnswers.LAUNCH, DefaultServerAnswers.IDEAS], Server.Sent<ICustomFieldService, long>(service => service.GetProjectFieldsAsync(0, default)));
+    }
+
+    [Fact]
     public void A_new_subtask_can_be_waited_on_until_it_is_removed()
     {
         IRenderedComponent<TaskTemplatePage> page = Show();
@@ -127,7 +140,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
 
         IReadOnlyList<TemplateTaskForm> sent = Sent().Tasks;
         Assert.True(sent[4].Key < 0);
-        Assert.Equal(new TemplateLink(TaskTemplateAnswers.SOUND, DependencyType.FinishToFinish), Assert.Single(sent[4].BlockedBy));
+        Assert.Equal(new TemplateTaskDependency(TaskTemplateAnswers.SOUND, DependencyType.FinishToFinish), Assert.Single(sent[4].BlockedBy));
         Assert.Equal(sent[4].Key, Assert.Single(sent[1].BlockedBy).BlockingKey);
 
         page.Find("#template-subtask-4-remove").Click();
@@ -232,7 +245,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
             PrivateProjectCount = 2,
             Files = [new AttachmentView(BRIEF, "brief.png", null, 10, true, DefaultServerAnswers.HUDA, TaskTemplateAnswers.CHANGED)],
         };
-        return template with { Tasks = [task, template.Tasks[1], template.Tasks[2], template.Tasks[3] with { IsMilestone = true, DueAfter = 6, BlockedBy = [new TemplateLink(TaskTemplateAnswers.SHOTS, DependencyType.StartToStart)] }] };
+        return template with { Tasks = [task, template.Tasks[1], template.Tasks[2], template.Tasks[3] with { IsMilestone = true, DueAfter = 6, BlockedBy = [new TemplateTaskDependency(TaskTemplateAnswers.SHOTS, DependencyType.StartToStart)] }] };
     }
 
     private IRenderedComponent<TaskTemplatePage> Show() => Render<TaskTemplatePage>(parameters => parameters

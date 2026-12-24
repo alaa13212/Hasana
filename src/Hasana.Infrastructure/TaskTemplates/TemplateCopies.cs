@@ -26,7 +26,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         TaskTemplate made = new() { ProjectId = project.Id, Name = template.Name, CreatedAt = clock.GetUtcNow(), CreatedById = session.RequirePersonId() };
         db.TaskTemplates.Add(made);
         Dictionary<long, TaskTemplateTask> copies = new();
-        foreach ((TaskTemplateTask original, IReadOnlySet<long> projectIds) in originals.Zip(originals.ProjectsAlong(project.Id, offer.ReadableProjects.Keys.ToHashSet())))
+        foreach ((TaskTemplateTask original, (IReadOnlySet<long> projectIds, IReadOnlySet<long> skippedIds)) in originals.Zip(originals.HomesAlong(project.Id, offer.ReadableProjects.Keys.ToHashSet())))
         {
             TaskTemplateTask copy = copies[original.Id] = CopyOf(original);
             made.Tasks.Add(copy);
@@ -45,7 +45,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
             foreach (TemplateTaskField value in original.Fields)
             {
                 if (fields.Find(value, projectIds) is not { } matched)
-                    leftOut.Add(value);
+                    leftOut.Add(value, skippedIds);
                 else if (copy.Fields.All(field => field.CustomFieldId != matched.CustomFieldId))
                     copy.Fields.Add(matched);
             }
@@ -55,7 +55,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
                 if (offer.IsTagListed(tag.TagId, projectIds))
                     copy.Tags.Add(new TemplateTaskTag { TagId = tag.TagId });
                 else
-                    leftOut.Add(tag);
+                    leftOut.Add(tag, skippedIds);
             }
 
             foreach (Attachment file in files.Copy(original))

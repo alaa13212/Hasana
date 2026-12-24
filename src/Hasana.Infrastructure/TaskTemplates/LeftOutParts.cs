@@ -25,32 +25,18 @@ internal sealed class LeftOutParts(TemplateOffer offer)
             _privateProjectIds.Add(project.ProjectId);
     }
 
-    /// <summary>Leaves out the value of a field, not told when the caller may not read the field.</summary>
-    public void Add(TemplateTaskField value)
+    /// <summary>Leaves out the value of a field, not told when the caller may not read the field or it is of a project among <paramref name="skippedIds" />, left out itself.</summary>
+    public void Add(TemplateTaskField value, IReadOnlySet<long> skippedIds)
     {
-        if (offer.IsFieldReadable(value.CustomFieldId))
+        if (offer.IsFieldReadable(value.CustomFieldId) && !skippedIds.Contains(value.CustomField.ProjectId))
             _fields.Add(value.CustomField.Name);
     }
 
-    /// <summary>Leaves out a tag, not told when the caller may not read it.</summary>
-    public void Add(TemplateTaskTag tag)
+    /// <summary>Leaves out a tag, not told when the caller may not read it or a project among <paramref name="skippedIds" />, left out itself, lists it.</summary>
+    public void Add(TemplateTaskTag tag, IReadOnlySet<long> skippedIds)
     {
-        if (offer.IsTagReadable(tag.TagId))
+        if (offer.IsTagReadable(tag.TagId) && !offer.IsTagListed(tag.TagId, skippedIds))
             _tags.Add(tag.Tag.Name);
-    }
-
-    /// <summary>As <see cref="Add(TemplateTaskField)" />, not told when the field is of a project among <paramref name="skippedIds" />, left out itself.</summary>
-    public void AddUnlessOf(IReadOnlySet<long> skippedIds, TemplateTaskField value)
-    {
-        if (!skippedIds.Contains(value.CustomField.ProjectId))
-            Add(value);
-    }
-
-    /// <summary>As <see cref="Add(TemplateTaskTag)" />, not told when a project among <paramref name="skippedIds" />, left out itself, lists the tag.</summary>
-    public void AddUnlessOf(IReadOnlySet<long> skippedIds, TemplateTaskTag tag)
-    {
-        if (!offer.IsTagListed(tag.TagId, skippedIds))
-            Add(tag);
     }
 
     public void Add(TemplateTaskFollower follower) => _followers.Add(follower.Person.Name);

@@ -52,9 +52,9 @@
             <div>
                 <dt>@Localizer["DependencyDirectionBlockedBy"]</dt>
                 <dd class="flex flex-col gap-1">
-                    @foreach (TemplateLink link in Task.BlockedBy)
+                    @foreach (TemplateTaskDependency link in Task.BlockedBy)
                     {
-                        <span @key="link.BlockingKey" class="template-link"><UserText Text="@Template.Tasks.Single(other => other.Id == link.BlockingKey).Name"/><DependencyTypePicker Id="@($"template-link-{Task.Id}-{link.BlockingKey}")" Type="link.Type"/></span>
+                        <span @key="link.BlockingKey" class="template-link"><span class="min-w-0 wrap-anywhere"><UserText Text="@Template.Tasks.Single(other => other.Id == link.BlockingKey).Name"/></span><DependencyTypePicker Id="@($"template-link-{Task.Id}-{link.BlockingKey}")" Type="link.Type"/></span>
                     }
                 </dd>
             </div>

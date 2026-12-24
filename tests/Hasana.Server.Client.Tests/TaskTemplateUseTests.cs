@@ -114,9 +114,9 @@ public sealed class TaskTemplateUseTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "The task was added without these", "Open task", "Not added to projects you can't change: Second",
-        "Not added because they are deactivated: Omar, سارة|Fields the project doesn't have: Points|Tags the project doesn't have: Urgent|Files that are still being scanned or were blocked: brief.png|2 private projects were left out")]
+        "Not added because they are deactivated: Omar, سارة|Fields the project doesn't have, or has without the chosen option: Points|Tags the project doesn't have: Urgent|Files that are still being scanned or were blocked: brief.png|2 private projects were left out")]
     [InlineData("ar", "أُضيفت المهمة من دون ما يلي", "فتح المهمة", "لم تُضف إلى مشاريع لا يمكنك تعديلها: Second",
-        "لم يُضافوا لأن حساباتهم معطّلة: Omar، سارة|حقول ليست في المشروع: Points|وسوم ليست في المشروع: Urgent|ملفات ما زالت قيد الفحص أو حُظرت: brief.png|استُبعد مشروعان خاصان")]
+        "لم يُضافوا لأن حساباتهم معطّلة: Omar، سارة|حقول ليست في المشروع، أو ليس فيها الخيار المحدد: Points|وسوم ليست في المشروع: Urgent|ملفات ما زالت قيد الفحص أو حُظرت: brief.png|استُبعد مشروعان خاصان")]
     public void What_was_left_out_of_the_task_is_told_before_it_opens(string code, string title, string open, string projects, string others)
     {
         UseLanguage(code);

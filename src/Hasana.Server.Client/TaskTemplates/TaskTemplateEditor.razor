@@ -90,12 +90,16 @@
     /// <summary>Reads the custom fields and tags of each project that lists a task and whose were not read yet.</summary>
     private async Task ReadListsAsync()
     {
-        foreach (long projectId in Form.Tasks.SelectMany(task => task.ProjectIds).Prepend(Template.Project.Id).Distinct().Where(projectId => !_lists.ContainsKey(projectId)).ToList())
-        {
-            Task<IReadOnlyList<CustomFieldSummary>> fields = FieldService.GetProjectFieldsAsync(projectId, CancellationToken.None).OrIfRefusedAsync([]);
-            Task<IReadOnlyList<ProjectTagView>> tags = TagService.GetProjectTagsAsync(projectId, CancellationToken.None).OrIfRefusedAsync([]);
-            _lists[projectId] = new ProjectLists(await fields, await tags);
-        }
+        List<long> unread = Form.Tasks.SelectMany(task => task.ProjectIds).Prepend(Template.Project.Id).Distinct().Where(projectId => !_lists.ContainsKey(projectId)).ToList();
+        foreach ((long projectId, ProjectLists lists) in unread.Zip(await Task.WhenAll(unread.Select(ReadListsOfAsync))))
+            _lists[projectId] = lists;
+    }
+
+    private async Task<ProjectLists> ReadListsOfAsync(long projectId)
+    {
+        Task<IReadOnlyList<CustomFieldSummary>> fields = FieldService.GetProjectFieldsAsync(projectId, CancellationToken.None).OrIfRefusedAsync([]);
+        Task<IReadOnlyList<ProjectTagView>> tags = TagService.GetProjectTagsAsync(projectId, CancellationToken.None).OrIfRefusedAsync([]);
+        return new ProjectLists(await fields, await tags);
     }
 
     /// <summary>Offers the custom fields and tags of the projects that list a task now, and drops those of the others.</summary>

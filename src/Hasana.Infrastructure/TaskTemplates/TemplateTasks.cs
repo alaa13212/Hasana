@@ -132,16 +132,15 @@ internal sealed class TemplateTasks(
     {
         (long projectId, TemplateOffer offer, LeftOutParts leftOut) = listing;
         IReadOnlySet<long> usable = offer.ReadableProjects.Keys.Where(offer.CanAddTo).ToHashSet();
-        IReadOnlyList<IReadOnlySet<long>> projects = made.Select(planned => planned.Plan).ProjectsAlong(projectId, usable);
-        foreach (((TaskItem task, TaskTemplateTask plan), IReadOnlySet<long> projectIds) in made.Zip(projects))
+        IReadOnlyList<TemplateTaskHomes> homes = made.Select(planned => planned.Plan).HomesAlong(projectId, usable);
+        foreach (((TaskItem task, TaskTemplateTask plan), (IReadOnlySet<long> projectIds, IReadOnlySet<long> skippedIds)) in made.Zip(homes))
         {
-            HashSet<long> skippedIds = plan.Projects.Select(project => project.ProjectId).Except(usable).ToHashSet();
             foreach (TemplateTaskField value in plan.Fields)
             {
                 if (offer.IsFieldListed(value.CustomFieldId, projectIds))
                     db.TaskFieldValues.Add(new TaskFieldValue { Task = task, CustomFieldId = value.CustomFieldId, Text = value.Text, Number = value.Number, OptionId = value.OptionId });
                 else
-                    leftOut.AddUnlessOf(skippedIds, value);
+                    leftOut.Add(value, skippedIds);
             }
 
             foreach (TemplateTaskTag tag in plan.Tags)
@@ -149,7 +148,7 @@ internal sealed class TemplateTasks(
                 if (offer.IsTagListed(tag.TagId, projectIds))
                     db.TaskTags.Add(new TaskTag { Task = task, TagId = tag.TagId });
                 else
-                    leftOut.AddUnlessOf(skippedIds, tag);
+                    leftOut.Add(tag, skippedIds);
             }
         }
     }

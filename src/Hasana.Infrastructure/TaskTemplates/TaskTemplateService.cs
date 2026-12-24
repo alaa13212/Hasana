@@ -3,10 +3,8 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Validation;
-using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.TaskTemplates;
-using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -20,7 +18,7 @@ internal sealed class TaskTemplateService(
     HasanaDbContext db,
     IWorkChanges changes,
     IProjectAccess projects,
-    IVisibility visibility,
+    ITaskTemplateAccess access,
     ITemplateReading reading,
     ITemplateSaving saving,
     ITemplateTasks templateTasks,
@@ -36,16 +34,16 @@ internal sealed class TaskTemplateService(
         Project project = await projects.RequireReadAsync(projectId, cancellationToken);
         List<TaskTemplateSummary> templates = await db.TaskTemplates.Where(template => template.ProjectId == projectId)
             .OrderBy(template => template.Name.ToLower()).ThenBy(template => template.Id).Select(TaskTemplateSummary.FROM_TEMPLATE).ToListAsync(cancellationToken);
-        return new ProjectTaskTemplates(TaskTemplateProject.From(project), await CanChangeAsync(project, cancellationToken), templates);
+        return new ProjectTaskTemplates(TaskTemplateProject.From(project), await access.CanChangeAsync(project, cancellationToken), templates);
     }
 
     public async Task<TaskTemplateDetail> GetTemplateAsync(long templateId, CancellationToken cancellationToken)
     {
-        await FindProjectIdAsync(templateId, cancellationToken);
+        await access.FindProjectIdAsync(templateId, cancellationToken);
         TaskTemplate template = await db.TaskTemplates.AsNoTracking().Include(item => item.Project.Team).Include(item => item.CreatedBy).Include(item => item.ChangedBy)
                                     .SingleOrDefaultAsync(item => item.Id == templateId, cancellationToken)
                                 ?? throw new RefusedException(Refusal.UnknownTaskTemplate);
-        bool canChange = await CanChangeAsync(template.Project, cancellationToken);
+        bool canChange = await access.CanChangeAsync(template.Project, cancellationToken);
         return TaskTemplateDetail.From(template, new TaskTemplateReadout(await reading.ReadAsync(template, canChange, cancellationToken), canChange));
     }
 
@@ -95,7 +93,7 @@ internal sealed class TaskTemplateService(
     public async Task<TaskFromTemplate> CreateTaskAsync(TaskFromTemplateForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        long projectId = await FindProjectIdAsync(form.TemplateId, cancellationToken);
+        long projectId = await access.FindProjectIdAsync(form.TemplateId, cancellationToken);
         long[] projectIds = await db.TaskTemplateTasks.Where(task => task.TaskTemplateId == form.TemplateId).SelectMany(task => task.Projects).Select(listing => listing.ProjectId)
             .Distinct().ToArrayAsync(cancellationToken);
         MadeTasks? made = null;
@@ -118,13 +116,16 @@ internal sealed class TaskTemplateService(
     public async Task<SavedTaskTemplate> CopyTemplateAsync(CopyTaskTemplateForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await FindProjectIdAsync(form.TemplateId, cancellationToken);
+        long fromId = await access.FindProjectIdAsync(form.TemplateId, cancellationToken);
         long projectId = form.ProjectId!.Value;
+        access.RequirePerson();
         SavedTaskTemplate? saved = null;
-        await ChangeAsync(projectId, async () =>
+        await changes.ChangeOnProjectsAsync([fromId, projectId], async () =>
         {
+            await access.FindProjectIdAsync(form.TemplateId, cancellationToken);
+            Project project = await projects.RequireWorkOnProjectAsync(projectId, cancellationToken);
             await RequireRoomAsync(projectId, cancellationToken);
-            saved = await copies.CopyAsync(await ReadWithPartsAsync(form.TemplateId, cancellationToken), await projects.RequireReadAsync(projectId, cancellationToken), cancellationToken);
+            saved = await copies.CopyAsync(await ReadWithPartsAsync(form.TemplateId, cancellationToken), project, cancellationToken);
         }, cancellationToken);
         return saved!;
     }
@@ -132,7 +133,7 @@ internal sealed class TaskTemplateService(
     public async Task<SavedTaskTemplate> SaveTaskAsTemplateAsync(TaskAsTemplateForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        RequirePerson();
+        access.RequirePerson();
         SavedTaskTemplate? saved = null;
         await changes.ChangeTaskHomeAsync(new HomeKey(form.TaskId, form.ProjectId), async task =>
         {
@@ -183,31 +184,12 @@ internal sealed class TaskTemplateService(
     /// <summary>Runs <paramref name="decide" /> while holding the project with <paramref name="projectId" />, once the caller may change its Task templates.</summary>
     private Task ChangeAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken)
     {
-        RequirePerson();
+        access.RequirePerson();
         return changes.ChangeProjectAsync(projectId, decide, cancellationToken);
     }
 
-    /// <summary>Refuses an agent with <see cref="Refusal.TaskTemplateChangeNotForAgents" />.</summary>
-    private void RequirePerson()
-    {
-        if (session.IsAgent)
-            throw new RefusedException(Refusal.TaskTemplateChangeNotForAgents);
-    }
-
     private async Task ChangeTemplateAsync(long templateId, Func<TaskTemplate, Task> change, CancellationToken cancellationToken) =>
-        await ChangeAsync(await FindProjectIdAsync(templateId, cancellationToken), async () =>
+        await ChangeAsync(await access.FindProjectIdAsync(templateId, cancellationToken), async () =>
             await change(await db.TaskTemplates.Include(template => template.Project).SingleOrDefaultAsync(template => template.Id == templateId, cancellationToken)
                          ?? throw new RefusedException(Refusal.UnknownTaskTemplate)), cancellationToken);
-
-    /// <summary>The id of the project of a Task template; refuses with <see cref="Refusal.UnknownTaskTemplate" /> unless the caller may read the project.</summary>
-    private async Task<long> FindProjectIdAsync(long templateId, CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await db.Projects.Where(scope.Projects).Where(project => db.TaskTemplates.Any(template => template.Id == templateId && template.ProjectId == project.Id))
-                   .Select(project => (long?)project.Id).SingleOrDefaultAsync(cancellationToken)
-               ?? throw new RefusedException(Refusal.UnknownTaskTemplate);
-    }
-
-    private async Task<bool> CanChangeAsync(Project project, CancellationToken cancellationToken) =>
-        !session.IsAgent && await projects.CanWorkAsync(project.TeamId, cancellationToken);
 }

@@ -3,9 +3,12 @@ using Hasana.Application.Comments;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -31,7 +34,7 @@ public sealed class TaskTemplateCopyTests(PostgresContainer postgres) : TaskTemp
             tasks[0].ProjectIds = [backlog];
             tasks[0].Files = [new TemplateFile("brief.png", brief)];
             (tasks[1].IsMilestone, tasks[1].DueAfter) = (true, 3);
-            tasks[2].BlockedBy = [new TemplateLink(-1, DependencyType.FinishToStart)];
+            tasks[2].BlockedBy = [new TemplateTaskDependency(-1, DependencyType.FinishToStart)];
         });
 
         SavedTaskTemplate saved = await Templates.Of(Sami).CopyTemplateAsync(new CopyTaskTemplateForm { TemplateId = id, ProjectId = backlog }, Ct);
@@ -112,7 +115,7 @@ public sealed class TaskTemplateCopyTests(PostgresContainer postgres) : TaskTemp
         Assert.Equal((RepeatKind.Yearly, 5m, "Urgent", "Second", "brief.png"),
             (launch.Repeat!.Value.Kind, Assert.Single(launch.Fields).Number, Assert.Single(launch.Tags).Name, Assert.Single(launch.Projects).Name, Assert.Single(launch.Files).Name));
         Assert.Contains(launch.Followers, follower => follower.Id == Cast.Omar.Id);
-        Assert.Equal(new TemplateLink(template.Tasks[1].Id, DependencyType.StartToStart), Assert.Single(template.Tasks[3].BlockedBy));
+        Assert.Equal(new TemplateTaskDependency(template.Tasks[1].Id, DependencyType.StartToStart), Assert.Single(template.Tasks[3].BlockedBy));
         TaskDetail after = await Mona.Tasks.GetTaskAsync(task, Ct);
         Assert.Equal((before.DueDate, before.StartDate, before.Homes.Count, before.Attachments!.Count, before.Subtasks.Count), (after.DueDate, after.StartDate, after.Homes.Count, after.Attachments!.Count, after.Subtasks.Count));
     }
@@ -143,6 +146,97 @@ public sealed class TaskTemplateCopyTests(PostgresContainer postgres) : TaskTemp
         Task AssertRefusedAsync(Refusal expected, (TestWorkspace.Member Member, TaskAsTemplateForm Form) save) =>
             TestWorkspace.AssertRefusedAsync(expected, () => Templates.Of(save.Member).SaveTaskAsTemplateAsync(save.Form, Ct));
     }
+
+    [Fact]
+    public async Task What_a_person_may_not_read_of_a_task_is_neither_told_to_them_nor_in_the_template()
+    {
+        long secret = await Cast.Lina.CreateProjectAsync("Secret", (Cast.StudioId, ItemVisibility.Private));
+        long votes = await Cast.Lina.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = secret, Name = "Votes", Kind = CustomFieldKind.Number }, Ct);
+        long task = await Mona.QuickAddAsync(Cast.ProjectId, "Launch");
+        await Cast.Lina.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = secret }, Ct);
+        await Cast.Lina.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task, FieldId = votes, Number = 5 }, Ct);
+        Assert.Equal([Cast.ProjectId], (await Sami.Tasks.GetTaskAsync(task, Ct)).Homes.Select(home => home.ProjectId));
+
+        SavedTaskTemplate his = await Templates.Of(Sami).SaveTaskAsTemplateAsync(AsTemplate(task), Ct);
+        SavedTaskTemplate hers = await Templates.Of(Cast.Lina).SaveTaskAsTemplateAsync(AsTemplate(task), Ct);
+
+        Assert.True(his.LeftOut.IsNothing);
+        TemplateTaskView held = (await Templates.Of(Cast.Lina).GetTemplateAsync(his.TemplateId, Ct)).Tasks[0];
+        Assert.Equal((0, 0, 0), (held.Projects.Count, held.PrivateProjectCount, held.Fields.Count));
+        Assert.Equal("Secret", Assert.Single((await Templates.Of(Cast.Lina).GetTemplateAsync(hers.TemplateId, Ct)).Tasks[0].Projects).Name);
+    }
+
+    [Fact]
+    public async Task A_file_still_scanning_is_left_out_of_a_copy_and_of_a_saved_task_with_what_shows_it()
+    {
+        long other = await Mona.CreateProjectAsync("Second", Cast.ArtId);
+        long id = await Templates.CreateAsync("Launch");
+        long ofTemplate = await Templates.UploadAsync((id, "brief.png"));
+        await Templates.SaveAsync((Mona, id), tasks => (tasks[0].Description, tasks[0].Files) = (Showing(ofTemplate), [new TemplateFile("brief.png", ofTemplate)]));
+        long task = await Mona.QuickAddAsync(Cast.ProjectId, "Launch");
+        long ofTask = await new AttachmentCalls(Cast.Workspace, Mona).UploadAsync(new AttachmentPlace { TaskId = task }, "brief.png");
+        await using (HasanaDbContext db = Workspace.OpenDatabase())
+            await db.Tasks.Where(item => item.Id == task).ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Description, Showing(ofTask)), Ct);
+
+        await SetScanAsync(ofTemplate, ScanState.Scanning);
+        await SetScanAsync(ofTask, ScanState.Scanning);
+
+        await AssertLeftOutAsync(await Templates.Of(Mona).CopyTemplateAsync(new CopyTaskTemplateForm { TemplateId = id, ProjectId = other }, Ct));
+        await AssertLeftOutAsync(await Templates.Of(Mona).SaveTaskAsTemplateAsync(AsTemplate(task), Ct));
+
+        static string Showing(long fileId) => $"See ![](hasana:attachment/{fileId})";
+
+        async Task AssertLeftOutAsync(SavedTaskTemplate saved)
+        {
+            Assert.Equal(["brief.png"], saved.LeftOut.Files);
+            TemplateTaskView held = (await Templates.Of(Mona).GetTemplateAsync(saved.TemplateId, Ct)).Tasks[0];
+            Assert.Equal(("See", 0), (held.Description.Trim(), held.Files.Count));
+        }
+    }
+
+    [Fact]
+    public async Task Work_for_another_team_counts_its_Requested_date_as_the_Due_date_and_no_date_goes_past_999_days()
+    {
+        AirTeam air = await Templates.AddAirAsync();
+        long asked = await Mona.QuickAddAsync(Cast.ProjectId, "Ask Air");
+        await Mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = asked, TeamId = air.Id }, Ct);
+        await Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = asked, Date = WEDNESDAY.AddDays(4) }, Ct);
+        long far = await Mona.QuickAddAsync(Cast.ProjectId, "Far away");
+        await SetDatesAsync(far, (null, WEDNESDAY.AddYears(10)));
+        Assert.Equal((null, WEDNESDAY.AddDays(4)), ((await Mona.Tasks.GetTaskAsync(asked, Ct)).DueDate, (await Mona.Tasks.GetTaskAsync(asked, Ct)).RequestedDate));
+
+        Assert.Equal((2, 999), (await DueAfterAsync(asked), await DueAfterAsync(far)));
+
+        async Task<int?> DueAfterAsync(long taskId) =>
+            (await Templates.Of(Mona).GetTemplateAsync((await Templates.Of(Mona).SaveTaskAsTemplateAsync(AsTemplate(taskId), Ct)).TemplateId, Ct)).Tasks[0].DueAfter;
+    }
+
+    [Fact]
+    public async Task A_copy_waits_for_a_change_of_the_template_and_is_refused_once_that_deleted_it()
+    {
+        long other = await Mona.CreateProjectAsync("Second", Cast.ArtId);
+        long id = await Templates.CreateAsync("Launch");
+        await Templates.SaveAsync((Mona, id), tasks => tasks[0].Description = "First");
+        TaskTemplateDetail copied = null!;
+        await Cast.Workspace.WhileHeldAsync($"""
+            SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE;
+            UPDATE task_template_tasks SET description = 'Second' WHERE task_template_id = {id}
+            """, async () => copied = await Templates.Of(Mona).GetTemplateAsync((await CopyAsync()).TemplateId, Ct));
+        Assert.All(copied.Tasks, task => Assert.Equal("Second", task.Description));
+
+        Refusal? outcome = null;
+        await Cast.Workspace.WhileHeldAsync($"""
+            SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE;
+            DELETE FROM task_templates WHERE id = {id}
+            """, async () => outcome = await TestWorkspace.OutcomeAsync(CopyAsync));
+
+        Assert.Equal(Refusal.UnknownTaskTemplate, outcome);
+        Assert.Single((await Templates.Of(Mona).GetTemplatesAsync(other, Ct)).Templates);
+
+        Task<SavedTaskTemplate> CopyAsync() => Templates.Of(Mona).CopyTemplateAsync(new CopyTaskTemplateForm { TemplateId = id, ProjectId = other }, Ct);
+    }
+
+    private TaskAsTemplateForm AsTemplate(long taskId) => new() { TaskId = taskId, ProjectId = Cast.ProjectId, Name = "Launch" };
 
     private Task<long> SubtaskAsync(long parentId, string name) => Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parentId, Name = name }, Ct);
 

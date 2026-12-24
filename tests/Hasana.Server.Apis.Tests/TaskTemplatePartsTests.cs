@@ -37,7 +37,7 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         form.Tasks[0].ProjectIds = [second];
         form.Tasks[0].Files = [new TemplateFile("brief.png", brief), new TemplateFile("Guide", Url: "https://guide.example/")];
         form.Tasks.Add(new TemplateTaskForm { Key = -1, Depth = 1, Name = "Write" });
-        form.Tasks.Add(new TemplateTaskForm { Key = -2, Depth = 1, Name = "Ship", DueAfter = 3, IsMilestone = true, BlockedBy = [new TemplateLink(-1, DependencyType.StartToStart)] });
+        form.Tasks.Add(new TemplateTaskForm { Key = -2, Depth = 1, Name = "Ship", DueAfter = 3, IsMilestone = true, BlockedBy = [new TemplateTaskDependency(-1, DependencyType.StartToStart)] });
         await Templates.Of(Mona).ChangeTemplateAsync(form, Ct);
 
         TaskTemplateDetail template = await Templates.Of(Sami).GetTemplateAsync(id, Ct);
@@ -47,7 +47,7 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         Assert.Equal(("Urgent", "Omar Haddad", "Second", 0), (Assert.Single(launch.Tags).Name, Assert.Single(launch.Followers).Name, Assert.Single(launch.Projects).Name, launch.PrivateProjectCount));
         Assert.Equal([("brief.png", null), ("Guide", "https://guide.example/")], launch.Files.Select(file => (file.Name, file.Url)));
         Assert.True(template.Tasks[2].IsMilestone);
-        Assert.Equal(new TemplateLink(template.Tasks[1].Id, DependencyType.StartToStart), Assert.Single(template.Tasks[2].BlockedBy));
+        Assert.Equal(new TemplateTaskDependency(template.Tasks[1].Id, DependencyType.StartToStart), Assert.Single(template.Tasks[2].BlockedBy));
 
         TaskFromTemplate made = await Templates.MakeAsync(Mona, id);
         TaskDetail task = await ReadAsync(made.TaskId);
@@ -73,13 +73,13 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         form.Tasks[0].Fields = [new TemplateFieldForm { FieldId = points, Number = 5 }];
         form.Tasks[0].Files = [new TemplateFile("first.png", first), new TemplateFile("second.png", second)];
         form.Tasks.Add(new TemplateTaskForm { Key = -1, Depth = 1, Name = "Write" });
-        form.Tasks.Add(new TemplateTaskForm { Key = -2, Depth = 1, Name = "Ship", BlockedBy = [new TemplateLink(-1, DependencyType.FinishToStart)] });
+        form.Tasks.Add(new TemplateTaskForm { Key = -2, Depth = 1, Name = "Ship", BlockedBy = [new TemplateTaskDependency(-1, DependencyType.FinishToStart)] });
         await Templates.Of(Mona).ChangeTemplateAsync(form, Ct);
 
         form = await Templates.FormAsync(Mona, id);
         form.Tasks[0].Fields[0].Number = 8;
         form.Tasks[0].Files.RemoveAt(0);
-        form.Tasks[2].BlockedBy = [new TemplateLink(form.Tasks[1].Key, DependencyType.FinishToFinish)];
+        form.Tasks[2].BlockedBy = [new TemplateTaskDependency(form.Tasks[1].Key, DependencyType.FinishToFinish)];
         await Templates.Of(Sami).ChangeTemplateAsync(form, Ct);
         TaskTemplateDetail changed = await Templates.Of(Mona).GetTemplateAsync(id, Ct);
         Assert.Equal((8m, second), (Assert.Single(changed.Tasks[0].Fields).Number, Assert.Single(changed.Tasks[0].Files).Id));
@@ -116,10 +116,10 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         await AssertRefusedAsync(Refusal.UnknownPerson, tasks => tasks[0].FollowerIds = [TestWorkspace.UNKNOWN_ID]);
         await AssertRefusedAsync(Refusal.UnknownAttachment, tasks => tasks[0].Files = [new TemplateFile("sami.png", sams)]);
         await AssertRefusedAsync(Refusal.InvalidLink, tasks => tasks[0].Files = [new TemplateFile("Bad", Url: "nowhere")]);
-        await AssertRefusedAsync(Refusal.InvalidTemplateTasks, tasks => tasks[1].BlockedBy = [new TemplateLink(TestWorkspace.UNKNOWN_ID, DependencyType.FinishToStart)]);
-        await AssertRefusedAsync(Refusal.InvalidTemplateTasks, tasks => tasks[0].BlockedBy = [new TemplateLink(-1, DependencyType.FinishToStart)]);
-        await AssertRefusedAsync(Refusal.InvalidTemplateTasks, tasks => tasks[1].BlockedBy = [new TemplateLink(tasks[0].Key, DependencyType.FinishToStart)]);
-        await AssertRefusedAsync(Refusal.DependencyCycle, tasks => (tasks[1].BlockedBy, tasks[2].BlockedBy) = ([new TemplateLink(-2, DependencyType.FinishToStart)], [new TemplateLink(-1, DependencyType.StartToStart)]));
+        await AssertRefusedAsync(Refusal.InvalidTemplateTasks, tasks => tasks[1].BlockedBy = [new TemplateTaskDependency(TestWorkspace.UNKNOWN_ID, DependencyType.FinishToStart)]);
+        await AssertRefusedAsync(Refusal.InvalidTemplateTasks, tasks => tasks[0].BlockedBy = [new TemplateTaskDependency(-1, DependencyType.FinishToStart)]);
+        await AssertRefusedAsync(Refusal.InvalidTemplateTasks, tasks => tasks[1].BlockedBy = [new TemplateTaskDependency(tasks[0].Key, DependencyType.FinishToStart)]);
+        await AssertRefusedAsync(Refusal.DependencyCycle, tasks => (tasks[1].BlockedBy, tasks[2].BlockedBy) = ([new TemplateTaskDependency(-2, DependencyType.FinishToStart)], [new TemplateTaskDependency(-1, DependencyType.StartToStart)]));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Templates.SaveAsync((Sami, id), tasks => tasks[0].ProjectIds = [airing]));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Templates.SaveAsync((Sami, id), tasks => tasks[0].ProjectIds = [secret]));
         await TestWorkspace.AssertRefusedAsync(Refusal.MilestoneNeedsDeliveryProject, () => Templates.SaveAsync((Mona, inBacklog), tasks => tasks[0].IsMilestone = true));
@@ -146,6 +146,8 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
             tasks[0].FollowerIds = [Cast.Omar.Id, Cast.Dina.Id];
             tasks[0].ProjectIds = [airing, secret];
             tasks[0].Files = [new TemplateFile("brief.png", brief)];
+            tasks[1].Fields = [new TemplateFieldForm { FieldId = length, Number = 3 }];
+            tasks[2].TagIds = [live];
         });
         await Mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = points, IsListed = false }, Ct);
         await Mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = Cast.ProjectId, TagId = urgent }, Ct);
@@ -216,6 +218,64 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.OK), (await files.DownloadStatusAsync(brief), await files.DownloadStatusAsync(copy)));
     }
 
+    [Theory]
+    [InlineData(ScanState.Scanning)]
+    [InlineData(ScanState.Unscannable)]
+    public async Task A_file_still_scanning_or_blocked_is_not_shown_by_the_description_of_the_made_task(ScanState scan)
+    {
+        long id = await Templates.CreateAsync("Launch");
+        long brief = await Templates.UploadAsync((id, "brief.png"));
+        long plan = await Templates.UploadAsync((id, "plan.pdf"));
+        await Templates.SaveAsync((Mona, id), tasks =>
+        {
+            tasks[0].Description = $"Before ![](hasana:attachment/{brief}?size=small) and [plan](hasana:attachment/{plan}) after";
+            tasks[0].Files = [new TemplateFile("brief.png", brief), new TemplateFile("plan.pdf", plan)];
+        });
+        await SetScanAsync(brief, scan);
+
+        TaskFromTemplate made = await Templates.MakeAsync(Mona, id);
+
+        TaskDetail task = await ReadAsync(made.TaskId);
+        Assert.Equal(["brief.png"], made.LeftOut.Files);
+        Assert.Equal($"Before  and [plan.pdf](hasana:attachment/{Assert.Single(task.Attachments!).Id}) after", task.Description);
+    }
+
+    [Fact]
+    public async Task Nobody_is_told_apart_of_a_subtask_whose_parent_they_are_given_too()
+    {
+        long id = await Templates.CreateAsync("Launch");
+        TemplateAssignee sami = TemplateAssignee.Person(Sami.Id, Cast.ArtId);
+        TemplateAssignee dina = TemplateAssignee.Person(Cast.Dina.Id, Cast.ArtId);
+        await Templates.SaveAsync((Mona, id), tasks =>
+        {
+            tasks.Add(new TemplateTaskForm { Depth = 1, Name = "Ship" });
+            tasks.Add(new TemplateTaskForm { Depth = 2, Name = "Pack" });
+            foreach ((TemplateTaskForm task, TemplateAssignee assignee) in tasks.Zip([sami, sami, sami, dina, sami]))
+                task.Assignee = assignee;
+        });
+
+        await Templates.UseAsync(Mona, id);
+
+        Assert.Equal((2, 1), (await Workspace.ToldAsync(Sami, NoticeKind.Assigned), await Workspace.ToldAsync(Cast.Dina, NoticeKind.Assigned)));
+    }
+
+    [Fact]
+    public async Task A_template_given_another_project_while_a_task_waits_to_be_made_from_it_makes_none()
+    {
+        long second = await Mona.CreateProjectAsync("Second", Cast.ArtId);
+        long id = await Templates.CreateAsync("Launch");
+        long launch = (await Templates.Of(Mona).GetTemplateAsync(id, Ct)).Tasks[0].Id;
+        Refusal? outcome = null;
+
+        await Workspace.WhileHeldAsync($"""
+            SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE;
+            INSERT INTO template_task_projects (task_template_task_id, project_id) VALUES ({launch}, {second})
+            """, async () => outcome = await TestWorkspace.OutcomeAsync(() => Templates.UseAsync(Mona, id)));
+
+        Assert.Equal(Refusal.TaskTemplateSavedMeanwhile, outcome);
+        Assert.Equal([Cast.ProjectId, second], (await ReadAsync(await Templates.UseAsync(Mona, id))).Homes.Select(home => home.ProjectId).Order());
+    }
+
     [Fact]
     public async Task Files_of_a_template_open_for_whoever_reads_its_project_and_an_unsaved_one_only_for_its_uploader()
     {
@@ -256,11 +316,4 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
     }
 
     private Task<TaskDetail> ReadAsync(long taskId) => Mona.Tasks.GetTaskAsync(taskId, Ct);
-
-    /// <summary>Marks the attachment's file straight in the database, as a scan would.</summary>
-    private async Task SetScanAsync(long attachmentId, ScanState scan)
-    {
-        await using HasanaDbContext db = Workspace.OpenDatabase();
-        await db.Attachments.Where(file => file.Id == attachmentId).ExecuteUpdateAsync(setters => setters.SetProperty(file => file.Scan, scan), Ct);
-    }
 }

@@ -8053,7 +8053,7 @@
     <value>استُبعد {0} مشروع خاص</value>
   </data>
   <data name="LeftOutFields" xml:space="preserve">
-    <value>حقول ليست في المشروع: {0}</value>
+    <value>حقول ليست في المشروع، أو ليس فيها الخيار المحدد: {0}</value>
   </data>
   <data name="LeftOutTags" xml:space="preserve">
     <value>وسوم ليست في المشروع: {0}</value>

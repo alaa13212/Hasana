@@ -73,7 +73,7 @@ public sealed class TaskTemplateForm : ICompositeForm
         return HasCircle(links) ? Refusal.DependencyCycle : null;
     }
 
-    /// <summary>Whether a task waits on itself through <paramref name="links" />: some stay when every task that waits on none is taken away, again and again.</summary>
+    /// <summary>Whether a task waits on itself through <paramref name="links" />.</summary>
     private static bool HasCircle(IReadOnlyList<(long BlockingKey, long BlockedKey)> links)
     {
         while (links.Count > 0)

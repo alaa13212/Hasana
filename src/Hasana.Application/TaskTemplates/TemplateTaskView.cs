@@ -61,7 +61,7 @@ public sealed record TemplateTaskView
     public required IReadOnlyList<AttachmentView> Files { get; init; }
 
     /// <summary>The subtasks of the template it waits on, by their <see cref="Id" />.</summary>
-    public required IReadOnlyList<TemplateLink> BlockedBy { get; init; }
+    public required IReadOnlyList<TemplateTaskDependency> BlockedBy { get; init; }
 
     /// <summary>The view of <paramref name="task" />, whose assignee, Followers, attachments and dependencies are loaded.</summary>
     public static TemplateTaskView From(TaskTemplateTask task, TemplateTaskReadout readout) => new()
@@ -85,6 +85,6 @@ public sealed record TemplateTaskView
         Projects = readout.Projects,
         PrivateProjectCount = task.Projects.Count - readout.Projects.Count,
         Files = AttachmentView.ListOf(task.Attachments, _ => false),
-        BlockedBy = task.BlockedBy.Select(link => new TemplateLink(link.BlockingTaskId, link.Type)).ToList(),
+        BlockedBy = task.BlockedBy.Select(link => new TemplateTaskDependency(link.BlockingTaskId, link.Type)).ToList(),
     };
 }

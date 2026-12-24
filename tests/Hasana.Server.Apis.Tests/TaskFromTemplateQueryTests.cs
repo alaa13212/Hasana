@@ -75,7 +75,7 @@ public sealed class TaskFromTemplateQueryTests(PostgresContainer postgres) : IAs
                     FollowerIds = [omar.Id],
                     ProjectIds = [second],
                     Files = [new TemplateFile("Guide", Url: "https://guide.example/")],
-                    BlockedBy = number == 1 ? [] : [new TemplateLink(1 - number, DependencyType.FinishToStart)],
+                    BlockedBy = number == 1 ? [] : [new TemplateTaskDependency(1 - number, DependencyType.FinishToStart)],
                 });
                 form.Tasks.Add(new TemplateTaskForm { Name = "Write", Depth = 1, Description = mentioning, Assignee = TemplateAssignee.Person(sami.Id, art) });
                 form.Tasks.Add(new TemplateTaskForm { Name = "Air", Depth = 1, Description = mentioning, Assignee = TemplateAssignee.Team(air) });

@@ -8053,7 +8053,7 @@
     <value>{0} private projects were left out</value>
   </data>
   <data name="LeftOutFields" xml:space="preserve">
-    <value>Fields the project doesn't have: {0}</value>
+    <value>Fields the project doesn't have, or has without the chosen option: {0}</value>
   </data>
   <data name="LeftOutTags" xml:space="preserve">
     <value>Tags the project doesn't have: {0}</value>

@@ -60,7 +60,7 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : TaskTemplate
     }
 
     [Fact]
-    public async Task Whoever_works_on_the_project_makes_changes_and_deletesTemplates_and_a_reader_only_reads_them()
+    public async Task Whoever_works_on_the_project_makes_changes_and_deletes_templates_and_a_reader_only_reads_them()
     {
         TestWorkspace.Member guest = await Cast.Workspace.AddPersonToAsync("Gus Guest", (Cast.ArtId, TeamRole.Guest));
         long id = await Templates.CreateAsync("Launch");
@@ -88,7 +88,7 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : TaskTemplate
     }
 
     [Fact]
-    public async Task TheTemplates_of_a_project_someone_may_not_read_are_unknown_to_them()
+    public async Task The_templates_of_a_project_someone_may_not_read_are_unknown_to_them()
     {
         long hidden = await Mona.CreateProjectAsync("Secret", (Cast.ArtId, ItemVisibility.Private));
         long id = await Templates.Of(Mona).CreateTemplateAsync(new NewTaskTemplateForm { ProjectId = hidden, Name = "Launch" }, Ct);
@@ -248,7 +248,7 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : TaskTemplate
     }
 
     [Fact]
-    public async Task A_project_holds_at_most_fiftyTemplates_even_when_two_people_make_the_last_at_once()
+    public async Task A_project_holds_at_most_fifty_templates_even_when_two_people_make_the_last_at_once()
     {
         for (int number = 1; number < TaskTemplate.MAX_PER_PROJECT; number++)
             await Templates.CreateAsync($"Template {number}");
@@ -278,7 +278,7 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : TaskTemplate
     }
 
     [Fact]
-    public async Task Project_activity_tells_nothing_ofTemplates()
+    public async Task Project_activity_tells_nothing_of_templates()
     {
         IProjectOverviewService activity = Cast.Workspace.Server.Api<IProjectOverviewService>(Mona.Browser);
         int before = (await activity.GetActivityAsync(Cast.ProjectId, Ct)).Count;

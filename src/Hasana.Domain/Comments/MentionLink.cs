@@ -1,11 +1,10 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Hasana.Domain.Extensions;
 
 namespace Hasana.Domain.Comments;
 
 /// <summary>The item a <c>hasana:</c> address names: its kind and its id.</summary>
-public readonly partial record struct MentionLink(MentionKind Kind, long Id)
+public readonly record struct MentionLink(MentionKind Kind, long Id)
 {
     /// <summary>How many times its stored length a text may be as a person sends it, with the longest names in its mentions.</summary>
     public const int TYPED_LENGTH_FACTOR = 64;
@@ -95,12 +94,6 @@ public readonly partial record struct MentionLink(MentionKind Kind, long Id)
         return false;
     }
 
-    /// <summary><paramref name="text" /> with the address of each attachment whose id is among <paramref name="replacements" /> naming the one with the id it has there.</summary>
-    public static string ReplaceAttachments(string text, IReadOnlyDictionary<long, long> replacements) => AttachmentAddress().Replace(text, address =>
-        long.TryParse(address.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out long id) && replacements.TryGetValue(id, out long replacement)
-            ? new MentionLink(MentionKind.Attachment, replacement).ToAddress()
-            : address.Value);
-
     /// <summary>What the link's brackets hold for an item called <paramref name="name" />: a person's after an @, a task's after its number.</summary>
     public string TextFor(string name) => Kind switch
     {
@@ -114,7 +107,4 @@ public readonly partial record struct MentionLink(MentionKind Kind, long Id)
 
     /// <summary>How an address writes <paramref name="value" />.</summary>
     public static string AddressNameOf<T>(T value) where T : struct, Enum => value.ToString().ToLowerInvariant();
-
-    [GeneratedRegex("hasana:attachment/([0-9]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex AttachmentAddress();
 }

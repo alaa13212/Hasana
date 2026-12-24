@@ -1,3 +1,7 @@
+using Hasana.Domain.Attachments;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Tests of Task templates that each start on an <see cref="ArtTeamCast" /> of their own, on a Wednesday.</summary>
@@ -31,4 +35,11 @@ public abstract class TaskTemplateTestsBase(PostgresContainer postgres) : IAsync
 
     /// <summary>Adds what every test of the class needs besides the cast.</summary>
     private protected virtual Task PrepareAsync() => Task.CompletedTask;
+
+    /// <summary>Marks the attachment's file straight in the database, as a scan would.</summary>
+    private protected async Task SetScanAsync(long attachmentId, ScanState scan)
+    {
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        await db.Attachments.Where(file => file.Id == attachmentId).ExecuteUpdateAsync(setters => setters.SetProperty(file => file.Scan, scan), Ct);
+    }
 }

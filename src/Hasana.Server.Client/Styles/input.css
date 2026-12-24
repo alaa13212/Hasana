@@ -2668,8 +2668,13 @@
     }
 
     .template-link > .dependency-type,
-    .field-form .template-link > .dependency-type {
+    .field-form .template-link > .select.dependency-type {
         flex: none;
+        inline-size: auto;
+    }
+
+    .template-link > .dependency-type > select {
+        field-sizing: content;
         inline-size: auto;
     }
 

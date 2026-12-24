@@ -60,7 +60,7 @@
             @if (Task.BlockedBy.Count > 0)
             {
                 <ul id="@($"{Id}-blocked-by")" class="template-links">
-                    @foreach (TemplateLink link in Task.BlockedBy)
+                    @foreach (TemplateTaskDependency link in Task.BlockedBy)
                     {
                         string linkId = $"{Id}-blocker-{Choices.RowOf(link.BlockingKey).ToInvariantString()}";
                         <li @key="link.BlockingKey" class="template-link">
@@ -116,8 +116,8 @@
     private void WaitOn(long? key)
     {
         if (key is { } blocking)
-            Task.BlockedBy.Add(new TemplateLink(blocking, DependencyType.FinishToStart));
+            Task.BlockedBy.Add(new TemplateTaskDependency(blocking, DependencyType.FinishToStart));
     }
 
-    private void Replace(TemplateLink link, TemplateLink changed) => Task.BlockedBy[Task.BlockedBy.IndexOf(link)] = changed;
+    private void Replace(TemplateTaskDependency link, TemplateTaskDependency changed) => Task.BlockedBy[Task.BlockedBy.IndexOf(link)] = changed;
 }

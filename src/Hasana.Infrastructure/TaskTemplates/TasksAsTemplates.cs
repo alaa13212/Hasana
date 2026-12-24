@@ -1,18 +1,21 @@
 using Hasana.Application.Calendar;
 using Hasana.Application.Refusals;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.TaskTemplates;
 
-internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdownText, IWorkingCalendarService calendars, TimeProvider clock) : ITasksAsTemplates
+internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdownText, IWorkingCalendarService calendars, IVisibility visibility, TimeProvider clock) : ITasksAsTemplates
 {
     public async Task<TaskTemplate> ReadAsync(TaskItem task, long projectId, CancellationToken cancellationToken)
     {
@@ -65,7 +68,7 @@ internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdow
         return task;
     }
 
-    /// <summary>Adds to <paramref name="tasks" /> what is on the task each is from, and the dependencies between the subtasks among them.</summary>
+    /// <summary>Adds to <paramref name="tasks" /> what the caller may read on the task each is from, and the dependencies between the subtasks among them.</summary>
     private async Task AddPartsAsync(IReadOnlyList<TaskTemplateTask> tasks, long projectId, CancellationToken cancellationToken)
     {
         Dictionary<long, TaskTemplateTask> byId = tasks.ToDictionary(task => task.Id);
@@ -84,7 +87,9 @@ internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdow
         foreach (TaskFollower follower in await db.TaskFollowers.AsNoTracking().Where(follower => ids.Contains(follower.TaskId)).ToListAsync(cancellationToken))
             byId[follower.TaskId].Followers.Add(new TemplateTaskFollower { PersonId = follower.PersonId });
 
-        foreach (TaskHome home in await db.TaskHomes.AsNoTracking().Where(home => ids.Contains(home.TaskId) && home.ProjectId != projectId && db.Projects.Any(project => project.Id == home.ProjectId)).ToListAsync(cancellationToken))
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<Project> readable = db.Projects.Where(scope.Projects);
+        foreach (TaskHome home in await db.TaskHomes.AsNoTracking().Where(home => ids.Contains(home.TaskId) && home.ProjectId != projectId && readable.Any(project => project.Id == home.ProjectId)).ToListAsync(cancellationToken))
             byId[home.TaskId].Projects.Add(new TemplateTaskProject { ProjectId = home.ProjectId });
 
         List<Attachment> files = await db.Attachments.AsNoTracking()

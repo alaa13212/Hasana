@@ -21,7 +21,7 @@ public sealed class TaskFromTemplateTests(PostgresContainer postgres) : TaskTemp
     private AirTeam _air = null!;
 
     [Fact]
-    public async Task The_task_has_the_name_given_and_theTemplates_description_and_subtasks_at_every_depth()
+    public async Task The_task_has_the_name_given_and_the_templates_description_and_subtasks_at_every_depth()
     {
         long id = await Templates.CreateOfAsync(
             new TemplateTaskForm { Name = "Launch", Description = "All **of** it" },

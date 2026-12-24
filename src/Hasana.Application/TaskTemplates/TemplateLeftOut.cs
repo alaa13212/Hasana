@@ -21,7 +21,7 @@ public sealed record TemplateLeftOut
     /// <summary>The files still being scanned or blocked.</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
 
-    /// <summary>The tasks that are no Milestones any more, as a Backlog owns none.</summary>
+    /// <summary>The Milestones that became ordinary tasks in a Backlog.</summary>
     public IReadOnlyList<string> Milestones { get; init; } = [];
 
     /// <summary>Whether nothing was left out.</summary>

@@ -134,6 +134,19 @@ internal static class MarkdownExtensions
     public static string WithoutAttachments(this string markdown) => markdown.ParseMarkdown().ReplaceMentions(markdown, (kind, link) =>
         kind == MentionKind.Attachment ? string.Empty : $"[]({AddressOf(kind, link)})");
 
+    /// <summary>
+    ///     <paramref name="markdown" />, as it is stored, with each attachment it shows or links to, by its id among <paramref name="replacements" />, replaced by the one with the
+    ///     id it has there, or left out where that is null.
+    /// </summary>
+    public static string ReplaceAttachments(this string markdown, IReadOnlyDictionary<long, long?> replacements) => markdown.ParseMarkdown().ReplaceMentions(markdown, (kind, link) =>
+    {
+        MentionLink target = TargetOf(kind, link);
+        if (kind != MentionKind.Attachment || !replacements.TryGetValue(target.Id, out long? replacement))
+            return StoredLink(link, target);
+
+        return replacement is { } id ? StoredLink(link, target with { Id = id }) : string.Empty;
+    });
+
     /// <summary>The plain text of the document, with every Hasana link reading as the text <paramref name="textOf" /> answers.</summary>
     public static string PlainTextNamed(this MarkdownDocument document, MentionText textOf)
     {
@@ -149,8 +162,16 @@ internal static class MarkdownExtensions
     /// <summary>What the link shows of an item in <paramref name="items" />; a private item when it shows none.</summary>
     public static LinkedItem ItemOf(this LinkInline link, MentionKind kind, IReadOnlyDictionary<MentionLink, LinkedItem> items) => new Mentioned(items).Show(kind, link);
 
-    private static string AddressOf(MentionKind kind, LinkInline link) =>
-        (MentionLink.TryParse(link.Url, out MentionLink target) ? target : new MentionLink(kind, 0)).ToAddress() + MentionLink.QueryOf(MentionLink.SizeIn(link.Url));
+    private static string AddressOf(MentionKind kind, LinkInline link) => AddressOf(TargetOf(kind, link), link);
+
+    /// <summary>The address of <paramref name="target" /> with the size that of <paramref name="link" /> carries.</summary>
+    private static string AddressOf(MentionLink target, LinkInline link) => target.ToAddress() + MentionLink.QueryOf(MentionLink.SizeIn(link.Url));
+
+    /// <summary>The item of <paramref name="kind" /> the link names; one without an id when its address is malformed.</summary>
+    private static MentionLink TargetOf(MentionKind kind, LinkInline link) => MentionLink.TryParse(link.Url, out MentionLink target) ? target : new MentionLink(kind, 0);
+
+    /// <summary><paramref name="link" /> as it is stored, naming <paramref name="target" />.</summary>
+    private static string StoredLink(LinkInline link, MentionLink target) => $"{(link.IsImage ? "!" : string.Empty)}[]({AddressOf(target, link)})";
 
     private static List<SpanReplacement> RewrittenMentions(this MarkdownDocument document, MentionText textOf) =>
         document.MentionReplacements((kind, link) => $"{(link.IsImage ? "!" : string.Empty)}[{textOf(kind, link)}]({AddressOf(kind, link)})");

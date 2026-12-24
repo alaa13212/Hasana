@@ -22,12 +22,13 @@ using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
+using Hasana.Infrastructure.TaskTemplates;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -297,7 +298,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             if (place.FormId is { } formId)
                 await RequireFormAsync(formId, cancellationToken);
             else
-                await RequireTemplateAsync(place.TaskTemplateId!.Value, cancellationToken);
+                await templates.RequireChangeAsync(place.TaskTemplateId!.Value, cancellationToken);
 
             return new Spot(null);
         }
@@ -344,19 +345,6 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         Form form = await db.Forms.FindOpenAsync(formId, cancellationToken);
         if (form.Questions.All(question => question.Kind != FormQuestionKind.Files))
             throw new RefusedException(Refusal.UnknownAttachment);
-    }
-
-    /// <summary>Refuses unless the caller may change the Task template with <paramref name="templateId" />.</summary>
-    private async Task RequireTemplateAsync(long templateId, CancellationToken cancellationToken)
-    {
-        if (session.IsAgent)
-            throw new RefusedException(Refusal.TaskTemplateChangeNotForAgents);
-
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long projectId = await db.Projects.Where(scope.Projects).Where(project => db.TaskTemplates.Any(template => template.Id == templateId && template.ProjectId == project.Id))
-                             .Select(project => (long?)project.Id).SingleOrDefaultAsync(cancellationToken)
-                         ?? throw new RefusedException(Refusal.UnknownTaskTemplate);
-        await projects.RequireWorkOnProjectAsync(projectId, cancellationToken);
     }
 
     private ReviewViewer ViewerOf(TaskItem task) => new(session.RequirePersonId(), CanChange: true, task.IsClosed);

@@ -62,7 +62,7 @@ public sealed class TemplateTaskForm
     public bool HasWrongFile => Files.Any(file => !file.IsValid);
 
     /// <summary>The subtasks of the template the task waits on; none for the task the template makes.</summary>
-    public List<TemplateLink> BlockedBy { get; set; } = new();
+    public List<TemplateTaskDependency> BlockedBy { get; set; } = new();
 
     /// <summary>The task and those of its answers that carry rules of their own.</summary>
     [JsonIgnore]
