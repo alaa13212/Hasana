@@ -1,10 +1,12 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.HomePages;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.HomePages;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
@@ -169,9 +171,11 @@ public sealed class UpNextTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_long_list_shows_its_first_ten_and_the_rest_on_asking()
+    public void A_long_list_shows_its_first_five_or_at_full_width_ten_and_the_rest_on_asking()
     {
         AnswerMine(Enumerable.Range(1, 12).Select(day => Assigned(100 + day, TODAY.AddDays(day))).ToArray());
+        Assert.Equal(5, RowIds(Render<Home>()).Count);
+        Server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START.Sized(WidgetKind.UpNext, true));
         IRenderedComponent<Home> home = Render<Home>();
         Assert.Equal(10, RowIds(home).Count);
         Assert.Equal("Show all 12", home.Find("#up-next-all").TextContent.Trim());

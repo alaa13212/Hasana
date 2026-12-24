@@ -1,6 +1,6 @@
 namespace Hasana.Server.Client.Undo;
 
-/// <summary>Carries each undoable task change to the message that offers to undo it, and says where that message stands.</summary>
+/// <summary>Carries each undoable change to the message that offers to undo it, and says where that message stands.</summary>
 public interface IUndoOffers
 {
     event EventHandler<UndoOffer>? Offered;

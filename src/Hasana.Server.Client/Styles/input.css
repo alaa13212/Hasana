@@ -1135,38 +1135,130 @@
         margin-block-start: 0.5rem;
     }
 
-    /* Home: what to do now and next, and beside it what else is in play, which goes under the rest where there is no room. */
+    /* The Home page: Widgets in rows of one or two, and in one column where there is no room for two. */
+    main:has(.home) {
+        background: var(--color-base-200);
+    }
+
     .home {
         container: home / inline-size;
         display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: 2rem 3rem;
-    }
-
-    .home-main {
-        flex: 999 1 34rem;
-    }
-
-    .home-side {
-        flex: 1 1 19rem;
-        max-inline-size: 100%;
-    }
-
-    .home-side:not(:has(section)) {
-        display: none;
-    }
-
-    :is(.home-main, .home-side) {
-        display: flex;
         flex-direction: column;
-        gap: 2rem;
+        gap: 1rem;
+        inline-size: 100%;
+        max-inline-size: 74rem;
+        margin-inline: auto;
+    }
+
+    .home-arranging {
+        display: flex;
+        gap: 0.25rem;
+    }
+
+    .widget-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .widget {
+        min-inline-size: 0;
+        padding: 0.75rem 1.25rem 1rem;
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        scroll-margin-block-start: calc(var(--topbar-size) + 1rem);
+    }
+
+    .widget.is-wide {
+        grid-column: 1 / -1;
+    }
+
+    .widget.is-dragged {
+        opacity: 0.45;
+    }
+
+    .widget.is-marked {
+        animation: widget-mark 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes widget-mark {
+        from {
+            box-shadow: 0 0 0 3px var(--color-primary);
+        }
+    }
+
+    .widget .section-head {
+        flex-wrap: nowrap;
+        gap: 0;
+    }
+
+    .widget .section-name {
+        flex: 1;
         min-inline-size: 0;
     }
 
-    #today .section-title {
-        font-size: 1.125rem;
-        font-weight: 650;
+    .widget .section-head > .drag-handle {
+        flex: none;
+        inline-size: 1.25rem;
+        margin-inline-start: -1.25rem;
+    }
+
+    @media (hover: hover) {
+        .widget:hover .section-head > .drag-handle {
+            opacity: 1;
+        }
+    }
+
+    .menu-choice[aria-pressed=false] > svg {
+        visibility: hidden;
+    }
+
+    .widget-drop-line {
+        position: fixed;
+        z-index: 40;
+        border-radius: 999px;
+        background: var(--color-primary);
+        pointer-events: none;
+    }
+
+    .widget-chips {
+        display: none;
+    }
+
+    @container home (width < 45rem) {
+        .widget {
+            grid-column: 1 / -1;
+        }
+    }
+
+    @media (width < 64rem) {
+        .home-arranging,
+        .widget .section-head > :is(.drag-handle, .widget-menu) {
+            display: none;
+        }
+
+        .widget {
+            grid-column: 1 / -1;
+            scroll-margin-block-start: 4rem;
+        }
+
+        .widget-chips {
+            position: sticky;
+            inset-block-start: 0;
+            z-index: 10;
+            display: flex;
+            gap: 0.5rem;
+            margin-inline: -1rem;
+            padding: 0.5rem 1rem;
+            overflow-x: auto;
+            background: var(--color-base-200);
+        }
+
+        .widget-chips > .btn {
+            flex: none;
+            border-radius: 999px;
+            background: var(--color-base-100);
+        }
     }
 
     .home-mark {
@@ -9473,6 +9565,13 @@
         align-items: center;
         gap: 0.5rem;
         margin-block-start: 0.5rem;
+    }
+
+    .home > .task-status-warning {
+        position: sticky;
+        inset-block-start: calc(var(--topbar-size) + 0.5rem);
+        z-index: 20;
+        background-color: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
     }
 
     .task-status-warning > span {

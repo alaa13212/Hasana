@@ -295,14 +295,14 @@ public sealed class DraftScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_home_page_gives_drafts_no_section_when_there_is_none()
+    public void The_home_page_says_when_there_is_no_draft()
     {
         UseLanguage("en");
 
         IRenderedComponent<Home> home = ShowHome();
 
-        Assert.NotEmpty(home.FindAll("#today"));
-        Assert.Empty(home.FindAll("#drafts"));
+        Assert.NotEmpty(home.FindAll("#drafts .empty-line"));
+        Assert.Empty(home.FindAll("#draft-list"));
     }
 
     [Fact]

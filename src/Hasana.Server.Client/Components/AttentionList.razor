@@ -2,6 +2,9 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
+@inject IFormatter Formatter
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <ItemTable TItem="AttentionLine" Id="@Id" Class="home-table" Columns="[]" Items="Lines" EmptyText="@EmptyText" ItemKey="line => line.Id" ItemId="line => line.Id" ItemClass="RowClass">
@@ -17,7 +20,14 @@
                 <span class="home-mark"><Icon Name="line.Icon" Class="size-4"/></span>
             }
             <a id="@line.LinkId" class="row-link" href="@line.Href" title="@line.Name" aria-current="@(IsOpen(line) ? "true" : null)" @onclick="click => OpenAsync(click, line)"><UserText Text="@line.Name"/></a>
-            <span class="@(line.IsOwnTask ? "home-cue sr-only" : "home-cue")">@line.What</span>
+            @if (line.Waiting is { } waiting)
+            {
+                <WaitsOnMark Row="waiting.Row"/>
+            }
+            else
+            {
+                <span class="@(line.IsOwnTask ? "home-cue sr-only" : "home-cue")">@line.What</span>
+            }
         </span>
         <span class="item-cell home-place">
             @if ((line.TeamName ?? row?.ProjectName) is { } place)
@@ -26,7 +36,11 @@
             }
         </span>
         <span class="item-cell home-when">
-            @if (line is not { StartDate: null, DueDate: null })
+            @if (line.Waiting is { Since: var since })
+            {
+                <span class="due-when text-muted" title="@Localizer["WaitingSince", Formatter.BrowserTime(since)]">@Localizer.Duration(WholeHoursSince(since))</span>
+            }
+            else if (line is not { StartDate: null, DueDate: null })
             {
                 <span class="due-when text-muted" title="@TitleOf(line)"><WrittenDates Range="new DateRange(line.StartDate, line.DueDate)" IsLate="line.IsLate"/></span>
             }
@@ -75,7 +89,14 @@
     }.OfType<string>());
 
     private MyTaskRow? RowOf(AttentionLine line) =>
-        Mine is { } mine && line.TaskId is { } taskId ? mine.YourMove.FirstOrDefault(row => row.Task.Id == taskId) : null;
+        line.Waiting?.Row ?? (Mine is { } mine && line.TaskId is { } taskId ? mine.YourMove.FirstOrDefault(row => row.Task.Id == taskId) : null);
+
+    /// <summary>The hours since <paramref name="at" />: whole ones, or from a day on those of whole days.</summary>
+    private double WholeHoursSince(DateTimeOffset at)
+    {
+        TimeSpan span = Clock.GetUtcNow() - at;
+        return span.TotalDays >= 1 ? TimeSpan.FromDays(span.Days).TotalHours : Math.Floor(span.TotalHours);
+    }
 
     private Task OpenAsync(MouseEventArgs click, AttentionLine line) =>
         click is { CtrlKey: false, MetaKey: false, ShiftKey: false } ? OnOpen.InvokeAsync(line) : Task.CompletedTask;

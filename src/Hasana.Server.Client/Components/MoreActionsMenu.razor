@@ -1,7 +1,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <DropdownMenu IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" ButtonId="@($"{Id}-button")" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.Dots" ButtonText="@Localizer["MoreActions"]"
-              AriaLabel="@Localizer["MoreActions"]" ContentClass="action-menu">
+              AriaLabel="@(AriaLabel ?? Localizer["MoreActions"].Value)" ContentClass="action-menu">
     @ChildContent
 </DropdownMenu>
 
@@ -17,6 +17,10 @@
     /// <summary>Runs with the new state when the person opens or closes the menu.</summary>
     [Parameter]
     public EventCallback<bool> IsOpenChanged { get; set; }
+
+    /// <summary>What a screen reader calls the menu's button, which tells it from others on the page; null for "More actions".</summary>
+    [Parameter]
+    public string? AriaLabel { get; set; }
 
     /// <summary>The actions, one button each.</summary>
     [Parameter]

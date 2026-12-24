@@ -1,0 +1,26 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Filtering
+@using Hasana.Application.MyWork
+@using Hasana.Application.Search
+@inject IMyWorkService MyWork
+
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    private const int MOST_SHOWN = 10;
+
+    /// <summary>The address that lists every task of the person's that waits on others.</summary>
+    public static readonly string ALL_HREF = SearchAddress.Write(new SearchQuery(string.Empty, ReadyFilters.WaitingOnOthers()));
+
+    /// <summary>Runs with the person's tasks that wait on others each time they are read.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WaitingTasks> OnRead { get; set; }
+
+    /// <summary>Reads the tasks again after one was changed on the page.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        await OnRead.InvokeAsync(await MyWork.GetWaitingTasksAsync(new WaitingTasksQuery { Count = MOST_SHOWN }, cancellationToken));
+}

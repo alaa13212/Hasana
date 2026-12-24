@@ -1,11 +1,12 @@
 <section id="@Id" class="@($"flex flex-col gap-2 {Class}")">
-    @if (Actions is null && Facts is null)
+    @if (Actions is null && Facts is null && Lead is null)
     {
         @HeadingView
     }
     else
     {
         <div class="section-head">
+            @Lead
             @if (Facts is null)
             {
                 @HeadingView
@@ -47,6 +48,10 @@
     /// <summary>One line under the heading on what the section is for; null for none.</summary>
     [Parameter]
     public string? Hint { get; set; }
+
+    /// <summary>What stands before the heading, such as the handle that moves the section; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
 
     /// <summary>What stands right after the heading, such as a count; null for nothing.</summary>
     [Parameter]

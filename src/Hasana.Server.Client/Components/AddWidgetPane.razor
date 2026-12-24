@@ -1,0 +1,38 @@
+@using Hasana.Domain.HomePages
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="add-widget-pane" Label="@Localizer["AddWidget"]" CloseId="@CLOSE_ID" CloseText="@Localizer["Close"]" OnClose="OnClose">
+    <Bar><h2 class="section-title">@Localizer["AddWidget"]</h2></Bar>
+    <ChildContent>
+        <div class="task-pane-body">
+            <ItemList TItem="WidgetKind" Id="missing-widgets" Items="Kinds" IsPlain="true" EmptyText="@Localizer["NoMissingWidgets"]" ItemKey="kind => kind" ItemId="@(kind => $"missing-{WidgetGrid.IdOf(kind)}")">
+                <ItemTemplate Context="kind">
+                    <div class="list-col-grow min-w-0">
+                        <p class="font-medium">@Localizer.Name(kind)</p>
+                        <p class="text-muted text-sm">@Localizer[$"About{EnumStringExtensions.KeyOf(kind)}"]</p>
+                    </div>
+                    <ActionButton Id="@($"add-{WidgetGrid.IdOf(kind)}")" Class="btn-sm" Text="@Localizer["Add"]" AriaLabel="@Localizer["AddNamed", Localizer.Name(kind).Isolated()]" OnClick="() => OnAdd.InvokeAsync(kind)"/>
+                </ItemTemplate>
+            </ItemList>
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    /// <summary>The element id of the button that closes the pane.</summary>
+    public const string CLOSE_ID = "add-widget-close";
+
+    /// <summary>The Widgets the Home page is without.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WidgetKind> Kinds { get; set; } = [];
+
+    /// <summary>Runs with the Widget the person adds.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WidgetKind> OnAdd { get; set; }
+
+    /// <summary>Runs when the person closes the pane.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+}

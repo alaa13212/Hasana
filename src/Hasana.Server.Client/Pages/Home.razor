@@ -1,12 +1,17 @@
 @attribute [Route(Home.ROUTE)]
 @inherits ActingComponentBase
 @using System.Globalization
+@using Hasana.Application.HomePages
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.HomePages
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
+@inject IHomePageService HomePages
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
 @inject TimeProvider Clock
@@ -16,32 +21,55 @@
 
 <PaneLayout>
     <ChildContent>
-        <PageHeading Text="@Localizer["Home"]" Title="Greeting">
-            <Facts><p id="home-date">@Now.ToString(DATE_FORMAT, CultureInfo.CurrentCulture)</p></Facts>
-        </PageHeading>
-
-        <RefusalAlert Refusal="Refusal"/>
-        <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
-
         <div class="home">
-            <div class="home-main">
-                <TodayStrip @ref="_today" Mine="_mine" OpenTaskId="OpenTask" OnRead="view => _strip = view" OnOpen="Keep" OnStatus="request => _guard.RequestAsync(request)"/>
+            <PageHeading Text="@Localizer["Home"]" Title="Greeting">
+                <Facts><p id="home-date">@Now.ToString(DATE_FORMAT, CultureInfo.CurrentCulture)</p></Facts>
+                <Actions>
+                    <div class="home-arranging">
+                        <ActionButton Id="@ADD_ID" Class="btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["AddWidget"]" OnClick="StartAddingAsync"/>
+                        <MoreActionsMenu Id="home-actions" @bind-IsOpen="_isMenuOpen">
+                            <ActionButton Id="home-reset" Class="btn-ghost btn-sm" Text="@Localizer["ResetHomePage"]" OnClick="ResetAsync"/>
+                        </MoreActionsMenu>
+                    </div>
+                </Actions>
+            </PageHeading>
 
-                <UpNext @ref="_next" Strip="_strip" OpenTaskId="OpenTask" OnRead="mine => _mine = mine" OnOpen="Keep" OnStatus="request => _guard.RequestAsync(request)"/>
-            </div>
-            <div class="home-side">
-                <WaitingList Mine="_mine"/>
+            <RefusalAlert Refusal="Refusal"/>
+            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+            <AttentionReader @ref="_reader" OnRead="read => _attention = read"/>
 
-                <PinnedProjects/>
-
-                <DraftList @ref="_drafts"/>
-            </div>
+            @if (_arrangement is null && !IsMissing)
+            {
+                <Loading Shape="LoadingShape.Rows"/>
+            }
+            <WidgetGrid Arrangement="_arrangement" Marked="_marked" OnMove="MoveAsync" OnSize="SizeAsync" OnRemove="RemoveAsync" Context="kind">
+                @switch (kind)
+                {
+                    case WidgetKind.TodayStrip:
+                        <AttentionWidget @ref="_today" Id="today" Lines="_attention?.TodayLines(Localizer)" Mine="_attention?.Mine" EmptyText="@Localizer["NothingToday"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        break;
+                    case WidgetKind.UpNext:
+                        <AttentionWidget @ref="_next" Id="up-next" Lines="_attention?.NextLines(Localizer)" Mine="_attention?.Mine" EmptyText="@Localizer["NothingNext"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        break;
+                    case WidgetKind.WaitingOnOthers:
+                        <WaitingReader @ref="_waitingReader" OnRead="read => _waitingTasks = read"/>
+                        <AttentionWidget @ref="_waiting" Id="waiting" Lines="WaitingLines" TotalCount="_waitingTasks?.TotalCount" RestHref="@WaitingReader.ALL_HREF" EmptyText="@Localizer["NothingWaiting"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        break;
+                    case WidgetKind.Drafts:
+                        <DraftsWidget @ref="_drafts"/>
+                        break;
+                }
+            </WidgetGrid>
         </div>
     </ChildContent>
     <Pane>
         @if (OpenTask is { } taskId)
         {
             <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync"/>
+        }
+        else if (_isAdding && _arrangement is { } arrangement)
+        {
+            <AddWidgetPane Kinds="arrangement.MissingKinds()" OnAdd="AddAsync" OnClose="StopAddingAsync"/>
         }
     </Pane>
 </PaneLayout>
@@ -50,17 +78,28 @@
     /// <summary>Where the home page lives.</summary>
     public const string ROUTE = "/";
 
+    private const string ADD_ID = "add-widget";
     private const string TASK_QUERY = "task";
     private const string DATE_FORMAT = "dddd, d MMMM";
     private const int AFTERNOON_HOUR = 12;
     private const int EVENING_HOUR = 17;
 
     private StatusGuard _guard = null!;
-    private MyTasks? _mine;
-    private DraftList? _drafts;
-    private TodayStrip? _today;
-    private TodayView? _strip;
-    private UpNext? _next;
+    private AttentionReader _reader = null!;
+    private Attention? _attention;
+    private AttentionWidget? _today;
+    private AttentionWidget? _next;
+    private WaitingReader? _waitingReader;
+    private WaitingTasks? _waitingTasks;
+    private AttentionWidget? _waiting;
+    private DraftsWidget? _drafts;
+    private WidgetArrangement? _arrangement;
+    private WidgetKind? _marked;
+    private Task _arranging = Task.CompletedTask;
+    private int _arrangedCount;
+    private int _unsentCount;
+    private bool _isAdding;
+    private bool _isMenuOpen;
     private OpenedLine? _opened;
     private long? _shownTask;
     private long? _closedTask;
@@ -71,8 +110,10 @@
 
     private DateTimeOffset Now => Clock.GetLocalNow();
 
-    /// <summary>The lines of both lists, in the order the page shows them.</summary>
-    private IReadOnlyList<AttentionLine> Lines => [.. _today?.Lines ?? [], .. _next?.Shown ?? []];
+    private IReadOnlyList<AttentionLine>? WaitingLines => _waitingTasks?.Tasks.Select(task => AttentionLine.WaitingOn(task, Localizer)).ToList();
+
+    /// <summary>The lines of the Widgets, in the order the page shows them.</summary>
+    private IReadOnlyList<AttentionLine> Lines => (_arrangement?.Places ?? []).SelectMany(place => LinesIn(place.Kind)).ToList();
 
     /// <summary>The greeting by name; null when no one is signed in.</summary>
     private RenderFragment? Greeting => Person is { } person ? Localizer.WithUserText(GreetingKey, person.Name) : null;
@@ -92,8 +133,15 @@
     /// <summary>The address of the home page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
 
+    protected override IEnumerable<LiveItem> Watching => Person is { } person ? [new LiveItem(LiveItemKind.HomePage, person.Id)] : [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
     protected override void OnParametersSet()
     {
+        if (OpenTask is not null)
+            _isAdding = false;
+
         if (OpenTask is null && _shownTask is not null)
             _closedTask = _shownTask;
 
@@ -116,10 +164,145 @@
         await Elements.FocusAsync(line.LinkId);
     }
 
-    protected override Task ReadAsync(CancellationToken cancellationToken) =>
-        Task.WhenAll(_drafts?.RefreshAsync() ?? Task.CompletedTask, _today?.RefreshAsync() ?? Task.CompletedTask, _next?.RefreshAsync() ?? Task.CompletedTask);
+    /// <summary>Reads the arrangement, which one the person changed meanwhile outdates.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        int arranged = _arrangedCount;
+        WidgetArrangement read = await HomePages.GetArrangementAsync(cancellationToken);
+        if (arranged == _arrangedCount && _unsentCount == 0)
+            _arrangement = read;
+    }
 
-    private Task SetStatusAsync(StatusRequest request) => ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
+    private async Task SetStatusAsync(StatusRequest request)
+    {
+        await ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request), false);
+        await RefreshWidgetsAsync();
+    }
+
+    private Task MoveAsync(WidgetDrop drop)
+    {
+        if (_arrangement is not { } arrangement || !arrangement.Holds(drop.Kind))
+            return Task.CompletedTask;
+
+        MoveWidgetForm form = new() { Kind = drop.Kind, Before = drop.Before };
+        return ArrangeAsync(arrangement.Moved(drop.Kind, drop.Before), () => HomePages.MoveWidgetAsync(form, CancellationToken.None));
+    }
+
+    private Task SizeAsync(WidgetPlace place)
+    {
+        if (_arrangement is not { } arrangement || arrangement.Places.Contains(place))
+            return Task.CompletedTask;
+
+        SizeWidgetForm form = new() { Kind = place.Kind, IsFullWidth = place.IsFullWidth };
+        return ArrangeAsync(arrangement.Sized(place.Kind, place.IsFullWidth), () => HomePages.SizeWidgetAsync(form, CancellationToken.None));
+    }
+
+    private async Task RemoveAsync(WidgetKind kind)
+    {
+        if (_arrangement is not { } arrangement)
+            return;
+
+        WidgetArrangement left = arrangement.Without(kind);
+        int index = arrangement.Places.TakeWhile(place => place.Kind != kind).Count();
+        WidgetPlace? neighbour = left.Places.ElementAtOrDefault(Math.Min(index, left.Places.Count - 1));
+        await ArrangeAsync(left, async () =>
+        {
+            WidgetArrangement earlier = await HomePages.RemoveWidgetAsync(new WidgetForm { Kind = kind }, CancellationToken.None);
+            PutWidgetBackForm form = new() { Kind = kind, Earlier = earlier };
+            Offer(Localizer["WidgetRemoved", Localizer.Name(kind).Isolated()], () => HomePages.PutWidgetBackAsync(form, CancellationToken.None));
+        });
+        await Elements.FocusIfLostAsync(neighbour is null ? ADD_ID : WidgetGrid.HandleOf(neighbour.Kind));
+    }
+
+    private async Task AddAsync(WidgetKind kind)
+    {
+        if (_arrangement is not { } arrangement)
+            return;
+
+        await ArrangeAsync(arrangement.Added(kind), () => HomePages.AddWidgetAsync(new WidgetForm { Kind = kind }, CancellationToken.None));
+        _marked = kind;
+        await Elements.ScrollIntoViewAsync(WidgetGrid.IdOf(kind));
+        await Elements.FocusIfLostAsync(AddWidgetPane.CLOSE_ID);
+    }
+
+    private async Task ResetAsync()
+    {
+        _isMenuOpen = false;
+        await ArrangeAsync(WidgetArrangement.START, async () =>
+        {
+            WidgetArrangement earlier = await HomePages.ResetAsync(CancellationToken.None);
+            UndoHomePageResetForm form = new() { Earlier = earlier };
+            Offer(Localizer["HomePageReset"], earlier.IsChanged ? () => HomePages.UndoResetAsync(form, CancellationToken.None) : null);
+        });
+        await Elements.FocusIfLostAsync("home-actions-button");
+    }
+
+    /// <summary>Shows the page as <paramref name="next" /> at once, sends the change after those before it, and reads the arrangement again after the last.</summary>
+    private async Task ArrangeAsync(WidgetArrangement next, Func<Task> send)
+    {
+        _arrangement = next;
+        _marked = null;
+        _arrangedCount++;
+        _unsentCount++;
+        Task earlier = _arranging;
+        _arranging = SendAfterAsync(earlier, send);
+        StateHasChanged();
+        await _arranging;
+    }
+
+    private async Task SendAfterAsync(Task earlier, Func<Task> send)
+    {
+        await Task.WhenAny(earlier);
+        try
+        {
+            await ActAsync(send, false);
+        }
+        finally
+        {
+            _unsentCount--;
+        }
+
+        if (_unsentCount == 0)
+            await ReloadAsync();
+    }
+
+    /// <summary>Says what a change of the Home page did and, unless <paramref name="putBack" /> is null, offers to undo it.</summary>
+    private void Offer(string words, Func<Task>? putBack)
+    {
+        UndoOffers.Offer(UndoOffer.OfHomePage(words, putBack is null ? null : UndoAsync));
+
+        async Task UndoAsync()
+        {
+            await putBack();
+            await InvokeAsync(ReloadAsync);
+        }
+    }
+
+    private async Task StartAddingAsync()
+    {
+        _isAdding = true;
+        if (OpenTask is not null)
+        {
+            _shownTask = null;
+            Close();
+        }
+
+        await Elements.FocusAsync(AddWidgetPane.CLOSE_ID);
+    }
+
+    private async Task StopAddingAsync()
+    {
+        _isAdding = false;
+        await Elements.FocusAsync(ADD_ID);
+    }
+
+    private IReadOnlyList<AttentionLine> LinesIn(WidgetKind kind) => kind switch
+    {
+        WidgetKind.TodayStrip => _today?.Shown ?? [],
+        WidgetKind.UpNext => _next?.Shown ?? [],
+        WidgetKind.WaitingOnOthers => _waiting?.Shown ?? [],
+        _ => [],
+    };
 
     private void Keep(AttentionLine line) => _opened = new OpenedLine(line.Id, Lines.ToList().FindIndex(shown => shown.Id == line.Id));
 
@@ -144,9 +327,12 @@
     /// <summary>Reads the page's lists again after a change in the pane, and keeps focus in the pane when the control that made the change is gone.</summary>
     private async Task RefreshAsync()
     {
-        await ReloadAsync();
+        await RefreshWidgetsAsync();
         await Elements.FocusIfLostAsync(TaskPane.CLOSE_ID);
     }
+
+    private Task RefreshWidgetsAsync() =>
+        Task.WhenAll(_reader.RefreshAsync(), _waitingReader?.RefreshAsync() ?? Task.CompletedTask, _drafts?.RefreshAsync() ?? Task.CompletedTask);
 
     private sealed record OpenedLine(string Id, int Index);
 }

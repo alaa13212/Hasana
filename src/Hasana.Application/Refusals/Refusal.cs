@@ -1147,4 +1147,13 @@ public enum Refusal
 
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
+
+    /// <summary>There is no such Widget.</summary>
+    UnknownWidget,
+
+    /// <summary>The Widget is not on the caller's Home page.</summary>
+    WidgetNotOnHomePage,
+
+    /// <summary>The Home page was changed after the reset that is to be undone.</summary>
+    HomePageChangedSince,
 }

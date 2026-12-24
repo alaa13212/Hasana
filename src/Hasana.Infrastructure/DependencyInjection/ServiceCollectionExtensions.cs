@@ -61,6 +61,8 @@ using Hasana.Infrastructure.GitHub;
 using Hasana.Application.Goals;
 using Hasana.Application.Import;
 using Hasana.Infrastructure.Goals;
+using Hasana.Application.HomePages;
+using Hasana.Infrastructure.HomePages;
 using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Application.MyWork;
@@ -287,6 +289,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
+        services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();
         services.AddScoped<ITaskFiltering, TaskFiltering>();

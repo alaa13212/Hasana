@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224013427_AddProjectTemplates";
+    public override string LastMigrationId => "20261224034143_AddHomePages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1291,6 +1291,42 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_goal_description_revisions_activity_id");
 
                 b.ToTable("goal_description_revisions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.HomePages.HomePage", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("PersonId")
+                    .HasName("pk_home_pages");
+
+                b.ToTable("home_pages");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.HomePages.PlacedWidget", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<bool>("IsFullWidth")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_full_width");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("PersonId", "Kind")
+                    .HasName("pk_placed_widgets");
+
+                b.ToTable("placed_widgets");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.AsanaImport", b =>
@@ -6669,6 +6705,30 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Activity");
             });
 
+        modelBuilder.Entity("Hasana.Domain.HomePages.HomePage", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_home_pages_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.HomePages.PlacedWidget", b =>
+            {
+                b.HasOne("Hasana.Domain.HomePages.HomePage", "HomePage")
+                    .WithMany("Widgets")
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_placed_widgets_home_pages_person_id");
+
+                b.Navigation("HomePage");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Import.AsanaImport", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "TokenSavedBy")
@@ -8536,6 +8596,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Goals.GoalActivity", b =>
             {
                 b.Navigation("Revision");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.HomePages.HomePage", b =>
+            {
+                b.Navigation("Widgets");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.AsanaPortfolio", b =>

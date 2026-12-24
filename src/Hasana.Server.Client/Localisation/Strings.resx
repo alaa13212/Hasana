@@ -3778,7 +3778,7 @@
     <value>Today</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>Nothing is late or due today.</value>
+    <value>Nothing is late or due today. Late work and answers due today show here.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>Your task, late</value>
@@ -7493,5 +7493,86 @@
   </data>
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>No task here that is your move matches the filter.</value>
+  </data>
+  <data name="AddWidget" xml:space="preserve">
+    <value>Add widget</value>
+  </data>
+  <data name="Widgets" xml:space="preserve">
+    <value>Widgets</value>
+  </data>
+  <data name="NoWidgets" xml:space="preserve">
+    <value>Your Home has no widgets. Add widget brings one back.</value>
+  </data>
+  <data name="NoMissingWidgets" xml:space="preserve">
+    <value>Every widget is on your Home.</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="AddNamed" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
+  <data name="WidgetActions" xml:space="preserve">
+    <value>Actions for {0}</value>
+  </data>
+  <data name="HalfWidth" xml:space="preserve">
+    <value>Half width</value>
+  </data>
+  <data name="FullWidth" xml:space="preserve">
+    <value>Full width</value>
+  </data>
+  <data name="RemoveFromHomePage" xml:space="preserve">
+    <value>Remove from Home</value>
+  </data>
+  <data name="ResetHomePage" xml:space="preserve">
+    <value>Reset Home</value>
+  </data>
+  <data name="WidgetRemoved" xml:space="preserve">
+    <value>{0} removed from Home</value>
+  </data>
+  <data name="HomePageReset" xml:space="preserve">
+    <value>Home is back to how it began</value>
+  </data>
+  <data name="WaitingSince" xml:space="preserve">
+    <value>Waiting since {0}</value>
+  </data>
+  <data name="NothingWaiting" xml:space="preserve">
+    <value>Nothing waits on others. A task you send for review shows here until the answer comes.</value>
+  </data>
+  <data name="NoDrafts" xml:space="preserve">
+    <value>No drafts. What you type on a task and don't post yet shows here.</value>
+  </data>
+  <data name="WidgetKindTodayStrip" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="WidgetKindUpNext" xml:space="preserve">
+    <value>Up next</value>
+  </data>
+  <data name="WidgetKindWaitingOnOthers" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
+  <data name="WidgetKindDrafts" xml:space="preserve">
+    <value>Drafts</value>
+  </data>
+  <data name="AboutWidgetKindTodayStrip" xml:space="preserve">
+    <value>Late work and answers due today</value>
+  </data>
+  <data name="AboutWidgetKindUpNext" xml:space="preserve">
+    <value>Your next tasks, reviews and decisions, soonest first</value>
+  </data>
+  <data name="AboutWidgetKindWaitingOnOthers" xml:space="preserve">
+    <value>Your tasks that wait on someone else, longest first</value>
+  </data>
+  <data name="AboutWidgetKindDrafts" xml:space="preserve">
+    <value>What you typed and have not posted</value>
+  </data>
+  <data name="RefusalUnknownWidget" xml:space="preserve">
+    <value>There is no such widget.</value>
+  </data>
+  <data name="RefusalWidgetNotOnHomePage" xml:space="preserve">
+    <value>That widget is no longer on your Home.</value>
+  </data>
+  <data name="RefusalHomePageChangedSince" xml:space="preserve">
+    <value>Your Home was changed after the reset, so it can no longer be undone.</value>
   </data>
 </root>

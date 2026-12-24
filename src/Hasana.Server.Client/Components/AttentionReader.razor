@@ -1,0 +1,46 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Intake
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.MyWork
+@using Hasana.Application.SignIn
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject IMyWorkService MyWork
+@inject IIntakeService Intake
+@inject ITeamService Teams
+
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    private Attention? _attention;
+
+    /// <summary>Runs with what waits for the person each time it is read.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<Attention> OnRead { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null || _attention is not { } attention
+        ? []
+        : [
+            new(LiveItemKind.MyWork, Me.Id),
+            .. attention.Today.Intake.Select(item => item.TeamId).Concat(attention.Intake.Select(group => group.TeamId)).Distinct().Select(id => new LiveItem(LiveItemKind.Intake, id)),
+            .. attention.Today.StatusUpdates.Select(owed => new LiveItem(LiveItemKind.Project, owed.ProjectId)),
+        ];
+
+    /// <summary>Reads it again after a task was changed on the page.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        Task<TodayView> today = MyWork.GetTodayAsync(cancellationToken);
+        Task<MyTasks> mine = MyWork.GetMyTasksAsync(new MyTasksQuery(), cancellationToken);
+        Task<IReadOnlyList<IntakeGroup>?> intake = Intake.GetTriagedAsync(Teams, cancellationToken);
+        await Task.WhenAll(today, mine, intake);
+        _attention = new Attention(await today, await mine, await intake ?? []);
+        await OnRead.InvokeAsync(_attention);
+    }
+}

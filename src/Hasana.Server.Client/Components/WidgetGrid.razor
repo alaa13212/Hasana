@@ -1,0 +1,85 @@
+@using Hasana.Domain.HomePages
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@implements IAsyncDisposable
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<nav id="widget-chips" class="widget-chips" aria-label="@Localizer["Widgets"]">
+    @foreach (WidgetPlace place in Arrangement?.Places ?? [])
+    {
+        <ActionButton @key="place.Kind" Id="@($"{IdOf(place.Kind)}-chip")" Class="btn-sm" Text="@Localizer.Name(place.Kind)" OnClick="() => Elements.ScrollIntoViewAsync(IdOf(place.Kind))"/>
+    }
+</nav>
+@if (Arrangement is { Places.Count: 0 })
+{
+    <EmptyLine Id="no-widgets" Text="@Localizer["NoWidgets"]"/>
+}
+<div id="widgets" class="widget-grid" @ref="_root">
+    <CascadingValue Value="this" IsFixed="true">
+        @foreach (WidgetSlot slot in Arrangement is null ? [] : WidgetSlot.ListOf(Arrangement))
+        {
+            <div @key="slot.Kind" id="@IdOf(slot.Kind)" class="@($"widget {(slot.IsWide ? "is-wide" : null)} {(slot.Kind == Marked ? "is-marked" : null)}")" data-widget="@((int)slot.Kind)">
+                <CascadingValue Value="slot">@ChildContent(slot.Kind)</CascadingValue>
+            </div>
+        }
+    </CascadingValue>
+</div>
+
+@code {
+    private ElementReference _root;
+    private IAsyncDisposable? _dragging;
+
+    /// <summary>The Widgets in order; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public WidgetArrangement? Arrangement { get; set; }
+
+    /// <summary>The Widget to point out for a moment, such as one just added; null for none.</summary>
+    [Parameter]
+    public WidgetKind? Marked { get; set; }
+
+    /// <summary>What the Widget of a kind shows.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<WidgetKind> ChildContent { get; set; } = null!;
+
+    /// <summary>Runs with where the person moves a Widget.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WidgetDrop> OnMove { get; set; }
+
+    /// <summary>Runs with a Widget at the width the person picks.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WidgetPlace> OnSize { get; set; }
+
+    /// <summary>Runs with the Widget the person removes.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WidgetKind> OnRemove { get; set; }
+
+    /// <summary>The element id of the Widget of <paramref name="kind" />.</summary>
+    public static string IdOf(WidgetKind kind) => $"widget-{kind.ToString().ToLowerInvariant()}";
+
+    /// <summary>The element id of the handle of the Widget of <paramref name="kind" />.</summary>
+    public static string HandleOf(WidgetKind kind) => $"{IdOf(kind)}-handle";
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dragging is { } dragging)
+            await dragging.DisposeAsync();
+    }
+
+    /// <summary>Moves the Widget in <paramref name="slot" /> one place earlier or later; nothing happens at the end.</summary>
+    public Task NudgeAsync(WidgetSlot slot, bool isEarlier)
+    {
+        if ((isEarlier ? slot.Previous : slot.Next) is not { } neighbour)
+            return Task.CompletedTask;
+
+        WidgetKind? before = isEarlier ? neighbour : Arrangement?.Places.SkipWhile(place => place.Kind != neighbour).ElementAtOrDefault(1)?.Kind;
+        return OnMove.InvokeAsync(new WidgetDrop(slot.Kind, before));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _dragging = await Dragging.EnableWidgetsAsync(_root, drop => InvokeAsync(() => OnMove.InvokeAsync(drop)));
+    }
+}

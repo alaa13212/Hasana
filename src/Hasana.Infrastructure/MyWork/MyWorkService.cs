@@ -80,6 +80,28 @@ internal sealed class MyWorkService(
         }
     }
 
+    public async Task<WaitingTasks> GetWaitingTasksAsync(WaitingTasksQuery query, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        Board board = await ReadBoardAsync(scope, await owedAnswers.QueryAsync(scope.PersonId, cancellationToken), cancellationToken);
+        IReadOnlyDictionary<long, DateTimeOffset> since = await waits.ReadSinceAsync(board.Waiting, cancellationToken);
+        long[] listed = board.Waiting.Where(since.ContainsKey).OrderBy(taskId => since[taskId]).ThenBy(taskId => taskId).Take(Math.Max(query.Count, 0)).ToArray();
+        IQueryable<TaskItem> shown = db.Tasks.Where(scope.Tasks).Where(task => listed.Contains(task.Id));
+        Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(shown, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
+        Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, shown, cancellationToken)).ToDictionary(page => page.Id);
+        ILookup<long, WaitedOn> waitsOn = await waits.ReadAsync(scope, listed, cancellationToken);
+        return new WaitingTasks(board.Waiting.Count, listed.Where(read.ContainsKey)
+            .Select(taskId => new WaitingTask(MyTaskRow.From(read[taskId], ReadoutOf(taskId)), since[taskId]))
+            .ToList());
+
+        MyTaskReadout ReadoutOf(long taskId)
+        {
+            TaskPage? page = pages.GetValueOrDefault(taskId);
+            return new MyTaskReadout(scope.PersonId, page?.PageProjectId, page?.PageProjectName, false, [], waitsOn[taskId].ToList());
+        }
+    }
+
     public Task MoveAsync(MoveMyTaskForm form, CancellationToken cancellationToken)
     {
         long personId = session.RequirePersonId();

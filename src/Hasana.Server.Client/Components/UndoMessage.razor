@@ -109,7 +109,14 @@
                         {
                             <p class="text-sm font-semibold">@StatusSentence(status)</p>
                         }
-                        <p class="text-muted text-xs"><UserText Text="@offer.TaskName"/></p>
+                        else if (offer.Words is { } words)
+                        {
+                            <p class="text-sm font-semibold">@words</p>
+                        }
+                        @if (offer.TaskName is { } taskName)
+                        {
+                            <p class="text-muted text-xs"><UserText Text="@taskName"/></p>
+                        }
                     </div>
                     <ActionButton Id="undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
                 </div>
@@ -133,7 +140,7 @@
                         </RefusalForm>
                     </div>
                 }
-                @if (offer.UndoToken is not null)
+                @if (offer.CanUndo)
                 {
                     <ActionButton Id="undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
                 }
@@ -201,14 +208,14 @@
 
     private async Task UndoAsync()
     {
-        if (_offer is not { UndoToken: { } token } offer)
+        if (_offer is not { CanUndo: true } offer)
             return;
 
         _countdown.Stop();
         _refusal = null;
         try
         {
-            await UndoService.UndoAsync(token, CancellationToken.None);
+            await (offer.PutBack?.Invoke() ?? UndoService.UndoAsync(offer.UndoToken!.Value, CancellationToken.None));
         }
         catch (RefusedException refused)
         {

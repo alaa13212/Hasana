@@ -1,0 +1,179 @@
+using System.Net;
+using Hasana.Application.HomePages;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.Refusals;
+using Hasana.Domain.HomePages;
+using Hasana.Domain.Teams;
+using Hasana.Server.Client.LiveUpdates;
+using ModelContextProtocol.Client;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>How a person arranges the Widgets of their Home page.</summary>
+public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _mona = null!;
+    private TestWorkspace.Member _sara = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _workspace = await TestWorkspace.StartWithAgentToolsAsync(postgres);
+        long art = await _workspace.CreateTeamAsync("Art");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));
+    }
+
+    public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task A_Home_page_never_changed_starts_with_every_Widget_at_half_width()
+    {
+        WidgetArrangement home = await Home(_mona).GetArrangementAsync(Ct);
+
+        Assert.False(home.IsChanged);
+        Assert.Equal(
+            [new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.Drafts)],
+            home.Places);
+    }
+
+    [Fact]
+    public async Task Widgets_are_moved_sized_removed_and_added_on_every_device_of_the_person_and_nobody_elses()
+    {
+        await MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip);
+        await MoveAsync(WidgetKind.TodayStrip, null);
+        await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct);
+        await RemoveAsync(WidgetKind.WaitingOnOthers);
+
+        WidgetArrangement arranged = await _workspace.Server.Api<IHomePageService>(_workspace.Server.CreateSessionBrowser(_mona.Id)).GetArrangementAsync(Ct);
+        Assert.True(arranged.IsChanged);
+        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.UpNext, true), new WidgetPlace(WidgetKind.TodayStrip)], arranged.Places);
+        Assert.False((await Home(_sara).GetArrangementAsync(Ct)).IsChanged);
+
+        await RemoveAsync(WidgetKind.UpNext);
+        await AddAsync(WidgetKind.UpNext);
+        await AddAsync(WidgetKind.UpNext);
+
+        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext)], (await Home(_mona).GetArrangementAsync(Ct)).Places);
+    }
+
+    [Fact]
+    public async Task A_Widget_that_is_unknown_or_was_removed_in_another_tab_is_refused()
+    {
+        await RemoveAsync(WidgetKind.Drafts);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.WidgetNotOnHomePage, () => MoveAsync(WidgetKind.Drafts, null));
+        await TestWorkspace.AssertRefusedAsync(Refusal.WidgetNotOnHomePage, () => Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.Drafts }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.WidgetNotOnHomePage, () => RemoveAsync(WidgetKind.Drafts));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => AddAsync((WidgetKind)999));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = new WidgetArrangement([new WidgetPlace((WidgetKind)999)], true) }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).PutWidgetBackAsync(new PutWidgetBackForm { Kind = WidgetKind.Drafts, Earlier = new WidgetArrangement([], true) }, Ct));
+    }
+
+    [Fact]
+    public async Task Undoing_a_removal_puts_the_Widget_back_in_its_place_at_its_width_and_keeps_what_was_changed_meanwhile()
+    {
+        await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct);
+        WidgetArrangement earlier = await RemoveAsync(WidgetKind.UpNext);
+        await MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip);
+        await RemoveAsync(WidgetKind.TodayStrip);
+
+        await PutBackAsync(WidgetKind.UpNext, earlier);
+        await PutBackAsync(WidgetKind.UpNext, earlier);
+
+        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.UpNext, true), new WidgetPlace(WidgetKind.WaitingOnOthers)], (await Home(_mona).GetArrangementAsync(Ct)).Places);
+    }
+
+    [Fact]
+    public async Task Undoing_the_only_change_ever_made_leaves_a_Home_page_that_was_never_changed()
+    {
+        await PutBackAsync(WidgetKind.UpNext, await RemoveAsync(WidgetKind.UpNext));
+
+        Assert.False((await Home(_mona).GetArrangementAsync(Ct)).IsChanged);
+    }
+
+    [Fact]
+    public async Task Reset_returns_the_start_and_its_undo_brings_back_the_whole_arrangement()
+    {
+        await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.Drafts, IsFullWidth = true }, Ct);
+        await RemoveAsync(WidgetKind.TodayStrip);
+
+        WidgetArrangement earlier = await Home(_mona).ResetAsync(Ct);
+        WidgetArrangement reset = await Home(_mona).GetArrangementAsync(Ct);
+        await Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = earlier }, Ct);
+        WidgetArrangement undone = await Home(_mona).GetArrangementAsync(Ct);
+
+        Assert.Equal(WidgetArrangement.START.Places, reset.Places);
+        Assert.False(reset.IsChanged);
+        Assert.Equal([new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.Drafts, true)], undone.Places);
+    }
+
+    [Fact]
+    public async Task A_reset_is_not_undone_over_what_another_tab_changed_after_it()
+    {
+        await RemoveAsync(WidgetKind.TodayStrip);
+        WidgetArrangement earlier = await Home(_mona).ResetAsync(Ct);
+        await RemoveAsync(WidgetKind.Drafts);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.HomePageChangedSince, () => Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = earlier }, Ct));
+
+        Assert.Equal([WidgetKind.TodayStrip, WidgetKind.UpNext, WidgetKind.WaitingOnOthers], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
+    }
+
+    [Fact]
+    public async Task Changes_two_tabs_make_at_once_all_land()
+    {
+        await Task.WhenAll(
+            MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip),
+            RemoveAsync(WidgetKind.WaitingOnOthers),
+            Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct));
+
+        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext, true)], (await Home(_mona).GetArrangementAsync(Ct)).Places);
+    }
+
+    [Fact]
+    public async Task Live_updates_tell_only_the_person_that_their_Home_page_changed()
+    {
+        ChangeSignal signal = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_mona.Browser);
+        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.HomePage, _mona.Id), signal.SignalAsync);
+        ChangeSignal other = new();
+        await using IAsyncDisposable refused = await feed.WatchAsync(new LiveItem(LiveItemKind.HomePage, _sara.Id), other.SignalAsync);
+
+        await MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip);
+        await signal.WaitAsync();
+        await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.Drafts, IsFullWidth = true }, Ct);
+        await signal.WaitAsync();
+        await Home(_mona).ResetAsync(Ct);
+        await signal.WaitAsync();
+        await Home(_sara).RemoveWidgetAsync(new WidgetForm { Kind = WidgetKind.Drafts }, Ct);
+
+        await other.AssertNoneAsync();
+    }
+
+    [Fact]
+    public async Task An_agent_has_no_tool_that_reads_the_Home_page_and_its_token_opens_no_web_API_to_it()
+    {
+        AgentClientCalls.Connected connected = await _workspace.Server.Agents.ConnectAsync(_mona.Browser);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
+        HttpClient bearer = _workspace.Server.CreateClient();
+        bearer.DefaultRequestHeaders.Authorization = new("Bearer", connected.AccessToken);
+
+        IList<McpClientTool> tools = await agent.ListToolsAsync(cancellationToken: Ct);
+
+        Assert.DoesNotContain(tools, tool => (tool.Name + tool.Description).Contains("widget", StringComparison.OrdinalIgnoreCase) || tool.Description.Contains("home page", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync("/api/v1/HomePageService/GetArrangement", new { }, Ct)).StatusCode);
+    }
+
+    private IHomePageService Home(TestWorkspace.Member member) => _workspace.Server.Api<IHomePageService>(member.Browser);
+
+    private Task MoveAsync(WidgetKind kind, WidgetKind? before) => Home(_mona).MoveWidgetAsync(new MoveWidgetForm { Kind = kind, Before = before }, Ct);
+
+    private Task AddAsync(WidgetKind kind) => Home(_mona).AddWidgetAsync(new WidgetForm { Kind = kind }, Ct);
+
+    private Task<WidgetArrangement> RemoveAsync(WidgetKind kind) => Home(_mona).RemoveWidgetAsync(new WidgetForm { Kind = kind }, Ct);
+
+    private Task PutBackAsync(WidgetKind kind, WidgetArrangement earlier) => Home(_mona).PutWidgetBackAsync(new PutWidgetBackForm { Kind = kind, Earlier = earlier }, Ct);
+}
