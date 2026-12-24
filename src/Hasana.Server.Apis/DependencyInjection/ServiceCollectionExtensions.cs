@@ -15,6 +15,8 @@ using Hasana.Server.Apis.SignIn;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +51,7 @@ public static class ServiceCollectionExtensions
             options.AddPolicy(SessionPolicy.NAME, policy => policy.RequireAuthenticatedUser());
             options.AddPolicy(AgentPolicy.NAME, AgentPolicy.Configure);
         });
+        services.AddOptions<CookiePolicyOptions>().Configure<IConfiguredAddress>(ConfigureCookiePolicy);
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
         services.AddScoped<IPageLanguage, AcceptLanguagePage>();
@@ -58,6 +61,10 @@ public static class ServiceCollectionExtensions
         AddAgentServer(services);
         return services.AddRemoteServiceServer().AddApplicationRefusals();
     }
+
+    /// <summary>Makes every cookie Secure when the address set for the install is https, and otherwise when its request is.</summary>
+    private static void ConfigureCookiePolicy(CookiePolicyOptions options, IConfiguredAddress address) =>
+        options.Secure = address.IsHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
 
     private static void AddAgentServer(IServiceCollection services)
     {

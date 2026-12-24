@@ -1354,4 +1354,10 @@ public enum Refusal
 
     /// <summary>The run did not come to the action, or not yet.</summary>
     RuleActionNotReached,
+
+    /// <summary>A call carries more bytes than the server takes for it.</summary>
+    TooMuchSent,
+
+    /// <summary>A list in an agent's call holds more entries than one call takes.</summary>
+    AgentListTooLong,
 }

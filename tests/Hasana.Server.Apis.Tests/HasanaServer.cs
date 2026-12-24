@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Security.Claims;
+using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Email;
@@ -44,7 +45,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The install's key that encrypts organisation secrets.</summary>
     public const string SECRET_KEY = "a test key of at least thirty-two characters";
 
-    /// <summary>The address the tests' browsers reach Hasana at.</summary>
+    /// <summary>The address a browser names as Hasana's own when it starts a sign-in.</summary>
     public const string BROWSER_ADDRESS = "https://hasana.alnoor.example/";
 
     /// <summary>The time every server's clock starts at.</summary>
@@ -54,6 +55,11 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     private readonly Lock _clientsLock = new();
     private FakeTimeProvider _clock = new(START);
     private FakeSignInProvider? _provider;
+
+    /// <summary>Whether browsers reach this server through a proxy that ends TLS, as an install with an https address is reached.</summary>
+    private bool IsBehindTlsProxy => Services.GetRequiredService<IConfiguredAddress>().IsHttps;
+
+    private Uri BrowserBaseAddress => IsBehindTlsProxy ? TlsProxyHandler.ADDRESS : Server.BaseAddress;
 
     /// <summary>The database connection string this server runs against.</summary>
     public string ConnectionString => connectionString;
@@ -181,7 +187,11 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public new HttpClient CreateDefaultClient(params DelegatingHandler[] handlers)
     {
         lock (_clientsLock)
-            return base.CreateDefaultClient(handlers);
+        {
+            HttpClient client = base.CreateDefaultClient(IsBehindTlsProxy ? [.. handlers, new TlsProxyHandler()] : handlers);
+            client.BaseAddress = BrowserBaseAddress;
+            return client;
+        }
     }
 
     public override async ValueTask DisposeAsync()
@@ -279,7 +289,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
     {
         WebOnly(builder);
-        builder.UseSetting("Hasana:Email:PublicUrl", Outbox.PUBLIC_URL);
+        builder.UseSetting(ConfiguredAddress.EMAIL_PUBLIC_URL_KEY, Outbox.PUBLIC_URL);
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(outbox));
     };
 
@@ -325,13 +335,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         configure?.Invoke(builder);
     }
 
-    private ChangeFeed FeedOf(Func<HubConnection> connect) => new(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), connect, NullLogger<ChangeFeed>.Instance);
+    private ChangeFeed FeedOf(Func<HubConnection> connect) => new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), connect, NullLogger<ChangeFeed>.Instance);
 
     private HubConnection Connect(CookieContainer cookies, HttpMessageHandler transport) => new HubConnectionBuilder()
-        .WithUrl(new Uri(Server.BaseAddress, LiveUpdateMessages.PATH), options =>
+        .WithUrl(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), options =>
         {
             options.Transports = HttpTransportType.LongPolling;
-            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = transport };
+            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = IsBehindTlsProxy ? new TlsProxyHandler { InnerHandler = transport } : transport };
         })
         .Build();
 

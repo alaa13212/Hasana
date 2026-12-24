@@ -16,12 +16,15 @@ public sealed class SetupPageTests : LocalisedContextBase
 {
     private const string BROWSER_TIME_ZONE = "Asia/Riyadh";
 
+    private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
+
     public SetupPageTests()
     {
         FakeTimeProvider browserClock = new();
         browserClock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById(BROWSER_TIME_ZONE));
         Services.AddSingleton<TimeProvider>(browserClock);
-        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(false, null, false));
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            () => new SignInState(Server.CallsTo<ISetupService>(service => service.SetUpAsync(default!, default)).Any(), null, false, IsProviderConnected: true));
     }
 
     [Theory]
@@ -152,11 +155,7 @@ public sealed class SetupPageTests : LocalisedContextBase
         IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
         Assert.Empty(page.FindAll("#provider-issuer"));
 
-        page.Find("#connect-provider").Change(true);
-        page.Find("#provider-issuer").Change("https://login.alnoor.example");
-        page.Find("#provider-client-id").Change("hasana");
-        page.Find("#provider-client-secret").Change("s3cret");
-        page.Find("#provider-allowed-domains").Change("alnoor.example");
+        ConnectProvider(page);
         page.Find("#admin-uses-provider").Change(true);
         Assert.Empty(page.FindAll("#password"));
         page.Find("form").Submit();
@@ -168,6 +167,51 @@ public sealed class SetupPageTests : LocalisedContextBase
             ("https://login.alnoor.example", "hasana", "s3cret", "alnoor.example"),
             (sent.ProviderIssuer, sent.ProviderClientId, sent.ProviderClientSecret, sent.ProviderAllowedDomains));
         Assert.EndsWith("/sign-in/provider/callback", page.Find("#provider-callback-address").TextContent);
+    }
+
+    [Fact]
+    public void An_admin_on_the_provider_goes_on_to_sign_in_with_it()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
+        ConnectProvider(page);
+        page.Find("#admin-uses-provider").Change(true);
+
+        page.Find("form").Submit();
+        Render<SignInPage>();
+
+        AssertAtProvider();
+    }
+
+    [Fact]
+    public void An_admin_with_a_password_beside_a_provider_goes_home()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
+        ConnectProvider(page);
+
+        page.Find("form").Submit();
+
+        Assert.Equal(Home.ROUTE, Assert.Single(Navigation.History).Uri);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_admin_on_a_provider_without_refresh_tokens_reads_the_leaver_notice_before_signing_in_with_it(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<ISetupService, SetupOutcome>(service => service.SetUpAsync(default!, default), new SetupOutcome(true));
+        IRenderedComponent<SetupPage> page = Fill(Render<SetupPage>());
+        ConnectProvider(page);
+        page.Find("#admin-uses-provider").Change(true);
+
+        page.Find("form").Submit();
+
+        Assert.NotEmpty(page.FindAll("#leaver-notice"));
+        Assert.Empty(Navigation.History);
+        page.Find("#continue").Click();
+        Render<SignInPage>();
+        AssertAtProvider();
     }
 
     [Fact]
@@ -219,6 +263,22 @@ public sealed class SetupPageTests : LocalisedContextBase
         UseLanguage(code);
 
         AssertFitsAPhone(Render<SetupPage>());
+    }
+
+    /// <summary>Checks that the sign-in page after setup sent the browser to the provider, leaving the plain sign-in page to come back to.</summary>
+    private void AssertAtProvider()
+    {
+        Assert.Equal([DefaultServerAnswers.PROVIDER_ADDRESS, SignInPage.ROUTE], Navigation.History.Select(entry => entry.Uri));
+        Assert.Null(Navigation.History.Last().Options.HistoryEntryState);
+    }
+
+    private static void ConnectProvider(IRenderedComponent<SetupPage> page)
+    {
+        page.Find("#connect-provider").Change(true);
+        page.Find("#provider-issuer").Change("https://login.alnoor.example");
+        page.Find("#provider-client-id").Change("hasana");
+        page.Find("#provider-client-secret").Change("s3cret");
+        page.Find("#provider-allowed-domains").Change("alnoor.example");
     }
 
     private static IRenderedComponent<SetupPage> Fill(IRenderedComponent<SetupPage> page)

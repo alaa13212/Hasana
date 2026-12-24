@@ -1,4 +1,5 @@
 using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Agents;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -29,7 +30,7 @@ public sealed class EmailSettingsTests(PostgresContainer postgres)
             HasanaServer.WebOnly(builder);
             builder.UseSetting("Hasana:Email:SmtpHost", "smtp.alnoor.example");
             builder.UseSetting("Hasana:Email:From", "hasana@alnoor.example");
-            builder.UseSetting("Hasana:Email:PublicUrl", Outbox.PUBLIC_URL);
+            builder.UseSetting(ConfiguredAddress.EMAIL_PUBLIC_URL_KEY, Outbox.PUBLIC_URL);
         });
 
         Assert.True((await server.Api<ISignInService>().GetStateAsync(Ct)).CanResetPassword);

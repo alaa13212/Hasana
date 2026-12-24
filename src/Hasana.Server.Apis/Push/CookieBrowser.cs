@@ -24,7 +24,7 @@ internal sealed class CookieBrowser(IHttpContextAccessor accessor) : ICurrentBro
 
         HttpContext http = accessor.HttpContext ?? throw new InvalidOperationException("A browser exists only inside an HTTP request.");
         Guid key = Key ?? Guid.NewGuid();
-        http.Response.Cookies.Append(COOKIE_NAME, key.ToString(), new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = http.Request.IsHttps, MaxAge = LIFETIME });
+        http.Response.Cookies.Append(COOKIE_NAME, key.ToString(), new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, MaxAge = LIFETIME });
         _kept = key;
         return key;
     }

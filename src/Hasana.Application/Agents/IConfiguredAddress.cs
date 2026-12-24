@@ -5,4 +5,7 @@ public interface IConfiguredAddress
 {
     /// <summary>The address without a trailing slash, such as https://hasana.alnoor.example; null when none is set.</summary>
     string? Root { get; }
+
+    /// <summary>Whether an address is set and it is an https one.</summary>
+    bool IsHttps { get; }
 }

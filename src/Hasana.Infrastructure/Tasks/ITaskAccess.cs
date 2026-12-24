@@ -10,6 +10,9 @@ internal interface ITaskAccess
     /// <summary>The task with <paramref name="taskId" /> and its project, tracked; refuses with <see cref="Refusal.UnknownTask" /> unless the caller may read it.</summary>
     Task<TaskItem> RequireReadAsync(long taskId, CancellationToken cancellationToken);
 
+    /// <summary>Refuses with <see cref="Refusal.UnknownTask" /> unless the caller may read every one of the distinct <paramref name="taskIds" />.</summary>
+    Task RequireReadAllAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
+
     /// <summary>As <see cref="RequireReadAsync" />, then refuses with <see cref="Refusal.ProjectChangeNotAllowed" /> unless <see cref="CanChangeAsync" />.</summary>
     Task<TaskItem> FindForChangeAsync(long taskId, CancellationToken cancellationToken);
 

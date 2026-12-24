@@ -263,10 +263,9 @@ internal sealed class RecordedDecisionService(
     /// <summary>The distinct <paramref name="taskIds" />, refused unless the caller may read each.</summary>
     private async Task<List<long>> RequireReadableTasksAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<long> distinct = taskIds.Distinct().ToList();
-        int found = await db.Tasks.Where(scope.Tasks).CountAsync(task => distinct.Contains(task.Id), cancellationToken);
-        return found == distinct.Count ? distinct : throw new RefusedException(Refusal.UnknownTask);
+        await tasks.RequireReadAllAsync(distinct, cancellationToken);
+        return distinct;
     }
 
     /// <summary>The page of the history of the decision <paramref name="query" /> names, the caller found to read it, naming linked tasks as the caller sees them.</summary>
