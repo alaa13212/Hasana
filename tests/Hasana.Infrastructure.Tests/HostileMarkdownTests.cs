@@ -51,7 +51,7 @@ public sealed class HostileMarkdownTests
 
         Exception? stopped = Record.Exception(() => markdown.ParseMarkdown(stop).ToHtml(new Dictionary<MentionLink, LinkedItem>(), stop));
 
-        Assert.True(stopped is null or OperationCanceledException or ArgumentException, $"Stopped by {stopped}.");
+        Assert.True(stopped is null or OperationCanceledException, $"Stopped by {stopped}.");
         Assert.True(watch.Elapsed < LIMIT + GRACE, $"Took {watch.Elapsed}.");
     }
 

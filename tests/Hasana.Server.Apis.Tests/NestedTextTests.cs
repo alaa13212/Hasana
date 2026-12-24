@@ -18,6 +18,9 @@ public sealed class NestedTextTests(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>Levels just over what Markdig renders.</summary>
     private const int LEVELS = 130;
 
+    /// <summary>More open brackets than Markdig parses.</summary>
+    private static readonly string BRACKETS = new('[', 10_300);
+
     private static readonly string NESTED = $"{new string('*', LEVELS * 2)}nautilus{new string('*', LEVELS * 2)}";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -43,12 +46,12 @@ public sealed class NestedTextTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await CommentAsync("**Before**");
         await CommentAsync(NESTED);
-        await CommentAsync(new string('[', 10_300));
+        await CommentAsync(BRACKETS);
         await CommentAsync("**After**");
 
         IReadOnlyList<CommentView> comments = await _comments.GetCommentsAsync(_task, Ct);
 
-        Assert.Equal(["<p dir=\"ltr\"><strong>Before</strong></p>\n", $"<p dir=\"ltr\">{NESTED}</p>\n", $"<p dir=\"ltr\">{new string('[', 10_300)}</p>\n", "<p dir=\"ltr\"><strong>After</strong></p>\n"],
+        Assert.Equal(["<p dir=\"ltr\"><strong>Before</strong></p>\n", $"<p dir=\"ltr\">{NESTED}</p>\n", $"<p dir=\"ltr\">{BRACKETS}</p>\n", "<p dir=\"ltr\"><strong>After</strong></p>\n"],
             comments.Select(comment => comment.BodyHtml));
     }
 
