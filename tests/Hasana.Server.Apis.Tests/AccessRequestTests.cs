@@ -92,6 +92,21 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_deleted_project_leaves_the_banner_and_the_count_and_a_restored_one_returns_to_both()
+    {
+        await _workspace.Server.Api<IDeletionService>(_lina.Browser).DeleteProjectAsync(_zeppelin, Ct);
+
+        Assert.Equal((0, 0), await HiddenFromAsync(_omar));
+        Assert.Equal((0, 0), await HiddenFromAsync(_mona));
+
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = _zeppelin }, Ct);
+
+        Assert.Equal((1, 1), await HiddenFromAsync(_omar));
+        Assert.Equal((0, 0), await HiddenFromAsync(_mona));
+        Assert.Equal(["Zeppelin", "Spring release"], (await Portfolios(_mona).GetPortfolioAsync(_launches, Ct)).Projects.Select(row => row.Name));
+    }
+
+    [Fact]
     public async Task A_request_for_an_item_of_a_team_with_no_lead_goes_to_the_nearest_lead_above()
     {
         long chairs = await _workspace.CreateTeamAsync("Chairs", _props);
@@ -363,6 +378,10 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
 
     private async Task<InboxItemView> AccessItemOfAsync(TestWorkspace.Member recipient) =>
         Assert.Single(await Inbox(recipient).GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.Kind == NoticeKind.AccessRequested);
+
+    /// <summary>How many items the banner of Launches shows a person, and how many the portfolio counts as hidden from them.</summary>
+    private async Task<(int Shown, int Counted)> HiddenFromAsync(TestWorkspace.Member person) =>
+        ((await Requests(person).GetHiddenItemsAsync(_launches, Ct)).Count, (await Portfolios(person).GetPortfolioAsync(_launches, Ct)).HiddenItemCount);
 
     private IAccessRequestService Requests(TestWorkspace.Member person) => _workspace.Server.Api<IAccessRequestService>(person.Browser);
 

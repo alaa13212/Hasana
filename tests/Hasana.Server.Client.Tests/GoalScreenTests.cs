@@ -474,6 +474,23 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_weight_typed_in_Arabic_digits_is_saved_and_shows_in_Western_digits(string code)
+    {
+        UseLanguage(code);
+        AnswerConnections(CONNECTED);
+        IRenderedComponent<GoalPage> page = Show();
+        AnswerConnections(CONNECTED with { Work = [CONNECTED.Work[0] with { Weight = 3 }] });
+
+        page.Find("#goal-weight-project-7").Input("٣");
+        page.Find("#goal-weight-project-7").Change("٣");
+
+        Assert.Equal(3, Assert.Single(Server.Sent<IGoalConnectionService, GoalItemWeightForm>(service => service.SetWeightAsync(default!, default))).Weight);
+        Assert.Equal("3", page.Find("#goal-weight-project-7").GetAttribute("value"));
+    }
+
+    [Theory]
     [InlineData("en", "A goal cannot sit under itself, directly or through the goals under it.", "This is no longer connected to the goal.")]
     [InlineData("ar", "لا يمكن أن يندرج الهدف تحت نفسه، مباشرة أو عبر الأهداف التي تحته.", "لم يعد هذا مرتبطًا بالهدف.")]
     public void A_refused_connection_or_weight_says_why_and_the_saved_weight_shows_again(string code, string cycle, string gone)

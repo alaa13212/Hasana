@@ -19,21 +19,15 @@ else if (Field.Kind == CustomFieldKind.Dropdown)
 }
 else
 {
-    <CommitInput Id="@Id" Class="portfolio-value input-ghost" Label="@Label" Placeholder="@Localizer["EmptyField"]" InputMode="@(IsNumber ? "decimal" : null)"
-                 Direction="IsNumber ? TextDirection.Ltr : null" MaxLength="CustomField.MAX_TEXT_LENGTH" Value="@_typed" OnTyped="Type" ValueChanged="CommitAsync"/>
-    @if (_isUnreadable)
-    {
-        <p class="portfolio-value-refusal text-sm text-error" role="alert">@Localizer["UnreadableFieldNumber"]</p>
-    }
+    <CommitField Id="@Id" Class="portfolio-value input-ghost" Label="@Label" Placeholder="@Localizer["EmptyField"]" InputMode="@(IsNumber ? "decimal" : null)"
+                 Direction="IsNumber ? TextDirection.Ltr : null" MaxLength="CustomField.MAX_TEXT_LENGTH" Saved="@Saved" SaveOf="SaveOf">
+        <Refused>
+            <p class="portfolio-value-refusal text-sm text-error" role="alert">@Localizer["UnreadableFieldNumber"]</p>
+        </Refused>
+    </CommitField>
 }
 
 @code {
-    private readonly LiveGuard<string> _guard = new();
-    private string _typed = string.Empty;
-    private bool _isUnreadable;
-    private string? _sent;
-    private PortfolioFieldAnswer? _sentOver;
-
     /// <summary>The id by which the portfolio lists the item.</summary>
     [Parameter, EditorRequired]
     public long ItemId { get; set; }
@@ -70,51 +64,15 @@ else
     /// <summary>The saved value as the input shows it.</summary>
     private string Saved => (IsNumber ? Answer?.Number?.ToInvariantString() : Answer?.Text) ?? string.Empty;
 
-    protected override void OnParametersSet()
+    /// <summary>The save of what was typed, which clears the value when the input is empty; null for a number that cannot be read.</summary>
+    private Func<Task>? SaveOf(string text)
     {
-        bool isSentSettled = _sent == _typed && Answer != _sentOver;
-        if (isSentSettled || _guard.ShouldFill(Saved, _typed))
-            Fill();
-    }
-
-    /// <summary>Shows the saved value in the input.</summary>
-    private void Fill()
-    {
-        _typed = Saved;
-        _isUnreadable = false;
-        _sent = null;
-        _guard.Filled(_typed);
-    }
-
-    private void Type(string text) => _typed = text;
-
-    /// <summary>Saves what was typed, or clears the value when the input is empty; a number that cannot be read stays in the input with a message.</summary>
-    private Task CommitAsync(string text)
-    {
-        _typed = text;
-        _isUnreadable = false;
-        _sent = null;
-        PortfolioFieldValueForm form = new();
         if (!IsNumber)
-            form.Text = text;
-        else if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number))
-            form.Number = number;
-        else if (!string.IsNullOrWhiteSpace(text))
-        {
-            _isUnreadable = true;
-            return Task.CompletedTask;
-        }
+            return () => SendAsync(new PortfolioFieldValueForm { Text = text });
 
-        if (IsAnswered(form))
-            Fill();
-        else
-            (_sent, _sentOver) = (text, Answer);
-
-        return SendAsync(form);
+        decimal? number = text.ReadTyped<decimal>();
+        return number is not null || string.IsNullOrWhiteSpace(text) ? () => SendAsync(new PortfolioFieldValueForm { Number = number }) : null;
     }
-
-    /// <summary>Whether the item already has the value <paramref name="form" /> gives.</summary>
-    private bool IsAnswered(PortfolioFieldValueForm form) => IsNumber ? Answer?.Number == form.Number : (Answer?.Text ?? string.Empty) == form.Text.Trim();
 
     private Task SendAsync(PortfolioFieldValueForm form)
     {

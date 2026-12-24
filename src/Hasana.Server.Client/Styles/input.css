@@ -3905,7 +3905,7 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /* What is wrong with a weight stands under it over the next row, so that its narrow column does not stretch the row. */
+    /* What is wrong with a weight, under it and over the next row. */
     .goal-weight-cell {
         position: relative;
     }
@@ -5249,6 +5249,7 @@
         }
 
         .goal-weight-refusal {
+            inset-block-start: calc(100% + 0.2rem);
             inset-inline: 0 auto;
         }
 

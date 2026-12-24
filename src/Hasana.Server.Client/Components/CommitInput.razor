@@ -1,19 +1,8 @@
+@inherits CommitInputBase
 <input id="@Id" type="@Type" class="input input-sm @Class" dir="@(Direction?.ToString().ToLowerInvariant() ?? "auto")" aria-label="@Label" placeholder="@(Placeholder ?? Label)" maxlength="@MaxLength" step="@Step" inputmode="@InputMode"
        value="@Value" @oninput="TypeAsync" @onchange="ChangeAsync"/>
 
 @code {
-    /// <summary>The input's element id.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
-    /// <summary>The words that name the answer.</summary>
-    [Parameter, EditorRequired]
-    public string Label { get; set; } = string.Empty;
-
-    /// <summary>The words shown while the input is empty; null for the label.</summary>
-    [Parameter]
-    public string? Placeholder { get; set; }
-
     [Parameter]
     public string Value { get; set; } = string.Empty;
 
@@ -32,21 +21,6 @@
     /// <summary>The HTML <c>step</c> of a number input; null for none.</summary>
     [Parameter]
     public string? Step { get; set; }
-
-    /// <summary>The direction the answer is typed in; null to follow the text.</summary>
-    [Parameter]
-    public TextDirection? Direction { get; set; }
-
-    /// <summary>The HTML <c>inputmode</c>, which picks a phone's keyboard; null for the type's own.</summary>
-    [Parameter]
-    public string? InputMode { get; set; }
-
-    [Parameter]
-    public int? MaxLength { get; set; }
-
-    /// <summary>Classes added to the input.</summary>
-    [Parameter]
-    public string? Class { get; set; }
 
     private Task TypeAsync(ChangeEventArgs args) => OnTyped.InvokeAsync(args.Value?.ToString() ?? string.Empty);
 

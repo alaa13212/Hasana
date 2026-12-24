@@ -1,21 +1,18 @@
-@using System.Globalization
+@using Hasana.Application.Goals
+@using Hasana.Application.Refusals
+@using Hasana.Application.Validation
 @using Hasana.Domain.Extensions
-@using Hasana.Domain.Goals
 @inject IStringLocalizer<Strings> Localizer
 
-<CommitInput Id="@Id" Class="goal-weight input-ghost" Label="@Localizer["WeightOf", Name.Isolated()]" InputMode="numeric" Direction="TextDirection.Ltr" MaxLength="MAX_LENGTH" Value="@_typed" OnTyped="Type"
-             ValueChanged="CommitAsync"/>
-@if (_isInvalid)
-{
-    <p id="@($"{Id}-refusal")" class="goal-weight-refusal text-sm text-error" role="alert">@Localizer["RefusalInvalidGoalWeight"]</p>
-}
+<CommitField Id="@Id" Class="goal-weight input-ghost" Label="@Localizer["WeightOf", Name.Isolated()]" InputMode="numeric" Direction="TextDirection.Ltr" MaxLength="MAX_LENGTH"
+             Saved="@Weight.ToInvariantString()" SaveOf="SaveOf">
+    <Refused>
+        <div id="@($"{Id}-refusal")" class="goal-weight-refusal"><RefusalAlert Refusal="Refusal.InvalidGoalWeight" IsSmall="true"/></div>
+    </Refused>
+</CommitField>
 
 @code {
     private const int MAX_LENGTH = 6;
-
-    private readonly LiveGuard<string> _guard = new();
-    private string _typed = string.Empty;
-    private bool _isInvalid;
 
     /// <summary>The input's element id.</summary>
     [Parameter, EditorRequired]
@@ -33,35 +30,10 @@
     [Parameter]
     public EventCallback<int> OnSet { get; set; }
 
-    private string Saved => Weight.ToInvariantString();
-
-    protected override void OnParametersSet()
+    /// <summary>The save of the weight typed; null for what is no weight.</summary>
+    private Func<Task>? SaveOf(string text)
     {
-        if (_guard.ShouldFill(Saved, _typed))
-            Fill();
-    }
-
-    /// <summary>Shows the saved weight in the input.</summary>
-    private void Fill()
-    {
-        _typed = Saved;
-        _isInvalid = false;
-        _guard.Filled(_typed);
-    }
-
-    private void Type(string text) => _typed = text;
-
-    /// <summary>Saves the weight typed and then shows the saved one; what is no weight stays in the input with a message.</summary>
-    private async Task CommitAsync(string text)
-    {
-        _typed = text;
-        _isInvalid = !int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int weight) || weight is < 1 or > GoalConnection.MAX_WEIGHT;
-        if (_isInvalid)
-            return;
-
-        if (weight != Weight)
-            await OnSet.InvokeAsync(weight);
-
-        Fill();
+        GoalItemWeightForm form = new() { Weight = text.ReadTyped<int>() ?? 0 };
+        return RefusalRules.Check(form).Count == 0 ? () => OnSet.InvokeAsync(form.Weight) : null;
     }
 }

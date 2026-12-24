@@ -9,9 +9,6 @@ namespace Hasana.Domain.Goals;
 [Index(nameof(GoalId), nameof(SubgoalId), IsUnique = true)]
 [Index(nameof(GoalId), nameof(ProjectId), IsUnique = true)]
 [Index(nameof(GoalId), nameof(PortfolioId), IsUnique = true)]
-[Index(nameof(SubgoalId))]
-[Index(nameof(ProjectId))]
-[Index(nameof(PortfolioId))]
 public sealed class GoalConnection
 {
     /// <summary>The weight an item has until someone sets another.</summary>

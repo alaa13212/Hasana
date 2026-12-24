@@ -3,10 +3,8 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
-using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Portfolios;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -32,31 +30,14 @@ internal sealed class AccessRequestService(
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await portfolios.RequireReadAsync(portfolioId, cancellationToken);
-        return await RowsOfAsync(portfolios.HiddenItemsOf(portfolioId, scope).Select(item => new HiddenListing
-        {
-            Id = item.Id,
-            ProjectId = item.ProjectId,
-            PortfolioId = item.NestedPortfolioId,
-            TeamName = item.Project != null ? item.Project.Team.Name : item.NestedPortfolio!.Team.Name,
-        }), scope.PersonId, cancellationToken);
+        return await RowsOfAsync(portfolios.HiddenItemsOf(portfolioId, scope), scope.PersonId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<HiddenItemRow>> GetHiddenGoalItemsAsync(long goalId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await goals.RequireReadAsync(goalId, cancellationToken);
-        IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
-        IQueryable<Portfolio> readablePortfolios = db.Portfolios.Where(scope.Portfolios);
-        IQueryable<GoalConnection> hidden = db.GoalConnections.Where(connection => connection.GoalId == goalId
-            && ((connection.ProjectId != null && !readableProjects.Any(project => project.Id == connection.ProjectId))
-                || (connection.PortfolioId != null && !readablePortfolios.Any(portfolio => portfolio.Id == connection.PortfolioId))));
-        return await RowsOfAsync(hidden.Select(connection => new HiddenListing
-        {
-            Id = connection.Id,
-            ProjectId = connection.ProjectId,
-            PortfolioId = connection.PortfolioId,
-            TeamName = connection.Project != null ? connection.Project.Team.Name : connection.Portfolio!.Team.Name,
-        }), scope.PersonId, cancellationToken);
+        return await RowsOfAsync(goals.HiddenItemsOf(goalId, scope), scope.PersonId, cancellationToken);
     }
 
     public async Task RequestAsync(AccessRequestForm form, CancellationToken cancellationToken)
