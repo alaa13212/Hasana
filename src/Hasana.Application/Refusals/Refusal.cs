@@ -1283,6 +1283,9 @@ public enum Refusal
     /// <summary>Only members of the team or a team above, guests aside, and workspace admins may open a team's Report.</summary>
     ReportNotAllowed,
 
+    /// <summary>An Activity grid was asked for on something that has none, or for a year not over yet or a day still to come.</summary>
+    InvalidActivityGrid,
+
     /// <summary>No Push device of the caller has this id.</summary>
     UnknownPushDevice,
 

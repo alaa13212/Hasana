@@ -1,3 +1,4 @@
+using Hasana.Application.ActivityGrids;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Import;
 using Hasana.Application.Filtering;
@@ -458,6 +459,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAccessRequestService>(service => service.DeclineAsync(default!, default));
         server.Answer<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), new ProjectDecisions([], [], false, false, new FoldedPage<ProjectDecisionEntry>([], 0, false), new FoldedPage<RecordedDecisionSummary>([], 0, false)));
         server.Answer<IRecordedDecisionService, IReadOnlyList<RecordedDecisionSummary>>(service => service.GetForTaskAsync(0, default), Array.Empty<RecordedDecisionSummary>());
+        server.Answer<IActivityGridService, ActivityGridView>(service => service.GetAsync(default!, default), new ActivityGridView(new DateOnly(2025, 12, 9), new DateOnly(2026, 12, 8), [], []));
         server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), LAUNCH_OVERVIEW);
         server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ProjectActivityView>());
         server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));

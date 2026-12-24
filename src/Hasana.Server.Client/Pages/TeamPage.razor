@@ -1,5 +1,6 @@
 @attribute [Route(TeamPage.ROUTE)]
 @inherits LoadOnParametersComponentBase
+@using Hasana.Application.ActivityGrids
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
 @using Hasana.Application.Projects
@@ -8,6 +9,7 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
+@using Hasana.Server.Client.ActivityGrids
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
@@ -143,6 +145,8 @@ else
                     }
                 </div>
             </div>
+
+            <ActivityGrid Subject="new ActivityGridSubject(ActivityGridSubjectKind.Team, TeamId)"/>
         </ChildContent>
         <Pane>
             @if (_isPoliciesOpen)
