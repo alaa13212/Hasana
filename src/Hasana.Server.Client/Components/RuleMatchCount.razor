@@ -12,6 +12,7 @@
 }
 
 @code {
+    /// <summary>How many open tasks match; null while they are counted and when they cannot be.</summary>
     private int? _count;
 
     /// <summary>The Rule whose tasks are counted, those open now that it would be about.</summary>
@@ -21,5 +22,5 @@
     protected override ReadSource? LoadsFor => Content.HasCompleteConditions ? new ReadSource(Content, FilterAddress.Write(Content.Conditions), Content.CanRunOnSubtasks) : null;
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _count = await RuleService.CountMatchesAsync(new RuleMatchForm { ProjectId = Content.ProjectId, Conditions = Content.Conditions, CanRunOnSubtasks = Content.CanRunOnSubtasks }, cancellationToken);
+        _count = (await RuleService.CountMatchesAsync(new RuleMatchForm { ProjectId = Content.ProjectId, Conditions = Content.Conditions, CanRunOnSubtasks = Content.CanRunOnSubtasks }, cancellationToken)).Count;
 }

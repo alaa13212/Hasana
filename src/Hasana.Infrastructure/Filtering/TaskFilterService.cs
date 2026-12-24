@@ -6,6 +6,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
@@ -48,7 +49,7 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
         if (projectId is { } shown)
             await access.RequireReadAsync(shown, cancellationToken);
 
-        await stale.MarkAsync(filter, projectId, cancellationToken);
+        await stale.MarkAsync(filter, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), projectId), cancellationToken);
         return filter;
     }
 

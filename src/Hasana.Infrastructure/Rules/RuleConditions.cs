@@ -37,8 +37,9 @@ internal sealed class RuleConditions(
         if (RuleFilter.Read(rule.ConditionsText) is not { } conditions)
             return true;
 
+        await stale.MarkAsync(conditions, new ThingBounds(null, rule.ProjectId), cancellationToken);
         _calendar ??= await calendars.ReadCalendarAsync(clock, cancellationToken);
-        FilterRequest request = new(conditions, await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar };
+        FilterRequest request = new(conditions, await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar, IsMarked = true };
         Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(request, cancellationToken);
         if (test is not null && !conditions.AllConditions().Any(RuleFilter.IsGone))
             return await db.Tasks.Where(task => task.Id == taskId).AnyAsync(test, cancellationToken);
@@ -49,29 +50,22 @@ internal sealed class RuleConditions(
 
     public async Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken)
     {
-        FilterRules.EnforceTasks(conditions);
-        List<FilterCondition> named = conditions?.AllConditions().Where(condition => condition.Field == FilterField.CustomField).ToList() ?? [];
-        if (named.Count > 0)
-        {
-            List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options).Where(field => field.ProjectId == projectId && !field.IsOffList).ToListAsync(cancellationToken);
-            foreach (FilterCondition condition in named)
-                KeepIds(condition, fields);
-        }
-
-        await stale.MarkAsync(conditions, projectId, cancellationToken);
+        await KeepIdsAsync(conditions, projectId, cancellationToken);
+        await stale.MarkAsync(conditions, new ThingBounds(null, projectId), cancellationToken);
     }
 
-    public async Task<int> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
+    public async Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
     {
         (long projectId, FilterGroup? conditions, bool canRunOnSubtasks) = wanted;
-        await FollowAsync(conditions, projectId, cancellationToken);
-        if (conditions?.AllConditions().Any(RuleFilter.IsGone) == true)
-            return 0;
-
+        await KeepIdsAsync(conditions, projectId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        await stale.MarkAsync(conditions, new ThingBounds(scope, projectId), cancellationToken);
+        if (conditions?.AllConditions().Any(RuleFilter.IsGone) == true)
+            return null;
+
         IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.ProjectId == projectId && listing.CanRunOnSubtasks == canRunOnSubtasks);
         IQueryable<TaskItem> open = db.Tasks.Where(scope.Tasks).Where(task => task.ClosedAt == null && listings.Any(listing => listing.TaskId == task.Id));
-        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions, scope, projectId), cancellationToken);
+        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions, scope, projectId) { IsMarked = true }, cancellationToken);
         return await (test is null ? open : open.Where(test)).CountAsync(cancellationToken);
     }
 
@@ -88,6 +82,19 @@ internal sealed class RuleConditions(
         SearchNames names = await namer.NameAsync(new SearchNameForm { Where = conditions }, scope, cancellationToken);
         if (RuleFilter.AsksForReader(conditions) || conditions.AllConditions().Any(RuleFilter.IsGone) || names.Items.Any(item => item.Name is null))
             throw new RefusedException(Refusal.InvalidFilter);
+    }
+
+    /// <summary>Has the conditions of <paramref name="conditions" /> on Custom fields keep the ids of those of the project and of the options they name; refuses with <see cref="Refusal.InvalidFilter" /> conditions that cannot be run.</summary>
+    private async Task KeepIdsAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken)
+    {
+        FilterRules.EnforceTasks(conditions);
+        List<FilterCondition> named = conditions?.AllConditions().Where(condition => condition.Field == FilterField.CustomField).ToList() ?? [];
+        if (named.Count == 0)
+            return;
+
+        List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options).Where(field => field.ProjectId == projectId && !field.IsOffList).ToListAsync(cancellationToken);
+        foreach (FilterCondition condition in named)
+            KeepIds(condition, fields);
     }
 
     /// <summary>Has <paramref name="condition" /> keep the ids of the Custom field among <paramref name="fields" /> and of the options it names, those it keeps already left as they are.</summary>

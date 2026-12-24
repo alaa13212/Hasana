@@ -175,6 +175,19 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_template_view_that_filters_by_a_project_its_reader_may_not_read_says_the_project_is_gone()
+    {
+        long secret = await Mona.CreateProjectAsync("Secret", (_cast.ArtId, ItemVisibility.Private));
+        long source = await SetUpProjectAsync();
+        FilterGroup where = new() { Conditions = [new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.Is, Values = [$"{secret}"] }] };
+        await Views(Mona).CreateViewAsync(new NewViewForm { Target = PageOf(source), Name = "Secret work", Settings = new SavedViewSettings { Where = where } }, Ct);
+        long template = await SaveAsync(source, (Mona, _cast.ArtId));
+
+        Assert.False((await Templates(Mona).GetTemplateAsync(template, Ct)).Views[0].Settings.Where!.Conditions[0].IsUnavailable);
+        Assert.True((await Templates(_huda).GetTemplateAsync(template, Ct)).Views[0].Settings.Where!.Conditions[0].IsUnavailable);
+    }
+
+    [Fact]
     public async Task Any_reader_of_a_project_saves_it_for_a_team_whose_projects_they_work_on()
     {
         long shared = await SaveAsync(_cast.ProjectId, (_huda, _air));

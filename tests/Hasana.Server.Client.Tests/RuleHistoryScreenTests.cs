@@ -171,7 +171,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     public void Only_if_takes_the_filter_builder_without_me_and_tells_how_many_tasks_match_now(string code, string always, string matches, string missing)
     {
         UseLanguage(code);
-        Server.Answer<IRuleService, int>(service => service.CountMatchesAsync(default!, default), 2);
+        Server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(2));
         Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(SARA, "Sara Haddad", string.Empty)], [], [], [], [], []));
         IRenderedComponent<RulePage> page = ShowRule(82);
         Assert.Contains(always, page.Find("#rule-conditions").TextContent);
@@ -201,6 +201,23 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         Assert.Equal([$"{SARA}"], Assert.Single(sent.Conditions!.Conditions).Values);
         Assert.Equal((true, true, 4), (sent.CanRunOnSubtasks, sent.CanBeSetOffByRules, sent.Version));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Only_if_tells_no_number_when_the_matches_cannot_be_counted(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = ShowRule(82);
+        page.Find("#rule-conditions").Click();
+        Assert.NotNull(page.Find("#rule-matches"));
+
+        Server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(null));
+        page.Find("#rule-subtasks").Change(true);
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#rule-matches")));
+        Assert.Empty(page.FindAll(".alert"));
     }
 
     [Theory]
