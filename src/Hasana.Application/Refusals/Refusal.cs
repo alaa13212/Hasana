@@ -589,6 +589,9 @@ public enum Refusal
     /// <summary>The caller may change neither of the two tasks to relate or unrelate.</summary>
     RelatedTaskChangeNotAllowed,
 
+    /// <summary>The caller reads the task only through a task below it that they follow, which does not let them make themselves its Follower.</summary>
+    FollowingNotAllowed,
+
     /// <summary>A Repeat was set on a task with no Due date to schedule from.</summary>
     RepeatNeedsDueDate,
 

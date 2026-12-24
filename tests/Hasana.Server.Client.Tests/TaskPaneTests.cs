@@ -398,6 +398,25 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal("Unfollow", pane.Find("#follow-task").TextContent.Trim());
     }
 
+    [Theory]
+    [InlineData("en", "No followers yet.")]
+    [InlineData("ar", "لا متابعين بعد.")]
+    public void Someone_who_may_not_follow_the_task_is_not_offered_it_but_may_stop(string code, string nobody)
+    {
+        UseLanguage(code);
+        TaskDetail readFromBelow = DefaultServerAnswers.SETUP_TASK_DETAIL with { CanFollow = false };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), readFromBelow);
+        IRenderedComponent<TaskPane> pane = Show(21);
+        Assert.Empty(pane.FindAll("#follow-task"));
+        Assert.Single(pane.FindAll("#task-followers-button"));
+
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), readFromBelow with { Followers = [] });
+        Assert.Contains(nobody, Show(21).Find("#task-followers-section").TextContent);
+
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), readFromBelow with { IsFollowing = true });
+        Assert.Single(Show(21).FindAll("#follow-task"));
+    }
+
     [Fact]
     public void A_refused_change_says_why_in_the_section_it_was_made_in()
     {

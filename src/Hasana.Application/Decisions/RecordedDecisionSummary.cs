@@ -32,7 +32,7 @@ public sealed record RecordedDecisionSummary(
     /// <summary>The summary of <paramref name="decision" />, read with its deciders, who withdrew it and the decisions that supersede it.</summary>
     public static RecordedDecisionSummary From(RecordedDecision decision) =>
         new(decision.Id, decision.ProjectId, decision.What, decision.DecidedOn, PersonSummary.ByName(decision.Deciders.Select(decider => decider.Person)),
-            decision.WithdrawnBy is { } by ? PersonSummary.From(by) : null, decision.WithdrawnAt, SupersedingDecisionView.From(decision.SupersededBy));
+            decision.WithdrawnBy is { } by ? PersonSummary.From(by) : null, decision.WithdrawnAt, SupersedingDecisionView.From(decision));
 
     /// <summary>The summary of <paramref name="decision" />, read as <see cref="From(RecordedDecision)" /> needs, naming the first of the <paramref name="tasks" /> it links, each once as the reader sees it.</summary>
     public static RecordedDecisionSummary From(RecordedDecision decision, IReadOnlyList<RecordedDecisionTaskView> tasks) =>

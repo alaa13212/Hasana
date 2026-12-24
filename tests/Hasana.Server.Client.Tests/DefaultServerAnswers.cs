@@ -238,7 +238,7 @@ internal static class DefaultServerAnswers
             new TaskFieldView(2, "Story points", CustomFieldKind.Number, [], null, 3.5m, null, ProjectId: IDEAS),
             new TaskFieldView(3, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(10, "Small"), new CustomFieldOptionSummary(11, "Large")], null, null, 11, ProjectId: IDEAS),
         ],
-        [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true, TaskDependencies.None);
+        [new TagSummary(1, "Urgent", TagColour.Blue)], [HUDA_KARIM], false, true, TaskDependencies.None, CanFollow: true);
 
     private static readonly TaskDetail REVIEW_TASK_DETAIL = new(
         REVIEW_TASK, LAUNCH, "Launch", null, "Review shots",

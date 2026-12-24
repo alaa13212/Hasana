@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
-/// <summary>Finds the rounds that decided a Decision request and the Recorded decisions a reader may read.</summary>
+/// <summary>Finds the rounds that decided a Decision request, the Recorded decisions a reader may read, and the projects they may read among those of superseding decisions.</summary>
 internal static class DecisionQueryExtensions
 {
     /// <summary>
@@ -25,6 +25,15 @@ internal static class DecisionQueryExtensions
     {
         IQueryable<long> readableIds = db.Projects.Where(scope.Projects).Select(project => project.Id);
         return db.RecordedDecisions.Where(decision => readableIds.Contains(decision.ProjectId));
+    }
+
+    /// <summary>The ids of the projects the <paramref name="scope" /> may read among those of the Recorded decisions that supersede <paramref name="requests" />, read with them.</summary>
+    public static async Task<IReadOnlySet<long>> ReadableSupersedingProjectsAsync(this HasanaDbContext db, ReadScope scope, IEnumerable<DecisionRequest> requests, CancellationToken cancellationToken)
+    {
+        long[] projectIds = requests.SelectMany(request => request.SupersededBy).Select(link => link.Decision.ProjectId).Distinct().ToArray();
+        return projectIds.Length == 0
+            ? new HashSet<long>()
+            : (await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
     /// <summary>The <paramref name="decisions" /> read with their deciders, who withdrew them and the decisions that supersede them, as a summary shows them.</summary>
