@@ -5,11 +5,18 @@ namespace Hasana.RemoteService.Tests;
 
 internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
 {
+    public const string TOO_LARGE = "Too large";
+
     private const string TYPE = "refused";
 
     public bool TryToError(Exception exception, [NotNullWhen(true)] out RemoteError? error)
     {
-        error = exception is RefusedException refused ? new RemoteError(TYPE, RemoteJson.ToElement(refused.Message)) : null;
+        error = exception switch
+        {
+            RefusedException refused => new RemoteError(TYPE, RemoteJson.ToElement(refused.Message)),
+            RemoteCallTooLargeException => new RemoteError(TYPE, RemoteJson.ToElement(TOO_LARGE)),
+            _ => null,
+        };
         return error is not null;
     }
 
