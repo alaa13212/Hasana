@@ -19,10 +19,10 @@ internal static class FormFillingExtensions
     private const string NO_KEY = "No";
 
     /// <summary>The Markdown of the answer that opens the description, then of the others, each under its question in bold; empty when there is none.</summary>
-    public static string ToDescription(this FormOutcome outcome)
+    public static string ToDescription(this FormOutcome outcome, CancellationToken cancellationToken)
     {
-        IEnumerable<string> written = outcome.Written.Select(answer => $"**{answer.Question.Label.ToMarkdownLine()}**{PARAGRAPH_BREAK}{MarkdownOf(answer)}");
-        return string.Join(PARAGRAPH_BREAK, outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening)) : written);
+        IEnumerable<string> written = outcome.Written.Select(answer => $"**{answer.Question.Label.ToMarkdownLine()}**{PARAGRAPH_BREAK}{MarkdownOf(answer, cancellationToken)}");
+        return string.Join(PARAGRAPH_BREAK, outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening, cancellationToken)) : written);
     }
 
     /// <summary>The plain words of <paramref name="answer" />, given to a question of a kind that a name can hold, on one line.</summary>
@@ -36,9 +36,9 @@ internal static class FormFillingExtensions
         _ => throw new ArgumentOutOfRangeException(nameof(answer), answer.Question.Kind, null),
     };
 
-    private static string MarkdownOf(QuestionAnswer answer) => answer.Question.Kind switch
+    private static string MarkdownOf(QuestionAnswer answer, CancellationToken cancellationToken) => answer.Question.Kind switch
     {
-        FormQuestionKind.LongText => answer.Text.ReplaceLineEndings("\n").Trim('\n').TrimEnd().WithClosedCode(),
+        FormQuestionKind.LongText => answer.Text.ReplaceLineEndings("\n").Trim('\n').TrimEnd().WithClosedCode(cancellationToken),
         FormQuestionKind.MultipleChoice => string.Join('\n', answer.PickedOptions.Select(option => $"- {option.Name.ToMarkdownLine()}")),
         FormQuestionKind.Date => answer.ToLine(),
         _ => answer.ToLine().ToMarkdownLine(),
@@ -49,8 +49,8 @@ internal static class FormFillingExtensions
         Language.LISTED.FirstOrDefault(language => language.Direction == WordTally.Of(words).Direction) ?? Language.WORKSPACE_DEFAULT;
 
     /// <summary><paramref name="markdown" /> with the block of code it ends in closed.</summary>
-    private static string WithClosedCode(this string markdown) =>
-        markdown.ParseMarkdown().LastChild is FencedCodeBlock { ClosingFencedCharCount: 0 } code
+    private static string WithClosedCode(this string markdown, CancellationToken cancellationToken) =>
+        markdown.ParseMarkdown(cancellationToken).LastChild is FencedCodeBlock { ClosingFencedCharCount: 0 } code
             ? $"{markdown}\n{new string(code.FencedChar, code.OpeningFencedCharCount)}"
             : markdown;
 }

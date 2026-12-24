@@ -27,7 +27,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.RichText;
 
-internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, IChangeActor actor, ICodeColours colours, ICodeHighlighters highlighters) : IRichText
+internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, IChangeActor actor, ICodeColours colours, ICodeHighlighters highlighters, TimeProvider clock) : IRichText
 {
     /// <summary>The longest part of a file without an empty line that is read as Markdown.</summary>
     private const int MAX_FILE_PART_LENGTH = 64 * 1024;
@@ -43,14 +43,14 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
 
     private static readonly ResourceManager STRINGS = new(typeof(MentionStrings));
 
+    private readonly SlowReadTime _slowReads = new(SLOW_READ_LIMIT, clock);
     private TimeSpan _colourWaitLeft = COLOUR_WAIT;
-    private TimeSpan _slowReadLeft = SLOW_READ_LIMIT;
 
     public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken) => (await RenderAllAsync([markdown], cancellationToken))[0];
 
     public async Task<IReadOnlyList<string>> RenderAllAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
-        MarkdownDocument[] documents = ReadAll(texts, cancellationToken).Select(text => text.Document).ToArray();
+        MarkdownDocument[] documents = ReadText.ReadAll(texts, _slowReads, cancellationToken).Select(text => text.Document).ToArray();
         await ColourAsync(documents, cancellationToken);
         Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync(LinkedItems.Of(documents), cancellationToken);
         return documents.Select(document => document.ToHtml(items, cancellationToken)).ToList();
@@ -104,14 +104,14 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
 
     public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<ExcerptSource> texts, int length, CancellationToken cancellationToken)
     {
-        MarkdownDocument[] documents = ReadAll(texts.Select(text => text.Markdown).ToList(), cancellationToken).Select(text => text.Document).ToArray();
+        MarkdownDocument[] documents = ReadText.ReadAll(texts.Select(text => text.Markdown).ToList(), _slowReads, cancellationToken).Select(text => text.Document).ToArray();
         ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
         return documents.Zip(texts, (document, text) => document.HasWordsBesides(text.OwnFileIds) ? document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length) : string.Empty).ToList();
     }
 
     public async Task<IReadOnlyList<ShownText>> ShowAllAsync(IReadOnlyList<string> texts, bool canEdit, CancellationToken cancellationToken)
     {
-        ReadText[] read = ReadAll(texts, cancellationToken);
+        ReadText[] read = ReadText.ReadAll(texts, _slowReads, cancellationToken);
         MarkdownDocument[] documents = read.Select(text => text.Document).ToArray();
         await ColourAsync(documents, cancellationToken);
         ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
@@ -131,21 +131,6 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
             if (html is not null)
                 ColouredCodeExtension.Colour(block, html);
         }
-    }
-
-    /// <summary>Reads <paramref name="texts" />, giving up those that take much work once the request has no time left for such.</summary>
-    private ReadText[] ReadAll(IReadOnlyList<string> texts, CancellationToken cancellationToken)
-    {
-        long started = Stopwatch.GetTimestamp();
-        using CancellationTokenSource deadline = new();
-        if (_slowReadLeft > TimeSpan.Zero)
-            deadline.CancelAfter(_slowReadLeft);
-        else
-            deadline.Cancel();
-
-        ReadText[] read = ReadText.ReadAll(texts, deadline.Token, cancellationToken);
-        _slowReadLeft -= Stopwatch.GetElapsedTime(started);
-        return read;
     }
 
     /// <summary>Gives the code blocks of <paramref name="documents" /> their colours, as far as those are ready in the time the request has left to wait.</summary>

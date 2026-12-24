@@ -4,6 +4,7 @@ using Hasana.Application.RichText;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.Search;
 using Markdig.Extensions.Tables;
 using Markdig.Syntax;
 
@@ -73,6 +74,9 @@ public sealed class HostileMarkdownTests
         CancellationToken stopped = new(true);
 
         Assert.Throws<OperationCanceledException>(() => "a".ParseMarkdown(stopped));
+        Assert.Throws<OperationCanceledException>(() => new MarkdownText { Stop = stopped }.TextOf("a"));
+        Assert.Throws<OperationCanceledException>(() => new MarkdownText().ReplaceAttachments("a", new Dictionary<long, long?>(), stopped));
+        Assert.Throws<OperationCanceledException>(() => "a".WithoutAttachments(stopped));
         Assert.Throws<OperationCanceledException>(() => "a".ParseMarkdown(Ct).ToHtml(new Dictionary<MentionLink, LinkedItem>(), stopped));
     }
 
@@ -80,7 +84,6 @@ public sealed class HostileMarkdownTests
     [MemberData(nameof(UnevenTables))]
     public void A_text_whose_uneven_tables_need_too_many_cells_gets_few_of_them(string markdown)
     {
-        Assert.InRange(markdown.ParseMarkdown(Ct).Descendants<TableCell>().Count(), 0, MAX_CELLS);
         Assert.InRange(markdown.ParseMarkdown(Ct).Descendants<TableCell>().Count(), 0, MAX_CELLS);
     }
 

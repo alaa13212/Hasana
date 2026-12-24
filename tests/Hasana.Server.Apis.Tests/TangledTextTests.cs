@@ -1,12 +1,17 @@
 using Hasana.Application.Comments;
+using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
+using Hasana.Application.Forms;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 
@@ -85,5 +90,45 @@ public sealed class TangledTextTests(PostgresContainer postgres) : IAsyncLifetim
             () => _workspace.Server.Api<ICommentService>(huda.Browser).AddCommentAsync(new NewCommentForm { TaskId = hidden, Body = tooLong }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask,
             () => _workspace.Server.Api<IDraftService>(huda.Browser).SaveDraftAsync(new SaveDraftForm { TaskId = hidden, Kind = DraftKind.Comment, Text = tooLong }, Ct));
+    }
+
+    [Fact]
+    public async Task Who_may_not_read_the_project_is_refused_before_a_text_of_it_is_read()
+    {
+        TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Karim", (await _workspace.CreateTeamAsync("Sound"), TeamRole.Member));
+        long secret = await _mona.CreateProjectAsync("Secret release", (_art, ItemVisibility.Private));
+        string tooLong = new('a', TaskItem.MAX_DESCRIPTION_LENGTH + 1);
+
+        ITaskTemplateService templates = _workspace.Server.Api<ITaskTemplateService>(_mona.Browser);
+        long templateId = await templates.CreateTemplateAsync(new NewTaskTemplateForm { ProjectId = secret, Name = "Launch" }, Ct);
+        TaskTemplateForm template = TaskTemplateForm.From(await templates.GetTemplateAsync(templateId, Ct));
+        template.Tasks[0].Description = tooLong;
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTaskTemplate, () => _workspace.Server.Api<ITaskTemplateService>(huda.Browser).ChangeTemplateAsync(template, Ct));
+
+        IFormService forms = _workspace.Server.Api<IFormService>(_mona.Browser);
+        FormContentForm form = FormContentForm.From(await forms.GetFormAsync(await forms.CreateFormAsync(new NewFormForm { ProjectId = secret, Name = "Banner request" }, Ct), Ct));
+        form.Introduction = new string('a', Form.MAX_INTRODUCTION_LENGTH + 1);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownForm, () => _workspace.Server.Api<IFormService>(huda.Browser).SaveFormAsync(form, Ct));
+
+        IStatusUpdateService updates = _workspace.Server.Api<IStatusUpdateService>(_mona.Browser);
+        long update = await updates.PostAsync(new NewStatusUpdateForm { ProjectId = secret, Value = StatusUpdateValue.OnTrack, Title = "Week one" }, Ct);
+        StatusUpdateEditForm edit = new()
+        {
+            StatusUpdateId = update,
+            Value = StatusUpdateValue.OnTrack,
+            Title = "Week two",
+            CurrentProgress = tooLong,
+            Previous = StatusUpdateContent.Of(await updates.GetStatusUpdateAsync(update, Ct)),
+        };
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusUpdate, () => _workspace.Server.Api<IStatusUpdateService>(huda.Browser).EditAsync(edit, Ct));
+
+        IRecordedDecisionService decisions = _workspace.Server.Api<IRecordedDecisionService>(_mona.Browser);
+        DateOnly decidedOn = DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime).AddDays(-1);
+        RecordDecisionForm record = new() { ProjectId = secret, What = "Ship in May", DeciderIds = [_mona.Id], DecidedOn = decidedOn };
+        RecordedDecisionEditForm decision = RecordedDecisionEditForm.Of(await decisions.GetAsync(await decisions.RecordAsync(record, Ct), Ct));
+        (record.Why, decision.Why) = (tooLong, tooLong);
+        IRecordedDecisionService hudas = _workspace.Server.Api<IRecordedDecisionService>(huda.Browser);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => hudas.RecordAsync(record, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRecordedDecision, () => hudas.EditAsync(decision, Ct));
     }
 }

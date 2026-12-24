@@ -73,7 +73,7 @@ internal sealed class FormService(
 
     public async Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken)
     {
-        await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
+        await RequireChangeAsync(formId, cancellationToken);
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = new(InPageLanguage(NAME_QUESTION_KEY), InPageLanguage(DATE_QUESTION_KEY));
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
@@ -83,6 +83,7 @@ internal sealed class FormService(
     public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        await RequireChangeAsync(form.FormId, cancellationToken);
         StoredText introduction = TextLimit.OF_FORM_INTRODUCTION.Store(form.Introduction, markdownText, cancellationToken);
         IReadOnlyList<WrittenQuestion> written = [];
         await ChangeFormAsync(form.FormId, async saved =>
@@ -121,7 +122,7 @@ internal sealed class FormService(
 
     public async Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken)
     {
-        TextLimit.OF_FORM_ANSWERS.RequireTogether(submission.Answers.Select(answer => answer.Text ?? string.Empty));
+        TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether(submission.Answers.Select(answer => answer.Text ?? string.Empty));
         long projectId = await FindProjectIdAsync(submission.FormId, cancellationToken);
         DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
         SentForm? sent = null;
@@ -254,6 +255,10 @@ internal sealed class FormService(
         await read.RefuseUnknownProjectAsAsync(Refusal.UnknownForm);
         return await read;
     }
+
+    /// <summary>Refuses unless the caller may change the Form with <paramref name="formId" />.</summary>
+    private async Task RequireChangeAsync(long formId, CancellationToken cancellationToken) =>
+        await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
 
     private async Task RequireChangeAsync(Project project, CancellationToken cancellationToken)
     {

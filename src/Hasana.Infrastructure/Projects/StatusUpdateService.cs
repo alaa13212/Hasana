@@ -108,6 +108,7 @@ internal sealed class StatusUpdateService(
     public async Task EditAsync(StatusUpdateEditForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        await access.RequireWorkOnProjectAsync(await FindProjectIdAsync(form.StatusUpdateId, cancellationToken), cancellationToken);
         WrittenParts written = Store(form, cancellationToken);
         WrittenParts seen = Read(form.Previous, cancellationToken);
         IReadOnlyList<MentionLink> mentioned = written.Mentions(cancellationToken).Except(seen.Mentions(cancellationToken)).ToList();
@@ -198,10 +199,16 @@ internal sealed class StatusUpdateService(
         TextLimit.OF_STATUS_UPDATE_TEXT.Read(content.CurrentProgress, markdownText, cancellationToken),
         TextLimit.OF_STATUS_UPDATE_TEXT.Read(content.NextSteps, markdownText, cancellationToken));
 
+    /// <summary>The project of the Status update with <paramref name="statusUpdateId" />; refuses with <see cref="Refusal.UnknownStatusUpdate" /> unless the caller may read it.</summary>
+    private async Task<long> FindProjectIdAsync(long statusUpdateId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return (await db.StatusUpdates.AsNoTracking().ReadableIn(scope).FindStatusUpdateAsync(statusUpdateId, cancellationToken)).ProjectId;
+    }
+
     private async Task ChangeAsync(long statusUpdateId, Func<StatusUpdate, Task> decide, CancellationToken cancellationToken)
     {
-        long projectId = (await GetStatusUpdateAsync(statusUpdateId, cancellationToken)).ProjectId;
-        await changes.ChangeProjectAsync(projectId, async () =>
+        await changes.ChangeProjectAsync(await FindProjectIdAsync(statusUpdateId, cancellationToken), async () =>
         {
             StatusUpdate update = await db.StatusUpdates.FindStatusUpdateAsync(statusUpdateId, cancellationToken);
             await decide(update);

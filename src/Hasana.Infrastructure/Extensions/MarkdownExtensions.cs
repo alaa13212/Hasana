@@ -131,14 +131,14 @@ internal static class MarkdownExtensions
     }
 
     /// <summary><paramref name="markdown" />, as it is stored, without the attachments it links to or shows.</summary>
-    public static string WithoutAttachments(this string markdown) => markdown.ParseMarkdown().ReplaceMentions(markdown, (kind, link) =>
+    public static string WithoutAttachments(this string markdown, CancellationToken cancellationToken = default) => markdown.ParseMarkdown(cancellationToken).ReplaceMentions(markdown, (kind, link) =>
         kind == MentionKind.Attachment ? string.Empty : $"[]({AddressOf(kind, link)})");
 
     /// <summary>
     ///     <paramref name="markdown" />, as it is stored, with each attachment it shows or links to, by its id among <paramref name="replacements" />, replaced by the one with the
     ///     id it has there, or left out where that is null.
     /// </summary>
-    public static string ReplaceAttachments(this string markdown, IReadOnlyDictionary<long, long?> replacements) => markdown.ParseMarkdown().ReplaceMentions(markdown, (kind, link) =>
+    public static string ReplaceAttachments(this string markdown, IReadOnlyDictionary<long, long?> replacements, CancellationToken cancellationToken = default) => markdown.ParseMarkdown(cancellationToken).ReplaceMentions(markdown, (kind, link) =>
     {
         MentionLink target = TargetOf(kind, link);
         if (kind != MentionKind.Attachment || !replacements.TryGetValue(target.Id, out long? replacement))

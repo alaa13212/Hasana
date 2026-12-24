@@ -71,7 +71,7 @@ internal sealed class TemplateProjects(HasanaDbContext db, IWorkChanges changes,
         if (template.Kind == ProjectKind.Delivery)
             project.StatusCadence = template.StatusCadence;
 
-        project.Describe(StoredText.Of(template.Description, markdownText));
+        project.Describe(StoredText.Of(template.Description, markdownText, cancellationToken));
         project.Plan(form.StartDate, form.TargetFinish);
         await changes.AddProjectAsync(project, cancellationToken);
         return project;

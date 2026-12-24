@@ -99,9 +99,9 @@ internal sealed class TaskService(
 
         IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);
         DueDatePause? pause = task.IsClosed ? null : await db.OpenDueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
+        (string description, string descriptionHtml) = await richText.ShowAsync(task.Description, canChange, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name,
-            canChange ? await richText.NameForEditingAsync(task.Description, cancellationToken) : string.Empty,
-            await richText.RenderAsync(task.Description, cancellationToken), task.Status,
+            description, descriptionHtml, task.Status,
             canChange, subtasks,
             SummaryOf(task.Assignee), await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
             homes, await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),

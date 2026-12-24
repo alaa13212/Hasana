@@ -98,6 +98,7 @@ internal sealed class RecordedDecisionService(
 
     public async Task<long> RecordAsync(RecordDecisionForm form, CancellationToken cancellationToken)
     {
+        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         Content content = await CheckAsync(form, cancellationToken);
         RecordedDecision recorded = null!;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
@@ -125,6 +126,7 @@ internal sealed class RecordedDecisionService(
 
     public async Task EditAsync(RecordedDecisionEditForm form, CancellationToken cancellationToken)
     {
+        await access.RequireWorkOnProjectAsync(await FindProjectIdAsync(form.RecordedDecisionId, cancellationToken), cancellationToken);
         Content content = await CheckAsync(form, cancellationToken);
         string? seen = await db.RecordedDecisions.Where(decision => decision.Id == form.RecordedDecisionId).Select(decision => decision.Why).SingleOrDefaultAsync(cancellationToken);
         IReadOnlyList<MentionLink> seenMentions = seen?.Mentions(cancellationToken) ?? [];
@@ -208,13 +210,18 @@ internal sealed class RecordedDecisionService(
     private void RecordLinked(RecordedDecision decision, IEnumerable<long> taskIds) =>
         taskActivity.RecordAll(taskIds, new ActivityChange(ActivityKind.RecordedDecisionLinked, To: decision.What, TargetId: decision.ProjectId));
 
+    /// <summary>The project of the decision with <paramref name="recordedDecisionId" />; refuses with <see cref="Refusal.UnknownRecordedDecision" /> unless the caller may read it.</summary>
+    private async Task<long> FindProjectIdAsync(long recordedDecisionId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await db.ReadableRecordedDecisions(scope).Where(decision => decision.Id == recordedDecisionId).Select(decision => (long?)decision.ProjectId).SingleOrDefaultAsync(cancellationToken)
+               ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
+    }
+
     /// <summary>Runs <paramref name="decide" /> on the decision with <paramref name="recordedDecisionId" />, read with its deciders and links, once the caller may change its project.</summary>
     private async Task ChangeAsync(long recordedDecisionId, Func<RecordedDecision, Task> decide, CancellationToken cancellationToken)
     {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long projectId = await db.ReadableRecordedDecisions(scope).Where(decision => decision.Id == recordedDecisionId).Select(decision => (long?)decision.ProjectId).SingleOrDefaultAsync(cancellationToken)
-                         ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
-        await changes.ChangeProjectAsync(projectId, async () =>
+        await changes.ChangeProjectAsync(await FindProjectIdAsync(recordedDecisionId, cancellationToken), async () =>
         {
             RecordedDecision decision = await db.RecordedDecisions
                                             .Include(item => item.Deciders).ThenInclude(decider => decider.Person)

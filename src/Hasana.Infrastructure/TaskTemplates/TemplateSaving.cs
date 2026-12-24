@@ -4,6 +4,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
@@ -37,9 +38,8 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         db.TaskTemplateTasks.AddRange(saved.Where(task => task.Id == 0));
         for (int index = 0; index < saved.Count; index++)
         {
-            TaskSave save = new(form.Tasks[index], saved[index], offer, projects[index]);
+            TaskSave save = new(form.Tasks[index], saved[index], offer, projects[index]) { Description = written.Descriptions[index] };
             Describe(save);
-            save.Task.Describe(written.Descriptions[index]);
             SaveProjects(save);
             SaveFields(save);
             SaveTags(save);
@@ -159,6 +159,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
 
         task.Depth = wanted.Depth;
         task.Name = wanted.Name.Trim();
+        task.Describe(save.Description);
         task.StartAfter = wanted.StartAfter;
         task.DueAfter = wanted.DueAfter;
         task.AssigneeKind = wanted.Assignee.Kind;
@@ -219,5 +220,9 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
     }
 
     /// <summary>One task to save: what is wanted of it, the task, what the caller may use, and the ids of the projects it then lives in.</summary>
-    private readonly record struct TaskSave(TemplateTaskForm Wanted, TaskTemplateTask Task, TemplateOffer Offer, IReadOnlySet<long> ProjectIds);
+    private readonly record struct TaskSave(TemplateTaskForm Wanted, TaskTemplateTask Task, TemplateOffer Offer, IReadOnlySet<long> ProjectIds)
+    {
+        /// <summary>The description of the task as it is stored.</summary>
+        public required StoredText Description { get; init; }
+    }
 }

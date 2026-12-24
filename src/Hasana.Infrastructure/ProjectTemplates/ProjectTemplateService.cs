@@ -82,7 +82,7 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
             template.ProjectVisibility = project.Visibility;
             template.ShiftMode = project.ShiftMode;
             template.StatusCadence = project.StatusCadence;
-            template.Describe(StoredText.Of(project.Description.WithoutAttachments(), markdownText));
+            template.Describe(StoredText.Of(project.Description.WithoutAttachments(cancellationToken), markdownText, cancellationToken));
             db.ProjectTemplates.Add(template);
             await FillAsync(template, projectId, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);

@@ -98,8 +98,8 @@ public sealed class NestedMarkdownTests
         string markdown = $"{Deep()} ![](hasana:attachment/4?size=small) [](hasana:attachment/5)";
 
         Assert.Equal([4, 5], markdown.ParseMarkdown(Ct).AttachmentIds());
-        Assert.Equal($"{Deep()} ![](hasana:attachment/9?size=small) ", markdown.ReplaceAttachments(new Dictionary<long, long?> { [4] = 9, [5] = null }));
-        Assert.Equal($"{Deep()}  ", markdown.WithoutAttachments());
+        Assert.Equal($"{Deep()} ![](hasana:attachment/9?size=small) ", markdown.ReplaceAttachments(new Dictionary<long, long?> { [4] = 9, [5] = null }, Ct));
+        Assert.Equal($"{Deep()}  ", markdown.WithoutAttachments(Ct));
     }
 
     [Fact]

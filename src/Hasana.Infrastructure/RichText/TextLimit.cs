@@ -29,7 +29,7 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
     public bool IsTrimmed { get; init; }
 
     /// <summary>Refuses with <see cref="TooLong" /> when those of <paramref name="parts" /> that would each fit are far longer together than a text that does.</summary>
-    public void RequireTogether(IEnumerable<string> parts)
+    public void RequireNotTooLongTogether(IEnumerable<string> parts)
     {
         int most = MaxLength;
         if (parts.Where(part => part.Length <= most).Sum(part => (long)part.Length) > (long)most * SENT_LENGTH_FACTOR)

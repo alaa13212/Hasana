@@ -57,7 +57,7 @@ internal sealed class WorkLimitExtension : IMarkdownExtension
 
         public override bool Match(InlineProcessor processor, ref StringSlice slice)
         {
-            ParseWork.In(processor.Context)?.SpendOnMark(processor.Block, slice);
+            ParseWork.In(processor.Context)?.SpendOnMark(processor.Inline, slice);
             return false;
         }
     }

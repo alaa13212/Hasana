@@ -44,9 +44,9 @@ public sealed class TextLimitTests
     {
         string full = new('a', LENGTH);
 
-        TextLimit.OF_FORM_ANSWERS.RequireTogether([full, full, new string('a', LENGTH + 1)]);
+        TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether([full, full, new string('a', LENGTH + 1)]);
 
-        Assert.Equal(Refusal.AnswersTooLong, Assert.Throws<RefusedException>(() => TextLimit.OF_FORM_ANSWERS.RequireTogether([full, full, "a"])).Reason);
+        Assert.Equal(Refusal.AnswersTooLong, Assert.Throws<RefusedException>(() => TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether([full, full, "a"])).Reason);
     }
 
     private static string Times(string part, int count) => string.Concat(Enumerable.Repeat(part, count));
@@ -58,6 +58,6 @@ public sealed class TextLimitTests
 
         public string ToStoredMarkdown(string markdown, CancellationToken cancellationToken) => throw new InvalidOperationException("Read a text.");
 
-        public string ReplaceAttachments(string markdown, IReadOnlyDictionary<long, long?> replacements) => throw new InvalidOperationException("Read a text.");
+        public string ReplaceAttachments(string markdown, IReadOnlyDictionary<long, long?> replacements, CancellationToken cancellationToken) => throw new InvalidOperationException("Read a text.");
     }
 }
