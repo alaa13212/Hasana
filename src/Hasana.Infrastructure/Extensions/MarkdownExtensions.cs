@@ -236,8 +236,12 @@ internal static class MarkdownExtensions
         SourceSpan boxes = item[0].Span;
         yield return new SpanReplacement(boxes, string.Empty);
 
+        if (item.Count == 1)
+            yield break;
+
         int next = markdown.IndexOf('\n', boxes.End) + 1;
-        if (item.Count > 1 && LineStart(markdown, item[1].Span.Start) is int rest && rest > next)
+        int rest = LineStart(markdown, item[1].Span.Start);
+        if (rest > next)
             yield return new SpanReplacement(new SourceSpan(next, rest - 1), string.Empty);
     }
 
