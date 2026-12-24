@@ -7234,10 +7234,10 @@
     <value>انتهت فترته</value>
   </data>
   <data name="NoOrganisationGoals" xml:space="preserve">
-    <value>لا أهداف للمنظمة بعد.</value>
+    <value>لا توجد أهداف للمنظمة لعرضها.</value>
   </data>
   <data name="NoTeamGoals" xml:space="preserve">
-    <value>لا أهداف لهذا الفريق بعد.</value>
+    <value>لا توجد أهداف لهذا الفريق لعرضها.</value>
   </data>
   <data name="NoGoalsOfMine" xml:space="preserve">
     <value>لا تملك أي هدف بعد.</value>

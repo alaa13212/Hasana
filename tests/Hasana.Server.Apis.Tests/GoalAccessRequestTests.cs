@@ -157,6 +157,15 @@ public sealed class GoalAccessRequestTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task Asking_for_a_goal_while_it_becomes_Public_leaves_no_request_open()
+    {
+        await _workspace.WhileHeldAsync($"UPDATE goals SET visibility = {(int)ItemVisibility.Public} WHERE id = {_runway}",
+            () => TestWorkspace.AssertRefusedAsync(Refusal.AccessNotNeeded, () => RequestAsync(_omar, _runway)));
+
+        Assert.Equal(0, await ToldAsync(_lina));
+    }
+
+    [Fact]
     public async Task Asking_and_answering_reach_the_goal_the_requester_watches()
     {
         ChangeSignal signal = new();

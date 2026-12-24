@@ -73,8 +73,8 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
             db.Goals.Add(made);
             activity.Record(new GoalActivity { Goal = made, Kind = GoalActivityKind.Made });
             await db.SaveChangesAsync(cancellationToken);
-            foreach (long memberId in memberIds)
-                await notices.ProduceAddedToGoalAsync(made.Id, memberId, cancellationToken);
+            if (memberIds.Count > 0)
+                await notices.ProduceAddedToGoalAsync(made.Id, memberIds, cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken);
         });
@@ -198,7 +198,7 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         {
             await RequireActiveAsync(personId, cancellationToken);
             if (await members.AddToGoalAsync(goal.Id, personId, cancellationToken))
-                await notices.ProduceAddedToGoalAsync(goal.Id, personId, cancellationToken);
+                await notices.ProduceAddedToGoalAsync(goal.Id, [personId], cancellationToken);
         }, cancellationToken);
     }
 

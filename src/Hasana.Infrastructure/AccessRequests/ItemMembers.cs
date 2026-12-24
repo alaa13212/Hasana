@@ -13,7 +13,8 @@ internal sealed class ItemMembers(HasanaDbContext db, IAccessRequestSettling set
     {
         AccessItemKind.Project => AddToProjectAsync(item.Id, personId, cancellationToken),
         AccessItemKind.Portfolio => AddToPortfolioAsync(item.Id, personId, cancellationToken),
-        _ => AddToGoalAsync(item.Id, personId, cancellationToken),
+        AccessItemKind.Goal => AddToGoalAsync(item.Id, personId, cancellationToken),
+        _ => throw new ArgumentOutOfRangeException(nameof(item), item.Kind, null),
     };
 
     public async Task<bool> AddToProjectAsync(long projectId, long personId, CancellationToken cancellationToken)

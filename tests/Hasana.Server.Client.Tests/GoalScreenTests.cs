@@ -166,10 +166,10 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", null, "The Organisation has no goals yet.")]
-    [InlineData("ar", null, "لا أهداف للمنظمة بعد.")]
-    [InlineData("en", "teams", "This team has no goals yet.")]
-    [InlineData("ar", "teams", "لا أهداف لهذا الفريق بعد.")]
+    [InlineData("en", null, "No goals of the Organisation to show.")]
+    [InlineData("ar", null, "لا توجد أهداف للمنظمة لعرضها.")]
+    [InlineData("en", "teams", "No goals of this team to show.")]
+    [InlineData("ar", "teams", "لا توجد أهداف لهذا الفريق لعرضها.")]
     [InlineData("en", "mine", "You own no goals yet.")]
     [InlineData("ar", "mine", "لا تملك أي هدف بعد.")]
     public void An_empty_list_says_whose_goals_are_missing(string code, string? list, string words)

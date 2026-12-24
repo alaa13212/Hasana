@@ -46,14 +46,14 @@ internal sealed class AccessRequestService(
         RefusalRules.Enforce(form);
         AccessItem item = form.Item;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        ItemOwner owner = await OwnerOfAsync(item, cancellationToken) ?? throw new RefusedException(UnknownOf(item));
-        if ((await visibility.ReadableAmongAsync(scope, [item], cancellationToken)).Contains(item))
-            throw new RefusedException(Refusal.AccessNotNeeded);
-        if (!await IsListedToAsync(scope, item, cancellationToken))
-            throw new RefusedException(UnknownOf(item));
-
-        await changes.ChangeTogetherAsync(async () =>
+        await HoldingAsync(item, async () =>
         {
+            ItemOwner owner = await OwnerOfAsync(item, cancellationToken) ?? throw new RefusedException(UnknownOf(item));
+            if ((await visibility.ReadableAmongAsync(scope, [item], cancellationToken)).Contains(item))
+                throw new RefusedException(Refusal.AccessNotNeeded);
+            if (!await IsListedToAsync(scope, item, cancellationToken))
+                throw new RefusedException(UnknownOf(item));
+
             if (await OpenOf(scope.PersonId).AnyAsync(AccessRequest.AskingFor(item), cancellationToken))
                 throw new RefusedException(Refusal.AccessRequestAlreadyOpen);
 
@@ -87,7 +87,8 @@ internal sealed class AccessRequestService(
     {
         AccessItemKind.Project => Refusal.UnknownProject,
         AccessItemKind.Portfolio => Refusal.UnknownPortfolio,
-        _ => Refusal.UnknownGoal,
+        AccessItemKind.Goal => Refusal.UnknownGoal,
+        _ => throw new ArgumentOutOfRangeException(nameof(item), item.Kind, null),
     };
 
     /// <summary>The rows of <paramref name="hidden" />, in the order the items were added, marking those the person with <paramref name="personId" /> asks for.</summary>
@@ -164,7 +165,8 @@ internal sealed class AccessRequestService(
         {
             AccessItemKind.Project => changes.ChangeOnProjectAsync(item.Id, decide, cancellationToken),
             AccessItemKind.Portfolio => db.ChangeHoldingPortfolioAsync(item.Id, DecideAsync),
-            _ => db.ChangeHoldingGoalAsync(item.Id, DecideAsync),
+            AccessItemKind.Goal => db.ChangeHoldingGoalAsync(item.Id, DecideAsync),
+            _ => throw new ArgumentOutOfRangeException(nameof(item), item.Kind, null),
         };
 
         async Task DecideAsync()

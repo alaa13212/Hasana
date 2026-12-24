@@ -44,7 +44,7 @@ internal sealed class SaveReach
     /// <summary>The portfolios whose items changed or that an Access request asks for, which reach their pages, the pages of the portfolios above them and the goals they are connected to.</summary>
     public HashSet<long> ShownPortfolioIds { get; } = new();
 
-    /// <summary>The goals that changed, which reach the pages of the goals above and under them.</summary>
+    /// <summary>The goals that changed or that an Access request asks for, which reach the pages of the goals above and under them.</summary>
     public HashSet<long> ConnectedGoalIds { get; } = new();
 
     /// <summary>Whether the save changed a Number field, which reaches every Workload.</summary>

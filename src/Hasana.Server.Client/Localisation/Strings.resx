@@ -7234,10 +7234,10 @@
     <value>Overdue</value>
   </data>
   <data name="NoOrganisationGoals" xml:space="preserve">
-    <value>The Organisation has no goals yet.</value>
+    <value>No goals of the Organisation to show.</value>
   </data>
   <data name="NoTeamGoals" xml:space="preserve">
-    <value>This team has no goals yet.</value>
+    <value>No goals of this team to show.</value>
   </data>
   <data name="NoGoalsOfMine" xml:space="preserve">
     <value>You own no goals yet.</value>

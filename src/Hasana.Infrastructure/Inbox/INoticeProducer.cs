@@ -192,14 +192,14 @@ internal interface INoticeProducer
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
     Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
-    Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken);
+    /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
+    Task ProduceAddedToPortfolioAsync(long portfolioId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were named owner of the goal with <paramref name="goalId" />.</summary>
     Task ProduceNamedGoalOwnerAsync(long goalId, long personId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Goal member of the goal with <paramref name="goalId" />.</summary>
-    Task ProduceAddedToGoalAsync(long goalId, long personId, CancellationToken cancellationToken);
+    /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Goal member of the goal with <paramref name="goalId" />.</summary>
+    Task ProduceAddedToGoalAsync(long goalId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 
     /// <summary>Tells the people <paramref name="goal" />'s description mentions, and the leads and Dispatchers of the teams it mentions, where <paramref name="previous" /> did not.</summary>
     Task ProduceGoalDescriptionMentionsAsync(Goal goal, string previous, CancellationToken cancellationToken);
