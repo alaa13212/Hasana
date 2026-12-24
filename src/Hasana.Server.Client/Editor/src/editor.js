@@ -10,9 +10,10 @@ import { Plugin, Selection, TextSelection } from "@milkdown/kit/prose/state";
 import { isInTable } from "@milkdown/kit/prose/tables";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { $prose, replaceAll } from "@milkdown/kit/utils";
+import { addressesOf } from "./addresses.js";
 import { directions, isBlank } from "./directions.js";
 import { formatsOf, paragraphsOf } from "./formats.js";
-import { linkAt, linkTarget } from "./links.js";
+import { linkAt, linkTarget, setLink, textBefore } from "./links.js";
 import { cells, codeView, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture, pictureView } from "./markdown.js";
 
 const PIECES = ["mention", "image"];
@@ -28,14 +29,18 @@ const KIT = [
 /**
  * Writes Rich text in root, which shows formatted what the Markdown says. settings hold the attributes of its text box, what an empty one shows,
  * whether it can be typed in, and what EditorSettings has; onChange runs after each change of the text and onSelect after
- * each move of the cursor.
+ * each move of the cursor, onLink with the words and address of a link that was pressed, and onMention with the address of a mention. findItem
+ * answers the words and address of a mention of the item at an address of this site, or nothing, and runsIntoWord whether a word put after a text
+ * needs a space.
  */
-export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, ...settings }) {
+export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, ...settings }) {
+    const addresses = addressesOf(settings);
     const behaviour = $prose(() => new Plugin({
         appendTransaction: (changes, _, state) => changes.some(change => change.docChanged) ? unwrapPieces(state) : null,
         props: {
             decorations: ({ doc }) => isBlank(doc) ? DecorationSet.create(doc, [Decoration.node(0, doc.content.size, { class: "is-empty", "data-placeholder": placeholder })]) : null,
             transformPastedHTML: linkPictures,
+            handleClick: pressLink,
             handleKeyDown: keydownHandler({
                 "Mod-e": (state, dispatch) => toggleMark(state.schema.marks.inlineCode)(state, dispatch),
                 "Mod-Shift-x": (state, dispatch) => toggleMark(state.schema.marks.strike_through)(state, dispatch),
@@ -65,7 +70,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             ctx.update(remarkStringifyOptionsCtx, options => ({ ...options, bullet: "-", rule: "-" }));
             ctx.set(editorViewOptionsCtx, { attributes, editable: isEditable });
         })
-        .use(KIT).use([hasanaMarkdown(settings), mention, mentionView, heading, linkView(settings), picture, cells, pictureView(settings), codeView(settings), directions, history, gapCursorPlugin, behaviour].flat())
+        .use(KIT).use([hasanaMarkdown(settings), mention, mentionView(settings), heading, linkView(settings), picture, cells, pictureView(settings), codeView(settings), directions, history, gapCursorPlugin, addresses.plugin, behaviour].flat())
         .create();
     const { ctx } = editor;
     const view = ctx.get(editorViewCtx);
@@ -85,15 +90,16 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
     /** Puts Markdown in place of the selection, inside its paragraph when it is one, after a space when it would run into a word. */
     function insert(markdown) {
         const { state } = view;
-        const { $from } = state.selection;
+        const { $from, $to } = state.selection;
         const { content } = ctx.get(parserCtx)(markdown);
         const isLine = content.childCount === 1 && content.firstChild.type.name === "paragraph";
         const before = $from.parent.textBetween(0, $from.parentOffset, null, "￼");
         const change = state.tr.replaceSelection(isLine ? new Slice(content, 1, 1) : new Slice(content, 0, 0));
-        if (isLine && /\S$/.test(before))
+        if (isLine && runsIntoWord(before))
             change.insertText(" ", state.selection.from);
 
-        if (isLine && /\s$/.test(markdown))
+        const isSpaced = /^\s/.test($to.parent.textBetween($to.parentOffset, $to.parent.content.size, null, "\ufffc"));
+        if (isLine && /\s$/.test(markdown) && !isSpaced)
             change.insertText(" ");
 
         view.dispatch(change.scrollIntoView());
@@ -113,27 +119,37 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         return { words, address };
     }
 
-    /** Links the words of readLink but not their mentions, or the words in their place, to address; an empty address takes their link away. */
-    function setLink({ words, address }) {
-        const { selection, doc, schema, tr } = view.state;
-        const { whole, inner, parts, words: linked } = linkTarget(view.state);
-        const type = schema.marks.link;
-        const isKept = parts.length > 0 && words.trim() === linked.trim();
-        const text = isKept ? "" : words || address;
-        let { to } = inner;
-        let changed = isKept ? parts : [];
-        tr.removeMark(whole.from, whole.to, type);
-        if (text) {
-            const space = parts.length === 0 && doc.resolve(to).nodeBefore?.type.name === "mention" ? " " : "";
-            tr.replaceWith(inner.from, to, schema.text(space + text, selection.$from.marks().filter(mark => mark.type !== type)));
-            to = inner.from + space.length + text.length;
-            changed = [{ from: inner.from + space.length, to }];
+    /** Opens a link pressed with Ctrl, or Cmd on a Mac, and tells onLink of one pressed without. */
+    function pressLink(view, position, event) {
+        const pressed = event.button === 0 && event.target.closest?.("a");
+        if (!pressed)
+            return false;
+
+        if (event.ctrlKey || event.metaKey) {
+            if (pressed.href)
+                window.open(pressed.href, "_blank", "noopener");
+
+            return true;
         }
 
-        if (address)
-            changed.forEach(part => tr.addMark(part.from, part.to, type.create({ href: address })));
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, position)));
+        onLink(readLink());
+        return true;
+    }
 
-        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, to)).removeStoredMark(type).scrollIntoView());
+    /** Puts Markdown, or nothing, in place of the length letters before the cursor. */
+    function replaceBefore(length, markdown) {
+        const { from } = view.state.selection;
+        view.dispatch(view.state.tr.delete(from - length, from));
+        if (markdown)
+            insert(markdown);
+    }
+
+    /** Types sign after what is selected, and after a space when it would run into a word. */
+    function typeSign(sign) {
+        const { tr, selection: { $to } } = view.state;
+        const isInWord = runsIntoWord($to.parent.textBetween(0, $to.parentOffset, null, "\ufffc"));
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, $to.pos)).insertText(isInWord ? ` ${sign}` : sign).scrollIntoView());
     }
 
     /** The text as Markdown: what was not edited as it came, and no new line added after its end. */
@@ -156,7 +172,13 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         insert,
         type,
         readLink,
-        setLink,
+        setLink: link => setLink(view, link),
+        linkTyped: () => addresses.linkTyped(view),
+        linkAddress: () => linkAt(view.state)?.address ?? null,
+        beforeCursor: () => textBefore(view.state),
+        caret: length => view.coordsAtPos(view.state.selection.from - length, 1),
+        replaceBefore,
+        typeSign,
         pointAt,
         markdown,
         show: markdown => replaceAll(markdown, true)(ctx),

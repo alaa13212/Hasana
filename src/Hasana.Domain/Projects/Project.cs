@@ -83,7 +83,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     /// <summary>
     ///     Whether the project is archived: out of the side navigation, the default project list, the team page's project list and project pickers, the filter
-    ///     builder's and the mention picker's among them.
+    ///     builder's and the @ menu among them.
     /// </summary>
     public bool IsArchived { get; private set; }
 

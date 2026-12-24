@@ -1,3 +1,22 @@
+import { TextSelection } from "@milkdown/kit/prose/state";
+
+/** What the meta of a change says when it set or took away a link, after which the words before the cursor are not linked again. */
+export const LINKED = "linked";
+
+/** The text of the paragraph before the cursor, with one letter for each piece in it; null in code and while something is selected. */
+export function textBefore(state) {
+    const { empty, $from } = state.selection;
+    if (!empty || !$from.parent.inlineContent || isInCode(state))
+        return null;
+
+    return $from.parent.textBetween(0, $from.parentOffset, null, leaf => leaf.type.name === "hardbreak" ? "\n" : "\ufffc");
+}
+
+export function isInCode({ schema, selection, storedMarks }) {
+    const { $from } = selection;
+    return Boolean($from.parent.type.spec.code || schema.marks.inlineCode.isInSet(storedMarks ?? $from.marks()));
+}
+
 /** The link around the cursor or the start of the selection, with where it starts and ends; null when there is none. */
 export function linkAt({ schema, selection }) {
     const { $from } = selection;
@@ -41,6 +60,32 @@ export function linkTarget(state) {
         inner = { from: inner.to, to: inner.to };
 
     return { whole: { from, to }, inner, parts: linked, words: doc.textBetween(inner.from, inner.to, " "), address: link?.address ?? "" };
+}
+
+/**
+ * Links the words of linkTarget but not their mentions, or the words in their place, to address; null words keep them, and an empty address
+ * takes their link away.
+ */
+export function setLink(view, { words, address }) {
+    const { selection, doc, schema, tr } = view.state;
+    const { whole, inner, parts, words: linked } = linkTarget(view.state);
+    const type = schema.marks.link;
+    const isKept = parts.length > 0 && (words === null || words.trim() === linked.trim());
+    const text = isKept ? "" : words || address;
+    let { to } = inner;
+    let changed = isKept ? parts : [];
+    tr.removeMark(whole.from, whole.to, type);
+    if (text) {
+        const space = parts.length === 0 && doc.resolve(to).nodeBefore?.type.name === "mention" ? " " : "";
+        tr.replaceWith(inner.from, to, schema.text(space + text, selection.$from.marks().filter(mark => mark.type !== type)));
+        to = inner.from + space.length + text.length;
+        changed = [{ from: inner.from + space.length, to }];
+    }
+
+    if (address)
+        changed.forEach(part => tr.addMark(part.from, part.to, type.create({ href: address })));
+
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, to)).removeStoredMark(type).setMeta(LINKED, true).scrollIntoView());
 }
 
 /** A range of doc without the space and line breaks at its ends. */

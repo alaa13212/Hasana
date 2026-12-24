@@ -51,11 +51,12 @@ public sealed class BrowserTextAreaTests : BunitContext
             PictureSizes = ["small"],
             DefaultPictureSize = "small",
             MentionKinds = ["task"],
+            MentionWords = new Dictionary<string, string> { ["task"] = "Task:" },
             LinkSchemes = ["https"],
         };
 
         string sent = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web);
 
-        Assert.Equal("""{"toolbarId":"bar","isSentByKeys":true,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"linkSchemes":["https"]}""", sent);
+        Assert.Equal("""{"toolbarId":"bar","isSentByKeys":true,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"mentionWords":{"task":"Task:"},"linkSchemes":["https"]}""", sent);
     }
 }

@@ -1,19 +1,18 @@
-<button type="button" class="btn btn-ghost btn-sm btn-square" data-format="@Format" aria-label="@Name" title="@Name" @onmousedown:preventDefault @onclick="OnClick">
-    <Icon Name="IconName" Class="size-4"/>
+<button id="@Id" type="button" class="@($"btn btn-ghost btn-sm btn-square {(IsMenuOpen == true ? "btn-active" : null)}".TrimEnd())" data-format="@Tool.Format" aria-label="@Tool.Name" title="@Tool.Name"
+        aria-haspopup="@(IsMenuOpen is null ? null : "listbox")" aria-expanded="@(IsMenuOpen is { } isOpen ? isOpen ? "true" : "false" : null)" @onmousedown:preventDefault @onclick="Tool.Run">
+    <Icon Name="Tool.Icon" Class="size-4"/>
 </button>
 
 @code {
-    /// <summary>What the editor's script calls the format the button shows as on or off.</summary>
+    /// <summary>What the button does, and its icon and words.</summary>
     [Parameter, EditorRequired]
-    public string Format { get; set; } = string.Empty;
+    public EditorTool Tool { get; set; } = null!;
 
-    /// <summary>The button's words, for a screen reader and a tooltip.</summary>
-    [Parameter, EditorRequired]
-    public string Name { get; set; } = string.Empty;
-
-    [Parameter, EditorRequired]
-    public IconName IconName { get; set; }
-
+    /// <summary>The button's element id; null for none.</summary>
     [Parameter]
-    public EventCallback OnClick { get; set; }
+    public string? Id { get; set; }
+
+    /// <summary>Whether the menu the button opens is open; null for a button that opens none.</summary>
+    [Parameter]
+    public bool? IsMenuOpen { get; set; }
 }

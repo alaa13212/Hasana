@@ -1191,14 +1191,47 @@
   <data name="Mention" xml:space="preserve">
     <value>إشارة</value>
   </data>
-  <data name="MentionKind" xml:space="preserve">
-    <value>الإشارة إلى</value>
+  <data name="MentionMenu" xml:space="preserve">
+    <value>أشخاص وأعمال للإشارة إليها</value>
   </data>
-  <data name="MentionTarget" xml:space="preserve">
-    <value>الاسم</value>
-  </data>
-  <data name="InsertMention" xml:space="preserve">
+  <data name="InsertMenu" xml:space="preserve">
     <value>إدراج</value>
+  </data>
+  <data name="MentionHint" xml:space="preserve">
+    <value>اكتب اسمًا أو رقم مهمة</value>
+  </data>
+  <data name="MentionLetsIn" xml:space="preserve">
+    <value>الإشارة إليه تتيح له قراءة هذه المهمة</value>
+  </data>
+  <data name="MentionClosed" xml:space="preserve">
+    <value>مغلقة</value>
+  </data>
+  <data name="MentionKindBeforeName" xml:space="preserve">
+    <value>{0}:</value>
+  </data>
+  <data name="MenuResultsOne" xml:space="preserve">
+    <value>نتيجة واحدة</value>
+  </data>
+  <data name="MenuResultsTwo" xml:space="preserve">
+    <value>نتيجتان</value>
+  </data>
+  <data name="MenuResultsFew" xml:space="preserve">
+    <value>{0} نتائج</value>
+  </data>
+  <data name="MenuResultsMany" xml:space="preserve">
+    <value>{0} نتيجة</value>
+  </data>
+  <data name="MenuResultsOther" xml:space="preserve">
+    <value>{0} نتيجة</value>
+  </data>
+  <data name="LinkOpen" xml:space="preserve">
+    <value>فتح</value>
+  </data>
+  <data name="LinkChange" xml:space="preserve">
+    <value>تغيير</value>
+  </data>
+  <data name="LinkRemove" xml:space="preserve">
+    <value>إزالة الرابط</value>
   </data>
   <data name="MentionKindPerson" xml:space="preserve">
     <value>شخص</value>

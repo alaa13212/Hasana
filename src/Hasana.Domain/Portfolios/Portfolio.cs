@@ -54,13 +54,13 @@ public sealed class Portfolio : INamed, IImported, ISearchable
     /// <summary>The Portfolio fields, whose values the portfolio gives its items.</summary>
     public List<PortfolioField> Fields { get; set; } = new();
 
-    /// <summary>Folds the name into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
-
     /// <summary>Shows <paramref name="column" /> in the portfolio's table, or hides it when not <paramref name="isShown" />.</summary>
     public void SetColumnShown(PortfolioColumn column, bool isShown)
     {
         IEnumerable<PortfolioColumn> others = Columns.Where(shown => shown != column);
         Columns = (isShown ? others.Append(column) : others).Order().ToArray();
     }
+
+    /// <summary>Folds the name into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
 }

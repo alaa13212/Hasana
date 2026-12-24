@@ -29,6 +29,7 @@ using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Mentions;
 using Hasana.Application.Search;
 using Hasana.Application.Sections;
 using Hasana.Application.Settings;
@@ -311,6 +312,8 @@ internal static class DefaultServerAnswers
     {
         server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([]));
         server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), []);
+        server.Answer<IMentionService, IReadOnlyList<MentionSuggestion>>(service => service.SuggestAsync(default!, default), []);
+        server.Answer<IMentionService, FoundMention>(service => service.FindAsync(default!, default), new FoundMention(null));
         server.Answer<IAboutService, AboutInfo>(service => service.GetAboutAsync(default), new AboutInfo("1.2.3", "Initial"));
 
         server.Answer<ISetupService, SetupOutcome>(service => service.SetUpAsync(default!, default), new SetupOutcome(false));
