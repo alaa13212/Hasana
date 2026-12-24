@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Security.Claims;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Push;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.SignIn;
 using Hasana.Server.Apis.Agents;
+using Hasana.Server.Apis.LiveUpdates;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
@@ -14,13 +16,14 @@ namespace Hasana.Server.Apis.SignIn;
 
 /// <summary>
 ///     A session kept in a sealed cookie, which ends <see cref="LIFETIME" /> after its last use and is re-checked every
-///     <see cref="SessionRecheck.INTERVAL" />; an agent's call has its person, and no cookie. Outside a request, such as in
+///     <see cref="SessionRecheck.INTERVAL" />, or up to <see cref="ChangesHub.CLOSING_SPREAD" /> sooner by live updates; an agent's call has its person, and no cookie. Outside a request, such as in
 ///     a background job, it is nobody's.
 /// </summary>
 internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere push, TimeProvider clock) : ICurrentSession
 {
     private const string COOKIE_NAME = "hasana.session";
     private const string RECHECKED_AT_ITEM = "hasana.rechecked-at";
+    private const string RECHECK_DUE_ITEM = "hasana.recheck-due";
     private const string REFRESH_TOKEN_NAME = "refresh_token";
     private const string SIGN_IN_METHOD_ITEM = "hasana.sign-in-method";
 
@@ -49,6 +52,10 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         options.Events.OnRedirectToAccessDenied = context => RespondAsync(context, StatusCodes.Status403Forbidden);
     }
 
+    /// <summary>When the session that made the request <paramref name="http" /> is due its next re-check.</summary>
+    public static DateTimeOffset GetRecheckDue(HttpContext http) =>
+        http.Items[RECHECK_DUE_ITEM] is DateTimeOffset due ? due : throw new InvalidOperationException("The request has no live session.");
+
     public async Task StartAsync(SignedInPerson person, SessionSignIn signIn)
     {
         await push.EndForOthersAsync(person.Id, Http.RequestAborted);
@@ -73,18 +80,23 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     private static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
         DateTimeOffset now = context.Options.TimeProvider!.GetUtcNow();
-        if (IsRecheckDue(context.Properties, now) && !await RecheckAsync(context, now))
+        bool isLiveUpdates = context.Request.Path.StartsWithSegments(LiveUpdateMessages.PATH);
+        DateTimeOffset dueBy = isLiveUpdates ? now + ChangesHub.CLOSING_SPREAD : now;
+        if (RecheckDueOf(context.Properties) <= dueBy && !await RecheckAsync(context, now))
             return;
+
+        context.HttpContext.Items[RECHECK_DUE_ITEM] = RecheckDueOf(context.Properties);
 
         if (context.Properties.IssuedUtc is { } issued && now - issued >= RENEW_AFTER)
             context.ShouldRenew = true;
     }
 
-    /// <summary>Whether the session went <see cref="SessionRecheck.INTERVAL" /> since its last re-check, or has none on record.</summary>
-    private static bool IsRecheckDue(AuthenticationProperties properties, DateTimeOffset now) =>
-        !properties.Items.TryGetValue(RECHECKED_AT_ITEM, out string? text) ||
-        !DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset checkedAt) ||
-        now - checkedAt >= SessionRecheck.INTERVAL;
+    /// <summary>The time <see cref="SessionRecheck.INTERVAL" /> after the session's last re-check, or the earliest time when it has none on record.</summary>
+    private static DateTimeOffset RecheckDueOf(AuthenticationProperties properties) =>
+        properties.Items.TryGetValue(RECHECKED_AT_ITEM, out string? text) &&
+        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset checkedAt)
+            ? checkedAt + SessionRecheck.INTERVAL
+            : DateTimeOffset.MinValue;
 
     /// <summary>Re-checks the session and seals the outcome into its cookie; false when the session has ended.</summary>
     private static async Task<bool> RecheckAsync(CookieValidatePrincipalContext context, DateTimeOffset now)
