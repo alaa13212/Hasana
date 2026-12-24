@@ -22,7 +22,7 @@ internal sealed class ReportService(HasanaDbContext db, ICurrentSession session,
     {
         ReportWindow window = await ReadWindowAsync(query, cancellationToken);
         long callerId = session.RequirePersonId();
-        ILookup<bool, AskTimes> asks = await ReadAsksAsync(db.RoundAsks.Where(ask => ask.PersonId == callerId), window, cancellationToken);
+        ILookup<bool, AskTimes> asks = await ReadAsksAsync(new CountedAsks(db.RoundAsks.Where(ask => ask.PersonId == callerId), AskTimes.FROM_ASK), window, cancellationToken);
         return new MyReport(window.Dates, ReviewFigures.From(asks[true].ToList(), window.Moment), ReviewFigures.From(asks[false].ToList(), window.MomentBefore));
     }
 
@@ -31,7 +31,7 @@ internal sealed class ReportService(HasanaDbContext db, ICurrentSession session,
         ReportWindow window = await ReadWindowAsync(query, cancellationToken);
         await projects.RequireReadAsync(projectId, cancellationToken);
         IQueryable<long> taskIds = db.TaskIdsReadThrough(projectId);
-        ILookup<bool, AskTimes> asks = await ReadAsksAsync(db.RoundAsks.Where(ask => taskIds.Contains(ask.TaskId)), window, cancellationToken);
+        ILookup<bool, AskTimes> asks = await ReadAsksAsync(CountedAsks.OfReviews(db, taskIds), window, cancellationToken);
         CycleTimeReading completed = await cycleTimes.ReadAsync(new CompletedWork(projectId, window.StartBefore, window.End), window.Calendar, cancellationToken);
         ILookup<bool, CycleTime> tasks = completed.Times.ToLookup(task => window.Holds(task.CompletedAt));
         return new ProjectReport(window.Dates, CycleFigures.From(tasks[true].ToList()), CycleFigures.From(tasks[false].ToList()),
@@ -51,16 +51,16 @@ internal sealed class ReportService(HasanaDbContext db, ICurrentSession session,
     }
 
     /// <summary>The times of <paramref name="asks" /> made in Hasana on tasks not deleted: those of the period under true, those of the period before under false.</summary>
-    private static async Task<ILookup<bool, AskTimes>> ReadAsksAsync(IQueryable<RoundAsk> asks, ReportWindow window, CancellationToken cancellationToken)
+    private static async Task<ILookup<bool, AskTimes>> ReadAsksAsync(CountedAsks asks, ReportWindow window, CancellationToken cancellationToken)
     {
         DateTimeOffset startBefore = window.StartBefore;
         DateTimeOffset end = window.End;
-        IQueryable<RoundAsk> counted = asks.Where(ask => !ask.IsFromImport && ask.Task.DeletedAt == null && ask.AskedAt >= startBefore && ask.AskedAt < end);
+        IQueryable<RoundAsk> counted = asks.Asks.Where(ask => !ask.IsFromImport && ask.Task.DeletedAt == null && ask.AskedAt >= startBefore && ask.AskedAt < end);
         List<AskTimes> times = new();
         for (long after = 0; ;)
         {
             long last = after;
-            List<AskTimes> page = await counted.Where(ask => ask.Id > last).OrderBy(ask => ask.Id).Select(AskTimes.FROM_ASK).Take(ASKS_PER_PAGE).ToListAsync(cancellationToken);
+            List<AskTimes> page = await counted.Where(ask => ask.Id > last).OrderBy(ask => ask.Id).Select(asks.TimesOf).Take(ASKS_PER_PAGE).ToListAsync(cancellationToken);
             times.AddRange(page);
             if (page.Count < ASKS_PER_PAGE)
                 return times.ToLookup(ask => window.Holds(ask.AskedAt));

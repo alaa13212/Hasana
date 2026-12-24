@@ -3,7 +3,7 @@ using Hasana.Domain.Calendar;
 
 namespace Hasana.Domain.Reviews;
 
-/// <summary>When an ask was made, was wanted by, ended and was answered, and whether its lateness passed on to others.</summary>
+/// <summary>When an ask, or a review with every ask it passed through, was made, was wanted by, ended and was answered, and whether its lateness passed on to others.</summary>
 public readonly record struct AskTimes(long Id, DateTimeOffset AskedAt, DateOnly DueDate, DateTimeOffset? EndedAt, DateTimeOffset? AnsweredAt, bool IsPassedOn)
 {
     /// <summary>The times of an ask.</summary>

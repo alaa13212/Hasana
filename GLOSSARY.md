@@ -797,7 +797,7 @@ The time a task spent in a team's Intake with no assignee, counted for that team
 _Avoid_: Triage time, queue time
 
 **Late review**:
-A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on: a person, an unrouted team or GitHub. A named person's figures are seen by that person, the leads of their teams and above, and workspace admins, unless an Organisation setting turns figures about named people off.
+A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on: a person, an unrouted team or GitHub. A project's Report counts a review or decision once, however many people it was handed to or routed through, when it was first asked, and as late by the last one's answer and due date; reviewers asked separately count separately. Me counts each asking of oneself. A named person's figures are seen by that person, the leads of their teams and above, and workspace admins, unless an Organisation setting turns figures about named people off.
 _Avoid_: Overdue approval
 
 ## Migration

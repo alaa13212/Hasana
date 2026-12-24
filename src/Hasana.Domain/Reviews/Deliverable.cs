@@ -185,6 +185,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         current.FollowAsks(new AskStanding(IsAwaited && !moment.Task.IsClosed ? Askees : [], moment, askee => EndOf(askee, moment.At)));
     }
 
+    /// <summary>Whether the current round waits for the person's answer.</summary>
+    public bool IsWaitingOn(long personId) => IsPending && WaitingOn.Contains(personId);
+
     /// <summary>Whether the Review due date passed while the current round waits for someone.</summary>
     public bool IsReviewLate(DateOnly today) => IsPending && !HasNobodyToAnswer && today > CurrentRound.DueDate;
 

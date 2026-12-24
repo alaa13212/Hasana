@@ -11,6 +11,7 @@ public sealed class RoundAskTests
     private const long SARA = 2;
     private const long OMAR = 3;
     private const long HUDA = 4;
+    private const long LINA = 5;
     private const long TEAM = 10;
 
     private static readonly DateTimeOffset NOW = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
@@ -138,6 +139,35 @@ public sealed class RoundAskTests
         Assert.Equal([(SARA, AskEnding.HandedOver, 0), (OMAR, AskEnding.Answered, 2)],
             scene.Asks.Select(ask => (ask.PersonId!.Value, ask.Ending!.Value, DaysLate(ask, At(200)))));
         Assert.Equal((handedAt, DUE), (scene.Asks[1].AskedAt, scene.Asks[1].DueDate));
+    }
+
+    [Fact]
+    public void Someone_handed_a_review_they_already_answered_is_not_asked_and_the_next_one_asked_starts_a_review()
+    {
+        Scene scene = Scene.OfReview(TermsOf(SARA, OMAR, HUDA));
+        scene.At(At(1)).Answer(OMAR, Verdict.Approve);
+        Change(TermsOf(SARA, HUDA), 2);
+
+        scene.At(At(3)).Apply(reviewed => reviewed.HandWork(scene.Deliverable, new ReviewHandOff(SARA, OMAR, At(3))));
+        Change(TermsOf(OMAR, HUDA, LINA), 4);
+
+        Assert.Equal([(SARA, AskEnding.HandedOver), (OMAR, AskEnding.Answered), (HUDA, null), (LINA, null)], scene.Asks.Select(ask => (ask.PersonId!.Value, ask.Ending)));
+        Assert.All(scene.Asks, ask => Assert.Null(ask.FirstAsk));
+
+        void Change(DeliverableTerms terms, int hours) =>
+            scene.At(At(hours)).Apply(reviewed => reviewed.ChangeWork(() => scene.Review.Change(scene.Deliverable, terms), At(hours)));
+    }
+
+    [Fact]
+    public void Someone_handed_a_review_whose_own_cancelled_ask_opens_again_keeps_it_as_a_review_of_its_own()
+    {
+        Scene scene = Scene.OfReview(TermsOf(SARA));
+        scene.Asks.Add(new RoundAsk { PersonId = OMAR, AskedAt = NOW, DueDate = DUE, EndedAt = At(1), Ending = AskEnding.Cancelled });
+
+        scene.At(At(2)).Apply(reviewed => reviewed.HandWork(scene.Deliverable, new ReviewHandOff(SARA, OMAR, At(2))));
+
+        Assert.Equal([(SARA, NOW, AskEnding.HandedOver), (OMAR, NOW, null)], scene.Asks.Select(ask => (ask.PersonId!.Value, ask.AskedAt, ask.Ending)));
+        Assert.All(scene.Asks, ask => Assert.Null(ask.FirstAsk));
     }
 
     [Fact]

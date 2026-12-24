@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261224034435_AddTaskActivityAssignees")]
-partial class AddTaskActivityAssignees
+[Migration("20261224053030_AddReportHistory")]
+partial class AddReportHistory
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -4437,6 +4437,10 @@ partial class AddTaskActivityAssignees
                     .HasColumnType("character varying(30)")
                     .HasColumnName("ending");
 
+                b.Property<long?>("FirstAskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("first_ask_id");
+
                 b.Property<bool>("IsFromImport")
                     .HasColumnType("boolean")
                     .HasColumnName("is_from_import");
@@ -4466,6 +4470,9 @@ partial class AddTaskActivityAssignees
 
                 b.HasIndex("DecisionRoundId")
                     .HasDatabaseName("ix_round_asks_decision_round_id");
+
+                b.HasIndex("FirstAskId")
+                    .HasDatabaseName("ix_round_asks_first_ask_id");
 
                 b.HasIndex("ReviewRoundId")
                     .HasDatabaseName("ix_round_asks_review_round_id");
@@ -7848,6 +7855,12 @@ partial class AddTaskActivityAssignees
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_round_asks_decision_rounds_decision_round_id");
 
+                b.HasOne("Hasana.Domain.Reviews.RoundAsk", "FirstAsk")
+                    .WithMany()
+                    .HasForeignKey("FirstAskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_round_asks_round_asks_first_ask_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "Person")
                     .WithMany()
                     .HasForeignKey("PersonId")
@@ -7874,6 +7887,8 @@ partial class AddTaskActivityAssignees
                     .HasConstraintName("fk_round_asks_teams_team_id");
 
                 b.Navigation("DecisionRound");
+
+                b.Navigation("FirstAsk");
 
                 b.Navigation("Person");
 
