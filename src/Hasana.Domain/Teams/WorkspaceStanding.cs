@@ -8,5 +8,5 @@ public sealed record WorkspaceStanding(bool IsWorkspaceAdmin, IReadOnlyDictionar
 {
     /// <summary>The standing of <paramref name="person" />, who holds <paramref name="memberships" /> and no others.</summary>
     public static WorkspaceStanding Of(Person person, IEnumerable<TeamMembership> memberships) =>
-        new(person.IsWorkspaceAdmin, memberships.ToDictionary(membership => membership.TeamId, membership => membership.Role));
+        new(person is { IsWorkspaceAdmin: true, IsDeactivated: false }, memberships.ToDictionary(membership => membership.TeamId, membership => membership.Role));
 }

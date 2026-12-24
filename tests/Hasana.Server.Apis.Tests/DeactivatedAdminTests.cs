@@ -71,7 +71,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
 
         SignInProviderSettings settings = await As<ISignInProviderService>(_workspace.Admin).GetSettingsAsync(Ct);
         Assert.Equal((FakeSignInProvider.CLIENT_ID, true), (settings.Provider?.ClientId, settings.IsPasswordSignInOn));
-        Assert.NotNull((await As<ISignInService>(_sara).GetStateAsync(Ct)).Person);
+        Assert.False((await As<ISignInService>(_sara).GetStateAsync(Ct)).Person?.IsWorkspaceAdmin);
     }
 
     [Fact]

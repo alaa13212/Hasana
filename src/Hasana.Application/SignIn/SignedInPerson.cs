@@ -6,5 +6,5 @@ namespace Hasana.Application.SignIn;
 public sealed record SignedInPerson(long Id, string Name, bool IsWorkspaceAdmin, bool HasLetterShortcuts)
 {
     /// <summary>The signed-in view of a person.</summary>
-    public static SignedInPerson From(Person person) => new(person.Id, person.Name, person.IsWorkspaceAdmin, person.HasLetterShortcuts);
+    public static SignedInPerson From(Person person) => new(person.Id, person.Name, person is { IsWorkspaceAdmin: true, IsDeactivated: false }, person.HasLetterShortcuts);
 }
