@@ -1,6 +1,7 @@
 using System.Globalization;
 using Hasana.Application.Agents;
 using Hasana.Application.Calendar;
+using Hasana.Application.Likes;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
@@ -10,13 +11,14 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess access, IProjectListHomes listHomes, IVisibility visibility, ITaskRows taskRows, IWorkingCalendarService calendar, TimeProvider clock) : IAgentProjectTasks
+internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess access, IProjectListHomes listHomes, IGivenLikes likes, IVisibility visibility, ITaskRows taskRows, IWorkingCalendarService calendar, TimeProvider clock) : IAgentProjectTasks
 {
     public async Task<AgentPage<AgentTaskRow>> ListAsync(ProjectTaskPage page, CancellationToken cancellationToken)
     {
@@ -61,11 +63,12 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
             .Where(home => ids.Contains(home.TaskId) && home.SectionId != null)
             .Select(home => new Placement(home.TaskId, home.ProjectId, home.Section!.Name))
             .ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, LikesView> given = await likes.ReadOfTasksAsync(ids, cancellationToken);
         return found.Select(task =>
         {
             Facts? fact = facts.GetValueOrDefault(task.Id);
             string? section = placements.FirstOrDefault(place => place.TaskId == task.Id && place.ProjectId == task.ProjectId)?.SectionName;
-            return AgentTaskRow.From(task, new AgentTaskReadout(fact?.AssigneeName, fact?.DueDate, fact?.StartDate, section));
+            return AgentTaskRow.From(task, new AgentTaskReadout(fact?.AssigneeName, fact?.DueDate, fact?.StartDate, section) { Likes = given[task.Id] });
         }).ToList();
     }
 

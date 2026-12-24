@@ -1273,4 +1273,7 @@ public enum Refusal
 
     /// <summary>The task's dates are no longer the ones the caller moved it from.</summary>
     DatesChanged,
+
+    /// <summary>Only tasks, comments on tasks and Status updates are liked.</summary>
+    UnknownLikedKind,
 }

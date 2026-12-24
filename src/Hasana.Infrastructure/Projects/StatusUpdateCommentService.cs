@@ -6,9 +6,9 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
-using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.RichText;
@@ -54,8 +54,7 @@ internal sealed class StatusUpdateCommentService(
         StatusUpdateComment added = null!;
         await changes.ChangeOnProjectAsync(projectId, async () =>
         {
-            StatusUpdate update = await (await ReadableAsync(cancellationToken)).SingleOrDefaultAsync(item => item.Id == form.StatusUpdateId, cancellationToken)
-                                  ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+            StatusUpdate update = await (await ReadableAsync(cancellationToken)).FindStatusUpdateAsync(form.StatusUpdateId, cancellationToken);
             added = new StatusUpdateComment { StatusUpdate = update, AuthorId = actor.RequirePersonId(), IsByAgent = actor.IsAgent, CreatedAt = clock.GetUtcNow() };
             added.Write(body);
             db.StatusUpdateComments.Add(added);
@@ -79,12 +78,7 @@ internal sealed class StatusUpdateCommentService(
         }, cancellationToken);
 
     /// <summary>The Status updates of the projects the caller may read.</summary>
-    private async Task<IQueryable<StatusUpdate>> ReadableAsync(CancellationToken cancellationToken)
-    {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> projects = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        return db.StatusUpdates.Where(update => projects.Contains(update.ProjectId));
-    }
+    private async Task<IQueryable<StatusUpdate>> ReadableAsync(CancellationToken cancellationToken) => db.StatusUpdates.ReadableIn(await visibility.GetScopeAsync(cancellationToken));
 
     private StoredText Store(string typed) => TextLimit.OF_POSTED_COMMENT.Store(typed, markdownText);
 

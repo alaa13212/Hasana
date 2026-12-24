@@ -24,6 +24,7 @@ using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +42,7 @@ internal sealed class IntakeService(
     ICommentWriter comments,
     IActivityLog activity,
     IRelatedTaskLinks relatedTasks,
+    IGivenLikes likes,
     ITaskStatuses statuses,
     INoticeProducer notices,
     IWorkingCalendarService calendars,
@@ -151,6 +153,7 @@ internal sealed class IntakeService(
             activity.Record(task, new ActivityChange(ActivityKind.MergedInto, To: original.Name, TargetId: original.Id));
             activity.Record(original, new ActivityChange(ActivityKind.MergedFrom, To: task.Name, TargetId: task.Id));
             await relatedTasks.MergeAsync(task.Id, original.Id, cancellationToken);
+            await likes.MergeAsync(task.Id, original.Id, cancellationToken);
             await RejectMovingDependenciesAsync(task, original, cancellationToken);
             await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
         }, cancellationToken);

@@ -1,3 +1,5 @@
+using Hasana.Application.Likes;
+
 namespace Hasana.Application.Agents;
 
 /// <summary>What is read beside a task a search found to list it for an agent; each part is null where the task has none, or where it was not read.</summary>
@@ -6,4 +8,7 @@ public sealed record AgentTaskReadout(string? Assignee, DateOnly? DueDate, DateO
 {
     /// <summary>Nothing read beside the task.</summary>
     public static readonly AgentTaskReadout NONE = new(Assignee: null, DueDate: null, StartDate: null, Section: null);
+
+    /// <summary>The Likes of the task.</summary>
+    public LikesView? Likes { get; init; }
 }

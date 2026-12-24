@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224081602_AddGoalValues";
+    public override string LastMigrationId => "20261224092754_AddStatusUpdateLikes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4050,6 +4050,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_status_update_comments_status_update_id_created_at");
 
                 b.ToTable("status_update_comments");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdateLike", b =>
+            {
+                b.Property<long>("StatusUpdateId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("status_update_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("StatusUpdateId", "PersonId")
+                    .HasName("pk_status_update_likes");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_status_update_likes_person_id");
+
+                b.ToTable("status_update_likes");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.SupersededDecision", b =>
@@ -8425,6 +8444,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Author");
 
                 b.Navigation("DeletedBy");
+
+                b.Navigation("StatusUpdate");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdateLike", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_status_update_likes_people_person_id");
+
+                b.HasOne("Hasana.Domain.Projects.StatusUpdate", "StatusUpdate")
+                    .WithMany()
+                    .HasForeignKey("StatusUpdateId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_status_update_likes_status_updates_status_update_id");
+
+                b.Navigation("Person");
 
                 b.Navigation("StatusUpdate");
             });

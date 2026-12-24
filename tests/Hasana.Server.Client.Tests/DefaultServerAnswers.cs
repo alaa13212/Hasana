@@ -19,6 +19,7 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Invites;
 using Hasana.Application.Localisation;
+using Hasana.Application.Likes;
 using Hasana.Application.MyWork;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
@@ -576,6 +577,8 @@ internal static class DefaultServerAnswers
         server.Answer<ICommentService, long>(service => service.AddCommentAsync(default!, default), 101L);
         server.Answer<ICommentService>(service => service.DeleteCommentAsync(0, default));
         server.Answer<ICommentService>(service => service.RestoreCommentAsync(0, default));
+
+        server.Answer<ILikeService>(service => service.SetLikeAsync(default!, default));
 
         server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), ACTIVITY);
         server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());

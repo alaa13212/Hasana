@@ -1,0 +1,23 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Likes
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Task.Likes is { Count: > 0 } likes)
+{
+    <LikeButton Id="@Id" Kind="LikedKind.Task" ItemId="Task.Id" Likes="likes" Label="@Localizer["LikeTask", Task.Name.Isolated()]" OnChanged="OnChanged"/>
+}
+
+@code {
+    /// <summary>The task whose likes show in its row or on its card, from the first one on.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Runs after the person gave or took back their like.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

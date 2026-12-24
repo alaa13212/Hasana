@@ -12,6 +12,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Likes
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
@@ -166,6 +167,7 @@
                 {
                     <DuePauseLine Pause="pause"/>
                 }
+                <LikeButton Id="like-task" Kind="LikedKind.Task" ItemId="titled.Id" Likes="titled.Likes" Label="@Localizer["LikeTask", titled.Name.Isolated()]" OnChanged="ReloadPaneAsync"/>
             </div>
         }
     </Head>

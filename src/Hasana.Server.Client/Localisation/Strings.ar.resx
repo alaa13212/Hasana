@@ -8448,4 +8448,40 @@
   <data name="CalendarAddOn" xml:space="preserve">
     <value>إضافة مهمة في {0}</value>
   </data>
+  <data name="RefusalUnknownLikedKind" xml:space="preserve">
+    <value>يمكن إبداء الإعجاب بالمهام والتعليقات عليها وتحديثات الحالة فقط.</value>
+  </data>
+  <data name="Like" xml:space="preserve">
+    <value>أعجبني</value>
+  </data>
+  <data name="LikeTask" xml:space="preserve">
+    <value>أعجبني: {0}</value>
+  </data>
+  <data name="LikeComment" xml:space="preserve">
+    <value>أعجبني تعليق {0}، {1}</value>
+  </data>
+  <data name="LikeStatusUpdate" xml:space="preserve">
+    <value>أعجبني تحديث الحالة {0}</value>
+  </data>
+  <data name="LikedBy" xml:space="preserve">
+    <value>نال إعجاب {0}</value>
+  </data>
+  <data name="LikedByAndMoreZero" xml:space="preserve">
+    <value>نال إعجاب {0}</value>
+  </data>
+  <data name="LikedByAndMoreOne" xml:space="preserve">
+    <value>نال إعجاب {0} وشخص آخر</value>
+  </data>
+  <data name="LikedByAndMoreTwo" xml:space="preserve">
+    <value>نال إعجاب {0} وشخصين آخرين</value>
+  </data>
+  <data name="LikedByAndMoreFew" xml:space="preserve">
+    <value>نال إعجاب {0} و{1} أشخاص آخرين</value>
+  </data>
+  <data name="LikedByAndMoreMany" xml:space="preserve">
+    <value>نال إعجاب {0} و{1} شخصًا آخر</value>
+  </data>
+  <data name="LikedByAndMoreOther" xml:space="preserve">
+    <value>نال إعجاب {0} و{1} شخص آخر</value>
+  </data>
 </root>

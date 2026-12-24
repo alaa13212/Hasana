@@ -20,6 +20,7 @@
                         <UserText Text="@subtask.Name"/>
                     </button>
                     <TaskFlags Task="subtask"/>
+                    <TaskRowLikes Id="@($"task-like-{subtask.Id}")" Task="subtask" OnChanged="TellListAsync"/>
                 </div>
             </div>
             <TaskRowCells Task="subtask"><Lead><TaskAssigneeCell Task="subtask"/></Lead></TaskRowCells>
