@@ -29,14 +29,8 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
         IReadOnlyDictionary<long, LikesView> given = await likes.ReadOfCommentsAsync(comments.Select(comment => comment.Id).ToArray(), cancellationToken);
-        List<CommentView> views = new();
-        foreach (Comment comment in comments)
-        {
-            string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(CommentView.OnTask(comment, new CommentReading(html, me) { Likes = given[comment.Id] }));
-        }
-
-        return views;
+        IReadOnlyList<string> htmls = await richText.RenderAllAsync(comments.Select(comment => comment.Body).ToList(), cancellationToken);
+        return comments.Zip(htmls, (comment, html) => CommentView.OnTask(comment, new CommentReading(html, me) { Likes = given[comment.Id] })).ToList();
     }
 
     public async Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken)

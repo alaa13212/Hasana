@@ -56,6 +56,30 @@ public sealed class HostileTextTests(PostgresContainer postgres)
         }
     }
 
+    [Fact]
+    public async Task Tables_one_person_opens_many_times_take_a_place_before_they_are_read_and_leave_one_for_others()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Lead));
+        TestWorkspace.Member omar = await workspace.AddPersonAsync("Omar Salem");
+        AttachmentPlace place = new() { TaskId = await mona.QuickAddAsync(await mona.CreateProjectAsync("Spring release", art), "Sketch the hero") };
+        AttachmentCalls files = new(workspace, mona);
+        long silent = await files.UploadAsync(place, ("silent.csv", new ByteArrayContent("a,b\n1,2"u8.ToArray())));
+        InMemoryAttachmentStorage storage = workspace.Server.Files;
+        storage.SilentKey = storage.Keys.Single();
+        long other = await files.UploadAsync(place, ("other.csv", new ByteArrayContent("a,b\n1,2"u8.ToArray())));
+        int opened = storage.Opens;
+
+        Task<AttachmentText>[] reads = Enumerable.Range(0, 5).Select(_ => workspace.Server.Api<IAttachmentTextService>(mona.Browser).GetTextAsync(silent, Ct)).ToArray();
+        await CodeWaits.UntilAsync(() => Task.FromResult(storage.Opens == opened + 2));
+        AttachmentText shown = await workspace.Server.Api<IAttachmentTextService>(omar.Browser).GetTextAsync(other, Ct);
+
+        Assert.Equal((AttachmentTextState.Shown, opened + 3), (shown.State, storage.Opens));
+        Assert.InRange(storage.LongestBuffer, 1, 100);
+        Assert.All(await Task.WhenAll(reads), text => Assert.Equal(new AttachmentText(AttachmentTextState.TimedOut), text));
+    }
+
     /// <summary>Adds a comment with a code block to <paramref name="task" /> and reads its comments until every block has its colours.</summary>
     private static async Task ReadColouredAsync(ICommentService comments, long task)
     {
