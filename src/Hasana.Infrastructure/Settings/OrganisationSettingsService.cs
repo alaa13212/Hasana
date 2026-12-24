@@ -37,7 +37,7 @@ internal sealed class OrganisationSettingsService(
         changes.RecordAuthor(admin, clock.GetUtcNow());
         db.OrganisationSettingChanges.AddRange(changes);
 
-        await db.SaveChangesAsync(cancellationToken);
+        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         if (!organisation.IsPushOn)
             await db.NoticeDeliveries.ExecuteDeleteAsync(cancellationToken);
 

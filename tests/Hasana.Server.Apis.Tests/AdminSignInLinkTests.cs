@@ -86,14 +86,15 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
         await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
-        await server.SignInThroughProviderAsync(admin, new ProviderAccount("huda", SetupTests.ADMIN_EMAIL));
-        await server.Api<ISignInProviderService>(admin).SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = false }, Ct);
+        await SignInProviderTests.TurnPasswordSignInOffAsync(server, admin);
         server.Provider.IsDown = true;
 
         (_, string token) = await IssueAsync(server, SetupTests.ADMIN_EMAIL);
         ISignInService browser = server.Api<ISignInService>(new CookieContainer());
         await browser.SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct);
 
+        Assert.True((await browser.GetStateAsync(Ct)).Person?.IsWorkspaceAdmin);
+        server.Clock.Advance(SessionRecheck.INTERVAL);
         Assert.True((await browser.GetStateAsync(Ct)).Person?.IsWorkspaceAdmin);
     }
 
@@ -115,7 +116,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     }
 
     /// <summary>Runs <c>admin-link</c> as the image would, and returns its exit code and the token of the link it printed.</summary>
-    private static async Task<(int ExitCode, string Token)> IssueAsync(HasanaSession server, string? email = null)
+    internal static async Task<(int ExitCode, string Token)> IssueAsync(HasanaSession server, string? email = null)
     {
         StringWriter output = new();
         int exitCode = await server.RunAdminLinkAsync(output, email is null ? [] : [email]);

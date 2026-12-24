@@ -1,0 +1,6 @@
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="password-sign-in-off" role="status">@Localizer.Name(Refusal.PasswordSignInOff)</p>
+<ProviderSignInButton Id="provider-sign-in" Text="@Localizer["SignInWithProvider"]" CssClass="btn-primary"/>

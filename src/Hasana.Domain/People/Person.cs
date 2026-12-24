@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.Domain.Search;
@@ -14,6 +15,9 @@ public sealed class Person : INamed, ISearchable
     /// <summary>The longest subject OpenID Connect allows.</summary>
     private const int MAX_PROVIDER_SUBJECT_LENGTH = 255;
 
+    /// <summary>Whether a person acts as a workspace admin, which a deactivated one never does.</summary>
+    public static readonly Expression<Func<Person, bool>> IS_ACTIVE_WORKSPACE_ADMIN = person => person.IsWorkspaceAdmin && person.DeactivatedAt == null;
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -21,6 +25,7 @@ public sealed class Person : INamed, ISearchable
     /// <summary>The email the person signs in with, normalised by <see cref="EmailAddress.Normalise" />.</summary>
     [StringLength(EmailAddress.MAX_LENGTH)] public string Email { get; set; } = string.Empty;
 
+    /// <summary>Whether the person was made a workspace admin, which deactivation leaves as it was; <see cref="IS_ACTIVE_WORKSPACE_ADMIN" /> says whether they act as one.</summary>
     public bool IsWorkspaceAdmin { get; set; }
 
     /// <summary>The hash of the person's password account's password, or null when they have no password account.</summary>
@@ -44,10 +49,10 @@ public sealed class Person : INamed, ISearchable
     /// <summary>The step of the last authenticator code accepted, so a code works once; null until one is.</summary>
     public long? AuthenticatorLastStep { get; set; }
 
-    /// <summary>How many authenticator codes in a row were tried without one being right.</summary>
+    /// <summary>How many authenticator codes, or passwords given to add one, in a row were tried without one being right.</summary>
     public int AuthenticatorFailedAttempts { get; set; }
 
-    /// <summary>Until when every authenticator code is refused after too many wrong ones, or null when none is.</summary>
+    /// <summary>Until when every authenticator code, or password given to add one, is refused after too many wrong ones, or null when none is.</summary>
     public DateTimeOffset? AuthenticatorLockedUntil { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

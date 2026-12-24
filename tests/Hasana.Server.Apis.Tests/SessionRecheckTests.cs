@@ -4,6 +4,10 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.RemoteService;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -214,6 +218,50 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task Turning_password_sign_in_off_ends_password_sessions_at_their_re_check_and_leaves_provider_sessions_without_refresh_tokens()
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        server.Provider.HasRefreshTokens = false;
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        await SignInProviderTests.ConnectAsync(server, admin);
+        (_, CookieContainer omar) = await AddOmarAsync(server, admin);
+        CookieContainer sara = new();
+        await server.SignInThroughProviderAsync(sara, SARA);
+        ISignInService omarsSignIn = server.Api<ISignInService>(omar);
+
+        server.Clock.Advance(RECHECK);
+        Assert.NotNull((await omarsSignIn.GetStateAsync(Ct)).Person);
+        await SignInProviderTests.TurnPasswordSignInOffAsync(server, admin);
+        server.Clock.Advance(RECHECK - TimeSpan.FromSeconds(1));
+        Assert.NotNull((await omarsSignIn.GetStateAsync(Ct)).Person);
+
+        server.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null((await omarsSignIn.GetStateAsync(Ct)).Person);
+        Assert.NotNull((await server.Api<ISignInService>(sara).GetStateAsync(Ct)).Person);
+        Assert.NotNull((await server.Api<ISignInService>(admin).GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
+    public async Task A_session_with_no_record_of_how_it_started_counts_as_a_password_session()
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        server.Provider.HasRefreshTokens = false;
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        await SignInProviderTests.ConnectAsync(server, admin);
+        CookieContainer sara = new();
+        await server.SignInThroughProviderAsync(sara, SARA);
+        ForgetSignInMethod(server, sara);
+        ISignInService signIn = server.Api<ISignInService>(sara);
+
+        server.Clock.Advance(RECHECK);
+        Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
+
+        await SignInProviderTests.TurnPasswordSignInOffAsync(server, admin);
+        server.Clock.Advance(RECHECK);
+        Assert.Null((await signIn.GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
     public async Task Deactivating_ends_a_provider_session_that_the_provider_still_honours()
     {
         await using HasanaSession server = await HasanaServer.StartAsync(postgres);
@@ -284,6 +332,17 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         CookieContainer sara = new();
         Assert.Equal("Sara Al-Qahtani", (await server.SignInThroughProviderAsync(sara, SARA))?.Name);
         return sara;
+    }
+
+    /// <summary>Seals the session cookie in <paramref name="browser" /> again without its record of how the session started.</summary>
+    private static void ForgetSignInMethod(HasanaSession server, CookieContainer browser)
+    {
+        ISecureDataFormat<AuthenticationTicket> format = server.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme).TicketDataFormat;
+        Cookie cookie = browser.GetAllCookies().Single(candidate => candidate.Name == "hasana.session");
+        AuthenticationTicket ticket = format.Unprotect(cookie.Value)!;
+        Assert.True(ticket.Properties.Items.Remove("hasana.sign-in-method"));
+        cookie.Value = format.Protect(ticket);
     }
 
     private static PasswordSignIn PasswordFor(string email) => new() { Email = email, Password = InviteTests.INVITED_PASSWORD };

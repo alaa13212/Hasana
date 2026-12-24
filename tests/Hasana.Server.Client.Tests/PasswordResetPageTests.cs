@@ -4,6 +4,7 @@ using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -88,6 +89,21 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Password sign-in is off. Sign in with your organisation account.")]
+    [InlineData("ar", "تسجيل الدخول بكلمة المرور متوقف. سجّل الدخول بحساب منظمتك.")]
+    public void With_password_sign_in_off_the_reset_pages_offer_the_provider_instead_of_a_password(string code, string notice)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, null, true, IsPasswordSignInOn: false, IsProviderConnected: true));
+
+        AssertOffersProviderOnly(Render<ForgotPasswordPage>(), notice);
+        IRenderedComponent<ResetPasswordPage> link = OpenLink();
+        AssertOffersProviderOnly(link, notice);
+        Assert.Empty(link.FindAll($"a[href='{ForgotPasswordPage.ROUTE}']"));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_password_reset_pages_fit_a_phone(string code)
     {
@@ -95,6 +111,14 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
 
         AssertFitsAPhone(Render<ForgotPasswordPage>());
         AssertFitsAPhone(OpenLink());
+    }
+
+    private static void AssertOffersProviderOnly<TPage>(IRenderedComponent<TPage> page, string notice) where TPage : IComponent
+    {
+        Assert.Equal(notice, page.Find("#password-sign-in-off").TextContent);
+        Assert.Single(page.FindAll("#provider-sign-in"));
+        Assert.Empty(page.FindAll("form"));
+        AssertFitsAPhone(page);
     }
 
     private IRenderedComponent<ResetPasswordPage> OpenLink() =>

@@ -255,6 +255,9 @@
   <data name="InviteIntro" xml:space="preserve">
     <value>Invite someone by name and email. They choose their own password from the invite link, which works for {0} days.</value>
   </data>
+  <data name="InvitesOff" xml:space="preserve">
+    <value>Password sign-in is off, so people join by signing in with their organisation account. Invites can't be sent or accepted until it is turned on again.</value>
+  </data>
   <data name="Name" xml:space="preserve">
     <value>Name</value>
   </data>
@@ -714,6 +717,9 @@
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
     <value>Add this secret to your authenticator app, then type the code it shows.</value>
   </data>
+  <data name="AuthenticatorSetupStepsWithPassword" xml:space="preserve">
+    <value>Add this secret to your authenticator app, then enter your password and the code the app shows.</value>
+  </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">
     <value>Open in authenticator app</value>
   </data>
@@ -737,6 +743,12 @@
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>Too many wrong codes. Wait 15 minutes, then try again.</value>
+  </data>
+  <data name="RefusalWrongPassword" xml:space="preserve">
+    <value>That is not your current password.</value>
+  </data>
+  <data name="RefusalTooManyPasswordAttempts" xml:space="preserve">
+    <value>Too many wrong passwords. Wait 15 minutes, then try again.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>Only a password account can have an authenticator code.</value>

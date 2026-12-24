@@ -5,6 +5,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -140,7 +141,7 @@ internal sealed class AgentTokenService(
         if (code.ExpiresAt <= now || await clients.IsBlockedAsync(code.AgentClient, cancellationToken))
             return null;
 
-        SessionRecheck recheck = await RecheckAsync(code.PersonId, code.EncryptedProviderToken, cancellationToken);
+        SessionRecheck recheck = await RecheckAsync(code.PersonId, SignInOf(code.SignInMethod, code.EncryptedProviderToken), cancellationToken);
         if (!recheck.IsLive)
             return null;
 
@@ -155,6 +156,7 @@ internal sealed class AgentTokenService(
             ConnectedAt = now,
             LastUsedAt = now,
             RefreshFamilyHash = TokenHashes.Of(family),
+            SignInMethod = code.SignInMethod,
             EncryptedProviderToken = Encrypted(recheck.ProviderRefreshToken),
         };
         IssuedTokens issued = IssueTokens(connection, family);
@@ -188,7 +190,7 @@ internal sealed class AgentTokenService(
 
         SessionRecheck recheck = await clients.IsBlockedAsync(connection.AgentClient, cancellationToken)
             ? SessionRecheck.ENDED
-            : await RecheckAsync(connection.PersonId, connection.EncryptedProviderToken, cancellationToken);
+            : await RecheckAsync(connection.PersonId, SignInOf(connection.SignInMethod, connection.EncryptedProviderToken), cancellationToken);
         if (!recheck.IsLive)
         {
             connection.End(now);
@@ -203,8 +205,11 @@ internal sealed class AgentTokenService(
     }
 
     /// <summary>Re-checks a connection's person exactly as a session's is.</summary>
-    private Task<SessionRecheck> RecheckAsync(long personId, string? encryptedProviderToken, CancellationToken cancellationToken) =>
-        rechecks.RecheckAsync(new SessionToRecheck(personId, encryptedProviderToken is null ? null : secrets.Decrypt(encryptedProviderToken)), cancellationToken);
+    private Task<SessionRecheck> RecheckAsync(long personId, SessionSignIn signIn, CancellationToken cancellationToken) =>
+        rechecks.RecheckAsync(new SessionToRecheck(personId, signIn), cancellationToken);
+
+    private SessionSignIn SignInOf(SignInMethod method, string? encryptedProviderToken) =>
+        new(method, encryptedProviderToken is null ? null : secrets.Decrypt(encryptedProviderToken));
 
     private string? Encrypted(string? providerRefreshToken) => providerRefreshToken is null ? null : secrets.Encrypt(providerRefreshToken);
 

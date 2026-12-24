@@ -27,8 +27,9 @@ internal sealed class AgentConsentService(HasanaDbContext db, IAgentApprovals ap
             return fault;
 
         AgentApproval approval = new(session.RequirePersonId(), form.Request, form.Access);
-        return await session.GetProviderRefreshTokenAsync() is null
-            ? await approvals.IssueAsync(approval, null, cancellationToken)
+        SessionSignIn signIn = await session.GetSignInAsync();
+        return signIn.ProviderRefreshToken is null
+            ? await approvals.IssueAsync(approval, signIn, cancellationToken)
             : await providerSignIns.StartAsync(new ProviderSignInStart { HasanaAddress = form.HasanaAddress }, approval, cancellationToken);
     }
 

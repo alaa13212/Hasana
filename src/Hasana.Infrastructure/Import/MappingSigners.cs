@@ -1,3 +1,4 @@
+using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ internal sealed class MappingSigners(HasanaDbContext db) : IMappingSigners
     {
         Dictionary<long, long[]> leads = await db.ReadNearestLeadsAsync(teamIds, cancellationToken);
         long[] admins = leads.Values.Any(ids => ids.Length == 0)
-            ? await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken)
+            ? await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).Select(person => person.Id).ToArrayAsync(cancellationToken)
             : [];
         return leads.ToDictionary(pair => pair.Key, pair => pair.Value.Length > 0 ? new MappingSigner(pair.Value, false) : new MappingSigner(admins, true));
     }

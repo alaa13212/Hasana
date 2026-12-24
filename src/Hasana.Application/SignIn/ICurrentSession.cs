@@ -9,14 +9,11 @@ public interface ICurrentSession
     /// <summary>Whether the request is an agent's, acting for the person.</summary>
     bool IsAgent { get; }
 
-    /// <summary>The sign-in provider's refresh token the browser's session holds, or null when it holds none.</summary>
-    Task<string?> GetProviderRefreshTokenAsync();
+    /// <summary>The sign-in the browser's session came from; a session with no record of it counts as a password session.</summary>
+    Task<SessionSignIn> GetSignInAsync();
 
-    /// <summary>
-    ///     Starts a session for <paramref name="person" /> in this browser; <paramref name="providerRefreshToken" /> is what
-    ///     the sign-in provider gave a provider sign-in to keep the session's re-checks going, null otherwise.
-    /// </summary>
-    Task StartAsync(SignedInPerson person, string? providerRefreshToken = null);
+    /// <summary>Starts a session for <paramref name="person" />, who signed in with <paramref name="signIn" />, in this browser.</summary>
+    Task StartAsync(SignedInPerson person, SessionSignIn signIn);
 
     /// <summary>Ends this browser's session.</summary>
     Task EndAsync();

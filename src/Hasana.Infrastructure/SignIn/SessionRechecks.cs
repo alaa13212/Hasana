@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.SignIn;
 
-/// <summary>Re-checks a session against its person's account state and, for a provider sign-in, against the provider.</summary>
+/// <summary>Re-checks a session against its person's account state and the sign-in it came from.</summary>
 internal sealed class SessionRechecks(
     HasanaDbContext db,
     IProviderConnections connections,
@@ -25,7 +25,10 @@ internal sealed class SessionRechecks(
         if (!await db.People.AnyAsync(person => person.Id == session.PersonId && person.DeactivatedAt == null, cancellationToken))
             return SessionRecheck.ENDED;
 
-        if (session.ProviderRefreshToken is not { } refreshToken)
+        if (session.SignIn.Method == SignInMethod.Password && await db.IsPasswordSignInOffAsync(cancellationToken))
+            return SessionRecheck.ENDED;
+
+        if (session.SignIn.ProviderRefreshToken is not { } refreshToken)
             return SessionRecheck.Continues(null);
 
         try
