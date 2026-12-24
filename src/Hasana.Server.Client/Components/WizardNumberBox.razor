@@ -1,0 +1,68 @@
+@using System.Globalization
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.WizardRounds
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="wizard-field">
+    <div class="wizard-number">
+        <input id="@Id" type="text" inputmode="decimal" dir="ltr" class="input typed-number" autocomplete="off" aria-labelledby="@LabelledBy" aria-describedby="@($"{Id}-hint")" aria-invalid="@(_isWrong ? "true" : null)"
+               value="@_text" @oninput="TypeAsync"/>
+        @if (Range.Unit is { } unit)
+        {
+            <UserText Text="@unit"/>
+        }
+    </div>
+    <p id="@($"{Id}-hint")" class="@(_isWrong ? "field-hint wizard-wrong" : "field-hint")" role="@(_isWrong ? "alert" : null)">
+        @Localizer[Range.Step == 1 ? "WizardRange" : "WizardRangeStep", Written(Range.Min).Isolated(), Written(Range.Max).Isolated(), Written(Range.Step).Isolated()]
+    </p>
+</div>
+
+@code {
+    private string _text = string.Empty;
+    private decimal? _told;
+    private bool _isWrong;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The numbers taken.</summary>
+    [Parameter, EditorRequired]
+    public WizardRange Range { get; set; } = null!;
+
+    /// <summary>The id of the element that names the number.</summary>
+    [Parameter, EditorRequired]
+    public string LabelledBy { get; set; } = string.Empty;
+
+    /// <summary>The number as it stands; null for none.</summary>
+    [Parameter, EditorRequired]
+    public decimal? Value { get; set; }
+
+    /// <summary>Called with the number once what is typed is one the question takes, and with null once nothing is typed or it is not.</summary>
+    [Parameter]
+    public EventCallback<decimal?> OnTyped { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _told)
+            return;
+
+        _told = Value;
+        _text = Value?.ToInvariantString() ?? string.Empty;
+        _isWrong = false;
+    }
+
+    private static string Written(decimal number) => number.ToGroupedString(CultureInfo.CurrentCulture);
+
+    private async Task TypeAsync(ChangeEventArgs args)
+    {
+        _text = args.Value as string ?? string.Empty;
+        decimal? typed = _text.ReadTyped<decimal>();
+        decimal? number = typed is { } read && Range.Takes(read) ? read : null;
+        _isWrong = number is null && !string.IsNullOrWhiteSpace(_text);
+        if (number == _told)
+            return;
+
+        _told = number;
+        await OnTyped.InvokeAsync(number);
+    }
+}

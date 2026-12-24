@@ -23,12 +23,13 @@ using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.TaskTemplates;
+using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IWizardAnswerKeeper wizardAnswers, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -125,7 +126,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         Func<Task> removeFromTask = async () =>
         {
             ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-            Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
+            Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).Include(item => item.Answers).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownAttachment);
             if (holder.HeldProjectId is not null && !attachment.IsDraft)
                 throw new RefusedException(Refusal.UnknownAttachment);
@@ -187,6 +188,14 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             return;
         }
 
+        ActivityChange onTask = new(ActivityKind.AttachmentRemoved, From: attachment.Name);
+        if (attachment.Answers is not null)
+        {
+            await wizardAnswers.TakeOffAsync(attachment, cancellationToken);
+            activity.Record(await tasks.RequireReadAsync(attachment.TaskId!.Value, cancellationToken), onTask);
+            return;
+        }
+
         TaskItem task = await tasks.FindForChangeAsync(attachment.TaskId!.Value, cancellationToken);
         ActivityChange onReview = new(ActivityKind.ReviewAttachmentRemoved, From: attachment.Name);
         if (attachment.ReviewRoundId is { } roundId)
@@ -211,7 +220,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         }
 
         attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
-        activity.Record(task, new ActivityChange(ActivityKind.AttachmentRemoved, From: attachment.Name));
+        activity.Record(task, onTask);
     }
 
     /// <summary>Saves <paramref name="attachment" /> in <paramref name="place" /> once the caller may still add to it.</summary>

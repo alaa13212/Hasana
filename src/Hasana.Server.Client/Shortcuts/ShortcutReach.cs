@@ -14,4 +14,10 @@ public enum ShortcutReach
 
     /// <summary>A row the keys have highlighted.</summary>
     HighlightedRow,
+
+    /// <summary>A list with rows that can be selected.</summary>
+    SelectableRows,
+
+    /// <summary>A Selection.</summary>
+    Selection,
 }

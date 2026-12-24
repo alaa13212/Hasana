@@ -24,6 +24,10 @@
             {
                 <p>@Localizer["PushNotSetUp"]</p>
             }
+            else if (setup.IsOffForEveryone)
+            {
+                <p id="push-off-for-everyone">@Localizer["PushOffForEveryone"]</p>
+            }
             else if (_ability == PushAbility.NeedsHomeScreen)
             {
                 <PushHomeScreenSteps/>
@@ -47,6 +51,11 @@
                 </div>
             }
         </PageSection>
+
+        @if (setup.PublicKey is not null)
+        {
+            <PushChoices/>
+        }
 
         <PageSection Id="push-devices" Heading="@Localizer["PushDevices"]" Hint="@Localizer["PushDevicesHint"]">
             <ItemList TItem="PushDeviceView" Id="push-device-list" Items="setup.Devices" EmptyText="@Localizer["NoPushDevices"]" IsPlain="true" ItemKey="device => device.Id" ItemId="@(device => $"push-device-{device.Id}")">

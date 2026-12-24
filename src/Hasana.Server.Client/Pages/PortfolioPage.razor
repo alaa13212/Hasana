@@ -1,10 +1,12 @@
 @attribute [Route(PortfolioPage.ROUTE)]
 @inherits PortfolioPageBase
 @using Hasana.Application.AccessRequests
+@using Hasana.Application.ActivityGrids
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.ActivityGrids
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IPortfolioFieldService FieldService
@@ -75,6 +77,8 @@
             <PortfolioRows Detail="detail" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
                            OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync"/>
         </PortfolioTable>
+
+        <ActivityGrid @key="PortfolioId" Subject="new ActivityGridSubject(ActivityGridSubjectKind.Portfolio, PortfolioId)"/>
     </PaneLayout>
 </PortfolioFrame>
 

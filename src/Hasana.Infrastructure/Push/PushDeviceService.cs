@@ -22,7 +22,10 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
         List<PushDevice> devices = await db.PushDevices.AsNoTracking().Where(device => device.PersonId == me)
             .OrderByDescending(device => device.LastUsedAt).ThenByDescending(device => device.Id).ToListAsync(cancellationToken);
         return new PushSetup(await FindPublicKeyAsync(cancellationToken), devices.Any(device => device.BrowserKey == here),
-            devices.Select(device => PushDeviceView.From(device, here)).ToList());
+            devices.Select(device => PushDeviceView.From(device, here)).ToList())
+        {
+            IsOffForEveryone = !await IsPushOnAsync(cancellationToken),
+        };
     }
 
     public async Task TurnOnAsync(PushDeviceForm form, CancellationToken cancellationToken)
@@ -30,6 +33,8 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
         Check(form);
         if (await FindPublicKeyAsync(cancellationToken) is null)
             throw new RefusedException(Refusal.PushNotSetUp);
+        if (!await IsPushOnAsync(cancellationToken))
+            throw new RefusedException(Refusal.PushTurnedOff);
 
         await ChangeHereAsync(form, (device, me) =>
         {
@@ -54,6 +59,8 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
         if (await db.PushDevices.Where(device => device.Id == deviceId && device.PersonId == me).ExecuteDeleteAsync(cancellationToken) == 0)
             throw new RefusedException(Refusal.UnknownPushDevice);
     }
+
+    private Task<bool> IsPushOnAsync(CancellationToken cancellationToken) => db.Organisations.AnyAsync(organisation => organisation.IsPushOn, cancellationToken);
 
     /// <summary>The public key browsers turn push on with; null when the install has no https address or no secret key.</summary>
     private async Task<string?> FindPublicKeyAsync(CancellationToken cancellationToken) => address.FindPushContact() is null ? null : await keys.ReadPublicKeyAsync(cancellationToken);

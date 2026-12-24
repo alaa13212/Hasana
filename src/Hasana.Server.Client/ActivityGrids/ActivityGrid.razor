@@ -1,0 +1,78 @@
+@inherits ActingComponentBase
+@using System.Globalization
+@using Hasana.Application.ActivityGrids
+@using Hasana.Domain.Calendar
+@inject IActivityGridService Grids
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="activity-grid" Heading="@Localizer["FinishedWork"]" Class="@Class">
+    <Actions>
+        @if (_grid is { Years.Count: > 0 } offered)
+        {
+            <OptionPicker TValue="int?" Id="activity-grid-period" Class="select-sm w-auto" Label="@Localizer["ReportPeriod"]" IsLabelHidden="true" Items="[null, .. offered.Years]"
+                          ItemText="PeriodText" Value="_year" ValueChanged="ShowPeriodAsync"/>
+        }
+    </Actions>
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_grid is { } grid && Calendar is { } calendar)
+        {
+            <ActivityGridSquares @ref="_squares" Grid="grid" Calendar="calendar" PeriodText="@PeriodText(_shownYear)" OpenDay="_openDay" OnPick="Pick"/>
+            @if (_openDay is { } day)
+            {
+                <ActivityGridDayList @key="day" Subject="Subject" Day="day" OnClose="CloseAsync"/>
+            }
+        }
+        else if (Refusal is null)
+        {
+            <Loading Shape="LoadingShape.Rows"/>
+        }
+    </ChildContent>
+</PageSection>
+
+@code {
+    private ActivityGridSquares? _squares;
+    private ActivityGridView? _grid;
+    private int? _year;
+    private int? _shownYear;
+    private DateOnly? _openDay;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves the squares out.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>The project, team or portfolio whose finished work is shown; a grid keeps to the one it was made with.</summary>
+    [Parameter, EditorRequired]
+    public ActivityGridSubject Subject { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    protected override ReadSource LoadsFor => new(this, Subject);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        int? year = _year;
+        _grid = await Grids.GetAsync(new ActivityGridQuery { Subject = Subject, Year = year }, cancellationToken);
+        _shownYear = year;
+    }
+
+    private string PeriodText(int? year) => year?.ToString(CultureInfo.InvariantCulture) ?? Localizer["ReportPeriodTwelveMonths"];
+
+    private Task ShowPeriodAsync(int? year)
+    {
+        _year = year;
+        _openDay = null;
+        return LoadAsync();
+    }
+
+    /// <summary>Opens the list of <paramref name="day" />, or closes it when it is open.</summary>
+    private void Pick(DateOnly day) => _openDay = _openDay == day ? null : day;
+
+    private async Task CloseAsync()
+    {
+        _openDay = null;
+        await _squares!.FocusAsync();
+    }
+}

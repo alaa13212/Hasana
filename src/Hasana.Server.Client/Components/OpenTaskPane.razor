@@ -1,0 +1,26 @@
+@if (TaskId is { } taskId)
+{
+    <TaskPane @key="taskId" TaskId="taskId" ProjectId="ProjectId" OnClose="OnClose" OnOpen="OnOpen" OnChanged="OnChanged"/>
+}
+
+@code {
+    /// <summary>The task whose pane is open beside a page's tasks; null for none.</summary>
+    [Parameter, EditorRequired]
+    public long? TaskId { get; set; }
+
+    /// <summary>The project the task opens in; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
+    /// <summary>Closes the pane.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Opens the pane of another task.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Called after the task changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

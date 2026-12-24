@@ -47,6 +47,10 @@
     [Parameter]
     public string? DialogSection { get; set; }
 
+    /// <summary>Takes the files picked in the file input it is given; null to attach them to <see cref="Place" /> straight away.</summary>
+    [Parameter]
+    public Func<ElementReference, Task>? SendFiles { get; set; }
+
     /// <summary>Takes a link that passes its rules; null to attach it to <see cref="Place" /> straight away.</summary>
     [Parameter]
     public Func<NewLinkForm, Task>? SendLink { get; set; }
@@ -65,6 +69,12 @@
 
     private async Task SendAsync()
     {
+        if (SendFiles is not null)
+        {
+            await SendFiles(_input);
+            return;
+        }
+
         _isSending = true;
         await OnSending.InvokeAsync(true);
         try

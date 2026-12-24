@@ -6,6 +6,7 @@ using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Navigation;
+using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.Viewing;
@@ -18,7 +19,7 @@ namespace Hasana.Server.Client.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    ///     Registers the interface's own services: localisation, browser storage, keys and clipboard, Shortcuts, the language selection, the
+    ///     Registers the interface's own services: localisation, browser storage, keys and clipboard, Shortcuts, the Selection, the language selection, the
     ///     browser's clock and time zone, the organisation's calendar and the live updates.
     /// </summary>
     public static IServiceCollection AddServerClient(this IServiceCollection services)
@@ -30,6 +31,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserKeyboard, BrowserKeyboard>();
         services.AddSingleton<IBrowserShortcuts, BrowserShortcuts>();
         services.AddScoped<IShortcuts, ShortcutState>();
+        services.AddSingleton<IBrowserSelecting, BrowserSelecting>();
+        services.AddScoped<ISelection, SelectionState>();
         services.AddSingleton<IBrowserTextArea, BrowserTextArea>();
         services.AddSingleton<IBrowserElements, BrowserElements>();
         services.AddSingleton<IBrowserDragging, BrowserDragging>();
@@ -40,6 +43,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IViewerRequests, ViewerRequests>();
         services.AddSingleton<IFormatter, Formatter>();
         services.AddScoped<IPinnedProjects, PinnedProjects>();
+        services.AddScoped<IRecentItems, RecentItems>();
+        services.AddScoped<ISignOut, SignOut>();
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
         services.AddScoped<IBrandingState, BrandingState>();
         services.AddScoped<IOrganisationCalendar, OrganisationCalendar>();

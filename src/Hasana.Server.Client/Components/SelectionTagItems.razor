@@ -1,0 +1,41 @@
+@using Hasana.Application.Selections
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Tags.Count > 0)
+{
+    <div class="menu-last" role="group" aria-labelledby="@($"{Id}-heading")">
+        <h3 id="@($"{Id}-heading")" class="menu-heading">@Heading</h3>
+        @foreach (SelectionTag tag in Tags)
+        {
+            <MoreActionsItem @key="tag.Tag.Id" Id="@($"{Id}-{tag.Tag.Id}")" MenuId="@MenuId" Text="@tag.Tag.Name" IsBlocked="BlockingOf(tag).Count > 0" OnClick="() => OnPick.InvokeAsync(tag.Tag.Id)">
+                <TagChip Name="@tag.Tag.Name" Colour="tag.Tag.Colour"/>
+            </MoreActionsItem>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>What the element ids of the items start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the menu the items are in.</summary>
+    [Parameter, EditorRequired]
+    public string MenuId { get; set; } = string.Empty;
+
+    /// <summary>What picking a tag does.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The tags to pick from; none leaves the heading out too.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SelectionTag> Tags { get; set; } = [];
+
+    /// <summary>The tasks that stop a tag from being picked.</summary>
+    [Parameter, EditorRequired]
+    public Func<SelectionTag, IReadOnlyList<BlockingTask>> BlockingOf { get; set; } = null!;
+
+    /// <summary>Runs with the id of the tag the person picks.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnPick { get; set; }
+}

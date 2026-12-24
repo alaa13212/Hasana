@@ -32,13 +32,17 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) 
     {
         long[] projectIds = items.Select(item => item.ProjectId).OfType<long>().Distinct().ToArray();
         long[] portfolioIds = items.Select(item => item.PortfolioId).OfType<long>().Distinct().ToArray();
+        long[] goalIds = items.Select(item => item.GoalId).OfType<long>().Distinct().ToArray();
         List<long> projects = projectIds.Length == 0
             ? []
             : await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken);
         List<long> portfolios = portfolioIds.Length == 0
             ? []
             : await db.Portfolios.Where(scope.Portfolios).Where(portfolio => portfolioIds.Contains(portfolio.Id)).Select(portfolio => portfolio.Id).ToListAsync(cancellationToken);
-        return new HashSet<AccessItem>([.. projects.Select(AccessItem.OfProject), .. portfolios.Select(AccessItem.OfPortfolio)]);
+        List<long> goals = goalIds.Length == 0
+            ? []
+            : await db.Goals.Where(scope.Goals).Where(goal => goalIds.Contains(goal.Id)).Select(goal => goal.Id).ToListAsync(cancellationToken);
+        return new HashSet<AccessItem>([.. projects.Select(AccessItem.OfProject), .. portfolios.Select(AccessItem.OfPortfolio), .. goals.Select(AccessItem.OfGoal)]);
     }
 
     /// <summary>What a person with <paramref name="personId" />, or an Actor that is no person, may read with <paramref name="standing" />.</summary>
@@ -59,6 +63,6 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) 
                 dispatchedTeamIds.Add(teamId);
         }
 
-        return new ReadReach(standing.IsWorkspaceAdmin, workedTeamIds, dispatchedTeamIds);
+        return new ReadReach(standing.IsWorkspaceAdmin, tree.IsTopLead(standing), workedTeamIds, dispatchedTeamIds);
     }
 }

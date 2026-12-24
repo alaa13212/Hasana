@@ -30,6 +30,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
+using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
@@ -147,6 +148,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<GoalActivity> GoalActivities => Set<GoalActivity>();
 
+    public DbSet<GoalMember> GoalMembers => Set<GoalMember>();
+
     public DbSet<GoalConnection> GoalConnections => Set<GoalConnection>();
 
     public DbSet<GoalValue> GoalValues => Set<GoalValue>();
@@ -202,6 +205,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<RuleAction> RuleActions => Set<RuleAction>();
 
     public DbSet<RuleDateRun> RuleDateRuns => Set<RuleDateRun>();
+
+    public DbSet<RuleRun> RuleRuns => Set<RuleRun>();
+
+    public DbSet<RuleRunAction> RuleRunActions => Set<RuleRunAction>();
 
     public DbSet<RuleProgress> RuleProgress => Set<RuleProgress>();
 
@@ -279,6 +286,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
+    public DbSet<PushChoice> PushChoices => Set<PushChoice>();
+
     public DbSet<PushKeyPair> PushKeyPairs => Set<PushKeyPair>();
 
     public DbSet<NoticeDelivery> NoticeDeliveries => Set<NoticeDelivery>();
@@ -320,6 +329,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<AgentConnection> AgentConnections => Set<AgentConnection>();
 
     public DbSet<AgentAuthorizationCode> AgentAuthorizationCodes => Set<AgentAuthorizationCode>();
+
+    public DbSet<WizardAnswerSet> WizardAnswerSets => Set<WizardAnswerSet>();
+
+    public DbSet<WizardAnswer> WizardAnswers => Set<WizardAnswer>();
+
+    public DbSet<WizardAnswersFile> WizardAnswersFiles => Set<WizardAnswersFile>();
 
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

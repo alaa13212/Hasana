@@ -1,0 +1,19 @@
+@using Hasana.Application.Rules
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="rule-reach field-form">
+    <div>
+        <ToggleField Id="rule-subtasks" Label="@Localizer["RuleOnSubtasks"]" @bind-Value="Content.CanRunOnSubtasks"/>
+        <p class="field-hint">@Localizer["RuleOnSubtasksHint"]</p>
+    </div>
+    <div>
+        <ToggleField Id="rule-chained" Label="@Localizer["RuleByRules"]" @bind-Value="Content.CanBeSetOffByRules"/>
+        <p class="field-hint">@Localizer["RuleByRulesHint"]</p>
+    </div>
+</div>
+
+@code {
+    /// <summary>The Rule whose switches these are: whether it runs on subtasks and whether other Rules set it off.</summary>
+    [Parameter, EditorRequired]
+    public RuleForm Content { get; set; } = null!;
+}

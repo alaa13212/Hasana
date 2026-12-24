@@ -1,6 +1,7 @@
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -9,12 +10,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session) : IGoalAccess
+internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session, IVisibility visibility) : IGoalAccess
 {
     public async Task<Goal> RequireReadAsync(long goalId, CancellationToken cancellationToken)
     {
         _ = session.RequirePersonId();
-        return await db.Goals.AsNoTracking().Include(goal => goal.Team).Include(goal => goal.Owner).SingleOrDefaultAsync(goal => goal.Id == goalId, cancellationToken)
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await db.Goals.AsNoTracking().Where(scope.Goals).Include(goal => goal.Team).Include(goal => goal.Owner).SingleOrDefaultAsync(goal => goal.Id == goalId, cancellationToken)
                ?? throw new RefusedException(Refusal.UnknownGoal);
     }
 
@@ -54,13 +56,14 @@ internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session) : 
     public IQueryable<HiddenListing> HiddenItemsOf(long goalId, ReadScope scope) =>
         db.HiddenAmong(db.GoalConnections.Where(connection => connection.GoalId == goalId).Select(HiddenListing.FROM_GOAL_CONNECTION), scope);
 
-    /// <summary>Runs <paramref name="change" /> on the goal with <paramref name="goalId" />, tracked, while holding its row, then saves; refuses agents and an unknown goal.</summary>
+    /// <summary>Runs <paramref name="change" /> on the goal with <paramref name="goalId" />, tracked, while holding its row, then saves; refuses agents and a goal the caller may not read.</summary>
     private async Task ChangeHoldingAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken)
     {
         RefuseAgents();
         await db.ChangeHoldingGoalAsync(goalId, async () =>
         {
-            await change(await db.Goals.SingleOrDefaultAsync(goal => goal.Id == goalId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownGoal));
+            ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+            await change(await db.Goals.Where(scope.Goals).SingleOrDefaultAsync(goal => goal.Id == goalId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownGoal));
             await db.SaveChangesAsync(cancellationToken);
         });
     }

@@ -48,6 +48,10 @@
                         }
                     </fieldset>
                 }
+                @if (Question.IsSectionPicker && Places.Sections.Count > 0)
+                {
+                    <FormAnswerSections Question="Question" Sections="Places.Sections" OnChanged="OnChanged"/>
+                }
                 @if (Question.Kind == FormQuestionKind.Number)
                 {
                     <NumberField TValue="decimal?" Id="@MIN_ID" Label="@Localizer["SmallestNumber"]" IsWhole="false" @bind-Value="Question.MinNumber"/>
@@ -186,7 +190,7 @@
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
 
-    /// <summary>Runs once the question has moved or is removed.</summary>
+    /// <summary>Runs once the question has moved, is removed or picks another section.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 

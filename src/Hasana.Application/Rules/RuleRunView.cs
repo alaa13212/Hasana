@@ -1,0 +1,22 @@
+using Hasana.Application.People;
+using Hasana.Domain.People;
+using Hasana.Domain.Rules;
+
+namespace Hasana.Application.Rules;
+
+/// <summary>One time a Rule ran: the task, what set it off and what became of each action.</summary>
+/// <param name="SetOffBy">Who made the change that set the Rule off; null for a day that came, and on a task the reader may not read.</param>
+public sealed record RuleRunView(long Id, DateTimeOffset At, RuleRunTask Task, RuleTriggerKind Trigger, ActorSummary? SetOffBy, IReadOnlyList<RuleRunActionView> Actions)
+{
+    /// <summary>The view of <paramref name="run" />, read with its actions, person and Rule; on a task the reader may not read, only how many actions there were and which were skipped.</summary>
+    public static RuleRunView From(RuleRun run, RuleRunReadout readout) =>
+        new(run.Id, run.At, readout.Task, run.Trigger, readout.Task.IsReadable ? CauseOf(run, readout) : null,
+            run.Actions.OrderBy(action => action.Position).Select(action => RuleRunActionView.From(action, readout.Task.IsReadable)).ToList());
+
+    private static ActorSummary? CauseOf(RuleRun run, RuleRunReadout readout) => run.SetOffByKind switch
+    {
+        ActorKind.Rule => ActorSummary.OfRule(readout.IsCauseKnown ? run.SetOffByRule : null),
+        _ when run.Trigger == RuleTriggerKind.DateComing => null,
+        _ => ActorSummary.Of(run.SetOffBy, run.SetOffByKind),
+    };
+}

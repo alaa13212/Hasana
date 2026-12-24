@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Domain.Rules;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Rules;
@@ -17,10 +18,20 @@ public interface IRuleService
     Task<RuleChoices> GetRuleChoicesAsync(long projectId, long? ruleId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a Rule, last in its project's order and switched on, or changes one; answers its id. Refuses with <see cref="Refusal.IncompleteRule" /> one that
-    ///     misses its trigger, an action or what either names.
+    ///     Makes a Rule, last in its project's order and switched on, or changes one. Refuses with <see cref="Refusal.IncompleteRule" /> one that
+    ///     misses its trigger, an action or what either names, or has a condition with something left to choose, with <see cref="Refusal.InvalidFilter" /> conditions that ask for the
+    ///     reader or name what the caller may not read, and with <see cref="Refusal.RuleSavedMeanwhile" /> a change of another version than the form's.
     /// </summary>
-    Task<long> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken);
+    Task<SavedRule> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken);
+
+    /// <summary>How many open tasks a Rule with these conditions would be about now, counting only those the caller may read.</summary>
+    Task<int> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken);
+
+    /// <summary>The runs of a Rule in the last <see cref="RuleRun.DAYS_KEPT" /> days, for whoever may read its project.</summary>
+    Task<RuleRunList> GetRunsAsync(RuleRunsQuery query, CancellationToken cancellationToken);
+
+    /// <summary>Adds a copy of a Rule right below it, switched off and without its runs; answers the copy's id.</summary>
+    Task<long> DuplicateRuleAsync(DuplicateRuleForm form, CancellationToken cancellationToken);
 
     /// <summary>Switches a Rule on or off.</summary>
     Task SetOnAsync(RuleSwitchForm form, CancellationToken cancellationToken);

@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
@@ -5,12 +6,15 @@ using Hasana.Domain.Forms;
 namespace Hasana.Application.Forms;
 
 /// <summary>
-///     What a Form's project has for answers to fill: its Custom fields and its Tags, those taken off its lists included, whether the reader may add a field, and whether it is
+///     What a Form's project has for answers to fill: its Custom fields and its Tags, those taken off its lists included, its sections, whether the reader may add a field, and whether it is
 ///     Private.
 /// </summary>
 public sealed record FormTaskPlaces(IReadOnlyList<CustomFieldSummary> Fields, IReadOnlyList<FormTag> Tags, bool CanAddFields = false, bool IsPrivate = false)
 {
     public static readonly FormTaskPlaces NONE = new([], []);
+
+    /// <summary>The project's sections, in their order, one of which an answer may pick.</summary>
+    public IReadOnlyList<FilterChoice> Sections { get; init; } = [];
 
     /// <summary>The fields on the project's list, in their order.</summary>
     public IReadOnlyList<CustomFieldSummary> ListedFields => Fields.Where(item => item.IsListed).ToList();

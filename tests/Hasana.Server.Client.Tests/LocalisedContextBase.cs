@@ -53,6 +53,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddSingleton<IBrowserBranding>(Branding);
         Services.AddSingleton<IBrowserPush>(Push);
         Services.AddSingleton<IBrowserShortcuts>(new StubBrowserShortcuts());
+        Services.AddSingleton<IBrowserSelecting>(new StubBrowserSelecting());
         DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;
         DefaultWaitTimeout = TimeSpan.FromSeconds(WAIT_LIMIT_SECONDS);
@@ -103,10 +104,10 @@ public abstract partial class LocalisedContextBase : BunitContext
     protected static void OpenViewMenu<TPage>(IRenderedComponent<TPage> page) where TPage : IComponent => page.Find("#view-menu-toggle").Click();
 
     /// <summary>Renders the page as the shell does for <paramref name="person" /> signed in.</summary>
-    protected IRenderedComponent<TPage> RenderSignedIn<TPage>(SignedInPerson person) where TPage : IComponent =>
+    protected IRenderedComponent<TPage> RenderSignedIn<TPage>(SignedInPerson person, Action<ComponentParameterCollectionBuilder<TPage>>? page = null) where TPage : IComponent =>
         Render<CascadingValue<SignedInPerson>>(parameters => parameters
             .Add(value => value.Value, person)
-            .AddChildContent<TPage>()).FindComponent<TPage>();
+            .AddChildContent(page)).FindComponent<TPage>();
 
     /// <summary>
     ///     Checks through the markup that <paramref name="screen" /> fits a phone: no inline styles beyond custom

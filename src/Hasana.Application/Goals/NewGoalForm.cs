@@ -1,11 +1,12 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Goals;
 
 namespace Hasana.Application.Goals;
 
-/// <summary>What making a goal asks.</summary>
-public sealed class NewGoalForm
+/// <summary>What making a goal asks; its members become its Goal members.</summary>
+public sealed class NewGoalForm : SharedItemFormBase
 {
     [ValidDisplayName(Refusal.MissingGoalName)]
     public string Name { get; set; } = string.Empty;

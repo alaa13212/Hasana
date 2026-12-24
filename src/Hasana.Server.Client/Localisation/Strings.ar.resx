@@ -1431,6 +1431,9 @@
   <data name="AccessItemKindPortfolio" xml:space="preserve">
     <value>محفظة خاصة</value>
   </data>
+  <data name="AccessItemKindGoal" xml:space="preserve">
+    <value>هدف خاص</value>
+  </data>
   <data name="TaskFilterIncomplete" xml:space="preserve">
     <value>المهام غير المكتملة</value>
   </data>
@@ -2322,6 +2325,30 @@
   <data name="Uploading" xml:space="preserve">
     <value>جارٍ الرفع…</value>
   </data>
+  <data name="PictureOrFile" xml:space="preserve">
+    <value>صورة أو ملف</value>
+  </data>
+  <data name="PictureSizes" xml:space="preserve">
+    <value>حجم الصورة</value>
+  </data>
+  <data name="PictureSizeSmall" xml:space="preserve">
+    <value>صغيرة</value>
+  </data>
+  <data name="PictureSizeMedium" xml:space="preserve">
+    <value>متوسطة</value>
+  </data>
+  <data name="PictureSizeFull" xml:space="preserve">
+    <value>بعرض النص</value>
+  </data>
+  <data name="UploadingNamed" xml:space="preserve">
+    <value>جارٍ رفع {0}</value>
+  </data>
+  <data name="PictureNotPasted" xml:space="preserve">
+    <value>تعذّر لصق صورة. انسخها وحدها، أو أرفقها ملفًا.</value>
+  </data>
+  <data name="TextTakesNoFiles" xml:space="preserve">
+    <value>لا يقبل هذا النص صورًا أو ملفات.</value>
+  </data>
   <data name="UploadFailed" xml:space="preserve">
     <value>تعذّر إرساله. تحقق من الاتصال ثم أعد المحاولة.</value>
   </data>
@@ -2998,7 +3025,7 @@
     <value>التعليق</value>
   </data>
   <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
-    <value>تُحذف المسودة، وتبقى الصور التي ألصقتها في المهمة. لا يمكن التراجع عن ذلك.</value>
+    <value>تُحذف المسودة، وتبقى الصور والملفات التي أضفتها في المهمة. لا يمكن التراجع عن ذلك.</value>
   </data>
   <data name="DraftNotKept" xml:space="preserve">
     <value>لا تُحفظ هذه المسودة. {0}</value>
@@ -6190,7 +6217,7 @@
     <value>السبب: {0}</value>
   </data>
   <data name="RefusalUnknownAccessItemKind" xml:space="preserve">
-    <value>اطلب الوصول إلى مشروع أو محفظة.</value>
+    <value>اطلب الوصول إلى مشروع أو محفظة أو هدف.</value>
   </data>
   <data name="RefusalAccessNotNeeded" xml:space="preserve">
     <value>يمكنك فتح هذا العنصر بالفعل.</value>
@@ -6930,8 +6957,11 @@
   <data name="Forms" xml:space="preserve">
     <value>النماذج</value>
   </data>
-  <data name="FormsSendTo" xml:space="preserve">
-    <value>كل نموذج يُرسل يصبح مهمة في طلبات فريق {0}</value>
+  <data name="FormSendsToIntake" xml:space="preserve">
+    <value>يُرسل إلى طلبات فريق {0}</value>
+  </data>
+  <data name="FormAssignsNobody" xml:space="preserve">
+    <value>لا يُسند إلى أحد</value>
   </data>
   <data name="CreateForm" xml:space="preserve">
     <value>إنشاء نموذج</value>
@@ -6965,6 +6995,45 @@
   </data>
   <data name="FormSettings" xml:space="preserve">
     <value>إعدادات النموذج</value>
+  </data>
+  <data name="WhereTaskGoes" xml:space="preserve">
+    <value>أين تذهب المهمة</value>
+  </data>
+  <data name="FormAssignedTo" xml:space="preserve">
+    <value>تُسنَد إلى</value>
+  </data>
+  <data name="NobodyYet" xml:space="preserve">
+    <value>لا أحد بعد</value>
+  </data>
+  <data name="UnassignedTaskTold" xml:space="preserve">
+    <value>يُبلَّغ قائد فريق {0} وموزّعوه بكل مهمة في الوارد.</value>
+  </data>
+  <data name="FormSection" xml:space="preserve">
+    <value>القسم</value>
+  </data>
+  <data name="FormSectionOtherwise" xml:space="preserve">
+    <value>القسم، إن لم تحدده الإجابة</value>
+  </data>
+  <data name="SectionFromAnswer" xml:space="preserve">
+    <value>اختيار القسم من إجابة</value>
+  </data>
+  <data name="SectionFromNoAnswer" xml:space="preserve">
+    <value>لا</value>
+  </data>
+  <data name="SectionOfEachAnswer" xml:space="preserve">
+    <value>قسم كل إجابة</value>
+  </data>
+  <data name="OwnFormSection" xml:space="preserve">
+    <value>قسم النموذج نفسه</value>
+  </data>
+  <data name="AnswerPicksSection" xml:space="preserve">
+    <value>يختار القسم</value>
+  </data>
+  <data name="ChangeTaskTarget" xml:space="preserve">
+    <value>غيّر وجهتها</value>
+  </data>
+  <data name="ChangeTaskSection" xml:space="preserve">
+    <value>غيّر القسم</value>
   </data>
   <data name="FormIntroduction" xml:space="preserve">
     <value>النص أعلى الأسئلة (اختياري)</value>
@@ -7092,6 +7161,12 @@
   <data name="ProjectActivityFormChanged" xml:space="preserve">
     <value>غيّر النموذج «{0}»</value>
   </data>
+  <data name="ProjectActivityFormSendsTo" xml:space="preserve">
+    <value>جعل النموذج «{0}» يُرسل إلى طلبات فريق {1}</value>
+  </data>
+  <data name="ProjectActivityFormAssignsNobody" xml:space="preserve">
+    <value>جعل النموذج «{0}» لا يُسند إلى أحد</value>
+  </data>
   <data name="ProjectActivityFormOpened" xml:space="preserve">
     <value>فتح النموذج «{0}»</value>
   </data>
@@ -7126,7 +7201,7 @@
     <value>لا يزيد النموذج على 100 سؤال وعنوان.</value>
   </data>
   <data name="RefusalInvalidFormQuestions" xml:space="preserve">
-    <value>يحتاج النموذج إلى سؤال قصير مطلوب واحد يسمّي المهمة، أو اسم مركّب من إجاباته، وسؤال واحد على الأكثر يحدد التاريخ المطلوب.</value>
+    <value>يحتاج النموذج إلى سؤال قصير مطلوب واحد يسمّي المهمة، أو اسم مركّب من إجاباته، وسؤال واحد على الأكثر يحدد التاريخ المطلوب، وسؤال واحد على الأكثر يختار القسم.</value>
   </data>
   <data name="RefusalMissingQuestionLabel" xml:space="preserve">
     <value>اكتب النص في حدود 500 حرف.</value>
@@ -7231,10 +7306,10 @@
     <value>انتهت فترته</value>
   </data>
   <data name="NoOrganisationGoals" xml:space="preserve">
-    <value>لا أهداف للمنظمة بعد.</value>
+    <value>لا توجد أهداف للمنظمة لعرضها.</value>
   </data>
   <data name="NoTeamGoals" xml:space="preserve">
-    <value>لا أهداف لهذا الفريق بعد.</value>
+    <value>لا توجد أهداف لهذا الفريق لعرضها.</value>
   </data>
   <data name="NoGoalsOfMine" xml:space="preserve">
     <value>لا تملك أي هدف بعد.</value>
@@ -7310,6 +7385,30 @@
   </data>
   <data name="ParentGoals" xml:space="preserve">
     <value>الأهداف الأعلى</value>
+  </data>
+  <data name="GoalVisibility" xml:space="preserve">
+    <value>من يستطيع رؤية هذا الهدف</value>
+  </data>
+  <data name="GoalVisibilityIntro" xml:space="preserve">
+    <value>رؤية الهدف لا تكشف أبدًا هدفًا أو مشروعًا أو محفظة مرتبطة به لا يستطيع الشخص قراءتها أصلًا.</value>
+  </data>
+  <data name="GoalSharedWithTeam" xml:space="preserve">
+    <value>من يعملون على مشاريع الفريق ومديرو مساحة العمل يمكنهم قراءته بالفعل.</value>
+  </data>
+  <data name="GoalSharedWithOrganisation" xml:space="preserve">
+    <value>مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها يمكنهم قراءته بالفعل.</value>
+  </data>
+  <data name="GoalMembers" xml:space="preserve">
+    <value>أعضاء الهدف</value>
+  </data>
+  <data name="GoalMembersIntro" xml:space="preserve">
+    <value>يستطيع أعضاء الهدف قراءته دون تغييره. ولا يرون مما يرتبط به إلا ما يستطيعون قراءته أصلًا.</value>
+  </data>
+  <data name="NoGoalMembers" xml:space="preserve">
+    <value>لا يوجد أعضاء في الهدف بعد.</value>
+  </data>
+  <data name="AddToGoal" xml:space="preserve">
+    <value>إضافة إلى الهدف</value>
   </data>
   <data name="ConnectedWork" xml:space="preserve">
     <value>العمل المرتبط</value>
@@ -7523,6 +7622,9 @@
   </data>
   <data name="GoalActivityMeasureChanged" xml:space="preserve">
     <value>غيّر قياس الهدف من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="GoalActivityVisibilityChanged" xml:space="preserve">
+    <value>غيّر من يقرأ هذا الهدف من {0} إلى {1}</value>
   </data>
   <data name="GoalActivityTargetChanged" xml:space="preserve">
     <value>غيّر القيمة المستهدفة من {0} إلى {1}</value>
@@ -7933,7 +8035,7 @@
     <value>استخدام اختصارات الحروف</value>
   </data>
   <data name="LetterShortcutsHint" xml:space="preserve">
-    <value>أوقفها إذا تعارضت الحروف المفردة أو مفاتيح G أو / أو ? مع أداة أخرى. تبقى مفاتيح Ctrl وEsc وEnter والأسهم تعمل.</value>
+    <value>أوقفها إذا تعارضت الحروف المفردة أو مفاتيح G أو / أو ? أو ضغط Shift مرتين مع أداة أخرى. تبقى مفاتيح Ctrl وEsc وEnter والأسهم تعمل.</value>
   </data>
   <data name="ShortcutHint" xml:space="preserve">
     <value>الاختصار: {0}</value>
@@ -7946,6 +8048,33 @@
   </data>
   <data name="NameWithKey" xml:space="preserve">
     <value>{0} ({1})</value>
+  </data>
+  <data name="ShortcutOpenPalette" xml:space="preserve">
+    <value>الانتقال إلى أي شيء باسمه</value>
+  </data>
+  <data name="CommandPalette" xml:space="preserve">
+    <value>لوحة الأوامر</value>
+  </data>
+  <data name="PalettePlaceholder" xml:space="preserve">
+    <value>انتقل إلى صفحة أو مشروع أو مهمة أو شخص أو فريق</value>
+  </data>
+  <data name="PalettePages" xml:space="preserve">
+    <value>الصفحات</value>
+  </data>
+  <data name="PaletteAccount" xml:space="preserve">
+    <value>الحساب</value>
+  </data>
+  <data name="PaletteRecent" xml:space="preserve">
+    <value>المفتوحة مؤخرًا</value>
+  </data>
+  <data name="PaletteSearchFor" xml:space="preserve">
+    <value>البحث عن {0}</value>
+  </data>
+  <data name="PaletteNothing" xml:space="preserve">
+    <value>لا يوجد هنا ما يحمل {0} في اسمه.</value>
+  </data>
+  <data name="PaletteFailed" xml:space="preserve">
+    <value>تعذّر البحث عن الأسماء الآن. قد يجد البحث ما تريده.</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>في أي مكان</value>
@@ -8740,7 +8869,7 @@
     <value>الإشعارات الفورية</value>
   </data>
   <data name="PushIntro" xml:space="preserve">
-    <value>يمكن أن يرسل Hasana إشعارًا إلى هاتفك أو حاسوبك عندما تُسند إليك مهمة، أو يصل طلب إلى فريقك، أو تُطلب مراجعتك، أو يأتي رد على ما تنتظره، أو يذكرك أحد.</value>
+    <value>يمكن أن يرسل Hasana ما يصل إلى الوارد إشعارًا إلى هاتفك أو حاسوبك. شغّله على كل جهاز، واختر ما يُرسَل.</value>
   </data>
   <data name="PushOnThisDevice" xml:space="preserve">
     <value>هذا الجهاز</value>
@@ -9140,5 +9269,857 @@
   </data>
   <data name="RuleTheField" xml:space="preserve">
     <value>الحقل «{0}»</value>
+  </data>
+  <data name="PersonNotFound" xml:space="preserve">
+    <value>هذا الشخص غير موجود.</value>
+  </data>
+  <data name="NoOpenTasksToShow" xml:space="preserve">
+    <value>لا توجد مهام مفتوحة لعرضها.</value>
+  </data>
+  <data name="LastAssigned" xml:space="preserve">
+    <value>الأحدث إسنادًا</value>
+  </data>
+  <data name="PersonTaskGroupKindOverdue" xml:space="preserve">
+    <value>متأخرة</value>
+  </data>
+  <data name="PersonTaskGroupKindThisWeek" xml:space="preserve">
+    <value>هذا الأسبوع</value>
+  </data>
+  <data name="PersonTaskGroupKindLater" xml:space="preserve">
+    <value>لاحقًا</value>
+  </data>
+  <data name="PersonTaskGroupKindNoDueDate" xml:space="preserve">
+    <value>بدون تاريخ استحقاق</value>
+  </data>
+  <data name="PushChoices" xml:space="preserve">
+    <value>ما يُرسَل</value>
+  </data>
+  <data name="PushChoicesHint" xml:space="preserve">
+    <value>تسري اختياراتك على كل أجهزتك، ولا يراها سواك. ويصل كل شيء إلى الوارد في كل الأحوال.</value>
+  </data>
+  <data name="PushOffForEveryone" xml:space="preserve">
+    <value>أوقف مسؤول مساحة العمل الإشعارات الفورية للجميع. وتبقى أجهزتك واختياراتك محفوظة.</value>
+  </data>
+  <data name="NoticeTopicAssignedToMe" xml:space="preserve">
+    <value>المسندة إليّ</value>
+  </data>
+  <data name="NoticeTopicTeamIntake" xml:space="preserve">
+    <value>طلبات الفريق</value>
+  </data>
+  <data name="NoticeTopicReviewsForMe" xml:space="preserve">
+    <value>مراجعات بانتظاري</value>
+  </data>
+  <data name="NoticeTopicWaitingOnOthers" xml:space="preserve">
+    <value>بانتظار الآخرين</value>
+  </data>
+  <data name="NoticeTopicMentions" xml:space="preserve">
+    <value>ذكرك، أو ذكر فريق تقوده أو توزّع طلباته</value>
+  </data>
+  <data name="NoticeTopicRestOfActivity" xml:space="preserve">
+    <value>بقية النشاط</value>
+  </data>
+  <data name="OrganisationSettingPushMessages" xml:space="preserve">
+    <value>الإشعارات الفورية</value>
+  </data>
+  <data name="PushMessagesHint" xml:space="preserve">
+    <value>إيقافها يوقف الإشعارات الفورية للجميع ويُسقط ما ينتظر الإرسال منها. وتبقى أجهزة الجميع واختياراتهم محفوظة.</value>
+  </data>
+  <data name="OrganisationSettingReminderHour" xml:space="preserve">
+    <value>ساعة التذكير</value>
+  </data>
+  <data name="ReminderHourHint" xml:space="preserve">
+    <value>تصل تذكيرات المواعيد إلى الوارد من بداية اليوم، وتُرسل إشعارات فورية ابتداءً من هذه الساعة بتوقيت المنظمة.</value>
+  </data>
+  <data name="RefusalPushTurnedOff" xml:space="preserve">
+    <value>أوقف مسؤول مساحة العمل الإشعارات الفورية للجميع.</value>
+  </data>
+  <data name="RefusalUnknownNoticeTopic" xml:space="preserve">
+    <value>لا يعرف Hasana هذا الاختيار. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalInvalidReminderHour" xml:space="preserve">
+    <value>اختر ساعة من ساعات اليوم.</value>
+  </data>
+  <data name="RefusalInvalidActivityGrid" xml:space="preserve">
+    <value>لا يُعرض العمل المنجز لتلك السنة أو ذلك اليوم. اختر غيره.</value>
+  </data>
+  <data name="FinishedWork" xml:space="preserve">
+    <value>العمل المنجز</value>
+  </data>
+  <data name="FinishedWorkPeriod" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="FinishedWorkDay" xml:space="preserve">
+    <value>{0}: {1} ({2})</value>
+  </data>
+  <data name="FinishedWorkQuietDay" xml:space="preserve">
+    <value>{0}: لم يُنجز شيء</value>
+  </data>
+  <data name="FinishedWorkNone" xml:space="preserve">
+    <value>لم يُنجز شيء في هذا اليوم.</value>
+  </data>
+  <data name="FinishedWorkLess" xml:space="preserve">
+    <value>أقل</value>
+  </data>
+  <data name="FinishedWorkMore" xml:space="preserve">
+    <value>أكثر</value>
+  </data>
+  <data name="FinishedWorkClosedTask" xml:space="preserve">
+    <value>أغلق {0} بالحالة «{1}»</value>
+  </data>
+  <data name="FinishedWorkPostedStatusUpdate" xml:space="preserve">
+    <value>نشر تحديث الحالة «{0}» في {1}</value>
+  </data>
+  <data name="FinishedWorkCompletedProject" xml:space="preserve">
+    <value>أكمل المشروع {0}</value>
+  </data>
+  <data name="FinishedWorkReopenedProject" xml:space="preserve">
+    <value>أعاد فتح المشروع {0}</value>
+  </data>
+  <data name="FinishedWorkTotalZero" xml:space="preserve">
+    <value>لم يُنجز شيء</value>
+  </data>
+  <data name="FinishedWorkTotalOne" xml:space="preserve">
+    <value>عمل منجز واحد</value>
+  </data>
+  <data name="FinishedWorkTotalTwo" xml:space="preserve">
+    <value>عملان منجزان</value>
+  </data>
+  <data name="FinishedWorkTotalFew" xml:space="preserve">
+    <value>{0} أعمال منجزة</value>
+  </data>
+  <data name="FinishedWorkTotalMany" xml:space="preserve">
+    <value>{0} عملًا منجزًا</value>
+  </data>
+  <data name="FinishedWorkTotalOther" xml:space="preserve">
+    <value>{0} عمل منجز</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedOne" xml:space="preserve">
+    <value>مهمة مغلقة واحدة</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedTwo" xml:space="preserve">
+    <value>مهمتان مغلقتان</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedFew" xml:space="preserve">
+    <value>{0} مهام مغلقة</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedMany" xml:space="preserve">
+    <value>{0} مهمة مغلقة</value>
+  </data>
+  <data name="FinishedWorkKindTaskClosedOther" xml:space="preserve">
+    <value>{0} مهمة مغلقة</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedOne" xml:space="preserve">
+    <value>معلم محقَّق واحد</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedTwo" xml:space="preserve">
+    <value>معلمان محقَّقان</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedFew" xml:space="preserve">
+    <value>{0} معالم محقَّقة</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedMany" xml:space="preserve">
+    <value>{0} معلمًا محقَّقًا</value>
+  </data>
+  <data name="FinishedWorkKindMilestoneReachedOther" xml:space="preserve">
+    <value>{0} معلم محقَّق</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedOne" xml:space="preserve">
+    <value>تحديث حالة واحد</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedTwo" xml:space="preserve">
+    <value>تحديثا حالة</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedFew" xml:space="preserve">
+    <value>{0} تحديثات حالة</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedMany" xml:space="preserve">
+    <value>{0} تحديث حالة</value>
+  </data>
+  <data name="FinishedWorkKindStatusUpdatePostedOther" xml:space="preserve">
+    <value>{0} تحديث حالة</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedOne" xml:space="preserve">
+    <value>مشروع مكتمل واحد</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedTwo" xml:space="preserve">
+    <value>مشروعان مكتملان</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedFew" xml:space="preserve">
+    <value>{0} مشاريع مكتملة</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedMany" xml:space="preserve">
+    <value>{0} مشروعًا مكتملًا</value>
+  </data>
+  <data name="FinishedWorkKindProjectCompletedOther" xml:space="preserve">
+    <value>{0} مشروع مكتمل</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedOne" xml:space="preserve">
+    <value>مشروع أُعيد فتحه</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedTwo" xml:space="preserve">
+    <value>مشروعان أُعيد فتحهما</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedFew" xml:space="preserve">
+    <value>{0} مشاريع أُعيد فتحها</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedMany" xml:space="preserve">
+    <value>{0} مشروعًا أُعيد فتحه</value>
+  </data>
+  <data name="FinishedWorkKindProjectReopenedOther" xml:space="preserve">
+    <value>{0} مشروع أُعيد فتحه</value>
+  </data>
+  <data name="FinishedWorkPrivateOne" xml:space="preserve">
+    <value>عنصر خاص واحد</value>
+  </data>
+  <data name="FinishedWorkPrivateTwo" xml:space="preserve">
+    <value>عنصران خاصان</value>
+  </data>
+  <data name="FinishedWorkPrivateFew" xml:space="preserve">
+    <value>{0} عناصر خاصة</value>
+  </data>
+  <data name="FinishedWorkPrivateMany" xml:space="preserve">
+    <value>{0} عنصرًا خاصًا</value>
+  </data>
+  <data name="FinishedWorkPrivateOther" xml:space="preserve">
+    <value>{0} عنصر خاص</value>
+  </data>
+  <data name="RefusalNotWizardRound" xml:space="preserve">
+    <value>هذا الملف ليس مجموعة أسئلة للإجابة.</value>
+  </data>
+  <data name="RefusalInvalidWizardAnswer" xml:space="preserve">
+    <value>لا يقبل هذا السؤال تلك الإجابة.</value>
+  </data>
+  <data name="RefusalWizardAnswerTooLong" xml:space="preserve">
+    <value>لا يمكن أن تتجاوز الإجابة أو الملاحظة 10,000 حرف.</value>
+  </data>
+  <data name="RefusalWizardAnswersRemovalNotAllowed" xml:space="preserve">
+    <value>لا يمكن إزالة هذه الإجابات إلا لمن أجاب بها أو لمشرف مساحة العمل.</value>
+  </data>
+  <data name="WizardViewReadable" xml:space="preserve">
+    <value>الإجابات</value>
+  </data>
+  <data name="WizardViewCode" xml:space="preserve">
+    <value>الشيفرة</value>
+  </data>
+  <data name="WizardQuestions" xml:space="preserve">
+    <value>الأسئلة</value>
+  </data>
+  <data name="WizardAnswered" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="WizardFinish" xml:space="preserve">
+    <value>إنهاء</value>
+  </data>
+  <data name="WizardFinishAgain" xml:space="preserve">
+    <value>إنهاء من جديد</value>
+  </data>
+  <data name="WizardNotSaved" xml:space="preserve">
+    <value>لم تُحفظ إجابتك الأخيرة بعد.</value>
+  </data>
+  <data name="WizardNotFinished" xml:space="preserve">
+    <value>تعذّر إنهاء إجاباتك.</value>
+  </data>
+  <data name="WizardPlace" xml:space="preserve">
+    <value>السؤال {0} من {1}</value>
+  </data>
+  <data name="WizardReview" xml:space="preserve">
+    <value>المراجعة والإنهاء</value>
+  </data>
+  <data name="WizardMarkAnswered" xml:space="preserve">
+    <value>تمت الإجابة</value>
+  </data>
+  <data name="WizardMarkOpen" xml:space="preserve">
+    <value>بلا إجابة</value>
+  </data>
+  <data name="WizardBack" xml:space="preserve">
+    <value>السابق</value>
+  </data>
+  <data name="WizardNext" xml:space="preserve">
+    <value>التالي</value>
+  </data>
+  <data name="WizardSkip" xml:space="preserve">
+    <value>تخطٍّ</value>
+  </data>
+  <data name="WizardFinished" xml:space="preserve">
+    <value>أنهيت إجاباتك</value>
+  </data>
+  <data name="WizardFinishedHint" xml:space="preserve">
+    <value>إجاباتك على المهمة ليراها كل من يقرؤها. يمكنك تعديلها وإنهاؤها من جديد.</value>
+  </data>
+  <data name="WizardChangedHint" xml:space="preserve">
+    <value>عدّلت إجاباتك. تبقى الإجابات السابقة على المهمة إلى أن تنهيها من جديد.</value>
+  </data>
+  <data name="WizardFinishHint" xml:space="preserve">
+    <value>عند الإنهاء تُضاف إجاباتك ملفًا إلى المهمة. وحتى ذلك الحين لا يرى الآخرون إلا عدد ما أجبت عنه.</value>
+  </data>
+  <data name="WizardAllAnswered" xml:space="preserve">
+    <value>أجبت عن كل الأسئلة</value>
+  </data>
+  <data name="WizardSomeOpen" xml:space="preserve">
+    <value>هذه الأسئلة ما زالت بلا إجابة</value>
+  </data>
+  <data name="WizardOpenAnswers" xml:space="preserve">
+    <value>فتح ملف الإجابات</value>
+  </data>
+  <data name="WizardRecommended" xml:space="preserve">
+    <value>موصى به</value>
+  </data>
+  <data name="WizardUseRecommended" xml:space="preserve">
+    <value>استخدام القيمة الموصى بها {0}</value>
+  </data>
+  <data name="WizardBecause" xml:space="preserve">
+    <value>السبب: {0}</value>
+  </data>
+  <data name="WizardOwnAnswer" xml:space="preserve">
+    <value>إجابتك الخاصة</value>
+  </data>
+  <data name="WizardClear" xml:space="preserve">
+    <value>مسح الإجابة</value>
+  </data>
+  <data name="WizardNote" xml:space="preserve">
+    <value>ملاحظة</value>
+  </data>
+  <data name="WizardAddNote" xml:space="preserve">
+    <value>إضافة ملاحظة</value>
+  </data>
+  <data name="WizardRange" xml:space="preserve">
+    <value>من {0} إلى {1}</value>
+  </data>
+  <data name="WizardRangeStep" xml:space="preserve">
+    <value>من {0} إلى {1}، بخطوات من {2}</value>
+  </data>
+  <data name="WizardAnswersFrom" xml:space="preserve">
+    <value>إجابات {0}</value>
+  </data>
+  <data name="WizardAnswersFromUnknown" xml:space="preserve">
+    <value>إجابات من شخص غير معروف</value>
+  </data>
+  <data name="WizardAnswer" xml:space="preserve">
+    <value>الإجابة</value>
+  </data>
+  <data name="WizardContinue" xml:space="preserve">
+    <value>متابعة</value>
+  </data>
+  <data name="WizardChange" xml:space="preserve">
+    <value>تعديل الإجابات</value>
+  </data>
+  <data name="WizardActionOn" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="WizardFinishedMark" xml:space="preserve">
+    <value>انتهى</value>
+  </data>
+  <data name="WizardFinishedBy" xml:space="preserve">
+    <value>فتح الإجابات المنتهية لـ{0}</value>
+  </data>
+  <data name="WizardProblemAt" xml:space="preserve">
+    <value>السؤال {0}: {1}</value>
+  </data>
+  <data name="WizardProblemKindNotOnTask" xml:space="preserve">
+    <value>لا يمكن الإجابة عن الأسئلة إلا إذا كان ملفها على المهمة نفسها، لذا يُعرض هذا الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindBackup" xml:space="preserve">
+    <value>هذه نسخة احتياطية من عدة جولات، لذا تُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindBrainstorm" xml:space="preserve">
+    <value>هذه جلسة عصف ذهني لا تعرضها حسنة، لذا تُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindBareList" xml:space="preserve">
+    <value>هذه قائمة أسئلة بلا عنوان، لذا تُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindMissingTitle" xml:space="preserve">
+    <value>لا عنوان لهذه الأسئلة، لذا تُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongVersion" xml:space="preserve">
+    <value>تعذّرت قراءة إصدار المعالج الذي يطلبه هذا الملف، لذا يُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindNoQuestions" xml:space="preserve">
+    <value>لا أسئلة في هذا الملف، لذا يُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindMissingWords" xml:space="preserve">
+    <value>المعرّف أو القسم أو العنوان مفقود أو أطول من اللازم، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindRepeatedId" xml:space="preserve">
+    <value>تكرّر معرّف مرتين، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindUnknownType" xml:space="preserve">
+    <value>نوعه غير معروف، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindRanking" xml:space="preserve">
+    <value>لا تعرض حسنة أسئلة الترتيب، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindBracket" xml:space="preserve">
+    <value>لا تعرض حسنة أسئلة التصفيات، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindEvidence" xml:space="preserve">
+    <value>لا تعرض حسنة الأدلة المرفقة بالأسئلة، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindPopup" xml:space="preserve">
+    <value>لا تعرض حسنة التفاصيل المنبثقة، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindMissingOptions" xml:space="preserve">
+    <value>لا خيارات فيه، أو في أحدها اسم مفقود، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindRepeatedOption" xml:space="preserve">
+    <value>فيه خياران بالاسم نفسه، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindTooManyCards" xml:space="preserve">
+    <value>فيه أكثر من ثلاثة خيارات لها وصف، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongRange" xml:space="preserve">
+    <value>أصغر عدد أو أكبر عدد أو الخطوة مفقود أو خاطئ، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongRows" xml:space="preserve">
+    <value>صفوفه مفقودة، أو لخياراته أوصاف، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongFollowUp" xml:space="preserve">
+    <value>فيه سؤال متابعة لا يناسبه، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardNotChecked" xml:space="preserve">
+    <value>تعذّر على حسنة التحقق مما إذا كان في هذا الملف أسئلة، لذا يُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongRecommendation" xml:space="preserve">
+    <value>يوصي بإجابة ليست من إجاباته، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindTooLarge" xml:space="preserve">
+    <value>هذا الملف أكبر من أن يُعرض أسئلةً.</value>
+  </data>
+  <data name="WizardPeopleOf" xml:space="preserve">
+    <value>من أجاب عن {0}</value>
+  </data>
+  <data name="WizardFinishedCountZero" xml:space="preserve">
+    <value>لم ينهِ أحد</value>
+  </data>
+  <data name="WizardFinishedCountOne" xml:space="preserve">
+    <value>أنهى شخص واحد</value>
+  </data>
+  <data name="WizardFinishedCountTwo" xml:space="preserve">
+    <value>أنهى شخصان</value>
+  </data>
+  <data name="WizardFinishedCountFew" xml:space="preserve">
+    <value>أنهى {0} أشخاص</value>
+  </data>
+  <data name="WizardFinishedCountMany" xml:space="preserve">
+    <value>أنهى {0} شخصًا</value>
+  </data>
+  <data name="WizardFinishedCountOther" xml:space="preserve">
+    <value>أنهى {0} شخص</value>
+  </data>
+  <data name="WizardProblemKindWrongPart" xml:space="preserve">
+    <value>فيه جزء ليس من النوع المتوقع، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>حاول مرة أخرى</value>
+  </data>
+  <data name="WizardQuestionCountZero" xml:space="preserve">
+    <value>لا أسئلة</value>
+  </data>
+  <data name="WizardQuestionCountOne" xml:space="preserve">
+    <value>سؤال واحد</value>
+  </data>
+  <data name="WizardQuestionCountTwo" xml:space="preserve">
+    <value>سؤالان</value>
+  </data>
+  <data name="WizardQuestionCountFew" xml:space="preserve">
+    <value>{0} أسئلة</value>
+  </data>
+  <data name="WizardQuestionCountMany" xml:space="preserve">
+    <value>{0} سؤالًا</value>
+  </data>
+  <data name="WizardQuestionCountOther" xml:space="preserve">
+    <value>{0} سؤال</value>
+  </data>
+  <data name="RefusalSelectionRefused" xml:space="preserve">
+    <value>بعض هذه المهام يمنع التغيير. لم يتغير شيء.</value>
+  </data>
+  <data name="RefusalTooManySelected" xml:space="preserve">
+    <value>حدد 100 مهمة على الأكثر في المرة الواحدة.</value>
+  </data>
+  <data name="RefusalTagNotOffered" xml:space="preserve">
+    <value>لا يوجد هذا الوسم في أي من مشاريع المهمة.</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>المهام المحددة</value>
+  </data>
+  <data name="TasksSelectedOne" xml:space="preserve">
+    <value>مهمة واحدة محددة</value>
+  </data>
+  <data name="TasksSelectedTwo" xml:space="preserve">
+    <value>مهمتان محددتان</value>
+  </data>
+  <data name="TasksSelectedFew" xml:space="preserve">
+    <value>{0} مهام محددة</value>
+  </data>
+  <data name="TasksSelectedMany" xml:space="preserve">
+    <value>{0} مهمة محددة</value>
+  </data>
+  <data name="TasksSelectedOther" xml:space="preserve">
+    <value>{0} مهمة محددة</value>
+  </data>
+  <data name="SelectionIsFull" xml:space="preserve">
+    <value>يمكنك تحديد {0} مهمة على الأكثر. لم يُحدَّد الباقي.</value>
+  </data>
+  <data name="SelectAllTasks" xml:space="preserve">
+    <value>تحديد كل المهام</value>
+  </data>
+  <data name="ClearSelection" xml:space="preserve">
+    <value>إلغاء التحديد</value>
+  </data>
+  <data name="TakeTagOff" xml:space="preserve">
+    <value>إزالة وسم</value>
+  </data>
+  <data name="SelectionNoTags" xml:space="preserve">
+    <value>لا وسوم متاحة في مشاريع هذه المهام.</value>
+  </data>
+  <data name="CopyNamesAndLinks" xml:space="preserve">
+    <value>نسخ الأسماء والروابط</value>
+  </data>
+  <data name="LinksCopiedOne" xml:space="preserve">
+    <value>نُسخت مهمة واحدة</value>
+  </data>
+  <data name="LinksCopiedTwo" xml:space="preserve">
+    <value>نُسخت مهمتان</value>
+  </data>
+  <data name="LinksCopiedFew" xml:space="preserve">
+    <value>نُسخت {0} مهام</value>
+  </data>
+  <data name="LinksCopiedMany" xml:space="preserve">
+    <value>نُسخت {0} مهمة</value>
+  </data>
+  <data name="LinksCopiedOther" xml:space="preserve">
+    <value>نُسخت {0} مهمة</value>
+  </data>
+  <data name="LinksNotCopied" xml:space="preserve">
+    <value>منع المتصفح النسخ.</value>
+  </data>
+  <data name="DeleteTasksOne" xml:space="preserve">
+    <value>حذف مهمة واحدة؟</value>
+  </data>
+  <data name="DeleteTasksTwo" xml:space="preserve">
+    <value>حذف مهمتين؟</value>
+  </data>
+  <data name="DeleteTasksFew" xml:space="preserve">
+    <value>حذف {0} مهام؟</value>
+  </data>
+  <data name="DeleteTasksMany" xml:space="preserve">
+    <value>حذف {0} مهمة؟</value>
+  </data>
+  <data name="DeleteTasksOther" xml:space="preserve">
+    <value>حذف {0} مهمة؟</value>
+  </data>
+  <data name="DeleteTasksSubtasksOne" xml:space="preserve">
+    <value>تُحذف معها مهمة فرعية واحدة.</value>
+  </data>
+  <data name="DeleteTasksSubtasksTwo" xml:space="preserve">
+    <value>تُحذف معها مهمتان فرعيتان.</value>
+  </data>
+  <data name="DeleteTasksSubtasksFew" xml:space="preserve">
+    <value>تُحذف معها {0} مهام فرعية.</value>
+  </data>
+  <data name="DeleteTasksSubtasksMany" xml:space="preserve">
+    <value>تُحذف معها {0} مهمة فرعية.</value>
+  </data>
+  <data name="DeleteTasksSubtasksOther" xml:space="preserve">
+    <value>تُحذف معها {0} مهمة فرعية.</value>
+  </data>
+  <data name="DeleteTasksIntro" xml:space="preserve">
+    <value>تخرج من كل المشاريع. يستطيع مدير مساحة العمل استعادتها خلال {0} يومًا، ولا يُبلَّغ أحد.</value>
+  </data>
+  <data name="SelectionWhileWaitingOne" xml:space="preserve">
+    <value>ما زالت مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingTwo" xml:space="preserve">
+    <value>ما زالت مهمتان محددتان تنتظران مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingFew" xml:space="preserve">
+    <value>ما زالت {0} مهام محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingMany" xml:space="preserve">
+    <value>ما زالت {0} مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingOther" xml:space="preserve">
+    <value>ما زالت {0} مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionBlocked" xml:space="preserve">
+    <value>بعض المهام يمنع ذلك</value>
+  </data>
+  <data name="SelectionBlockedHint" xml:space="preserve">
+    <value>يشمل التغيير كل المهام المحددة أو لا يشمل أيًّا منها.</value>
+  </data>
+  <data name="SelectionBlockedUnseenOne" xml:space="preserve">
+    <value>مهمة محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="SelectionBlockedUnseenTwo" xml:space="preserve">
+    <value>مهمتان محددتان لم تعودا موجودتين أو لم يعد بإمكانك رؤيتهما.</value>
+  </data>
+  <data name="SelectionBlockedUnseenFew" xml:space="preserve">
+    <value>{0} مهام محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="SelectionBlockedUnseenMany" xml:space="preserve">
+    <value>{0} مهمة محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="SelectionBlockedUnseenOther" xml:space="preserve">
+    <value>{0} مهمة محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisOne" xml:space="preserve">
+    <value>حُددت مهمة واحدة. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisTwo" xml:space="preserve">
+    <value>حُددت مهمتان. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisFew" xml:space="preserve">
+    <value>حُددت {0} مهام. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisMany" xml:space="preserve">
+    <value>حُددت {0} مهمة. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisOther" xml:space="preserve">
+    <value>حُددت {0} مهمة. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="ShortcutsForSelecting" xml:space="preserve">
+    <value>تحديد المهام</value>
+  </data>
+  <data name="SelectingHint" xml:space="preserve">
+    <value>{0} مع النقر يضيف مهمة أو يزيلها، وShift مع النقر يحدد نطاقًا.</value>
+  </data>
+  <data name="ShortcutSelectUp" xml:space="preserve">
+    <value>التحديد إلى أعلى</value>
+  </data>
+  <data name="ShortcutSelectDown" xml:space="preserve">
+    <value>التحديد إلى أسفل</value>
+  </data>
+  <data name="ShortcutCopySelection" xml:space="preserve">
+    <value>نسخ أسماء المهام المحددة وروابطها</value>
+  </data>
+  <data name="RuleOnlyIf" xml:space="preserve">
+    <value>فقط إذا</value>
+  </data>
+  <data name="RuleNoConditions" xml:space="preserve">
+    <value>دائمًا. لا شروط.</value>
+  </data>
+  <data name="RuleConditionsHint" xml:space="preserve">
+    <value>تُفحص مرة واحدة، بعد التغيير وقبل الإجراء الأول.</value>
+  </data>
+  <data name="RuleConditionToChoose" xml:space="preserve">
+    <value>(لم يُختر بعد)</value>
+  </data>
+  <data name="RuleAnd" xml:space="preserve">
+    <value>و</value>
+  </data>
+  <data name="RuleOr" xml:space="preserve">
+    <value>أو</value>
+  </data>
+  <data name="RuleGroupAny" xml:space="preserve">
+    <value>أي من:</value>
+  </data>
+  <data name="RuleGroupAll" xml:space="preserve">
+    <value>كل من:</value>
+  </data>
+  <data name="RuleGroupEnd" xml:space="preserve">
+    <value>نهاية المجموعة</value>
+  </data>
+  <data name="RuleMatchesZero" xml:space="preserve">
+    <value>لا مهام مفتوحة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesOne" xml:space="preserve">
+    <value>مهمة مفتوحة واحدة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesTwo" xml:space="preserve">
+    <value>مهمتان مفتوحتان تطابقان الآن.</value>
+  </data>
+  <data name="RuleMatchesFew" xml:space="preserve">
+    <value>{0} مهام مفتوحة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesMany" xml:space="preserve">
+    <value>{0} مهمة مفتوحة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesOther" xml:space="preserve">
+    <value>{0} مهمة مفتوحة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesStay" xml:space="preserve">
+    <value>تبقى المهام كما هي: تبدأ القاعدة مع التغيير التالي.</value>
+  </data>
+  <data name="RuleOnSubtasks" xml:space="preserve">
+    <value>التشغيل على المهام الفرعية أيضًا</value>
+  </data>
+  <data name="RuleOnSubtasksHint" xml:space="preserve">
+    <value>المهام الفرعية بكل مستوياتها. المهمة الفرعية المضافة إلى المشروع نفسه تُحسب دائمًا.</value>
+  </data>
+  <data name="RuleByRules" xml:space="preserve">
+    <value>السماح لقواعد أخرى بتشغيلها</value>
+  </data>
+  <data name="RuleByRulesHint" xml:space="preserve">
+    <value>لا تعمل مرة أخرى بسبب تغييرها هي.</value>
+  </data>
+  <data name="RuleRunsOnSubtasks" xml:space="preserve">
+    <value>تعمل على المهام الفرعية أيضًا.</value>
+  </data>
+  <data name="RuleSkipsSubtasks" xml:space="preserve">
+    <value>تترك المهام الفرعية، إلا ما أُضيف منها إلى المشروع نفسه.</value>
+  </data>
+  <data name="RuleSetOffByRules" xml:space="preserve">
+    <value>يمكن لقواعد أخرى أن تشغّلها.</value>
+  </data>
+  <data name="RuleNotSetOffByRules" xml:space="preserve">
+    <value>لا تشغّلها قواعد أخرى.</value>
+  </data>
+  <data name="RuleRuns" xml:space="preserve">
+    <value>مرات التشغيل</value>
+  </data>
+  <data name="RuleRunsCount" xml:space="preserve">
+    <value>مرات التشغيل ({0})</value>
+  </data>
+  <data name="RuleRunsHint" xml:space="preserve">
+    <value>آخر 30 يومًا، الأحدث أولًا.</value>
+  </data>
+  <data name="NoRuleRuns" xml:space="preserve">
+    <value>لا تشغيل منذ 30 يومًا</value>
+  </data>
+  <data name="NoRuleRunsYet" xml:space="preserve">
+    <value>لا تشغيل في آخر 30 يومًا.</value>
+  </data>
+  <data name="RuleRunsMore" xml:space="preserve">
+    <value>عرض مرات أقدم</value>
+  </data>
+  <data name="RuleRunsNewest" xml:space="preserve">
+    <value>لا تُعرض إلا أحدث {0} مرة.</value>
+  </data>
+  <data name="RuleRunTask" xml:space="preserve">
+    <value>المهمة</value>
+  </data>
+  <data name="RuleRunAt" xml:space="preserve">
+    <value>وقت التشغيل</value>
+  </data>
+  <data name="RuleRunCause" xml:space="preserve">
+    <value>ما الذي شغّلها</value>
+  </data>
+  <data name="RuleRunDid" xml:space="preserve">
+    <value>ما فعلته</value>
+  </data>
+  <data name="RuleLastRan" xml:space="preserve">
+    <value>آخر تشغيل {0}</value>
+  </data>
+  <data name="RuleSkippedAction" xml:space="preserve">
+    <value>تخطّت إجراءً</value>
+  </data>
+  <data name="RuleActionNumber" xml:space="preserve">
+    <value>الإجراء {0}</value>
+  </data>
+  <data name="RuleActionDone" xml:space="preserve">
+    <value>تم:</value>
+  </data>
+  <data name="RuleActionSkipped" xml:space="preserve">
+    <value>تم التخطي</value>
+  </data>
+  <data name="RuleActionSkippedFor" xml:space="preserve">
+    <value>تم التخطي: {0}</value>
+  </data>
+  <data name="RuleSkippedUnknownSection" xml:space="preserve">
+    <value>أُزيل القسم.</value>
+  </data>
+  <data name="RuleSkippedTaskNotInProject" xml:space="preserve">
+    <value>المشروع لا يضم هذه المهمة مباشرة.</value>
+  </data>
+  <data name="RuleSkippedRuleDateMoved" xml:space="preserve">
+    <value>تغيّر التاريخ أو أُوقف مؤقتًا، أو أُغلقت المهمة أو خرجت من المشروع، قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleSwitchedOff" xml:space="preserve">
+    <value>أُوقفت القاعدة قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleChanged" xml:space="preserve">
+    <value>تغيّرت القاعدة قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
+    <value>اكتمل المشروع قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
+    <value>لم تصل القاعدة إلى هذا الإجراء.</value>
+  </data>
+  <data name="RuleTriggerKindAddedToProjectCause" xml:space="preserve">
+    <value>أُضيفت إلى المشروع</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionCause" xml:space="preserve">
+    <value>نُقلت إلى قسم</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetCause" xml:space="preserve">
+    <value>ضُبطت الحالة</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToPersonCause" xml:space="preserve">
+    <value>أُسندت إلى شخص</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToTeamCause" xml:space="preserve">
+    <value>أُسندت إلى فريق</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeCause" xml:space="preserve">
+    <value>وصلت إلى طلبات فريق</value>
+  </data>
+  <data name="RuleTriggerKindFieldChangedCause" xml:space="preserve">
+    <value>تغيّر حقل</value>
+  </data>
+  <data name="RuleTriggerKindTagAddedCause" xml:space="preserve">
+    <value>أُضيف وسم</value>
+  </data>
+  <data name="RuleTriggerKindTagRemovedCause" xml:space="preserve">
+    <value>أُزيل وسم</value>
+  </data>
+  <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
+    <value>تغيّر تاريخ</value>
+  </data>
+  <data name="RuleTriggerKindDateComingCause" xml:space="preserve">
+    <value>حلّ يومها</value>
+  </data>
+  <data name="DuplicateRule" xml:space="preserve">
+    <value>تكرار</value>
+  </data>
+  <data name="RuleCopyName" xml:space="preserve">
+    <value>{0} (نسخة)</value>
+  </data>
+  <data name="RuleCopied" xml:space="preserve">
+    <value>النسخة أسفل الأصل وتبدأ متوقفة.</value>
+  </data>
+  <data name="RuleMadeName" xml:space="preserve">
+    <value>{0} ← {1}</value>
+  </data>
+  <data name="RuleSavedBy" xml:space="preserve">
+    <value>حُفظت هذه القاعدة بواسطة {0}</value>
+  </data>
+  <data name="RuleGone" xml:space="preserve">
+    <value>حُذفت هذه القاعدة.</value>
+  </data>
+  <data name="RuleGoneUnsaved" xml:space="preserve">
+    <value>حُذفت هذه القاعدة، لذا لم تُحفظ تغييراتك.</value>
+  </data>
+  <data name="RuleExamples" xml:space="preserve">
+    <value>ابدأ من مثال</value>
+  </data>
+  <data name="RuleExamplesHint" xml:space="preserve">
+    <value>يُفتح معبأً. لا يُحفظ شيء حتى تحفظه.</value>
+  </data>
+  <data name="RuleExampleFinishedWork" xml:space="preserve">
+    <value>العمل المنتهي يُغلق نفسه</value>
+  </data>
+  <data name="RuleExampleStartDate" xml:space="preserve">
+    <value>يبدأ العمل في تاريخ بدئه</value>
+  </data>
+  <data name="RuleExampleNewWork" xml:space="preserve">
+    <value>العمل الجديد يذهب إلى قسم واحد</value>
+  </data>
+  <data name="RefusalRuleSavedMeanwhile" xml:space="preserve">
+    <value>حفظ أحدهم هذه القاعدة منذ فتحتها. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalRuleDateMoved" xml:space="preserve">
+    <value>تغيّر التاريخ الذي انتظرته هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRuleSwitchedOff" xml:space="preserve">
+    <value>أُوقفت هذه القاعدة أثناء عملها.</value>
+  </data>
+  <data name="RefusalRuleChanged" xml:space="preserve">
+    <value>تغيّرت هذه القاعدة أثناء عملها.</value>
+  </data>
+  <data name="RefusalRuleProjectCompleted" xml:space="preserve">
+    <value>اكتمل المشروع أثناء عمل هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRuleActionNotReached" xml:space="preserve">
+    <value>لم تصل القاعدة إلى هذا الإجراء.</value>
   </data>
 </root>

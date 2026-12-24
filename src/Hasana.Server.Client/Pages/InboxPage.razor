@@ -210,6 +210,10 @@
     [Parameter, SupplyParameterFromQuery(Name = InboxLink.ITEM_QUERY)]
     public long? Item { get; set; }
 
+    /// <summary>The ids of the other items the message that led here stands for; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = InboxLink.WITH_QUERY)]
+    public long[]? With { get; set; }
+
     /// <summary>The id of the Intake task the address opens beside the Intake view; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? IntakeTask { get; set; }
@@ -442,7 +446,7 @@
     private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
         _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.DayHeading(calendar.DayOf(item.At), calendar);
 
-    /// <summary>Opens the task of the item the address names beside the list and marks the item seen, reading the Inbox again for one that is not listed; one not listed then opens nothing.</summary>
+    /// <summary>Opens the task of the item the address names beside the list and marks the item seen, with the others its message stands for, reading the Inbox again for one that is not listed; one not listed then opens nothing.</summary>
     private async Task OpenAsync()
     {
         long? asked = Item;
@@ -457,7 +461,9 @@
         _openTaskId = opened?.TaskId;
         _openProjectId = opened?.ProjectId;
         FollowOpening();
-        if (opened is { IsNew: true } && IsFeed)
+        if (asked is { } itemId && With is { Length: > 0 } others)
+            await ActAsync(() => Inbox.MarkItemsSeenAsync([itemId, .. others], CancellationToken.None));
+        else if (opened is { IsNew: true } && IsFeed)
             await ActAsync(() => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None));
         if (opened is { TaskId: null } && PageOf(opened) is { } page)
             Navigation.NavigateTo(page);
@@ -468,7 +474,7 @@
     {
         (InboxPlace.Intake, { TeamId: { } teamId }) => IntakePage.PathOf(teamId),
         (InboxPlace.Portfolio or InboxPlace.GrantedItem, { PortfolioId: { } portfolioId }) => PortfolioLink.PathOf(portfolioId),
-        (InboxPlace.Goal, { GoalId: { } goalId }) => GoalLink.PathOf(goalId),
+        (InboxPlace.Goal or InboxPlace.GrantedItem, { GoalId: { } goalId }) => GoalLink.PathOf(goalId),
         (InboxPlace.ProjectOverview or InboxPlace.GrantedItem, { ProjectId: { } projectId }) => ProjectLink.OverviewPathOf(projectId),
         (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,

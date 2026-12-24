@@ -2,23 +2,29 @@
 @inherits NamedViewPageBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
+@using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Comments
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.ProjectTemplates
+@using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
+@inject ISelection Selection
 @inject IProjectOverviewService OverviewService
 @inject IOrganisationCalendar OrganisationCalendar
+@inject IRecentItems Recent
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -234,6 +240,7 @@ else
     private bool _isNameSelected;
     private int _paneKey;
     private bool _isMenuOpen;
+    private long? _keptProjectId;
 
     /// <summary>The id of the project the page shows.</summary>
     [Parameter]
@@ -254,6 +261,9 @@ else
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.TASK_QUERY)]
     public long? OpenTask { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
@@ -405,9 +415,15 @@ else
         return query;
     }
 
-    /// <summary>Has the address hold the day a Calendar view opened on.</summary>
+    /// <summary>Keeps the project among those opened last, and has the address hold the day a Calendar view opened on.</summary>
     protected override async Task OnLoadedAsync()
     {
+        if (Me is not null && _detail is not null && _keptProjectId != ProjectId)
+        {
+            _keptProjectId = ProjectId;
+            await Recent.AddAsync(Me.Id, new MentionLink(MentionKind.Project, ProjectId));
+        }
+
         if (!IsCalendar || _calendarDay is not null || IsAddressBehind)
             return;
 
@@ -470,19 +486,25 @@ else
     private Task FilterAsync(TaskFilter filter)
     {
         _filter = filter == OwnFilter ? null : filter;
-        return LoadAsync();
+        return LoadFilteredAsync();
     }
 
     private Task WindowDaysAsync(int days)
     {
         _windowDays = days;
         _since = null;
-        return LoadAsync();
+        return LoadFilteredAsync();
     }
 
     private Task SinceAsync(DateOnly? since)
     {
         _since = since;
+        return LoadFilteredAsync();
+    }
+
+    private Task LoadFilteredAsync()
+    {
+        Selection.Clear();
         return LoadAsync();
     }
 

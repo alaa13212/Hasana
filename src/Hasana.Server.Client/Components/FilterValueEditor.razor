@@ -60,6 +60,10 @@
     [Parameter, EditorRequired]
     public FilterChoices Choices { get; set; } = null!;
 
+    /// <summary>Whether the condition may compare with whoever reads.</summary>
+    [Parameter]
+    public bool HasReader { get; set; } = true;
+
     /// <summary>Runs once the value of <see cref="Condition" /> was changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
@@ -73,14 +77,16 @@
         FilterValueType.DueVersusRequested => Named<DueVersusRequested>(),
         FilterValueType.ProjectKind => Named<ProjectKind>(),
         FilterValueType.StatusUpdateValue => Named<StatusUpdateValue>(),
-        FilterValueType.Person => [new(FilterValues.ME, Localizer.Me(FilterValueType.Person)), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
-        FilterValueType.Team => [new(FilterValues.ME, Localizer.Me(FilterValueType.Team)), .. Of(Choices.Teams)],
+        FilterValueType.Person => [.. Me(FilterValueType.Person), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
+        FilterValueType.Team => [.. Me(FilterValueType.Team), .. Of(Choices.Teams)],
         FilterValueType.Project => Of(Choices.Projects),
         FilterValueType.Section => Of(Choices.Sections),
         FilterValueType.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
         _ => Choices.Fields.FirstOrDefault(custom => custom.Kind == Condition.CustomKind && string.Equals(custom.Name, Condition.CustomName, StringComparison.OrdinalIgnoreCase))?
             .Options.Select(option => new ChecklistItem(option, option)).ToList() ?? [],
     };
+
+    private ChecklistItem[] Me(FilterValueType type) => HasReader ? [new(FilterValues.ME, Localizer.Me(type))] : [];
 
     private static List<ChecklistItem> Of(IEnumerable<FilterChoice> choices) => choices.Select(choice => new ChecklistItem(choice.Id.ToInvariantString(), choice.Name)).ToList();
 

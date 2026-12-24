@@ -1,0 +1,21 @@
+<span class="section-tools select-tasks">
+    <MoreActionsMenu Id="@Id" Name="@Name" @bind-IsOpen="_isOpen">
+        <SelectTasksItem MenuId="@Id" Group="@Group"/>
+    </MoreActionsMenu>
+</span>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>What the element ids of the menu start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The name of the section, which the menu is called by.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The section whose tasks the menu selects, as their rows name it.</summary>
+    [Parameter, EditorRequired]
+    public string Group { get; set; } = string.Empty;
+}

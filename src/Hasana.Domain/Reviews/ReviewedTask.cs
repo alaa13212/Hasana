@@ -11,6 +11,9 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// <summary>Whether the task's Work review closed it, as Approved or as Rejected after a rejection: only a new round of the review reopens it.</summary>
     public bool IsClosedByReview => Reviews.Work?.IsClosing(Task.Status) ?? false;
 
+    /// <summary>Whether any Decision request is open or any deliverable waits on its reviewers.</summary>
+    private bool IsWaitedOn => Reviews.HasOpenDecision || Reviews.Work is { IsPending: true };
+
     private bool IsApprovedBefore { get; } = Reviews.IsWorkApproved;
 
     /// <summary>Applies a newly requested Work review and moves the task to the status the reviews come to.</summary>
@@ -254,11 +257,18 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// </summary>
     public ReviewActionDenial? CheckRuleStatus(WorkStatus to)
     {
-        if (Reviews.HasOpenDecision || Reviews.Work is { IsPending: true })
+        if (IsWaitedOn)
             return ReviewActionDenial.ReviewOrDecisionOpen;
 
         return IsRejectionAnswer(to) ? ReviewActionDenial.RejectedWorkNotCompleted : CheckManualStatus(to);
     }
+
+    /// <summary>
+    ///     Why a person may not set the task's status to <paramref name="to" /> together with others, or null when they may: what stops them for one task and, for Done, any open
+    ///     Decision request and a deliverable that waits on its reviewers.
+    /// </summary>
+    public ReviewActionDenial? CheckSelectedStatus(WorkStatus to) =>
+        to == WorkStatus.Done && IsWaitedOn ? ReviewActionDenial.ReviewOrDecisionOpen : CheckManualStatus(to);
 
     /// <summary>Whether <paramref name="to" /> is what the review panel offers after a rejection: rework as In progress, or closing as Rejected.</summary>
     private bool IsRejectionAnswer(WorkStatus to) =>

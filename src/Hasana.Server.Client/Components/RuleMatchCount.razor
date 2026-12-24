@@ -1,0 +1,25 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Filtering
+@using Hasana.Application.Rules
+@using Hasana.Server.Client.Extensions
+@inject IRuleService RuleService
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal" IsSmall="true"/>
+@if (Content.HasCompleteConditions && !IsMissing && _count is { } count)
+{
+    <p id="rule-matches" class="text-muted text-sm" role="status">@Localizer["RuleMatches".PluralKey(count), count] @Localizer["RuleMatchesStay"]</p>
+}
+
+@code {
+    private int? _count;
+
+    /// <summary>The Rule whose tasks are counted, those open now that it would be about.</summary>
+    [Parameter, EditorRequired]
+    public RuleForm Content { get; set; } = null!;
+
+    protected override ReadSource? LoadsFor => Content.HasCompleteConditions ? new ReadSource(Content, FilterAddress.Write(Content.Conditions), Content.CanRunOnSubtasks) : null;
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _count = await RuleService.CountMatchesAsync(new RuleMatchForm { ProjectId = Content.ProjectId, Conditions = Content.Conditions, CanRunOnSubtasks = Content.CanRunOnSubtasks }, cancellationToken);
+}

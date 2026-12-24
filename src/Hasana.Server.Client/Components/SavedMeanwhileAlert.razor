@@ -1,0 +1,25 @@
+@inherits SavedMeanwhileBase
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" role="alert" class="alert alert-warning alert-soft text-base-content flex w-full flex-wrap items-center gap-2">
+    <span class="min-w-0 flex-1 basis-56">@ChildContent <RelativeTime At="At"/></span>
+    @Warning
+    <div class="flex flex-wrap gap-2">
+        <ActionButton Id="save-mine" Class="btn-sm btn-warning" Text="@Localizer["SaveMineOverTheirs"]" OnClick="OnSaveMine"/>
+        <ActionButton Id="see-theirs" Class="btn-sm" Text="@Localizer["DropMineSeeTheirs"]" OnClick="OnSeeTheirs"/>
+    </div>
+</div>
+
+@code {
+    /// <summary>The alert's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Who saved what since it was read.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>When it was saved.</summary>
+    [Parameter, EditorRequired]
+    public DateTimeOffset At { get; set; }
+}

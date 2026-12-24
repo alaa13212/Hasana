@@ -30,7 +30,7 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
         Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default),
-            new ProjectForms(LAUNCH, CanChange: true, [new FormSummary(BANNER, "Banner request", false), new FormSummary(VIDEO, "طلب فيديو", true)]));
+            new ProjectForms(LAUNCH, CanChange: true, [new FormSummary(BANNER, "Banner request", false) { IntakeTeamName = "Art" }, new FormSummary(VIDEO, "طلب فيديو", true)]));
         Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM);
         Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default),
             content => content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList());
@@ -52,14 +52,15 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Closed", "Open to everyone in the organisation", "Each form sent becomes a task in the Intake of Art")]
-    [InlineData("ar", "مغلق", "مفتوح لكل من في المنظمة", "كل نموذج يُرسل يصبح مهمة في طلبات فريق Art")]
-    public void Whoever_changes_the_forms_sees_which_are_open_and_opens_and_closes_them(string code, string closed, string open, string sendsTo)
+    [InlineData("en", "Closed", "Open to everyone in the organisation", "Sends to Art's Intake", "Assigns nobody")]
+    [InlineData("ar", "مغلق", "مفتوح لكل من في المنظمة", "يُرسل إلى طلبات فريق Art", "لا يُسند إلى أحد")]
+    public void Whoever_changes_the_forms_sees_which_are_open_and_opens_and_closes_them(string code, string closed, string open, string sendsTo, string nobody)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectFormsPage> page = ShowForms();
 
-        Assert.Equal((closed, open, sendsTo), (page.Find($"#form-state-{BANNER}").TextContent, page.Find($"#form-state-{VIDEO}").TextContent, page.Find("#forms-send-to").TextContent));
+        Assert.Equal((closed, open), (page.Find($"#form-state-{BANNER}").TextContent, page.Find($"#form-state-{VIDEO}").TextContent));
+        Assert.Equal((sendsTo, nobody), (Flat(page.Find($"#form-target-{BANNER}").TextContent).Trim(), page.Find($"#form-target-{VIDEO}").TextContent.Trim()));
         Assert.Equal($"/projects/1/forms/{BANNER}", page.Find($"#form-{BANNER}").GetAttribute("href"));
         page.Find($"#form-actions-{BANNER}-button").Click();
         Assert.Empty(page.FindAll($"#form-visit-{BANNER}, #form-copy-{BANNER}"));
@@ -130,7 +131,7 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
 
-        Assert.Equal(assignee, page.Find("#form-task-assignee").TextContent);
+        Assert.Contains(assignee, Flat(page.Find("#form-task-assignee").TextContent));
         Assert.Contains(requester, page.Find("#form-task").TextContent);
         Assert.Equal(["What do you need?", "When do you need it?"], page.FindAll("#form-task .form-filler").Select(filler => filler.TextContent.Trim()));
         Assert.Contains(facts, page.Find("#form-questions li").TextContent);

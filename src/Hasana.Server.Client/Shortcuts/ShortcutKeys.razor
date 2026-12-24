@@ -1,4 +1,5 @@
 @implements IAsyncDisposable
+@using Hasana.Application.SignIn
 @using Hasana.Server.Client.Browser
 @inject IShortcuts Shortcuts
 @inject IBrowserShortcuts Browser
@@ -7,6 +8,7 @@
 @inject TimeProvider Clock
 
 <ShortcutList/>
+<CommandPalette @ref="_palette" Me="Me"/>
 <div id="shortcut-message" class="shortcut-message" role="status">
     @if (_words is not null)
     {
@@ -18,13 +20,14 @@
     private static readonly TimeSpan SHOWN_FOR = TimeSpan.FromSeconds(5);
 
     private IShortcutListener? _listener;
+    private CommandPalette _palette = null!;
     private Countdown _countdown = null!;
     private string? _words;
     private bool _isDisposed;
 
-    /// <summary>Whether the person's account has Shortcuts that are plain letters or signs on when the page opens.</summary>
+    /// <summary>The person signed in, whose account says whether plain letters, signs and Shift pressed twice work when the page opens.</summary>
     [Parameter, EditorRequired]
-    public bool HasLetters { get; set; }
+    public SignedInPerson Me { get; set; } = null!;
 
     public async ValueTask DisposeAsync()
     {
@@ -39,7 +42,7 @@
     protected override void OnInitialized()
     {
         _countdown = new Countdown(Clock, SHOWN_FOR, () => InvokeAsync(Forget));
-        Shortcuts.TurnLetters(HasLetters);
+        Shortcuts.TurnLetters(Me.HasLetterShortcuts);
         Shortcuts.Said += Show;
         Shortcuts.Changed += TurnLetters;
     }
@@ -64,6 +67,7 @@
         bool isLeftToRight = Language.Current.Direction == TextDirection.Ltr;
         return shortcut switch
         {
+            Shortcut.OpenPalette => _palette.OpenAsync(),
             Shortcut.GoToSearch => Elements.FocusAsync(SearchBox.ID),
             Shortcut.ShowList => Elements.ShowDialogAsync(ShortcutList.ID),
             Shortcut.GoHome => GoTo(Home.ROUTE),
@@ -79,6 +83,9 @@
             Shortcut.OpenRow => Shortcuts.Rows.OpenAsync(),
             Shortcut.MoveRowUp => Shortcuts.Rows.MoveAsync(true),
             Shortcut.MoveRowDown => Shortcuts.Rows.MoveAsync(false),
+            Shortcut.SelectUp => Shortcuts.Rows.SelectAsync(true),
+            Shortcut.SelectDown => Shortcuts.Rows.SelectAsync(false),
+            Shortcut.CopySelection => Shortcuts.Rows.CopyAsync(),
             _ => Task.CompletedTask,
         };
     }

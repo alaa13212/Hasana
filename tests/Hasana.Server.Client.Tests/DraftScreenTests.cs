@@ -456,8 +456,8 @@ public sealed class DraftScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Pictures you pasted stay on the task")]
-    [InlineData("ar", "تبقى الصور التي ألصقتها في المهمة")]
+    [InlineData("en", "Pictures and files you added stay on the task")]
+    [InlineData("ar", "تبقى الصور والملفات التي أضفتها في المهمة")]
     public void Discarding_a_description_draft_does_not_speak_of_removing_files(string code, string words)
     {
         UseLanguage(code);

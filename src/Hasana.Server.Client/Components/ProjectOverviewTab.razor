@@ -1,8 +1,10 @@
+@using Hasana.Application.ActivityGrids
 @using Hasana.Application.Filtering
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.ActivityGrids
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -61,6 +63,7 @@
         }
         <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
         <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="order-5"/>
+        <ActivityGrid @key="@($"grid-{ProjectId}")" Subject="new ActivityGridSubject(ActivityGridSubjectKind.Project, ProjectId)" Class="order-7"/>
         <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="order-8"/>
     </div>
     <div class="overview-side">

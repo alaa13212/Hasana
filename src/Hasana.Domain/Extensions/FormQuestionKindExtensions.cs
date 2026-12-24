@@ -12,6 +12,9 @@ public static class FormQuestionKindExtensions
     /// <summary>Whether the editor of the Form writes the options.</summary>
     public static bool HasWordedOptions(this FormQuestionKind kind) => kind is FormQuestionKind.SingleChoice or FormQuestionKind.MultipleChoice;
 
+    /// <summary>Whether an answer names one option, which may say which section the task goes in.</summary>
+    public static bool CanPickSection(this FormQuestionKind kind) => kind is FormQuestionKind.SingleChoice or FormQuestionKind.YesNo;
+
     /// <summary>The kind of Custom field an answer of <paramref name="kind" /> can fill; null for none.</summary>
     public static CustomFieldKind? FieldKind(this FormQuestionKind kind) => kind switch
     {

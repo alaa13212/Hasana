@@ -40,15 +40,11 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         return await items.ReadAsync(scope, items.ReadableBy(scope).Where(item => item.ArchivedAt != null).OrderByDescending(item => item.ArchivedAt).ThenByDescending(item => item.Id), cancellationToken);
     }
 
-    public async Task MarkQueueSeenAsync(InboxQueue queue, CancellationToken cancellationToken)
-    {
-        DateTimeOffset now = clock.GetUtcNow();
-        List<InboxItem> unseen = await ListedIn(await OwnAsync(cancellationToken)).Where(item => item.Queue == queue && item.SeenAt == null).ToListAsync(cancellationToken);
-        foreach (InboxItem item in unseen)
-            item.MarkSeen(now);
+    public async Task MarkQueueSeenAsync(InboxQueue queue, CancellationToken cancellationToken) =>
+        await MarkSeenAsync(ListedIn(await OwnAsync(cancellationToken)).Where(item => item.Queue == queue), cancellationToken);
 
-        await db.SaveChangesAsync(cancellationToken);
-    }
+    public async Task MarkItemsSeenAsync(long[] itemIds, CancellationToken cancellationToken) =>
+        await MarkSeenAsync((await OwnAsync(cancellationToken)).Where(item => itemIds.Contains(item.Id)), cancellationToken);
 
     public async Task MarkSeenAsync(long itemId, CancellationToken cancellationToken)
     {
@@ -76,6 +72,15 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     {
         InboxItem item = await FindAsync(itemId, cancellationToken);
         item.Restore();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task MarkSeenAsync(IQueryable<InboxItem> listed, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        foreach (InboxItem item in await listed.Where(item => item.SeenAt == null).ToListAsync(cancellationToken))
+            item.MarkSeen(now);
+
         await db.SaveChangesAsync(cancellationToken);
     }
 

@@ -29,4 +29,7 @@ public enum GoalActivityKind
 
     /// <summary>The way of measuring, the unit, the starting value or the target changed, from and to.</summary>
     MeasureChanged,
+
+    /// <summary>The visibility changed, from and to.</summary>
+    VisibilityChanged,
 }

@@ -1,8 +1,11 @@
 using Hasana.Application.Inbox;
+using Hasana.Application.Push;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.People;
+using Hasana.Domain.Push;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -13,30 +16,46 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Push;
 
-internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisibility visibility, IInboxItemReader items, IRichText richText) : IPushMessages
+internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisibility visibility, IInboxItemReader items, INoticeWriter writer, IRichText richText) : IPushMessages
 {
     private const int EXCERPT_LENGTH = 150;
 
     /// <summary>The most characters of a title.</summary>
     private const int MAX_TITLE_LENGTH = 500;
 
-    public async Task<PushMessage?> TryComposeAsync(long itemId, CancellationToken cancellationToken)
+    public async Task<PushMessage?> TryComposeAsync(IReadOnlyList<long> itemIds, CancellationToken cancellationToken)
     {
-        InboxItem? item = await db.InboxItems.AsNoTracking().Include(candidate => candidate.Recipient).Include(candidate => candidate.Comment).Include(candidate => candidate.StatusUpdateComment)
-            .Include(candidate => candidate.Verdict).Include(candidate => candidate.DecisionRounds).ThenInclude(link => link.DecisionRound)
-            .SingleOrDefaultAsync(candidate => candidate.Id == itemId && candidate.SeenAt == null && candidate.ArchivedAt == null && candidate.SnoozedUntil == null
-                                               && candidate.Recipient.DeactivatedAt == null, cancellationToken);
-        if (item is null)
+        List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Comment).Include(item => item.StatusUpdateComment)
+            .Include(item => item.Verdict).Include(item => item.DecisionRounds).ThenInclude(link => link.DecisionRound)
+            .Where(item => itemIds.Contains(item.Id) && item.SeenAt == null && item.ArchivedAt == null && item.SnoozedUntil == null && item.Recipient.DeactivatedAt == null)
+            .ToListAsync(cancellationToken);
+        if (unseen.Count == 0)
             return null;
 
-        actor.RecordAs(item.RecipientId);
+        Person recipient = unseen[0].Recipient;
+        List<PushChoice> chosen = await db.PushChoices.AsNoTracking().Where(choice => choice.PersonId == recipient.Id).ToListAsync(cancellationToken);
+        HashSet<NoticeTopic> sent = PushChoiceView.ListOf(chosen).Where(choice => choice.IsOn).Select(choice => choice.Topic).ToHashSet();
+        List<InboxItem> wanted = unseen.Where(item => sent.Contains(item.Topic)).ToList();
+        Dictionary<long, InboxItemView> waiting = await ReadWaitingAsync(recipient.Id, wanted, cancellationToken);
+        List<InboxItem> told = wanted.Where(item => waiting.ContainsKey(item.Id))
+            .OrderBy(item => NoticeFacts.WeightOf(item.Kind, item.Queue)).ThenByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id).ToList();
+        if (told is not [{ } first, .. { } others])
+            return null;
+
+        Language language = recipient.Language;
+        string[] body = [others.Count == 0 ? string.Empty : writer.WriteMore(others.Count, language), await ExcerptOfAsync(first, cancellationToken)];
+        return new PushMessage(waiting[first.Id].Text.CutTo(MAX_TITLE_LENGTH), string.Join('\n', body.Where(line => line.Length > 0)), InboxLink.PathOfMessage(told.Select(item => item.Id).ToList()),
+            language.Code, language.HtmlDirection, $"inbox-{first.Id.ToInvariantString()}");
+    }
+
+    /// <summary>Those of <paramref name="wanted" /> their recipient may still read and whose request still waits, by id.</summary>
+    private async Task<Dictionary<long, InboxItemView>> ReadWaitingAsync(long recipientId, IReadOnlyList<InboxItem> wanted, CancellationToken cancellationToken)
+    {
+        actor.RecordAs(recipientId);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        InboxItemView? view = (await items.ReadAsync(scope, items.ReadableBy(scope).Where(candidate => candidate.Id == itemId), cancellationToken)).SingleOrDefault();
-        if (view is null or { Standing.IsSettled: true })
-            return null;
-
-        Language language = item.Recipient.Language;
-        return new PushMessage(view.Text.CutTo(MAX_TITLE_LENGTH), await ExcerptOfAsync(item, cancellationToken), InboxLink.PathOf(InboxView.All, itemId), language.Code, language.HtmlDirection, $"inbox-{itemId.ToInvariantString()}");
+        long[] ids = wanted.Select(item => item.Id).ToArray();
+        return (await items.ReadAsync(scope, items.ReadableBy(scope).Where(item => ids.Contains(item.Id)), cancellationToken))
+            .Where(view => !view.Standing.IsSettled).ToDictionary(view => view.Id);
     }
 
     /// <summary>The start of the comment, the verdict's note or the question behind <paramref name="item" />; empty for none.</summary>

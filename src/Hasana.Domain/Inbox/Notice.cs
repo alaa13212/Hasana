@@ -60,7 +60,7 @@ public sealed record Notice
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; init; }
 
-    /// <summary>The id of the goal the recipient was named owner of or whose description mentions the recipients; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, or whose description mentions the recipients; null for any other kind.</summary>
     public long? GoalId { get; init; }
 
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
@@ -74,6 +74,9 @@ public sealed record Notice
 
     /// <summary>Whether the notice reminds of the date of a review or decision, and then stays beside every other one about its task; false for a passed Triage target and a Milestone that time made late.</summary>
     public bool IsReminder { get; init; }
+
+    /// <summary>Whether Notice channels send it from the Reminder hour on: Hasana made it as a day started, or a Rule did as a day it waited for came.</summary>
+    public bool ShouldWaitForReminderHour { get; init; }
 
     /// <summary>How much the notice asks of the person with <paramref name="personId" />.</summary>
     public NoticeWeight WeightFor(long personId) => NoticeFacts.WeightOf(Kind, InboxItem.QueueOf(Kind, StakeOf(personId)));

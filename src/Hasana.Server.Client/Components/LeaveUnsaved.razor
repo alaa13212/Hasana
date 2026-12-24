@@ -8,19 +8,29 @@
     <p>@Localizer["LeaveUnsavedIntro"]</p>
     <div class="dialog-actions">
         <button id="stay-unsaved" type="button" class="btn btn-ghost" commandfor="@DIALOG_ID" command="close">@Localizer["KeepEditing"]</button>
-        <button id="leave-unsaved" type="button" class="btn btn-error" commandfor="@DIALOG_ID" command="close" @onclick="Leave">@Localizer["LeaveUnsaved"]</button>
+        <button id="leave-unsaved" type="button" class="btn btn-error" commandfor="@DIALOG_ID" command="close" @onclick="LeaveAsync">@Localizer["LeaveUnsaved"]</button>
     </div>
 </Modal>
 
 @code {
     private const string DIALOG_ID = "leave-unsaved-dialog";
 
-    private string? _target;
+    private Func<Task>? _leave;
     private bool _isLeaving;
 
     /// <summary>Whether the page holds changes that leaving it would lose, asked at the moment of leaving.</summary>
     [Parameter, EditorRequired]
     public Func<bool> IsUnsaved { get; set; } = null!;
+
+    /// <summary>Runs <paramref name="leave" />, which loses the changes, once the person agrees; at once when there are none.</summary>
+    public Task AskBeforeAsync(Func<Task> leave)
+    {
+        if (!IsUnsaved())
+            return leave();
+
+        _leave = leave;
+        return Elements.ShowDialogAsync(DIALOG_ID);
+    }
 
     private Task AskAsync(LocationChangingContext leaving)
     {
@@ -28,14 +38,24 @@
             return Task.CompletedTask;
 
         leaving.PreventNavigation();
-        _target = leaving.TargetLocation;
-        return Elements.ShowDialogAsync(DIALOG_ID);
+        string target = leaving.TargetLocation;
+        return AskBeforeAsync(() =>
+        {
+            Navigation.NavigateTo(target);
+            return Task.CompletedTask;
+        });
     }
 
-    private void Leave()
+    private async Task LeaveAsync()
     {
         _isLeaving = true;
-        Navigation.NavigateTo(_target!);
-        _isLeaving = false;
+        try
+        {
+            await _leave!();
+        }
+        finally
+        {
+            _isLeaving = false;
+        }
     }
 }

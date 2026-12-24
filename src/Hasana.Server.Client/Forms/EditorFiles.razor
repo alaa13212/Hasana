@@ -1,0 +1,161 @@
+@using Hasana.Application.Attachments
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject IBrowserFiles Files
+@inject IAttachmentService Attachments
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+@inject ILogger<EditorFiles> Logger
+
+@if (_waiting.Count > 0)
+{
+    <NavigationLock ConfirmExternalNavigation="true"/>
+    <ul id="@Id" class="editor-uploads">
+        @foreach (OfferedFile file in _waiting)
+        {
+            <li @key="file.Key">
+                <UserText Text="@file.Name"/>
+                <progress class="progress progress-primary" max="100" value="@(file == _waiting[0] ? _percent : 0)" aria-label="@Localizer["UploadingNamed", file.Name.Isolated()]"></progress>
+            </li>
+        }
+    </ul>
+}
+@if (_isRefused)
+{
+    <p id="@($"{Id}-refused")" class="validation-message text-sm" role="alert">@Localizer["TextTakesNoFiles"]</p>
+}
+@if (_isUnreadable)
+{
+    <p id="@($"{Id}-unreadable")" class="validation-message text-sm" role="alert">@Localizer["PictureNotPasted"]</p>
+}
+<FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
+
+@code {
+    /// <summary>How long the size limit, and what follows a file that was sent, may take before the next file goes on without it.</summary>
+    public static readonly TimeSpan ANSWER_LIMIT = TimeSpan.FromSeconds(5);
+
+    private readonly List<OfferedFile> _waiting = new();
+    private readonly List<SentFile> _failed = new();
+    private Task<bool> _sending = Task.FromResult(true);
+    private long _sizeLimit;
+    private int _percent;
+    private bool _isRefused;
+    private bool _isUnreadable;
+
+    /// <summary>The element id of the list of files on their way.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Where the files go; null for a text that takes none.</summary>
+    [Parameter, EditorRequired]
+    public AttachmentPlace? Place { get; set; }
+
+    /// <summary>Runs with each file offered and what became of it.</summary>
+    [Parameter, EditorRequired]
+    public Func<OfferedFile, SentFile, Task> OnSent { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    /// <summary>Sends <paramref name="offered" /> one after another, after those on their way, or says that the text takes none.</summary>
+    public Task SendAsync(IReadOnlyList<OfferedFile> offered)
+    {
+        if (_waiting.Count == 0)
+            _failed.Clear();
+
+        _isRefused = Place is null;
+        _isUnreadable = false;
+        if (Place is { } place)
+        {
+            _waiting.AddRange(offered);
+            _sending = SendAfterAsync(_sending, new Offer(offered, place));
+            FormUploads.Of(EditContext).Add(_sending);
+        }
+
+        StateHasChanged();
+        return Place is null ? Task.CompletedTask : _sending;
+    }
+
+    /// <summary>Says that a paste went in without some of its pictures or files: the text takes none, or they cannot be read.</summary>
+    public void TellLeftOut()
+    {
+        _isRefused = Place is null;
+        _isUnreadable = Place is not null;
+        StateHasChanged();
+    }
+
+    /// <summary>Forgets that the text was offered files that did not go in.</summary>
+    public void Forget()
+    {
+        if (!_isRefused && !_isUnreadable)
+            return;
+
+        _isRefused = false;
+        _isUnreadable = false;
+        StateHasChanged();
+    }
+
+    /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are; whether all became attachments.</summary>
+    private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)
+    {
+        await Task.WhenAny(earlier);
+        long? sizeLimit = await ReadSizeLimitAsync();
+        bool isAllSent = true;
+        foreach (OfferedFile file in offer.Files)
+        {
+            SentFile sent = sizeLimit is { } limit
+                ? await Files.SendOfferedAsync(new FileToSend(file, new FileDestination(offer.Place, limit)), ShowProgress)
+                : new SentFile(file.Name, file.Size);
+            if (sent.Id is null)
+            {
+                isAllSent = false;
+                _failed.Add(sent);
+            }
+
+            _waiting.Remove(file);
+            ShowProgress(0);
+            await HandOnAsync(file, sent);
+        }
+
+        StateHasChanged();
+        return isAllSent;
+    }
+
+    /// <summary>Reads the most bytes a file may be; null when the server does not answer.</summary>
+    private async Task<long?> ReadSizeLimitAsync()
+    {
+        using CancellationTokenSource limit = new(ANSWER_LIMIT, Clock);
+        try
+        {
+            _sizeLimit = await Attachments.GetSizeLimitAsync(limit.Token).WaitAsync(limit.Token);
+            return _sizeLimit;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Editor files: reading the size limit failed or timed out for TextId={TextId}.", Id);
+            return null;
+        }
+    }
+
+    /// <summary>Runs <see cref="OnSent" />, whose failure or delay holds back no other file.</summary>
+    private async Task HandOnAsync(OfferedFile file, SentFile sent)
+    {
+        try
+        {
+            await OnSent(file, sent).WaitAsync(ANSWER_LIMIT, Clock);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Editor files: what follows a sent file failed or timed out for TextId={TextId} AttachmentId={AttachmentId}.", Id, sent.Id);
+        }
+    }
+
+    private void ShowProgress(int percent)
+    {
+        _percent = percent;
+        StateHasChanged();
+    }
+
+    /// <summary>Files offered at once, and where they go.</summary>
+    private sealed record Offer(IReadOnlyList<OfferedFile> Files, AttachmentPlace Place);
+}

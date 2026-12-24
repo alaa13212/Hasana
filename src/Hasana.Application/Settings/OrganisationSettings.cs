@@ -33,6 +33,12 @@ public sealed record OrganisationSettings
     /// <summary>Whether every password account must have an authenticator code.</summary>
     public bool IsAuthenticatorCodeRequired { get; init; }
 
+    /// <summary>Whether Hasana sends push messages to anyone.</summary>
+    public bool IsPushOn { get; init; } = true;
+
+    /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
+    public int ReminderHour { get; init; } = Organisation.DEFAULT_REMINDER_HOUR;
+
     /// <summary>The install's upload ceiling in megabytes, set in install configuration.</summary>
     public int UploadCeilingMegabytes { get; init; }
 
@@ -45,17 +51,11 @@ public sealed record OrganisationSettings
         AttachmentSizeLimitMegabytes = organisation.AttachmentSizeLimitWithin(uploadCeilingMegabytes),
         GoalYearStartMonth = organisation.GoalYearStartMonth,
         IsAuthenticatorCodeRequired = organisation.IsAuthenticatorCodeRequired,
+        IsPushOn = organisation.IsPushOn,
+        ReminderHour = organisation.ReminderHour,
         UploadCeilingMegabytes = uploadCeilingMegabytes,
     };
 
     /// <summary>A form holding these settings, for a workspace admin to change.</summary>
-    public OrganisationSettingsForm ToForm() => new()
-    {
-        MemberCapacity = MemberCapacity,
-        BacklogCompletionWindowDays = BacklogCompletionWindowDays,
-        DueDateReasonPresets = DueDateReasonPresets,
-        AttachmentSizeLimitMegabytes = AttachmentSizeLimitMegabytes,
-        GoalYearStartMonth = GoalYearStartMonth,
-        IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
-    };
+    public OrganisationSettingsForm ToForm() => OrganisationSettingsForm.From(this);
 }

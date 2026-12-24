@@ -15,5 +15,8 @@ internal sealed class ViewerListener(ViewerActions actions)
     public Task FailAsync(long attachmentId) => actions.Fail(attachmentId);
 
     [JSInvokable]
+    public Task LeaveAsync() => actions.Leave();
+
+    [JSInvokable]
     public Task CloseAsync() => actions.Close();
 }

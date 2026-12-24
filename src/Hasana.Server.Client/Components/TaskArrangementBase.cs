@@ -90,7 +90,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
 
     /// <summary>The row or card of <paramref name="task" /> as Shortcuts act on it, which stays in its place.</summary>
-    protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id)) { IsOpen = task.Id == OpenTaskId };
+    protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id)) { IsTask = true, IsOpen = task.Id == OpenTaskId };
 
     /// <summary><paramref name="row" /> as one that editors move while the tasks stand in the order of their sections.</summary>
     protected ShortcutTarget Movable(ShortcutTarget row) =>

@@ -234,6 +234,7 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
         {
             ProjectId = Cast.ProjectId,
             RuleId = rule,
+            Version = 1,
             Name = "Chase",
             Trigger = RuleCast.Comes(RuleDate.Due, new RuleDay(3, RuleDayUnit.Days)),
             Actions = [RuleCast.Set(WorkStatus.InProgress)],
@@ -299,6 +300,25 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
 
         Assert.Equal((WorkStatus.Done, "Seen"), await Rules.OutcomeAsync(SketchId));
         Assert.Equal(["See", "Close", "Close"], (await Rules.HistoryAsync(Cast.Mona, SketchId)).Where(entry => entry.Actor.Kind == ActorKind.Rule).Select(entry => entry.Actor.Name));
+    }
+
+    [Fact]
+    public async Task A_subtask_s_date_starts_only_a_rule_that_runs_on_subtasks_from_the_day_it_does()
+    {
+        await MakeAsync("Plain", ON_DUE_DATE);
+        long deep = await MakeAsync("Deep", ON_DUE_DATE);
+        long part = await Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = SketchId, Name = "Part" }, Ct);
+        await DueAsync(10, part);
+        Assert.Empty(await CheckAsync(10));
+
+        Cast.MoveTo(Day(11));
+        RuleForm form = RuleForm.From((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules.Single(rule => rule.Id == deep), Cast.ProjectId);
+        form.CanRunOnSubtasks = true;
+        await Rules.Of(Cast.Mona).SaveRuleAsync(form, Ct);
+        Assert.Empty(await CheckAsync(11));
+
+        await DueAsync(13, part);
+        Assert.Equal(["Deep"], await CheckAsync(13));
     }
 
     /// <summary>Has <paramref name="meanwhile" /> happen while the Rule waits to run for the task with <paramref name="taskId" />.</summary>

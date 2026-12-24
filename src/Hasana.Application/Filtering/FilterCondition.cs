@@ -17,6 +17,12 @@ public sealed class FilterCondition
     /// <summary>The kind of the Custom field, for <see cref="FilterField.CustomField" />.</summary>
     public CustomFieldKind? CustomKind { get; set; }
 
+    /// <summary>The id of the Custom field, for a filter that follows the field when it is renamed; null for one that goes by <see cref="CustomName" />.</summary>
+    public long? FieldId { get; set; }
+
+    /// <summary>The ids of the options in <see cref="Values" /> by their name there, for a filter that follows them when they are renamed; null for one that goes by name.</summary>
+    public Dictionary<string, long>? OptionIds { get; set; }
+
     /// <summary>The ids, enum names, option names, words or number compared with, none for a flag; <see cref="FilterValues.ME" /> stands for the reader.</summary>
     public List<string> Values { get; set; } = new();
 
@@ -34,6 +40,17 @@ public sealed class FilterCondition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsUnavailable { get; set; }
 
+    /// <summary>The option names in <see cref="Values" /> whose option is gone while the Custom field is there; null for none. The server works it out with <see cref="IsUnavailable" />.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public List<string>? GoneOptions { get; set; }
+
+    /// <summary>Whether the Custom field itself is gone.</summary>
+    [JsonIgnore]
+    public bool IsFieldGone => Field == FilterField.CustomField && IsUnavailable && GoneOptions is null;
+
+    /// <summary>The id kept for the option called <paramref name="name" /> in <see cref="Values" />; null for none.</summary>
+    public long? OptionIdOf(string name) => OptionIds is { } ids && ids.TryGetValue(name, out long id) ? id : null;
+
     /// <summary>The number compared with; null while none is written.</summary>
     public decimal? Number() =>
         decimal.TryParse(Values.FirstOrDefault(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal number)
@@ -45,6 +62,15 @@ public sealed class FilterCondition
 
     /// <summary>The values as names of <typeparamref name="T" />.</summary>
     public List<T> Named<T>() where T : struct, Enum => Values.Select(Enum.Parse<T>).ToList();
+
+    /// <summary>A condition like this one that can be changed on its own.</summary>
+    public FilterCondition Copy()
+    {
+        FilterCondition copy = (FilterCondition)MemberwiseClone();
+        copy.Values = [.. Values];
+        copy.OptionIds = OptionIds is null ? null : new Dictionary<string, long>(OptionIds);
+        return copy;
+    }
 
     /// <summary>This condition compared by <paramref name="filterOperator" /> instead.</summary>
     public FilterCondition With(FilterOperator filterOperator)

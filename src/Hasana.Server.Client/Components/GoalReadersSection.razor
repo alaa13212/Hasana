@@ -1,0 +1,45 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Goals
+@using Hasana.Application.People
+@using Hasana.Domain.Visibility
+@using Hasana.Server.Client.Extensions
+@inject IGoalService Goals
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Goal.CanEdit)
+{
+    <PageSection Id="goal-visibility-section" Heading="@Localizer["GoalVisibility"]" Hint="@Localizer["GoalVisibilityIntro"]" Class="@Class">
+        <RefusalAlert Refusal="Refusal"/>
+        <OptionPicker TValue="ItemVisibility" Id="goal-visibility" Label="@Localizer["GoalVisibility"]" IsLabelHidden="true" Items="VISIBILITIES" ItemText="Localizer.Name"
+                      Value="Goal.Visibility" ValueChanged="SetVisibilityAsync" Class="w-full"/>
+    </PageSection>
+}
+@if (Goal.Visibility == ItemVisibility.Private)
+{
+    <MemberSection TMember="PersonSummary" TForm="GoalMemberForm" Kind="goal" Heading="@Localizer["GoalMembers"]" Intro="@Localizer["GoalMembersIntro"]" Class="@Class"
+                   EmptyText="@Localizer["NoGoalMembers"]" SubmitText="@Localizer["AddToGoal"]" CanEdit="Goal.CanEdit" Read="ReadMembersAsync"
+                   PersonIdOf="member => member.Id" NameOf="member => member.Name" NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
+}
+
+@code {
+    private static readonly IReadOnlyList<ItemVisibility> VISIBILITIES = Enum.GetValues<ItemVisibility>();
+
+    /// <summary>The goal whose readers are shown.</summary>
+    [Parameter, EditorRequired]
+    public GoalDetail Goal { get; set; } = null!;
+
+    /// <summary>Classes added to each section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private Task SetVisibilityAsync(ItemVisibility visibility) =>
+        ActAsync(() => Goals.SetVisibilityAsync(new GoalVisibilityForm { GoalId = Goal.Id, Visibility = visibility }, CancellationToken.None), shouldReload: false);
+
+    private async Task<IReadOnlyList<PersonSummary>> ReadMembersAsync(CancellationToken cancellationToken) => (await Goals.GetGoalAsync(Goal.Id, cancellationToken)).Members;
+
+    private GoalMemberForm NewMemberForm() => new() { GoalId = Goal.Id };
+
+    private Task AddMemberAsync(GoalMemberForm form) => Goals.AddMemberAsync(form, CancellationToken.None);
+
+    private Task RemoveMemberAsync(GoalMemberForm form) => Goals.RemoveMemberAsync(form, CancellationToken.None);
+}

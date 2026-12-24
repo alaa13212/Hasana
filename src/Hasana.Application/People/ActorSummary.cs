@@ -25,7 +25,7 @@ public sealed record ActorSummary(long? Id, string Name, ActorKind Kind)
         entry.ActorKind == ActorKind.Rule ? OfRule(isRuleKnown ? entry.Rule : null) : Of(entry.Actor, entry.ActorKind);
 
     /// <summary>The Rule <paramref name="rule" />; without a name when it is null.</summary>
-    private static ActorSummary OfRule(Rule? rule) =>
+    public static ActorSummary OfRule(Rule? rule) =>
         rule is null
             ? Of(null, ActorKind.Rule)
             : new ActorSummary(null, rule.Name, ActorKind.Rule) { Path = rule.RemovedAt is null ? ProjectLink.RulePathOf(rule.ProjectId, rule.Id) : null };

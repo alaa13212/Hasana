@@ -130,14 +130,11 @@
                     </TaskRowEditing>
                 </div>
             }
-            <RowHighlight @key="IsBoard" Rows="VisibleRows(groups)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync"/>
+            <RowHighlight @key="IsBoard" Rows="VisibleRows(groups)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>
-        @if (OpenTask is { } taskId)
-        {
-            <TaskPane @key="taskId" TaskId="taskId" ProjectId="ProjectOf(taskId)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
-        }
+        <OpenTaskPane TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -209,6 +206,9 @@
     private bool CanDrag => CanArrange && !_isPhone;
 
     private string WhyNotArranged => Localizer[IsFiltered ? "ClearFilterToReorder" : "SortByMyOrderToReorder"];
+
+    /// <summary>The address of My Tasks with the pane of the task <paramref name="taskId" /> open.</summary>
+    public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
 
     protected override async Task OnInitializedAsync() => DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
 
@@ -290,14 +290,22 @@
 
     /// <summary>The tasks that show, group by group with those of each group's open folds last, as Shortcuts act on them.</summary>
     private List<ShortcutTarget> VisibleRows(IReadOnlyList<MyTaskGroup> groups) => (IsBoard ? groups : ListedOf(groups).Where(group => IsOpen(group, MyTaskFoldKind.WholeGroup)))
-        .SelectMany(group => group.YourMove.Select(row => Movable(RowOf(group, row)))
-            .Concat(FoldsOf(group).Where(fold => IsOpen(group, fold.Kind)).SelectMany(fold => fold.Rows).Select(row => RowOf(group, row))))
+        .SelectMany(group => group.YourMove.Select(row => Movable(RowOf(group, row))).Concat(FoldedRows(group).Select(row => RowOf(group, row))))
         .ToList();
+
+    /// <summary>The tasks that show in the open folds of <paramref name="group" />.</summary>
+    private IEnumerable<MyTaskRow> FoldedRows(MyTaskGroup group) => FoldsOf(group).Where(fold => IsOpen(group, fold.Kind)).SelectMany(fold => fold.Rows);
+
+    /// <summary>Whether any task of <paramref name="group" /> shows.</summary>
+    private bool HasVisibleTasks(MyTaskGroup group) =>
+        (IsBoard || IsOpen(group, MyTaskFoldKind.WholeGroup)) && (group.YourMove.Count > 0 || FoldedRows(group).Any());
 
     private ShortcutTarget RowOf(MyTaskGroup group, MyTaskRow row) => new(IsBoard ? CardId(row) : RowId(row), row.Task.Id, () => InvokeAsync(() => Open(row.Task.Id)))
     {
+        IsTask = true,
         IsOpen = row.Task.Id == OpenTask,
         Column = IsBoard ? KeyOf(group) : null,
+        Group = KeyOf(group),
     };
 
     private ShortcutTarget Movable(ShortcutTarget row) => row with { CanMove = CanArrange, WhyFixed = WhyNotArranged };
@@ -367,14 +375,7 @@
                     </div>
                     @MenuOf(group, row)
                 </div>
-                <TaskRowCells Task="row.Task">
-                    <Lead>
-                        @if (row.ProjectName is { } project)
-                        {
-                            <span class="truncate" title="@project"><UserText Text="@project"/></span>
-                        }
-                    </Lead>
-                </TaskRowCells>
+                <TaskRowCells Task="row.Task"><Lead><TaskProjectCell Name="@row.ProjectName"/></Lead></TaskRowCells>
             </ItemTemplate>
         </ItemList>
     };
@@ -439,14 +440,18 @@
         }
     };
 
-    /// <summary>What changes a section of the person's own; nothing for Recently assigned.</summary>
+    /// <summary>What changes a section of the person's own or selects its tasks; Recently assigned has only the latter.</summary>
     private RenderFragment ToolsOf(MyTaskGroup group) => __builder =>
     {
         if (group is { SectionId: { } sectionId, Name: { } name })
         {
             <MyTaskSectionTools SectionId="sectionId" Name="@name" CanMoveUp="PlacesPast(sectionId, -1) != 0" CanMoveDown="PlacesPast(sectionId, 1) != 0"
                                 OnMove="step => NudgeSectionAsync(sectionId, step, MoreActionsMenu.ButtonIdOf(MyTaskSectionTools.MenuIdOf(sectionId)))"
-                                OnRemove="() => RemoveSectionAsync(sectionId, name)" OnRenamed="ReloadAsync"/>
+                                OnRemove="() => RemoveSectionAsync(sectionId, name)" OnRenamed="ReloadAsync" Group="@KeyOf(group)" HasTasks="HasVisibleTasks(group)"/>
+        }
+        else if (HasVisibleTasks(group))
+        {
+            <SelectTasksMenu Id="@($"select-{KeyOf(group)}")" Name="@NameOf(group)" Group="@KeyOf(group)"/>
         }
     };
 
@@ -543,7 +548,7 @@
         form.Name = string.Empty;
     }
 
-    private long? ProjectOf(long taskId) => AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
+    private long? ProjectOf(long? taskId) => AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
 
     private string RowClass(MyTaskRow row) =>
         $"row-linked {(row.Task.Id == OpenTask ? "task-row-open" : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)} {(row.IsAssigned ? "my-task-assigned" : null)} {(IsWaiting(row) ? "my-task-waiting" : null)}";

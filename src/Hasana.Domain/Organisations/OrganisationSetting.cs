@@ -16,4 +16,6 @@ public enum OrganisationSetting
     BrandColour,
     DarkBrandColour,
     GoalYearStart,
+    PushMessages,
+    ReminderHour,
 }

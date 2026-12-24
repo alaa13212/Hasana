@@ -39,6 +39,18 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Opening_a_message_that_stands_for_several_items_marks_each_seen()
+    {
+        UseLanguage("en");
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo(InboxLink.PathOfMessage([1, 2, 3]));
+
+        Render<InboxPage>();
+
+        Assert.Equal([1L, 2L, 3L], Assert.Single(Server.Sent<IInboxService, long[]>(service => service.MarkItemsSeenAsync(default!, default))));
+        Assert.Empty(Server.CallsTo<IInboxService>(service => service.MarkSeenAsync(0, default)));
+    }
+
+    [Fact]
     public void A_new_agent_connection_opens_the_connected_agents_page_and_is_seen()
     {
         UseLanguage("en");
@@ -521,6 +533,8 @@ public sealed class InboxPageTests : LocalisedContextBase
     [InlineData(NoticeKind.NamedGoalOwner)]
     [InlineData(NoticeKind.MentionedInGoal)]
     [InlineData(NoticeKind.MentionedYourTeamInGoal)]
+    [InlineData(NoticeKind.AddedToGoal)]
+    [InlineData(NoticeKind.AccessGranted)]
     public void Opening_an_item_about_a_goal_goes_to_the_goal(NoticeKind kind)
     {
         UseLanguage("en");

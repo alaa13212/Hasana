@@ -23,7 +23,6 @@
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
-        @Notice
         @if (Rows.Count > 0 || EmptyText is not null)
         {
             <ItemTable TItem="TRow" Id="@($"{Id}-list")" Label="@Heading" Class="@($"goal-item-table {(CanEdit ? "has-tools" : null)}")" Columns="Columns" Items="Rows" ItemKey="row => LineOf(row).Item"
@@ -105,10 +104,6 @@
     /// <summary>The words shown when nothing is connected; null for no table then.</summary>
     [Parameter]
     public string? EmptyText { get; set; }
-
-    /// <summary>What stands above the items; nothing when null.</summary>
-    [Parameter]
-    public RenderFragment? Notice { get; set; }
 
     /// <summary>Whether the reader may connect, disconnect and weigh items.</summary>
     [Parameter]

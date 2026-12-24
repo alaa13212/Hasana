@@ -49,6 +49,9 @@ public sealed record TaskRow(
         return Expression.Lambda<Func<TaskItem, TaskRow>>(Expression.Invoke(rowOf, row, assignee, Expression.Invoke(TaskItem.IS_IN_INTAKE, row)), row);
     }
 
+    /// <summary>The row with <paramref name="count" /> as how many subtasks it has.</summary>
+    public TaskRow Counting(int count) => count == SubtaskCount ? this : this with { SubtaskCount = count };
+
     /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
     public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
 }

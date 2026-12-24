@@ -12,7 +12,7 @@ internal interface IAccessRequestSettling
     /// <summary>Closes every open request for <paramref name="item" />, as it was made Public, which lets anyone read it, or is being deleted.</summary>
     Task SettleItemAsync(AccessItem item, CancellationToken cancellationToken);
 
-    /// <summary>Closes the open request of the person with <paramref name="personId" /> for <paramref name="item" />, as they were made its member.</summary>
+    /// <summary>Closes the open request of the person with <paramref name="personId" /> for <paramref name="item" />, as they were made its member or, of a goal, its owner.</summary>
     Task SettleMemberAsync(long personId, AccessItem item, CancellationToken cancellationToken);
 
     /// <summary>Closes the open requests of the people with <paramref name="personIds" /> for items they may now read, as their standing in a team grew.</summary>

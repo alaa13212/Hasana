@@ -31,6 +31,26 @@ public sealed class OrganisationSettingsForm
     /// <summary>Whether every password account must have an authenticator code.</summary>
     public bool IsAuthenticatorCodeRequired { get; set; }
 
+    /// <summary>Whether Hasana sends push messages to anyone; turning it off drops the messages still waiting.</summary>
+    public bool IsPushOn { get; set; } = true;
+
+    /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
+    [HourOfDay(Refusal.InvalidReminderHour)]
+    public int ReminderHour { get; set; } = Organisation.DEFAULT_REMINDER_HOUR;
+
+    /// <summary>A form holding <paramref name="settings" />, to be changed.</summary>
+    public static OrganisationSettingsForm From(OrganisationSettings settings) => new()
+    {
+        MemberCapacity = settings.MemberCapacity,
+        BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays,
+        DueDateReasonPresets = settings.DueDateReasonPresets,
+        AttachmentSizeLimitMegabytes = settings.AttachmentSizeLimitMegabytes,
+        GoalYearStartMonth = settings.GoalYearStartMonth,
+        IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired,
+        IsPushOn = settings.IsPushOn,
+        ReminderHour = settings.ReminderHour,
+    };
+
     /// <summary>The values the form holds.</summary>
     public OrganisationSettingValues ToValues() => new()
     {
@@ -40,5 +60,7 @@ public sealed class OrganisationSettingsForm
         AttachmentSizeLimitMegabytes = AttachmentSizeLimitMegabytes,
         GoalYearStartMonth = GoalYearStartMonth,
         IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
+        IsPushOn = IsPushOn,
+        ReminderHour = ReminderHour,
     };
 }

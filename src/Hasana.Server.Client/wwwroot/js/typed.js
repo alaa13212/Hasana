@@ -38,7 +38,9 @@ export class TypedBoxes {
     #dismissed = null;
     #shown = null;
     #link = null;
+    #picture = null;
     #following = null;
+    #move = null;
 
     constructor(box, source, listener) {
         this.#box = box;
@@ -107,9 +109,24 @@ export class TypedBoxes {
         this.#listener.invokeMethodAsync("LinkPressedAsync", link);
     }
 
+    /** Shows the box of the picture that is selected, which stays closed once the person closed it; null once none is. */
+    selectPicture(picture) {
+        const { size, place } = this.#picture ?? {};
+        if (picture?.size !== size || picture?.place !== place)
+            this.pressPicture(picture);
+    }
+
+    /** Shows the box of the picture the person pressed, also when they closed it before. */
+    pressPicture(picture) {
+        this.#picture = picture;
+        this.#listener.invokeMethodAsync("PictureSelectedAsync", picture?.size ?? null);
+        this.#move?.();
+    }
+
     close() {
         this.#tell(null);
         this.#leaveLink();
+        this.selectPicture(null);
     }
 
     /** Puts box at the cursor, with the keys going to its options when it is a menu; null once no box shows. */
@@ -148,9 +165,14 @@ export class TypedBoxes {
             else
                 place(element, this.#source().caret(length));
         };
+        this.#move = move;
         const resizing = new ResizeObserver(move);
         resizing.observe(element);
-        signal.addEventListener("abort", () => resizing.disconnect());
+        resizing.observe(this.#source().dom);
+        signal.addEventListener("abort", () => {
+            resizing.disconnect();
+            this.#move = null;
+        });
         visualViewport.addEventListener("resize", move, { signal });
         visualViewport.addEventListener("scroll", move, { signal });
         document.addEventListener("scroll", event => {
@@ -170,6 +192,8 @@ export class TypedBoxes {
                 this.dismiss();
 
             this.#leaveLink();
+            if (this.#picture !== null)
+                this.#listener.invokeMethodAsync("PictureSelectedAsync", null);
         } else if (MENU_KEYS.includes(event.key) && !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)) {
             this.#give(event, event.key);
         }

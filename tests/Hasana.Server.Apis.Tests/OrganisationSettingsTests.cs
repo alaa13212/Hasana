@@ -34,6 +34,7 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
         Assert.Equal(1, settings.GoalYearStartMonth);
         Assert.Equal(14, settings.BacklogCompletionWindowDays);
         Assert.Empty(settings.DueDateReasonPresets);
+        Assert.Equal((true, 8), (settings.IsPushOn, settings.ReminderHour));
         Assert.Equal(Organisation.DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES, settings.AttachmentSizeLimitMegabytes);
         Assert.False(settings.IsAuthenticatorCodeRequired);
         Assert.Equal(UploadCeiling.DEFAULT_MEGABYTES, settings.UploadCeilingMegabytes);
@@ -93,6 +94,29 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
         SettingChange change = Assert.Single(await install.Admin.GetChangesAsync(Ct));
         Assert.Equal((OrganisationSetting.GoalYearStart, "1", "4"), (change.Setting, change.From.Single(), change.To.Single()));
         Assert.Equal(4, (await install.Member.GetAsync(Ct)).GoalYearStartMonth);
+    }
+
+    [Fact]
+    public async Task Turning_push_off_for_everyone_and_moving_the_Reminder_hour_are_listed()
+    {
+        await using Install install = await SetUpAsync();
+
+        await install.Admin.ChangeAsync(Form(form => (form.IsPushOn, form.ReminderHour) = (false, 10)), Ct);
+
+        Assert.Equal([(OrganisationSetting.PushMessages, "True", "False"), (OrganisationSetting.ReminderHour, "8", "10")],
+            (await install.Admin.GetChangesAsync(Ct)).Select(change => (change.Setting, change.From.Single(), change.To.Single())).OrderBy(change => change.Setting));
+        OrganisationSettings settings = await install.Admin.GetAsync(Ct);
+        Assert.Equal((false, 10), (settings.IsPushOn, settings.ReminderHour));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(24)]
+    public async Task The_Reminder_hour_is_an_hour_of_the_day(int hour)
+    {
+        await using Install install = await SetUpAsync();
+
+        await install.AssertRefusedAsync(Refusal.InvalidReminderHour, form => form.ReminderHour = hour);
     }
 
     [Fact]

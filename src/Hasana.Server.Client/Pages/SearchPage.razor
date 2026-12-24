@@ -82,6 +82,7 @@
 
                 <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" TableClass="found-task-table" Columns="TaskColumns"
                                ItemId="task => TaskRowId(task.Id)" ItemClass="TaskRowClass">
+                    <Tools><SelectTasksMenu Id="select-found-tasks" Name="@Localizer.Name(SearchKind.Task)" Group="@TASKS_GROUP"/></Tools>
                     <ItemTemplate Context="task">
                         <span class="item-name">
                             @if (task.Row is { } row)
@@ -154,7 +155,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <RowHighlight @key="_resultsAddress" Rows="RowsOf(_results)" IsPaneOpen="_openTaskId is not null"/>
+                <RowHighlight @key="_resultsAddress" Rows="RowsOf(_results)" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
             }
         }
 
@@ -173,6 +174,9 @@
     public const string ROUTE = SearchAddress.PATH;
 
     private const string TASK_QUERY = "task";
+
+    /// <summary>What the rows of the tasks found name their section by.</summary>
+    private const string TASKS_GROUP = "tasks";
 
     private const string DECISION_DETAILS_ID = "search-recorded-decision-details";
 
@@ -329,7 +333,7 @@
     /// <summary>The results of <paramref name="results" /> that open something, in the order they stand on the page.</summary>
     private List<ShortcutTarget> RowsOf(SearchResults results) =>
     [
-        .. results.Tasks.Items.Select(task => LinkRow(TaskRowId(task.Id), task.Id, TaskAddress(task.Id)) with { IsOpen = task.Id == _openTaskId, IsOpenedBeside = true }),
+        .. results.Tasks.Items.Select(task => LinkRow(TaskRowId(task.Id), task.Id, TaskAddress(task.Id)) with { IsTask = true, Group = TASKS_GROUP, IsOpen = task.Id == _openTaskId, IsOpenedBeside = true }),
         .. results.Projects.Items.Select(project => LinkRow(ProjectRowId(project.Id), project.Id, ProjectLink.PathOf(project.Id))),
         .. results.Teams.Items.Select(team => LinkRow(TeamRowId(team.Id), team.Id, TeamLink.PathOf(team.Id))),
         .. results.RecordedDecisions.Items.Select(result => new ShortcutTarget(DecisionRowId(result.Decision.Id), result.Decision.Id, () => ShowDecisionAsync(result.Decision.Id)) { IsOpenedBeside = false }),

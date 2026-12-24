@@ -2,14 +2,14 @@
 @using Hasana.Server.Client.Browser
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" popover="manual" class="editor-menu editor-link-actions" role="group" aria-label="@Localizer["Link"]" data-closes-on-escape="true" @onkeydown="PressAsync" @onkeydown:stopPropagation>
+<EditorActions Id="@Id" Label="@Localizer["Link"]" OnClose="OnClose">
     @if (LinkAddress.HasOpenedScheme(Link.Address))
     {
         <a id="@($"{Id}-open")" class="btn btn-ghost btn-sm" href="@Link.Address" target="_blank" rel="noopener noreferrer" title="@Link.Address">@Localizer["LinkOpen"]</a>
     }
     <ActionButton Id="@($"{Id}-change")" Class="btn-ghost btn-sm" Text="@Localizer["LinkChange"]" OnClick="OnChange"/>
     <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm" Text="@Localizer["LinkRemove"]" OnClick="OnRemove"/>
-</div>
+</EditorActions>
 
 @code {
     /// <summary>The box's element id, which the ids of its actions start with.</summary>
@@ -31,6 +31,4 @@
     /// <summary>Runs when the person leaves the link as it is.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
-
-    private Task PressAsync(KeyboardEventArgs press) => press.Key == KeyNames.ESCAPE ? OnClose.InvokeAsync() : Task.CompletedTask;
 }

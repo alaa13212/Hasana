@@ -150,7 +150,7 @@ public enum Refusal
     /// <summary>The project kind is not Delivery or Backlog.</summary>
     UnknownProjectKind,
 
-    /// <summary>The visibility of a project or portfolio is not Public or Private.</summary>
+    /// <summary>The visibility of a project, portfolio or goal is not Public or Private.</summary>
     UnknownVisibility,
 
     /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
@@ -1025,7 +1025,7 @@ public enum Refusal
     /// <summary>A Milestone has a plain date and no Start date.</summary>
     StartDateNotOnMilestone,
 
-    /// <summary>An Access request names neither a project nor a portfolio.</summary>
+    /// <summary>An Access request names neither a project, a portfolio nor a goal.</summary>
     UnknownAccessItemKind,
 
     /// <summary>The caller may read the item already.</summary>
@@ -1095,7 +1095,7 @@ public enum Refusal
     TooManyFormQuestions,
 
     /// <summary>
-    ///     A Form's questions are not one required short text for the task's name, unless the name is built from answers, at most one date for the Requested date and others of a known kind, one has
+    ///     A Form's questions are not one required short text for the task's name, unless the name is built from answers, at most one date for the Requested date, at most one that picks the section and others of a known kind, one has
     ///     limits or options its kind does not or fills what its kind cannot, or a part of the name is no answer a name can hold.
     /// </summary>
     InvalidFormQuestions,
@@ -1283,6 +1283,9 @@ public enum Refusal
     /// <summary>Only members of the team or a team above, guests aside, and workspace admins may open a team's Report.</summary>
     ReportNotAllowed,
 
+    /// <summary>An Activity grid was asked for on something that has none, or for a year not over yet or a day still to come.</summary>
+    InvalidActivityGrid,
+
     /// <summary>No Push device of the caller has this id.</summary>
     UnknownPushDevice,
 
@@ -1295,6 +1298,54 @@ public enum Refusal
     /// <summary>Whoever runs the install has not set its https address or its secret key, both of which push needs.</summary>
     PushNotSetUp,
 
+    /// <summary>A workspace admin turned push off for everyone.</summary>
+    PushTurnedOff,
+
+    /// <summary>There is no such topic to choose for a Notice channel.</summary>
+    UnknownNoticeTopic,
+
+    /// <summary>The Reminder hour is not an hour of the day, from 0 to 23.</summary>
+    InvalidReminderHour,
+
     /// <summary>The person keeps as many My Tasks sections as a person may.</summary>
     TooManyMyTaskSections,
+
+    /// <summary>The attachment is not a Wizard round on a task itself.</summary>
+    NotWizardRound,
+
+    /// <summary>The round does not ask the question, or the question does not offer the answer.</summary>
+    InvalidWizardAnswer,
+
+    /// <summary>An answer in a person's own words, or a note on one, is over the limit.</summary>
+    WizardAnswerTooLong,
+
+    /// <summary>Only whoever finished an answers file and workspace admins take it off.</summary>
+    WizardAnswersRemovalNotAllowed,
+
+    /// <summary>Some task of the Selection refuses the change, so none was changed.</summary>
+    SelectionRefused,
+
+    /// <summary>More tasks are named than a Selection holds.</summary>
+    TooManySelected,
+
+    /// <summary>No project of the task that the caller may read lists the tag.</summary>
+    TagNotOffered,
+
+    /// <summary>Someone saved the Rule after the caller opened it.</summary>
+    RuleSavedMeanwhile,
+
+    /// <summary>The date that started the Rule was moved, cleared or paused while the Rule ran, or its task was closed or left the project.</summary>
+    RuleDateMoved,
+
+    /// <summary>The Rule was switched off while it ran.</summary>
+    RuleSwitchedOff,
+
+    /// <summary>What the Rule does was saved again while it ran.</summary>
+    RuleChanged,
+
+    /// <summary>The Rule's project was completed while the Rule ran.</summary>
+    RuleProjectCompleted,
+
+    /// <summary>The run did not come to the action, or not yet.</summary>
+    RuleActionNotReached,
 }

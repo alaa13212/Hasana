@@ -344,7 +344,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     public void Copy_link_puts_a_link_that_reopens_the_search_exactly_on_the_clipboard(string code, string copy, string copied)
     {
         UseLanguage(code);
-        StubClipboard clipboard = new();
+        StubBrowserClipboard clipboard = new();
         Services.AddSingleton<IBrowserClipboard>(clipboard);
         FilterGroup filter = new() { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, MONA), TypedConditions.Tasks.ConditionOf(SearchOperator.Is, "done")!] };
         SearchQuery search = new("rig & cape", filter, SearchScope.Read("intake:3"), SearchKind.Task);
@@ -383,16 +383,5 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
         box.WaitForElement("#search-chip-scope");
         AssertFitsAPhone(box);
-    }
-
-    private sealed class StubClipboard : IBrowserClipboard
-    {
-        public List<string> Copied { get; } = new();
-
-        public Task<bool> CopyAsync(string text)
-        {
-            Copied.Add(text);
-            return Task.FromResult(true);
-        }
     }
 }

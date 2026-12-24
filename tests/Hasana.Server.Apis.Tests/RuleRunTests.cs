@@ -44,8 +44,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtTeamCast.StartWithWorkersAsync(postgres);
-        _rules = new RuleCast(_cast);
+        (_cast, _rules) = await RuleCast.StartWithWorkersAsync(postgres);
         _doing = await _rules.AddSectionAsync("Doing");
         _finished = await _rules.AddSectionAsync("Finished");
     }

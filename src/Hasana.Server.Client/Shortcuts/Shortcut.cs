@@ -3,6 +3,8 @@ namespace Hasana.Server.Client.Shortcuts;
 /// <summary>What a Shortcut does.</summary>
 public enum Shortcut
 {
+    OpenPalette,
+
     GoToSearch,
 
     ShowList,
@@ -32,4 +34,10 @@ public enum Shortcut
     MoveRowUp,
 
     MoveRowDown,
+
+    SelectUp,
+
+    SelectDown,
+
+    CopySelection,
 }

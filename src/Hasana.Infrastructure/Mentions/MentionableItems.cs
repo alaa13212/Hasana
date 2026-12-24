@@ -38,9 +38,12 @@ internal sealed class MentionableItems
             Name = task.Name,
             SearchText = task.NameSearchText,
             IsClosed = CLOSED.Contains(task.Status),
-            IsHere = task.ProjectId == projectId || task.Homes.Any(home => home.ProjectId == projectId),
+            IsPreferred = task.ProjectId == projectId || task.Homes.Any(home => home.ProjectId == projectId),
         }),
     };
+
+    /// <summary>The items of <paramref name="kind" />, which is no attachment.</summary>
+    public IQueryable<MentionCandidate> Of(MentionKind kind) => _byKind[kind];
 
     /// <summary>The first items <paramref name="links" /> point at that the person may mention, as many as a menu lists, in the same order.</summary>
     public async Task<IReadOnlyList<MentionCandidate>> FirstOfAsync(IReadOnlyList<MentionLink> links, CancellationToken cancellationToken)
@@ -58,5 +61,5 @@ internal sealed class MentionableItems
     }
 
     private static IQueryable<MentionCandidate> CandidatesOf<T>(IQueryable<T> items, MentionKind kind) where T : class, INamed, ISearchable =>
-        items.Select(item => new MentionCandidate { Kind = kind, Id = item.Id, Name = item.Name, SearchText = item.SearchText, IsClosed = false, IsHere = false });
+        items.Select(item => new MentionCandidate { Kind = kind, Id = item.Id, Name = item.Name, SearchText = item.SearchText, IsClosed = false, IsPreferred = false });
 }

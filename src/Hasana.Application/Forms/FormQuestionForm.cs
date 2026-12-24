@@ -37,6 +37,9 @@ public sealed class FormQuestionForm
 
     public bool IsRequired { get; set; }
 
+    /// <summary>Whether the option picked says which section the task goes in.</summary>
+    public bool IsSectionPicker { get; set; }
+
     /// <summary>The options of a choice or yes or no question, in the order they are offered.</summary>
     [NotEmpty(Refusal.InvalidFormOptions, When = nameof(HasWordedOptions))]
     [ValidDisplayNames(Refusal.InvalidFormOptions, When = nameof(HasOwnOptions))]
@@ -145,6 +148,7 @@ public sealed class FormQuestionForm
     {
         Limits = Limits,
         CustomFieldId = CustomFieldId,
+        IsSectionPicker = IsSectionPicker,
         Options = Options.Select(option => option.ToShape()).ToList(),
         ShownFor = ShownFor,
     };
@@ -156,7 +160,7 @@ public sealed class FormQuestionForm
         Options = Options.Select(option => option with { FieldOptionId = null }).ToList();
     }
 
-    /// <summary>Has the answer fill <paramref name="field" />, whose options a single choice takes over, keeping the keys and Tags of those with the same words.</summary>
+    /// <summary>Has the answer fill <paramref name="field" />, whose options a single choice takes over, keeping the keys, Tags and sections of those with the same words.</summary>
     public void Fill(CustomFieldSummary field)
     {
         Fill(FormAnswerPlace.CustomField);
@@ -186,7 +190,7 @@ public sealed class FormQuestionForm
             Options = followed;
     }
 
-    /// <summary>Makes the question one of <paramref name="kind" />, keeping of its limits, options and Required what that kind has.</summary>
+    /// <summary>Makes the question one of <paramref name="kind" />, keeping of its limits, options, Required and picking the section what that kind has.</summary>
     public void TurnInto(FormQuestionKind kind)
     {
         if (kind == FormQuestionKind.YesNo)
@@ -200,6 +204,7 @@ public sealed class FormQuestionForm
             (MinNumber, MaxNumber, IsWholeNumber) = (null, null, false);
 
         IsRequired &= kind != FormQuestionKind.Heading;
+        IsSectionPicker &= kind.CanPickSection();
         Fill(kind == FormQuestionKind.Files ? FormAnswerPlace.Attachments : FormAnswerPlace.Unlinked);
         Kind = kind;
         if (!IsCharacterLimitPossible)
@@ -219,6 +224,7 @@ public sealed class FormQuestionForm
         Kind = question.Kind,
         Fills = question.Fills,
         CustomFieldId = question.CustomFieldId,
+        IsSectionPicker = question.IsSectionPicker,
         Label = question.Label,
         HelpText = question.HelpText,
         IsRequired = question.IsRequired,
