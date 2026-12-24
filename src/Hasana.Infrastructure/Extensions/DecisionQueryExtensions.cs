@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
-/// <summary>Finds the rounds that decided a Decision request and the Recorded decisions a reader may read.</summary>
+/// <summary>Finds the rounds that decided a Decision request the Recorded decisions a reader may read, and the projects they may read among those of superseding decisions.</summary>
 internal static class DecisionQueryExtensions
 {
     /// <summary>
