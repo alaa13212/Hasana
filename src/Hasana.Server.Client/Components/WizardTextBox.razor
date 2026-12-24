@@ -1,0 +1,58 @@
+@using Hasana.Application.WizardRounds
+
+<div class="wizard-field">
+    <label class="label" for="@Id">
+        @if (IsLabelTyped)
+        {
+            <UserText Text="@Label"/>
+        }
+        else
+        {
+            @Label
+        }
+    </label>
+    <textarea id="@Id" class="textarea wizard-text" rows="1" dir="auto" maxlength="@WizardAnswerForm.MAX_TEXT_LENGTH" aria-describedby="@DescribedBy" value="@_text" @oninput="TypeAsync"></textarea>
+</div>
+
+@code {
+    private string _text = string.Empty;
+    private string _told = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Whether the label is words a person typed.</summary>
+    [Parameter]
+    public bool IsLabelTyped { get; set; }
+
+    /// <summary>The id of the element that says what the words are about; null for none.</summary>
+    [Parameter]
+    public string? DescribedBy { get; set; }
+
+    /// <summary>The words as they stand.</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    /// <summary>Called with the words at each change.</summary>
+    [Parameter]
+    public EventCallback<string> OnTyped { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _told)
+            return;
+
+        _told = Value;
+        _text = Value;
+    }
+
+    private Task TypeAsync(ChangeEventArgs args)
+    {
+        _text = args.Value as string ?? string.Empty;
+        _told = string.IsNullOrWhiteSpace(_text) ? string.Empty : _text;
+        return OnTyped.InvokeAsync(_text);
+    }
+}

@@ -92,8 +92,8 @@ internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdow
         foreach (TaskHome home in await db.TaskHomes.AsNoTracking().Where(home => ids.Contains(home.TaskId) && home.ProjectId != projectId && readable.Any(project => project.Id == home.ProjectId)).ToListAsync(cancellationToken))
             byId[home.TaskId].Projects.Add(new TemplateTaskProject { ProjectId = home.ProjectId });
 
-        List<Attachment> files = await db.Attachments.AsNoTracking()
-            .Where(file => file.TaskId != null && ids.Contains(file.TaskId.Value) && file.CommentId == null && file.ReviewRoundId == null && file.DecisionRoundId == null && !file.IsDraft)
+        List<Attachment> files = await db.Attachments.AsNoTracking().OnTasksThemselves()
+            .Where(file => ids.Contains(file.TaskId!.Value) && file.Answers == null)
             .OrderBy(file => file.Id).ToListAsync(cancellationToken);
         foreach (Attachment file in files)
             byId[file.TaskId!.Value].Attachments.Add(file);

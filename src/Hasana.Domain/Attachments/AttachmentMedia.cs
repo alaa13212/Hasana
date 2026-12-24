@@ -8,6 +8,7 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
 {
     private const string PDF_EXTENSION = ".pdf";
     private const string SVG_EXTENSION = ".svg";
+    private const string JSON_EXTENSION = ".json";
     private const string PICTURE_PREFIX = "image/";
     private const string VIDEO_PREFIX = "video/";
     private const string AUDIO_PREFIX = "audio/";
@@ -82,6 +83,9 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
     public bool IsFilm => ContentType is FILM_TYPE or PHONE_FILM_TYPE;
 
     public bool IsAudio => ContentType.StartsWith(AUDIO_PREFIX, StringComparison.Ordinal);
+
+    /// <summary>Whether the file called <paramref name="name" /> is JSON by its name.</summary>
+    public static bool IsJson(string name) => name.EndsWith(JSON_EXTENSION, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The media of the file called <paramref name="name" />; a download of unknown content for text and any other extension.</summary>
     public static AttachmentMedia Of(string name)

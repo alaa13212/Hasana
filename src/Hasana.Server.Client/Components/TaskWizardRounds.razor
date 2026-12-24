@@ -1,0 +1,75 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Tasks
+@using Hasana.Application.WizardRounds
+@using Hasana.Domain.Attachments
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Viewing
+@using Microsoft.Extensions.Logging
+@inject IWizardRoundService Rounds
+@inject IViewerRequests Viewer
+@inject ILogger<TaskWizardRounds> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+@foreach (WizardRoundSummary round in _rounds)
+{
+    WizardProgress? mine = round.People.FirstOrDefault(person => person.IsMine);
+    <section @key="round.AttachmentId" id="@($"wizard-round-{round.AttachmentId}")" class="review-card wizard-card" aria-labelledby="@($"wizard-round-{round.AttachmentId}-title")">
+        <div class="section-head">
+            <div class="wizard-card-name">
+                <h3 id="@($"wizard-round-{round.AttachmentId}-title")" class="section-title"><UserText Text="@round.Title"/></h3>
+                <p class="text-muted text-sm">@Localizer["WizardQuestionCount".PluralKey(round.Total), round.Total]</p>
+            </div>
+            <ActionButton Id="@($"wizard-answer-{round.AttachmentId}")" Class="@(mine?.FinishedAt is not null && !mine.IsChangedSince ? "btn-sm" : "btn-primary btn-sm")" Text="@Localizer[ActionOf(mine)]"
+                          AriaLabel="@Localizer["WizardActionOn", Localizer[ActionOf(mine)], round.Title.Isolated()]" OnClick="() => Viewer.Open(round.AttachmentId)"/>
+        </div>
+        @if (round.People is [_, ..])
+        {
+            <ul class="wizard-people">
+                @foreach (WizardProgress person in round.People)
+                {
+                    <li @key="person.Person.Id" class="wizard-person">
+                        <PersonAvatar PersonId="person.Person.Id" Name="@person.Person.Name" IsSmall="true"/>
+                        <span class="wizard-person-name"><UserText Text="@person.Person.Name"/></span>
+                        <span class="text-muted text-sm">@Localizer["WizardAnswered", person.Answered, round.Total]</span>
+                        @if (person.FileId is { } fileId)
+                        {
+                            <button type="button" class="link text-sm" aria-label="@Localizer["WizardFinishedBy", person.Person.Name.Isolated()]" @onclick="() => Viewer.Open(fileId)">@Localizer["WizardFinishedMark"]</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<WizardRoundSummary> _rounds = [];
+
+    /// <summary>The task whose Wizard rounds show.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    protected override ReadSource LoadsFor => new(Detail);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (!(Detail.Attachments ?? []).Any(file => file is { CommentId: null, Url: null, Scan: ScanState.Ready } && AttachmentMedia.IsJson(file.Name)))
+        {
+            _rounds = [];
+            return;
+        }
+
+        try
+        {
+            _rounds = await Rounds.GetRoundsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            Logger.LogWarning(exception, "Wizard rounds: reading those of TaskId={TaskId} failed, so its pane shows those read before.", Detail.Id);
+        }
+    }
+
+    /// <summary>The words of the button that opens a round for a reader who is as far as <paramref name="mine" />.</summary>
+    private static string ActionOf(WizardProgress? mine) => mine is null ? "WizardAnswer" : mine.FinishedAt is null || mine.IsChangedSince ? "WizardContinue" : "WizardChange";
+}

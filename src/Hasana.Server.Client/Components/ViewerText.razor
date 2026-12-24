@@ -10,42 +10,49 @@
 @inject ILogger<ViewerText> Logger
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_isUnreached)
+@if (Lead is null && Notice is null && Shown is null)
 {
-    <ViewerCard File="File" Reason="@Localizer["FileNotReached"]"/>
-}
-else if (_text is not { } text)
-{
-    <span class="loading loading-spinner loading-lg" role="status" aria-label="@Localizer["Loading"]"></span>
-}
-else if (ReasonOf(text.State) is { } reason)
-{
-    <ViewerCard File="File" Reason="@Localizer[reason]"/>
+    @Unshown
 }
 else
 {
     <div class="viewer-text">
-        @if (text.Source is { } source)
+        @if (Lead is not null || Shown?.Source is not null)
         {
             <div class="viewer-text-tools">
-                @if (text.RichTextHtml is not null)
+                @Lead
+                @if (Shown?.RichTextHtml is not null)
                 {
                     <ChoiceChips TValue="TextView" Id="viewer-text-view" Class="is-segmented" Label="@Localizer["TextView"]" Items="VIEWS" ItemText="Localizer.Name"
                                  IsPicked="view => view == _view" ValueChanged="view => _view = view"/>
                 }
-                <CopyButton Id="viewer-copy-all" Class="btn-ghost btn-sm" LeadingIcon="IconName.Copy" Text="@Localizer["CopyAll"]" Content="@source"/>
+                @if (Shown?.Source is { } source)
+                {
+                    <CopyButton Id="viewer-copy-all" Class="btn-ghost btn-sm" LeadingIcon="IconName.Copy" Text="@Localizer["CopyAll"]" Content="@source"/>
+                }
             </div>
         }
-        <div @key="_view" id="viewer-text" class="viewer-text-pane" data-viewer-text tabindex="0" role="region" aria-labelledby="viewer-name">
-            @if (text.RichTextHtml is { } richText && _view == TextView.Formatted)
-            {
-                <div class="rich-text viewer-document"><RichHtml Html="@richText"/></div>
-            }
-            else
-            {
-                @((MarkupString)text.Html!)
-            }
-        </div>
+        @if (Notice is not null)
+        {
+            <p id="viewer-notice" class="viewer-notice" role="status">@Notice</p>
+        }
+        @if (Shown is { } text)
+        {
+            <div @key="_view" id="viewer-text" class="viewer-text-pane" data-viewer-text tabindex="0" role="region" aria-labelledby="viewer-name">
+                @if (text.RichTextHtml is { } richText && _view == TextView.Formatted)
+                {
+                    <div class="rich-text viewer-document"><RichHtml Html="@richText"/></div>
+                }
+                else
+                {
+                    @((MarkupString)text.Html!)
+                }
+            </div>
+        }
+        else
+        {
+            <div class="viewer-text-unshown">@Unshown</div>
+        }
     </div>
 }
 
@@ -64,9 +71,36 @@ else
     [Parameter, EditorRequired]
     public AttachmentView File { get; set; } = null!;
 
+    /// <summary>What stands before the text's own tools, such as a switch to another view of the file; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    /// <summary>One line over the text about the file; null for none.</summary>
+    [Parameter]
+    public string? Notice { get; set; }
+
     /// <summary>Called when the reader may not open the file any more.</summary>
     [Parameter]
     public EventCallback OnRefused { get; set; }
+
+    /// <summary>The text when it shows; null while it is read and when it does not.</summary>
+    private AttachmentText? Shown => _isUnreached || _text is not { State: AttachmentTextState.Shown } text ? null : text;
+
+    /// <summary>What stands in the place of a text that does not show.</summary>
+    private RenderFragment Unshown => @<text>
+        @if (_isUnreached)
+        {
+            <ViewerCard File="File" Reason="@Localizer["FileNotReached"]"/>
+        }
+        else if (_text is { } text && ReasonOf(text.State) is { } reason)
+        {
+            <ViewerCard File="File" Reason="@Localizer[reason]"/>
+        }
+        else
+        {
+            <span class="loading loading-spinner loading-lg" role="status" aria-label="@Localizer["Loading"]"></span>
+        }
+    </text>;
 
     public void Dispose()
     {

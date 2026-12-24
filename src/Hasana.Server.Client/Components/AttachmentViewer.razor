@@ -200,6 +200,9 @@
         if (media.IsAudio)
             return @<audio @key="file.Id" class="viewer-audio" src="@file.Address" aria-label="@file.Name" controls preload="metadata" data-file="@id"></audio>;
 
+        if (AttachmentMedia.IsJson(file.Name))
+            return @<ViewerWizard @key="file.Id" File="file" TaskId="_run?.TaskId" OnRefused="() => FailAsync(file.Id)"/>;
+
         if (media.Text is not null)
             return @<ViewerText @key="file.Id" File="file" OnRefused="() => FailAsync(file.Id)"/>;
 

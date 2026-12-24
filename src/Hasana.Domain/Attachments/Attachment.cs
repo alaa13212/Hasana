@@ -9,6 +9,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
+using Hasana.Domain.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Attachments;
@@ -112,8 +113,14 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public Draft? Draft { get; set; }
 
+    /// <summary>What makes it an answers file Hasana wrote; null for any other attachment.</summary>
+    public WizardAnswersFile? Answers { get; set; }
+
     /// <summary>Whether it is on a round of a review or of a Decision request.</summary>
     public bool IsOnRound => ReviewRoundId is not null || DecisionRoundId is not null;
+
+    /// <summary>Whether it is on a task and not on a comment or round of it.</summary>
+    public bool IsOnTaskItself => TaskId is not null && CommentId is null && !IsOnRound && !IsDraft;
 
     /// <summary>A new attachment of the same file or link, on nothing yet, sharing the stored file.</summary>
     public Attachment Copy() => new() { Name = Name, Url = Url, StorageKey = StorageKey, Size = Size, Scan = Scan, AddedById = AddedById, AddedAt = AddedAt, SearchText = SearchText };

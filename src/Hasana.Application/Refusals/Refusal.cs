@@ -1297,4 +1297,16 @@ public enum Refusal
 
     /// <summary>The person keeps as many My Tasks sections as a person may.</summary>
     TooManyMyTaskSections,
+
+    /// <summary>The attachment is not a Wizard round on a task itself.</summary>
+    NotWizardRound,
+
+    /// <summary>The round does not ask the question, or the question does not offer the answer.</summary>
+    InvalidWizardAnswer,
+
+    /// <summary>An answer in a person's own words, or a note on one, is over the limit.</summary>
+    WizardAnswerTooLong,
+
+    /// <summary>Only whoever finished an answers file and workspace admins take it off.</summary>
+    WizardAnswersRemovalNotAllowed,
 }

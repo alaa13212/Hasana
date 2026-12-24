@@ -1,0 +1,48 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_isOpen || Value.Length > 0)
+{
+    <WizardTextBox Id="@Id" Label="@Localizer["WizardNote"]" DescribedBy="@LabelledBy" Value="@Value" OnTyped="OnTyped"/>
+}
+else
+{
+    <button id="@($"{Id}-add")" type="button" class="btn btn-ghost btn-sm self-start" aria-labelledby="@($"{Id}-add {LabelledBy}".TrimEnd())" @onclick="Open">@Localizer["WizardAddNote"]</button>
+}
+
+@code {
+    private bool _isOpen;
+    private bool _isFocusOwed;
+
+    /// <summary>The element id of the note's text box.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the element that names what the note is about; null for the question itself.</summary>
+    [Parameter]
+    public string? LabelledBy { get; set; }
+
+    /// <summary>The note as it stands.</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    /// <summary>Called with the note at each change.</summary>
+    [Parameter]
+    public EventCallback<string> OnTyped { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isFocusOwed)
+            return;
+
+        _isFocusOwed = false;
+        await Elements.FocusAsync(Id);
+    }
+
+    private void Open()
+    {
+        _isOpen = true;
+        _isFocusOwed = true;
+    }
+}

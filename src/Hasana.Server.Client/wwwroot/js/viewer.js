@@ -5,10 +5,11 @@ const STAGE = "[data-viewer-stage]";
 const PICTURE = "img[data-file]";
 const PLAYER = "video[data-file], audio[data-file]";
 const TEXT = "[data-viewer-text]";
+const FORM = "[data-viewer-form]";
 const WIDE_TEXT = `${TEXT}[data-wide]`;
 
 /** What the arrow keys belong to while it has focus. */
-const ARROW_USERS = `${PLAYER}, input, ${WIDE_TEXT}:focus-visible`;
+const ARROW_USERS = `${PLAYER}, input, ${FORM}, ${WIDE_TEXT}:focus-visible`;
 
 /** How far a finger goes sideways to move to another file. */
 const SWIPE_PX = 60;
@@ -350,7 +351,7 @@ function watchSwipes(dialog, zoom, moveTowards) {
         if (!event.target.closest(STAGE) || event.target.closest("a, button, input, audio") || event.button !== 0)
             return false;
 
-        if (event.target.closest(WIDE_TEXT) || event.pointerType === "mouse" && event.target.closest(TEXT))
+        if (event.target.closest(FORM) || event.target.closest(WIDE_TEXT) || event.pointerType === "mouse" && event.target.closest(TEXT))
             return false;
 
         const video = event.target.closest("video");

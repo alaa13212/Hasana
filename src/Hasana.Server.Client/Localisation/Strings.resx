@@ -9141,4 +9141,220 @@
   <data name="RuleTheField" xml:space="preserve">
     <value>the field “{0}”</value>
   </data>
+  <data name="RefusalNotWizardRound" xml:space="preserve">
+    <value>This file is not a set of questions to answer.</value>
+  </data>
+  <data name="RefusalInvalidWizardAnswer" xml:space="preserve">
+    <value>This question does not take that answer.</value>
+  </data>
+  <data name="RefusalWizardAnswerTooLong" xml:space="preserve">
+    <value>An answer or note can have at most 10,000 characters.</value>
+  </data>
+  <data name="RefusalWizardAnswersRemovalNotAllowed" xml:space="preserve">
+    <value>Only the person who gave these answers or a workspace admin can remove them.</value>
+  </data>
+  <data name="WizardViewReadable" xml:space="preserve">
+    <value>Answers</value>
+  </data>
+  <data name="WizardViewCode" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="WizardQuestions" xml:space="preserve">
+    <value>Questions</value>
+  </data>
+  <data name="WizardAnswered" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="WizardFinish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="WizardFinishAgain" xml:space="preserve">
+    <value>Finish again</value>
+  </data>
+  <data name="WizardNotSaved" xml:space="preserve">
+    <value>Your last answer is not saved yet.</value>
+  </data>
+  <data name="WizardNotFinished" xml:space="preserve">
+    <value>Your answers could not be finished.</value>
+  </data>
+  <data name="WizardPlace" xml:space="preserve">
+    <value>Question {0} of {1}</value>
+  </data>
+  <data name="WizardReview" xml:space="preserve">
+    <value>Review and finish</value>
+  </data>
+  <data name="WizardMarkAnswered" xml:space="preserve">
+    <value>Answered</value>
+  </data>
+  <data name="WizardMarkOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="WizardBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="WizardNext" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="WizardSkip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="WizardFinished" xml:space="preserve">
+    <value>Your answers are finished</value>
+  </data>
+  <data name="WizardFinishedHint" xml:space="preserve">
+    <value>They are on the task for everyone who reads it. You can still change them and finish again.</value>
+  </data>
+  <data name="WizardChangedHint" xml:space="preserve">
+    <value>You changed your answers. The task keeps the finished ones until you finish again.</value>
+  </data>
+  <data name="WizardFinishHint" xml:space="preserve">
+    <value>Finishing puts your answers on the task as a file. Until then, others see only how many you have answered.</value>
+  </data>
+  <data name="WizardAllAnswered" xml:space="preserve">
+    <value>Every question is answered</value>
+  </data>
+  <data name="WizardSomeOpen" xml:space="preserve">
+    <value>These questions are still open</value>
+  </data>
+  <data name="WizardOpenAnswers" xml:space="preserve">
+    <value>Open the answers file</value>
+  </data>
+  <data name="WizardRecommended" xml:space="preserve">
+    <value>Recommended</value>
+  </data>
+  <data name="WizardUseRecommended" xml:space="preserve">
+    <value>Use the recommended {0}</value>
+  </data>
+  <data name="WizardBecause" xml:space="preserve">
+    <value>Why: {0}</value>
+  </data>
+  <data name="WizardOwnAnswer" xml:space="preserve">
+    <value>Your own answer</value>
+  </data>
+  <data name="WizardClear" xml:space="preserve">
+    <value>Clear answer</value>
+  </data>
+  <data name="WizardNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="WizardAddNote" xml:space="preserve">
+    <value>Add a note</value>
+  </data>
+  <data name="WizardRange" xml:space="preserve">
+    <value>From {0} to {1}</value>
+  </data>
+  <data name="WizardRangeStep" xml:space="preserve">
+    <value>From {0} to {1}, in steps of {2}</value>
+  </data>
+  <data name="WizardAnswersFrom" xml:space="preserve">
+    <value>Answers from {0}</value>
+  </data>
+  <data name="WizardAnswersFromUnknown" xml:space="preserve">
+    <value>Answers from an unknown person</value>
+  </data>
+  <data name="WizardAnswer" xml:space="preserve">
+    <value>Answer</value>
+  </data>
+  <data name="WizardContinue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="WizardChange" xml:space="preserve">
+    <value>Change answers</value>
+  </data>
+  <data name="WizardActionOn" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="WizardFinishedMark" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="WizardFinishedBy" xml:space="preserve">
+    <value>Open the finished answers of {0}</value>
+  </data>
+  <data name="WizardProblemAt" xml:space="preserve">
+    <value>Question {0}: {1}</value>
+  </data>
+  <data name="WizardProblemKindNotOnTask" xml:space="preserve">
+    <value>Questions can only be answered when their file is on the task itself, so this one shows as code.</value>
+  </data>
+  <data name="WizardProblemKindBackup" xml:space="preserve">
+    <value>This is a backup of several rounds, so it shows as code.</value>
+  </data>
+  <data name="WizardProblemKindBrainstorm" xml:space="preserve">
+    <value>This is a brainstorm, which Hasana does not show, so it shows as code.</value>
+  </data>
+  <data name="WizardProblemKindBareList" xml:space="preserve">
+    <value>This is only a list of questions without a title, so it shows as code.</value>
+  </data>
+  <data name="WizardProblemKindMissingTitle" xml:space="preserve">
+    <value>These questions have no title, so they show as code.</value>
+  </data>
+  <data name="WizardProblemKindWrongVersion" xml:space="preserve">
+    <value>The wizard version this file asks for cannot be read, so it shows as code.</value>
+  </data>
+  <data name="WizardProblemKindNoQuestions" xml:space="preserve">
+    <value>This file has no questions, so it shows as code.</value>
+  </data>
+  <data name="WizardProblemKindMissingWords" xml:space="preserve">
+    <value>an id, section or title is missing or too long, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindRepeatedId" xml:space="preserve">
+    <value>an id is used twice, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindUnknownType" xml:space="preserve">
+    <value>its type is unknown, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindRanking" xml:space="preserve">
+    <value>rankings do not show in Hasana, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindBracket" xml:space="preserve">
+    <value>brackets do not show in Hasana, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindEvidence" xml:space="preserve">
+    <value>attached evidence does not show in Hasana, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindPopup" xml:space="preserve">
+    <value>extra pop-up details do not show in Hasana, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindMissingOptions" xml:space="preserve">
+    <value>it has no options to pick, or an option has no label, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindRepeatedOption" xml:space="preserve">
+    <value>two options have the same label, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindTooManyCards" xml:space="preserve">
+    <value>it has more than three options with a description, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindWrongRange" xml:space="preserve">
+    <value>its lowest, highest or step number is missing or wrong, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindWrongRows" xml:space="preserve">
+    <value>its rows are missing, or its options have descriptions, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindWrongFollowUp" xml:space="preserve">
+    <value>a follow-up question does not fit it, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindWrongPart" xml:space="preserve">
+    <value>a part of it is not of the expected kind, so the file shows as code.</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="WizardQuestionCountZero" xml:space="preserve">
+    <value>No questions</value>
+  </data>
+  <data name="WizardQuestionCountOne" xml:space="preserve">
+    <value>One question</value>
+  </data>
+  <data name="WizardQuestionCountTwo" xml:space="preserve">
+    <value>{0} questions</value>
+  </data>
+  <data name="WizardQuestionCountFew" xml:space="preserve">
+    <value>{0} questions</value>
+  </data>
+  <data name="WizardQuestionCountMany" xml:space="preserve">
+    <value>{0} questions</value>
+  </data>
+  <data name="WizardQuestionCountOther" xml:space="preserve">
+    <value>{0} questions</value>
+  </data>
 </root>

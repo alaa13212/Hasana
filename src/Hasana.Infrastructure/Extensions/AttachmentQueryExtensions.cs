@@ -25,6 +25,10 @@ internal static class AttachmentQueryExtensions
                                                   && (!attachment.IsDraft || attachment.AddedById == personId));
     }
 
+    /// <summary>Those of <paramref name="attachments" /> that are on a task and not on a comment or round of it.</summary>
+    public static IQueryable<Attachment> OnTasksThemselves(this IQueryable<Attachment> attachments) => attachments.Where(attachment =>
+        attachment.TaskId != null && attachment.CommentId == null && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null && !attachment.IsDraft);
+
     /// <summary>The attachment with <paramref name="attachmentId" /> when the person of <paramref name="scope" /> may open its content now: a file they may read that is stored and ready.</summary>
     public static Task<Attachment?> FindOpenableFileAsync(this HasanaDbContext db, ReadScope scope, long attachmentId, CancellationToken cancellationToken) =>
         db.ReadableAttachments(scope).AsNoTracking()

@@ -1,0 +1,69 @@
+@using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Viewing
+@inject IStringLocalizer<Strings> Localizer
+
+<ul id="@($"{IdStart}-lines")" class="wizard-lines">
+    @foreach ((int index, WizardLine line) in Question.Lines.Index())
+    {
+        WizardReply reply = Sheet.Replies.Of(Question.Id, line.Id);
+        string id = $"{IdStart}-line-{index + 1}";
+        <li @key="line.Id" id="@id" class="wizard-line">
+            <div class="wizard-line-words">
+                <p id="@($"{id}-label")" class="wizard-line-label"><UserText Text="@line.Label"/></p>
+                @if (line.Note is { } hint)
+                {
+                    <UserText Text="@hint" IsBlock="true" Class="wizard-option-text"/>
+                }
+                @if (line.Because is { } because)
+                {
+                    <p class="wizard-because">@Localizer.WithUserText("WizardBecause", because)</p>
+                }
+            </div>
+            <div class="wizard-line-answer">
+                <div class="wizard-chips" role="group" aria-labelledby="@($"{id}-label")">
+                    @foreach ((int place, WizardOption option) in Question.Options.Index())
+                    {
+                        <button id="@($"{id}-option-{place + 1}")" type="button" class="wizard-chip" aria-pressed="@(reply.Choice == option.Label ? "true" : "false")" @onclick="() => PickAsync(reply, option)">
+                            <UserText Text="@option.Label"/>
+                            @if (option.Label == line.Recommended)
+                            {
+                                <span class="wizard-star" aria-hidden="true">★</span>
+                                <span class="sr-only">@Localizer["WizardRecommended"]</span>
+                            }
+                        </button>
+                    }
+                </div>
+                <WizardNote Id="@($"{id}-note")" Value="@reply.Note" LabelledBy="@($"{id}-label")" OnTyped="note => Sheet.TypeAsync(Sheet.Replies.Of(Question.Id, line.Id) with { Note = string.IsNullOrWhiteSpace(note) ? string.Empty : note })"/>
+            </div>
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>The question whose rows show.</summary>
+    [Parameter, EditorRequired]
+    public WizardQuestion Question { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public WizardSheet Sheet { get; set; } = null!;
+
+    /// <summary>What the element ids of the rows start with.</summary>
+    [Parameter, EditorRequired]
+    public string IdStart { get; set; } = string.Empty;
+
+    /// <summary>Called when an option was picked for the last open row.</summary>
+    [Parameter]
+    public EventCallback OnPicked { get; set; }
+
+    /// <summary>Picks <paramref name="option" /> for the row of <paramref name="reply" />, or takes it back when it was picked.</summary>
+    private async Task PickAsync(WizardReply reply, WizardOption option)
+    {
+        bool wasWhole = Sheet.Replies.IsAnswered(Question);
+        Task saving = Sheet.AnswerAsync(reply with { Choice = reply.Choice == option.Label ? null : option.Label });
+        if (!wasWhole)
+            await OnPicked.InvokeAsync();
+
+        await saving;
+    }
+}

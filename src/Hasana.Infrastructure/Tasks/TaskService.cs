@@ -388,11 +388,13 @@ internal sealed class TaskService(
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Attachment> attachments = await db.ReadableAttachments(scope).AsNoTracking()
-            .Include(attachment => attachment.AddedBy).Include(attachment => attachment.Comment)
+            .Include(attachment => attachment.AddedBy).Include(attachment => attachment.Comment).Include(attachment => attachment.Answers)
             .Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null)
             .ToListAsync(cancellationToken);
         long me = session.RequirePersonId();
-        return AttachmentView.ListOf(attachments, attachment => attachment.Comment is { } comment ? comment.AuthorId == me : canChange);
+        bool isAdmin = attachments.Any(attachment => attachment.Answers is not null) && (await db.ReadStandingAsync(me, cancellationToken)).IsWorkspaceAdmin;
+        return AttachmentView.ListOf(attachments, attachment => attachment.Comment is { } comment ? comment.AuthorId == me
+            : attachment.Answers is null ? canChange : attachment.AddedById == me || isAdmin);
     }
 
     private void StopRepeat(TaskItem task)
