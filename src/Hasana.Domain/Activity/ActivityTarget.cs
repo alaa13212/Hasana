@@ -24,6 +24,9 @@ public enum ActivityTarget
     /// <summary>Another task, whose name is redacted when the reader may not read it.</summary>
     RelatedTask,
 
+    /// <summary>A subtask of the task, hidden when the reader reads the task only by following below it and may not read the subtask.</summary>
+    Subtask,
+
     /// <summary>Another task named as the reason, redacted when the reader may not read it.</summary>
     ReasonTask,
 

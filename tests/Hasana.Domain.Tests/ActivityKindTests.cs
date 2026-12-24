@@ -19,8 +19,10 @@ public sealed class ActivityKindTests
     [InlineData(ActivityKind.SubtaskAdded)]
     [InlineData(ActivityKind.SubtaskMoved)]
     [InlineData(ActivityKind.SubtaskSectioned)]
-    public void Subtask_activity_kinds_name_the_task_itself(ActivityKind kind) =>
-        Assert.Equal(ActivityTarget.Task, kind.Target());
+    [InlineData(ActivityKind.SubtaskDeleted)]
+    [InlineData(ActivityKind.SubtaskRestored)]
+    public void Subtask_activity_kinds_name_the_subtask(ActivityKind kind) =>
+        Assert.Equal(ActivityTarget.Subtask, kind.Target());
 
     [Fact]
     public void An_unmapped_activity_kind_throws_at_runtime() =>
