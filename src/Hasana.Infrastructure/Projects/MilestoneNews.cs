@@ -25,8 +25,33 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
         if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
             return;
 
-        foreach (EntityEntry<TaskItem> entry in milestones.Where(entry => entry.Entity.HasMilestoneLateNewsOn(calendar.Today)))
-            await TellLateAsync(entry, cancellationToken);
+        List<EntityEntry<TaskItem>> late = milestones.Where(entry => entry.Entity.HasMilestoneLateNewsOn(calendar.Today)).ToList();
+        if (late.Count == 0)
+            return;
+
+        ILookup<long, LateNewsChangeBase> holding = (await ReadHoldingAsync(late.Select(entry => entry.Entity.Id).ToArray(), cancellationToken)).ToLookup(change => change.TaskId);
+        foreach (EntityEntry<TaskItem> entry in late)
+        {
+            TaskItem milestone = entry.Entity;
+            if (holding[milestone.Id].FirstOrDefault(change => db.Entry(change).State == EntityState.Added) is { } made)
+                made.HeldMilestoneLateFor = milestone.DueDate;
+            else if (holding[milestone.Id].All(change => change.HeldMilestoneLateFor != milestone.DueDate))
+                await TellLateAsync(milestone, IsChangedPast(entry) ? actor.Maker : Maker.HASANA, cancellationToken);
+        }
+    }
+
+    public async Task TellHeldAsync(LateNewsChangeBase change, CancellationToken cancellationToken)
+    {
+        if (change.HeldMilestoneLateFor is not { } late || await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
+            return;
+
+        TaskItem? milestone = await db.Tasks.SingleOrDefaultAsync(task => task.Id == change.TaskId, cancellationToken);
+        if (milestone is null || milestone.DueDate != late || !milestone.HasMilestoneLateNewsOn(calendar.Today))
+            return;
+
+        IReadOnlyList<LateNewsChangeBase> holding = await ReadHoldingAsync([milestone.Id], cancellationToken);
+        if (holding.All(other => other == change || other.HeldMilestoneLateFor != late))
+            await TellLateAsync(milestone, new Maker(ActorKind.Person, change.ActorId), cancellationToken);
     }
 
     private static bool IsReached(EntityEntry<TaskItem> entry) =>
@@ -36,11 +61,20 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
     private static bool IsChangedPast(EntityEntry<TaskItem> entry) =>
         entry.State == EntityState.Added || entry.Property(task => task.DueDate).IsModified || entry.Property(task => task.IsMilestone).IsModified || entry.Property(task => task.ClosedAt).IsModified;
 
-    private async Task TellLateAsync(EntityEntry<TaskItem> entry, CancellationToken cancellationToken)
+    /// <summary>The changes of the tasks with <paramref name="taskIds" /> that hold their notices, those the open change makes included and those it undoes left out.</summary>
+    private async Task<IReadOnlyList<LateNewsChangeBase>> ReadHoldingAsync(long[] taskIds, CancellationToken cancellationToken)
     {
-        TaskItem milestone = entry.Entity;
+        await db.DateChanges.Where(change => taskIds.Contains(change.TaskId) && change.IsNoticeHeld && change.HeldMilestoneLateFor != null).LoadAsync(cancellationToken);
+        await db.StatusChanges.Where(change => taskIds.Contains(change.TaskId) && change.IsNoticeHeld && change.HeldMilestoneLateFor != null).LoadAsync(cancellationToken);
+        return db.ChangeTracker.Entries<LateNewsChangeBase>()
+            .Where(entry => entry.State != EntityState.Deleted && entry.Entity.IsNoticeHeld && taskIds.Contains(entry.Entity.TaskId))
+            .Select(entry => entry.Entity).ToList();
+    }
+
+    private async Task TellLateAsync(TaskItem milestone, Maker maker, CancellationToken cancellationToken)
+    {
         milestone.MilestoneLateToldFor = milestone.DueDate;
-        await entry.Reference(task => task.Project).LoadAsync(cancellationToken);
-        await notices.ProduceMilestoneLateAsync(milestone, IsChangedPast(entry) ? actor.Maker : Maker.HASANA, cancellationToken);
+        await db.Entry(milestone).Reference(task => task.Project).LoadAsync(cancellationToken);
+        await notices.ProduceMilestoneLateAsync(milestone, maker, cancellationToken);
     }
 }

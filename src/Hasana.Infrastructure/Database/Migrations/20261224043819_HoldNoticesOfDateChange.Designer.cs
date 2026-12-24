@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261224034028_HoldNoticesOfDateChange")]
+[Migration("20261224043819_HoldNoticesOfDateChange")]
 partial class HoldNoticesOfDateChange
 {
     /// <inheritdoc />
@@ -4936,10 +4936,6 @@ partial class HoldNoticesOfDateChange
                 b.Property<long?>("MilestoneActivityId")
                     .HasColumnType("bigint")
                     .HasColumnName("milestone_activity_id");
-
-                b.Property<DateOnly?>("MilestoneLateToldForBefore")
-                    .HasColumnType("date")
-                    .HasColumnName("milestone_late_told_for_before");
 
                 b.Property<DateOnly?>("OriginalDueDateBefore")
                     .HasColumnType("date")

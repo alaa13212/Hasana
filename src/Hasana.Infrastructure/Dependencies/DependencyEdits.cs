@@ -54,6 +54,9 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
 
     public async Task TellWaitingAsync(Dependency set, Guid? token, CancellationToken cancellationToken)
     {
+        foreach (DateChange earlier in await db.DateChanges.Where(change => change.TaskId == set.BlockedTaskId && change.HeldBlockingTaskId == set.BlockingTaskId).ToListAsync(cancellationToken))
+            earlier.HeldBlockingTaskId = null;
+
         if (await db.DateChanges.SingleOrDefaultAsync(change => change.Token == token && change.TaskId == set.BlockedTaskId && change.IsNoticeHeld, cancellationToken) is { } shift)
         {
             shift.HeldBlockingTaskId = set.BlockingTaskId;
@@ -65,7 +68,16 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
 
     public async Task TellHeldWaitingAsync(DateChange shift, CancellationToken cancellationToken)
     {
-        if (await db.Dependencies.SingleOrDefaultAsync(link => link.BlockingTaskId == shift.HeldBlockingTaskId && link.BlockedTaskId == shift.TaskId, cancellationToken) is { } waiting)
+        if (shift.HeldBlockingTaskId is not { } blockingId)
+            return;
+
+        Dependency? waiting = await db.Dependencies.Include(link => link.BlockingTask).Include(link => link.BlockedTask)
+            .SingleOrDefaultAsync(link => link.BlockingTaskId == blockingId && link.BlockedTaskId == shift.TaskId, cancellationToken);
+        if (waiting is { IsFinishToStart: true } && (waiting.BlockingTask.IsClosed || waiting.BlockedTask.IsClosed))
+            return;
+
+        shift.HeldBlockingTaskId = null;
+        if (waiting is not null)
             await TellAsync(waiting, cancellationToken);
     }
 

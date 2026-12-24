@@ -504,9 +504,6 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
             if (change.StoppedRepeat is { } repeat)
                 Repeat = repeat;
-
-            if (change.HeldMilestoneLateFor is not null)
-                MilestoneLateToldFor = change.MilestoneLateToldForBefore;
         }
 
         if (change.Start.IsMoved)

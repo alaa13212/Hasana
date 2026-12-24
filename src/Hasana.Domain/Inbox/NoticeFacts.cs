@@ -4,22 +4,23 @@ namespace Hasana.Domain.Inbox;
 
 /// <summary>
 ///     What is true of every notice of one kind: its queue, the place an item about no task opens, the stakes that put it in
-///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about and whose answer it waits for.
+///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about, whose answer it waits for and the least it
+///     weighs in any queue.
 /// </summary>
-public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody)
+public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other)
 {
     private static readonly FrozenDictionary<NoticeKind, NoticeFacts> FACTS = new Dictionary<NoticeKind, NoticeFacts>
     {
         { NoticeKind.Assigned, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Nothing, Subject: InboxSubject.Assignment, Answerer: InboxAnswerer.Reader) },
-        { NoticeKind.MentionedYou, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
-        { NoticeKind.MentionedYourTeam, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
+        { NoticeKind.MentionedYou, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Mention) },
+        { NoticeKind.MentionedYourTeam, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.TeamMention) },
         { NoticeKind.LandedInIntake, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Intake, Answerer: InboxAnswerer.Team) },
         { NoticeKind.ReviewRequested, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.ReviewApproved, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewChangesRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewRejected, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewCommented, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
-        { NoticeKind.QuestionAsked, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
+        { NoticeKind.QuestionAsked, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, LeastWeight: NoticeWeight.Answer) },
         { NoticeKind.Declined, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
         { NoticeKind.MergedAsDuplicate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
         { NoticeKind.DecisionRequested, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Decision, Answerer: InboxAnswerer.Reader) },
@@ -28,8 +29,8 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.ProposalDeclined, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee, Subject: InboxSubject.Decision) },
         { NoticeKind.AgentConnected, new NoticeFacts(InboxQueue.Activity, InboxPlace.ConnectedAgents) },
         { NoticeKind.LeftTeam, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Intake) },
-        { NoticeKind.DueDateChanged, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
-        { NoticeKind.DueDatePassedRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
+        { NoticeKind.DueDateChanged, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, LeastWeight: NoticeWeight.DateChange) },
+        { NoticeKind.DueDatePassedRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.DateChange) },
         { NoticeKind.TriageTargetPassed, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Intake, Answerer: InboxAnswerer.Team) },
         { NoticeKind.TeamReviewRequested, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Team) },
         { NoticeKind.TeamDecisionRequested, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Decision, Answerer: InboxAnswerer.Team) },
@@ -47,7 +48,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.TeamDecisionLate, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Decision, Answerer: InboxAnswerer.Team) },
         { NoticeKind.WorkRejected, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
         { NoticeKind.ClosedAsRejected, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
-        { NoticeKind.DueDateExtendedPastRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
+        { NoticeKind.DueDateExtendedPastRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, LeastWeight: NoticeWeight.DateChange) },
         { NoticeKind.PullRequestApproved, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.PullRequestChangesRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.PullRequestClosed, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
@@ -66,7 +67,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.AddedToProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.MentionedInStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.MentionedYourTeamInStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
-        { NoticeKind.DueDateChangeUndone, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
+        { NoticeKind.DueDateChangeUndone, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, LeastWeight: NoticeWeight.DateChange) },
         { NoticeKind.BlockingTaskCompleted, new NoticeFacts(InboxQueue.WaitingOnOthers, InboxPlace.Nothing) },
         { NoticeKind.LeftInConflict, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.BlockingTaskAddedInConflict, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
@@ -95,15 +96,17 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
     public static NoticeFacts Of(NoticeKind kind) => FACTS[kind];
 
     /// <summary>How much a notice of <paramref name="kind" /> that lands in <paramref name="queue" /> asks of its recipient.</summary>
-    public static NoticeWeight WeightOf(NoticeKind kind, InboxQueue queue) => (queue, kind) switch
+    public static NoticeWeight WeightOf(NoticeKind kind, InboxQueue queue)
     {
-        (InboxQueue.ReviewsForMe, _) or (_, NoticeKind.QuestionAsked) => NoticeWeight.Answer,
-        (InboxQueue.AssignedToMe, _) => NoticeWeight.Assignment,
-        (InboxQueue.TeamIntake, _) => NoticeWeight.Intake,
-        (InboxQueue.WaitingOnOthers, _) => NoticeWeight.Awaited,
-        (_, NoticeKind.MentionedYou) => NoticeWeight.Mention,
-        (_, NoticeKind.MentionedYourTeam) => NoticeWeight.TeamMention,
-        (_, NoticeKind.DueDateChanged or NoticeKind.DueDatePassedRequested or NoticeKind.DueDateExtendedPastRequested or NoticeKind.DueDateChangeUndone) => NoticeWeight.DateChange,
-        _ => NoticeWeight.Other,
-    };
+        NoticeWeight inQueue = queue switch
+        {
+            InboxQueue.ReviewsForMe => NoticeWeight.Answer,
+            InboxQueue.AssignedToMe => NoticeWeight.Assignment,
+            InboxQueue.TeamIntake => NoticeWeight.Intake,
+            InboxQueue.WaitingOnOthers => NoticeWeight.Awaited,
+            _ => NoticeWeight.Other,
+        };
+        NoticeWeight least = Of(kind).LeastWeight;
+        return least < inQueue ? least : inQueue;
+    }
 }

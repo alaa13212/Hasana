@@ -22,12 +22,6 @@ internal partial class HoldNoticesOfDateChange : Migration
             table: "date_changes",
             type: "date",
             nullable: true);
-
-        migrationBuilder.AddColumn<DateOnly>(
-            name: "milestone_late_told_for_before",
-            table: "date_changes",
-            type: "date",
-            nullable: true);
     }
 
     /// <inheritdoc />
@@ -39,10 +33,6 @@ internal partial class HoldNoticesOfDateChange : Migration
 
         migrationBuilder.DropColumn(
             name: "held_milestone_late_for",
-            table: "date_changes");
-
-        migrationBuilder.DropColumn(
-            name: "milestone_late_told_for_before",
             table: "date_changes");
     }
 }

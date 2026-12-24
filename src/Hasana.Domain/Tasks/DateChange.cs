@@ -8,7 +8,7 @@ namespace Hasana.Domain.Tasks;
 /// </summary>
 [Index(nameof(Token), nameof(TaskId), IsUnique = true)]
 [Index(nameof(TaskId))]
-public sealed class DateChange : UndoableChangeBase, IDueDateConcern
+public sealed class DateChange : LateNewsChangeBase, IDueDateConcern
 {
     public DateMove Due { get; set; }
 
@@ -37,19 +37,13 @@ public sealed class DateChange : UndoableChangeBase, IDueDateConcern
 
     public bool DidPassRequested { get; set; }
 
-    /// <summary>The id of the blocking task whose new dependency shifted the task, of which the assignee is told once the offer closes, ends or is taken; null for none.</summary>
+    /// <summary>The id of the blocking task whose new dependency shifted the task, of which the assignee is still to be told; null for none.</summary>
     public long? HeldBlockingTaskId { get; set; }
 
-    /// <summary>The date of the Milestone, already passed, of which people are told once the offer closes or ends; null for none.</summary>
-    public DateOnly? HeldMilestoneLateFor { get; set; }
-
-    public DateOnly? MilestoneLateToldForBefore { get; set; }
-
-    /// <summary>Holds the news that the date <paramref name="task" />, a Milestone, moved to has passed.</summary>
-    public void HoldMilestoneLate(TaskItem task)
+    /// <summary>Ends the offer to undo the change at <paramref name="now" />, leaving it only the notice of its new dependency.</summary>
+    public void EndOffer(DateTimeOffset now)
     {
-        HeldMilestoneLateFor = task.DueDate;
-        MilestoneLateToldForBefore = task.MilestoneLateToldFor;
-        task.MilestoneLateToldFor = task.DueDate;
+        ExpiresAt = now;
+        IsNoticeHeld = false;
     }
 }

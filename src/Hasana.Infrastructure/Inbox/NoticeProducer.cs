@@ -133,11 +133,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     {
         change.IsNoticeHeld = false;
         if (await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == change.TaskId, cancellationToken) is { } task)
-        {
             await ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
-            if (change.HeldMilestoneLateFor is { } late && late == task.DueDate && task is { IsMilestone: true, IsClosed: false })
-                await ProduceMilestoneLateAsync(task, new Maker(ActorKind.Person, change.ActorId), cancellationToken);
-        }
 
         List<long> held = await db.Database.SqlQuery<long>($"""DELETE FROM held_conflicts WHERE token = {change.Token} RETURNING task_id AS "Value" """).ToListAsync(cancellationToken);
         await ProduceLeftInConflictAsync(held, cancellationToken);

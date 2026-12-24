@@ -8,6 +8,8 @@ using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Dependencies;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Teams;
 
 namespace Hasana.Infrastructure.Inbox;
@@ -107,8 +109,9 @@ internal interface INoticeProducer
     Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sends the notices <paramref name="change" /> holds, within an open change holding its task: its own, and those of the tasks its token left in conflict
-    ///     that no other change of the token sent first.
+    ///     Tells of the move of the Due date <paramref name="change" /> holds, and of the tasks its token left in conflict that no other change of the token told
+    ///     of first, within an open change holding its task. Its late Milestone and its new dependency are told of by
+    ///     <see cref="IMilestoneNews.TellHeldAsync" /> and <see cref="IDependencyEdits.TellHeldWaitingAsync" />.
     /// </summary>
     Task ProduceHeldAsync(DateChange change, CancellationToken cancellationToken);
 
