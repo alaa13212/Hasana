@@ -42,8 +42,11 @@ internal interface ITaskHands
     /// </summary>
     Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken);
 
-    /// <summary>Gives <paramref name="task" />, new, open and saved with nobody assigned, to where <paramref name="placement" /> says; landing in Intake makes the caller its Requester.</summary>
-    Task GiveNewAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken);
+    /// <summary>
+    ///     Gives each of <paramref name="given" />, new, open and saved with nobody assigned or following, to where its placement says, in the same queries however many there are;
+    ///     landing in Intake makes the caller its Requester.
+    /// </summary>
+    Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken);
 
     /// <summary>Executes <paramref name="intention" />, checking rights, closed-task rules, Intake, Request chain, Followers, Activity history and Notices.</summary>
     Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken);

@@ -1,13 +1,12 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Projects
 @using Hasana.Application.TaskTemplates
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @inject ITaskTemplateService Templates
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" ButtonId="@($"{Id}-button")" ContentId="@MenuId" ButtonIcon="@ButtonIcon" ButtonText="@Words" AriaLabel="@Words"
+<DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" ButtonId="@($"{Id}-button")" ContentId="@MenuId" ButtonIcon="@ButtonIcon" ButtonText="@Label" AriaLabel="@Label"
               ButtonClass="@ButtonClass" IsStartAligned="IsStartAligned" ContentClass="action-menu template-menu">
     <RefusalAlert Refusal="Refusal"/>
     @if (_templates is { } templates)
@@ -46,9 +45,9 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The name of the section the task goes in, which the button's name says; null for none.</summary>
-    [Parameter]
-    public string? SectionName { get; set; }
+    /// <summary>What the button is called.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
 
     /// <summary>The icon on the button.</summary>
     [Parameter]
@@ -67,8 +66,6 @@
     public EventCallback<TaskTemplateSummary> OnPick { get; set; }
 
     private string MenuId => $"{Id}-menu";
-
-    private string Words => SectionName is { } section ? Localizer["AddFromTemplateTo", section.Isolated()] : Localizer["AddFromTemplate"];
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

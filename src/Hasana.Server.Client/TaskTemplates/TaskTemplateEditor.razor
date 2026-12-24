@@ -7,7 +7,7 @@
 @inject ITaskTemplateService Templates
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm @key="Form" Id="@FORM_ID" Model="Form" Send="SaveAsync" OnAccepted="SavedAsync" OnSending="isSending => IsSending = isSending" FindRefusedAnswers="MisdatedTasks"
+<RefusalForm @key="Form" Id="@FORM_ID" Model="Form" Send="SaveAsync" OnAccepted="SavedAsync" OnSending="isSending => IsSending = isSending" FindRefusedAnswers="RefusedTasks"
              OnMarked="marks => _subtasks.OpenMarked(marks)" Class="field-form template-form" @ref="Answers">
     <Buttons>
         <FieldMessages Field="FieldIdentifier.Create(() => Form.Tasks)"/>
@@ -16,7 +16,7 @@
         <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Name"/>
         <PageSection Id="template-task-section" Heading="@Localizer["TemplateTask"]">
             <TextField Id="template-task-name" Label="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="Form.Tasks[0].Name"/>
-            <TemplateTaskFields Id="template-task" Task="Form.Tasks[0]" Assignees="Assignees" IsReading="_teams is null"/>
+            <TemplateTaskFields Id="template-task" Name="@TaskName" Task="Form.Tasks[0]" Assignees="Assignees" IsReading="_teams is null"/>
         </PageSection>
         <PageSection Id="template-subtasks-section" Heading="@Localizer["Subtasks"]">
             <TemplateSubtaskList @ref="_subtasks" Tasks="Form.Tasks" Assignees="Assignees" IsReading="_teams is null"/>
@@ -32,6 +32,9 @@
     private IReadOnlyList<TeamChoice>? _teams;
     private TemplateSubtaskList _subtasks = null!;
 
+    /// <summary>What the fields of the task the template makes call it.</summary>
+    private string TaskName => string.IsNullOrWhiteSpace(Form.Tasks[0].Name) ? Localizer["TemplateTask"] : Form.Tasks[0].Name;
+
     private TemplateAssignees Assignees => new(_teams ?? [], Template);
 
     protected override Refusal SavedMeanwhile => Refusal.TaskTemplateSavedMeanwhile;
@@ -46,13 +49,8 @@
 
     protected override void ReplaceVersion(TaskTemplateDetail theirs) => Form.Version = theirs.Version;
 
-    /// <summary>The Start dates <paramref name="refused" /> is about: those without a Due date, or after it.</summary>
-    private IEnumerable<(FieldIdentifier, Refusal)> MisdatedTasks(RefusedException refused) =>
-        Form.Tasks.Where(task => refused.Reason switch
-            {
-                Refusal.StartDateNeedsDueDate => task is { StartAfter: not null, DueAfter: null },
-                Refusal.StartDateAfterDueDate => task.StartAfter > task.DueAfter,
-                _ => false,
-            })
-            .Select(task => (FieldIdentifier.Create(() => task.StartAfter), refused.Reason));
+    /// <summary>The answers <paramref name="refused" /> is about: the assignees it names, or the Start dates it is the reason against.</summary>
+    private IEnumerable<(FieldIdentifier, Refusal)> RefusedTasks(RefusedException refused) => refused is TemplateAssigneesRefusedException named
+        ? Form.Tasks.Where(task => named.Refusal.Assignees.Contains(task.Assignee)).Select(task => (FieldIdentifier.Create(() => task.Assignee), named.Reason))
+        : Form.Tasks.Where(task => task.CheckDates() == refused.Reason).Select(task => (FieldIdentifier.Create(() => task.StartAfter), refused.Reason));
 }

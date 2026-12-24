@@ -197,10 +197,10 @@ internal sealed class TaskService(
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            List<MentionLink> added = description.Value.Mentions().Except(previous.Mentions()).ToList();
-            await following.FollowMentionedPeopleAsync(task.Id, added, cancellationToken);
+            MentioningTask mentioning = new(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList());
+            await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
-            await relating.RelateMentionedTasksAsync(task.Id, added, cancellationToken);
+            await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
         }, cancellationToken);
     }
 

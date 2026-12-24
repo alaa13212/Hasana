@@ -1171,4 +1171,7 @@ public enum Refusal
 
     /// <summary>A date of a Task template is not a whole number of Working days from 0 to the limit.</summary>
     InvalidTemplateDays,
+
+    /// <summary>The assignee of a task in a Task template is not a person with their team, a team alone, whoever uses the template or nobody.</summary>
+    InvalidTemplateAssignee,
 }

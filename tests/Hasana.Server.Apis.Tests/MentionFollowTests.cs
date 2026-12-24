@@ -161,7 +161,7 @@ public sealed class MentionFollowTests(PostgresContainer postgres) : IAsyncLifet
         IMentionFollowing following = scope.ServiceProvider.GetRequiredService<IMentionFollowing>();
         db.TaskFollowers.Add(new TaskFollower { TaskId = _task, PersonId = _omar.Id });
 
-        await following.FollowMentionedPeopleAsync(_task, [new MentionLink(MentionKind.Person, _omar.Id)], Ct);
+        await following.FollowMentionedPeopleAsync([new MentioningTask(_task, [new MentionLink(MentionKind.Person, _omar.Id)])], Ct);
         await db.SaveChangesAsync(Ct);
 
         Assert.Equal([_omar.Id], await FollowerIdsAsync(_task));

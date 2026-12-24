@@ -13,17 +13,14 @@ public sealed record TemplateAssignees(IReadOnlyList<TeamChoice> Teams, TaskTemp
     /// </summary>
     public IReadOnlyList<TemplateAssignee?> ChoicesWith(TemplateAssignee current)
     {
+        List<TemplateAssignee?> offered = Teams.OrderBy(team => team.Id != Template.Project.TeamId)
+            .SelectMany(team => team.People.Select(person => TemplateAssignee.Person(person.Id, team.Id)).Prepend(TemplateAssignee.Team(team.Id)))
+            .Select(assignee => (TemplateAssignee?)assignee).ToList();
         List<TemplateAssignee?> choices = [null, TemplateAssignee.USER];
-        foreach (TeamChoice team in Teams.OrderBy(team => team.Id != Template.Project.TeamId))
-        {
-            choices.Add(TemplateAssignee.Team(team.Id));
-            choices.AddRange(team.People.Select(person => (TemplateAssignee?)TemplateAssignee.Person(person.Id, team.Id)));
-        }
+        if (current.TeamId is not null && !offered.Contains(current))
+            choices.Add(current);
 
-        if (current != TemplateAssignee.NOBODY && !choices.Contains(current))
-            choices.Insert(2, current);
-
-        return choices;
+        return [.. choices, .. offered];
     }
 
     /// <summary>The name of the person <paramref name="assignee" /> names; null for none.</summary>

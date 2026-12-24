@@ -23,7 +23,7 @@
     <FieldMessages Id="@RefusalId" Field="FieldIdentifier.Create(() => Task.Name)"/>
     @if (IsOpen)
     {
-        <TemplateTaskFields Id="@Id" Task="Task" Assignees="Assignees" IsReading="IsReading"/>
+        <TemplateTaskFields Id="@Id" Name="@Name" Task="Task" Assignees="Assignees" IsReading="IsReading"/>
     }
     else
     {
@@ -88,7 +88,7 @@
 
     private string RefusalId => $"{Id}-refusal";
 
-    /// <summary>What the row's buttons call the subtask.</summary>
+    /// <summary>What the row's buttons and fields call the subtask.</summary>
     private string Name => string.IsNullOrWhiteSpace(Task.Name) ? Localizer["SubtaskNumber", Row] : Task.Name;
 
     /// <summary>The element id of the name of the subtask in <paramref name="row" />.</summary>

@@ -21,7 +21,7 @@ internal sealed class RelatedTaskService(HasanaDbContext db, IWorkChanges change
         await changes.ChangeTasksAsync([form.TaskId, otherId], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            if (!(await tasks.FindLinkableAsync(task, [otherId], cancellationToken)).Contains(otherId))
+            if ((await tasks.FindLinkableAsync([new TaskPair(task.Id, otherId)], cancellationToken)).Count == 0)
             {
                 await tasks.RequireReadAsync(otherId, cancellationToken);
                 throw new RefusedException(Refusal.RelatedTaskChangeNotAllowed);
@@ -45,7 +45,7 @@ internal sealed class RelatedTaskService(HasanaDbContext db, IWorkChanges change
         await changes.ChangeTasksAsync([form.TaskId, otherId.Value], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            if (!await tasks.CanChangeAsync(task, cancellationToken) && (await tasks.FindLinkableAsync(task, [otherId.Value], cancellationToken)).Count == 0)
+            if (!await tasks.CanChangeAsync(task, cancellationToken) && (await tasks.FindLinkableAsync([new TaskPair(task.Id, otherId.Value)], cancellationToken)).Count == 0)
                 throw new RefusedException(Refusal.RelatedTaskChangeNotAllowed);
 
             await links.UnrelateAsync(task.Id, otherId.Value, cancellationToken);

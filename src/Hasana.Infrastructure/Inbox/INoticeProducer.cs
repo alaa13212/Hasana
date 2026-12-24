@@ -8,6 +8,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.Teams;
 
 namespace Hasana.Infrastructure.Inbox;
@@ -35,6 +36,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the leads and Dispatchers of the team with <paramref name="teamId" /> itself, apart from the caller, that <paramref name="task" /> landed in its Intake.</summary>
     Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>
+    Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the leads and Dispatchers of the team left, and while it has no lead but the one leaving those of the nearest team
@@ -71,10 +75,10 @@ internal interface INoticeProducer
     Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells whoever the description of <paramref name="task" /> mentions, as <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller,
-    ///     who made it with that description, and those told that it was assigned to them or landed in their team's Intake.
+    ///     Tells whoever the description of each of <paramref name="tasks" /> mentions, as <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller,
+    ///     who made it with that description, and those told that it was assigned to them or landed in their team's Intake, in the same queries however many there are.
     /// </summary>
-    Task ProduceNewTaskMentionsAsync(TaskItem task, CancellationToken cancellationToken);
+    Task ProduceNewTaskMentionsAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
 
     /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
     Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);

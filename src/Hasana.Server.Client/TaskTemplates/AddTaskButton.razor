@@ -2,7 +2,7 @@
 
 <div class="add-task">
     <ActionButton Id="@Id" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="OnClick"/>
-    <TaskTemplateMenu Id="@($"{Id}-template")" ProjectId="ProjectId" ButtonIcon="IconName.ChevronDown" ButtonClass="btn-primary" IsStartAligned="true" OnPick="template => _dialog.Open(template)"/>
+    <TaskTemplateMenu Id="@($"{Id}-template")" ProjectId="ProjectId" Label="@Localizer["AddFromTemplate"]" ButtonIcon="IconName.ChevronDown" ButtonClass="btn-primary" IsStartAligned="true" OnPick="template => _dialog.Open(template)"/>
 </div>
 <TaskFromTemplateDialog @ref="_dialog" Id="@($"{Id}-from-template")" OnAdded="OnAdded" OnOpen="OnOpen"/>
 

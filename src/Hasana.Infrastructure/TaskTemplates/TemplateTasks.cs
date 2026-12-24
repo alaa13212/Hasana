@@ -63,16 +63,19 @@ internal sealed class TemplateTasks(
     {
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         Dictionary<TemplateAssignee, AssignmentPlacement?> placements = new();
+        List<PlacedTask> given = new();
         foreach ((TaskItem task, TaskTemplateTask plan) in made)
         {
             TemplateAssignee assignee = TemplateAssignee.From(plan);
             if (!placements.TryGetValue(assignee, out AssignmentPlacement? placement))
                 placements[assignee] = placement = await PlaceAsync(assignee, teamId, cancellationToken);
 
-            SetDates(task, new Handover(placement, placement is { } given && given.TeamId != teamId, DayAfter(calendar, plan.StartAfter), DayAfter(calendar, plan.DueAfter)));
+            SetDates(task, new Handover(placement, placement is { } placed && placed.TeamId != teamId, DayAfter(calendar, plan.StartAfter), DayAfter(calendar, plan.DueAfter)));
             if (placement is { } place)
-                await hands.GiveNewAsync(task, place, cancellationToken);
+                given.Add(new PlacedTask(task, place));
         }
+
+        await hands.GiveNewAsync(given, cancellationToken);
     }
 
     /// <summary>Where a task of the team with <paramref name="teamId" /> goes that is given to <paramref name="assignee" />; null for nobody.</summary>

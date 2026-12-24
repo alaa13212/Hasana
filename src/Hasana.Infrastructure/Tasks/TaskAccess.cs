@@ -66,11 +66,14 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
         return await FindChangeableAsync(tasks, await actor.RightsInEachAsync(owningTeams, cancellationToken), cancellationToken);
     }
 
-    public async Task<IReadOnlySet<long>> FindLinkableAsync(TaskItem task, IReadOnlyList<long> otherIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TaskPair>> FindLinkableAsync(IReadOnlyCollection<TaskPair> pairs, CancellationToken cancellationToken)
     {
+        long[] involved = pairs.SelectMany(pair => new[] { pair.TaskId, pair.OtherId }).Distinct().ToArray();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<TaskItem> readable = db.Tasks.Where(scope.Tasks).Where(other => otherIds.Contains(other.Id));
-        return await CanChangeAsync(task, cancellationToken) ? (await readable.Select(other => other.Id).ToListAsync(cancellationToken)).ToHashSet() : await FindChangeableAsync(readable, cancellationToken);
+        IQueryable<TaskItem> readable = db.Tasks.Where(scope.Tasks).Where(task => involved.Contains(task.Id));
+        HashSet<long> readableIds = (await readable.Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        IReadOnlySet<long> changeable = await FindChangeableAsync(readable, cancellationToken);
+        return pairs.Where(pair => readableIds.Contains(pair.TaskId) && readableIds.Contains(pair.OtherId) && (changeable.Contains(pair.TaskId) || changeable.Contains(pair.OtherId))).ToList();
     }
 
     /// <summary>The ids of the <paramref name="tasks" /> the caller, who has <paramref name="teamRights" /> in the teams that own them, may change.</summary>

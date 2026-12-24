@@ -25,8 +25,8 @@ public interface ITaskTemplateService
 
     /// <summary>
     ///     Replaces what a Task template holds and changes no task. Refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.TaskTemplateSavedMeanwhile" /> when
-    ///     the template is at another version than the form names, and with <see cref="Refusal.AssigneeNotInTeam" /> or <see cref="Refusal.UnknownTeam" /> for an assignee
-    ///     it adds who is no active person of the team or no team; one it already gives a task to stays.
+    ///     it is at another version than the form names, and with a <see cref="TemplateAssigneesRefusedException" /> for assignees it adds who are no active person of the team or no
+    ///     team; one it already gives a task to stays.
     /// </summary>
     Task ChangeTemplateAsync(TaskTemplateForm form, CancellationToken cancellationToken);
 

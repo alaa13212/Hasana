@@ -38,4 +38,16 @@ public sealed class TemplateTaskForm
         DueAfter = task.DueAfter,
         Assignee = task.Assignee,
     };
+
+    /// <summary>Why no task can have the dates: <see cref="Refusal.StartDateNeedsDueDate" /> or <see cref="Refusal.StartDateAfterDueDate" />; null when one can.</summary>
+    public Refusal? CheckDates()
+    {
+        if (StartAfter is null)
+            return null;
+
+        if (DueAfter is null)
+            return Refusal.StartDateNeedsDueDate;
+
+        return StartAfter > DueAfter ? Refusal.StartDateAfterDueDate : null;
+    }
 }

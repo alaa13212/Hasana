@@ -125,14 +125,20 @@ internal sealed class TaskTemplateService(
     /// <summary>Refuses unless <paramref name="tasks" /> are one task followed by its subtasks, each with dates a task can have and a whole assignee.</summary>
     private static void RequireMakesTasks(IReadOnlyList<TemplateTaskForm> tasks)
     {
-        if (!TaskTemplate.IsOutline(tasks.Select(task => task.Depth).ToList()) || tasks.Any(task => !task.Assignee.IsComplete))
+        if (!TaskTemplate.IsOutline(tasks.Select(task => task.Depth).ToList()))
             throw new RefusedException(Refusal.InvalidTemplateTasks);
 
-        if (tasks.Any(task => task is { StartAfter: not null, DueAfter: null }))
-            throw new RefusedException(Refusal.StartDateNeedsDueDate);
+        RequireNone(Refusal.InvalidTemplateAssignee, tasks.Select(task => task.Assignee).Where(assignee => !assignee.IsComplete));
+        if (tasks.Select(task => task.CheckDates()).FirstOrDefault(refusal => refusal is not null) is { } misdated)
+            throw new RefusedException(misdated);
+    }
 
-        if (tasks.Any(task => task.StartAfter > task.DueAfter))
-            throw new RefusedException(Refusal.StartDateAfterDueDate);
+    /// <summary>Refuses with <paramref name="reason" /> when there are <paramref name="refused" /> assignees, naming them.</summary>
+    private static void RequireNone(Refusal reason, IEnumerable<TemplateAssignee> refused)
+    {
+        List<TemplateAssignee> named = refused.Distinct().ToList();
+        if (named.Count > 0)
+            throw new TemplateAssigneesRefusedException(new TemplateAssigneesRefusal(reason, named));
     }
 
     private TaskTemplateTask ToTask(TemplateTaskForm form)
@@ -151,16 +157,14 @@ internal sealed class TaskTemplateService(
         return task;
     }
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.AssigneeNotInTeam" /> unless each of <paramref name="added" /> can be given tasks.</summary>
+    /// <summary>Refuses with <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.AssigneeNotInTeam" /> unless each of <paramref name="added" /> can be given tasks, naming those that cannot.</summary>
     private async Task RequireAssigneesAsync(IReadOnlyList<TemplateAssignee> added, CancellationToken cancellationToken)
     {
         long[] teamIds = added.Select(assignee => assignee.TeamId).OfType<long>().Distinct().ToArray();
-        if (await db.Teams.CountAsync(team => teamIds.Contains(team.Id), cancellationToken) < teamIds.Length)
-            throw new RefusedException(Refusal.UnknownTeam);
-
+        List<long> known = await db.Teams.Where(team => teamIds.Contains(team.Id)).Select(team => team.Id).ToListAsync(cancellationToken);
+        RequireNone(Refusal.UnknownTeam, added.Where(assignee => assignee.TeamId is { } teamId && !known.Contains(teamId)));
         List<TemplateAssignee> people = added.Where(assignee => assignee.Kind == TemplateAssigneeKind.Person).ToList();
-        if (people.Except(await ReadAssignableAsync(people, cancellationToken)).Any())
-            throw new RefusedException(Refusal.AssigneeNotInTeam);
+        RequireNone(Refusal.AssigneeNotInTeam, people.Except(await ReadAssignableAsync(people, cancellationToken)));
     }
 
     /// <summary>Those of <paramref name="people" /> who are active, and no Guests, in the team named with them.</summary>

@@ -7512,6 +7512,9 @@
   <data name="AddFromTemplateTo" xml:space="preserve">
     <value>إضافة من قالب إلى {0}</value>
   </data>
+  <data name="AddFromTemplateToNoSection" xml:space="preserve">
+    <value>إضافة من قالب، بلا قسم</value>
+  </data>
   <data name="NewTaskFrom" xml:space="preserve">
     <value>مهمة جديدة من {0}</value>
   </data>
@@ -7535,6 +7538,9 @@
   </data>
   <data name="TemplateForOtherTeam" xml:space="preserve">
     <value>عند الإسناد إلى فريق آخر يصبح تاريخ الاستحقاق هو التاريخ المطلوب، ولا يُحدَّد تاريخ بدء.</value>
+  </data>
+  <data name="TemplateForOutsider" xml:space="preserve">
+    <value>إذا لم يكن من يستخدم القالب ضمن فريق {0} يصبح تاريخ الاستحقاق هو التاريخ المطلوب، ولا يُحدَّد تاريخ بدء.</value>
   </data>
   <data name="TemplateStartsAtOnce" xml:space="preserve">
     <value>تبدأ في اليوم نفسه</value>
@@ -7601,5 +7607,8 @@
   </data>
   <data name="RefusalInvalidTemplateDays" xml:space="preserve">
     <value>استخدم عددًا صحيحًا من 0 إلى 999.</value>
+  </data>
+  <data name="RefusalInvalidTemplateAssignee" xml:space="preserve">
+    <value>بيانات المُسنَد إليه غير مكتملة. اختر شخصًا أو فريقًا أو من يستخدم القالب أو لا أحد.</value>
   </data>
 </root>

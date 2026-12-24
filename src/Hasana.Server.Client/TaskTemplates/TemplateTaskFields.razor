@@ -1,14 +1,15 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.TaskTemplates
 @using Hasana.Server.Client.Extensions
 @inject IProjectOverviewService Overviews
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="template-task-fields">
+<div id="@($"{Id}-fields")" class="template-task-fields" role="group" aria-label="@Localizer["DetailsOf", Name.Isolated()]">
     <div class="template-assignee">
         <span class="label" aria-hidden="true">@Localizer["Assignee"]</span>
-        <PropertyPicker TValue="TemplateAssignee?" Id="@($"{Id}-assignee")" Label="@Localizer["Assignee"]" Items="Assignees.ChoicesWith(Task.Assignee)" ItemText="TextOf" GroupText="GroupOf"
+        <PropertyPicker TValue="TemplateAssignee?" Id="@($"{Id}-assignee")" Label="@Localizer["Assignee"]" ButtonLabel="@AssigneeLabel" Items="Assignees.ChoicesWith(Task.Assignee)" ItemText="TextOf" GroupText="GroupOf"
                         SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" IsReading="IsReading" Value="Current" ValueChanged="Assign">
             <Leading Context="choice">
                 @if (choice is { PersonId: { } personId })
@@ -22,7 +23,8 @@
             </Leading>
         </PropertyPicker>
     </div>
-    @if (Assignees.IsGone(Task.Assignee))
+    <FieldMessages Id="@($"{Id}-assignee-refusal")" Field="AssigneeField"/>
+    @if (Assignees.IsGone(Task.Assignee) && EditContext.IsValid(AssigneeField))
     {
         <p id="@($"{Id}-gone")" class="text-warning text-sm" role="status">@Localizer.WithUserText("TemplatePersonGone", TextOf(Task.Assignee))</p>
     }
@@ -40,6 +42,10 @@
     {
         <p id="@($"{Id}-requested")" class="field-hint">@Localizer["TemplateForOtherTeam"]</p>
     }
+    else if (Task.Assignee == TemplateAssignee.USER && Task.DueAfter is not null)
+    {
+        <p id="@($"{Id}-requested")" class="field-hint">@Localizer.WithUserText("TemplateForOutsider", Assignees.Template.Project.TeamName)</p>
+    }
     <RichTextField Id="@($"{Id}-description")" Label="@Localizer["Description"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="Assignees.Template.Project.Id" @bind-Value="Task.Description"/>
 </div>
 
@@ -47,6 +53,10 @@
     /// <summary>The element id the ids of the fields start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the fields call the task.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
 
     /// <summary>The answers about one task of the template, which the fields change.</summary>
     [Parameter, EditorRequired]
@@ -62,6 +72,10 @@
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier AssigneeField => FieldIdentifier.Create(() => Task.Assignee);
+
+    private string AssigneeLabel => Localizer["AssigneeOfTask", Name.Isolated(), TextOf(Current).Isolated()];
 
     private TemplateAssignee? Current => Task.Assignee == TemplateAssignee.NOBODY ? null : Task.Assignee;
 
@@ -79,7 +93,7 @@
     private void Assign(TemplateAssignee? choice)
     {
         Task.Assignee = choice ?? TemplateAssignee.NOBODY;
-        EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Task.Assignee));
+        EditContext.NotifyFieldChanged(AssigneeField);
     }
 
     /// <summary>Clears what the Start date was refused for with the earlier Due date.</summary>

@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -128,11 +129,42 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<TaskTemplatePage> page = Show();
-        Assert.Empty(page.FindAll("#template-task-requested"));
+        page.Find("#template-subtask-1-details").Click();
+        Assert.Empty(page.FindAll("#template-subtask-1-requested"));
 
         page.Find("#template-subtask-2-details").Click();
 
         Assert.Equal(words, page.Find("#template-subtask-2-requested").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "If whoever uses the template is not in \u2068الشخصيات\u2069, the Due date becomes the Requested date, and there is no Start date.")]
+    [InlineData("ar", "إذا لم يكن من يستخدم القالب ضمن فريق \u2068الشخصيات\u2069 يصبح تاريخ الاستحقاق هو التاريخ المطلوب، ولا يُحدَّد تاريخ بدء.")]
+    public void A_task_for_whoever_uses_the_template_says_what_becomes_of_its_dates_outside_the_team(string code, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskTemplatePage> page = Show();
+
+        Assert.Equal(Plain(words), Plain(page.Find("#template-task-requested").TextContent));
+
+        page.Find("#template-task-due").Change("");
+        Assert.Empty(page.FindAll("#template-task-requested"));
+    }
+
+    [Theory]
+    [InlineData("en", "Details of Cut the trailer", "Assignee of Cut the trailer: Whoever uses the template", "Details of Pick shots", "Assignee of Pick shots: هدى الحربي")]
+    [InlineData("ar", "تفاصيل Cut the trailer", "المُسنَد إليه في Cut the trailer: من يستخدم القالب", "تفاصيل Pick shots", "المُسنَد إليه في Pick shots: هدى الحربي")]
+    public void The_fields_of_each_task_are_grouped_under_its_name(string code, string task, string taskAssignee, string subtask, string subtaskAssignee)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskTemplatePage> page = Show();
+
+        page.Find("#template-subtask-1-details").Click();
+
+        Assert.Equal([task, subtask], page.FindAll(".template-task-fields[role=group]").Select(LabelOf));
+        Assert.Equal((taskAssignee, subtaskAssignee), (LabelOf(page.Find("#template-task-assignee")), LabelOf(page.Find("#template-subtask-1-assignee"))));
+
+        static string LabelOf(IElement element) => Plain(element.GetAttribute("aria-label")!);
     }
 
     [Fact]
@@ -259,6 +291,26 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         Assert.Equal("The Start date cannot be after the Due date.", page.Find("#template-subtask-1-start-refusal").TextContent);
         page.Find("#template-subtask-1-due").Change("4");
         Assert.Empty(page.FindAll("#template-subtask-1-start-refusal"));
+    }
+
+    [Theory]
+    [InlineData("en", "That person is in no team the task can go to.")]
+    [InlineData("ar", "هذا الشخص ليس في فريق يمكن أن تذهب إليه المهمة.")]
+    public void The_tasks_whose_person_left_meanwhile_are_marked_until_someone_else_is_picked(string code, string words)
+    {
+        UseLanguage(code);
+        TemplateAssignee huda = _template.Tasks[1].Assignee;
+        _template = _template with { Tasks = [_template.Tasks[0] with { Assignee = huda }, .. _template.Tasks.Skip(1)] };
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        Server.Fault<ITaskTemplateService>(service => service.ChangeTemplateAsync(default!, default),
+            new TemplateAssigneesRefusedException(new TemplateAssigneesRefusal(Refusal.AssigneeNotInTeam, [huda])));
+
+        page.Find("#task-template-form").Submit();
+
+        Assert.Equal([("template-task-assignee-refusal", words), ("template-subtask-1-assignee-refusal", words)], page.FindAll("#task-template-form [role=alert]").Select(alert => (alert.Id, alert.TextContent)));
+        page.Find("#template-subtask-1-assignee").Click();
+        Pick(page, DefaultServerAnswers.MONA.Name);
+        Assert.Equal(["template-task-assignee-refusal"], page.FindAll("#task-template-form [role=alert]").Select(alert => alert.Id));
     }
 
     [Theory]

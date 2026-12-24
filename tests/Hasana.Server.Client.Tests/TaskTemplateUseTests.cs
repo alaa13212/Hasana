@@ -69,13 +69,14 @@ public sealed class TaskTemplateUseTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add from a template", "Add from a template to \u2068Polish\u2069", "New task from \u2068مقطع دعائي\u2069")]
-    [InlineData("ar", "إضافة من قالب", "إضافة من قالب إلى \u2068Polish\u2069", "مهمة جديدة من \u2068مقطع دعائي\u2069")]
+    [InlineData("en", "Add from a template, in no section", "Add from a template to \u2068Polish\u2069", "New task from \u2068مقطع دعائي\u2069")]
+    [InlineData("ar", "إضافة من قالب، بلا قسم", "إضافة من قالب إلى \u2068Polish\u2069", "مهمة جديدة من \u2068مقطع دعائي\u2069")]
     public void A_section_offers_the_templates_and_the_task_lands_in_it_and_opens(string code, string add, string addToSection, string title)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = ShowProject();
         Assert.Equal((add, addToSection), (page.Find("#quick-add-template-none-button").GetAttribute("aria-label"), page.Find("#quick-add-template-31-button").GetAttribute("aria-label")));
+        Assert.NotEqual(add, page.Find("#add-task-template-button").GetAttribute("aria-label"));
         Assert.Empty(Server.CallsTo<ITaskTemplateService>(service => service.GetTemplatesAsync(0, default)));
 
         page.Find("#quick-add-template-31-button").Click();

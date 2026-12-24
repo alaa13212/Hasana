@@ -7512,6 +7512,9 @@
   <data name="AddFromTemplateTo" xml:space="preserve">
     <value>Add from a template to {0}</value>
   </data>
+  <data name="AddFromTemplateToNoSection" xml:space="preserve">
+    <value>Add from a template, in no section</value>
+  </data>
   <data name="NewTaskFrom" xml:space="preserve">
     <value>New task from {0}</value>
   </data>
@@ -7535,6 +7538,9 @@
   </data>
   <data name="TemplateForOtherTeam" xml:space="preserve">
     <value>For another team, the Due date becomes the Requested date, and there is no Start date.</value>
+  </data>
+  <data name="TemplateForOutsider" xml:space="preserve">
+    <value>If whoever uses the template is not in {0}, the Due date becomes the Requested date, and there is no Start date.</value>
   </data>
   <data name="TemplateStartsAtOnce" xml:space="preserve">
     <value>Starts the same day</value>
@@ -7601,5 +7607,8 @@
   </data>
   <data name="RefusalInvalidTemplateDays" xml:space="preserve">
     <value>Use a whole number from 0 to 999.</value>
+  </data>
+  <data name="RefusalInvalidTemplateAssignee" xml:space="preserve">
+    <value>This assignee is incomplete. Pick a person, a team, whoever uses the template, or no one.</value>
   </data>
 </root>

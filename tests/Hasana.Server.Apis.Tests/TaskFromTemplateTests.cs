@@ -198,6 +198,8 @@ public sealed class TaskFromTemplateTests(PostgresContainer postgres) : IAsyncLi
         TaskDetail task = await ReadAsync(await _templates.UseAsync(Mona, id));
 
         Assert.Contains((await ReadAsync(task.Subtasks[0].Id)).RelatedTasks!.Items, related => related.Id == brief);
+        foreach (long related in new[] { brief, task.Subtasks[0].Id })
+            Assert.Single(await Workspace.Server.Api<ITaskActivityService>(Mona.Browser).GetActivityAsync(related, Ct), entry => entry.Kind == ActivityKind.RelatedTaskAdded);
     }
 
     [Fact]

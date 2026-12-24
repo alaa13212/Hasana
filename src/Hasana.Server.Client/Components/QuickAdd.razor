@@ -1,4 +1,5 @@
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.TaskTemplates
@@ -11,7 +12,7 @@
         <TextField Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
                    MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
-    <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" SectionName="@SectionName" OnPick="template => _dialog.Open(template)"/>
+    <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" OnPick="template => _dialog.Open(template)"/>
 </RefusalForm>
 <TaskFromTemplateDialog @ref="_dialog" Id="@($"quick-add-from-template-{Key}")" SectionId="SectionId" OnAdded="OnAdded" OnOpen="OnOpen"/>
 
@@ -43,6 +44,8 @@
     public static string InputIdOf(long? sectionId) => $"quick-add-{SectionKeys.Of(sectionId)}";
 
     private string Key => SectionKeys.Of(SectionId);
+
+    private string TemplateMenuLabel => SectionName is { } section ? Localizer["AddFromTemplateTo", section.Isolated()] : Localizer["AddFromTemplateToNoSection"];
 
     private async Task AddAsync(QuickAddForm form)
     {

@@ -168,7 +168,7 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : IAsyncLifeti
         await AssertRefusedAsync(Refusal.InvalidTemplateTasks, form => form.Tasks[0].Depth = 1);
         await AssertRefusedAsync(Refusal.InvalidTemplateTasks, form => form.Tasks.Add(new TemplateTaskForm { Name = "Second", Depth = 0 }));
         await AssertRefusedAsync(Refusal.InvalidTemplateTasks, form => form.Tasks.Add(new TemplateTaskForm { Name = "Too deep", Depth = 2 }));
-        await AssertRefusedAsync(Refusal.InvalidTemplateTasks, form => form.Tasks[0].Assignee = new TemplateAssignee(TemplateAssigneeKind.Person, Sami.Id));
+        await AssertRefusedAsync(Refusal.InvalidTemplateAssignee, form => form.Tasks[0].Assignee = new TemplateAssignee(TemplateAssigneeKind.Person, Sami.Id));
         await AssertRefusedAsync(Refusal.MissingTaskName, form => form.Tasks.Add(new TemplateTaskForm { Name = " ", Depth = 1 }));
         await AssertRefusedAsync(Refusal.TooManyTemplateSubtasks, form => AddSubtasks(form, 101));
         await AssertRefusedAsync(Refusal.InvalidTemplateDays, form => form.Tasks[0].DueAfter = -1);
@@ -213,6 +213,34 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : IAsyncLifeti
         TaskTemplateForm form = await _templates.FormAsync(Mona, other);
         form.Tasks[0].Assignee = TemplateAssignee.Person(huda.Id, _cast.ArtId);
         await TestWorkspace.AssertRefusedAsync(Refusal.AssigneeNotInTeam, () => _templates.Of(Mona).ChangeTemplateAsync(form, Ct));
+    }
+
+    [Fact]
+    public async Task A_save_that_adds_people_the_teams_no_longer_have_or_an_unknown_team_names_them()
+    {
+        TemplateAssignee dina = TemplateAssignee.Person(_cast.Dina.Id, _cast.ArtId);
+        long id = await _templates.CreateOfAsync(
+            new TemplateTaskForm { Name = "Launch", Assignee = TemplateAssignee.Person(Sami.Id, _cast.ArtId) },
+            new TemplateTaskForm { Name = "Write", Depth = 1, Assignee = dina });
+        TaskTemplateForm mine = await _templates.FormAsync(Mona, id);
+        TaskTemplateForm his = await _templates.FormAsync(Sami, id);
+        await _cast.Workspace.Admin.Teams.RemoveMemberAsync(_cast.ArtId, _cast.Dina.Id, Ct);
+        his.Tasks[1].Assignee = TemplateAssignee.NOBODY;
+        await _templates.Of(Sami).ChangeTemplateAsync(his, Ct);
+        mine.Version = (await _templates.Of(Mona).GetTemplateAsync(id, Ct)).Version;
+
+        await AssertNamedAsync(Refusal.AssigneeNotInTeam, dina);
+
+        TemplateAssignee unknown = TemplateAssignee.Team(TestWorkspace.UNKNOWN_ID);
+        mine.Tasks[1].Assignee = unknown;
+        await AssertNamedAsync(Refusal.UnknownTeam, unknown);
+
+        async Task AssertNamedAsync(Refusal reason, TemplateAssignee assignee)
+        {
+            TemplateAssigneesRefusedException refused = await Assert.ThrowsAsync<TemplateAssigneesRefusedException>(() => _templates.Of(Mona).ChangeTemplateAsync(mine, Ct));
+            Assert.Equal((reason, reason), (refused.Reason, refused.Refusal.Reason));
+            Assert.Equal([assignee], refused.Refusal.Assignees);
+        }
     }
 
     [Fact]

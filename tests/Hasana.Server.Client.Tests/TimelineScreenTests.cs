@@ -416,6 +416,18 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
     }
 
     [Fact]
+    public void The_template_menu_of_the_add_line_names_the_section_its_task_goes_in()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [POLISHING] });
+
+        page.Find("#add-task").Click();
+
+        Assert.Equal(("Add from a template", "Add from a template to \u2068Polish\u2069"),
+            (page.Find("#add-task-template-button").GetAttribute("aria-label"), page.Find($"#quick-add-template-{POLISH}-button").GetAttribute("aria-label")));
+    }
+
+    [Fact]
     public void A_reader_who_may_not_change_the_project_is_not_offered_to_add_a_task()
     {
         UseLanguage("en");

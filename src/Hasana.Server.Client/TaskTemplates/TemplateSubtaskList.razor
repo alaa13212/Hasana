@@ -60,7 +60,10 @@ else
     {
         foreach (TemplateTaskForm task in Tasks.Skip(1))
         {
-            FieldIdentifier[] details = [FieldIdentifier.Create(() => task.StartAfter), FieldIdentifier.Create(() => task.DueAfter), FieldIdentifier.Create(() => task.Description)];
+            FieldIdentifier[] details =
+            [
+                FieldIdentifier.Create(() => task.Assignee), FieldIdentifier.Create(() => task.StartAfter), FieldIdentifier.Create(() => task.DueAfter), FieldIdentifier.Create(() => task.Description),
+            ];
             if (details.Any(detail => !marks.IsValid(detail)))
                 _open.Add(task);
         }

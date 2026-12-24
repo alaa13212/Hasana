@@ -27,7 +27,7 @@ internal sealed class FormTasks(
         task.Describe(TextLimit.OF_FORM_ANSWERS.Store(filling.ToDescription(), markdownText));
         db.FormMadeTasks.Add(new FormMadeTask { Task = task, FormId = form.Id });
         await changes.SaveSoFarAsync(cancellationToken);
-        await hands.GiveNewAsync(task, new AssignmentPlacement(form.Project.TeamId), cancellationToken);
+        await hands.GiveNewAsync([new PlacedTask(task, new AssignmentPlacement(form.Project.TeamId))], cancellationToken);
         return task.Id;
     }
 }
