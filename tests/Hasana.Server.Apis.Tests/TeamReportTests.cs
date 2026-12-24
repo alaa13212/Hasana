@@ -56,6 +56,39 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_review_goes_with_its_task_to_another_team_and_stays_with_the_one_that_had_it_when_it_was_answered()
+    {
+        long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero");
+        await Cast.Mona.RequestApprovalAsync(task, Cast.Sara);
+        Assert.Equal((1, 0), await AskedAsync());
+        GoTo(9);
+        await Cast.Mona.HandOffAsync(task, EngineeringId);
+        Assert.Equal((0, 1), await AskedAsync());
+        GoTo(10);
+        await Cast.Sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await Cast.Sara.FirstDeliverableIdAsync(task), Round = 1, Verdict = Verdict.RequestChanges, Comment = "Bolder" }, Ct);
+        GoTo(13);
+        await Omar.AssignAsync(task, Omar.Id);
+        await Omar.HandOffAsync(task, Cast.ArtId);
+
+        Assert.Equal((0, 1), await AskedAsync());
+    }
+
+    [Fact]
+    public async Task A_review_whose_approval_returns_the_task_stays_with_the_team_that_waited_for_it()
+    {
+        long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero");
+        GoTo(9);
+        await Cast.Mona.HandOffAsync(task, EngineeringId);
+        await Omar.AssignAsync(task, Omar.Id);
+        await Omar.RequestApprovalAsync(task, Cast.Mona);
+        GoTo(10);
+        await Cast.Mona.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await Cast.Mona.FirstDeliverableIdAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);
+
+        Assert.Equal(Cast.Mona.Id, (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Assignee?.Id);
+        Assert.Equal((0, 1), await AskedAsync());
+    }
+
+    [Fact]
     public async Task A_team_that_only_forwarded_a_task_from_its_Intake_has_the_wait_and_no_completed_task()
     {
         long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch the hero");
@@ -191,6 +224,9 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
     private IReportService Reports(TestWorkspace.Member reader) => Cast.Workspace.Server.Api<IReportService>(Cast.Workspace.Server.CreateSessionBrowser(reader.Id));
 
     private Task<WorkReport> ReadAsync(TestWorkspace.Member reader, long teamId) => Reports(reader).GetTeamAsync(teamId, new ReportPeriodQuery(), Ct);
+
+    /// <summary>How many reviews the Reports of Art and of Engineering count.</summary>
+    private async Task<(int Art, int Engineering)> AskedAsync() => ((await ReadAsync(Cast.Mona, Cast.ArtId)).Reviews.Asked, (await ReadAsync(Omar, EngineeringId)).Reviews.Asked);
 
     private async Task AddMembershipAsync(TestWorkspace.Member member, long teamId)
     {

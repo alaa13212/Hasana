@@ -97,13 +97,14 @@ internal sealed class ReportService(
         new(db.Tasks.Where(task => taskIds.Contains(task.Id)), CountedAsks.OfReviews(db, db.RoundAsks.Where(ask => taskIds.Contains(ask.TaskId))));
 
     /// <summary>
-    ///     The part of each task in which one of the teams with <paramref name="teamIds" /> had it, and the reviews and decisions first asked meanwhile; a task
-    ///     with no team is with the owning project's.
+    ///     The part of each task in which one of the teams with <paramref name="teamIds" /> had it, and the reviews and decisions that wait on it now or ended
+    ///     meanwhile; a task with no team is with the owning project's.
     /// </summary>
     private ReportedWork HeldBy(long[] teamIds)
     {
         IQueryable<RoundAsk> asks = db.RoundAsks.Where(ask => teamIds.Contains(db.TaskActivities
-            .Where(entry => entry.TaskId == ask.TaskId && entry.AssigneeTeamId != null && entry.At <= ask.AskedAt)
+            .Where(entry => entry.TaskId == ask.TaskId && entry.AssigneeTeamId != null
+                            && (entry.At <= ask.AskedAt || db.RoundAsks.Any(part => (part.Id == ask.Id || part.FirstAskId == ask.Id) && (part.EndedAt == null || part.EndedAt > entry.At))))
             .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id)
             .Select(entry => entry.AssigneeTeamId).FirstOrDefault() ?? ask.Task.Project.TeamId));
         return new ReportedWork(

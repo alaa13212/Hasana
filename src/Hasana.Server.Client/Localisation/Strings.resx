@@ -8767,7 +8767,7 @@
     <value>The browser could not turn push messages on. Check your connection and try again.</value>
   </data>
   <data name="PushNotSetUp" xml:space="preserve">
-    <value>Push messages are not set up yet. Whoever runs Hasana has to set its secret key first.</value>
+    <value>Push messages are not set up yet. Whoever runs Hasana has to set its https address and its secret key first.</value>
   </data>
   <data name="PushNeedsHomeScreen" xml:space="preserve">
     <value>On an iPhone or iPad, push messages come only to Hasana on the Home Screen:</value>
@@ -8873,6 +8873,9 @@
   </data>
   <data name="RefusalInvalidPushKeys" xml:space="preserve">
     <value>The browser gave keys Hasana cannot use. Try again.</value>
+  </data>
+  <data name="RefusalPushNotSetUp" xml:space="preserve">
+    <value>Push messages are not set up yet. Whoever runs Hasana has to set its https address and its secret key first.</value>
   </data>
   <data name="RefusalTooManyMyTaskSections" xml:space="preserve">
     <value>You can keep at most 50 sections on My Tasks.</value>

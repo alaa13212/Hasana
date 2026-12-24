@@ -206,6 +206,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     internal static void WebOnly(IWebHostBuilder builder) =>
         builder.UseSetting(InstallConfiguration.ROLE_KEY, nameof(ProcessRole.Web));
 
+    /// <summary>Configuration for a server like that of <see cref="WebOnly" /> whose install has an https address.</summary>
+    internal static void WebOnHttps(IWebHostBuilder builder)
+    {
+        WebOnly(builder);
+        builder.UseSetting(ConfiguredAddress.PUBLIC_URL_KEY, "https://hasana.example");
+    }
+
     /// <summary>
     ///     Configuration for a server whose background workers the host leaves alone, so tests start and stop them around
     ///     each reuse of the server.

@@ -1,4 +1,5 @@
 using System.Buffers.Text;
+using Hasana.Application.Agents;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Push;
 
-internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, ICurrentBrowser browser, IPushKeys keys, PushHosts hosts, TimeProvider clock) : IPushDeviceService
+internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, ICurrentBrowser browser, IPushKeys keys, PushHosts hosts, IConfiguredAddress address, TimeProvider clock) : IPushDeviceService
 {
     private const int SECRET_BYTES = 16;
 
@@ -20,15 +21,15 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
         Guid? here = browser.Key;
         List<PushDevice> devices = await db.PushDevices.AsNoTracking().Where(device => device.PersonId == me)
             .OrderByDescending(device => device.LastUsedAt).ThenByDescending(device => device.Id).ToListAsync(cancellationToken);
-        return new PushSetup(await keys.ReadPublicKeyAsync(cancellationToken), devices.Any(device => device.BrowserKey == here),
+        return new PushSetup(await FindPublicKeyAsync(cancellationToken), devices.Any(device => device.BrowserKey == here),
             devices.Select(device => PushDeviceView.From(device, here)).ToList());
     }
 
     public async Task TurnOnAsync(PushDeviceForm form, CancellationToken cancellationToken)
     {
         Check(form);
-        if (await keys.ReadPublicKeyAsync(cancellationToken) is null)
-            throw new RefusedException(Refusal.SecretKeyNotSet);
+        if (await FindPublicKeyAsync(cancellationToken) is null)
+            throw new RefusedException(Refusal.PushNotSetUp);
 
         await ChangeHereAsync(form, (device, me) =>
         {
@@ -53,6 +54,9 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
         if (await db.PushDevices.Where(device => device.Id == deviceId && device.PersonId == me).ExecuteDeleteAsync(cancellationToken) == 0)
             throw new RefusedException(Refusal.UnknownPushDevice);
     }
+
+    /// <summary>The public key browsers turn push on with; null when the install has no https address or no secret key.</summary>
+    private async Task<string?> FindPublicKeyAsync(CancellationToken cancellationToken) => address.FindPushContact() is null ? null : await keys.ReadPublicKeyAsync(cancellationToken);
 
     /// <summary>
     ///     Writes <paramref name="form" /> to the device <paramref name="choose" /> gives for the caller's own in the calling browser, null when they have none, and

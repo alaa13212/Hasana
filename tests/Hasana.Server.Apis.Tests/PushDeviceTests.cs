@@ -5,6 +5,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Push;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Secrets;
@@ -33,7 +34,7 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartAsync(postgres);
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         _huda = await _workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
@@ -170,7 +171,7 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
         {
-            HasanaServer.WebOnly(builder);
+            HasanaServer.WebOnHttps(builder);
             builder.UseSetting(PushHosts.HOSTS_KEY, "push.alnoor.example, *.push.example.com");
         });
         IPushDeviceService push = workspace.Server.Api<IPushDeviceService>(workspace.Admin.Browser);
@@ -183,24 +184,26 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Single((await push.GetAsync(Ct)).Devices);
     }
 
-    [Fact]
-    public async Task An_install_without_a_secret_key_cannot_turn_push_on()
+    [Theory]
+    [InlineData(OrganisationSecrets.KEY_SETTING, "")]
+    [InlineData(ConfiguredAddress.PUBLIC_URL_KEY, "http://localhost:8080")]
+    public async Task An_install_without_a_secret_key_or_an_https_address_cannot_turn_push_on(string setting, string value)
     {
         await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
         {
-            HasanaServer.WebOnly(builder);
-            builder.UseSetting(OrganisationSecrets.KEY_SETTING, string.Empty);
+            HasanaServer.WebOnHttps(builder);
+            builder.UseSetting(setting, value);
         });
         IPushDeviceService push = workspace.Server.Api<IPushDeviceService>(workspace.Admin.Browser);
 
         Assert.Null((await push.GetAsync(Ct)).PublicKey);
-        await TestWorkspace.AssertRefusedAsync(Refusal.SecretKeyNotSet, () => push.TurnOnAsync(_phone.Form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.PushNotSetUp, () => push.TurnOnAsync(_phone.Form, Ct));
     }
 
     [Fact]
     public async Task Hasana_makes_one_key_pair_keeps_it_encrypted_and_replaces_it_when_it_cannot_be_read()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
         IPushDeviceService push = workspace.Server.Api<IPushDeviceService>(workspace.Admin.Browser);
         string?[] keys = (await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => push.GetAsync(Ct)))).Select(setup => setup.PublicKey).Distinct().ToArray();
         await using HasanaDbContext db = workspace.OpenDatabase();
@@ -221,7 +224,7 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData(false)]
     public async Task Turning_push_on_as_the_person_is_deactivated_leaves_no_device(bool isDeactivatedFirst)
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
         TestWorkspace.Member nora = await workspace.AddPersonToAsync("Nora Aziz", (await workspace.CreateTeamAsync("Ink"), TeamRole.Member));
         IPushDeviceService push = workspace.Server.Api<IPushDeviceService>(nora.Browser);
         await push.GetAsync(Ct);

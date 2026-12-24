@@ -49,9 +49,10 @@ Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and 
 
 ## Push messages
 
-Each person can have Hasana send the notices of their Inbox to a phone or a computer, from the line in the Inbox or **Push messages** in the account menu. An install needs three things for it:
+Each person can have Hasana send the notices of their Inbox to a phone or a computer, from the line in the Inbox or **Push messages** in the account menu. An install needs four things for it:
 
-- **HTTPS.** Browsers allow push only on an `https` address, or on `localhost` while you try Hasana out. See [Put it behind HTTPS](#put-it-behind-https).
+- **HTTPS.** Browsers allow push only on an `https` address. See [Put it behind HTTPS](#put-it-behind-https).
+- **Its address.** Set `Hasana__PublicUrl` to that `https` address, on the worker containers too: each message tells the push service whom to contact about it, which is that address (without it, `Hasana__Email__PublicUrl`). While neither is an `https` address, Hasana offers no push and sends none. It reads the address as it sends, so a device that has push on needs nothing turned on again once it is set.
 - **A way out to the push services.** Messages go through the service of each browser's maker, encrypted so that only the person's device can read them. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections to:
 
   | Host | Browsers |
@@ -63,8 +64,6 @@ Each person can have Hasana send the notices of their Inbox to a phone or a comp
 
   Hasana sends to no other host. For a browser that uses another service, add its host to `Hasana__Push__Hosts`, with commas between several; `*.` at the start stands for every name below it.
 - **The key pair.** Hasana makes its own the first time someone opens Hasana, and keeps it in the database encrypted with `Hasana__SecretKey`. There is nothing to create, but [keep both](backups.md): a device takes messages only from the key pair it was turned on with.
-
-Set `Hasana__PublicUrl` as well, on the worker containers too: each message tells the push service whom to contact about it, which is that address (without it, `Hasana__Email__PublicUrl`). Hasana reads it as it sends, so setting it later needs nothing turned on again. While neither is an `https` address, messages name the Hasana project's page, `https://github.com/alaa13212/Hasana`, instead.
 
 When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
 

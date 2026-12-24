@@ -48,7 +48,7 @@ public sealed class PushTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _huda = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Member));
@@ -183,10 +183,9 @@ public sealed class PushTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(null, PushSender.PROJECT_CONTACT)]
-    [InlineData("http://localhost:8080", PushSender.PROJECT_CONTACT)]
+    [InlineData("http://localhost:8080", null)]
     [InlineData("https://hasana.alnoor.example/", "https://hasana.alnoor.example")]
-    public async Task A_message_names_the_address_set_when_it_is_sent_else_the_projects_page(string? address, string contact)
+    public async Task A_message_names_the_address_set_when_it_is_sent_and_none_goes_out_without_an_https_one(string address, string? contact)
     {
         await _mona.AssignAsync(_task, _huda.Id);
         IConfiguration configuration = _workspace.Server.Services.GetRequiredService<IConfiguration>();
@@ -201,7 +200,7 @@ public sealed class PushTests(PostgresContainer postgres) : IAsyncLifetime
             configuration[ConfiguredAddress.PUBLIC_URL_KEY] = before;
         }
 
-        Assert.Equal(contact, Assert.Single(Service.Signers).Contact);
+        Assert.Equal(contact, Service.Signers.Select(signer => signer.Contact).SingleOrDefault());
     }
 
     [Fact]

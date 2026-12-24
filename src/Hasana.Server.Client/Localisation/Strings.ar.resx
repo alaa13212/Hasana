@@ -8767,7 +8767,7 @@
     <value>تعذّر على المتصفح تشغيل الإشعارات الفورية. تحقق من اتصالك وحاول مرة أخرى.</value>
   </data>
   <data name="PushNotSetUp" xml:space="preserve">
-    <value>لم تُجهَّز الإشعارات الفورية بعد. على من يشغّل Hasana أن يضبط مفتاحه السري أولًا.</value>
+    <value>لم تُجهَّز الإشعارات الفورية بعد. على من يشغّل Hasana أن يضبط عنوانه الذي يبدأ بـ https ومفتاحه السري أولًا.</value>
   </data>
   <data name="PushNeedsHomeScreen" xml:space="preserve">
     <value>على iPhone أو iPad لا تصل الإشعارات الفورية إلا إلى Hasana المضاف إلى الشاشة الرئيسية:</value>
@@ -8873,6 +8873,9 @@
   </data>
   <data name="RefusalInvalidPushKeys" xml:space="preserve">
     <value>أعطى المتصفح مفاتيح لا يستطيع Hasana استخدامها. حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalPushNotSetUp" xml:space="preserve">
+    <value>لم تُجهَّز الإشعارات الفورية بعد. على من يشغّل Hasana أن يضبط عنوانه الذي يبدأ بـ https ومفتاحه السري أولًا.</value>
   </data>
   <data name="RefusalTooManyMyTaskSections" xml:space="preserve">
     <value>لا يمكنك الاحتفاظ بأكثر من 50 قسمًا في مهامي.</value>

@@ -139,8 +139,8 @@ public sealed class PushScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Whoever runs Hasana has to set its secret key first.")]
-    [InlineData("ar", "على من يشغّل Hasana أن يضبط مفتاحه السري أولًا.")]
+    [InlineData("en", "Whoever runs Hasana has to set its https address and its secret key first.")]
+    [InlineData("ar", "على من يشغّل Hasana أن يضبط عنوانه الذي يبدأ بـ https ومفتاحه السري أولًا.")]
     public void The_page_says_when_the_install_cannot_send_push(string code, string words)
     {
         UseLanguage(code);
