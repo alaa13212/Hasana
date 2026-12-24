@@ -69,7 +69,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>When the task last went from an open status to a closed one; null while it is open.</summary>
+    /// <summary>When the task last went from an open status to a closed one, or from Rejected to a completed one; null while it is open.</summary>
     public DateTimeOffset? ClosedAt { get; set; }
 
     /// <summary>When the task entered its current spell in Intake, kept across Forwards; null when not in Intake.</summary>
@@ -233,10 +233,11 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         DeletedWithProjectId = null;
     }
 
-    /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed and updating Intake ageing on close or reopen; answers the Start date a reopen into Intake dropped.</summary>
+    /// <summary>Sets the status, noting <paramref name="now" /> as the close time when the task becomes closed or a Rejected one completed, and updating Intake ageing on close or reopen; answers the Start date a reopen into Intake dropped.</summary>
     public DateMove SetStatus(WorkStatus status, DateTimeOffset now)
     {
         bool isAlreadyClosed = IsClosed;
+        bool isRejectedCompleted = Status == WorkStatus.Rejected && status.IsReached();
         Status = status;
         if (!IsClosed)
         {
@@ -248,7 +249,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         }
 
         if (isAlreadyClosed)
+        {
+            if (isRejectedCompleted)
+                ClosedAt = now;
+
             return default;
+        }
 
         ClosedAt = now;
         QuestionAskedById = null;

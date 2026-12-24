@@ -11,7 +11,11 @@ public enum IconName
 
     Link,
 
-    Heading,
+    Heading1,
+
+    Heading2,
+
+    Heading3,
 
     BulletList,
 
@@ -20,6 +24,10 @@ public enum IconName
     Quote,
 
     Code,
+
+    CodeBlock,
+
+    Divider,
 
     Home,
 
@@ -132,4 +140,8 @@ public enum IconName
     PersonOff,
     Goal,
     Download,
+    Keyboard,
+    IndentIncrease,
+    IndentDecrease,
+    Bolt,
 }

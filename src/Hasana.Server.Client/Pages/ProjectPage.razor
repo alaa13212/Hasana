@@ -12,6 +12,7 @@
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
+@using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
@@ -59,6 +60,14 @@ else
                         <a id="project-forms" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.FormsPathOf(ProjectId)">
                             <Icon Name="IconName.File" Class="size-4"/>
                             @Localizer["Forms"]
+                        </a>
+                        <a id="project-task-templates" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.TaskTemplatesPathOf(ProjectId)">
+                            <Icon Name="IconName.LayoutList" Class="size-4"/>
+                            @Localizer["TaskTemplates"]
+                        </a>
+                        <a id="project-rules" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.RulesPathOf(ProjectId)">
+                            <Icon Name="IconName.Bolt" Class="size-4"/>
+                            @Localizer["Rules"]
                         </a>
                         <SaveAsTemplateDialog ProjectId="ProjectId" ProjectName="@detail.Name" TeamId="detail.TeamId" ProjectVisibility="detail.Visibility"/>
                         @if (detail is { CanEdit: true, IsCompleted: true })
@@ -115,8 +124,9 @@ else
                         <ViewTab Id="view-timeline" IsSelected="IsTimeline" Href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))" Icon="IconName.Timeline">@Localizer["ViewTimeline"]</ViewTab>
                     }
                     <ViewTab Id="view-decisions" IsSelected="IsDecisions" Href="@ProjectLink.DecisionsPathOf(ProjectId)" Icon="IconName.Decision">@Localizer["ViewDecisions"]</ViewTab>
+                    <ViewTab Id="view-report" IsSelected="IsReport" Href="@ProjectLink.ReportPathOf(ProjectId)" Icon="IconName.Report">@Localizer["ViewReport"]</ViewTab>
                 </ViewTabs>
-                @if (!IsDecisions)
+                @if (!IsDecisions && !IsReport)
                 {
                     <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
                               OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
@@ -127,10 +137,7 @@ else
                 <div class="view-toolbar">
                     @if (detail.CanEdit)
                     {
-                        <ActionButton Id="add-task" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" OnClick="() => _arrangement!.BeginAddAsync()">
-                            <Icon Name="IconName.Plus" Class="size-4"/>
-                            @Localizer["AddProjectTask"]
-                        </ActionButton>
+                        <AddTaskButton Id="add-task" ProjectId="ProjectId" OnClick="() => _arrangement!.BeginAddAsync()" OnAdded="ReloadAsync" OnOpen="id => Open(id, false)"/>
                     }
                     <div class="view-tools">
                         @FilterOf(detail)
@@ -157,6 +164,10 @@ else
             else if (IsDecisions)
             {
                 <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => Open(id, false)"/>
+            }
+            else if (IsReport)
+            {
+                <ProjectReportTab ProjectId="ProjectId"/>
             }
             else if (IsTimeline)
             {
@@ -200,7 +211,7 @@ else
     /// <summary>The completion filters the Timeline and the Calendar view offer.</summary>
     private static readonly IReadOnlyList<TaskFilter> UNWINDOWED_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
 
-    private const int PROJECT_TAB_COUNT = 6;
+    private const int PROJECT_TAB_COUNT = 7;
 
     private readonly HashSet<long> _expandedHere = [];
     private readonly HashSet<long> _foldedHere = [];
@@ -281,7 +292,7 @@ else
 
         _detail = detail;
         _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
-        if (IsOverview || IsDecisions)
+        if (IsHeaderOnly)
             return;
 
         if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
@@ -294,7 +305,7 @@ else
         : IsBoard ? LoadingShape.Cards
         : IsTimeline ? LoadingShape.Timeline
         : IsCalendar ? LoadingShape.Calendar
-        : IsDecisions ? LoadingShape.Rows
+        : IsDecisions || IsReport ? LoadingShape.Rows
         : LoadingShape.Table;
 
     /// <summary>What the page asks of its project to show it in <paramref name="layout" />.</summary>
@@ -311,7 +322,7 @@ else
             Sort = isByDate ? TaskSort.Position : Sort,
             IsSortDescending = !isByDate && IsSortDescending,
             Where = Filter,
-            IsHeaderOnly = IsOverview || IsDecisions,
+            IsHeaderOnly = IsHeaderOnly,
             Layout = layout,
             ShouldReadDateRights = isTimeline,
             ShouldReadDependencies = isByDate,
@@ -369,7 +380,7 @@ else
         IsDoneGrouped = _isDoneGrouped,
     };
 
-    protected override object AskedBesides => (_filter, _windowDays, _since, IsOverview, IsDecisions, NamedDateLayout);
+    protected override object AskedBesides => (_filter, _windowDays, _since, IsOverview, IsDecisions, IsReport, NamedDateLayout);
 
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
@@ -424,7 +435,12 @@ else
 
     private bool IsDecisions => View == ProjectLink.DECISIONS_VIEW;
 
-    private bool IsList => Layout == ViewLayout.List && !IsDecisions;
+    private bool IsReport => View == ProjectLink.REPORT_VIEW;
+
+    /// <summary>Whether the tab shown lists no tasks of the page's own.</summary>
+    private bool IsHeaderOnly => IsOverview || IsDecisions || IsReport;
+
+    private bool IsList => Layout == ViewLayout.List && !IsHeaderOnly;
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>

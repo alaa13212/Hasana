@@ -1,5 +1,6 @@
 @attribute [Route(PortfolioPage.ROUTE)]
 @inherits PortfolioPageBase
+@using Hasana.Application.AccessRequests
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Refusals
@@ -7,6 +8,7 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IPortfolioFieldService FieldService
+@inject IAccessRequestService AccessRequests
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
@@ -63,7 +65,7 @@
             </div>
         }
 
-        <PrivateItemsBanner PortfolioId="PortfolioId" Source="detail"/>
+        <PrivateItemsBanner Read="ReadHiddenItemsAsync" Source="detail"/>
 
         <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)">
             <PortfolioRows Detail="detail" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
@@ -133,6 +135,8 @@
             return null;
         }
     }
+
+    private Task<IReadOnlyList<HiddenItemRow>> ReadHiddenItemsAsync(CancellationToken cancellationToken) => AccessRequests.GetHiddenItemsAsync(PortfolioId, cancellationToken);
 
     /// <summary>The page of <paramref name="parent" />, which this nested portfolio was opened from, as it was reached.</summary>
     private string PathOf(PortfolioSummary parent) => PortfolioLink.PathWithTrailOf(parent.Id, OpenedFrom[..^1]);

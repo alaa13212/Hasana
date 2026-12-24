@@ -1,4 +1,7 @@
 using System.Globalization;
+using Hasana.Application.Reports;
+using Hasana.Domain.Calendar;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
 
@@ -16,11 +19,21 @@ public static class ReportText
     private const string AMOUNT_FORMAT = "0.#";
     private const string SHARE_FORMAT = "P0";
 
+    /// <summary>The days a Report counts as days and months, with the year where the day alone is not clear; whole while <paramref name="calendar" /> is null, still being read.</summary>
+    public static string ShortDates(this IStringLocalizer<Strings> localizer, ReportDates dates, WorkingCalendar? calendar) =>
+        localizer.ShortDates(new DateRange(dates.From, dates.To), calendar);
+
     /// <summary>The hours of <paramref name="time" /> as a Report shows them: whole, 0 under <see cref="LEAST_EXACT_HOURS" />, and from a day on in tenths of a day.</summary>
     public static double ToShownHours(this TimeSpan time) =>
         time.TotalHours < LEAST_EXACT_HOURS ? 0
         : Math.Round(time.TotalHours) < HOURS_IN_DAY ? Math.Round(time.TotalHours)
         : Math.Round(time.TotalDays, 1) * HOURS_IN_DAY;
+
+    /// <summary>The hours of <paramref name="time" /> with what is begun left out: whole hours, and from a day on those of whole days.</summary>
+    public static double ToWholeHours(this TimeSpan time) => time.Days >= 1 ? time.Days * HOURS_IN_DAY : Math.Floor(time.TotalHours);
+
+    /// <summary><paramref name="share" /> as a Report shows it, in whole percentages.</summary>
+    public static double ToShownShare(this double share) => Math.Round(share, 2, MidpointRounding.AwayFromZero);
 
     /// <summary><paramref name="hours" /> as hours, or from a day on as days of 24 hours, such as "Less than 1 h", "4 h" or "1.5 days".</summary>
     public static string Duration(this IStringLocalizer<Strings> localizer, double hours) =>

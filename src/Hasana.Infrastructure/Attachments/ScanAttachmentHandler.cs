@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Has a waiting file scanned and records the answer; deletes the content of an infected one and tells whoever uploaded it.</summary>
+/// <summary>Has a waiting file scanned and records the answer; deletes the content of an infected one and tells whoever uploaded it, once it is on something.</summary>
 internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
 {
     /// <summary>How often a file is tried before the scanner's errors or missing content leave it unscannable.</summary>
@@ -47,15 +47,15 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     {
         string key = job.Key;
         IQueryable<Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey == key);
-        var found = await rows.Select(attachment => new { Holder = new AttachmentHolder(attachment.TaskId, attachment.ProjectId), attachment.Scan }).ToListAsync(cancellationToken);
-        bool isInfected = found.Any(row => row.Scan == ScanState.Infected);
-        if (found.Any(row => row.Scan == ScanState.Scanning))
+        List<ScanState> found = await rows.Select(attachment => attachment.Scan).ToListAsync(cancellationToken);
+        bool isInfected = found.Contains(ScanState.Infected);
+        if (found.Contains(ScanState.Scanning))
         {
             if (!settings.IsEnabled)
                 return false;
 
             ScanState state = await ScanAsync(job, cancellationToken);
-            await changes.ChangeHoldersAsync(found.Select(row => row.Holder).ToList(), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
+            await changes.ChangeHoldersAsync(await rows.Select(AttachmentHolder.Of).ToListAsync(cancellationToken), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
             isInfected = state == ScanState.Infected;
         }
 
@@ -88,7 +88,7 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
         foreach (Attachment attachment in await rows.Where(attachment => attachment.Scan == ScanState.Scanning).ToListAsync(cancellationToken))
         {
             attachment.Scan = state;
-            if (state == ScanState.Infected)
+            if (state == ScanState.Infected && attachment.FormId is null)
                 await notices.ProduceFileInfectedAsync(attachment, cancellationToken);
         }
     }

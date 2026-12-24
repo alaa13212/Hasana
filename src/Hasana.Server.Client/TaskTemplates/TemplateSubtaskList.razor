@@ -1,0 +1,119 @@
+@implements IAsyncDisposable
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.TaskTemplates
+@using Hasana.Server.Client.Browser
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="template-subtasks" @ref="_root" data-drag-by-handle>
+    <ol class="template-subtask-list" aria-label="@Localizer["Subtasks"]" data-drop-list>
+        @for (int place = 1; place < Tasks.Count; place++)
+        {
+            int row = place;
+            TemplateTaskForm task = Tasks[row];
+            <TemplateSubtaskRow @key="task" Row="row" Task="task" Outline="Outline" Assignees="Assignees" IsReading="IsReading" IsOpen="_open.Contains(task)" OnToggle="() => Toggle(task)"
+                                OnShift="levels => Outline.Shift(row, levels)" OnRemove="() => Outline.Remove(row)" OnAddBelow="() => AddBelow(row)"
+                                OnHandleKey="args => Nudge(row, args)"/>
+        }
+    </ol>
+</div>
+@if (IsFull)
+{
+    <p id="template-subtasks-full" class="field-hint">@Localizer["RefusalTooManyTemplateSubtasks"]</p>
+}
+else
+{
+    <ActionButton Id="template-subtask-add" Class="btn-ghost btn-sm name-list-add" Text="@Localizer["AddTemplateSubtask"]" LeadingIcon="IconName.Plus" OnClick="AddLast"/>
+}
+
+@code {
+    private readonly HashSet<TemplateTaskForm> _open = [];
+    private ElementReference _root;
+    private IAsyncDisposable? _dragging;
+    private string? _nextFocus;
+
+    /// <summary>The task the template makes, then its subtasks, which the list changes.</summary>
+    [Parameter, EditorRequired]
+    public List<TemplateTaskForm> Tasks { get; set; } = [];
+
+    /// <summary>Whom the subtasks can go to.</summary>
+    [Parameter, EditorRequired]
+    public TemplateAssignees Assignees { get; set; } = null!;
+
+    /// <summary>Whether the teams and their people are still being read.</summary>
+    [Parameter]
+    public bool IsReading { get; set; }
+
+    private TemplateOutline Outline => new(Tasks);
+
+    private bool IsFull => Tasks.Count > TaskTemplate.MAX_SUBTASKS;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+    }
+
+    /// <summary>Opens the details of each subtask that <paramref name="marks" /> hold a mark in.</summary>
+    public void OpenMarked(EditContext marks)
+    {
+        foreach (TemplateTaskForm task in Tasks.Skip(1))
+        {
+            FieldIdentifier[] details =
+            [
+                FieldIdentifier.Create(() => task.Assignee), FieldIdentifier.Create(() => task.StartAfter), FieldIdentifier.Create(() => task.DueAfter), FieldIdentifier.Create(() => task.Description),
+            ];
+            if (details.Any(detail => !marks.IsValid(detail)))
+                _open.Add(task);
+        }
+
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _dragging = await Dragging.EnableAsync(_root, DropAsync);
+
+        if (_nextFocus is not { } elementId)
+            return;
+
+        _nextFocus = null;
+        await Elements.FocusAsync(elementId);
+    }
+
+    private void Toggle(TemplateTaskForm task)
+    {
+        if (!_open.Remove(task))
+            _open.Add(task);
+    }
+
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() =>
+    {
+        Outline.Drop((int)drop.ItemId, drop.Position);
+        StateHasChanged();
+    });
+
+    /// <summary>Moves a subtask up or down with the arrow keys on its handle and keeps the handle focused.</summary>
+    private void Nudge(int row, KeyboardEventArgs args)
+    {
+        if (args.Key is not ("ArrowUp" or "ArrowDown"))
+            return;
+
+        int to = args.Key == "ArrowUp" ? Outline.MoveUp(row) : Outline.MoveDown(row);
+        _nextFocus = TemplateSubtaskRow.HandleIdOf(to);
+    }
+
+    private void AddBelow(int row)
+    {
+        if (!IsFull)
+            _nextFocus = TemplateSubtaskRow.IdOf(Outline.AddBelow(row));
+    }
+
+    private void AddLast()
+    {
+        Tasks.Add(new TemplateTaskForm { Depth = 1 });
+        _nextFocus = TemplateSubtaskRow.IdOf(Tasks.Count - 1);
+    }
+}

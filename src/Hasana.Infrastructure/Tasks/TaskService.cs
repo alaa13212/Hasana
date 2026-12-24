@@ -157,19 +157,8 @@ internal sealed class TaskService(
             OrderedSections<SubtaskSection, TaskItem> sections = db.SectionsOfTask(parent.Id);
             await sections.RequireAsync(form.SectionId, cancellationToken);
             int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
-            List<long> above = await db.TaskAncestors.Where(item => item.TaskId == parent.Id).Select(item => item.AncestorId).ToListAsync(cancellationToken);
-            added = new()
-            {
-                ProjectId = parent.ProjectId,
-                ParentId = parent.Id,
-                SectionId = form.SectionId,
-                Name = form.Name.Trim(),
-                Position = position,
-                CreatedAt = clock.GetUtcNow(),
-                Ancestors = above.Append(parent.Id).Select(id => new TaskAncestor { AncestorId = id }).ToList(),
-            };
-            db.Tasks.Add(added);
-            activity.Record(added, new ActivityChange(ActivityKind.Created));
+            await db.Entry(parent).Collection(task => task.Ancestors).LoadAsync(cancellationToken);
+            added = newTasks.AddSubtask(new NewSubtask(parent, form.Name.Trim(), position) { SectionId = form.SectionId });
             activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: added.Name, TargetId: added.Id));
         }, cancellationToken);
         return added!.Id;
@@ -208,17 +197,11 @@ internal sealed class TaskService(
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            List<MentionLink> added = description.Value.Mentions().Except(previous.Mentions()).ToList();
-            await following.FollowMentionedPeopleAsync(task.Id, added, cancellationToken);
+            MentioningTask mentioning = new(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList());
+            await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
             await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
-            await relating.RelateMentionedTasksAsync(task.Id, added, cancellationToken);
+            await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
         }, cancellationToken);
-    }
-
-    public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
-    {
-        StoredText stored = TextLimit.OF_DESCRIPTION.Store(markdown, markdownText);
-        return await richText.RenderAsync(stored.Value, cancellationToken);
     }
 
     public async Task<StatusChangeResult> SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
@@ -232,7 +215,8 @@ internal sealed class TaskService(
             if (form.Status == task.Status)
                 return;
 
-            new ReviewedTask(task, state).CheckManualStatus(form.Status).ThrowIfDenied();
+            ReviewedTask reviewed = new(task, state);
+            (actor.Kind == ActorKind.Rule ? reviewed.CheckRuleStatus(form.Status) : reviewed.CheckManualStatus(form.Status)).ThrowIfDenied();
             result = await statuses.SetByHandAsync(new StatusByHand(task, state, form.Status) { IsNoticeHeld = form.IsNoticeHeld }, cancellationToken);
             if (task.Status == WorkStatus.Rejected && state.Work is { HasOpenRejection: true })
                 await notices.ProduceToRequesterAsync(task, NoticeKind.ClosedAsRejected, cancellationToken);

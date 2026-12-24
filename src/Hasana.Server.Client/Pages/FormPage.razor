@@ -4,6 +4,8 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Forms
+@using Microsoft.AspNetCore.Components.Sections
 @using Hasana.Server.Client.Extensions
 
 @if (IsMissing || _form is not { } form || _filling is not { } filling)
@@ -47,17 +49,21 @@ else
             <RefusalAlert Refusal="Refusal"/>
 
             <RefusalForm @key="filling" Id="fill-form" Model="filling" Send="SendAsync" SubmitText="@Localizer["SendForm"]" Class="field-form update-form" IsMarkedOnSend="true"
-                         FindRefusedAnswers="RefusedAnswersOf" OnMarked="GoToFirstMarkAsync" OnAccepted="ShowSent" OnRefused="ReadChangedAsync">
+                         FindRefusedAnswers="RefusedAnswersOf" OnAnswerChanged="StateHasChanged" OnMarked="GoToFirstMarkAsync" OnAccepted="ShowSent" OnRefused="ReadChangedAsync">
                 <p id="form-sent-as" class="text-muted text-sm">@Localizer.WithUserText("FormSentAs", Person.Name)</p>
                 <FormSection>
-                    @foreach (QuestionAnswer answer in filling.Answers)
+                    @foreach (QuestionAnswer answer in filling.Answers.Where(answer => answer.IsShown))
                     {
                         <div @key="answer" class="field-block form-question">
-                            <QuestionField Answer="answer" Preview="PreviewAsync"/>
+                            <QuestionField Answer="answer" FormId="FormId"/>
                         </div>
                     }
                 </FormSection>
             </RefusalForm>
+            @foreach (QuestionAnswer answer in filling.Answers.Where(answer => answer.IsShown && answer.Question.Kind == FormQuestionKind.Files))
+            {
+                <SectionOutlet @key="answer" SectionName="@QuestionField.IdOf(answer)"/>
+            }
         }
     </div>
 }

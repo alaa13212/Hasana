@@ -3,7 +3,6 @@
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @using Hasana.Domain.Extensions
-@inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
 <div id="board" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
@@ -31,9 +30,12 @@
         </div>
     }
 </div>
+<RowHighlight Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync"/>
 
 @code {
     private const string SECTIONS_KEY = "sections";
+
+    protected override bool CanMovePastSection => false;
 
     /// <summary>The columns in order: the sections, then Done when it holds tasks.</summary>
     private IEnumerable<BoardColumn> Columns
@@ -46,6 +48,14 @@
             return split.Done.Count == 0 ? sections : sections.Append(new BoardColumn(DONE_KEY, null, Localizer["DoneGroup"], split.Done, null, false));
         }
     }
+
+    /// <summary>The cards, column by column.</summary>
+    private List<ShortcutTarget> Cards() =>
+        Columns.SelectMany(column => column.Tasks.Select(task => CardOf(task) with { Column = column.Key }).Select(card => column.CanDrop ? Movable(card) : card)).ToList();
+
+    private ShortcutTarget CardOf(TaskRow task) => RowOf(CardId(task), task);
+
+    private static string CardId(TaskRow task) => $"board-task-{task.Id}";
 
     /// <summary>A column with its heading, its cards and, for an editor, its add-task row.</summary>
     private RenderFragment Column(BoardColumn column) => __builder =>
@@ -76,7 +86,7 @@
             </div>
             @if (column.CanDrop && Detail.CanEdit)
             {
-                <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" OnAdded="OnChanged"/>
+                <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" SectionName="@column.Name" OnAdded="OnChanged" OnOpen="OnOpen"/>
             }
         </section>
     };
@@ -84,7 +94,7 @@
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task) => __builder =>
     {
-        <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+        <article @key="task.Id" id="@CardId(task)" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
             <TaskCard Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))">
                 <button id="@($"board-task-name-{task.Id}")" type="button" class="card-link link" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
                     <UserText Text="@task.Name"/>

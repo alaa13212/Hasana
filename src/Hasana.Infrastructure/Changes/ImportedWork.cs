@@ -8,17 +8,19 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Changes;
 
-internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReach reach) : IImportedWork
+internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReach reach, IRuleTriggers triggers) : IImportedWork
 {
     /// <summary>How many files are queued for release at once.</summary>
     private const int FILES_PER_PAGE = 500;
 
     public Task AddAsync(ImportAddition addition, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
+        triggers.StartNone();
         db.ChangeTracker.Clear();
         if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == addition.LoadId, cancellationToken))
             throw new ImportEndedException();
@@ -39,6 +41,7 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReac
 
     public Task ChangeTasksAsync(ImportedTasks tasks, Func<Task> decide, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
+        triggers.StartNone();
         db.ChangeTracker.Clear();
         long[] taskIds = tasks.TaskIds;
         if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == tasks.LoadId, cancellationToken))

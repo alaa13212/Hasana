@@ -1,0 +1,120 @@
+@implements IAsyncDisposable
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@inject IBrowserKeyboard Keyboard
+@inject IStringLocalizer<Strings> Localizer
+
+<li class="template-subtask" data-drag-id="@Row" style="@($"--depth: {(Task.Depth - 1).ToInvariantString()}")">
+    <div class="template-subtask-line">
+        <DragHandle Id="@HandleIdOf(Row)" Name="@Name" OnKeyDown="OnHandleKey"/>
+        <ExpandButton Id="@($"{Id}-details")" IsExpanded="IsOpen" AriaLabel="@Localizer["DetailsOf", Name.Isolated()]" OnClick="OnToggle"/>
+        <input id="@Id" @ref="_name" class="input min-w-0 flex-1" dir="auto" maxlength="@TaskItem.MAX_NAME_LENGTH" value="@Task.Name" placeholder="@Localizer["TaskName"]"
+               aria-label="@Localizer["SubtaskNumber", Row]" aria-describedby="@RefusalId" @onchange="Rename" @onkeydown="AddOnEnterAsync"/>
+        <span class="template-subtask-tools">
+            <ActionButton Id="@($"{Id}-outdent")" Class="btn-square btn-ghost btn-sm is-directed" Text="" Icon="IconName.IndentDecrease" AriaLabel="@Localizer["MoveUpOneLevel", Name.Isolated()]"
+                          IsDisabled="!Outline.CanGoUpOneLevel(Row)" OnClick="() => OnShift.InvokeAsync(-1)"/>
+            <ActionButton Id="@($"{Id}-indent")" Class="btn-square btn-ghost btn-sm is-directed" Text="" Icon="IconName.IndentIncrease" AriaLabel="@Localizer["MakeSubtaskOfAbove", Name.Isolated()]"
+                          IsDisabled="!Outline.CanGoUnderAbove(Row)" OnClick="() => OnShift.InvokeAsync(1)"/>
+            <ActionButton Id="@($"{Id}-remove")" Class="btn-square btn-ghost btn-sm" Text="" Icon="IconName.Close" AriaLabel="@Localizer["RemoveWithSubtasks", Name.Isolated()]" OnClick="OnRemove"/>
+        </span>
+    </div>
+    <FieldMessages Id="@RefusalId" Field="FieldIdentifier.Create(() => Task.Name)"/>
+    @if (IsOpen)
+    {
+        <TemplateTaskFields Id="@Id" Name="@Name" Task="Task" Assignees="Assignees" IsReading="IsReading"/>
+    }
+    else
+    {
+        <TemplateTaskFacts Assignee="Task.Assignee" PersonName="@Assignees.PersonNameOf(Task.Assignee)" TeamName="@Assignees.TeamNameOf(Task.Assignee)" IsGone="Assignees.IsGone(Task.Assignee)"
+                           StartAfter="Task.StartAfter" DueAfter="Task.DueAfter"/>
+    }
+</li>
+
+@code {
+    private const string ENTER_KEY = "Enter";
+
+    private ElementReference _name;
+    private IAsyncDisposable? _enterDefault;
+
+    /// <summary>The subtask's row, from 1.</summary>
+    [Parameter, EditorRequired]
+    public int Row { get; set; }
+
+    /// <summary>The answers about the subtask, which the row changes.</summary>
+    [Parameter, EditorRequired]
+    public TemplateTaskForm Task { get; set; } = null!;
+
+    /// <summary>The order and depths of the subtasks.</summary>
+    [Parameter, EditorRequired]
+    public TemplateOutline Outline { get; set; } = null!;
+
+    /// <summary>Whom the subtask can go to.</summary>
+    [Parameter, EditorRequired]
+    public TemplateAssignees Assignees { get; set; } = null!;
+
+    /// <summary>Whether the teams and their people are still being read.</summary>
+    [Parameter]
+    public bool IsReading { get; set; }
+
+    /// <summary>Whether the subtask's assignee, dates and description can be changed below its name.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Runs when the person opens or folds the details.</summary>
+    [Parameter]
+    public EventCallback OnToggle { get; set; }
+
+    /// <summary>Runs with how many levels down the subtask moves, or up when negative.</summary>
+    [Parameter]
+    public EventCallback<int> OnShift { get; set; }
+
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    /// <summary>Runs when the person asks for another subtask below this one.</summary>
+    [Parameter]
+    public EventCallback OnAddBelow { get; set; }
+
+    /// <summary>Runs with the key the person presses on the handle.</summary>
+    [Parameter]
+    public EventCallback<KeyboardEventArgs> OnHandleKey { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private string Id => IdOf(Row);
+
+    private string RefusalId => $"{Id}-refusal";
+
+    /// <summary>What the row's buttons and fields call the subtask.</summary>
+    private string Name => string.IsNullOrWhiteSpace(Task.Name) ? Localizer["SubtaskNumber", Row] : Task.Name;
+
+    /// <summary>The element id of the name of the subtask in <paramref name="row" />.</summary>
+    public static string IdOf(int row) => $"template-subtask-{row.ToInvariantString()}";
+
+    /// <summary>The element id of the handle of the subtask in <paramref name="row" />.</summary>
+    public static string HandleIdOf(int row) => $"{IdOf(row)}-handle";
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_enterDefault is not null)
+            await _enterDefault.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _enterDefault = await Keyboard.PreventDefaultsAsync(_name, [ENTER_KEY]);
+    }
+
+    private void Rename(ChangeEventArgs change)
+    {
+        Task.Name = (string?)change.Value ?? string.Empty;
+        EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Task.Name));
+    }
+
+    private Task AddOnEnterAsync(KeyboardEventArgs args) =>
+        args is { Key: ENTER_KEY, IsComposing: false } ? OnAddBelow.InvokeAsync() : System.Threading.Tasks.Task.CompletedTask;
+}

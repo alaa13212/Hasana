@@ -9,6 +9,7 @@ using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Goals;
+using Hasana.Domain.HomePages;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -20,9 +21,11 @@ using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -49,6 +52,7 @@ internal static class EntityReach
         On<ProjectRequiredReviewer>((reviewer, reach) => reach.Add(LiveItemKind.Project, reviewer.ProjectId)),
         On<ProjectRole>((role, reach) => reach.Add(LiveItemKind.Project, role.ProjectId)),
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
+        On<Rule>((rule, reach) => reach.Add(LiveItemKind.Project, rule.ProjectId)),
         On<StatusUpdate>(AddStatusUpdate),
         On<StatusUpdateComment>(AddStatusUpdateComment),
         On<Portfolio>((portfolio, reach) => AddPortfolioAccess(portfolio.Id, reach)),
@@ -58,6 +62,7 @@ internal static class EntityReach
         On<PortfolioFieldValue>((value, reach) => AddPortfolio(value.PortfolioField, reach)),
         On<PortfolioItem>(AddPortfolioItem),
         On<Goal>(AddGoal),
+        On<GoalConnection>(AddGoalConnection),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
         On<RecordedDecision>(AddRecordedDecision),
@@ -71,6 +76,8 @@ internal static class EntityReach
         On<Draft>((draft, reach) => reach.Add(LiveItemKind.Drafts, draft.AuthorId)),
         On<SavedSearch>((saved, reach) => reach.Add(LiveItemKind.SavedSearches, saved.OwnerId)),
         On<SavedView>(AddSavedView),
+        On<HomePage>((page, reach) => reach.Add(LiveItemKind.HomePage, page.PersonId)),
+        On<PlacedWidget>((widget, reach) => reach.Add(LiveItemKind.HomePage, widget.PersonId)),
         On<InboxItem>((item, reach) => reach.Add(LiveItemKind.Inbox, item.RecipientId)),
         On<Attachment>(AddAttachment),
         OnChange<TaskItem>(AddTask),
@@ -95,7 +102,7 @@ internal static class EntityReach
 
     /// <summary>
     ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, the histories of settings and team policies, the
-    ///     workings of an import, Project templates, and what only the choices of a form being filled in show.
+    ///     workings of an import, Project templates, Task templates, and what only the choices of a form being filled in show.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -111,6 +118,7 @@ internal static class EntityReach
         typeof(ImportedDependency),
         typeof(Invite),
         typeof(Job),
+        typeof(RuleProgress),
         typeof(OrganisationSettingChange),
         typeof(PasswordReset),
         typeof(ProjectTemplate),
@@ -123,6 +131,8 @@ internal static class EntityReach
         typeof(ReviewType),
         typeof(SeenGroup),
         typeof(SignInProvider),
+        typeof(TaskTemplate),
+        typeof(TaskTemplateTask),
         typeof(TeamPolicyChange),
     ];
 
@@ -134,6 +144,8 @@ internal static class EntityReach
         [typeof(DescriptionRevision)] = typeof(TaskActivity),
         [typeof(DraftLink)] = typeof(Draft),
         [typeof(Form)] = typeof(ProjectActivity),
+        [typeof(FormCondition)] = typeof(ProjectActivity),
+        [typeof(FormOption)] = typeof(ProjectActivity),
         [typeof(FormQuestion)] = typeof(ProjectActivity),
         [typeof(GitHubReview)] = typeof(WorkReview),
         [typeof(GoalDescriptionRevision)] = typeof(GoalActivity),
@@ -150,6 +162,7 @@ internal static class EntityReach
         [typeof(RecordedDecisionDecider)] = typeof(RecordedDecisionChange),
         [typeof(ReviewRound)] = typeof(WorkReview),
         [typeof(ReviewVerdict)] = typeof(WorkReview),
+        [typeof(RuleAction)] = typeof(ProjectActivity),
         [typeof(TaskAncestor)] = typeof(TaskItem),
     };
 
@@ -229,6 +242,14 @@ internal static class EntityReach
     {
         reach.Items.Add(LiveItem.GoalList);
         reach.Add(LiveItemKind.Goal, goal.Id);
+        reach.ConnectedGoalIds.Add(goal.Id);
+    }
+
+    private static void AddGoalConnection(GoalConnection connection, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.Goal, connection.GoalId);
+        if (connection.SubgoalId is { } subgoalId)
+            reach.Add(LiveItemKind.Goal, subgoalId);
     }
 
     private static void AddAccessRequest(AccessRequest request, SaveReach reach)

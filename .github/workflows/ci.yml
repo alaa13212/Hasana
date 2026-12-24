@@ -1,7 +1,8 @@
 # Every push to development, so every merge, checks the whole solution on Linux. A pull request into development, an
 # integration pull request, checks the projects it can break, inspectcode included; its `build-and-test` result is the
-# check the ruleset requires. Ticket pull requests stacked on an integration branch run no CI: scripts/check.sh checks
-# them before the push. The build job builds once and shares that build with the jobs after it.
+# check the ruleset requires. Ticket pull requests stacked on an integration branch run no CI, so that the full
+# check runs once per batch; scripts/check.sh is their quick check before a push. The build job builds once and shares
+# that build with the jobs after it.
 name: CI
 
 on:
@@ -74,6 +75,12 @@ jobs:
           path: ~/.nuget/packages
           # The same key as in .github/actions/restore-build.
           key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
+      - uses: actions/setup-node@v6
+        if: steps.affected.outputs.projects
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Hasana.Server.Client/Editor/package-lock.json
       - name: Cache the Tailwind CLI and daisyUI
         if: steps.affected.outputs.projects
         uses: actions/cache@v6
@@ -91,7 +98,7 @@ jobs:
       - name: Pack the build
         if: steps.affected.outputs.projects
         run: |
-          git ls-files -z --others --ignored --exclude-standard > "$RUNNER_TEMP/outputs"
+          git ls-files -z --others --ignored --exclude-standard | grep -zv '/node_modules/' > "$RUNNER_TEMP/outputs"
           tar --null -T "$RUNNER_TEMP/outputs" --use-compress-program='zstd -T0' -cf "$RUNNER_TEMP/build.tar.zst"
       - uses: actions/upload-artifact@v7
         if: steps.affected.outputs.projects
@@ -113,6 +120,12 @@ jobs:
       # The build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left to check.
       - name: Whitespace
         run: dotnet format whitespace affected.slnf --verify-no-changes --no-restore
+      - uses: actions/setup-node@v6
+        if: contains(needs.build.outputs.projects, 'src/Hasana.Server/')
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Hasana.Server.Client/Editor/package-lock.json
       - name: Third-party notices are up to date
         if: contains(needs.build.outputs.projects, 'src/Hasana.Server/')
         run: sh scripts/third-party-notices.sh --check

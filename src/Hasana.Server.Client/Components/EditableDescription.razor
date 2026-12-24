@@ -2,21 +2,23 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Refusals
 @using Hasana.Application.Validation
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 @if (_isEditing && CanEdit)
 {
-    <PageSection Id="@($"{Id}-section")" Heading="@Localizer["Description"]" Class="@Class">
-        <RefusalForm Id="@($"{Id}-form")" Model="Form" Send="Send" OnAccepted="ReadAcceptedAsync" OnRefused="RefreshRefusedAsync">
+    <section id="@($"{Id}-section")" class="@Class">
+        <RefusalForm Id="@($"{Id}-form")" Model="Form" Class="description-form" Send="Send" OnAccepted="ReadAcceptedAsync" OnRefused="RefreshRefusedAsync">
             <ChildContent>
-                <RichTextField Id="@Id" Label="@Localizer["Description"]" IsLabelHidden="true" Placeholder="@Placeholder" CanMention="CanMention" Preview="Preview" @bind-Value="Form.Description"/>
+                <RichTextField Id="@Id" Label="@Localizer["Description"]" Placeholder="@Placeholder" CanMention="CanMention" @bind-Value="Form.Description"/>
             </ChildContent>
             <Buttons Context="isSending">
                 <button type="submit" class="btn btn-primary btn-sm" disabled="@isSending">@Localizer["Save"]</button>
                 <button id="@($"{Id}-cancel")" type="button" class="btn btn-ghost btn-sm" @onclick="Cancel">@Localizer["Cancel"]</button>
             </Buttons>
         </RefusalForm>
-    </PageSection>
+    </section>
 }
 else
 {
@@ -26,7 +28,7 @@ else
             @if (CanEdit)
             {
                 <ActionButton Id="@EditId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditDescription"]" AriaLabel="@Localizer["EditDescription"]"
-                              OnClick="() => _isEditing = true"/>
+                              OnClick="Edit"/>
             }
         </div>
         <RichTextView Html="@DescriptionHtml" EmptyText="@(CanEdit ? Placeholder : Localizer["NoDescription"])" id="@($"{Id}-text")"
@@ -38,6 +40,7 @@ else
     private readonly LiveGuard<string> _guard = new();
     private bool _isRefused;
     private bool _isEditing;
+    private bool _isToFocus;
 
     /// <summary>The editor's element id, which the ids of what is around it start with.</summary>
     [Parameter, EditorRequired]
@@ -67,10 +70,6 @@ else
     [Parameter]
     public bool CanMention { get; set; }
 
-    /// <summary>The HTML some Markdown would show as in the description.</summary>
-    [Parameter, EditorRequired]
-    public Func<string, Task<string>> Preview { get; set; } = null!;
-
     /// <summary>Sends the changed description to the server.</summary>
     [Parameter, EditorRequired]
     public Func<TForm, Task> Send { get; set; } = null!;
@@ -94,6 +93,21 @@ else
             Form.PreviousDescription = Description;
 
         _isRefused = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isToFocus)
+            return;
+
+        _isToFocus = false;
+        await Elements.FocusAsync(Id);
+    }
+
+    private void Edit()
+    {
+        _isEditing = true;
+        _isToFocus = true;
     }
 
     private void Fill()

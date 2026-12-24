@@ -1,9 +1,7 @@
-using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Names;
-using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Templates;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 using Microsoft.EntityFrameworkCore;
@@ -14,12 +12,8 @@ namespace Hasana.Domain.ProjectTemplates;
 [Index(nameof(TeamId))]
 [Index(nameof(CreatedById))]
 [Index(nameof(ChangedById))]
-public sealed class ProjectTemplate : INamed
+public sealed class ProjectTemplate : TemplateBase
 {
-    public long Id { get; set; }
-
-    [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
-
     /// <summary>The kind of the projects made from the template.</summary>
     public ProjectKind Kind { get; set; }
 
@@ -40,24 +34,7 @@ public sealed class ProjectTemplate : INamed
     /// <summary>The Status cadence of the projects made from a template for a Delivery project.</summary>
     public StatusCadence StatusCadence { get; set; } = StatusCadence.EveryTwoWeeks;
 
-    public DateTimeOffset CreatedAt { get; set; }
-
-    public long CreatedById { get; set; }
-
-    /// <summary>When the template was last changed; null for one never changed.</summary>
-    public DateTimeOffset? ChangedAt { get; private set; }
-
-    /// <summary>The id of the person who changed the template last; null for one never changed.</summary>
-    public long? ChangedById { get; private set; }
-
-    /// <summary>How many times the template was changed.</summary>
-    public int Version { get; private set; }
-
     public Team Team { get; set; } = null!;
-
-    public Person CreatedBy { get; set; } = null!;
-
-    public Person? ChangedBy { get; set; }
 
     public List<ProjectTemplateSection> Sections { get; set; } = new();
 
@@ -74,12 +51,4 @@ public sealed class ProjectTemplate : INamed
 
     /// <summary>Replaces the description.</summary>
     public void Describe(StoredText description) => Description = description.Value;
-
-    /// <summary>Records that the person with <paramref name="personId" /> changed the template at <paramref name="at" />.</summary>
-    public void MarkChanged(long personId, DateTimeOffset at)
-    {
-        ChangedById = personId;
-        ChangedAt = at;
-        Version++;
-    }
 }

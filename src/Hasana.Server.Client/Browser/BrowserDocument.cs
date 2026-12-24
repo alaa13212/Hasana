@@ -1,4 +1,5 @@
 using Hasana.Domain.Localisation;
+using Hasana.Server.Client.Extensions;
 using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
@@ -56,23 +57,12 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     /// <summary>The listeners that disposing removes.</summary>
     private sealed class Watch(IJSObjectReference? added, IDisposable listener) : IAsyncDisposable
     {
-        private const string REMOVE = "remove";
-
         public async ValueTask DisposeAsync()
         {
             try
             {
                 if (added is not null)
-                {
-                    await added.InvokeVoidAsync(REMOVE);
-                    await added.DisposeAsync();
-                }
-            }
-            catch (JSException)
-            {
-            }
-            catch (JSDisconnectedException)
-            {
+                    await added.RemoveAsync();
             }
             finally
             {

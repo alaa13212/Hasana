@@ -90,7 +90,7 @@ public sealed class NoticeFactsTests
     [Theory]
     [MemberData(nameof(KINDS))]
     public void A_kind_keeps_its_queue_subject_answerer_and_place(NoticeKind kind, InboxQueue queue, NoticeStake waiting, InboxSubject subject, InboxAnswerer answerer, InboxPlace opens) =>
-        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind));
+        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other });
 
     [Fact]
     public void Every_kind_has_facts() =>
@@ -103,4 +103,23 @@ public sealed class NoticeFactsTests
     [InlineData(NoticeStake.Requester | NoticeStake.Assignee, InboxQueue.WaitingOnOthers)]
     public void Only_a_recipient_with_a_waiting_stake_gets_the_notice_in_Waiting_on_others(NoticeStake stake, InboxQueue queue) =>
         Assert.Equal(queue, InboxItem.QueueOf(NoticeKind.Declined, stake));
+
+    [Fact]
+    public void What_asks_most_of_a_recipient_weighs_most()
+    {
+        (NoticeKind Kind, NoticeStake Stake)[][] weights =
+        [
+            [(NoticeKind.ReviewRequested, NoticeStake.None), (NoticeKind.DecisionLate, NoticeStake.Assignee), (NoticeKind.QuestionAsked, NoticeStake.Requester)],
+            [(NoticeKind.Assigned, NoticeStake.Requester)],
+            [(NoticeKind.LandedInIntake, NoticeStake.None), (NoticeKind.TeamReviewRequested, NoticeStake.None), (NoticeKind.TriageTargetPassed, NoticeStake.Requester)],
+            [(NoticeKind.DueDateChanged, NoticeStake.Requester), (NoticeKind.ReviewApproved, NoticeStake.Assignee), (NoticeKind.BlockingTaskCompleted, NoticeStake.Assignee)],
+            [(NoticeKind.MentionedYou, NoticeStake.Requester)],
+            [(NoticeKind.MentionedYourTeam, NoticeStake.Assignee)],
+            [(NoticeKind.DueDatePassedRequested, NoticeStake.Requester), (NoticeKind.DueDateExtendedPastRequested, NoticeStake.None), (NoticeKind.DueDateChangeUndone, NoticeStake.None)],
+            [(NoticeKind.MilestoneLate, NoticeStake.None), (NoticeKind.QuestionAnswered, NoticeStake.None), (NoticeKind.BlockingTaskAdded, NoticeStake.Assignee), (NoticeKind.LeftInConflict, NoticeStake.Assignee)],
+        ];
+
+        Assert.Equal(Enum.GetValues<NoticeWeight>().Order(),
+            weights.Select(alike => Assert.Single(alike.Select(told => NoticeFacts.WeightOf(told.Kind, InboxItem.QueueOf(told.Kind, told.Stake))).Distinct())));
+    }
 }

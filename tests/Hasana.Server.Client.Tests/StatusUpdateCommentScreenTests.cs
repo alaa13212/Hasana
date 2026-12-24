@@ -30,11 +30,12 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
         new CommentView(3, MONA.AsActor(), "<p>Gone</p>", DefaultServerAnswers.POSTED.AddHours(2), true, true),
     ];
 
+    private readonly StubBrowserTextArea _textArea = new();
     private readonly StubChangeFeed _feed = new();
 
     public StatusUpdateCommentScreenTests()
     {
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DefaultServerAnswers.POSTED));
     }
@@ -80,9 +81,11 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<StatusUpdateComments> comments = Show();
         comments.Find($"#status-update-comment-body-{UPDATE}").Input("Nice work ");
+        _textArea.Answer = "Nice work [@هدى الحربي](hasana:person/10) ";
         comments.Find($"#status-update-comment-body-{UPDATE}-mention-open").Click();
         comments.Find($"#status-update-comment-body-{UPDATE}-mention-insert").Click();
 
+        Assert.Equal(["[@هدى الحربي](hasana:person/10) "], _textArea.Inserted);
         comments.Find($"#status-update-comment-form-{UPDATE}").Submit();
 
         comments.WaitForAssertion(() =>
@@ -131,19 +134,6 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
         comments.Find($"#status-update-comment-form-{UPDATE}").Submit();
 
         comments.WaitForAssertion(() => Assert.Equal(2, changes));
-    }
-
-    [Fact]
-    public void The_preview_renders_on_the_Status_update_comments_service()
-    {
-        UseLanguage("en");
-        IRenderedComponent<StatusUpdateComments> comments = Show();
-        comments.Find($"#status-update-comment-body-{UPDATE}").Input("**Hi**");
-
-        comments.Find($"#status-update-comment-body-{UPDATE}-preview").Click();
-
-        comments.WaitForAssertion(() => Assert.Contains("Preview", comments.Find($"#status-update-comment-body-{UPDATE}-rendered").InnerHtml));
-        Assert.Equal(["**Hi**"], Server.Sent<IStatusUpdateCommentService, string>(service => service.PreviewCommentAsync(default!, default)));
     }
 
     [Fact]

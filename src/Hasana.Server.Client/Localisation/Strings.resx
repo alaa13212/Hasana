@@ -849,9 +849,6 @@
   <data name="Description" xml:space="preserve">
     <value>Description</value>
   </data>
-  <data name="NothingWritten" xml:space="preserve">
-    <value>Nothing written yet.</value>
-  </data>
   <data name="NoDescription" xml:space="preserve">
     <value>No description yet.</value>
   </data>
@@ -891,6 +888,33 @@
   <data name="TaskNotFound" xml:space="preserve">
     <value>This task does not exist.</value>
   </data>
+  <data name="EditorFormatHeading1" xml:space="preserve">
+    <value>Heading 1</value>
+  </data>
+  <data name="EditorFormatHeading2" xml:space="preserve">
+    <value>Heading 2</value>
+  </data>
+  <data name="EditorFormatHeading3" xml:space="preserve">
+    <value>Heading 3</value>
+  </data>
+  <data name="EditorFormatCodeBlock" xml:space="preserve">
+    <value>Code block</value>
+  </data>
+  <data name="EditorFormatDivider" xml:space="preserve">
+    <value>Divider</value>
+  </data>
+  <data name="PlainTextReasonUnavailable" xml:space="preserve">
+    <value>The formatted editor did not load, so you are writing in Markdown.</value>
+  </data>
+  <data name="PlainTextReasonWouldLoseText" xml:space="preserve">
+    <value>The formatted editor would lose part of this text, so you are writing in Markdown.</value>
+  </data>
+  <data name="CodeLanguage" xml:space="preserve">
+    <value>Language of code block {0}</value>
+  </data>
+  <data name="CodeNoLanguage" xml:space="preserve">
+    <value>No language</value>
+  </data>
   <data name="EditorFormatBold" xml:space="preserve">
     <value>Bold</value>
   </data>
@@ -900,7 +924,7 @@
   <data name="EditorFormatStrikethrough" xml:space="preserve">
     <value>Strikethrough</value>
   </data>
-  <data name="EditorFormatLink" xml:space="preserve">
+  <data name="Link" xml:space="preserve">
     <value>Link</value>
   </data>
   <data name="EditorFormatOrderedList" xml:space="preserve">
@@ -909,20 +933,11 @@
   <data name="EditorFormatBulletList" xml:space="preserve">
     <value>Bulleted list</value>
   </data>
-  <data name="EditorFormatHeading" xml:space="preserve">
-    <value>Heading</value>
-  </data>
   <data name="EditorFormatQuote" xml:space="preserve">
     <value>Quote</value>
   </data>
   <data name="EditorFormatCode" xml:space="preserve">
     <value>Code</value>
-  </data>
-  <data name="EditorWrite" xml:space="preserve">
-    <value>Write</value>
-  </data>
-  <data name="EditorPreview" xml:space="preserve">
-    <value>Preview</value>
   </data>
   <data name="SaveMapping" xml:space="preserve">
     <value>Save mapping</value>
@@ -2259,6 +2274,12 @@
   <data name="LinkAddress" xml:space="preserve">
     <value>Address</value>
   </data>
+  <data name="LinkWords" xml:space="preserve">
+    <value>Words</value>
+  </data>
+  <data name="LinkSet" xml:space="preserve">
+    <value>Set link</value>
+  </data>
   <data name="LinkTitle" xml:space="preserve">
     <value>Title (optional)</value>
   </data>
@@ -2865,6 +2886,9 @@
   <data name="MoreActions" xml:space="preserve">
     <value>More actions</value>
   </data>
+  <data name="MoreActionsFor" xml:space="preserve">
+    <value>More actions for {0}</value>
+  </data>
   <data name="ActivityAttachmentRestored" xml:space="preserve">
     <value>restored the attachment {0}</value>
   </data>
@@ -2927,9 +2951,6 @@
   </data>
   <data name="DraftTaskClosedNote" xml:space="preserve">
     <value>This task was closed after you started this draft.</value>
-  </data>
-  <data name="Drafts" xml:space="preserve">
-    <value>Drafts</value>
   </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>Attachments: {0}</value>
@@ -3486,6 +3507,30 @@
   <data name="FileNotReached" xml:space="preserve">
     <value>This file could not be loaded. Close it and try again.</value>
   </data>
+  <data name="CopyAll" xml:space="preserve">
+    <value>Copy all</value>
+  </data>
+  <data name="TextView" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="TextViewFormatted" xml:space="preserve">
+    <value>Formatted</value>
+  </data>
+  <data name="TextViewSource" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="TextTooLarge" xml:space="preserve">
+    <value>This file is too long to show here. Download it to read it.</value>
+  </data>
+  <data name="TableTooLarge" xml:space="preserve">
+    <value>This table is too large to show here. Download it to see it.</value>
+  </data>
+  <data name="FileEmpty" xml:space="preserve">
+    <value>This file is empty.</value>
+  </data>
+  <data name="FileWithoutText" xml:space="preserve">
+    <value>This file does not hold text that can be shown. Download it to open it.</value>
+  </data>
   <data name="RefusalInvalidBrandColour" xml:space="preserve">
     <value>Write the colour as # and six digits, such as #1f6feb.</value>
   </data>
@@ -3778,7 +3823,7 @@
     <value>Today</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>Nothing is late or due today.</value>
+    <value>Nothing is late or due today. Late work and answers due today show here.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>Your task, late</value>
@@ -6318,9 +6363,6 @@
   <data name="PastDaysOther" xml:space="preserve">
     <value>{0} days ago</value>
   </data>
-  <data name="UpNext" xml:space="preserve">
-    <value>Up next</value>
-  </data>
   <data name="UpNextTask" xml:space="preserve">
     <value>Your task</value>
   </data>
@@ -7230,6 +7272,117 @@
   <data name="RefusalInvalidGoalYearStartMonth" xml:space="preserve">
     <value>Pick one of the twelve months.</value>
   </data>
+  <data name="SubGoals" xml:space="preserve">
+    <value>Sub-goals</value>
+  </data>
+  <data name="ParentGoals" xml:space="preserve">
+    <value>Parent goals</value>
+  </data>
+  <data name="ConnectedWork" xml:space="preserve">
+    <value>Connected work</value>
+  </data>
+  <data name="NoSubGoals" xml:space="preserve">
+    <value>No sub-goals yet.</value>
+  </data>
+  <data name="NoConnectedWork" xml:space="preserve">
+    <value>No projects or portfolios are connected yet.</value>
+  </data>
+  <data name="ConnectToGoalGoal" xml:space="preserve">
+    <value>Add sub-goal</value>
+  </data>
+  <data name="ConnectToGoalProject" xml:space="preserve">
+    <value>Connect project</value>
+  </data>
+  <data name="ConnectToGoalPortfolio" xml:space="preserve">
+    <value>Connect portfolio</value>
+  </data>
+  <data name="FindToConnectGoal" xml:space="preserve">
+    <value>Find a goal</value>
+  </data>
+  <data name="FindToConnectProject" xml:space="preserve">
+    <value>Find a project</value>
+  </data>
+  <data name="FindToConnectPortfolio" xml:space="preserve">
+    <value>Find a portfolio</value>
+  </data>
+  <data name="NothingToConnect" xml:space="preserve">
+    <value>There is nothing left to add.</value>
+  </data>
+  <data name="Weight" xml:space="preserve">
+    <value>Weight</value>
+  </data>
+  <data name="WeightOf" xml:space="preserve">
+    <value>Weight of {0}</value>
+  </data>
+  <data name="RemoveFromGoal" xml:space="preserve">
+    <value>Remove {0} from the goal</value>
+  </data>
+  <data name="GoalActivityItemConnectedGoal" xml:space="preserve">
+    <value>added the sub-goal “{0}”</value>
+  </data>
+  <data name="GoalActivityItemConnectedGoalUnnamed" xml:space="preserve">
+    <value>added a sub-goal</value>
+  </data>
+  <data name="GoalActivityItemConnectedProject" xml:space="preserve">
+    <value>connected the project “{0}”</value>
+  </data>
+  <data name="GoalActivityItemConnectedProjectUnnamed" xml:space="preserve">
+    <value>connected a project</value>
+  </data>
+  <data name="GoalActivityItemConnectedPortfolio" xml:space="preserve">
+    <value>connected the portfolio “{0}”</value>
+  </data>
+  <data name="GoalActivityItemConnectedPortfolioUnnamed" xml:space="preserve">
+    <value>connected a portfolio</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedGoal" xml:space="preserve">
+    <value>removed the sub-goal “{0}”</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedGoalUnnamed" xml:space="preserve">
+    <value>removed a sub-goal</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedProject" xml:space="preserve">
+    <value>disconnected the project “{0}”</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedProjectUnnamed" xml:space="preserve">
+    <value>disconnected a project</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedPortfolio" xml:space="preserve">
+    <value>disconnected the portfolio “{0}”</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedPortfolioUnnamed" xml:space="preserve">
+    <value>disconnected a portfolio</value>
+  </data>
+  <data name="GoalActivityItemReweightedGoal" xml:space="preserve">
+    <value>changed the weight of the sub-goal “{0}” from {1} to {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedGoalUnnamed" xml:space="preserve">
+    <value>changed the weight of a sub-goal from {0} to {1}</value>
+  </data>
+  <data name="GoalActivityItemReweightedProject" xml:space="preserve">
+    <value>changed the weight of the project “{0}” from {1} to {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedProjectUnnamed" xml:space="preserve">
+    <value>changed the weight of a project from {0} to {1}</value>
+  </data>
+  <data name="GoalActivityItemReweightedPortfolio" xml:space="preserve">
+    <value>changed the weight of the portfolio “{0}” from {1} to {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedPortfolioUnnamed" xml:space="preserve">
+    <value>changed the weight of a portfolio from {0} to {1}</value>
+  </data>
+  <data name="RefusalUnknownGoalItemKind" xml:space="preserve">
+    <value>Only goals, projects and portfolios can be connected to a goal.</value>
+  </data>
+  <data name="RefusalGoalCycle" xml:space="preserve">
+    <value>A goal cannot sit under itself, directly or through the goals under it.</value>
+  </data>
+  <data name="RefusalGoalItemNotConnected" xml:space="preserve">
+    <value>This is no longer connected to the goal.</value>
+  </data>
+  <data name="RefusalInvalidGoalWeight" xml:space="preserve">
+    <value>A weight is a whole number from 1 to 100.</value>
+  </data>
   <data name="GoalYearName" xml:space="preserve">
     <value>{0:yyyy}</value>
   </data>
@@ -7389,6 +7542,72 @@
   <data name="ReportDownFromBefore" xml:space="preserve">
     <value>Down from {0} before</value>
   </data>
+  <data name="ViewReport" xml:space="preserve">
+    <value>Report</value>
+  </data>
+  <data name="ReportTypicalCycle" xml:space="preserve">
+    <value>Typical cycle time</value>
+  </data>
+  <data name="ReportOneInTen" xml:space="preserve">
+    <value>One in ten took more than {0}</value>
+  </data>
+  <data name="ReportLongest" xml:space="preserve">
+    <value>The longest took {0}</value>
+  </data>
+  <data name="ReportWaitingForReviews" xml:space="preserve">
+    <value>Waiting for reviews</value>
+  </data>
+  <data name="ReportWorkingTime" xml:space="preserve">
+    <value>Working time</value>
+  </data>
+  <data name="ReportReviewWait" xml:space="preserve">
+    <value>Review wait</value>
+  </data>
+  <data name="ReportLateReviews" xml:space="preserve">
+    <value>Late reviews</value>
+  </data>
+  <data name="ReportIntakeWait" xml:space="preserve">
+    <value>Typical wait in Intake</value>
+  </data>
+  <data name="ReportIntakeWaitHint" xml:space="preserve">
+    <value>Not part of cycle time</value>
+  </data>
+  <data name="ReportNothingCompleted" xml:space="preserve">
+    <value>No completed task counts in this period. A longer period may show some.</value>
+  </data>
+  <data name="ReportLeftOut" xml:space="preserve">
+    <value>Completed tasks left out: {0}. Hasana does not know when they started: they were never assigned, or came from Asana already assigned.</value>
+  </data>
+  <data name="ReportCycleChartDays" xml:space="preserve">
+    <value>Cycle time, in days</value>
+  </data>
+  <data name="ReportCycleChartHours" xml:space="preserve">
+    <value>Cycle time, in hours</value>
+  </data>
+  <data name="ReportReviewsChart" xml:space="preserve">
+    <value>Reviews asked</value>
+  </data>
+  <data name="ReportOnTime" xml:space="preserve">
+    <value>On time or not due yet</value>
+  </data>
+  <data name="ReportFewTasks" xml:space="preserve">
+    <value>Fewer than {0} tasks</value>
+  </data>
+  <data name="ReportCompleted" xml:space="preserve">
+    <value>Completed tasks</value>
+  </data>
+  <data name="ReportTypical" xml:space="preserve">
+    <value>Typical</value>
+  </data>
+  <data name="ReportOneInTenOver" xml:space="preserve">
+    <value>One in ten over</value>
+  </data>
+  <data name="ReportFact" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ReportShowTable" xml:space="preserve">
+    <value>Show as a table</value>
+  </data>
   <data name="DurationUnderHour" xml:space="preserve">
     <value>Less than 1 h</value>
   </data>
@@ -7493,5 +7712,599 @@
   </data>
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>No task here that is your move matches the filter.</value>
+  </data>
+  <data name="KeyboardShortcuts" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="LetterShortcuts" xml:space="preserve">
+    <value>Use letter shortcuts</value>
+  </data>
+  <data name="LetterShortcutsHint" xml:space="preserve">
+    <value>Turn this off if single letters, G keys, / or ? get in the way of another tool. Ctrl keys, Esc, Enter and the arrows keep working.</value>
+  </data>
+  <data name="ShortcutHint" xml:space="preserve">
+    <value>Shortcut: {0}</value>
+  </data>
+  <data name="ShortcutThen" xml:space="preserve">
+    <value>{0} then {1}</value>
+  </data>
+  <data name="ShortcutOr" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="NameWithKey" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ShortcutsAnywhere" xml:space="preserve">
+    <value>Anywhere</value>
+  </data>
+  <data name="ShortcutsToPages" xml:space="preserve">
+    <value>Go to a page</value>
+  </data>
+  <data name="ShortcutsInLists" xml:space="preserve">
+    <value>In lists and boards</value>
+  </data>
+  <data name="ShortcutGoToSearch" xml:space="preserve">
+    <value>Go to the search box</value>
+  </data>
+  <data name="ShortcutShowList" xml:space="preserve">
+    <value>Show this list</value>
+  </data>
+  <data name="ShortcutClose" xml:space="preserve">
+    <value>Close the menu, dialog or pane on top</value>
+  </data>
+  <data name="ShortcutGoHome" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="ShortcutGoToMyTasks" xml:space="preserve">
+    <value>My tasks</value>
+  </data>
+  <data name="ShortcutGoToInbox" xml:space="preserve">
+    <value>Inbox</value>
+  </data>
+  <data name="ShortcutGoToProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="ShortcutGoToTeams" xml:space="preserve">
+    <value>Teams</value>
+  </data>
+  <data name="ShortcutNextRow" xml:space="preserve">
+    <value>Next row</value>
+  </data>
+  <data name="ShortcutPreviousRow" xml:space="preserve">
+    <value>Previous row</value>
+  </data>
+  <data name="ShortcutColumnToTheLeft" xml:space="preserve">
+    <value>Column to the left on a board</value>
+  </data>
+  <data name="ShortcutColumnToTheRight" xml:space="preserve">
+    <value>Column to the right on a board</value>
+  </data>
+  <data name="ShortcutOpenRow" xml:space="preserve">
+    <value>Open the highlighted row</value>
+  </data>
+  <data name="ShortcutMoveRowUp" xml:space="preserve">
+    <value>Move the task up</value>
+  </data>
+  <data name="ShortcutMoveRowDown" xml:space="preserve">
+    <value>Move the task down</value>
+  </data>
+  <data name="RowsStayInPlace" xml:space="preserve">
+    <value>You can't change the order here.</value>
+  </data>
+  <data name="SortToReorder" xml:space="preserve">
+    <value>Sort by section order to move tasks.</value>
+  </data>
+  <data name="FormAnswerPlaceAttachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="FormQuestionKindSingleChoice" xml:space="preserve">
+    <value>Single choice</value>
+  </data>
+  <data name="FormQuestionKindMultipleChoice" xml:space="preserve">
+    <value>Multiple choice</value>
+  </data>
+  <data name="FormQuestionKindYesNo" xml:space="preserve">
+    <value>Yes or no</value>
+  </data>
+  <data name="FormQuestionKindFiles" xml:space="preserve">
+    <value>Files and links</value>
+  </data>
+  <data name="AnswerYes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="AnswerNo" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="SmallestNumber" xml:space="preserve">
+    <value>Smallest number (optional)</value>
+  </data>
+  <data name="LargestNumber" xml:space="preserve">
+    <value>Largest number (optional)</value>
+  </data>
+  <data name="WholeNumbersOnly" xml:space="preserve">
+    <value>Whole numbers only</value>
+  </data>
+  <data name="MostCharacters" xml:space="preserve">
+    <value>Most characters (optional)</value>
+  </data>
+  <data name="WhenToShow" xml:space="preserve">
+    <value>When to show it</value>
+  </data>
+  <data name="AlwaysShown" xml:space="preserve">
+    <value>Always</value>
+  </data>
+  <data name="ShownForSomeAnswersTo" xml:space="preserve">
+    <value>For some answers to: {0}</value>
+  </data>
+  <data name="ShownWhenAnswerIs" xml:space="preserve">
+    <value>Show it when the answer is any of</value>
+  </data>
+  <data name="NoQuestionToDependOn" xml:space="preserve">
+    <value>To show it only for some answers, put a choice or yes or no question above it.</value>
+  </data>
+  <data name="QuestionShownFor" xml:space="preserve">
+    <value>Only when “{0}” is {1}</value>
+  </data>
+  <data name="QuestionShownForAny" xml:space="preserve">
+    <value>Only when “{0}” is any of: {1}</value>
+  </data>
+  <data name="DependentStaysBelow" xml:space="preserve">
+    <value>A question that depends on an answer stays below the question it depends on.</value>
+  </data>
+  <data name="RemoveQuestionTitle" xml:space="preserve">
+    <value>Remove this question?</value>
+  </data>
+  <data name="DependentsAlwaysShow" xml:space="preserve">
+    <value>These depend on its answer and will always show: {0}</value>
+  </data>
+  <data name="ConditionsGone" xml:space="preserve">
+    <value>These now always show, because every option they depended on is gone: {0}</value>
+  </data>
+  <data name="ConditionsNarrowed" xml:space="preserve">
+    <value>These no longer show for the option that is gone: {0}</value>
+  </data>
+  <data name="ClearAnswer" xml:space="preserve">
+    <value>Clear answer</value>
+  </data>
+  <data name="AnswerBetween" xml:space="preserve">
+    <value>From {0} to {1}</value>
+  </data>
+  <data name="AnswerAtLeast" xml:space="preserve">
+    <value>{0} or more</value>
+  </data>
+  <data name="AnswerAtMost" xml:space="preserve">
+    <value>{0} or less</value>
+  </data>
+  <data name="AnswerMostCharacters" xml:space="preserve">
+    <value>Up to {0} characters</value>
+  </data>
+  <data name="AnswerMostFiles" xml:space="preserve">
+    <value>Up to {0} files and links</value>
+  </data>
+  <data name="RefusalInvalidFormOptions" xml:space="preserve">
+    <value>A choice needs at least one option, each with words of its own, up to 200 characters.</value>
+  </data>
+  <data name="RefusalTooManyFormOptions" xml:space="preserve">
+    <value>A question can have at most 100 options.</value>
+  </data>
+  <data name="RefusalInvalidNumberLimits" xml:space="preserve">
+    <value>No number fits between these limits.</value>
+  </data>
+  <data name="RefusalInvalidCharacterLimit" xml:space="preserve">
+    <value>Use a number of characters that this kind of answer has room for.</value>
+  </data>
+  <data name="RefusalMissingCondition" xml:space="preserve">
+    <value>Pick at least one answer.</value>
+  </data>
+  <data name="RefusalInvalidCondition" xml:space="preserve">
+    <value>A question can depend only on the options of one question above it.</value>
+  </data>
+  <data name="RefusalAnswerOutOfRange" xml:space="preserve">
+    <value>That number is outside the limits of this question.</value>
+  </data>
+  <data name="RefusalAnswerNotWhole" xml:space="preserve">
+    <value>Use a whole number.</value>
+  </data>
+  <data name="RefusalTooManyAnswerFiles" xml:space="preserve">
+    <value>Attach at most 20 files and links.</value>
+  </data>
+  <data name="RefusalFilesStillUploading" xml:space="preserve">
+    <value>Wait until the files are uploaded.</value>
+  </data>
+  <data name="RefusalAnswerFileGone" xml:space="preserve">
+    <value>One of these files is no longer here. Remove it and attach it again.</value>
+  </data>
+  <data name="TaskTemplates" xml:space="preserve">
+    <value>Task templates</value>
+  </data>
+  <data name="TaskTemplatesHint" xml:space="preserve">
+    <value>Save a task you make often with its subtasks, then add it from Add task or from any section.</value>
+  </data>
+  <data name="CreateTaskTemplate" xml:space="preserve">
+    <value>Create task template</value>
+  </data>
+  <data name="NoTaskTemplates" xml:space="preserve">
+    <value>No task templates yet.</value>
+  </data>
+  <data name="AddFromTemplate" xml:space="preserve">
+    <value>Add from a template</value>
+  </data>
+  <data name="AddFromTemplateTo" xml:space="preserve">
+    <value>Add from a template to {0}</value>
+  </data>
+  <data name="AddFromTemplateToNoSection" xml:space="preserve">
+    <value>Add from a template, in no section</value>
+  </data>
+  <data name="NewTaskFrom" xml:space="preserve">
+    <value>New task from {0}</value>
+  </data>
+  <data name="TemplateTask" xml:space="preserve">
+    <value>The task it makes</value>
+  </data>
+  <data name="WhoeverUsesTemplate" xml:space="preserve">
+    <value>Whoever uses the template</value>
+  </data>
+  <data name="TeamAsAssignee" xml:space="preserve">
+    <value>{0} (team)</value>
+  </data>
+  <data name="TemplateStartAfter" xml:space="preserve">
+    <value>Start after, in working days</value>
+  </data>
+  <data name="TemplateDueAfter" xml:space="preserve">
+    <value>Due after, in working days</value>
+  </data>
+  <data name="TemplateDaysHint" xml:space="preserve">
+    <value>Counted from the day the template is used, which is 0. Leave empty for no date.</value>
+  </data>
+  <data name="TemplateForOtherTeam" xml:space="preserve">
+    <value>For another team, the Due date becomes the Requested date, and there is no Start date.</value>
+  </data>
+  <data name="TemplateForOutsider" xml:space="preserve">
+    <value>If whoever uses the template is not in {0}, the Due date becomes the Requested date, and there is no Start date.</value>
+  </data>
+  <data name="TemplateStartsAtOnce" xml:space="preserve">
+    <value>Starts the same day</value>
+  </data>
+  <data name="TemplateStartsLater" xml:space="preserve">
+    <value>Starts after {0}</value>
+  </data>
+  <data name="TemplateDueAtOnce" xml:space="preserve">
+    <value>Due the same day</value>
+  </data>
+  <data name="TemplateDueLater" xml:space="preserve">
+    <value>Due after {0}</value>
+  </data>
+  <data name="TemplatePersonGone" xml:space="preserve">
+    <value>{0} left this team or is deactivated, so the task goes to the team's Intake.</value>
+  </data>
+  <data name="SubtaskNumber" xml:space="preserve">
+    <value>Subtask {0}</value>
+  </data>
+  <data name="DetailsOf" xml:space="preserve">
+    <value>Details of {0}</value>
+  </data>
+  <data name="MakeSubtaskOfAbove" xml:space="preserve">
+    <value>Move {0} under the task above</value>
+  </data>
+  <data name="MoveUpOneLevel" xml:space="preserve">
+    <value>Move {0} up one level</value>
+  </data>
+  <data name="RemoveWithSubtasks" xml:space="preserve">
+    <value>Remove {0} and its subtasks</value>
+  </data>
+  <data name="AddTemplateSubtask" xml:space="preserve">
+    <value>Add subtask</value>
+  </data>
+  <data name="NoTemplateSubtasks" xml:space="preserve">
+    <value>This template has no subtasks.</value>
+  </data>
+  <data name="SaveTaskTemplateHint" xml:space="preserve">
+    <value>Tasks already made from it stay as they are.</value>
+  </data>
+  <data name="DeleteTaskTemplateIntro" xml:space="preserve">
+    <value>The template {0} is deleted for good. The tasks made from it stay as they are.</value>
+  </data>
+  <data name="RefusalMissingTaskTemplateName" xml:space="preserve">
+    <value>Give the template a name.</value>
+  </data>
+  <data name="RefusalUnknownTaskTemplate" xml:space="preserve">
+    <value>This template was deleted, or you can't see it. Nothing was saved.</value>
+  </data>
+  <data name="RefusalTaskTemplateChangeNotForAgents" xml:space="preserve">
+    <value>An agent cannot make or change task templates. Only people do.</value>
+  </data>
+  <data name="RefusalTaskTemplateSavedMeanwhile" xml:space="preserve">
+    <value>This template was saved after you opened it.</value>
+  </data>
+  <data name="RefusalTooManyTaskTemplates" xml:space="preserve">
+    <value>A project can have at most 50 task templates.</value>
+  </data>
+  <data name="RefusalTooManyTemplateSubtasks" xml:space="preserve">
+    <value>A task template can have at most 100 subtasks.</value>
+  </data>
+  <data name="RefusalInvalidTemplateTasks" xml:space="preserve">
+    <value>The subtasks are out of order. Open the template again.</value>
+  </data>
+  <data name="RefusalInvalidTemplateDays" xml:space="preserve">
+    <value>Use a whole number from 0 to 999.</value>
+  </data>
+  <data name="RefusalInvalidTemplateAssignee" xml:space="preserve">
+    <value>This assignee is incomplete. Pick a person, a team, whoever uses the template, or no one.</value>
+  </data>
+  <data name="AddWidget" xml:space="preserve">
+    <value>Add widget</value>
+  </data>
+  <data name="Widgets" xml:space="preserve">
+    <value>Widgets</value>
+  </data>
+  <data name="NoWidgets" xml:space="preserve">
+    <value>Your Home has no widgets. Add widget brings one back.</value>
+  </data>
+  <data name="NoMissingWidgets" xml:space="preserve">
+    <value>Every widget is on your Home.</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="AddNamed" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
+  <data name="HalfWidth" xml:space="preserve">
+    <value>Half width</value>
+  </data>
+  <data name="FullWidth" xml:space="preserve">
+    <value>Full width</value>
+  </data>
+  <data name="RemoveFromHomePage" xml:space="preserve">
+    <value>Remove from Home</value>
+  </data>
+  <data name="ResetHomePage" xml:space="preserve">
+    <value>Reset Home</value>
+  </data>
+  <data name="WidgetRemoved" xml:space="preserve">
+    <value>{0} removed from Home</value>
+  </data>
+  <data name="HomePageReset" xml:space="preserve">
+    <value>Home is back to how it began</value>
+  </data>
+  <data name="WaitingSince" xml:space="preserve">
+    <value>Waiting since {0}</value>
+  </data>
+  <data name="NothingWaiting" xml:space="preserve">
+    <value>Nothing waits on others. A task you send for review shows here until the answer comes.</value>
+  </data>
+  <data name="NoDrafts" xml:space="preserve">
+    <value>No drafts. What you type on a task and don't post yet shows here.</value>
+  </data>
+  <data name="WidgetKindTodayStrip" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="WidgetKindUpNext" xml:space="preserve">
+    <value>Up next</value>
+  </data>
+  <data name="WidgetKindWaitingOnOthers" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
+  <data name="WidgetKindDrafts" xml:space="preserve">
+    <value>Drafts</value>
+  </data>
+  <data name="AboutWidgetKindTodayStrip" xml:space="preserve">
+    <value>Late work and answers due today</value>
+  </data>
+  <data name="AboutWidgetKindUpNext" xml:space="preserve">
+    <value>Your next tasks, reviews and decisions, soonest first</value>
+  </data>
+  <data name="AboutWidgetKindWaitingOnOthers" xml:space="preserve">
+    <value>Your tasks that wait on someone else, longest first</value>
+  </data>
+  <data name="AboutWidgetKindDrafts" xml:space="preserve">
+    <value>What you typed and have not posted</value>
+  </data>
+  <data name="RefusalUnknownWidget" xml:space="preserve">
+    <value>There is no such widget.</value>
+  </data>
+  <data name="RefusalWidgetNotOnHomePage" xml:space="preserve">
+    <value>That widget is no longer on your Home.</value>
+  </data>
+  <data name="RefusalHomePageChangedSince" xml:space="preserve">
+    <value>Your Home was changed after the reset, so it can no longer be undone.</value>
+  </data>
+  <data name="Rules" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="RulesOrder" xml:space="preserve">
+    <value>A rule waits for something to happen to a task, then does the next step for you. Rules run from top to bottom; when two set the same thing, the later one wins.</value>
+  </data>
+  <data name="RulesPaused" xml:space="preserve">
+    <value>This project is completed, so its rules wait until it is reopened.</value>
+  </data>
+  <data name="NoRules" xml:space="preserve">
+    <value>No rules yet. A rule waits for something to happen to a task, then does the next step for you.</value>
+  </data>
+  <data name="NewRule" xml:space="preserve">
+    <value>New rule</value>
+  </data>
+  <data name="RuleColumn" xml:space="preserve">
+    <value>Rule</value>
+  </data>
+  <data name="RuleWhen" xml:space="preserve">
+    <value>When</value>
+  </data>
+  <data name="RuleThen" xml:space="preserve">
+    <value>Then</value>
+  </data>
+  <data name="RuleThenNumber" xml:space="preserve">
+    <value>Then {0}</value>
+  </data>
+  <data name="RuleOn" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="RuleOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="RuleSwitch" xml:space="preserve">
+    <value>Run the rule {0}</value>
+  </data>
+  <data name="RuleSwitchOff" xml:space="preserve">
+    <value>Switch off</value>
+  </data>
+  <data name="DeleteRule" xml:space="preserve">
+    <value>Delete rule</value>
+  </data>
+  <data name="DeleteRuleIntro" xml:space="preserve">
+    <value>“{0}” stops for good and can't be brought back. What it already did stays. Switch it off instead to keep it for later.</value>
+  </data>
+  <data name="DeleteRuleOffIntro" xml:space="preserve">
+    <value>“{0}” can't be brought back. What it already did stays.</value>
+  </data>
+  <data name="RuleName" xml:space="preserve">
+    <value>Rule name</value>
+  </data>
+  <data name="RulePressStep" xml:space="preserve">
+    <value>Press a step to change it.</value>
+  </data>
+  <data name="SaveNewRule" xml:space="preserve">
+    <value>Save and switch on</value>
+  </data>
+  <data name="AddRuleAction" xml:space="preserve">
+    <value>Add action</value>
+  </data>
+  <data name="RemoveRuleAction" xml:space="preserve">
+    <value>Remove action</value>
+  </data>
+  <data name="RuleTriggerTitle" xml:space="preserve">
+    <value>What starts it</value>
+  </data>
+  <data name="RuleActionTitle" xml:space="preserve">
+    <value>What it does</value>
+  </data>
+  <data name="RuleGroupProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="RuleGroupSections" xml:space="preserve">
+    <value>Sections</value>
+  </data>
+  <data name="RuleGroupStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="RuleSection" xml:space="preserve">
+    <value>Section</value>
+  </data>
+  <data name="RuleStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="RuleChooseSection" xml:space="preserve">
+    <value>Choose a section</value>
+  </data>
+  <data name="RuleChooseStatus" xml:space="preserve">
+    <value>Choose a status</value>
+  </data>
+  <data name="RuleNoSections" xml:space="preserve">
+    <value>This project has no sections yet.</value>
+  </data>
+  <data name="RuleTriggerToChoose" xml:space="preserve">
+    <value>Choose what starts it</value>
+  </data>
+  <data name="RuleActionToChoose" xml:space="preserve">
+    <value>Choose what it does</value>
+  </data>
+  <data name="RuleTriggerKindAddedToProjectAny" xml:space="preserve">
+    <value>A task is added to the project</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionAny" xml:space="preserve">
+    <value>A task moves to any section</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionChosen" xml:space="preserve">
+    <value>A task moves to a section you choose</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetAny" xml:space="preserve">
+    <value>A task gets any status</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetChosen" xml:space="preserve">
+    <value>A task gets a status you choose</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetAnyCompleted" xml:space="preserve">
+    <value>A task gets any completed status</value>
+  </data>
+  <data name="RuleTriggerMovedTo" xml:space="preserve">
+    <value>A task moves to “{0}”</value>
+  </data>
+  <data name="RuleTriggerSectionRemoved" xml:space="preserve">
+    <value>A task moves to a section that was removed</value>
+  </data>
+  <data name="RuleTriggerStatusIs" xml:space="preserve">
+    <value>A task gets the status {0}</value>
+  </data>
+  <data name="RuleActionKindMoveToSection" xml:space="preserve">
+    <value>Move the task to a section you choose</value>
+  </data>
+  <data name="RuleActionKindSetStatus" xml:space="preserve">
+    <value>Set the task to a status you choose</value>
+  </data>
+  <data name="RuleActionMoveTo" xml:space="preserve">
+    <value>Move the task to “{0}”</value>
+  </data>
+  <data name="RuleActionSectionRemoved" xml:space="preserve">
+    <value>Move the task to a section that was removed</value>
+  </data>
+  <data name="RuleActionSetTo" xml:space="preserve">
+    <value>Set the task to {0}</value>
+  </data>
+  <data name="ARule" xml:space="preserve">
+    <value>A rule</value>
+  </data>
+  <data name="RuleWhoStarted" xml:space="preserve">
+    <value>Who started it</value>
+  </data>
+  <data name="RuleStartedBy" xml:space="preserve">
+    <value>Started by a change of {0}</value>
+  </data>
+  <data name="LeaveUnsavedTitle" xml:space="preserve">
+    <value>Leave without saving?</value>
+  </data>
+  <data name="LeaveUnsavedIntro" xml:space="preserve">
+    <value>Your changes here will be lost.</value>
+  </data>
+  <data name="LeaveUnsaved" xml:space="preserve">
+    <value>Leave</value>
+  </data>
+  <data name="KeepEditing" xml:space="preserve">
+    <value>Keep editing</value>
+  </data>
+  <data name="ProjectActivityRuleMade" xml:space="preserve">
+    <value>made the rule “{0}”</value>
+  </data>
+  <data name="ProjectActivityRuleChanged" xml:space="preserve">
+    <value>changed the rule “{0}”</value>
+  </data>
+  <data name="ProjectActivityRuleSwitchedOn" xml:space="preserve">
+    <value>switched on the rule “{0}”</value>
+  </data>
+  <data name="ProjectActivityRuleSwitchedOff" xml:space="preserve">
+    <value>switched off the rule “{0}”</value>
+  </data>
+  <data name="ProjectActivityRuleDeleted" xml:space="preserve">
+    <value>deleted the rule “{0}”</value>
+  </data>
+  <data name="RefusalUnknownRule" xml:space="preserve">
+    <value>This rule does not exist.</value>
+  </data>
+  <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
+    <value>Only those who work on the owning team's projects make and change its rules. An agent cannot.</value>
+  </data>
+  <data name="RefusalMissingRuleName" xml:space="preserve">
+    <value>Enter the rule's name.</value>
+  </data>
+  <data name="RefusalIncompleteRule" xml:space="preserve">
+    <value>Choose what is still missing first.</value>
+  </data>
+  <data name="RefusalTooManyRules" xml:space="preserve">
+    <value>A project can have at most 50 rules.</value>
+  </data>
+  <data name="RefusalTooManyRuleActions" xml:space="preserve">
+    <value>A rule can have at most 20 actions.</value>
+  </data>
+  <data name="RuleQuoted" xml:space="preserve">
+    <value>“{0}”</value>
   </data>
 </root>

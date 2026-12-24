@@ -34,6 +34,9 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     /// <summary>The team whose Intake it waits in; null for none.</summary>
     public string? TeamName { get; private init; }
 
+    /// <summary>The person's own task and what it waits on; null for a line of anything else.</summary>
+    public WaitingTask? Waiting { get; private init; }
+
     /// <summary>The element id of its link.</summary>
     public string LinkId => $"{Id}-open";
 
@@ -87,6 +90,15 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             IsOwnTask = true,
             StartDate = row.Task.IsPaused ? null : row.Task.StartDate,
             DueDate = row.Task.IsPaused ? null : row.Task.DueDate,
+        };
+
+    /// <summary>The line of a task of the person's that waits on others.</summary>
+    public static AttentionLine WaitingOn(WaitingTask waiting, IStringLocalizer<Strings> localizer) =>
+        new($"waiting-task-{waiting.Row.Task.Id}", waiting.Row.Task.Name, Home.PathOf(waiting.Row.Task.Id), localizer["WaitingOnOthers"])
+        {
+            TaskId = waiting.Row.Task.Id,
+            IsOwnTask = true,
+            Waiting = waiting,
         };
 
     /// <summary>The lines of the tasks waiting in the Intake of <paramref name="group" />.</summary>

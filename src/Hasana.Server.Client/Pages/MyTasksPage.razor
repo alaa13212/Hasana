@@ -93,6 +93,10 @@
                 </TaskRowEditing>
             </div>
         }
+        @if (_mine is not null)
+        {
+            <RowHighlight @key="IsBoard" Rows="VisibleRows(_mine)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync"/>
+        }
     </ChildContent>
     <Pane>
         @if (OpenTask is { } taskId)
@@ -197,6 +201,23 @@
         [FilterAddress.QUERY] = string.IsNullOrEmpty(Where) ? null : Where,
     });
 
+    /// <summary>The tasks that show, group by group with those of each group's open folds last, as Shortcuts act on them.</summary>
+    private List<ShortcutTarget> VisibleRows(MyTasks mine) => mine.Groups
+        .Where(group => IsBoard || !_folded.Contains(IdOf(group)))
+        .SelectMany(group => group.YourMove.Select(row => Movable(RowOf(group, row)))
+            .Concat(FoldsOf(group).Where(fold => IsOpen(group, fold.Kind)).SelectMany(fold => fold.Rows).Select(row => RowOf(group, row))))
+        .ToList();
+
+    private ShortcutTarget RowOf(MyTaskGroup group, MyTaskRow row) => new(IsBoard ? CardId(row) : RowId(row), row.Task.Id, () => InvokeAsync(() => Open(row.Task.Id)))
+    {
+        IsOpen = row.Task.Id == OpenTask,
+        Column = IsBoard ? KeyOf(group) : null,
+    };
+
+    private ShortcutTarget Movable(ShortcutTarget row) => row with { CanMove = !IsFiltered, WhyFixed = Localizer["ClearFilterToReorder"].Value };
+
+    private static string CardId(MyTaskRow row) => $"my-card-{row.Task.Id}";
+
     private static string RowId(MyTaskRow row) => $"my-task-{row.Task.Id}";
 
     /// <summary>One group of the list under its heading, which folds it: the tasks that are the person's move, then its folds.</summary>
@@ -241,7 +262,7 @@
                 <div class="task-cell-name">
                     @if (rows.IsOrdered && !IsFiltered)
                     {
-                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnKeyDown="args => NudgeAsync(row, args)"/>
+                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => NudgeAsync(row, places)"/>
                     }
                     <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
                     <div class="task-name-line">
@@ -302,7 +323,7 @@
     /// <summary>The card of a task, which the person drags when <paramref name="isOrdered" /> says so.</summary>
     private RenderFragment Card(MyTaskRow row, bool isOrdered) => __builder =>
     {
-        <article @key="row.Task.Id" id="@($"my-card-{row.Task.Id}")" data-drag-id="@(isOrdered ? row.Task.Id : null)"
+        <article @key="row.Task.Id" id="@CardId(row)" data-drag-id="@(isOrdered ? row.Task.Id : null)"
                  class="board-card row-linked @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(IsWaiting(row) ? "my-task-waiting" : null)">
             <TaskCard Task="row.Task" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(row)"
                       OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))">
@@ -403,20 +424,43 @@
         return MoveAsync(drop.ItemId, drop.SectionId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
     });
 
-    private async Task NudgeAsync(MyTaskRow row, KeyboardEventArgs args)
+    /// <summary>Moves a task one place up or down in its group with the arrow keys on its handle.</summary>
+    private async Task NudgeAsync(MyTaskRow row, int places)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown"))
-            return;
+        if (await MoveWithinGroupAsync(new RowMove(row.Task.Id, places < 0)))
+            await Elements.FocusAsync(HandleId(row));
+    }
 
-        long? sectionId = SectionOf(row.Task.Id);
+    /// <summary>Moves a task one place up or down in its group; false when it is at that end of it.</summary>
+    private async Task<bool> MoveWithinGroupAsync(RowMove move)
+    {
+        long? sectionId = SectionOf(move.Id);
         List<long> ids = GroupOf(sectionId);
-        int target = ids.IndexOf(row.Task.Id) + (args.Key == "ArrowUp" ? -1 : 1);
+        int target = ids.IndexOf(move.Id) + (move.IsUp ? -1 : 1);
         if (target < 0 || target >= ids.Count)
+            return false;
+
+        ids.Remove(move.Id);
+        await MoveAsync(move.Id, sectionId, target < ids.Count ? ids[target] : null);
+        return true;
+    }
+
+    /// <summary>Moves a task one place up or down, in the list also to the end of the group above or the start of the one below, which then unfolds.</summary>
+    private async Task MoveRowAsync(RowMove move)
+    {
+        if (await MoveWithinGroupAsync(move) || IsBoard)
             return;
 
-        ids.Remove(row.Task.Id);
-        await MoveAsync(row.Task.Id, sectionId, target < ids.Count ? ids[target] : null);
-        await Elements.FocusAsync(HandleId(row));
+        List<MyTaskGroup> groups = _mine!.Groups.ToList();
+        int next = groups.FindIndex(group => group.SectionId == SectionOf(move.Id)) + (move.IsUp ? -1 : 1);
+        if (next < 0 || next == groups.Count)
+            return;
+
+        MyTaskGroup into = groups[next];
+        if (_folded.Contains(IdOf(into)))
+            await _folded.ToggleAsync(IdOf(into));
+
+        await MoveAsync(move.Id, into.SectionId, move.IsUp ? null : into.YourMove.FirstOrDefault()?.Task.Id);
     }
 
     private Task MoveAsync(long taskId, long? sectionId, long? beforeTaskId) =>

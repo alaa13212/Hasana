@@ -1,0 +1,70 @@
+@attribute [Route(TaskTemplatePage.ROUTE)]
+@inherits LoadOnParametersComponentBase
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.TaskTemplates
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.TaskTemplates
+@inject ITaskTemplateService Templates
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<TemplatePageBody @key="TemplateId" TTemplate="TaskTemplateDetail" IsMissing="IsMissing" Template="@(_template?.Id == TemplateId ? _template : null)" Context="template">
+    <PageHeading Text="@template.Name" IsTyped="true" Crumbs="Crumbs(template.Project)">
+        <Facts>
+            @if (template.LastChange is { } change)
+            {
+                <TemplateLastChange Change="change"/>
+            }
+        </Facts>
+    </PageHeading>
+
+    <RefusalAlert Refusal="Refusal"/>
+
+    @if (template.CanChange)
+    {
+        <TaskTemplateEditor Template="template" OnSaved="LoadAsync"/>
+        <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTaskTemplateIntro", template.Name)</DeleteTemplateSection>
+    }
+    else
+    {
+        <TaskTemplateContents Template="template"/>
+    }
+</TemplatePageBody>
+
+@code {
+    /// <summary>Where a Task template is shown and changed.</summary>
+    public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.TASK_TEMPLATES_SEGMENT + "/{TemplateId:long}";
+
+    private TaskTemplateDetail? _template;
+
+    /// <summary>The id of the project the template belongs to.</summary>
+    [Parameter]
+    public long ProjectId { get; set; }
+
+    /// <summary>The id of the Task template the page shows.</summary>
+    [Parameter]
+    public long TemplateId { get; set; }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        TaskTemplateDetail template = await Templates.GetTemplateAsync(TemplateId, cancellationToken);
+        if (template.Project.Id != ProjectId)
+            throw new RefusedException(Application.Refusals.Refusal.UnknownTaskTemplate);
+
+        _template = template;
+    }
+
+    private IReadOnlyList<Crumb> Crumbs(TaskTemplateProject project) =>
+    [
+        new(ProjectLink.PathOf(project.Id), project.Name, IsTyped: true),
+        new(ProjectLink.TaskTemplatesPathOf(project.Id), Localizer["TaskTemplates"], IsTyped: false),
+    ];
+
+    private async Task DeleteAsync()
+    {
+        await ActAsync(() => Templates.DeleteTemplateAsync(TemplateId, CancellationToken.None), shouldReload: false);
+        if (Refusal is null)
+            Navigation.NavigateTo(ProjectLink.TaskTemplatesPathOf(ProjectId));
+    }
+}

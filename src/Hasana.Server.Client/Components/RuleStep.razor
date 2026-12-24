@@ -1,0 +1,62 @@
+<div class="@($"rule-step {(IsSelected ? "is-selected" : null)}".TrimEnd())">
+    @Handle
+    @if (OnOpened.HasDelegate)
+    {
+        <button id="@Id" type="button" class="rule-step-words" aria-pressed="@(IsSelected ? "true" : "false")" @onclick="OnOpened">@Words</button>
+    }
+    else
+    {
+        <div id="@Id" class="rule-step-words">@Words</div>
+    }
+    @Tools
+</div>
+@if (Marks is { } marks)
+{
+    <FieldMessages Id="@($"{Id}-refusal")" Field="marks"/>
+}
+
+@code {
+    /// <summary>The element id of the step.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IconName Icon { get; set; }
+
+    /// <summary>When the step comes, such as "When" or "Then 2".</summary>
+    [Parameter, EditorRequired]
+    public string Order { get; set; } = string.Empty;
+
+    /// <summary>What starts the Rule or what it does, as one sentence.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Sentence { get; set; } = null!;
+
+    /// <summary>Whether the step's choices are open.</summary>
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    /// <summary>What the step is dragged by; null for one that stays.</summary>
+    [Parameter]
+    public RenderFragment? Handle { get; set; }
+
+    /// <summary>What else is done with the step; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
+
+    /// <summary>What the step is refused for; null where it cannot be changed.</summary>
+    [Parameter]
+    public FieldIdentifier? Marks { get; set; }
+
+    /// <summary>Opens the step's choices; without it the step is only read.</summary>
+    [Parameter]
+    public EventCallback OnOpened { get; set; }
+
+    private RenderFragment Words =>
+        @<text>
+            <Icon Name="Icon" Class="size-5"/>
+            <span class="rule-step-text">
+                <span class="rule-step-order">@Order</span>
+                <span>@Sentence</span>
+            </span>
+        </text>;
+}

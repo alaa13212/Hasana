@@ -18,6 +18,7 @@ internal sealed class DateChangeRecorder(HasanaDbContext db, IWorkChanges change
 
         Dictionary<MadeDateChange, ProjectActivity?> moved = made.ToDictionary(item => item, item => RecordMilestoneMoved(item.Task, new DateMove(item.Due.From, item.Due.To)));
         DateChange? first = made[0].Change;
+        db.DateChanges.AddRange(made.Select(item => item.Change).OfType<DateChange>());
         if (first is not null)
             await changes.SaveSoFarAsync(cancellationToken);
 
@@ -27,7 +28,6 @@ internal sealed class DateChangeRecorder(HasanaDbContext db, IWorkChanges change
             {
                 change.ActivityIds = item.Entries.Select(entry => entry.Id).ToArray();
                 change.MilestoneActivityId = moved[item]?.Id;
-                db.DateChanges.Add(change);
             }
 
             if (item.Change is not { IsNoticeHeld: true })

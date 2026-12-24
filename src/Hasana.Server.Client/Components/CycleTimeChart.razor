@@ -1,0 +1,96 @@
+@inherits ReportChartBase
+@using Hasana.Application.Reports
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<ReportChart Id="report-cycle-chart" Heading="@Localizer[IsInDays ? "ReportCycleChartDays" : "ReportCycleChartHours"]" Columns="Columns" Scale="Scale"
+             Headings="@([Localizer["ReportPeriod"], Localizer["ReportCompleted"], Localizer["ReportTypical"], Localizer["ReportOneInTenOver"]])" Rows="Rows">
+    <Legend>
+        <span class="report-key is-working is-line">@Localizer["ReportTypicalCycle"]</span>
+        @if (Points.Any(point => point.Tasks is { Typical: not null, IsFromFew: true }))
+        {
+            <span class="report-key is-hollow">@Localizer["ReportFewTasks", CycleFigures.LEAST_FOR_TYPICAL]</span>
+        }
+    </Legend>
+    <Behind>
+        <svg class="chart-trend" viewBox="@($"0 0 {COLUMN_WIDTH * Points.Count} {ChartScale.WHOLE}")" preserveAspectRatio="none" aria-hidden="true">
+            @foreach (string line in Lines())
+            {
+                <polyline @key="line" points="@line" vector-effect="non-scaling-stroke"/>
+            }
+        </svg>
+    </Behind>
+    <Mark Context="index">
+        @if (Points[index].Tasks is { Typical: { } typical } tasks)
+        {
+            <span class="@($"chart-dot {(tasks.IsFromFew ? "is-hollow" : null)}")" style="@ChartScale.ShareStyle(HeightOf(typical))"></span>
+        }
+    </Mark>
+</ReportChart>
+
+@code {
+    private const double LEAST_STEP_IN_DAYS = 0.5;
+    private const double LEAST_STEP_IN_HOURS = 1;
+
+    /// <summary>How wide each week or month is in the units the lines are drawn in.</summary>
+    private const int COLUMN_WIDTH = 2;
+
+    private const int COLUMN_MIDDLE = COLUMN_WIDTH / 2;
+    private const string NO_FIGURE = "–";
+
+    private TimeSpan Longest => Points.Max(point => point.Tasks.Typical) ?? TimeSpan.Zero;
+
+    /// <summary>Whether times are marked in days; in hours when every one is shorter than a day.</summary>
+    private bool IsInDays => Longest == TimeSpan.Zero || Longest >= TimeSpan.FromDays(1);
+
+    private ChartScale Scale => ChartScale.UpTo(AmountOf(Longest), IsInDays ? LEAST_STEP_IN_DAYS : LEAST_STEP_IN_HOURS);
+
+    private IReadOnlyList<ChartColumn> Columns => ChartColumn.ListOf(Points, FactsOf);
+
+    private IReadOnlyList<IReadOnlyList<string>> Rows => Points.Select(point => (IReadOnlyList<string>)
+    [
+        Localizer.ShortDates(point.Dates, Calendar), ((double)point.Tasks.Completed).ToCountText(), TimeText(point.Tasks.Typical), TimeText(point.Tasks.SlowestTenth),
+    ]).ToList();
+
+    private double AmountOf(TimeSpan time) => IsInDays ? time.TotalDays : time.TotalHours;
+
+    private double HeightOf(TimeSpan time) => Scale.PercentOf(AmountOf(time));
+
+    private string TimeText(TimeSpan? time) => time is { } known ? Localizer.Duration(known.ToShownHours()) : NO_FIGURE;
+
+    private IReadOnlyList<string> FactsOf(ReportPoint point)
+    {
+        List<string> facts = [Localizer.ShortDates(point.Dates, Calendar), Localizer["ReportFact", Localizer["ReportCompleted"], point.Tasks.Completed]];
+        if (point.Tasks.Typical is { } typical)
+            facts.Add(Localizer["ReportFact", Localizer["ReportTypical"], TimeText(typical).Isolated()]);
+
+        if (point.Tasks.SlowestTenth is { } tenth)
+            facts.Add(Localizer["ReportOneInTen", Localizer.DurationInPhrase(tenth.ToShownHours()).Isolated()]);
+
+        return facts;
+    }
+
+    /// <summary>The points of each line, each in the middle of its week or month, broken where nothing was completed.</summary>
+    private IEnumerable<string> Lines()
+    {
+        List<string> line = new();
+        for (int index = 0; index < Points.Count; index++)
+        {
+            if (Points[index].Tasks.Typical is { } typical)
+            {
+                line.Add(FormattableString.Invariant($"{COLUMN_WIDTH * index + COLUMN_MIDDLE},{ChartScale.WHOLE - HeightOf(typical):0.##}"));
+                continue;
+            }
+
+            if (line.Count > 0)
+                yield return string.Join(' ', line);
+
+            line.Clear();
+        }
+
+        if (line.Count > 0)
+            yield return string.Join(' ', line);
+    }
+}

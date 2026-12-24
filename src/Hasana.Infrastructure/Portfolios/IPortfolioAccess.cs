@@ -1,3 +1,4 @@
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Portfolios;
@@ -39,5 +40,5 @@ internal interface IPortfolioAccess
     Task<IReadOnlyList<PortfolioSummary>> ReadListingAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>The items the portfolio with <paramref name="portfolioId" /> lists itself, projects and nested portfolios, that <paramref name="scope" /> may not read.</summary>
-    IQueryable<PortfolioItem> HiddenItemsOf(long portfolioId, ReadScope scope);
+    IQueryable<HiddenListing> HiddenItemsOf(long portfolioId, ReadScope scope);
 }

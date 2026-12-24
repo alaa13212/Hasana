@@ -3,7 +3,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <EditableDescription TForm="ProjectDescriptionForm" Id="project-description" Form="_form" Description="@Overview.Description" DescriptionHtml="@Overview.DescriptionHtml" CanEdit="Overview.CanEdit"
-                     Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" Preview="PreviewAsync" Send="SaveAsync" OnChanged="OnChanged" Class="@Class"/>
+                     Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" Send="SaveAsync" OnChanged="OnChanged" Class="@Class"/>
 
 @code {
     private readonly ProjectDescriptionForm _form = new();
@@ -25,8 +25,6 @@
     public string? Class { get; set; }
 
     protected override void OnParametersSet() => _form.ProjectId = ProjectId;
-
-    private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
 
     private Task SaveAsync(ProjectDescriptionForm form) => Overviews.DescribeProjectAsync(form, CancellationToken.None);
 }

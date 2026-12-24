@@ -28,9 +28,5 @@ else
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>The group the tab sits in.</summary>
-    [CascadingParameter]
-    public SegmentedTabs? Group { get; set; }
-
-    private string ClassOf() => $"btn {(Group?.IsCompact == true ? "btn-xs" : "btn-sm")} segment {(IsActive ? "btn-active" : "btn-ghost")}";
+    private string ClassOf() => $"btn btn-sm segment {(IsActive ? "btn-active" : "btn-ghost")}";
 }

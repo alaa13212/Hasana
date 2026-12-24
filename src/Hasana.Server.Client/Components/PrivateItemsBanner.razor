@@ -45,22 +45,22 @@
     private IReadOnlyList<HiddenItemRow> _items = [];
     private bool _isShown;
 
-    /// <summary>The id of the portfolio whose unreadable items the banner shows.</summary>
+    /// <summary>Reads the unreadable items of what the page shows.</summary>
     [Parameter, EditorRequired]
-    public long PortfolioId { get; set; }
+    public Func<CancellationToken, Task<IReadOnlyList<HiddenItemRow>>> Read { get; set; } = null!;
 
-    /// <summary>The page's read of the portfolio; each new read reads the banner again.</summary>
+    /// <summary>The page's read of what it shows; each new read reads the banner again.</summary>
     [Parameter, EditorRequired]
     public object Source { get; set; } = null!;
 
-    protected override ReadSource LoadsFor => new(Source, PortfolioId);
+    protected override ReadSource LoadsFor => new(Source);
 
     /// <summary>Reads the unreadable items, showing none when the read fails, so the page around the banner still shows.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         try
         {
-            _items = await AccessRequests.GetHiddenItemsAsync(PortfolioId, cancellationToken);
+            _items = await Read(cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
         {

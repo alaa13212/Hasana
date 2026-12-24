@@ -1,12 +1,14 @@
 @inherits ActingComponentBase
 @using System.Globalization
 @using Hasana.Application.Projects
+@using Hasana.Application.Sections
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Timelines
 @using Hasana.Server.Client.Undo
 @inject IDependencyService Dependencies
@@ -23,10 +25,7 @@
     <div class="view-toolbar timeline-tools">
         @if (Detail.CanEdit)
         {
-            <ActionButton Id="@ADD_ID" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" OnClick="BeginAdd">
-                <Icon Name="IconName.Plus" Class="size-4"/>
-                @Localizer["AddProjectTask"]
-            </ActionButton>
+            <AddTaskButton Id="@ADD_ID" ProjectId="Detail.Id" OnClick="BeginAdd" OnAdded="OnChanged" OnOpen="OnOpen"/>
         }
         <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Class="is-segmented" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
         <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
@@ -43,7 +42,7 @@
     @if (_isAdding)
     {
         <div id="timeline-add" @onkeydown="LeaveAddingAsync">
-            <QuickAdd ProjectId="Detail.Id" SectionId="AddSectionId" OnAdded="ShowAddedAsync"/>
+            <QuickAdd ProjectId="Detail.Id" SectionId="AddSection?.Id" SectionName="@AddSection?.Name" OnAdded="ShowAddedAsync" OnOpen="OnOpen"/>
         </div>
     }
     <div id="timeline" class="timeline">
@@ -180,8 +179,8 @@ else
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    /// <summary>The id of the section a new task goes in: the first shown; null for no section.</summary>
-    private long? AddSectionId => Detail.Sections.FirstOrDefault(section => section.Id is not null || section.Tasks.Count > 0)?.Id;
+    /// <summary>The section a new task goes in: the first shown; null for no section.</summary>
+    private SectionView? AddSection => Detail.Sections.FirstOrDefault(section => section.Id is not null || section.Tasks.Count > 0);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -201,7 +200,7 @@ else
         if (_isAddingStarted)
         {
             _isAddingStarted = false;
-            await Elements.FocusAsync(QuickAdd.InputIdOf(AddSectionId));
+            await Elements.FocusAsync(QuickAdd.InputIdOf(AddSection?.Id));
         }
 
         TimelineScale? shown = _shownScale;

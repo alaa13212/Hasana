@@ -1,8 +1,8 @@
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Portfolios;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
@@ -57,14 +57,8 @@ internal sealed class PortfolioAccess(HasanaDbContext db, IVisibility visibility
         return listing.Select(portfolio => PortfolioSummary.From(portfolio)).ToList();
     }
 
-    public IQueryable<PortfolioItem> HiddenItemsOf(long portfolioId, ReadScope scope)
-    {
-        IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
-        IQueryable<Portfolio> readablePortfolios = db.Portfolios.Where(scope.Portfolios);
-        return db.PortfolioItems.Where(item => item.PortfolioId == portfolioId && (item.ProjectId != null
-            ? !readableProjects.Any(project => project.Id == item.ProjectId)
-            : !readablePortfolios.Any(nestedPortfolio => nestedPortfolio.Id == item.NestedPortfolioId)));
-    }
+    public IQueryable<HiddenListing> HiddenItemsOf(long portfolioId, ReadScope scope) =>
+        db.HiddenAmong(db.PortfolioItems.Where(item => item.PortfolioId == portfolioId).Select(HiddenListing.FROM_PORTFOLIO_ITEM), scope);
 
     private async Task<Portfolio> FindReadableAsync(IQueryable<Portfolio> portfolios, long portfolioId, CancellationToken cancellationToken)
     {

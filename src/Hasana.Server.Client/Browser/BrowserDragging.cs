@@ -1,16 +1,19 @@
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary><see cref="IBrowserDragging" /> through <c>js/dragging.js</c>, which drags items with SortableJS, and <c>js/timeline.js</c>.</summary>
+/// <summary><see cref="IBrowserDragging" /> through <c>js/dragging.js</c>, which drags items with SortableJS, <c>js/widgets.js</c> and <c>js/timeline.js</c>.</summary>
 internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 {
     private const string IMPORT = "import";
     private const string LISTS = "./js/dragging.js";
+    private const string WIDGETS = "./js/widgets.js";
     private const string TIMELINE = "./js/timeline.js";
     private const string ENABLE_DRAGGING = "enableDragging";
     private const string ENABLE_SLOT_DRAGGING = "enableSlotDragging";
+    private const string ENABLE_WIDGET_DRAGGING = "enableWidgetDragging";
     private const string ENABLE_TIMELINE = "enableTimeline";
 
     public Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<ItemDrop, Task> onDropped) =>
@@ -18,6 +21,9 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 
     public Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped) =>
         EnableWithAsync(new Enabling(LISTS, ENABLE_SLOT_DRAGGING, root), new SlotDropReceiver(onDropped));
+
+    public Task<IAsyncDisposable> EnableWidgetsAsync(ElementReference root, Func<WidgetDrop, Task> onDropped) =>
+        EnableWithAsync(new Enabling(WIDGETS, ENABLE_WIDGET_DRAGGING, root), new WidgetDropReceiver(onDropped));
 
     public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference timeline, TimelineGestures gestures) =>
         EnableWithAsync(new Enabling(TIMELINE, ENABLE_TIMELINE, timeline), new TimelineReceiver(gestures));
@@ -42,27 +48,13 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     /// <summary>The dragging that disposing switches off.</summary>
     private sealed class Dragging(IJSObjectReference? handle, IDisposable? receiver) : IAsyncDisposable
     {
-        private const string REMOVE = "remove";
-
         public static readonly Dragging NONE = new(null, null);
 
         public async ValueTask DisposeAsync()
         {
             receiver?.Dispose();
-            if (handle is null)
-                return;
-
-            try
-            {
-                await handle.InvokeVoidAsync(REMOVE);
-                await handle.DisposeAsync();
-            }
-            catch (JSException)
-            {
-            }
-            catch (JSDisconnectedException)
-            {
-            }
+            if (handle is not null)
+                await handle.RemoveAsync();
         }
     }
 
@@ -97,5 +89,12 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 
         [JSInvokable]
         public Task OnLineDrawn(DrawnLine line) => gestures.OnDrawn(line);
+    }
+
+    /// <summary>Takes the drops of Widgets the script reports.</summary>
+    private sealed class WidgetDropReceiver(Func<WidgetDrop, Task> onDropped)
+    {
+        [JSInvokable]
+        public Task OnWidgetDropped(WidgetDrop drop) => onDropped(drop);
     }
 }

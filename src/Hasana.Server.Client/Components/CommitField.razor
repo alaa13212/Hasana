@@ -1,0 +1,55 @@
+@inherits CommitInputBase
+<CommitInput Id="@Id" Class="@Class" Label="@Label" Placeholder="@Placeholder" InputMode="@InputMode" Direction="Direction" MaxLength="MaxLength" Value="@_typed" OnTyped="Type"
+             ValueChanged="CommitAsync"/>
+@if (_isRefused)
+{
+    @Refused
+}
+
+@code {
+    private readonly LiveGuard<string> _guard = new();
+    private string _typed = string.Empty;
+    private bool _isRefused;
+
+    /// <summary>The saved value as the input shows it.</summary>
+    [Parameter, EditorRequired]
+    public string Saved { get; set; } = string.Empty;
+
+    /// <summary>The save of what was typed; null for text that is no answer, which stays in the input with <see cref="Refused" />.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, Func<Task>?> SaveOf { get; set; } = null!;
+
+    /// <summary>What says why the text typed is no answer.</summary>
+    [Parameter]
+    public RenderFragment? Refused { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_guard.ShouldFill(Saved, _typed))
+            Fill();
+    }
+
+    /// <summary>Shows the saved value in the input.</summary>
+    private void Fill()
+    {
+        _typed = Saved;
+        _isRefused = false;
+        _guard.Filled(_typed);
+    }
+
+    private void Type(string text) => _typed = text;
+
+    /// <summary>Saves what was typed and then shows the saved value, unless the person has typed on meanwhile.</summary>
+    private async Task CommitAsync(string text)
+    {
+        _typed = text;
+        Func<Task>? save = SaveOf(text);
+        _isRefused = save is null;
+        if (save is null)
+            return;
+
+        await save();
+        if (_typed == text)
+            Fill();
+    }
+}

@@ -1,6 +1,8 @@
 @using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
+@inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 @implements IDisposable
 
@@ -36,6 +38,11 @@
                 <Icon Name="IconName.Language" Class="size-4"/>
                 @Localizer["Language"]
             </button>
+            <button id="account-shortcuts" type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@ShortcutList.ID" command="show-modal" title="@Localizer.HintOf(Shortcuts, Shortcut.ShowList)"
+                    aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.ShowList)">
+                <Icon Name="IconName.Keyboard" Class="size-4"/>
+                @Localizer["KeyboardShortcuts"]
+            </button>
             <button id="sign-out" type="button" class="btn btn-ghost btn-sm justify-start menu-last" @onclick="SignOutAsync">
                 <Icon Name="IconName.Logout" Class="size-4"/>
                 @Localizer["SignOut"]
@@ -51,9 +58,19 @@
 
     private bool _isMenuOpen;
 
-    protected override void OnInitialized() => Navigation.LocationChanged += CloseMenu;
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += CloseMenu;
+        Shortcuts.Changed += Refresh;
+    }
 
-    public void Dispose() => Navigation.LocationChanged -= CloseMenu;
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= CloseMenu;
+        Shortcuts.Changed -= Refresh;
+    }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     /// <summary>Closes the account menu once a place in it is opened.</summary>
     private void CloseMenu(object? sender, LocationChangedEventArgs args)

@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@using System.Globalization
 @using Hasana.Application.Capacity
 @using RefusalCode = Hasana.Application.Refusals.Refusal
 @using Hasana.Domain.Capacity
@@ -7,7 +6,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalAlert Refusal="_unreadable ?? Refusal"/>
+<RefusalAlert Refusal="Refusal"/>
 <ItemList TItem="WeeklyCapacityLine" Id="@Id" Items="Lines" EmptyText="@Localizer["NoWeeklyCapacityMeasures"]" ItemId="RowId" IsPlain="true">
     <ItemTemplate Context="line">
         <div class="list-col-grow flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -19,8 +18,12 @@
                 }
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <CommitInput Id="@($"{RowId(line)}-value")" Label="@Localizer.MeasureLabel(line.Measure)" Placeholder="@PlaceholderOf(line)" Type="number" Step="any" Class="w-28"
-                             Value="@ValueOf(line)" ValueChanged="text => SetAsync(line.Measure, text)"/>
+                <CommitField Id="@($"{RowId(line)}-value")" Label="@Localizer.MeasureLabel(line.Measure)" Placeholder="@PlaceholderOf(line)" InputMode="decimal" Direction="TextDirection.Ltr"
+                             Class="w-28" Saved="@ValueOf(line)" SaveOf="text => SaveOf(line.Measure, text)">
+                    <Refused>
+                        <RefusalAlert Refusal="RefusalCode.InvalidWeeklyCapacity" IsSmall="true"/>
+                    </Refused>
+                </CommitField>
                 @if (IsOverride && line.Override is not null)
                 {
                     <ActionButton Id="@($"{RowId(line)}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["UseDefault"]" AriaLabel="@Localizer["UseDefaultFor", Localizer.MeasureLabel(line.Measure).Isolated()]"
@@ -33,7 +36,6 @@
 
 @code {
     private IReadOnlyDictionary<WeeklyCapacityMeasure, string> _rowIds = new Dictionary<WeeklyCapacityMeasure, string>();
-    private RefusalCode? _unreadable;
 
     /// <summary>The list's element id, which its rows' ids start with.</summary>
     [Parameter, EditorRequired]
@@ -60,21 +62,17 @@
 
     private string? PlaceholderOf(WeeklyCapacityLine line) => IsOverride ? line.Default?.ToInvariantString() : null;
 
-    private Task SetAsync(WeeklyCapacityMeasure measure, string text)
+    /// <summary>The save of the capacity typed, which removes it when the input is empty; null for a number that cannot be read.</summary>
+    private Func<Task>? SaveOf(WeeklyCapacityMeasure measure, string text)
     {
-        if (string.IsNullOrWhiteSpace(text))
-            return SaveAsync(measure, null);
+        decimal? value = text.ReadTyped<decimal>();
+        if (value is not null || string.IsNullOrWhiteSpace(text))
+            return () => SaveAsync(measure, value);
 
-        if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value))
-            return SaveAsync(measure, value);
-
-        _unreadable = RefusalCode.InvalidWeeklyCapacity;
-        return Task.CompletedTask;
+        ForgetRefusal();
+        StateHasChanged();
+        return null;
     }
 
-    private Task SaveAsync(WeeklyCapacityMeasure measure, decimal? value)
-    {
-        _unreadable = null;
-        return ActAsync(() => Save(measure, value), shouldReload: false);
-    }
+    private Task SaveAsync(WeeklyCapacityMeasure measure, decimal? value) => ActAsync(() => Save(measure, value), shouldReload: false);
 }

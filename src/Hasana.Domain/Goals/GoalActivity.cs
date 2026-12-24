@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.Portfolios;
+using Hasana.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Goals;
@@ -41,6 +43,24 @@ public sealed class GoalActivity : IDescriptionEntry
     /// <summary>The Goal period after, for a <see cref="GoalActivityKind.PeriodChanged" /> entry.</summary>
     public GoalPeriod? ToPeriod { get; set; }
 
+    /// <summary>What was connected, disconnected or reweighted, for an entry about a connected item; null for any other.</summary>
+    public GoalItemKind? ItemKind { get; set; }
+
+    /// <summary>The id of the sub-goal the entry is about; null for none, and once it is gone for good.</summary>
+    public long? SubgoalId { get; set; }
+
+    /// <summary>The id of the project the entry is about; null for none, and once it is gone for good.</summary>
+    public long? ProjectId { get; set; }
+
+    /// <summary>The id of the portfolio the entry is about; null for none, and once it is gone for good.</summary>
+    public long? PortfolioId { get; set; }
+
+    /// <summary>The weight before, for a <see cref="GoalActivityKind.ItemReweighted" /> entry.</summary>
+    public int? FromWeight { get; set; }
+
+    /// <summary>The weight after, for a <see cref="GoalActivityKind.ItemReweighted" /> entry.</summary>
+    public int? ToWeight { get; set; }
+
     public Goal Goal { get; set; } = null!;
 
     public Person? Actor { get; set; }
@@ -49,8 +69,25 @@ public sealed class GoalActivity : IDescriptionEntry
 
     public Person? ToOwner { get; set; }
 
+    public Goal? Subgoal { get; set; }
+
+    public Project? Project { get; set; }
+
+    public Portfolio? Portfolio { get; set; }
+
     /// <summary>The descriptions before and after, when the entry is a description change.</summary>
     public GoalDescriptionRevision? Revision { get; set; }
 
     IDescriptionRevision? IDescriptionEntry.DescriptionRevision => Revision;
+
+    /// <summary>An entry of <paramref name="kind" /> about the item of <paramref name="connection" />, for the goal it is connected to.</summary>
+    public static GoalActivity About(GoalConnection connection, GoalActivityKind kind) => new()
+    {
+        GoalId = connection.GoalId,
+        Kind = kind,
+        ItemKind = connection.Item.Kind,
+        SubgoalId = connection.SubgoalId,
+        ProjectId = connection.ProjectId,
+        PortfolioId = connection.PortfolioId,
+    };
 }

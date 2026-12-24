@@ -308,7 +308,8 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await AskAsync(_cast.Lina, $"[Mona](hasana:person/{_cast.Mona.Id}) which hero?");
 
-        Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await Inbox(_cast.Mona).GetItemsAsync(InboxQueue.Activity, Ct)).Kind);
+        Assert.Equal(NoticeKind.QuestionAsked, Assert.Single(await Inbox(_cast.Mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct)).Kind);
+        Assert.Empty(await Inbox(_cast.Mona).GetItemsAsync(InboxQueue.Activity, Ct));
     }
 
     [Fact]

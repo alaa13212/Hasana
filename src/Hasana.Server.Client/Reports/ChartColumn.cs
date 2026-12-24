@@ -1,0 +1,22 @@
+using System.Globalization;
+using Hasana.Application.Reports;
+using Hasana.Domain.Calendar;
+
+namespace Hasana.Server.Client.Reports;
+
+/// <summary>A week or month across a chart: what the axis calls it and what pointing at it tells.</summary>
+public sealed record ChartColumn(string AxisText, IReadOnlyList<string> Facts)
+{
+    private const string MONTH_FORMAT = "MMM";
+    private const string MONTH_AND_YEAR_FORMAT = "MMM yyyy";
+    private const string DAY_FORMAT = "d MMM";
+
+    /// <summary>The columns of <paramref name="points" />, each telling the facts <paramref name="factsOf" /> gives.</summary>
+    public static IReadOnlyList<ChartColumn> ListOf(IReadOnlyList<ReportPoint> points, Func<ReportPoint, IReadOnlyList<string>> factsOf)
+    {
+        bool isByMonth = points.Any(point => point.Dates.Days > WorkingCalendar.DAYS_IN_WEEK);
+        return points.Select(point => new ChartColumn(point.Dates.From.ToString(FormatOf(point), CultureInfo.CurrentCulture), factsOf(point))).ToList();
+
+        string FormatOf(ReportPoint point) => !isByMonth ? DAY_FORMAT : point.Dates.From.Year == points[^1].Dates.To.Year ? MONTH_FORMAT : MONTH_AND_YEAR_FORMAT;
+    }
+}

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Bunit;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.DependencyInjection;
@@ -34,5 +35,27 @@ public sealed class BrowserTextAreaTests : BunitContext
         string? text = await TextArea.FormatAsync(new ElementReference("box"), EditorFormat.Bold);
 
         Assert.Null(text);
+    }
+
+    [Fact]
+    public void The_settings_reach_the_browser_without_what_only_the_page_can_run()
+    {
+        EditorSettings settings = new()
+        {
+            ToolbarId = "bar",
+            IsSentByKeys = true,
+            CodeLanguage = "Language {0}",
+            NoLanguage = "None",
+            FilePath = "/",
+            PictureEndings = [".png"],
+            PictureSizes = ["small"],
+            DefaultPictureSize = "small",
+            MentionKinds = ["task"],
+            LinkSchemes = ["https"],
+        };
+
+        string sent = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web);
+
+        Assert.Equal("""{"toolbarId":"bar","isSentByKeys":true,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"linkSchemes":["https"]}""", sent);
     }
 }

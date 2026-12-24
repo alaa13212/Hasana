@@ -20,9 +20,6 @@ public interface IProjectOverviewService
     /// </summary>
     Task DescribeProjectAsync(ProjectDescriptionForm form, CancellationToken cancellationToken);
 
-    /// <summary>The HTML of <paramref name="markdown" /> as a Project description shows it.</summary>
-    Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken);
-
     /// <summary>
     ///     What a description change of a project added and removed, as <see cref="ITaskActivityService.GetDescriptionChangesAsync" /> shows it; refuses with
     ///     <see cref="Refusal.UnknownProject" /> and with <see cref="Refusal.UnknownDescriptionChange" /> when the project no longer has that change.

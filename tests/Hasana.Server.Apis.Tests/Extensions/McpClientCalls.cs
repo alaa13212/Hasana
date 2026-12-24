@@ -1,3 +1,4 @@
+using Hasana.Application.Refusals;
 using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
@@ -18,6 +19,13 @@ internal static class McpClientCalls
     {
         CallToolResult result = await client.CallToolAsync(tool, Args(arguments), cancellationToken: Ct);
         Assert.True(result.IsError != true, string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+    }
+
+    /// <summary>Makes <paramref name="call" /> and fails unless it is refused with <paramref name="expected" />.</summary>
+    public static async Task AssertRefusedAsync(this McpClient client, Refusal expected, (string Tool, Dictionary<string, object?> Arguments) call)
+    {
+        CallToolResult refused = await client.CallToolAsync(call.Tool, call.Arguments, cancellationToken: Ct);
+        Assert.Equal($"Refused: {expected}.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
     }
 
     /// <summary>Calls <paramref name="tool" />, which must succeed, and reads its structured answer as <typeparamref name="T" />.</summary>

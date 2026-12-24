@@ -1094,8 +1094,29 @@ public enum Refusal
     /// <summary>The Form has more questions than a Form may.</summary>
     TooManyFormQuestions,
 
-    /// <summary>A Form's questions are not one required short text for the task's name, at most one date for the Requested date and others of a known kind.</summary>
+    /// <summary>
+    ///     A Form's questions are not one required short text for the task's name, at most one date for the Requested date and others of a known kind, or one has
+    ///     limits or options its kind does not.
+    /// </summary>
     InvalidFormQuestions,
+
+    /// <summary>A choice question of a Form has no options, one without words or with too many, or two with the same words.</summary>
+    InvalidFormOptions,
+
+    /// <summary>A choice question of a Form has more options than a question may.</summary>
+    TooManyFormOptions,
+
+    /// <summary>A question's smallest number is over its largest, or no whole number lies between them.</summary>
+    InvalidNumberLimits,
+
+    /// <summary>The most characters a question takes is under one or more than its kind has room for.</summary>
+    InvalidCharacterLimit,
+
+    /// <summary>A question that depends on an earlier one names no answer to show for.</summary>
+    MissingCondition,
+
+    /// <summary>A question depends on answers that are not all options of one question asked before it.</summary>
+    InvalidCondition,
 
     /// <summary>A Form's question or heading has no words, or more than the limit.</summary>
     MissingQuestionLabel,
@@ -1112,8 +1133,23 @@ public enum Refusal
     /// <summary>The answers to a Form are longer together than a task's description may be.</summary>
     AnswersTooLong,
 
-    /// <summary>An answer is of another kind than its question, is one of two to the same question, or answers a question the Form does not have.</summary>
+    /// <summary>An answer is of another kind than its question, picks an option the question does not offer or more than it takes, is one of two to the same question, or answers a question the Form does not have.</summary>
     UnreadableAnswer,
+
+    /// <summary>The number answering a question of a Form is under its smallest or over its largest.</summary>
+    AnswerOutOfRange,
+
+    /// <summary>The number answering a question of a Form that takes whole numbers only has a fraction.</summary>
+    AnswerNotWhole,
+
+    /// <summary>An answer to a Form has more files and links than an answer may.</summary>
+    TooManyAnswerFiles,
+
+    /// <summary>Files for an answer to a Form are still being uploaded.</summary>
+    FilesStillUploading,
+
+    /// <summary>A file in an answer to a Form is not one the sender uploaded for it, or was dropped after waiting too long.</summary>
+    AnswerFileGone,
 
     /// <summary>A Form's answer asks for the task before today.</summary>
     RequestedDateInPast,
@@ -1145,6 +1181,72 @@ public enum Refusal
     /// <summary>The month a goal year starts is not one of the twelve.</summary>
     InvalidGoalYearStartMonth,
 
+    /// <summary>What is to be connected to a goal is no goal, project or portfolio.</summary>
+    UnknownGoalItemKind,
+
+    /// <summary>A goal would sit under itself, directly or through the goals under it.</summary>
+    GoalCycle,
+
+    /// <summary>The item to reweight is not connected to the goal.</summary>
+    GoalItemNotConnected,
+
+    /// <summary>The weight of a connected item is not a whole number from 1 to 100.</summary>
+    InvalidGoalWeight,
+
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
+
+    /// <summary>A Task template has no name or a name longer than the limit.</summary>
+    MissingTaskTemplateName,
+
+    /// <summary>No Task template has this id, or the caller may not read its project.</summary>
+    UnknownTaskTemplate,
+
+    /// <summary>An agent asked to make, change or delete a Task template, which only people do.</summary>
+    TaskTemplateChangeNotForAgents,
+
+    /// <summary>Someone saved the Task template after the caller read it.</summary>
+    TaskTemplateSavedMeanwhile,
+
+    /// <summary>The project holds as many Task templates as it may.</summary>
+    TooManyTaskTemplates,
+
+    /// <summary>The Task template holds more subtasks than it may.</summary>
+    TooManyTemplateSubtasks,
+
+    /// <summary>The tasks of a Task template are not one task followed by its subtasks, each under one before it.</summary>
+    InvalidTemplateTasks,
+
+    /// <summary>A date of a Task template is not a whole number of Working days from 0 to the limit.</summary>
+    InvalidTemplateDays,
+
+    /// <summary>The assignee of a task in a Task template is not a person with their team, a team alone, whoever uses the template or nobody.</summary>
+    InvalidTemplateAssignee,
+
+    /// <summary>There is no such Widget.</summary>
+    UnknownWidget,
+
+    /// <summary>The Widget is not on the caller's Home page.</summary>
+    WidgetNotOnHomePage,
+
+    /// <summary>The Home page was changed after the reset that is to be undone.</summary>
+    HomePageChangedSince,
+
+    /// <summary>No Rule has this id, or the caller may not read the project of the Rule they would change.</summary>
+    UnknownRule,
+
+    /// <summary>Only whoever works on the owning team's projects makes, changes, orders, switches and deletes a project's Rules, and no agent does.</summary>
+    RuleChangeNotAllowed,
+
+    /// <summary>The Rule's name is empty, longer than the limit or holds a control character.</summary>
+    MissingRuleName,
+
+    /// <summary>The Rule misses its trigger, an action, or the section or status one of them names, or names a status no Rule sets.</summary>
+    IncompleteRule,
+
+    /// <summary>The project has as many Rules as a project may.</summary>
+    TooManyRules,
+
+    /// <summary>The Rule has more actions than a Rule may.</summary>
+    TooManyRuleActions,
 }

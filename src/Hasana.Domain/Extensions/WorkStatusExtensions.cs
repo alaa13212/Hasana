@@ -4,10 +4,13 @@ namespace Hasana.Domain.Extensions;
 
 public static class WorkStatusExtensions
 {
+    /// <summary>The names of the statuses that close a task, as its activity keeps them.</summary>
+    public static readonly string[] CLOSED_NAMES = Enum.GetValues<WorkStatus>().Where(status => status.IsClosed()).Select(status => status.ToString()).ToArray();
+
     /// <summary>Whether the status closes a task: Done, Approved or Rejected.</summary>
     public static bool IsClosed(this WorkStatus status) => status is WorkStatus.Done or WorkStatus.Approved or WorkStatus.Rejected;
 
-    /// <summary>Whether a Milestone in the status is reached: Done, by hand, or Approved, by its Work review.</summary>
+    /// <summary>Whether a task in the status is completed, and a Milestone reached: Done, by hand, or Approved, by its Work review.</summary>
     public static bool IsReached(this WorkStatus status) => status is WorkStatus.Done or WorkStatus.Approved;
 
     /// <summary>Whether moving a task to the status starts or completes it: In progress or Done.</summary>

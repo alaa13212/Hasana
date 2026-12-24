@@ -36,6 +36,9 @@ public static class ProjectLink
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>
     public const string DECISIONS_VIEW = "decisions";
 
+    /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Report tab.</summary>
+    public const string REPORT_VIEW = "report";
+
     /// <summary>The query name that opens a task's pane on a project's page.</summary>
     public const string TASK_QUERY = "task";
 
@@ -57,6 +60,12 @@ public static class ProjectLink
     /// <summary>The segment of the path of a project's Forms page, which the page that edits a Form extends with its id.</summary>
     public const string FORMS_SEGMENT = "forms";
 
+    /// <summary>The segment of the path of a project's Task templates page, which the page of one template extends with its id.</summary>
+    public const string TASK_TEMPLATES_SEGMENT = "task-templates";
+
+    /// <summary>The segment of the path of a project's Rules page, which the page of a Rule extends with its id.</summary>
+    public const string RULES_SEGMENT = "rules";
+
     /// <summary>The path of a project's page.</summary>
     public static string PathOf(long projectId) => $"{ROOT}/{projectId}";
 
@@ -69,6 +78,21 @@ public static class ProjectLink
     /// <summary>The path of the page that edits a Form of a project.</summary>
     public static string FormPathOf(long projectId, long formId) => $"{FormsPathOf(projectId)}/{formId}";
 
+    /// <summary>The path of a project's Task templates page.</summary>
+    public static string TaskTemplatesPathOf(long projectId) => $"{PathOf(projectId)}/{TASK_TEMPLATES_SEGMENT}";
+
+    /// <summary>The path of the page of a Task template of a project.</summary>
+    public static string TaskTemplatePathOf(long projectId, long templateId) => $"{TaskTemplatesPathOf(projectId)}/{templateId}";
+
+    /// <summary>The path of a project's Rules page.</summary>
+    public static string RulesPathOf(long projectId) => $"{PathOf(projectId)}/{RULES_SEGMENT}";
+
+    /// <summary>The path of the page that makes a new Rule of a project.</summary>
+    public static string NewRulePathOf(long projectId) => $"{RulesPathOf(projectId)}/{NEW_SEGMENT}";
+
+    /// <summary>The path of the page of a project's Rule.</summary>
+    public static string RulePathOf(long projectId, long ruleId) => $"{RulesPathOf(projectId)}/{ruleId}";
+
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";
 
@@ -80,6 +104,9 @@ public static class ProjectLink
 
     /// <summary>The path of a project's page showing its Decisions tab.</summary>
     public static string DecisionsPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={DECISIONS_VIEW}";
+
+    /// <summary>The path of a project's page showing its Report tab.</summary>
+    public static string ReportPathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={REPORT_VIEW}";
 
     /// <summary>The path of the page that composes a new Status update of a project.</summary>
     public static string NewStatusUpdatePathOf(long projectId) => $"{PathOf(projectId)}/{STATUS_UPDATES_SEGMENT}/{NEW_SEGMENT}";

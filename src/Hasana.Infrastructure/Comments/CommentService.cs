@@ -3,7 +3,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Search;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
@@ -16,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IMarkdownText markdownText, IQuestionAnswers answers, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, ICurrentSession session, TimeProvider clock) : ICommentService
 {
     public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -49,13 +48,6 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             await drafts.ClearAsync(form.TaskId, DraftKind.Comment, cancellationToken);
         }, cancellationToken);
         return added!.Id;
-    }
-
-    public async Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(new NewCommentForm { Body = markdown });
-        StoredText stored = TextLimit.OF_POSTED_COMMENT.Store(markdown, markdownText);
-        return await richText.RenderAsync(stored.Value, cancellationToken);
     }
 
     public async Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken) =>

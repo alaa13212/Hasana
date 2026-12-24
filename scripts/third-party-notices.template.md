@@ -8,6 +8,14 @@ The NuGet packages that `Hasana.Server` ships with, transitive dependencies incl
 
 @NUGET_TABLE@
 
+## Packages of the rich text editor
+
+The npm packages joined into `wwwroot/js/editor.js`.
+
+| Package | Version | Licence | Copyright | Source |
+| --- | --- | --- | --- | --- |
+@EDITOR_TABLE@
+
 ## Other components
 
 | Component | Version | Licence | Copyright | Licence text |
@@ -17,6 +25,7 @@ The NuGet packages that `Hasana.Server` ships with, transitive dependencies incl
 | daisyUI (compiled into `app.css`) | @DAISYUI_VERSION@ | MIT | Copyright (c) 2020 Pouya Saadeghi | https://github.com/saadeghi/daisyui/blob/master/LICENSE |
 | Tabler Icons (the outline paths copied into `TablerIcons.cs`) | v3.51.0 | MIT | Copyright (c) 2020-2026 Paweł Kuna | https://github.com/tabler/tabler-icons/blob/main/LICENSE |
 | SortableJS (`wwwroot/js/sortable.esm.js`, the Board's drag-and-drop) | v1.15.6 | MIT | Copyright (c) 2019 All contributors to Sortable | https://github.com/SortableJS/Sortable/blob/master/LICENSE |
+| Visual Studio Code's TextMate grammars (inside `TextMateSharp.Grammars`, the colours of code) | the version of that package | MIT; the notices of the grammars it gathers are in its own file | Copyright (c) Microsoft Corporation | https://github.com/microsoft/vscode/blob/main/LICENSE.txt and https://github.com/microsoft/vscode/blob/main/ThirdPartyNotices.txt |
 
 The Docker image's base image, `mcr.microsoft.com/dotnet/aspnet`, carries its operating-system packages under their own licences, listed in `/usr/share/doc` inside the image.
 

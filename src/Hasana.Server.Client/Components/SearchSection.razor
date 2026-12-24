@@ -15,7 +15,7 @@
             }
         </Actions>
         <ChildContent>
-            <ItemTable TItem="TItem" Id="@($"{SectionId}-items")" Class="@TableClass" Columns="Columns" Items="Group.Items" EmptyText="@string.Empty" ItemTemplate="ItemTemplate" ItemId="ItemId" ItemClass="ItemClass"/>
+            <ItemTable TItem="TItem" Id="@($"{SectionId}-items")" Class="@TableClass" Columns="Columns" Items="Group.Items" EmptyText="@string.Empty" ItemTemplate="ItemTemplate" ItemId="ItemId" ItemKey="ItemId" ItemClass="ItemClass"/>
             @if (SeeAllHref is null && Group.Total > Group.Items.Count)
             {
                 <p class="text-muted text-sm">@Localizer["SearchShowingFirst", Group.Items.Count, Group.Total]</p>

@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Domain.Search;
 using Hasana.Infrastructure.Extensions;
 

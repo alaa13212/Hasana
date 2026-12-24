@@ -3,7 +3,7 @@
 @foreach (TValue item in Items)
 {
     <label @key="item" class="label @LabelClass">
-        <input id="@($"{Id}-{ItemKey(item)}")" type="checkbox" class="checkbox shrink-0 @BoxClass" checked="@IsPicked(item)" @onchange="() => OnToggle.InvokeAsync(item)"/>
+        <input id="@($"{Id}-{ItemKey(item)}")" type="@(IsSingle ? "radio" : "checkbox")" name="@(IsSingle ? Id : null)" class="@(IsSingle ? "radio" : "checkbox") shrink-0 @BoxClass" checked="@IsPicked(item)" @onchange="() => OnToggle.InvokeAsync(item)"/>
         @ItemTemplate(item)
     </label>
 }
@@ -32,6 +32,10 @@
     /// <summary>Runs with the choice the person ticks or unticks.</summary>
     [Parameter]
     public EventCallback<TValue> OnToggle { get; set; }
+
+    /// <summary>Whether ticking one unticks the others.</summary>
+    [Parameter]
+    public bool IsSingle { get; set; }
 
     [Parameter]
     public string? LabelClass { get; set; }

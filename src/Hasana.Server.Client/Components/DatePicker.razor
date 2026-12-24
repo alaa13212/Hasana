@@ -22,9 +22,9 @@
         </button>
     @if (_isOpen)
     {
-        <button type="button" class="fixed inset-0 z-10 cursor-default" tabindex="@UNREACHABLE_TAB_INDEX" aria-hidden="true" @onclick="CloseAsync"></button>
+        <MenuBackdrop OnClick="CloseAsync"/>
         <div id="@MenuId" class="dropdown-content date-menu z-20" role="dialog" aria-label="@Label"
-             @ref="_dialog" @onkeydown="HandleKeyAsync">
+             @ref="_dialog" @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation>
             @if (HasStart)
             {
                 <div class="date-ends">

@@ -1,0 +1,67 @@
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.TaskTemplates
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (HasAny)
+{
+    <span class="template-task-facts">
+        @switch (Assignee.Kind)
+        {
+            case TemplateAssigneeKind.Person when PersonName is { } person:
+                <span class="@(IsGone ? "is-gone" : null)">
+                    <PersonAvatar PersonId="Assignee.PersonId!.Value" Name="@person" IsSmall="true"/>
+                    <UserText Text="@person"/>
+                </span>
+                break;
+            case TemplateAssigneeKind.Team when TeamName is { } team:
+                <span>
+                    <Icon Name="IconName.Teams" Class="size-4"/>
+                    <span>@Localizer.WithUserText("TeamAsAssignee", team)</span>
+                </span>
+                break;
+            case TemplateAssigneeKind.User:
+                <span>
+                    <Icon Name="IconName.Person" Class="size-4"/>
+                    @Localizer["WhoeverUsesTemplate"]
+                </span>
+                break;
+        }
+        @if (StartAfter is { } start)
+        {
+            <span>@Localizer.DayAfterUse("TemplateStarts", start)</span>
+        }
+        @if (DueAfter is { } due)
+        {
+            <span>@Localizer.DayAfterUse("TemplateDue", due)</span>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>Who the task is given to.</summary>
+    [Parameter, EditorRequired]
+    public TemplateAssignee Assignee { get; set; } = TemplateAssignee.NOBODY;
+
+    /// <summary>The name of the person it is given to; null for none.</summary>
+    [Parameter]
+    public string? PersonName { get; set; }
+
+    /// <summary>The name of the team it is given to; null for none.</summary>
+    [Parameter]
+    public string? TeamName { get; set; }
+
+    /// <summary>Whether the person it is given to left the team or was deactivated.</summary>
+    [Parameter]
+    public bool IsGone { get; set; }
+
+    /// <summary>How many Working days after the day of use the Start date falls; null for none.</summary>
+    [Parameter]
+    public int? StartAfter { get; set; }
+
+    /// <summary>How many Working days after the day of use the Due date falls; null for none.</summary>
+    [Parameter]
+    public int? DueAfter { get; set; }
+
+    private bool HasAny => Assignee != TemplateAssignee.NOBODY || StartAfter is not null || DueAfter is not null;
+}

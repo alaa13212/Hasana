@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hasana.Application.Extensions;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
@@ -162,7 +163,7 @@ public sealed class TextDirectionTests
 
     [Fact]
     public void The_text_that_is_searched_keeps_reading_an_address_as_before() =>
-        Assert.Equal(" نشر https://example.com/design/v2", "نشر https://example.com/_design_/v2".ParseMarkdown().PlainText());
+        Assert.Equal(" نشر https://example.com/design/v2", "نشر https://example.com/_design_/v2".ParseMarkdown(TestContext.Current.CancellationToken).PlainText());
 
     [Theory]
     [InlineData("https://example.com/a،ثم عد", "<bdi dir=\"ltr\">https://example.com/a</bdi>،ثم عد")]

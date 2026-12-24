@@ -1,0 +1,50 @@
+@using Hasana.Application.Templates
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="template-save">
+    @if (SavedMeanwhile is { } change)
+    {
+        <div id="template-saved-meanwhile" role="alert" class="alert alert-warning alert-soft text-base-content flex flex-wrap items-center gap-2">
+            <span class="min-w-0 flex-1 basis-56">@Localizer.WithUserText("TemplateSavedBy", change.Name) <RelativeTime At="change.At"/></span>
+            @Warning
+            <ActionButton Id="save-mine" Class="btn-sm btn-warning" Text="@Localizer["SaveMineOverTheirs"]" OnClick="OnSaveMine"/>
+            <ActionButton Id="see-theirs" Class="btn-sm" Text="@Localizer["DropMineSeeTheirs"]" OnClick="OnSeeTheirs"/>
+        </div>
+    }
+    else
+    {
+        <SubmitButton Id="save-template" FormId="@FormId" Text="@Localizer["SaveTemplate"]" IsSending="IsSending"/>
+        <p class="text-muted min-w-0 flex-1 basis-56 text-sm">@Hint</p>
+    }
+</div>
+
+@code {
+    /// <summary>The element id of the form that holds the template's answers.</summary>
+    [Parameter, EditorRequired]
+    public string FormId { get; set; } = string.Empty;
+
+    /// <summary>What saving leaves as it is.</summary>
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    /// <summary>Whether the answers are being sent.</summary>
+    [Parameter]
+    public bool IsSending { get; set; }
+
+    /// <summary>What someone else saved since the template was read, which the person saves over or takes; null for nothing.</summary>
+    [Parameter]
+    public TemplateChange? SavedMeanwhile { get; set; }
+
+    /// <summary>What saving over the other version also does, such as opening it to more people; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Warning { get; set; }
+
+    /// <summary>Runs when the person saves their answers over what someone else saved.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnSaveMine { get; set; }
+
+    /// <summary>Runs when the person drops their answers for what someone else saved.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnSeeTheirs { get; set; }
+}

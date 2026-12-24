@@ -1,0 +1,61 @@
+@typeparam TChoice
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="rule-pane" IsSheet="true" Label="@Title" CloseId="close-rule-pane" CloseText="@Localizer["Close"]" OnClose="OnClose">
+    <Bar>
+        <h2 class="font-semibold">@Title</h2>
+    </Bar>
+    <ChildContent>
+        <div class="task-pane-body flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+            @if (Details is not null)
+            {
+                <div class="field-form">@Details</div>
+            }
+            @foreach (IGrouping<string, TChoice> group in Choices.GroupBy(GroupOf))
+            {
+                <div class="rule-choices" role="group" aria-label="@group.Key">
+                    <h3 class="section-hint">@group.Key</h3>
+                    @foreach (TChoice choice in group)
+                    {
+                        <button id="@($"rule-choice-{KeyOf(choice)}")" type="button" class="rule-choice" aria-pressed="@(Equals(choice, Picked) ? "true" : "false")"
+                                @onclick="() => OnPicked.InvokeAsync(choice)">@Localizer[KeyOf(choice)]</button>
+                    }
+                </div>
+            }
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    /// <summary>What is being chosen.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>What the current choice still asks for; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Details { get; set; }
+
+    /// <summary>Everything that can be chosen, those of one group together.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TChoice> Choices { get; set; } = [];
+
+    /// <summary>The current choice; none when nothing is chosen yet.</summary>
+    [Parameter]
+    public TChoice? Picked { get; set; }
+
+    /// <summary>The key of the words that offer a choice, which its element id ends with.</summary>
+    [Parameter, EditorRequired]
+    public Func<TChoice, string> KeyOf { get; set; } = null!;
+
+    /// <summary>The words above the choices of a choice's group.</summary>
+    [Parameter, EditorRequired]
+    public Func<TChoice, string> GroupOf { get; set; } = null!;
+
+    /// <summary>Runs with the choice the person presses.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<TChoice> OnPicked { get; set; }
+
+    /// <summary>Closes the pane.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+}

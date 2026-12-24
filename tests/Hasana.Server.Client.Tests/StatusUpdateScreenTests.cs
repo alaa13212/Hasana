@@ -231,8 +231,6 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         page.Find("#status-update-title").Change("Week three");
         page.Find("#status-update-current").Input("Rig **done**");
         page.Find("#status-update-next").Input("Shots");
-        page.Find("#status-update-next-preview").Click();
-        page.WaitForAssertion(() => Assert.Contains("Preview", page.Find("#status-update-next-rendered").InnerHtml));
         page.Find("#status-update-form").Submit();
 
         NewStatusUpdateForm sent = Assert.Single(Server.Sent<IStatusUpdateService, NewStatusUpdateForm>(service => service.PostAsync(default!, default)));

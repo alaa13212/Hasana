@@ -29,6 +29,9 @@ public sealed class RoundAsk : ITaskScoped
     /// <summary>The id of the team asked to route it; null for a person or GitHub.</summary>
     public long? TeamId { get; set; }
 
+    /// <summary>The id of the first ask of the review or decision this one was handed over or routed from, however many it passed through; null for a first ask.</summary>
+    public long? FirstAskId { get; set; }
+
     /// <summary>When it reached them.</summary>
     public DateTimeOffset AskedAt { get; set; }
 
@@ -52,6 +55,8 @@ public sealed class RoundAsk : ITaskScoped
 
     public TaskItem Task { get; set; } = null!;
 
+    public RoundAsk? FirstAsk { get; set; }
+
     public ReviewRound? ReviewRound { get; set; }
 
     public DecisionRound? DecisionRound { get; set; }
@@ -72,6 +77,15 @@ public sealed class RoundAsk : ITaskScoped
         AskedAt = moment.At,
         IsFromImport = moment.IsFromImport,
     };
+
+    /// <summary>The ask of <paramref name="askee" />, whom this one was handed over or routed to at <paramref name="moment" />.</summary>
+    public RoundAsk PassTo(Askee askee, AskMoment moment)
+    {
+        RoundAsk next = Of(askee, moment);
+        next.FirstAskId = FirstAskId;
+        next.FirstAsk = FirstAskId is null && FirstAsk is null ? this : FirstAsk;
+        return next;
+    }
 
     /// <summary>Ends the ask as <paramref name="end" /> says.</summary>
     public void End(AskEnd end)

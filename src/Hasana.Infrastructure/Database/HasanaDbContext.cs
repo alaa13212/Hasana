@@ -8,6 +8,7 @@ using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Goals;
+using Hasana.Domain.HomePages;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -20,9 +21,11 @@ using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Infrastructure.Filtering;
@@ -106,6 +109,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
+    public DbSet<HomePage> HomePages => Set<HomePage>();
+
+    public DbSet<PlacedWidget> PlacedWidgets => Set<PlacedWidget>();
+
     public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
 
     public DbSet<ProjectTemplateSection> ProjectTemplateSections => Set<ProjectTemplateSection>();
@@ -118,9 +125,15 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectTemplatePortfolio> ProjectTemplatePortfolios => Set<ProjectTemplatePortfolio>();
 
+    public DbSet<TaskTemplate> TaskTemplates => Set<TaskTemplate>();
+
+    public DbSet<TaskTemplateTask> TaskTemplateTasks => Set<TaskTemplateTask>();
+
     public DbSet<Goal> Goals => Set<Goal>();
 
     public DbSet<GoalActivity> GoalActivities => Set<GoalActivity>();
+
+    public DbSet<GoalConnection> GoalConnections => Set<GoalConnection>();
 
     public DbSet<GoalDescriptionRevision> GoalDescriptionRevisions => Set<GoalDescriptionRevision>();
 
@@ -159,6 +172,16 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Form> Forms => Set<Form>();
 
     public DbSet<FormQuestion> FormQuestions => Set<FormQuestion>();
+
+    public DbSet<FormOption> FormOptions => Set<FormOption>();
+
+    public DbSet<FormCondition> FormConditions => Set<FormCondition>();
+
+    public DbSet<Rule> Rules => Set<Rule>();
+
+    public DbSet<RuleAction> RuleActions => Set<RuleAction>();
+
+    public DbSet<RuleProgress> RuleProgress => Set<RuleProgress>();
 
     public DbSet<FormMadeTask> FormMadeTasks => Set<FormMadeTask>();
 
@@ -286,6 +309,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     /// <summary>A project's top-level tasks: those <see cref="TasksListedBy" /> gives that are no other task's subtask.</summary>
     public IQueryable<TaskItem> TopLevelTasksOf(long projectId) => TasksListedBy(projectId).Where(task => task.ParentId == null);
+
+    /// <summary>The ids of the tasks the project with <paramref name="projectId" /> lists itself and of every subtask below them.</summary>
+    public IQueryable<long> TaskIdsReadThrough(long projectId) => TaskIdsReadThrough(TaskHomes.Where(home => home.ProjectId == projectId));
+
+    /// <summary>The ids of the tasks of <paramref name="homes" /> and of every subtask below them.</summary>
+    public IQueryable<long> TaskIdsReadThrough(IQueryable<TaskHome> homes) =>
+        homes.Select(home => home.TaskId)
+            .Union(TaskAncestors.Where(above => homes.Any(home => home.TaskId == above.AncestorId)).Select(above => above.TaskId));
 
     /// <summary>The open tasks whose Due date is before <paramref name="today" /> and not paused.</summary>
     public IQueryable<TaskItem> TasksLateOn(DateOnly today) =>

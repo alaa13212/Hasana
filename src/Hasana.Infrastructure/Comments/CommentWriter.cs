@@ -30,9 +30,10 @@ internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices,
         added.Mentions.AddRange(links.Select(link => link.ToMention()));
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);
-        await following.FollowMentionedPeopleAsync(added.TaskId, links, cancellationToken);
+        MentioningTask mentioning = new(added.TaskId, links);
+        await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
         await notices.ProduceMentionsAsync(added, cancellationToken);
-        await relating.RelateMentionedTasksAsync(added.TaskId, links, cancellationToken);
+        await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
         return added;
     }
 

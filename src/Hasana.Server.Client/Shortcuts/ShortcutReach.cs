@@ -1,0 +1,17 @@
+namespace Hasana.Server.Client.Shortcuts;
+
+/// <summary>What a page must show for a Shortcut's key to do anything there.</summary>
+public enum ShortcutReach
+{
+    /// <summary>Any page.</summary>
+    Everywhere,
+
+    /// <summary>A list whose rows the keys move through.</summary>
+    Rows,
+
+    /// <summary>Rows that stand in columns.</summary>
+    Columns,
+
+    /// <summary>A row the keys have highlighted.</summary>
+    HighlightedRow,
+}

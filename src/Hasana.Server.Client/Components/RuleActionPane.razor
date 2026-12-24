@@ -1,0 +1,75 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<RuleChoicePane TChoice="RuleActionKind?" Title="@Localizer["RuleActionTitle"]" Choices="CHOICES" Picked="Action.Kind" KeyOf="kind => EnumStringExtensions.KeyOf(kind!.Value)"
+                GroupOf="@(kind => Localizer[GroupKeyOf(kind!.Value)])" OnPicked="PickAsync" OnClose="OnClose" Details="Details"/>
+
+@code {
+    private static readonly IReadOnlyList<RuleActionKind?> CHOICES = [.. Enum.GetValues<RuleActionKind>()];
+
+    /// <summary>The action the pane changes.</summary>
+    [Parameter, EditorRequired]
+    public RuleActionForm Action { get; set; } = null!;
+
+    /// <summary>The sections the action may name.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RuleSection> Sections { get; set; } = [];
+
+    /// <summary>Closes the pane.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Runs once the action is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private RenderFragment? Details => Action.Kind switch
+    {
+        RuleActionKind.MoveToSection => @<RuleSectionPicker Id="rule-action-section" Sections="Sections" Value="Action.SectionId" ValueChanged="PickSectionAsync"/>,
+        RuleActionKind.SetStatus => @<RuleStatusPicker Id="rule-action-status" Statuses="RuleStatuses.Settable" Value="Action.Status" ValueChanged="PickStatusAsync"/>,
+        _ => null,
+    };
+
+    private static string GroupKeyOf(RuleActionKind kind) => kind switch
+    {
+        RuleActionKind.MoveToSection => "RuleGroupSections",
+        RuleActionKind.SetStatus => "RuleGroupStatus",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    private Task PickAsync(RuleActionKind? kind)
+    {
+        if (kind == Action.Kind)
+            return Task.CompletedTask;
+
+        Action.Kind = kind;
+        Action.SectionId = null;
+        Action.Status = null;
+        return TellAsync();
+    }
+
+    private Task PickSectionAsync(long? sectionId)
+    {
+        Action.SectionId = sectionId;
+        return TellAsync();
+    }
+
+    private Task PickStatusAsync(WorkStatus? status)
+    {
+        Action.Status = status;
+        return TellAsync();
+    }
+
+    /// <summary>Takes away what the step was refused for and tells the page of the change.</summary>
+    private Task TellAsync()
+    {
+        EditContext.NotifyFieldChanged(new FieldIdentifier(Action, nameof(RuleActionForm.IsComplete)));
+        return OnChanged.InvokeAsync();
+    }
+}

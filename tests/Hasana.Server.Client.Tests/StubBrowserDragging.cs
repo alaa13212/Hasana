@@ -9,6 +9,7 @@ internal sealed class StubBrowserDragging : IBrowserDragging
     private Func<ItemDrop, Task>? _onDropped;
     private Func<ItemDrop, Task>? _onFirstDropped;
     private Func<SlotDrop, Task>? _onSlotDropped;
+    private Func<WidgetDrop, Task>? _onWidgetDropped;
     private TimelineGestures? _gestures;
 
     /// <summary>How many times dragging was switched on.</summary>
@@ -41,6 +42,12 @@ internal sealed class StubBrowserDragging : IBrowserDragging
         return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onSlotDropped = _onSlotDropped == onDropped ? null : _onSlotDropped));
     }
 
+    public Task<IAsyncDisposable> EnableWidgetsAsync(ElementReference root, Func<WidgetDrop, Task> onDropped)
+    {
+        _onWidgetDropped = onDropped;
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _onWidgetDropped = null));
+    }
+
     public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference timeline, TimelineGestures gestures)
     {
         TimelinesEnabled++;
@@ -62,6 +69,9 @@ internal sealed class StubBrowserDragging : IBrowserDragging
 
     /// <summary>Drops an item on a slot as the browser would.</summary>
     public Task DropOnSlotAsync(SlotDrop drop) => _onSlotDropped!(drop);
+
+    /// <summary>Drops a Widget as the browser would.</summary>
+    public Task DropWidgetAsync(WidgetDrop drop) => _onWidgetDropped!(drop);
 
     /// <summary>Drops a card as the browser would.</summary>
     public Task DropAsync(ItemDrop drop) => _onDropped!(drop);

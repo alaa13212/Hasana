@@ -1,0 +1,279 @@
+const ROWS = "[data-shortcut-rows]";
+const COLUMNS = "[data-shortcut-rows=columns]";
+const HIGHLIGHTED = "data-highlighted";
+
+/** The name of a row, which opens it, and what does so in a row without one. */
+const ROW_NAME = ".row-link, .task-name, .card-link";
+const ROW_OPENER = "a[href], button";
+
+const ANYWHERE = "body";
+
+/** What must be on the page for a key to do anything, in the order of ShortcutReach. */
+const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`];
+
+const DIALOG = "dialog[open], [role=dialog]";
+const MENU_BACKDROP = "[data-menu-backdrop]";
+
+/** A list or box open in the page itself, which closes on Escape pressed in it. */
+const OPEN_LIST = "[data-closes-on-escape]";
+
+const PANE_CLOSE = "[data-pane-close]";
+const PANE = ".task-pane";
+
+/** What takes no text though it is an input. */
+const NOT_TYPED = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
+
+/** What the arrow keys already move through or change. */
+const ARROWED = "[data-drag-handle], [role=separator], [role=slider], [role=listbox], [role=menu], [role=grid], [role=radiogroup], [role=tablist], input[type=radio], input[type=range], audio, video";
+
+/** What Enter already presses. */
+const PRESSED = "a, button, input, summary, [tabindex='0']";
+
+const SIGNS = ["/", "?"];
+const LATIN_LETTER = /^\p{Script=Latin}$/u;
+
+/** What only a layout without Latin letters types. */
+const FOREIGN = /[^\u0000-\u00bf\p{Script=Latin}]/u;
+
+/** What the slash key of an English keyboard types on Cyrillic and Hebrew layouts. */
+const FOREIGN_SLASHES = [".", ","];
+
+const MODIFIERS = ["Shift", "Control", "Alt", "Meta", "CapsLock"];
+
+/** How long after the first key of two the second still counts. */
+const SEQUENCE_MS = 1500;
+
+/** Whether the keyboard is a Mac's, where Cmd stands for Ctrl. */
+export function isMac() {
+    return /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform);
+}
+
+/** Marks the row with this id as the highlighted one, and no other; when it is reached, it is also scrolled into view and its name gets focus. */
+export function highlight(elementId, isReached) {
+    const row = elementId === null ? null : document.getElementById(elementId);
+    for (const other of document.querySelectorAll(`[${HIGHLIGHTED}]`)) {
+        if (other !== row)
+            other.removeAttribute(HIGHLIGHTED);
+    }
+
+    if (!row)
+        return;
+
+    row.setAttribute(HIGHLIGHTED, "");
+    if (!isReached)
+        return;
+
+    row.scrollIntoView({ block: "nearest", inline: "nearest" });
+    nameOf(row)?.focus({ preventScroll: true });
+}
+
+/**
+ * Tells the receiver of each Shortcut whose key is pressed where it may act, and has Escape close what is on top: a menu, then a dialog,
+ * then the pane. The returned handle turns the letters on or off and stops listening.
+ */
+export function listen(keys, receiver) {
+    const removal = new AbortController();
+    const hasCommand = isMac();
+    let areLettersOn = true;
+    let first = null;
+    let paneClose = null;
+    let isLatin = null;
+    let running = 0;
+
+    const on = (type, handle, isCaptured) => window.addEventListener(type, handle, { capture: isCaptured, signal: removal.signal });
+    on("pointerdown", () => first = null, true);
+    on("keydown", event => {
+        isLatin = isLayoutChanger(event, hasCommand) ? null : isLayoutLatin(event, isLatin);
+        paneClose = event.key === "Escape" && !event.isComposing ? takeEscape(event) : null;
+    }, true);
+    on("blur", event => {
+        if (event.target === window)
+            isLatin = null;
+    }, true);
+    on("keydown", event => {
+        if (!event.key || event.defaultPrevented || event.isComposing || MODIFIERS.includes(event.key))
+            return;
+
+        if (event.key === "Escape")
+            closePane(event, paneClose);
+        else
+            press(event);
+    }, false);
+
+    function press(event) {
+        const stroke = strokeOf(event, hasCommand, isLatin);
+        const before = first && event.timeStamp - first.at < SEQUENCE_MS ? first.key : null;
+        first = null;
+        const found = stroke && keys.find(key => key.after === before && isStroke(key, stroke));
+        if (found) {
+            if (!mayAct(found, event))
+                return;
+
+            event.preventDefault();
+            if (!event.repeat || running === 0)
+                run(found.shortcut);
+
+            return;
+        }
+
+        const opens = stroke && !before && keys.find(key => key.after && isStroke({ ...key, key: key.after }, stroke));
+        if (opens && mayAct(opens, event))
+            first = { key: stroke.key, at: event.timeStamp };
+    }
+
+    async function run(shortcut) {
+        running++;
+        try {
+            await receiver.invokeMethodAsync("PressedAsync", shortcut);
+        } finally {
+            running--;
+        }
+    }
+
+    function mayAct(key, event) {
+        const { target } = event;
+        const reach = REACHES[key.reach];
+        if ((key.isPlainCharacter && !areLettersOn) || !document.querySelector(reach) || (event.repeat && reach === ANYWHERE))
+            return false;
+
+        if (document.querySelector(DIALOG))
+            return false;
+
+        const isSpare = key.isWithControl && reach === ANYWHERE;
+        if (!isSpare && (isTyping(target) || document.querySelector(MENU_BACKDROP)))
+            return false;
+
+        if (key.key.startsWith("Arrow"))
+            return !target.closest?.(ARROWED);
+
+        const pressed = key.key === "Enter" && target.closest?.(PRESSED);
+        return !pressed || pressed === nameOf(document.querySelector(`[${HIGHLIGHTED}]`));
+    }
+
+    return {
+        turnLetters(areOn) {
+            areLettersOn = areOn;
+        },
+        remove() {
+            removal.abort();
+        }
+    };
+}
+
+function nameOf(row) {
+    return row?.querySelector(ROW_NAME) ?? row?.querySelector(ROW_OPENER);
+}
+
+function isStroke(key, stroke) {
+    return key.key === stroke.key && key.isWithControl === stroke.isWithControl;
+}
+
+/** The key pressed as an English keyboard names it, and whether Ctrl, or Cmd on a Mac, was held; null for one held with other keys. */
+function strokeOf(event, hasCommand, isLatin) {
+    const isWithControl = hasCommand ? event.metaKey : event.ctrlKey;
+    if (event.altKey || (hasCommand ? event.ctrlKey : event.metaKey))
+        return null;
+
+    const key = keyOf(event, isLatin);
+    return event.shiftKey && !SIGNS.includes(key) ? null : { key: key.length === 1 ? key.toLowerCase() : key, isWithControl };
+}
+
+/** Whether the key is one held or pressed to change the layout. */
+function isLayoutChanger({ key, ctrlKey }, hasCommand) {
+    return key === "Alt" || (key === "Meta" && !hasCommand) || (key === " " && ctrlKey);
+}
+
+/** Whether the layout types Latin letters, by what this key typed and by what was known before; null while nothing has told. */
+function isLayoutLatin({ key, ctrlKey, metaKey, altKey }, known) {
+    if (!key || ctrlKey || metaKey || altKey)
+        return known;
+
+    return LATIN_LETTER.test(key) ? true : FOREIGN.test(key) ? false : known;
+}
+
+/** The key by what the layout types, or by where it is on a layout that types no Latin letter; a slash or question mark typed counts on every layout. */
+function keyOf(event, isLatin) {
+    const { key } = event;
+    if (FOREIGN.test(key))
+        return physicalKey(event);
+
+    if (key.length > 1 || SIGNS.includes(key) || LATIN_LETTER.test(key))
+        return key;
+
+    const isForeign = isLatin === null ? FOREIGN_SLASHES.includes(key) : !isLatin;
+    return isForeign ? physicalKey(event) : key;
+}
+
+/** What the same key types on an English keyboard. */
+function physicalKey({ code, shiftKey }) {
+    if (code === "Slash")
+        return shiftKey ? "?" : "/";
+
+    return code.startsWith("Key") ? code.slice("Key".length) : code;
+}
+
+function isTyping(target) {
+    return target.isContentEditable || !!target.closest?.("textarea, select") || (target.matches?.("input") && !NOT_TYPED.includes(target.type));
+}
+
+/**
+ * Settles what Escape closes while the page still shows what was open when it was pressed: a list or menu, then a dialog, then the pane.
+ * Returns the button that closes the pane when that is on top, and null otherwise.
+ */
+function takeEscape(event) {
+    const { target } = event;
+    if (event.repeat) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return null;
+    }
+
+    if (target.closest?.(OPEN_LIST)) {
+        event.preventDefault();
+        return null;
+    }
+
+    if (closeMenu(event))
+        return null;
+
+    if (document.querySelector(DIALOG)) {
+        event.stopImmediatePropagation();
+        return null;
+    }
+
+    return isTyping(target) && !target.closest(PANE) ? null : [...document.querySelectorAll(PANE_CLOSE)].at(-1) ?? null;
+}
+
+/**
+ * Closes the menu on top when Escape is pressed outside its content, and otherwise leaves it to the menu, keeping any dialog it stands in open.
+ * Returns whether there was one.
+ */
+function closeMenu(event) {
+    const { target } = event;
+    const dialogs = [...document.querySelectorAll("dialog[open]")];
+    const layer = target.closest?.("dialog[open]") ?? dialogs.at(-1) ?? document;
+    const backdrops = [...layer.querySelectorAll(MENU_BACKDROP)];
+    const backdrop = backdrops.findLast(each => each.parentElement.contains(target)) ?? backdrops.at(-1);
+    if (!backdrop)
+        return false;
+
+    event.preventDefault();
+    if (backdrop.nextElementSibling?.contains(target))
+        return true;
+
+    event.stopImmediatePropagation();
+    backdrop.click();
+    return true;
+}
+
+/** Presses the button that closes the pane, if there is one, after what is being typed in the pane has saved. */
+function closePane(event, close) {
+    if (!close)
+        return;
+
+    event.preventDefault();
+    if (isTyping(event.target))
+        event.target.blur();
+
+    close.click();
+}

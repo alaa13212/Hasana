@@ -3,11 +3,11 @@ using Hasana.Domain.Calendar;
 
 namespace Hasana.Domain.Reviews;
 
-/// <summary>When an ask was made, was wanted by, ended and was answered, and whether its lateness passed on to others.</summary>
-public readonly record struct AskTimes(DateTimeOffset AskedAt, DateOnly DueDate, DateTimeOffset? EndedAt, DateTimeOffset? AnsweredAt, bool IsPassedOn)
+/// <summary>When an ask, or a review with every ask it passed through, was made, was wanted by, ended and was answered, and whether its lateness passed on to others.</summary>
+public readonly record struct AskTimes(long Id, DateTimeOffset AskedAt, DateOnly DueDate, DateTimeOffset? EndedAt, DateTimeOffset? AnsweredAt, bool IsPassedOn)
 {
     /// <summary>The times of an ask.</summary>
-    public static readonly Expression<Func<RoundAsk, AskTimes>> FROM_ASK = ask => new AskTimes(ask.AskedAt, ask.DueDate, ask.EndedAt, ask.AnsweredAt, ask.IsPassedOn);
+    public static readonly Expression<Func<RoundAsk, AskTimes>> FROM_ASK = ask => new AskTimes(ask.Id, ask.AskedAt, ask.DueDate, ask.EndedAt, ask.AnsweredAt, ask.IsPassedOn);
 
     /// <summary>Whether an answer was waited for at <paramref name="moment" />.</summary>
     public bool IsWaitingAt(DateTimeOffset moment) => AskedAt <= moment && (EndedAt is null || EndedAt > moment);

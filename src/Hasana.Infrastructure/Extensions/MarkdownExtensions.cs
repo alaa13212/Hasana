@@ -1,10 +1,10 @@
 using System.Text;
+using Hasana.Application.Extensions;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.RichText;
 using Markdig;
-using Markdig.Extensions.EmphasisExtras;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -15,19 +15,17 @@ internal static class MarkdownExtensions
 {
     private const char ESCAPE = '\\';
 
-    private static readonly HashSet<string> ALLOWED_SCHEMES = new(["https", "http", "mailto"], StringComparer.OrdinalIgnoreCase);
-
     private static readonly MarkdownPipeline PIPELINE = new MarkdownPipelineBuilder()
-        .DisableHtml()
-        .UsePipeTables()
-        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
-        .UsePreciseSourceLocation()
+        .UseStoredSyntax()
         .Use<MentionExtension>()
         .Use<IsolationExtension>()
+        .Use<ColouredCodeExtension>()
+        .Use<StopExtension>()
         .Build();
 
-    /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text.</summary>
-    public static MarkdownDocument ParseMarkdown(this string markdown) => Markdown.Parse(markdown, PIPELINE);
+    /// <summary>As <see cref="MarkdownReadingExtensions.ParseMarkdown" />, until <paramref name="cancellationToken" /> is cancelled.</summary>
+    public static MarkdownDocument ParseMarkdown(this string markdown, CancellationToken cancellationToken) =>
+        Markdown.Parse(markdown, PIPELINE, StopExtension.ContextOf(cancellationToken));
 
     /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
     public static IReadOnlyList<MentionLink> Mentions(this string markdown) => markdown.ParseMarkdown().Mentions();
@@ -35,55 +33,15 @@ internal static class MarkdownExtensions
     /// <summary>The person, task, team, project and portfolio links of the document, each once, in the order they first appear.</summary>
     public static IReadOnlyList<MentionLink> Mentions(this MarkdownDocument document)
     {
+        HashSet<MentionLink> seen = new();
         List<MentionLink> mentions = new();
         foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => !link.IsImage))
         {
-            if (MentionLink.TryParse(link.Url, out MentionLink mention) && mention.Kind != MentionKind.Attachment && !mentions.Contains(mention))
+            if (MentionLink.TryParse(link.Url, out MentionLink mention) && mention.Kind != MentionKind.Attachment && seen.Add(mention))
                 mentions.Add(mention);
         }
 
         return mentions;
-    }
-
-    /// <summary>
-    ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment unless
-    ///     <paramref name="isMentionKept" />. Removes from the document the links it leaves out.
-    /// </summary>
-    public static string PlainText(this MarkdownDocument document, bool isMentionKept = false)
-    {
-        foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => !isMentionKept && MentionLink.TryParse(link.Url, out _)).ToList())
-            link.Remove();
-
-        StringBuilder text = new();
-        foreach (MarkdownObject node in document.Descendants())
-        {
-            switch (node)
-            {
-                case LeafBlock { Inline: null } block:
-                    text.Append(' ').Append(block.Lines.ToString()).Append(' ');
-                    break;
-                case LeafBlock:
-                    text.Append(' ');
-                    break;
-                case LiteralInline literal:
-                    text.Append(literal.Content.ToString());
-                    break;
-                case CodeInline code:
-                    text.Append(code.Content);
-                    break;
-                case AutolinkInline autolink when !MentionLink.TryParse(autolink.Url, out _):
-                    text.Append(autolink.Url);
-                    break;
-                case HtmlEntityInline entity:
-                    text.Append(entity.Transcoded.ToString());
-                    break;
-                case LineBreakInline:
-                    text.Append(' ');
-                    break;
-            }
-        }
-
-        return text.ToString();
     }
 
     /// <summary>Whether <paramref name="markdown" /> says anything besides showing or linking the files of <paramref name="fileIds" />.</summary>
@@ -107,22 +65,31 @@ internal static class MarkdownExtensions
         .Distinct()
         .ToArray();
 
+    /// <summary>The code blocks of the document that name their language.</summary>
+    public static IReadOnlyList<FencedCodeBlock> CodeWithLanguage(this MarkdownDocument document) =>
+        document.Descendants<FencedCodeBlock>().Where(block => !string.IsNullOrEmpty(block.Info)).ToList();
+
     /// <summary>
     ///     The document as HTML. A mention in <paramref name="items" /> shows that item, any other shows an empty private element of its
-    ///     kind, never its bracket text. A link with another address that is not https, http or mailto
+    ///     kind, never its bracket text. A link with another address that <see cref="LinkAddress" /> does not open
     ///     shows only its bracket text. An image from another site shows as a link. Every block has the direction <see cref="DocumentDirections" /> gives it.
     /// </summary>
-    public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items)
+    public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken = default)
     {
         Mentioned mentioned = new(items);
         foreach (LinkInline link in document.Descendants<LinkInline>().ToList())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             Settle(link, mentioned);
+        }
 
-        foreach (AutolinkInline autolink in document.Descendants<AutolinkInline>().Where(autolink => !autolink.IsEmail && !HasAllowedScheme(autolink.Url)).ToList())
+        foreach (AutolinkInline autolink in document.Descendants<AutolinkInline>().Where(autolink => !autolink.IsEmail && !LinkAddress.HasOpenedScheme(autolink.Url)).ToList())
             autolink.ReplaceBy(new LiteralInline(autolink.Url));
 
-        DocumentDirections.Write(document);
-        return Markdown.ToHtml(document, PIPELINE);
+        DocumentDirections.Write(document, cancellationToken);
+        using StoppableWriter html = new(cancellationToken);
+        document.ToHtml(html, PIPELINE);
+        return html.ToString();
     }
 
     /// <summary>
@@ -260,7 +227,7 @@ internal static class MarkdownExtensions
                 found.Add(new SpanReplacement(link.Span, replacementOf(kind, link)));
         }
 
-        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url) && !HasAllowedScheme(definition.Url)))
+        foreach (LinkReferenceDefinition definition in document.Descendants<LinkReferenceDefinition>().Where(definition => MentionLink.HoldsAddress(definition.Url) && !LinkAddress.HasOpenedScheme(definition.Url)))
             found.Add(new SpanReplacement(definition.Span, string.Empty));
 
         return found;
@@ -304,16 +271,10 @@ internal static class MarkdownExtensions
             return;
         }
 
-        if (!HasAllowedScheme(link.Url))
+        if (!LinkAddress.HasOpenedScheme(link.Url))
             KeepOnlyText(link);
         else
             link.IsImage = false;
-    }
-
-    private static bool HasAllowedScheme(string? address)
-    {
-        int colon = address?.IndexOf(':') ?? -1;
-        return colon > 0 && ALLOWED_SCHEMES.Contains(address![..colon]);
     }
 
     private static void KeepOnlyText(LinkInline link)
@@ -341,7 +302,7 @@ internal static class MarkdownExtensions
             if (!link.IsImage && item.File is AttachmentDisplay.Image or AttachmentDisplay.Audio)
                 return item with { File = AttachmentDisplay.Browser };
 
-            return item with { Size = MentionLink.SizeIn(link.Url) ?? PictureSize.Medium };
+            return item with { Size = MentionLink.SizeIn(link.Url) ?? MentionLink.DEFAULT_SIZE };
         }
     }
 

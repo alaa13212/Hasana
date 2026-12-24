@@ -32,8 +32,17 @@
         GoalActivityKind.DescriptionChanged => Localizer.WithUserText("ActivityDescriptionChanged"),
         GoalActivityKind.OwnerChanged => OwnerChange(entry),
         GoalActivityKind.PeriodChanged => Localizer.WithUserText("GoalActivityPeriodChanged", Localizer.PeriodName(entry.FromPeriod!, Today), Localizer.PeriodName(entry.ToPeriod!, Today)),
+        GoalActivityKind.ItemConnected or GoalActivityKind.ItemDisconnected or GoalActivityKind.ItemReweighted => ItemChange(entry),
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "No words write this change."),
     };
+
+    /// <summary>What became of a connected item, by its kind alone where the reader is not told its name.</summary>
+    private RenderFragment ItemChange(GoalActivityView entry)
+    {
+        object[] weights = entry is { FromWeight: { } from, ToWeight: { } to } ? [from, to] : [];
+        string key = $"GoalActivity{entry.Kind}{entry.ItemKind}";
+        return entry.ItemName is { } name ? Localizer.WithUserText(key, [name, .. weights]) : Localizer.WithUserText($"{key}Unnamed", weights);
+    }
 
     private RenderFragment OwnerChange(GoalActivityView entry) => entry switch
     {

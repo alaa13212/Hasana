@@ -12,6 +12,24 @@ export function isNarrow() {
     return matchMedia(NARROW).matches;
 }
 
+/** How long after a press the place of the text still says where its editor opens. */
+const OPENING_MS = 3000;
+
+let opening = null;
+
+/** Keeps where text stands as the person presses to write in it, and the point of the window they pressed in it; null for a press beside it. */
+export function keepOpening(text, point) {
+    const { top, height } = text.getBoundingClientRect();
+    opening = { top, height, point, at: performance.now() };
+}
+
+/** Where the text the person just pressed to write in stood, once; null when they pressed none. */
+export function takeOpening() {
+    const taken = opening;
+    opening = null;
+    return taken && performance.now() - taken.at < OPENING_MS ? taken : null;
+}
+
 export function watchHidden(listener) {
     const hidden = () => {
         if (document.visibilityState === 'hidden')

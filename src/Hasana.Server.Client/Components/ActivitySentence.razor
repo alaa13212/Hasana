@@ -6,7 +6,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<UserText Text="@Entry.Actor.Name"/> @Change
+<ActorName Actor="Entry.Actor"/> @Change
 
 @code {
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>

@@ -117,8 +117,9 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// <summary>Routes an unrouted team deliverable to a teammate and records the activity entry.</summary>
     public ReviewTransition RouteWork(Deliverable deliverable, ReviewRouting routing)
     {
-        deliverable.CurrentRound.EndAsk(Askee.OfTeam(deliverable.TeamId!.Value), new AskEnd(AskEnding.Routed, routing.At));
+        Askee team = Askee.OfTeam(deliverable.TeamId!.Value);
         Reviews.Work!.Route(deliverable, routing.TargetId);
+        deliverable.CurrentRound.PassAsk(new AskPassing(team, Askee.OfPerson(routing.TargetId), AskEnding.Routed, new AskMoment(Task, routing.At)) { IsAwaited = deliverable.IsWaitingOn(routing.TargetId) });
         return Unchanged(Reviews, [new(ActivityKind.ReviewRouted, From: routing.TeamName, To: deliverable.Name, TargetId: routing.TargetId)]);
     }
 
@@ -134,16 +135,20 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// <summary>Hands a deliverable review from one teammate to another and records the activity entry.</summary>
     public ReviewTransition HandWork(Deliverable deliverable, ReviewHandOff handOff)
     {
-        deliverable.CurrentRound.EndAsk(Askee.OfPerson(handOff.FromPersonId), new AskEnd(AskEnding.HandedOver, handOff.At));
         Reviews.Work!.Hand(deliverable, handOff);
+        deliverable.CurrentRound.PassAsk(new AskPassing(Askee.OfPerson(handOff.FromPersonId), Askee.OfPerson(handOff.ToPersonId), AskEnding.HandedOver, new AskMoment(Task, handOff.At))
+        {
+            IsAwaited = deliverable.IsWaitingOn(handOff.ToPersonId),
+        });
         return Unchanged(Reviews, [new(ActivityKind.ReviewHanded, To: deliverable.Name, TargetId: handOff.ToPersonId)]);
     }
 
     /// <summary>Routes an unrouted team Decision request to a teammate and records the activity entry.</summary>
     public ReviewTransition RouteDecision(DecisionRequest request, ReviewRouting routing)
     {
-        request.CurrentRound.EndAsk(Askee.OfTeam(request.CurrentRound.TeamId!.Value), new AskEnd(AskEnding.Routed, routing.At));
+        Askee team = Askee.OfTeam(request.CurrentRound.TeamId!.Value);
         request.Route(routing.TargetId);
+        request.CurrentRound.PassAsk(new AskPassing(team, Askee.OfPerson(routing.TargetId), AskEnding.Routed, new AskMoment(Task, routing.At)) { IsAwaited = request.IsWaiting });
         return Unchanged(Reviews, [new(ActivityKind.DecisionRouted, From: routing.TeamName, To: request.CurrentRound.Question, TargetId: routing.TargetId)]);
     }
 
@@ -241,6 +246,18 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
         bool isHeldOpen = Reviews.HasOpenWork || (to != WorkStatus.Done && Reviews.HasOpenDecision);
         return isHeldOpen ? ReviewActionDenial.ReviewOrDecisionOpen : null;
+    }
+
+    /// <summary>
+    ///     Why a Rule may not set the task's status to <paramref name="to" />, or null when it may: what stops a person, an open Decision request, a deliverable that
+    ///     waits on its reviewers, and an answer to a rejection.
+    /// </summary>
+    public ReviewActionDenial? CheckRuleStatus(WorkStatus to)
+    {
+        if (Reviews.HasOpenDecision || Reviews.Work is { IsPending: true })
+            return ReviewActionDenial.ReviewOrDecisionOpen;
+
+        return IsRejectionAnswer(to) ? ReviewActionDenial.RejectedWorkNotCompleted : CheckManualStatus(to);
     }
 
     /// <summary>Whether <paramref name="to" /> is what the review panel offers after a rejection: rework as In progress, or closing as Rejected.</summary>

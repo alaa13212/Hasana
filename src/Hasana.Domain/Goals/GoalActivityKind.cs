@@ -17,4 +17,13 @@ public enum GoalActivityKind
 
     /// <summary>The Goal period changed, from and to.</summary>
     PeriodChanged,
+
+    /// <summary>A goal, project or portfolio was connected.</summary>
+    ItemConnected,
+
+    /// <summary>A goal, project or portfolio was disconnected.</summary>
+    ItemDisconnected,
+
+    /// <summary>The weight of a connected item changed, from and to.</summary>
+    ItemReweighted,
 }

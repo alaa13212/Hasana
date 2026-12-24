@@ -1,5 +1,7 @@
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Infrastructure.Goals;
 
@@ -23,4 +25,7 @@ internal interface IGoalAccess
 
     /// <summary>Refuses an agent with <see cref="Refusal.GoalChangeNotForAgents" />.</summary>
     void RefuseAgents();
+
+    /// <summary>The projects and portfolios connected to the goal with <paramref name="goalId" /> that <paramref name="scope" /> may not read.</summary>
+    IQueryable<HiddenListing> HiddenItemsOf(long goalId, ReadScope scope);
 }

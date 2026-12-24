@@ -23,7 +23,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
 {
     private const long BANNER = 71;
 
-    private static readonly SignedInPerson OMAR = new(9, "Omar Haddad", false);
+    private static readonly SignedInPerson OMAR = new(9, "Omar Haddad", false, HasLetterShortcuts: true);
     private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
     private static readonly OpenFormView BANNER_FORM = new(BANNER, 1, "طلب لافتة", "<p>Hello <strong>there</strong></p>",
@@ -60,6 +60,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         Assert.DoesNotContain(optional, page.Find("label[for=question-1]").TextContent);
         Assert.Contains("In a few words", page.Find("label[for=question-1]").TextContent);
         Assert.Contains(optional, page.Find("label[for=question-4]").TextContent);
+        Assert.NotNull(page.Find("#question-5-field.has-long-label > .editor-head > .editor-bar + #question-5-label"));
         AssertFitsAPhone(page);
     }
 

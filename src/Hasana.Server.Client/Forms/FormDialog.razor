@@ -3,35 +3,40 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
-        aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(IsIconOnly || ButtonContent is not null ? Title : null)" @onclick="OnOpening">
-    @if (ButtonContent is not null)
-    {
-        @ButtonContent
-    }
-    else
-    {
-        <Icon Name="ButtonIcon" Class="size-4"/>
-        <span class="@(IsIconOnly ? "sr-only" : null)">@Title</span>
-    }
-</button>
-<dialog id="@Id" class="modal" aria-labelledby="@TitleId" @onclose="OnClosed">
-    <div class="modal-box dialog-box">
-        <div class="dialog-bar">
-            <h2 id="@TitleId" class="dialog-title">@Title</h2>
+@if (!IsOpenedElsewhere)
+{
+    <button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
+            aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(IsIconOnly || ButtonContent is not null ? Title : null)" @onclick="OnOpening">
+        @if (ButtonContent is not null)
+        {
+            @ButtonContent
+        }
+        else
+        {
+            <Icon Name="ButtonIcon" Class="size-4"/>
+            <span class="@(IsIconOnly ? "sr-only" : null)">@Title</span>
+        }
+    </button>
+}
+<DialogPlace Section="@DialogSection">
+    <dialog id="@Id" class="modal" aria-labelledby="@TitleId" @onclose="OnClosed">
+        <div class="modal-box dialog-box">
+            <div class="dialog-bar">
+                <h2 id="@TitleId" class="dialog-title">@Title</h2>
+            </div>
+            @Header
+            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" OnAccepted="AcceptedAsync">
+                <FormSection>
+                    @ChildContent
+                </FormSection>
+            </RefusalForm>
+            <DialogClose DialogId="@Id"/>
         </div>
-        @Header
-        <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" OnAccepted="AcceptedAsync">
-            <FormSection>
-                @ChildContent
-            </FormSection>
-        </RefusalForm>
-        <DialogClose DialogId="@Id"/>
-    </div>
-    <form method="dialog" class="modal-backdrop">
-        <button tabindex="-1">@Localizer["Close"]</button>
-    </form>
-</dialog>
+        <form method="dialog" class="modal-backdrop">
+            <button tabindex="-1">@Localizer["Close"]</button>
+        </form>
+    </dialog>
+</DialogPlace>
 
 @code {
     /// <summary>The dialog's element id, which its button and title ids start with.</summary>
@@ -62,6 +67,10 @@
     [Parameter]
     public bool IsIconOnly { get; set; }
 
+    /// <summary>Whether something other than a button of its own opens the dialog.</summary>
+    [Parameter]
+    public bool IsOpenedElsewhere { get; set; }
+
     /// <summary>The classes of the button that opens the dialog, such as <c>btn-primary</c> for what a page is mostly for.</summary>
     [Parameter]
     public string ButtonClass { get; set; } = "btn-ghost btn-sm";
@@ -85,6 +94,10 @@
     /// <summary>What the button that opens the dialog shows in place of its icon and title, such as the value the dialog changes; the title names it on hover.</summary>
     [Parameter]
     public RenderFragment? ButtonContent { get; set; }
+
+    /// <summary>The section outlet the dialog stands in, as <see cref="DialogPlace.Section" /> tells; null to stand beside its button.</summary>
+    [Parameter]
+    public string? DialogSection { get; set; }
 
     /// <summary>The form's fields.</summary>
     [Parameter, EditorRequired]

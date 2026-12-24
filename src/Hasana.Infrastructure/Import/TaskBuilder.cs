@@ -92,7 +92,15 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             task.Place(new AssignmentPlacement(scope.TeamId, assigneeId), created);
 
         _rows.Add(task);
-        _rows.Add(new TaskActivity { Task = task, ActorId = scope.StarterId, At = scope.Now, Kind = ActivityKind.ImportedFromAsana });
+        _rows.Add(new TaskActivity
+        {
+            Task = task,
+            ActorId = scope.StarterId,
+            At = scope.Now,
+            Kind = ActivityKind.ImportedFromAsana,
+            AssigneeId = task.AssigneeId,
+            AssigneeTeamId = task.AssigneeTeamId,
+        });
         AddFollowers(task, json);
         AddTags(task, node);
         AddLikes(task, json);

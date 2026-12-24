@@ -13,6 +13,9 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the dialogs the page closed.</summary>
     public List<string> ClosedDialogs { get; } = new();
 
+    /// <summary>The ids of the dialogs the page opened.</summary>
+    public List<string> OpenedDialogs { get; } = new();
+
     /// <summary>The ids of the elements the page scrolled into view.</summary>
     public List<string> Shown { get; } = new();
 
@@ -24,6 +27,9 @@ internal sealed class StubBrowserElements : IBrowserElements
 
     /// <summary>The ids of the elements the page asked to scroll to their opening once they are in sight.</summary>
     public List<string> Opened { get; } = new();
+
+    /// <summary>The ids of the elements the page scrolled itself to.</summary>
+    public List<string> ScrolledInto { get; } = new();
 
     public Task SelectTextAsync(string elementId)
     {
@@ -44,6 +50,12 @@ internal sealed class StubBrowserElements : IBrowserElements
     }
 
     public Task FocusIfLostAsync(string elementId) => FocusAsync(elementId);
+
+    public Task ShowDialogAsync(string elementId)
+    {
+        OpenedDialogs.Add(elementId);
+        return Task.CompletedTask;
+    }
 
     public Task CloseDialogAsync(string elementId)
     {
@@ -72,6 +84,12 @@ internal sealed class StubBrowserElements : IBrowserElements
     public Task ScrollToOpeningAsync(string elementId)
     {
         Opened.Add(elementId);
+        return Task.CompletedTask;
+    }
+
+    public Task ScrollIntoViewAsync(string elementId)
+    {
+        ScrolledInto.Add(elementId);
         return Task.CompletedTask;
     }
 

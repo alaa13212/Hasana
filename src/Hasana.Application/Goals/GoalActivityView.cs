@@ -26,9 +26,21 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
     /// <summary>The period after a period change.</summary>
     public GoalPeriod? ToPeriod { get; init; }
 
-    /// <summary>The view of an entry, whose people are loaded.</summary>
-    public static GoalActivityView From(GoalActivity entry, long? revisionId) =>
-        new(ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, revisionId)
+    /// <summary>What was connected, disconnected or reweighted; null for any other change.</summary>
+    public GoalItemKind? ItemKind { get; init; }
+
+    /// <summary>The name of what was connected, disconnected or reweighted; null when the reader may not read it or it is gone.</summary>
+    public string? ItemName { get; init; }
+
+    /// <summary>The weight before an item was reweighted.</summary>
+    public int? FromWeight { get; init; }
+
+    /// <summary>The weight after an item was reweighted.</summary>
+    public int? ToWeight { get; init; }
+
+    /// <summary>The view of an entry, whose people are loaded, with what <paramref name="readout" /> holds.</summary>
+    public static GoalActivityView From(GoalActivity entry, GoalActivityReadout readout) =>
+        new(ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, readout.RevisionId)
         {
             FromName = entry.FromName,
             ToName = entry.ToName,
@@ -36,7 +48,14 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
             ToOwner = SummaryOf(entry.ToOwner),
             FromPeriod = entry.FromPeriod,
             ToPeriod = entry.ToPeriod,
+            ItemKind = entry.ItemKind,
+            ItemName = readout.ItemName,
+            FromWeight = entry.FromWeight,
+            ToWeight = entry.ToWeight,
         };
 
     private static PersonSummary? SummaryOf(Domain.People.Person? person) => person is null ? null : PersonSummary.From(person);
 }
+
+/// <summary>What an entry's view adds to it: the id of its description change, and the name of the connected item it is about as the reader may read it.</summary>
+public readonly record struct GoalActivityReadout(long? RevisionId, string? ItemName);

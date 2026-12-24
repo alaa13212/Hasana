@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
+using Hasana.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 using Hasana.Domain.Visibility;
 
@@ -9,9 +10,9 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>One entry in a project's activity history: who changed what, from what, to what and when.</summary>
 [Index(nameof(ProjectId), nameof(At))]
-public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
+public sealed class ProjectActivity : IWorkRecord, IActorEntry, IDescriptionEntry
 {
-    /// <summary>The room for a Project role's label, a Key resource's name, a Status update's title, what a Recorded decision decided or a Form's name.</summary>
+    /// <summary>The room for a Project role's label, a Key resource's name, a Status update's title, what a Recorded decision decided or a Form's or Rule's name.</summary>
     public const int MAX_LABEL_OR_NAME_LENGTH = Attachment.MAX_NAME_LENGTH;
 
     public long Id { get; set; }
@@ -22,6 +23,9 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     public long? ActorId { get; set; }
 
     public ActorKind ActorKind { get; set; }
+
+    /// <summary>The id of the Rule that made the change; null for another Actor, and once the Rule's project was purged.</summary>
+    public long? RuleId { get; set; }
 
     public DateTimeOffset At { get; set; }
 
@@ -66,7 +70,7 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     /// <summary>The label before a role change, the name of a Key resource taken off, the title of a Status update deleted, or what a superseded Recorded decision decided; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? FromLabelOrName { get; set; }
 
-    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, what a Recorded decision recorded, withdrawn, reinstated or superseding decided, or a Milestone's or Form's name; null otherwise.</summary>
+    /// <summary>The label after a role change, the name of a Key resource added or restored, the title of a Status update posted, what a Recorded decision recorded, withdrawn, reinstated or superseding decided, or a Milestone's, Form's or Rule's name; null otherwise.</summary>
     [StringLength(MAX_LABEL_OR_NAME_LENGTH)] public string? ToLabelOrName { get; set; }
 
     public Project Project { get; set; } = null!;
@@ -78,6 +82,8 @@ public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
     public Person? ToOwner { get; set; }
 
     public Person? Actor { get; set; }
+
+    public Rule? Rule { get; set; }
 
     /// <summary>The descriptions before and after, when the entry is a description change.</summary>
     public ProjectDescriptionRevision? Revision { get; set; }

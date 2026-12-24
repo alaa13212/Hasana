@@ -71,7 +71,7 @@ Give an MCP client the address `https://your-hasana/mcp`, also shown under **Con
 
 ## Develop
 
-Needs the .NET 11 SDK and Docker (tests run PostgreSQL 16, Redis, an S3 store and an Azure Blob emulator in Testcontainers).
+Needs the .NET 11 SDK, Node.js 22 or later (the build joins the rich text editor's script with it) and Docker (tests run PostgreSQL 16, Redis, an S3 store and an Azure Blob emulator in Testcontainers).
 
 ```sh
 dotnet tool restore
@@ -79,7 +79,7 @@ dotnet build Hasana.slnx
 dotnet test
 ```
 
-`lefthook install` runs the quick script checks before each commit and the leak guard before each push; the commit hook first rewrites CRLF line endings as LF. Before pushing, `sh scripts/check.sh` checks whitespace, runs inspectcode on the files you changed, and builds and tests the projects your changes can break. CI checks pull requests into `development`, inspecting every file, and the whole solution on every push to it. Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
+`lefthook install` runs the quick script checks before each commit and the leak guard before each push; the commit hook first rewrites CRLF line endings as LF. Before pushing, `sh scripts/check.sh` checks duplicates and whitespace and builds the projects your changes can break; run the tests that cover your change with `dotnet test --filter`. `--full` adds inspectcode and every affected test, for an integration branch before its push. CI checks pull requests into `development`, inspecting every file, and the whole solution on every push to it. Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
 
 On a pull request, CI checks only the projects the changes can break: the changed ones and those that reference them (`scripts/affected-projects.sh`). After each merge it checks everything on `development`.
 

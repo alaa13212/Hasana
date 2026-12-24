@@ -4,6 +4,11 @@ const LINK = "a[data-viewer]";
 const STAGE = "[data-viewer-stage]";
 const PICTURE = "img[data-file]";
 const PLAYER = "video[data-file], audio[data-file]";
+const TEXT = "[data-viewer-text]";
+const WIDE_TEXT = `${TEXT}[data-wide]`;
+
+/** What the arrow keys belong to while it has focus. */
+const ARROW_USERS = `${PLAYER}, input, ${WIDE_TEXT}:focus-visible`;
 
 /** How far a finger goes sideways to move to another file. */
 const SWIPE_PX = 60;
@@ -83,6 +88,12 @@ export function attach(dialogId, listener) {
         listener.invokeMethodAsync("CloseAsync");
     }
 
+    /** Marks text wider than its pane, where a finger and the arrow keys go sideways through the text. */
+    function markWideText() {
+        for (const text of dialog.querySelectorAll(TEXT))
+            text.toggleAttribute("data-wide", text.scrollWidth > text.clientWidth);
+    }
+
     function keepFocus() {
         if (dialog.open && !dialog.contains(document.activeElement))
             dialog.focus({ preventScroll: true });
@@ -124,9 +135,13 @@ export function attach(dialogId, listener) {
         close();
     });
 
+    listen(window, "resize", markWideText);
+    const drawn = new MutationObserver(markWideText);
+    drawn.observe(dialog, { childList: true, subtree: true });
+
     listen(document, "keydown", event => {
         const isArrow = event.key === "ArrowLeft" || event.key === "ArrowRight";
-        if (!dialog.open || !isArrow || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.target.closest?.(PLAYER))
+        if (!dialog.open || !isArrow || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.target.closest?.(ARROW_USERS))
             return;
 
         event.preventDefault();
@@ -143,6 +158,7 @@ export function attach(dialogId, listener) {
         close,
         remove() {
             removal.abort();
+            drawn.disconnect();
             zoom.remove();
             stopSwipes();
             stopPlayers();
@@ -331,7 +347,10 @@ function watchSwipes(dialog, zoom, moveTowards) {
     const distance = (one, other) => Math.hypot(one.x - other.x, one.y - other.y);
 
     function isGesture(event) {
-        if (!event.target.closest(STAGE) || event.target.closest("a, button, audio") || event.button !== 0)
+        if (!event.target.closest(STAGE) || event.target.closest("a, button, input, audio") || event.button !== 0)
+            return false;
+
+        if (event.target.closest(WIDE_TEXT) || event.pointerType === "mouse" && event.target.closest(TEXT))
             return false;
 
         const video = event.target.closest("video");

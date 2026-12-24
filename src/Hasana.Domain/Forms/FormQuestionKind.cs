@@ -12,8 +12,20 @@ public enum FormQuestionKind
     /// <summary>A number.</summary>
     Number,
 
+    /// <summary>One of the question's options.</summary>
+    SingleChoice,
+
+    /// <summary>Any of the question's options.</summary>
+    MultipleChoice,
+
+    /// <summary>Yes or no.</summary>
+    YesNo,
+
     /// <summary>A date.</summary>
     Date,
+
+    /// <summary>Files and links.</summary>
+    Files,
 
     /// <summary>A heading with text, which asks nothing.</summary>
     Heading,

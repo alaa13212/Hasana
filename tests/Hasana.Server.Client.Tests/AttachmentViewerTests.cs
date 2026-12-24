@@ -244,7 +244,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         {
             Answer(run);
             await viewer.InvokeAsync(() => _browser.Actions.Open(5));
-            Assert.Equal(address, viewer.FindComponent<CopyButton>().Instance.Link);
+            Assert.Equal(address, viewer.FindComponent<CopyButton>().Instance.Content);
         }
 
         Answer(new AttachmentRun([file], TASK, null, null, true));
@@ -260,6 +260,8 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         Run(File(1, "take.mp4"));
         IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(1);
 
+        Assert.Equal("Close (Esc)", viewer.Find("#viewer-close").GetAttribute("title"));
+        Assert.Equal("Escape", viewer.Find("#viewer-close").GetAttribute("aria-keyshortcuts"));
         viewer.Find("#viewer-close").Click();
 
         Assert.False(_browser.IsShown);

@@ -112,8 +112,7 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
     /// <summary>The tasks of <paramref name="homes" /> and their subtasks at any depth.</summary>
     private Expression<Func<TaskItem, bool>> Listed(IQueryable<TaskHome> homes)
     {
-        IQueryable<long> ids = homes.Select(home => home.TaskId)
-            .Union(db.TaskAncestors.Where(above => homes.Any(home => home.TaskId == above.AncestorId)).Select(above => above.TaskId));
+        IQueryable<long> ids = db.TaskIdsReadThrough(homes);
         return task => ids.Contains(task.Id);
     }
 

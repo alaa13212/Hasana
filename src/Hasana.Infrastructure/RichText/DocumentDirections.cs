@@ -17,10 +17,11 @@ internal static class DocumentDirections
     ///     Writes a direction on every paragraph, heading, list, quote, table and table cell of <paramref name="document" />, from the words in it, and
     ///     isolates its code and web addresses left to right. A block without words follows the block before it, or else the whole document.
     /// </summary>
-    public static void Write(MarkdownDocument document)
+    public static void Write(MarkdownDocument document, CancellationToken cancellationToken = default)
     {
         foreach (LeafBlock block in document.Descendants<LeafBlock>().ToList())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (block.Inline is not { } line)
                 continue;
 

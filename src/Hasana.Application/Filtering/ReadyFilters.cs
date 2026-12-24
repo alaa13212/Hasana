@@ -17,5 +17,11 @@ public static class ReadyFilters
         return new FilterGroup { Conditions = [condition] };
     }
 
+    /// <summary>The filter of the open tasks assigned to the reader that wait on others.</summary>
+    public static FilterGroup WaitingOnOthers() => new()
+    {
+        Conditions = [Mine(FilterField.Assignee), Mine(FilterField.WhoMustAct).With(FilterOperator.IsNot), new FilterCondition { Field = FilterField.CompletedOn, Operator = FilterOperator.IsEmpty }],
+    };
+
     private static FilterCondition Mine(FilterField field) => new() { Field = field, Operator = FilterOperator.Is, Values = [FilterValues.ME] };
 }

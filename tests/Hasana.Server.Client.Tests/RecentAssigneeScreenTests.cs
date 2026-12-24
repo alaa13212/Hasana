@@ -22,7 +22,7 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
 
     private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
 
-    private static readonly SignedInPerson ME = new(3, "Sara Adel", false);
+    private static readonly SignedInPerson ME = new(3, "Sara Adel", false, HasLetterShortcuts: true);
     private static readonly PersonSummary AYA = new(7, "Aya Nasser", "aya@alnoor.example");
     private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
     private static readonly PersonSummary SELF = new(3, "Sara Adel", "sara@alnoor.example");

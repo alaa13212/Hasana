@@ -1,0 +1,110 @@
+@implements IDisposable
+@using Hasana.Application.Attachments
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Attachments
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Viewing
+@using Microsoft.Extensions.Logging
+@inject IAttachmentTextService Texts
+@inject TimeProvider Clock
+@inject ILogger<ViewerText> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_isUnreached)
+{
+    <ViewerCard File="File" Reason="@Localizer["FileNotReached"]"/>
+}
+else if (_text is not { } text)
+{
+    <span class="loading loading-spinner loading-lg" role="status" aria-label="@Localizer["Loading"]"></span>
+}
+else if (ReasonOf(text.State) is { } reason)
+{
+    <ViewerCard File="File" Reason="@Localizer[reason]"/>
+}
+else
+{
+    <div class="viewer-text">
+        @if (text.Source is { } source)
+        {
+            <div class="viewer-text-tools">
+                @if (text.RichTextHtml is not null)
+                {
+                    <ChoiceChips TValue="TextView" Id="viewer-text-view" Class="is-segmented" Label="@Localizer["TextView"]" Items="VIEWS" ItemText="Localizer.Name"
+                                 IsPicked="view => view == _view" ValueChanged="view => _view = view"/>
+                }
+                <CopyButton Id="viewer-copy-all" Class="btn-ghost btn-sm" LeadingIcon="IconName.Copy" Text="@Localizer["CopyAll"]" Content="@source"/>
+            </div>
+        }
+        <div @key="_view" id="viewer-text" class="viewer-text-pane" data-viewer-text tabindex="0" role="region" aria-labelledby="viewer-name">
+            @if (text.RichTextHtml is { } richText && _view == TextView.Formatted)
+            {
+                <div class="rich-text viewer-document"><RichHtml Html="@richText"/></div>
+            }
+            else
+            {
+                @((MarkupString)text.Html!)
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>How long reading the text may take.</summary>
+    public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(20);
+
+    private static readonly TextView[] VIEWS = Enum.GetValues<TextView>();
+
+    private readonly CancellationTokenSource _closed = new();
+    private AttachmentText? _text;
+    private TextView _view = TextView.Formatted;
+    private bool _isUnreached;
+
+    /// <summary>The file, which is ready and of a kind that holds text.</summary>
+    [Parameter, EditorRequired]
+    public AttachmentView File { get; set; } = null!;
+
+    /// <summary>Called when the reader may not open the file any more.</summary>
+    [Parameter]
+    public EventCallback OnRefused { get; set; }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        CancellationToken closed = _closed.Token;
+        using CancellationTokenSource limit = new(READ_LIMIT, Clock);
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, closed);
+        try
+        {
+            _text = await Texts.GetTextAsync(File.Id, either.Token).WaitAsync(either.Token);
+        }
+        catch (Exception) when (closed.IsCancellationRequested)
+        {
+        }
+        catch (RefusedException)
+        {
+            _isUnreached = true;
+            await OnRefused.InvokeAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Attachment viewer: reading the text of AttachmentId={AttachmentId} failed or timed out.", File.Id);
+            _isUnreached = true;
+        }
+    }
+
+    /// <summary>The words for why a text in <paramref name="state" /> does not show; null for one that does.</summary>
+    private string? ReasonOf(AttachmentTextState state) => state switch
+    {
+        AttachmentTextState.Empty => "FileEmpty",
+        AttachmentTextState.TooLarge => AttachmentMedia.Of(File.Name).Text == AttachmentTextKind.Table ? "TableTooLarge" : "TextTooLarge",
+        AttachmentTextState.TimedOut => "FileNotReached",
+        AttachmentTextState.Unreadable => "FileWithoutText",
+        _ => null,
+    };
+}

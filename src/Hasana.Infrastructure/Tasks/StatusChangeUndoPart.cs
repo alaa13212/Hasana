@@ -4,16 +4,17 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Dependencies;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.MyWork;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,11 +28,11 @@ internal sealed class StatusChangeUndoPart(
     IDependencyLinks dependencies,
     IMyTaskPlaces places,
     INoticeProducer notices,
+    IMilestoneNews milestones,
     IQuestionAnswers answers,
     IJobQueue jobs,
     TimeProvider clock) : ITaskUndoPart
 {
-    private static readonly string[] CLOSED_STATUSES = Enum.GetValues<WorkStatus>().Where(status => status.IsClosed()).Select(status => status.ToString()).ToArray();
 
     public TaskUndoOrder UndoOrder => TaskUndoOrder.Status;
 
@@ -98,10 +99,14 @@ internal sealed class StatusChangeUndoPart(
     private Task<StatusChange?> FindTrackedAsync(Guid token, CancellationToken cancellationToken) =>
         db.StatusChanges.SingleOrDefaultAsync(item => item.Token == token, cancellationToken);
 
-    /// <summary>Sends what <paramref name="change" /> holds; while its task has been opened or closed again since, tells nothing and keeps the notices held.</summary>
+    /// <summary>Sends what <paramref name="change" /> holds; while its task has been opened or closed again since, tells only of a late Milestone and keeps the other notices held.</summary>
     private async Task SendWhileStandingAsync(StatusChange change, CancellationToken cancellationToken)
     {
-        if (!change.IsNoticeHeld || await HasOpenedOrClosedSinceAsync(change, cancellationToken))
+        if (!change.IsNoticeHeld)
+            return;
+
+        await milestones.TellHeldAsync(change, cancellationToken);
+        if (await HasOpenedOrClosedSinceAsync(change, cancellationToken))
             return;
 
         if (await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == change.TaskId, cancellationToken) is not { } task)
@@ -112,17 +117,11 @@ internal sealed class StatusChangeUndoPart(
             await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
 
         await dependencies.TellReleasedAsync(change, cancellationToken);
-        if (task.IsMilestone && change.HeldMilestoneLateFor is { } late && late == task.DueDate)
-            await notices.ProduceMilestoneLateAsync(task, new Maker(ActorKind.Person, change.ActorId), cancellationToken);
     }
 
     /// <summary>When the last offer to undo a later status change of the same task ends; null when none is open.</summary>
-    private Task<DateTimeOffset?> FindLaterExpiryAsync(StatusChange change, CancellationToken cancellationToken)
-    {
-        DateTimeOffset now = clock.GetUtcNow();
-        return db.StatusChanges.Where(item => item.TaskId == change.TaskId && item.Id > change.Id && item.ExpiresAt > now)
-            .MaxAsync(item => (DateTimeOffset?)item.ExpiresAt, cancellationToken);
-    }
+    private Task<DateTimeOffset?> FindLaterExpiryAsync(StatusChange change, CancellationToken cancellationToken) =>
+        db.StatusChanges.Where(item => item.TaskId == change.TaskId && item.Id > change.Id).FindLastExpiryAsync(clock.GetUtcNow(), cancellationToken);
 
     /// <summary>Makes the open tasks that wait on <paramref name="task" />, open again, wait on it, and reads its pull requests again.</summary>
     private async Task ReopenAroundAsync(TaskItem task, TaskReviewState state, CancellationToken cancellationToken)
@@ -138,7 +137,7 @@ internal sealed class StatusChangeUndoPart(
 
     /// <summary>Whether the task was opened or closed since <paramref name="change" />, even if it came back.</summary>
     private Task<bool> HasOpenedOrClosedSinceAsync(StatusChange change, CancellationToken cancellationToken) =>
-        EntriesAfter(change).AnyAsync(entry => entry.Kind == ActivityKind.StatusChanged && CLOSED_STATUSES.Contains(entry.From!) != CLOSED_STATUSES.Contains(entry.To!), cancellationToken);
+        EntriesAfter(change).AnyAsync(entry => entry.Kind == ActivityKind.StatusChanged && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) != WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!), cancellationToken);
 
     /// <summary>The activity entries of the task recorded after those of <paramref name="change" />.</summary>
     private IQueryable<TaskActivity> EntriesAfter(StatusChange change)

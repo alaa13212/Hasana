@@ -9,6 +9,9 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
     /// <summary>How many times its stored length a text may be as a person sends it, with the longest names in its mentions.</summary>
     public const int TYPED_LENGTH_FACTOR = 64;
 
+    /// <summary>The size a picture shows in when its address carries none.</summary>
+    public const PictureSize DEFAULT_SIZE = PictureSize.Medium;
+
     private const string SCHEME = "hasana:";
     private const char SEPARATOR = '/';
     private const char QUERY_START = '?';
@@ -18,6 +21,12 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
     private static readonly Dictionary<string, MentionKind> KINDS = Enum.GetValues<MentionKind>().ToDictionary(kind => kind.ToString(), StringComparer.OrdinalIgnoreCase);
 
     private static readonly Dictionary<string, PictureSize> SIZES = Enum.GetValues<PictureSize>().ToDictionary(size => size.ToString(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The kinds of item an address may name, as an address has them.</summary>
+    public static IReadOnlyCollection<string> KindNames { get; } = [.. KINDS.Values.Select(AddressNameOf)];
+
+    /// <summary>The sizes a picture's address may carry, as an address has them.</summary>
+    public static IReadOnlyCollection<string> SizeNames { get; } = [.. SIZES.Values.Select(AddressNameOf)];
 
     /// <summary>Reads <c>hasana:kind/id</c>, where an attachment's may end in a query such as <c>?size=small</c>; false for any other address, an unknown kind or an id that is not a positive whole number.</summary>
     public static bool TryParse(string? address, out MentionLink link)
@@ -68,7 +77,7 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
     }
 
     /// <summary>What a picture's address ends in to carry <paramref name="size" />, such as <c>?size=small</c>; empty for none.</summary>
-    public static string QueryOf(PictureSize? size) => size is { } known ? $"{QUERY_START}{SIZE_PARAMETER}{known.ToString().ToLowerInvariant()}" : string.Empty;
+    public static string QueryOf(PictureSize? size) => size is { } known ? $"{QUERY_START}{SIZE_PARAMETER}{AddressNameOf(known)}" : string.Empty;
 
     /// <summary>Whether <paramref name="text" /> holds a <c>hasana:</c> address of a known kind anywhere in it.</summary>
     public static bool HoldsAddress(string? text)
@@ -94,5 +103,8 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
     };
 
     /// <summary>The address that names the item, such as <c>hasana:task/118</c>.</summary>
-    public string ToAddress() => $"{SCHEME}{Kind.ToString().ToLowerInvariant()}{SEPARATOR}{Id.ToInvariantString()}";
+    public string ToAddress() => $"{SCHEME}{AddressNameOf(Kind)}{SEPARATOR}{Id.ToInvariantString()}";
+
+    /// <summary>How an address writes <paramref name="value" />.</summary>
+    public static string AddressNameOf<T>(T value) where T : struct, Enum => value.ToString().ToLowerInvariant();
 }

@@ -1,16 +1,14 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
-@using Hasana.Application.Projects
 @using Hasana.Application.Search
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
-@inject IProjectOverviewService Overviews
 @inject IProjectDecisionsService DecisionsOfProject
 @inject ISearchService Search
 @inject IStringLocalizer<Strings> Localizer
 
 <TextField Id="@($"{Id}-what")" Label="@Localizer["RecordedDecisionWhat"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.What"/>
-<RichTextField Id="@($"{Id}-why")" Label="@Localizer["RecordedDecisionWhy"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="Form.Why"/>
+<RichTextField Id="@($"{Id}-why")" Label="@Localizer["RecordedDecisionWhy"]" CanMention="true" MentionProjectId="ProjectId" @bind-Value="Form.Why"/>
 <PeopleField Id="@($"{Id}-deciders")" Label="@Localizer["RecordedDecisionDeciders"]" People="People" Value="Form.DeciderIds" ValueChanged="ids => Form.DeciderIds = ids.ToList()"/>
 <DatePicker Id="@($"{Id}-date")" Label="@Localizer["RecordedDecisionDate"]" @bind-Value="Form.DecidedOn"/>
 <span id="@($"{Id}-tasks-label")" class="label">@Localizer["RecordedDecisionTasks"]</span>
@@ -102,8 +100,6 @@
     ];
 
     private string TaskName(long taskId) => _picked.GetValueOrDefault(taskId) ?? TaskNames.GetValueOrDefault(taskId) ?? Localizer["PrivateTask"];
-
-    private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
 
     private async Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text)
     {

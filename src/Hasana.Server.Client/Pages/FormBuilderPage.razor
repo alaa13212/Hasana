@@ -5,6 +5,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Names
+@using Microsoft.AspNetCore.Components.Sections
 
 @if (IsMissing || _form is not { } form || _content is not { } content)
 {
@@ -46,7 +47,7 @@ else
                             <div id="form-questions-side" class="@SideClass(_isTaskShown)">
                                 <div class="field-form">
                                     <TextField Id="@NAME_ID" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="content.Name"/>
-                                    <RichTextField Id="form-introduction" Label="@Localizer["FormIntroduction"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId"
+                                    <RichTextField Id="form-introduction" Label="@Localizer["FormIntroduction"]" CanMention="true" MentionProjectId="ProjectId"
                                                    @bind-Value="content.Introduction"/>
                                 </div>
                                 <FormQuestionList Content="content" Selected="_selected" RequestedDateQuestion="@form.RequestedDateQuestion" OnOpened="Open" OnChanged="MarkChanged"/>
@@ -77,6 +78,7 @@ else
             </PaneLayout>
         </Frame>
     </RefusalForm>
+    <SectionOutlet SectionName="@FormQuestionSettings.DIALOG_SECTION"/>
 }
 
 @code {
@@ -128,15 +130,15 @@ else
         new(ProjectLink.FormsPathOf(project.Id), Localizer["Forms"], IsTyped: false),
     ];
 
-    /// <summary>Saves the Form, and takes the ids its new questions were given.</summary>
+    /// <summary>Saves the Form, and takes the ids its new questions and options were given.</summary>
     private async Task SaveAsync(FormContentForm content)
     {
         _isSaved = false;
         _isChangedSinceSent = false;
         List<FormQuestionForm> sent = content.Questions.ToList();
-        IReadOnlyList<long> ids = await FormService.SaveFormAsync(content, CancellationToken.None);
-        foreach ((FormQuestionForm question, long id) in sent.Zip(ids))
-            question.Id = id;
+        IReadOnlyList<SavedFormQuestion> saved = await FormService.SaveFormAsync(content, CancellationToken.None);
+        foreach ((FormQuestionForm question, SavedFormQuestion ids) in sent.Zip(saved))
+            question.Take(ids);
     }
 
     private Task ShowSaved()
@@ -147,11 +149,14 @@ else
 
     private void MarkChanged() => _isChangedSinceSent = true;
 
-    private void Open(FormQuestionForm question)
+    private void Open(FormQuestionForm question) => Open(question, nameof(FormQuestionForm.Label));
+
+    /// <summary>Opens the settings of <paramref name="question" /> at its answer <paramref name="field" />.</summary>
+    private void Open(FormQuestionForm question, string field)
     {
         ClosePane();
         _selected = question;
-        FocusOnceShown(FormQuestionSettings.LABEL_ID);
+        FocusOnceShown(FormQuestionSettings.ElementIdOf(field));
     }
 
     private void OpenSettings()
@@ -178,9 +183,9 @@ else
             _isTaskShown = false;
             FocusOnceShown(NAME_ID);
         }
-        else if (content.Questions.FirstOrDefault(question => !marks.IsValid(() => question.Label) || !marks.IsValid(() => question.HelpText)) is { } marked)
+        else if (FirstMarkedOf(content, marks) is { } marked)
         {
-            Open(marked);
+            Open(marked.Question, marked.Field);
         }
         else if (!marks.IsValid(() => content.AfterSending))
         {
@@ -188,4 +193,11 @@ else
             FocusOnceShown(AFTER_SENDING_ID);
         }
     }
+
+    /// <summary>The first question <paramref name="marks" /> hold and the first of its answers they mark; null for none.</summary>
+    private static (FormQuestionForm Question, string Field)? FirstMarkedOf(FormContentForm content, EditContext marks) => content.Questions
+        .SelectMany(_ => FormQuestionSettings.FIELDS, (question, field) => (question, field))
+        .Where(answer => !marks.IsValid(new FieldIdentifier(answer.question, answer.field)))
+        .Select(answer => ((FormQuestionForm, string)?)answer)
+        .FirstOrDefault();
 }

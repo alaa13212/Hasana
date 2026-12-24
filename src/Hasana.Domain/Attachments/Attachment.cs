@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Forms;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
@@ -13,12 +14,13 @@ namespace Hasana.Domain.Attachments;
 
 /// <summary>
 ///     A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews, or on a project,
-///     as a Key resource or on one of its Recorded decisions.
+///     as a Key resource or on one of its Recorded decisions, or in answers to a Form that are not sent yet.
 /// </summary>
 [Index(nameof(TaskId))]
 [Index(nameof(ProjectId))]
 [Index(nameof(StorageKey))]
 [Index(nameof(RecordedDecisionId))]
+[Index(nameof(FormId))]
 public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 255;
@@ -30,7 +32,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public long Id { get; set; }
 
-    /// <summary>The task it belongs to; null for a Key resource.</summary>
+    /// <summary>The task it belongs to; null for a Key resource and in answers to a Form not sent yet.</summary>
     public long? TaskId { get; set; }
 
     /// <summary>The project it is a Key resource of, or whose Recorded decision it is on; null when it belongs to a task.</summary>
@@ -38,6 +40,9 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     /// <summary>The Recorded decision of <see cref="ProjectId" /> it is on; null for a Key resource or on a task.</summary>
     public long? RecordedDecisionId { get; set; }
+
+    /// <summary>The Form it was uploaded for in answers not sent yet; null once they are sent and it is on the task they made.</summary>
+    public long? FormId { get; set; }
 
     /// <summary>The comment it is on; null when it is on the task or a round, or while its comment is not posted.</summary>
     public long? CommentId { get; set; }
@@ -48,7 +53,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>The round of a Decision request it is on; null otherwise.</summary>
     public long? DecisionRoundId { get; set; }
 
-    /// <summary>Whether it was uploaded for a comment that is not posted yet, which only whoever uploaded it reads.</summary>
+    /// <summary>Whether it was uploaded for a comment not posted or answers to a Form not sent yet, which only whoever uploaded it reads.</summary>
     public bool IsDraft { get; set; }
 
     /// <summary>The comment draft holding the upload, safe from the clean-up of unposted ones; null while no draft holds it.</summary>
@@ -78,6 +83,8 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     public TaskItem? Task { get; set; }
 
     public Project? Project { get; set; }
+
+    public Form? Form { get; set; }
 
     public Comment? Comment { get; set; }
 

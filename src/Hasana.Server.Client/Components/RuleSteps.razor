@@ -1,0 +1,116 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<DragByHandle Id="rule-steps" Class="rule-steps" OnDropped="DropAsync">
+    <RuleStep Id="@TRIGGER_ID" Icon="IconName.Bolt" Order="@Localizer["RuleWhen"]" Sentence="Localizer.Draft(Content.Trigger, Sections)" IsSelected="Selected == Content.Trigger"
+              Marks="new FieldIdentifier(Content.Trigger, nameof(RuleTriggerForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(Content.Trigger)"/>
+    <ol class="rule-chain" data-drop-list>
+        @for (int index = 0; index < Content.Actions.Count; index++)
+        {
+            int place = index;
+            RuleActionForm action = Content.Actions[place];
+
+            <li @key="action" class="rule-link" data-drag-id="@place">
+                <RuleStep Id="@ActionId(place)" Icon="IconName.ChevronRight" Order="@OrderOf(place)" Sentence="Localizer.Draft(action, Sections)" IsSelected="Selected == action"
+                          Marks="new FieldIdentifier(action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(action)">
+                    <Handle>
+                        @if (Content.Actions.Count > 1)
+                        {
+                            <DragHandle Id="@HandleId(place)" Name="@OrderOf(place)" OnNudged="places => NudgeAsync(place, places)"/>
+                        }
+                    </Handle>
+                    <Tools>
+                        <MoreActionsMenu Id="@($"rule-action-menu-{place}")" Name="@OrderOf(place)" IsOpen="_openMenu == action" IsOpenChanged="isOpen => _openMenu = isOpen ? action : null">
+                            <ActionButton Id="@($"rule-action-up-{place}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="place == 0"
+                                          OnClick="() => MoveAsync(place, place - 1)"/>
+                            <ActionButton Id="@($"rule-action-down-{place}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]"
+                                          IsDisabled="place == Content.Actions.Count - 1" OnClick="() => MoveAsync(place, place + 1)"/>
+                            <ActionButton Id="@($"rule-action-remove-{place}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["RemoveRuleAction"]"
+                                          IsDisabled="Content.Actions.Count == 1" OnClick="() => RemoveAsync(action)"/>
+                        </MoreActionsMenu>
+                    </Tools>
+                </RuleStep>
+            </li>
+        }
+    </ol>
+    <div class="rule-link">
+        @if (Content.Actions.Count < Rule.MAX_ACTIONS)
+        {
+            <ActionButton Id="add-rule-action" Class="btn-ghost rule-add" LeadingIcon="IconName.Plus" Text="@Localizer["AddRuleAction"]" OnClick="AddAsync"/>
+        }
+        else
+        {
+            <p id="rule-actions-full" class="text-muted text-sm">@Localizer.Name(Application.Refusals.Refusal.TooManyRuleActions)</p>
+        }
+    </div>
+</DragByHandle>
+
+@code {
+    /// <summary>The element id of the step that starts the Rule.</summary>
+    public const string TRIGGER_ID = "rule-trigger";
+
+    private RuleActionForm? _openMenu;
+
+    /// <summary>The Rule being made or changed, whose actions are added, moved and removed here.</summary>
+    [Parameter, EditorRequired]
+    public RuleForm Content { get; set; } = null!;
+
+    /// <summary>The sections a step may name.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RuleSection> Sections { get; set; } = [];
+
+    /// <summary>The trigger or action whose choices are open; null for none.</summary>
+    [Parameter]
+    public object? Selected { get; set; }
+
+    /// <summary>Runs with the trigger or action the person presses, a new action included.</summary>
+    [Parameter]
+    public EventCallback<object> OnOpened { get; set; }
+
+    /// <summary>Runs once an action is added, moved or removed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>The element id of the action at <paramref name="place" />, the first at none.</summary>
+    public static string ActionId(int place) => $"rule-action-{place}";
+
+    private static string HandleId(int place) => $"rule-action-handle-{place}";
+
+    private string OrderOf(int place) => Localizer.OrderOf(place, Content.Actions.Count);
+
+    private Task DropAsync(ItemDrop drop) => MoveAsync((int)drop.ItemId, drop.Position - 1);
+
+    /// <summary>Moves an action one place up or down with the arrow keys on its handle and keeps the handle of the moved action focused.</summary>
+    private Task NudgeAsync(int place, int places) =>
+        Elements.NudgeAsync(new ListNudge(place, places, Content.Actions.Count) { HandleId = HandleId(place + places) }, () => MoveAsync(place, place + places));
+
+    private Task MoveAsync(int from, int to)
+    {
+        _openMenu = null;
+        RuleActionForm action = Content.Actions[from];
+        Content.Actions.RemoveAt(from);
+        Content.Actions.Insert(to, action);
+        return OnChanged.InvokeAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        RuleActionForm action = new();
+        Content.Actions.Add(action);
+        await OnChanged.InvokeAsync();
+        await OnOpened.InvokeAsync(action);
+    }
+
+    private async Task RemoveAsync(RuleActionForm action)
+    {
+        _openMenu = null;
+        Content.Actions.Remove(action);
+        await OnChanged.InvokeAsync();
+        if (Selected == action)
+            await OnOpened.InvokeAsync(null);
+    }
+}

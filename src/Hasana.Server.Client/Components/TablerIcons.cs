@@ -14,11 +14,15 @@ public static class TablerIcons
         [IconName.Italic] = ["M11 5l6 0", "M7 19l6 0", "M14 5l-4 14"],
         [IconName.Strikethrough] = ["M5 12l14 0", "M16 6.5a4 2 0 0 0 -4 -1.5h-1a3.5 3.5 0 0 0 0 7h2a3.5 3.5 0 0 1 0 7h-1.5a4 2 0 0 1 -4 -1.5"],
         [IconName.Link] = ["M9 15l6 -6", "M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464", "M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"],
-        [IconName.Heading] = ["M7 12h10", "M7 5v14", "M17 5v14", "M15 19h4", "M15 5h4", "M5 19h4", "M5 5h4"],
+        [IconName.Heading1] = ["M19 18v-8l-2 2", "M4 6v12", "M12 6v12", "M11 18h2", "M3 18h2", "M4 12h8", "M3 6h2", "M11 6h2"],
+        [IconName.Heading2] = ["M17 12a2 2 0 1 1 4 0c0 .591 -.417 1.318 -.816 1.858l-3.184 4.143l4 0", "M4 6v12", "M12 6v12", "M11 18h2", "M3 18h2", "M4 12h8", "M3 6h2", "M11 6h2"],
+        [IconName.Heading3] = ["M19 14a2 2 0 1 0 -2 -2", "M17 16a2 2 0 1 0 2 -2", "M4 6v12", "M12 6v12", "M11 18h2", "M3 18h2", "M4 12h8", "M3 6h2", "M11 6h2"],
         [IconName.BulletList] = ["M9 6l11 0", "M9 12l11 0", "M9 18l11 0", "M5 6l0 .01", "M5 12l0 .01", "M5 18l0 .01"],
         [IconName.OrderedList] = ["M11 6h9", "M11 12h9", "M12 18h8", "M4 16a2 2 0 1 1 4 0c0 .591 -.5 1 -1 1.5l-3 2.5h4", "M6 10v-6l-2 2"],
         [IconName.Quote] = ["M6 15h15", "M21 19h-15", "M15 11h6", "M21 7h-6", "M9 9h1a1 1 0 1 1 -1 1v-2.5a2 2 0 0 1 2 -2", "M3 9h1a1 1 0 1 1 -1 1v-2.5a2 2 0 0 1 2 -2"],
         [IconName.Code] = ["M7 8l-4 4l4 4", "M17 8l4 4l-4 4", "M14 4l-4 16"],
+        [IconName.CodeBlock] = ["M14.5 4h2.5a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-5", "M6 5l-2 2l2 2", "M10 9l2 -2l-2 -2"],
+        [IconName.Divider] = ["M3 12l0 .01", "M7 12l10 0", "M21 12l0 .01"],
         [IconName.Home] = ["M5 12l-2 0l9 -9l9 9l-2 0", "M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7", "M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"],
         [IconName.Inbox] = ["M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12", "M4 13h3l3 3h4l3 -3h3"],
         [IconName.Projects] = ["M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -2", "M4 16a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -2"],
@@ -80,6 +84,10 @@ public static class TablerIcons
         [IconName.ArrowDown] = ["M12 5l0 14", "M18 13l-6 6", "M6 13l6 6"],
         [IconName.Report] = ["M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z", "M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z", "M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z", "M4 20h14"],
         [IconName.Download] = ["M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2", "M7 11l5 5l5 -5", "M12 4l0 12"],
+        [IconName.Keyboard] = ["M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8", "M6 10l0 .01", "M10 10l0 .01", "M14 10l0 .01", "M18 10l0 .01", "M6 14l0 .01", "M18 14l0 .01", "M10 14l4 .01"],
+        [IconName.IndentIncrease] = ["M20 6l-11 0", "M20 12l-7 0", "M20 18l-11 0", "M4 8l4 4l-4 4"],
+        [IconName.IndentDecrease] = ["M20 6l-7 0", "M20 12l-9 0", "M20 18l-7 0", "M8 8l-4 4l4 4"],
+        [IconName.Bolt] = ["M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"],
     }.ToFrozenDictionary();
 
     /// <summary>The SVG path data that draws <paramref name="name" />.</summary>

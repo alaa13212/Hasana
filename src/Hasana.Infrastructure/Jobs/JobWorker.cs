@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
+using Hasana.Application.Rules;
 using Hasana.Domain.Jobs;
 using Hasana.Infrastructure.Import;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Jobs;
 
-/// <summary>Runs queued jobs in this process, one at a time in each lane: the malware scans, the crawl of Asana and its import beside all other jobs.</summary>
+/// <summary>Runs queued jobs in this process, one at a time in each lane: the malware scans, the crawl of Asana, its import and the Rules beside all other jobs.</summary>
 internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<JobWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(1);
@@ -17,7 +18,7 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
     private static readonly TimeSpan RENEW_INTERVAL = JobLeases.LEASE / 3;
 
     /// <summary>The types of job that each have a lane to themselves.</summary>
-    private static readonly string[] OWN_LANE_TYPES = [JobRunner<ScanAttachment>.Type, JobRunner<CrawlSlice>.Type, JobRunner<ImportSlice>.Type];
+    private static readonly string[] OWN_LANE_TYPES = [JobRunner<ScanAttachment>.Type, JobRunner<CrawlSlice>.Type, JobRunner<ImportSlice>.Type, JobRunner<RunRules>.Type];
 
     private static readonly JobLane[] LANES = [new(OWN_LANE_TYPES, true), .. OWN_LANE_TYPES.Select(type => new JobLane([type], false))];
 

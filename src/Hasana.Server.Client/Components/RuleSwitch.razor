@@ -1,0 +1,16 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<input id="@($"rule-switch-{Rule.Id}")" type="checkbox" role="switch" class="toggle toggle-primary shrink-0" checked="@Rule.IsOn"
+       aria-label="@Localizer["RuleSwitch", Rule.Name.Isolated()]" @onchange="() => OnSwitched.InvokeAsync(!Rule.IsOn)"/>
+
+@code {
+    /// <summary>The Rule the switch turns on and off.</summary>
+    [Parameter, EditorRequired]
+    public RuleView Rule { get; set; } = null!;
+
+    /// <summary>Runs with whether the Rule should be on when the person presses the switch.</summary>
+    [Parameter]
+    public EventCallback<bool> OnSwitched { get; set; }
+}

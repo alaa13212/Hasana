@@ -6,15 +6,42 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>An <see cref="IBrowserTextArea" /> that records each format applied and answers the text the test sets.</summary>
 internal sealed class StubBrowserTextArea : IBrowserTextArea
 {
-    /// <summary>The text the text area holds after a format, or null when the browser could not apply it.</summary>
+    /// <summary>The text the text area holds after a change; null when the browser could not make it, or for what was inserted alone.</summary>
     public string? Answer { get; set; }
 
     public List<EditorFormat> Formats { get; } = new();
 
     public List<string> Inserted { get; } = new();
 
+    /// <summary>The settings of each editor started, in order.</summary>
+    public List<EditorSettings> Started { get; } = new();
+
+    /// <summary>How many times an editor was asked to show a text the page changed.</summary>
+    public int ShownCount { get; private set; }
+
+    /// <summary>How many times an editor was asked for its pictures again.</summary>
+    public int PictureRefreshCount { get; private set; }
+
+    /// <summary>The link at the cursor, or the selected words.</summary>
+    public LinkText Link { get; set; } = new(string.Empty, string.Empty);
+
+    /// <summary>The links set, in order.</summary>
+    public List<LinkText> Links { get; } = new();
+
     /// <summary>What each text box watched for pasted pictures runs on a paste, in the order they asked.</summary>
     public List<Func<Task>> Pastes { get; } = new();
+
+    public Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings)
+    {
+        Started.Add(settings);
+        return Task.FromResult<IAsyncDisposable>(new MemoryStream());
+    }
+
+    public Task ShowAsync(ElementReference textArea)
+    {
+        ShownCount++;
+        return Task.CompletedTask;
+    }
 
     public Task<string?> FormatAsync(ElementReference textArea, EditorFormat format)
     {
@@ -22,10 +49,24 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         return Task.FromResult(Answer);
     }
 
-    public Task<string?> InsertAsync(ElementReference textArea, string text)
+    public Task<string?> InsertAsync(ElementReference textArea, string markdown)
     {
-        Inserted.Add(text);
-        return Task.FromResult<string?>(string.Concat(Inserted));
+        Inserted.Add(markdown);
+        return Task.FromResult<string?>(Answer ?? string.Concat(Inserted));
+    }
+
+    public Task<LinkText> ReadLinkAsync(ElementReference textArea) => Task.FromResult(Link);
+
+    public Task<string?> SetLinkAsync(ElementReference textArea, LinkText link)
+    {
+        Links.Add(link);
+        return Task.FromResult(Answer);
+    }
+
+    public Task RefreshPicturesAsync(ElementReference textArea)
+    {
+        PictureRefreshCount++;
+        return Task.CompletedTask;
     }
 
     public Task<IDisposable> WatchPastedImagesAsync(ElementReference textArea, Func<Task> pasted)

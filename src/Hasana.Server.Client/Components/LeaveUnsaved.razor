@@ -1,0 +1,41 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<NavigationLock ConfirmExternalNavigation="IsUnsaved()" OnBeforeInternalNavigation="AskAsync"/>
+<Modal Id="@DIALOG_ID" Title="@Localizer["LeaveUnsavedTitle"]">
+    <p>@Localizer["LeaveUnsavedIntro"]</p>
+    <div class="dialog-actions">
+        <button id="stay-unsaved" type="button" class="btn btn-ghost" commandfor="@DIALOG_ID" command="close">@Localizer["KeepEditing"]</button>
+        <button id="leave-unsaved" type="button" class="btn btn-error" commandfor="@DIALOG_ID" command="close" @onclick="Leave">@Localizer["LeaveUnsaved"]</button>
+    </div>
+</Modal>
+
+@code {
+    private const string DIALOG_ID = "leave-unsaved-dialog";
+
+    private string? _target;
+    private bool _isLeaving;
+
+    /// <summary>Whether the page holds changes that leaving it would lose, asked at the moment of leaving.</summary>
+    [Parameter, EditorRequired]
+    public Func<bool> IsUnsaved { get; set; } = null!;
+
+    private Task AskAsync(LocationChangingContext leaving)
+    {
+        if (!IsUnsaved() || _isLeaving)
+            return Task.CompletedTask;
+
+        leaving.PreventNavigation();
+        _target = leaving.TargetLocation;
+        return Elements.ShowDialogAsync(DIALOG_ID);
+    }
+
+    private void Leave()
+    {
+        _isLeaving = true;
+        Navigation.NavigateTo(_target!);
+        _isLeaving = false;
+    }
+}

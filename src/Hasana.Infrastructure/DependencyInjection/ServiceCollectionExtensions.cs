@@ -32,8 +32,10 @@ using Hasana.Application.Visibility;
 using Hasana.Application.People;
 using Hasana.Application.Search;
 using Hasana.Application.Setup;
+using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.TaskTemplates;
 using Hasana.Application.Teams;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Views;
@@ -61,7 +63,10 @@ using Hasana.Infrastructure.GitHub;
 using Hasana.Application.Goals;
 using Hasana.Application.Import;
 using Hasana.Infrastructure.Goals;
+using Hasana.Application.HomePages;
+using Hasana.Infrastructure.HomePages;
 using Hasana.Infrastructure.Import;
+using Hasana.Infrastructure.Highlighting;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Application.MyWork;
 using Hasana.Infrastructure.Filtering;
@@ -87,12 +92,16 @@ using Hasana.Infrastructure.Visibility;
 using Hasana.Infrastructure.RichText;
 using Hasana.Domain.Search;
 using Hasana.Infrastructure.Search;
+using Hasana.Application.Rules;
+using Hasana.Infrastructure.Rules;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
+using Hasana.Infrastructure.Shortcuts;
 using Hasana.Infrastructure.SignIn;
 using Hasana.Infrastructure.Agents;
 using Hasana.Application.Agents;
 using Hasana.Infrastructure.Tasks;
+using Hasana.Infrastructure.TaskTemplates;
 using Hasana.Infrastructure.Teams;
 using Hasana.Infrastructure.TeamSources;
 using Hasana.Application.Branding;
@@ -121,8 +130,8 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(DepartureInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
-                MyTaskLeavingInterceptor.Create(provider)));
+            .AddInterceptors(DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
+                MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -138,6 +147,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<IFormService, FormService>();
         services.AddScoped<IFormTasks, FormTasks>();
+        services.AddScoped<IRuleService, RuleService>();
+        services.AddScoped<IRuleTriggers, RuleTriggers>();
+        services.AddJob<RunRules, RunRulesHandler>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<IOrganisationBrandingService, OrganisationBrandingService>();
         services.AddScoped<IBrandLogoContentService, OrganisationBrandingService>();
@@ -148,6 +160,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInviteService, InviteService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IPersonLanguageService, PersonLanguageService>();
+        services.AddScoped<ILetterShortcutService, LetterShortcutService>();
         services.AddSingleton(EmailSettings.Read(configuration));
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<IEmailWriter, EmailWriter>();
@@ -176,8 +189,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
         services.AddScoped<IWorkloadAccess, WorkloadAccess>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<ICycleTimeReader, CycleTimeReader>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<INewTasks, NewTasks>();
+        services.AddScoped<INewTaskMentions, NewTaskMentions>();
         services.AddScoped<ITaskStatuses, TaskStatuses>();
         services.AddScoped<ITriageGate, TriageGate>();
         services.AddScoped<IMemberLoadReader, MemberLoadReader>();
@@ -193,9 +208,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectOwners, ProjectOwners>();
         services.AddScoped<IProjectTemplateService, ProjectTemplateService>();
         services.AddScoped<ITemplateProjects, TemplateProjects>();
+        services.AddScoped<ITaskTemplateService, TaskTemplateService>();
+        services.AddScoped<ITemplateTasks, TemplateTasks>();
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
         services.AddScoped<IGoalService, GoalService>();
+        services.AddScoped<IGoalConnectionService, GoalConnectionService>();
         services.AddScoped<IGoalAccess, GoalAccess>();
+        services.AddScoped<IGoalActivityReader, GoalActivityReader>();
         services.AddScoped<IGoalActivityLog, GoalActivityLog>();
         services.AddScoped<IDepartedGoalOwners, DepartedGoalOwners>();
         services.AddScoped<IPortfolioService, PortfolioService>();
@@ -277,6 +296,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
+        services.AddScoped<IGatheredNotices, GatheredNotices>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
         services.AddScoped<IInboxService, InboxService>();
@@ -287,16 +307,22 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
+        services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();
         services.AddScoped<ITaskFiltering, TaskFiltering>();
         services.AddScoped<IProjectFiltering, ProjectFiltering>();
         services.AddScoped<IFilterRuns, FilterRuns>();
         services.AddScoped<ITaskFilterService, TaskFilterService>();
+        services.AddSingleton<ITextWorkshop, TextWorkshop>();
+        services.AddSingleton<Func<ICodeHighlighter>>(() => new CodeHighlighter());
+        services.AddSingleton<ICodeHighlighters, CodeHighlighters>();
+        services.AddSingleton<ICodeColours, CodeColours>();
         services.AddScoped<IRichText, RichTextService>();
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();
         services.AddScoped<IAttachmentContentService, AttachmentService>();
+        services.AddScoped<IAttachmentTextService, AttachmentTextService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddSingleton(MalwareScanSettings.Read(configuration));
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();

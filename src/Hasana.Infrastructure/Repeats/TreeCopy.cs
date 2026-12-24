@@ -182,9 +182,14 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
             .GroupBy(entry => entry.TaskId).ToDictionary(group => group.Key, group => group.OrderBy(entry => entry.Id).First());
         foreach (TaskItem original in originals)
         {
-            TaskActivity entry = activity.Record(_copies[original.Id], new ActivityChange(ActivityKind.CreatedByRepeat, To: original.Name, TargetId: original.Id));
+            TaskItem copy = _copies[original.Id];
+            TaskActivity entry = activity.Record(copy, new ActivityChange(ActivityKind.CreatedByRepeat, To: original.Name, TargetId: original.Id)
+            {
+                AssigneeId = copy.AssigneeId,
+                AssigneeTeamId = copy.AssigneeTeamId,
+            });
             if (creations.TryGetValue(original.Id, out TaskActivity? creation))
-                (entry.ActorId, entry.ActorKind) = (creation.ActorId, creation.ActorKind);
+                (entry.ActorId, entry.ActorKind, entry.RuleId, entry.SetOffByKind, entry.SetOffById) = (creation.ActorId, creation.ActorKind, creation.RuleId, creation.SetOffByKind, creation.SetOffById);
         }
     }
 }

@@ -1,6 +1,5 @@
 @typeparam TField where TField : IFieldSummary
 @typeparam TEdit where TEdit : EditFieldFormBase, new()
-@implements IAsyncDisposable
 @using System.Text.Json
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -8,11 +7,10 @@
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="field-drag" @ref="_root" data-drag-by-handle>
+<DragByHandle Id="field-drag" OnDropped="DropAsync">
     <ul id="@Id" class="list list-plain" data-drop-list>
         @foreach (TField field in Fields)
         {
@@ -20,7 +18,7 @@
             <li @key="field.Id" class="list-row items-center" data-drag-id="@field.Id">
                 @if (CanEdit)
                 {
-                    <DragHandle Id="@HandleId(field.Id)" Name="@field.Name" OnKeyDown="args => NudgeAsync(field.Id, args)"/>
+                    <DragHandle Id="@HandleId(field.Id)" Name="@field.Name" OnNudged="places => NudgeAsync(field.Id, places)"/>
                 }
                 <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
                     <UserText Text="@field.Name"/>
@@ -44,7 +42,7 @@
             </li>
         }
     </ul>
-</div>
+</DragByHandle>
 @if (Fields.Count == 0)
 {
     <EmptyLine Text="@EmptyText"/>
@@ -53,8 +51,6 @@
 @code {
     private readonly Dictionary<long, TEdit> _edits = new();
     private readonly LiveGuards<string> _guards = new();
-    private ElementReference _root;
-    private IAsyncDisposable? _dragging;
 
     /// <summary>The list's element id.</summary>
     [Parameter, EditorRequired]
@@ -92,24 +88,10 @@
     [Parameter, EditorRequired]
     public RenderFragment<TField> RowAction { get; set; } = null!;
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
-
-        GC.SuppressFinalize(this);
-    }
-
     protected override void OnParametersSet()
     {
         foreach (TField field in Fields)
             FillEdit(field);
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            _dragging = await Dragging.EnableAsync(_root, DropAsync);
     }
 
     private static string HandleId(long fieldId) => $"field-handle-{fieldId}";
@@ -153,20 +135,9 @@
 
     private int IndexOf(long fieldId) => Fields.ToList().FindIndex(field => field.Id == fieldId);
 
-    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => OnMove.InvokeAsync(new FieldMove(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId))));
+    private Task DropAsync(ItemDrop drop) => OnMove.InvokeAsync(new FieldMove(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
 
     /// <summary>Moves a field one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
-    private async Task NudgeAsync(long fieldId, KeyboardEventArgs args)
-    {
-        if (args.Key is not (KeyNames.ARROW_UP or KeyNames.ARROW_DOWN))
-            return;
-
-        int places = args.Key == KeyNames.ARROW_UP ? -1 : 1;
-        int place = IndexOf(fieldId) + places;
-        if (place < 0 || place == Fields.Count)
-            return;
-
-        await OnMove.InvokeAsync(new FieldMove(fieldId, places));
-        await Elements.FocusAsync(HandleId(fieldId));
-    }
+    private Task NudgeAsync(long fieldId, int places) =>
+        Elements.NudgeAsync(new ListNudge(IndexOf(fieldId), places, Fields.Count) { HandleId = HandleId(fieldId) }, () => OnMove.InvokeAsync(new FieldMove(fieldId, places)));
 }

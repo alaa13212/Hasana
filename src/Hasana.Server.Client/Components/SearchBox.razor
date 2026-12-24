@@ -6,6 +6,7 @@
 @inject ISearchService Searching
 @inject IStringLocalizer<Strings> Localizer
 @inject TimeProvider Clock
+@inject IShortcuts Shortcuts
 @implements IDisposable
 
 <div class="relative flex w-full max-w-xl" @onkeydown="OnKeyDown">
@@ -13,8 +14,8 @@
         <label class="@($"search-field input input-sm {(IsSearching ? "flex-wrap" : null)}")">
             <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
             <SearchChips Scope="Scope" Where="Where" Names="_names.Names" OnRemoveScope="RemoveScope" OnRemoveCondition="RemoveCondition" OnClearFilter="ClearFilter" OnClearSwitch="ClearSwitch"/>
-            <input id="search-box" type="search" class="w-auto min-w-16 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
-                   aria-label="@Localizer["Search"]" value="@_text" @oninput="Typed" @onclick="Open"/>
+            <input id="@ID" type="search" class="w-auto min-w-16 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
+                   aria-label="@Localizer["Search"]" title="@Localizer.HintOf(Shortcuts, Shortcut.GoToSearch)" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.GoToSearch)" value="@_text" @oninput="Typed" @onclick="Open"/>
         </label>
     </form>
     @if (IsOverlaid)
@@ -39,6 +40,9 @@
 </div>
 
 @code {
+    /// <summary>The id of the box the words are typed in.</summary>
+    public const string ID = "search-box";
+
     private SearchNameLookup _names = null!;
     private SearchValueSuggestions _suggestions = null!;
     private SearchQuery _query = new(string.Empty);
@@ -65,6 +69,7 @@
     public void Dispose()
     {
         Navigation.LocationChanged -= ReadLocation;
+        Shortcuts.Changed -= Refresh;
         _typing.Dispose();
     }
 
@@ -73,6 +78,7 @@
         _names = new SearchNameLookup(Searching);
         _suggestions = new SearchValueSuggestions(Searching, Localizer);
         Navigation.LocationChanged += ReadLocation;
+        Shortcuts.Changed += Refresh;
         ReadLocation(this, new LocationChangedEventArgs(Navigation.Uri, false));
     }
 
@@ -93,6 +99,8 @@
         StateHasChanged();
         _ = InvokeAsync(NameChipsAsync);
     }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     private async Task NameChipsAsync()
     {

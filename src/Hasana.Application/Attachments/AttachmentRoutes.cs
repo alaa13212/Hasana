@@ -19,6 +19,8 @@ public static class AttachmentRoutes
 
     public const string PROJECT_PARAMETER = "projectId";
 
+    public const string FORM_PARAMETER = "formId";
+
     public const string RECORDED_DECISION_PARAMETER = "recordedDecisionId";
 
     public const string COMMENT_PARAMETER = "isForComment";
@@ -41,7 +43,13 @@ public static class AttachmentRoutes
     /// <summary>The address a file for <paramref name="place" /> is sent to, its name still to be added as <see cref="NAME_PARAMETER" />.</summary>
     public static string UploadPathOf(AttachmentPlace place)
     {
-        List<string> parameters = [place.ProjectId is { } projectId ? $"{PROJECT_PARAMETER}={projectId.ToInvariantString()}" : $"{TASK_PARAMETER}={place.TaskId.ToInvariantString()}"];
+        List<string> parameters = [$"{TASK_PARAMETER}={place.TaskId.ToInvariantString()}"];
+        if (place.ProjectId is { } projectId)
+            parameters.Add($"{PROJECT_PARAMETER}={projectId.ToInvariantString()}");
+
+        if (place.FormId is { } formId)
+            parameters.Add($"{FORM_PARAMETER}={formId.ToInvariantString()}");
+
         if (place.RecordedDecisionId is { } recordedDecisionId)
             parameters.Add($"{RECORDED_DECISION_PARAMETER}={recordedDecisionId.ToInvariantString()}");
 

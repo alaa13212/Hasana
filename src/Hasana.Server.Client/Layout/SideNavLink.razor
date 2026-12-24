@@ -1,5 +1,10 @@
+@implements IDisposable
+@using Hasana.Server.Client.Extensions
+@inject IShortcuts Shortcuts
+@inject IStringLocalizer<Strings> Localizer
+
 <li>
-    <NavLink id="@Id" href="@Href" Match="Match" ActiveClass="menu-active"><Icon Name="Icon" Class="nav-icon"/>@Text
+    <NavLink id="@Id" title="@(Shortcut is { } shortcut ? Localizer.HintOf(Shortcuts, shortcut) : null)" href="@Href" Match="Match" ActiveClass="menu-active"><Icon Name="Icon" Class="nav-icon"/>@Text
         @if (Count > 0)
         {
             <span class="nav-count badge badge-primary badge-sm ms-auto" aria-hidden="true">@(Count > MAX_COUNT ? $"{MAX_COUNT}+" : Count)</span>
@@ -38,4 +43,14 @@
     /// <summary>How the address must match for the link to show as current.</summary>
     [Parameter]
     public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
+
+    /// <summary>The Shortcut that opens the place, which the link's hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
+
+    public void Dispose() => Shortcuts.Changed -= Refresh;
+
+    protected override void OnInitialized() => Shortcuts.Changed += Refresh;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 }

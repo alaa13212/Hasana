@@ -3,7 +3,6 @@ using Hasana.Application.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace Hasana.Server.Client.Components;
 
@@ -85,9 +84,9 @@ public abstract class SectionArrangementBase : ActingComponentBase
     }
 
     /// <summary>Moves an item one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
-    protected async Task NudgeItemAsync(TaskRow item, KeyboardEventArgs args)
+    protected async Task NudgeItemAsync(TaskRow item, int places)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown") || ShownSections.PlaceBeside(item.Id, args.Key == "ArrowUp") is not { } place)
+        if (ShownSections.PlaceBeside(item.Id, isUp: places < 0) is not { } place)
             return;
 
         await DropItemAsync(place);
@@ -97,7 +96,8 @@ public abstract class SectionArrangementBase : ActingComponentBase
     /// <summary>The element id of the handle that drags <paramref name="item" />.</summary>
     protected string HandleIdOf(TaskRow item) => $"{ItemHandlePrefix}{item.Id}";
 
-    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Sections.PlacesMoved(drop)) : DropItemAsync(drop));
+    /// <summary>Moves an item to the place <paramref name="drop" /> names.</summary>
+    protected Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, DropSections.NeighbourOf(drop));
 
-    private Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, DropSections.NeighbourOf(drop));
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Sections.PlacesMoved(drop)) : DropItemAsync(drop));
 }

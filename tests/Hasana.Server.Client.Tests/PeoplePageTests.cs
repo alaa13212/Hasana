@@ -8,7 +8,7 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class PeoplePageTests : LocalisedContextBase
 {
-    private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false);
+    private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false, HasLetterShortcuts: true);
 
     public PeoplePageTests() => AnswerPeople(isSaraDeactivated: false);
 

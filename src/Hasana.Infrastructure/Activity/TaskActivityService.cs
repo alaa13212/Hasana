@@ -22,7 +22,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
     public async Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken)
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
-        List<TaskActivity> entries = await db.TaskActivities.AsNoTracking().Include(activity => activity.Actor)
+        List<TaskActivity> entries = await db.TaskActivities.AsNoTracking().Include(activity => activity.Actor).Include(activity => activity.Rule).Include(activity => activity.SetOffBy)
             .Where(activity => activity.TaskId == taskId)
             .OrderByDescending(activity => activity.At).ThenByDescending(activity => activity.Id)
             .ToListAsync(cancellationToken);
@@ -86,9 +86,11 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         Dictionary<long, long> revisions = described.Length == 0
             ? []
             : await db.DescriptionRevisions.AsNoTracking().Where(revision => described.Contains(revision.ActivityId)).ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
+        IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(batch.Scope, visible.Select(entry => entry.RuleId), cancellationToken);
         return visible.Select(entry => ActivityView.Of(entry, new ActivityReadout(
             entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? targets[entry.TargetId.Value] : null,
-            revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null))).ToList();
+            revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null,
+            entry.RuleId is { } ruleId && rules.Contains(ruleId)))).ToList();
     }
 
     /// <summary>Filters and redacts activity entries according to each kind's declared target.</summary>

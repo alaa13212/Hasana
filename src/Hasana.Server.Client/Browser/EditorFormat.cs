@@ -1,17 +1,19 @@
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>A piece of Markdown syntax the editor's toolbar wraps the selected text in or puts before its lines.</summary>
+/// <summary>A format the editor's bar gives the selected text or the lines it is on, or a piece it adds at the cursor.</summary>
 public enum EditorFormat
 {
+    Heading1,
+
+    Heading2,
+
+    Heading3,
+
     Bold,
 
     Italic,
 
     Strikethrough,
-
-    Link,
-
-    Heading,
 
     BulletList,
 
@@ -20,4 +22,9 @@ public enum EditorFormat
     Quote,
 
     Code,
+
+    CodeBlock,
+
+    /// <summary>A line across the text.</summary>
+    Divider,
 }

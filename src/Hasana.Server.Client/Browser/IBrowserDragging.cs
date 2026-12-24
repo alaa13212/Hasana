@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>What the browser lets people drag, by mouse or touch: items in lists, columns or slots, bars, dates and undated tasks on a Timeline, and lines from one bar to another.</summary>
+/// <summary>What the browser lets people drag, by mouse or touch: items in lists, columns or slots, Widgets, bars, dates and undated tasks on a Timeline, and lines from one bar to another.</summary>
 public interface IBrowserDragging
 {
     /// <summary>
@@ -16,6 +16,12 @@ public interface IBrowserDragging
     ///     is disposed, passing each drop to <paramref name="onDropped" /> and leaving the items where the page drew them.
     /// </summary>
     Task<IAsyncDisposable> EnableSlotsAsync(ElementReference root, Func<SlotDrop, Task> onDropped);
+
+    /// <summary>
+    ///     Lets the Widgets in the grid <paramref name="root" /> be dragged by their handles, with a line where one will land, until the returned handle is
+    ///     disposed, passing each drop to <paramref name="onDropped" /> and leaving the Widgets where the page drew them.
+    /// </summary>
+    Task<IAsyncDisposable> EnableWidgetsAsync(ElementReference root, Func<WidgetDrop, Task> onDropped);
 
     /// <summary>
     ///     Until the returned handle is disposed, lets the bars and the project's dates on the chart in <paramref name="timeline" /> be dragged by whole days and the

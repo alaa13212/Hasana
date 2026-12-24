@@ -2,7 +2,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@Id" type="button" class="drag-handle" data-drag-handle aria-label="@Localizer["MoveByHandle", Name.Isolated()]" title="@Localizer["DragToMove"]"
-        @onkeydown="OnKeyDown">
+        @onkeydown="PressAsync">
     <Icon Name="IconName.GripVertical" Class="size-4"/>
 </button>
 
@@ -15,7 +15,19 @@
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Runs with the key the person presses on the handle.</summary>
+    /// <summary>Runs with one place down, or up as less than none, when the person presses an arrow key on the handle.</summary>
+    [Parameter]
+    public EventCallback<int> OnNudged { get; set; }
+
+    /// <summary>Runs with every key pressed on a handle that answers more than up and down, in place of <see cref="OnNudged" />.</summary>
     [Parameter]
     public EventCallback<KeyboardEventArgs> OnKeyDown { get; set; }
+
+    private Task PressAsync(KeyboardEventArgs args) => args.Key switch
+    {
+        _ when OnKeyDown.HasDelegate => OnKeyDown.InvokeAsync(args),
+        KeyNames.ARROW_UP => OnNudged.InvokeAsync(-1),
+        KeyNames.ARROW_DOWN => OnNudged.InvokeAsync(1),
+        _ => Task.CompletedTask,
+    };
 }

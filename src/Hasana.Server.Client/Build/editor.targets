@@ -1,0 +1,36 @@
+<Project>
+  <PropertyGroup>
+    <EditorDirectory>$(MSBuildProjectDirectory)/Editor/</EditorDirectory>
+    <EditorLock>$(EditorDirectory)package-lock.json</EditorLock>
+    <EditorPackages>$(EditorDirectory)node_modules/.package-lock.json</EditorPackages>
+    <EditorNodeVersion>22</EditorNodeVersion>
+    <EditorOutput>wwwroot/js/editor.js</EditorOutput>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Editor/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EditorSource Include="Editor/src/*.js;Editor/build.mjs;Editor/package.json;$(EditorLock)" />
+    <Content Include="$(EditorOutput)" Condition="!Exists('$(EditorOutput)')" />
+  </ItemGroup>
+
+  <!-- npm stops at a package whose checksum is not the one in package-lock.json. -->
+  <Target Name="InstallEditorPackages"
+          Inputs="$(EditorLock)"
+          Outputs="$(EditorPackages)">
+    <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" WorkingDirectory="$(EditorDirectory)" />
+    <Touch Files="$(EditorPackages)" />
+  </Target>
+
+  <Target Name="BuildEditor"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="@(EditorSource);$(MSBuildThisFileFullPath)"
+          Outputs="$(EditorOutput)">
+    <Exec Command="node -e &quot;process.exit(parseInt(process.versions.node) &gt;= $(EditorNodeVersion) ? 0 : 1)&quot;" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ExitCode" PropertyName="NodeExitCode" />
+    </Exec>
+    <Error Condition="'$(NodeExitCode)' != '0'" Text="Install Node.js $(EditorNodeVersion) or later (https://nodejs.org) to build the rich text editor's script." />
+    <CallTarget Targets="InstallEditorPackages" />
+    <Exec Command="node build.mjs" WorkingDirectory="$(EditorDirectory)" />
+  </Target>
+</Project>

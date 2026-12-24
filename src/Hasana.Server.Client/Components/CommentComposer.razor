@@ -5,12 +5,9 @@
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
-@using Hasana.Domain.Attachments
 @using Hasana.Domain.Drafts
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
 @using Hasana.Domain.Comments
-@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.LiveUpdates
 @inject ICommentService Comments
@@ -30,8 +27,8 @@
     <fieldset class="composer-box" disabled="@(!_keeper.CanTakeTyping)">
         <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
             <FormSection>
-                <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]" Preview="PreviewAsync"
-                               ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
+                <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
+                               IsSentByKeys="true" ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
             </FormSection>
         </RefusalForm>
         <div class="composer-files" @onmousedown:preventDefault>
@@ -40,27 +37,11 @@
                 <ul id="comment-files" class="flex flex-wrap gap-2">
                     @foreach (SentFile file in _files)
                     {
-                        <li @key="file.Id" id="comment-file-@file.Id" class="attachment-chip">
-                            @if (_blocked.TryGetValue(file.Id!.Value, out ScanState scan))
-                            {
-                                <UserText Text="@file.Name"/>
-                                <ScanBadge Scan="scan"/>
-                            }
-                            else
-                            {
-                                <AttachmentLink Id="file.Id.Value" Name="@file.Name" Address="@AttachmentRoutes.ContentPathOf(file.Id.Value)" IsViewable="AttachmentMedia.IsViewable(file.Name)"/>
-                            }
-                            <ActionButton Id="@($"drop-comment-file-{file.Id}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", file.Name.Isolated()]"
-                                          AriaLabel="@Localizer["RemoveAttachment", file.Name.Isolated()]" OnClick="() => DropAsync(file)"/>
-                        </li>
+                        <AttachmentChip @key="file.Id" Id="@($"comment-file-{file.Id}")" Name="@file.Name" AttachmentId="file.Id" Blocked="_uploads.BlockOf(file.Id!.Value)" OnRemove="() => DropAsync(file)"/>
                     }
                     @foreach (NewLinkForm link in _form.Links)
                     {
-                        <li @key="link" class="attachment-chip">
-                            <UserText Text="@(link.Name.Length > 0 ? link.Name : link.Url)"/>
-                            <ActionButton Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", link.Url.Isolated()]"
-                                          AriaLabel="@Localizer["RemoveAttachment", link.Url.Isolated()]" OnClick="() => RemoveLink(link)"/>
-                        </li>
+                        <AttachmentChip @key="link" Name="@(link.Name.Length > 0 ? link.Name : link.Url)" OnRemove="() => RemoveLink(link)"/>
                     }
                 </ul>
             }
@@ -79,7 +60,7 @@
     private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
     private RichTextField? _editor;
-    private IReadOnlyDictionary<long, ScanState> _blocked = new Dictionary<long, ScanState>();
+    private UnsentFiles _uploads = null!;
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -110,7 +91,8 @@
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Comment };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         _watches = new LiveWatches(LiveFeed);
-        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshPreviewAsync));
+        _uploads = new UnsentFiles(Attachments);
+        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshPicturesAsync));
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
 
@@ -128,8 +110,6 @@
     protected override void OnParametersSet() => _form.TaskId = TaskId;
 
     private Task AddAsync(NewCommentForm form) => _keeper.PostAsync(() => Comments.AddCommentAsync(form, CancellationToken.None));
-
-    private Task<string> PreviewAsync(string markdown) => Comments.PreviewCommentAsync(markdown, CancellationToken.None);
 
     private Task AddedAsync()
     {
@@ -171,16 +151,12 @@
     {
         await _keeper.FollowAsync();
         await ReadScansAsync();
-        await RefreshPreviewAsync();
+        await RefreshPicturesAsync();
     }
 
-    private Task RefreshPreviewAsync() => _editor?.RefreshPreviewAsync() ?? Task.CompletedTask;
+    private Task RefreshPicturesAsync() => _editor?.RefreshPicturesAsync() ?? Task.CompletedTask;
 
-    private async Task ReadScansAsync()
-    {
-        if (_files.Count > 0)
-            _blocked = await Attachments.GetBlockedAsync([.. _form.AttachmentIds], CancellationToken.None);
-    }
+    private Task ReadScansAsync() => _uploads.ReadScansAsync(_form.AttachmentIds);
 
     private Task KeepImageAsync(SentFile file)
     {
@@ -203,18 +179,12 @@
     }
 
     /// <summary>Takes a file off the comment being written, and forgets it.</summary>
-    private async Task DropAsync(SentFile file)
+    private Task DropAsync(SentFile file)
     {
         _files.Remove(file);
         _form.AttachmentIds.Remove(file.Id!.Value);
         string address = Regex.Escape(new MentionLink(MentionKind.Attachment, file.Id.Value).ToAddress());
         _form.Body = Regex.Replace(_form.Body, $@"!?\[(?:\\.|[^\[\]\\])*\]\({address}(?:\?[^()\s]*)?\)", string.Empty);
-        try
-        {
-            await Attachments.RemoveAsync(file.Id.Value, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-        }
+        return _uploads.ForgetAsync(file.Id.Value);
     }
 }

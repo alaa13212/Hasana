@@ -1,7 +1,7 @@
+@inherits TemplateEditorBase<ProjectTemplateDetail, ProjectTemplateForm>
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Portfolios
-@using Hasana.Application.Projects
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Teams
@@ -10,86 +10,61 @@
 @using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Extensions
 @inject IProjectTemplateService Templates
-@inject IProjectOverviewService Overviews
 @inject ITeamService TeamService
 @inject IPortfolioService PortfolioService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm @key="_form" Id="@FORM_ID" Model="_form" Send="SaveAsync" OnAccepted="SavedAsync" OnSending="isSending => _isSending = isSending" Class="field-form template-form" @ref="_answers">
+<RefusalForm @key="Form" Id="@FORM_ID" Model="Form" Send="SaveAsync" OnAccepted="SavedAsync" OnSending="isSending => IsSending = isSending" Class="field-form template-form" @ref="Answers">
     <Buttons>
-        <FieldMessages Field="FieldIdentifier.Create(() => _form.Fields)"/>
-        <FieldMessages Field="FieldIdentifier.Create(() => _form.Tags)"/>
-        <FieldMessages Field="FieldIdentifier.Create(() => _form.Views)"/>
+        <FieldMessages Field="FieldIdentifier.Create(() => Form.Fields)"/>
+        <FieldMessages Field="FieldIdentifier.Create(() => Form.Tags)"/>
+        <FieldMessages Field="FieldIdentifier.Create(() => Form.Views)"/>
     </Buttons>
     <ChildContent>
-        <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
-        <TemplateVisibilityField Id="template-visibility" Now="Template.Visibility" PublicWarning="@Localizer["PrivateTemplateMadePublic"]" @bind-Value="_form.Visibility"/>
-        <RichTextField Id="template-description" Label="@Localizer["Description"]" Preview="PreviewAsync" CanMention="true" @bind-Value="_form.Description"/>
-        <FieldMessages Field="FieldIdentifier.Create(() => _form.Description)"/>
+        <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Name"/>
+        <TemplateVisibilityField Id="template-visibility" Now="Template.Visibility" PublicWarning="@Localizer["PrivateTemplateMadePublic"]" @bind-Value="Form.Visibility"/>
+        <RichTextField Id="template-description" Label="@Localizer["Description"]" CanMention="true" @bind-Value="Form.Description"/>
+        <FieldMessages Field="FieldIdentifier.Create(() => Form.Description)"/>
         <NameListField TItem="TemplateSectionAnswer" Id="template-sections" Legend="@Localizer["TemplateSections"]" AddText="@Localizer["AddSection"]" RowLabel="SectionLabel"
                        MaxLength="DisplayName.MAX_LENGTH" NameOf="section => section.Name" Rename="(section, name) => section with { Name = name }"
-                       NewItem="() => new TemplateSectionAnswer(null, string.Empty)" @bind-Value="_form.Sections"/>
-        <EnumField TEnum="ItemVisibility" Id="template-project-visibility" Label="@Localizer["NewProjectVisibility"]" @bind-Value="_form.ProjectVisibility"/>
-        @if (_form.ProjectVisibility == ItemVisibility.Private || _form.MemberIds.Count > 0)
+                       NewItem="() => new TemplateSectionAnswer(null, string.Empty)" @bind-Value="Form.Sections"/>
+        <EnumField TEnum="ItemVisibility" Id="template-project-visibility" Label="@Localizer["NewProjectVisibility"]" @bind-Value="Form.ProjectVisibility"/>
+        @if (Form.ProjectVisibility == ItemVisibility.Private || Form.MemberIds.Count > 0)
         {
-            <PeopleField Id="template-members" Label="@Localizer["ProjectMembers"]" People="People" @bind-Value="_form.MemberIds"/>
-            <DeactivatedMembers Members="Template.Members.Where(member => _form.MemberIds.Contains(member.PersonId))"/>
+            <PeopleField Id="template-members" Label="@Localizer["ProjectMembers"]" People="People" @bind-Value="Form.MemberIds"/>
+            <DeactivatedMembers Members="Template.Members.Where(member => Form.MemberIds.Contains(member.PersonId))"/>
         }
-        <EnumField TEnum="ShiftMode" Id="template-shift-mode" Label="@Localizer["ShiftMode"]" @bind-Value="_form.ShiftMode"/>
+        <EnumField TEnum="ShiftMode" Id="template-shift-mode" Label="@Localizer["ShiftMode"]" @bind-Value="Form.ShiftMode"/>
         <p class="field-hint">@Localizer["ShiftModeIntro"]</p>
         @if (Template.Kind == ProjectKind.Delivery)
         {
-            <EnumField TEnum="StatusCadence" Id="template-cadence" Label="@Localizer["StatusCadence"]" @bind-Value="_form.StatusCadence"/>
+            <EnumField TEnum="StatusCadence" Id="template-cadence" Label="@Localizer["StatusCadence"]" @bind-Value="Form.StatusCadence"/>
             <p class="field-hint">@Localizer["StatusCadenceHint"]</p>
         }
-        <PickedField TItem="PortfolioSummary" Id="template-portfolios" Label="@Localizer["PortfoliosToJoin"]" Items="Portfolios" ItemText="PortfolioText" @bind-Value="_form.PortfolioIds"/>
+        <PickedField TItem="PortfolioSummary" Id="template-portfolios" Label="@Localizer["PortfoliosToJoin"]" Items="Portfolios" ItemText="PortfolioText" @bind-Value="Form.PortfolioIds"/>
         <PrivatePortfolioCount Id="private-portfolio-count" Count="Template.PrivatePortfolioCount"/>
     </ChildContent>
 </RefusalForm>
 
-<TemplateFieldsEditor @bind-Fields="_form.Fields"/>
-<TemplateTagsEditor Saved="Template.Tags" @bind-Tags="_form.Tags"/>
-<TemplateViewsEditor Kind="Template.Kind" Setup="Setup" @bind-Views="_form.Views"/>
+<TemplateFieldsEditor @bind-Fields="Form.Fields"/>
+<TemplateTagsEditor Saved="Template.Tags" @bind-Tags="Form.Tags"/>
+<TemplateViewsEditor Kind="Template.Kind" Setup="Setup" @bind-Views="Form.Views"/>
 
-<div class="template-save">
-    @if (_theirs is { LastChange: { } change })
-    {
-        <div id="template-saved-meanwhile" role="alert" class="alert alert-warning alert-soft text-base-content flex flex-wrap items-center gap-2">
-            <span class="min-w-0 flex-1 basis-56">@Localizer.WithUserText("TemplateSavedBy", change.Name) <RelativeTime At="change.At"/></span>
-            @if (_theirs.Visibility == ItemVisibility.Private && _form.Visibility == ItemVisibility.Public)
-            {
-                <span id="save-mine-public" class="basis-full">@Localizer["PrivateTemplateMadePublic"]</span>
-            }
-            <ActionButton Id="save-mine" Class="btn-sm btn-warning" Text="@Localizer["SaveMineOverTheirs"]" OnClick="SaveMineAsync"/>
-            <ActionButton Id="see-theirs" Class="btn-sm" Text="@Localizer["DropMineSeeTheirs"]" OnClick="OnSaved"/>
-        </div>
-    }
-    else
-    {
-        <SubmitButton Id="save-template" FormId="@FORM_ID" Text="@Localizer["SaveTemplate"]" IsSending="_isSending"/>
-        <p class="text-muted min-w-0 flex-1 basis-56 text-sm">@Localizer["SaveTemplateHint"]</p>
-    }
-</div>
+<TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="OnSaved">
+    <Warning>
+        @if (Theirs?.Visibility == ItemVisibility.Private && Form.Visibility == ItemVisibility.Public)
+        {
+            <span id="save-mine-public" class="basis-full">@Localizer["PrivateTemplateMadePublic"]</span>
+        }
+    </Warning>
+</TemplateSaveBar>
 
 @code {
     private const string FORM_ID = "template-form";
 
-    private ProjectTemplateForm _form = new();
-    private ProjectTemplateDetail? _shown;
-    private ProjectTemplateDetail? _theirs;
     private TeamList? _teams;
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<PortfolioSummary> _portfolios = [];
-    private RefusalForm<ProjectTemplateForm> _answers = null!;
-    private bool _isSending;
-
-    /// <summary>The template as it was read; another starts the answers again.</summary>
-    [Parameter, EditorRequired]
-    public ProjectTemplateDetail Template { get; set; } = null!;
-
-    /// <summary>Runs once the answers are saved, or dropped for someone else's, so that the template is read again.</summary>
-    [Parameter]
-    public EventCallback OnSaved { get; set; }
 
     /// <summary>Everyone active, then the template's deactivated members.</summary>
     private IReadOnlyList<PersonSummary> People =>
@@ -103,13 +78,11 @@
         _people,
         _teams?.Teams.Select(team => new FilterChoice(team.Id, team.Name)).ToList() ?? [],
         [],
-        _form.Sections.Where(section => section.Id is not null).Select(section => new FilterChoice(section.Id!.Value, section.Name)).ToList(),
+        Form.Sections.Where(section => section.Id is not null).Select(section => new FilterChoice(section.Id!.Value, section.Name)).ToList(),
         Template.Tags,
-        _form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList()), IsInProject: true);
+        Form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList()), IsInProject: true);
 
-    protected override void OnInitialized() => FillForm();
-
-    protected override void OnParametersSet() => FillForm();
+    protected override Refusal SavedMeanwhile => Refusal.ProjectTemplateSavedMeanwhile;
 
     protected override async Task OnInitializedAsync()
     {
@@ -118,42 +91,13 @@
         _portfolios = await PortfolioService.GetPortfoliosAsync(CancellationToken.None);
     }
 
-    /// <summary>Starts the answers from the template, once for each time it is read.</summary>
-    private void FillForm()
-    {
-        if (ReferenceEquals(_shown, Template))
-            return;
+    protected override ProjectTemplateForm FormOf(ProjectTemplateDetail template) => ProjectTemplateForm.From(template);
 
-        _shown = Template;
-        _theirs = null;
-        _form = ProjectTemplateForm.From(Template);
-    }
+    protected override Task ChangeAsync(ProjectTemplateForm form) => Templates.ChangeTemplateAsync(form, CancellationToken.None);
 
-    /// <summary>Saves the answers, or reads what someone else saved since the template was read.</summary>
-    private async Task SaveAsync(ProjectTemplateForm form)
-    {
-        try
-        {
-            await Templates.ChangeTemplateAsync(form, CancellationToken.None);
-            _theirs = null;
-        }
-        catch (RefusedException refused) when (refused.Reason == Refusal.ProjectTemplateSavedMeanwhile)
-        {
-            _theirs = await Templates.GetTemplateAsync(Template.Id, CancellationToken.None);
-        }
-    }
+    protected override Task<ProjectTemplateDetail> ReadAgainAsync() => Templates.GetTemplateAsync(Template.Id, CancellationToken.None);
 
-    private Task SavedAsync() => _theirs is null ? OnSaved.InvokeAsync() : Task.CompletedTask;
-
-    /// <summary>Sends the answers again as a change of the version someone else saved.</summary>
-    private Task SaveMineAsync()
-    {
-        _form.Version = _theirs!.Version;
-        _theirs = null;
-        return _answers.SubmitAsync();
-    }
-
-    private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
+    protected override void ReplaceVersion(ProjectTemplateDetail theirs) => Form.Version = theirs.Version;
 
     private string PortfolioText(long? portfolioId) => Portfolios.FirstOrDefault(portfolio => portfolio.Id == portfolioId) is { } found
         ? Localizer.OptionText(new OptionWords("TemplateOfTeam", found.Name), found.TeamName)

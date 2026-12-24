@@ -23,7 +23,7 @@
                 <Icon Name="IconName.File" Class="size-4"/>
                 @Localizer["VisitForm"]
             </a>
-            <CopyButton Id="@($"form-copy-{Form.Id}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer["CopySearchLink"]" Link="@Navigation.ToAbsoluteUri(FillPath).ToString()"
+            <CopyButton Id="@($"form-copy-{Form.Id}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer["CopySearchLink"]" Content="@Navigation.ToAbsoluteUri(FillPath).ToString()"
                         LeadingIcon="IconName.Link"/>
         }
         <ActionButton Id="@($"form-toggle-{Form.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="@(Form.IsOpen ? IconName.Lock : IconName.Check)"
