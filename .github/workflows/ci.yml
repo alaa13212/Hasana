@@ -1,8 +1,9 @@
 # Every push to development, so every merge, checks the whole solution on Linux. A pull request into development, an
 # integration pull request, checks the projects it can break, inspectcode included; its `build-and-test` result is the
 # check the ruleset requires. Ticket pull requests stacked on an integration branch run no CI, so that the full
-# check runs once per batch; scripts/check.sh is their quick check before a push. The build job builds once and shares
-# that build with the jobs after it.
+# check runs once per batch; scripts/check.sh is their quick check before a push. The jobs wait for nothing: each builds
+# what it needs, because a shared build would add its whole time to every run. full-inspection.yml adds the solution-wide
+# inspectcode after a merge.
 name: CI
 
 on:
@@ -40,35 +41,6 @@ jobs:
       - name: No duplicated blocks
         run: sh scripts/check-duplicates.sh && sh scripts/check-duplicates.test.sh
 
-  # Builds without analyzers, which the lint job runs beside it, so that the tests start sooner.
-  build:
-    runs-on: ubuntu-latest
-    outputs:
-      projects: ${{ steps.setup.outputs.projects }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-      - uses: ./.github/actions/setup-build
-        id: setup
-      - name: Build
-        if: steps.setup.outputs.projects
-        run: dotnet build affected.slnf -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false -clp:PerformanceSummary
-      - name: Pack what the tests run
-        if: steps.setup.outputs.projects
-        run: >
-          tar --use-compress-program='zstd -T0' -cf "$RUNNER_TEMP/tests.tar.zst"
-          $(ls -d tests/*/bin src/Hasana.Server.Client/obj src/Hasana.Server/obj 2> /dev/null)
-      - uses: actions/upload-artifact@v7
-        if: steps.setup.outputs.projects
-        with:
-          name: tests
-          path: ${{ runner.temp }}/tests.tar.zst
-          compression-level: 0
-          retention-days: 1
-          # A rerun of this job replaces the build of the attempt before.
-          overwrite: true
-
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -77,9 +49,13 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/setup-build
         id: setup
+      # The whole solution, because an accessor is unused only when no project uses it.
       - name: Build with analyzers (warnings are errors)
         if: steps.setup.outputs.projects
-        run: dotnet build affected.slnf -m
+        run: dotnet build Hasana.slnx -m
+      - name: Unused accessors
+        if: steps.setup.outputs.projects
+        run: dotnet run scripts/unused-accessors.cs
       # The build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left to check.
       - name: Whitespace
         if: steps.setup.outputs.projects
@@ -89,33 +65,44 @@ jobs:
         run: sh scripts/third-party-notices.sh --check
 
   api-tests:
-    needs: build
-    if: contains(needs.build.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3, 4, 5, 6]
+        share: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      # Pulled while the build downloads, so that the tests do not wait for them.
+      # Pulled during the build, so that the tests do not wait for them.
       - name: Start pulling the containers
         run: |
           for image in postgres:16 redis:7 testcontainers/ryuk:0.14.0; do
             nohup docker pull -q "$image" > /dev/null 2>&1 &
           done
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/restore-tests
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-build
+        id: setup
+      # The lint job runs the analyzers.
+      - name: Build
+        if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
+        run: dotnet build tests/Hasana.Server.Apis.Tests -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
       - name: Test
+        if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
         run: sh scripts/test-shard.sh Hasana.Server.Apis.Tests ${{ matrix.share }}/${{ strategy.job-total }}
 
   other-tests:
-    needs: build
-    if: contains(needs.build.outputs.projects, 'tests/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/restore-tests
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-build
+        id: setup
+      - name: Build
+        if: contains(steps.setup.outputs.projects, 'tests/')
+        run: dotnet build affected.slnf -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
       - name: Test
+        if: contains(steps.setup.outputs.projects, 'tests/')
         run: |
           failed=
           for tests in tests/*/bin/Debug/net11.0; do
@@ -128,22 +115,29 @@ jobs:
   inspectcode:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - uses: ./.github/actions/setup-build
         id: setup
-      - name: Build
+      - name: Restore and build the source generators
         if: steps.setup.outputs.projects
-        run: dotnet build affected.slnf -m -p:RunAnalyzers=false
+        run: |
+          dotnet restore Hasana.slnx
+          dotnet build src/Hasana.Analyzers --no-restore -p:RunAnalyzers=false
+          dotnet build src/Hasana.RemoteService.Generator --no-restore -p:RunAnalyzers=false
       - name: Inspectcode
         if: steps.setup.outputs.projects
-        run: sh scripts/inspect.sh affected.slnf
+        run: sh scripts/inspect.sh --share ${{ matrix.share }}/${{ strategy.job-total }} affected.slnf
 
-  # One result for the whole run. The jobs above are skipped when no project is affected or the event does not run them.
+  # One result for the whole run. inspectcode is skipped after a merge.
   build-and-test:
-    needs: [scripts, build, lint, api-tests, other-tests, inspectcode]
+    needs: [scripts, lint, api-tests, other-tests, inspectcode]
     if: always()
     runs-on: ubuntu-latest
     steps:

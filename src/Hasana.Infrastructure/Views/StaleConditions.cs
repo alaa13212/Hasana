@@ -127,6 +127,7 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
     }
 
     /// <summary>A Custom field's name, lower-cased, and kind.</summary>
+    // ReSharper disable once NotAccessedPositionalProperty.Local -- comparing two keys reads it.
     private sealed record FieldKey(string Name, CustomFieldKind Kind);
 
     /// <summary>A Custom field as the database reads it.</summary>
