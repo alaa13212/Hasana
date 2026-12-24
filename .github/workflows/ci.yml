@@ -40,6 +40,12 @@ jobs:
         run: node --test src/Hasana.Server.Client/Editor/test/*.test.js
       - name: No duplicated blocks
         run: sh scripts/check-duplicates.sh && sh scripts/check-duplicates.test.sh
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # The lint job's build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left.
+      - name: Whitespace
+        run: dotnet format whitespace . --folder --verify-no-changes
 
   lint:
     runs-on: ubuntu-latest
@@ -56,10 +62,6 @@ jobs:
       - name: Unused accessors
         if: steps.setup.outputs.projects
         run: dotnet run scripts/unused-accessors.cs
-      # The build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left to check.
-      - name: Whitespace
-        if: steps.setup.outputs.projects
-        run: dotnet format whitespace affected.slnf --verify-no-changes --no-restore
       - name: Third-party notices are up to date
         if: contains(steps.setup.outputs.projects, 'src/Hasana.Server/')
         run: sh scripts/third-party-notices.sh --check
@@ -82,6 +84,8 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/setup-build
         id: setup
+        with:
+          tools: 'false'
       # The lint job runs the analyzers.
       - name: Build
         if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
@@ -98,6 +102,8 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/setup-build
         id: setup
+        with:
+          tools: 'false'
       - name: Build
         if: contains(steps.setup.outputs.projects, 'tests/')
         run: dotnet build affected.slnf -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false

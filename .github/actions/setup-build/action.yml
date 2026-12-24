@@ -3,6 +3,11 @@ description: >-
   Finds the projects the run checks, and sets up .NET, Node, the tools and the caches to build them. A pull request must be
   checked out with its merge commit's first parent, development.
 
+inputs:
+  tools:
+    description: Whether to restore the tools of dotnet-tools.json. They are most of the package cache, so tests go without.
+    default: 'true'
+
 outputs:
   projects:
     description: The affected projects, one on each line. Nothing when there is none, and then nothing is set up.
@@ -34,7 +39,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
+        key: ${{ runner.os }}-nuget-${{ inputs.tools == 'true' && 'tools-' || '' }}${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
     - uses: actions/setup-node@v6
       if: steps.affected.outputs.projects
       with:
@@ -49,7 +54,7 @@ runs:
           src/Hasana.Server.Client/Tools
           src/Hasana.Server.Client/Styles/daisyui*.mjs
         key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
-    # In every build, so that whichever saves the package cache saves the tools with it.
+    # In every build that takes them, so that whichever saves its package cache saves the tools with it.
     - shell: sh
-      if: steps.affected.outputs.projects
+      if: steps.affected.outputs.projects && inputs.tools == 'true'
       run: dotnet tool restore
