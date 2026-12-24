@@ -77,13 +77,14 @@ public sealed class LanguageTests
 
     [Theory]
     [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
-    public void Every_language_writes_the_same_number_separators_on_every_platform(string code)
+    public void Every_language_writes_the_same_number_separators_and_percentages_on_every_platform(string code)
     {
         CultureInfo culture = Language.Find(code)!.CreateCulture();
 
         NumberFormatInfo format = culture.NumberFormat;
 
         Assert.Equal("1,000.4", 1000.4.ToString("N1", culture));
+        Assert.Equal("20%", 0.2.ToString("P0", culture));
         Assert.Equal((".", ","), (format.PercentDecimalSeparator, format.PercentGroupSeparator));
         Assert.Equal((".", ","), (format.CurrencyDecimalSeparator, format.CurrencyGroupSeparator));
     }

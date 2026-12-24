@@ -11,6 +11,9 @@ public sealed class Language
     private const char TAG_SEPARATOR = '-';
     private const string SHORT_DATE_PATTERN = "d MMM yyyy";
 
+    /// <summary>The number of the .NET percent pattern "n%", and of "-n%" for negative numbers.</summary>
+    private const int PERCENT_AFTER_NUMBER = 1;
+
     public static readonly Language ENGLISH = new("en");
     public static readonly Language ARABIC = new("ar");
 
@@ -48,7 +51,7 @@ public sealed class Language
 
     /// <summary>
     /// The culture this language formats with: the Gregorian calendar, short dates with the day first and the month's name, and Western digits with a point for
-    /// decimals and a comma between thousands. Platforms' culture data disagree on these, so they are set here.
+    /// decimals, a comma between thousands and % right after the number. Platforms' culture data disagree on these, so they are set here.
     /// </summary>
     public CultureInfo CreateCulture()
     {
@@ -60,6 +63,9 @@ public sealed class Language
         culture.NumberFormat.NumberGroupSeparator = ",";
         culture.NumberFormat.PercentDecimalSeparator = ".";
         culture.NumberFormat.PercentGroupSeparator = ",";
+        culture.NumberFormat.PercentSymbol = "%";
+        culture.NumberFormat.PercentPositivePattern = PERCENT_AFTER_NUMBER;
+        culture.NumberFormat.PercentNegativePattern = PERCENT_AFTER_NUMBER;
         culture.NumberFormat.CurrencyDecimalSeparator = ".";
         culture.NumberFormat.CurrencyGroupSeparator = ",";
         culture.DateTimeFormat.ShortDatePattern = SHORT_DATE_PATTERN;

@@ -37,7 +37,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     [InlineData("ar", "تقريري", "مراجعات طُلبت مني", new[]
     {
         "طُلبت|15|أكثر بمقدار 3 عن 12 سابقًا",
-        "متأخرة|20٪|3 من 15|أقل بمقدار 5 نقاط عن 25٪ سابقًا",
+        "متأخرة|20%|3 من 15|أقل بمقدار 5 نقاط عن 25% سابقًا",
         "الوقت المعتاد للرد|4 ساعات|نصفها أسرع من ذلك، دون أيام العطلة|أقل بمقدار 1.3 يوم عن 1.5 يوم سابقًا",
         "التأخر المعتاد|1.5 يوم عمل|أكثر بمقدار 0.5 يوم عمل عن يوم عمل واحد سابقًا",
         "بالانتظار الآن|2|المتأخر منها: 1، أكثر بمقدار 1 عن 0 سابقًا|كالفترة السابقة",
@@ -80,7 +80,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", new[] { "2 points less than the 22% before", "2 h more than the 2 h before", "2 working days more than the 2 working days before" })]
-    [InlineData("ar", new[] { "أقل بمقدار نقطتين عن 22٪ سابقًا", "أكثر بمقدار ساعتين عن ساعتين سابقًا", "أكثر بمقدار يومي عمل عن يومي عمل سابقًا" })]
+    [InlineData("ar", new[] { "أقل بمقدار نقطتين عن 22% سابقًا", "أكثر بمقدار ساعتين عن ساعتين سابقًا", "أكثر بمقدار يومي عمل عن يومي عمل سابقًا" })]
     public void Two_of_anything_is_inflected_inside_a_change(string code, string[] changes)
     {
         UseLanguage(code);
@@ -200,7 +200,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Nothing to compare with before", "2 more than the 0 before", "None", "0%")]
-    [InlineData("ar", "لا شيء للمقارنة قبلها", "أكثر بمقدار 2 عن 0 سابقًا", "لا يوجد", "0٪")]
+    [InlineData("ar", "لا شيء للمقارنة قبلها", "أكثر بمقدار 2 عن 0 سابقًا", "لا يوجد", "0%")]
     public void With_nothing_asked_before_counts_change_from_0_and_what_could_not_be_measured_is_not_compared(string code, string nothing, string more, string none, string noShare)
     {
         UseLanguage(code);
