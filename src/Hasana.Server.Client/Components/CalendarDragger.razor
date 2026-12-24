@@ -1,5 +1,6 @@
 @inherits DroppingComponentBase
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Views
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Timelines
@@ -18,6 +19,8 @@
 
 @code {
     private TimelineNote? _note;
+
+    protected override ViewLayout Layout => ViewLayout.Calendar;
 
     /// <summary>The id of the project whose Calendar view tasks are dragged on.</summary>
     [Parameter, EditorRequired]
@@ -54,9 +57,9 @@
             _note?.ShowWhyStill(held, drag.Point);
     }
 
-    /// <summary>The task of <paramref name="drag" /> as the drag took hold of it, whatever became of it since; null when it is gone.</summary>
+    /// <summary>The task of <paramref name="drag" /> as the drag took hold of it, whatever became of it since, or as it is now when it stays still; null when it is gone.</summary>
     private TimelineTask? HeldBy(CalendarDrag drag) =>
-        Landing is { IsHeld: true } landing && landing.Held.Row.Id == drag.TaskId ? landing.Held : Tasks.FirstOrDefault(task => task.Row.Id == drag.TaskId);
+        drag.Stage != TimelineDragStage.Refused && Landing is { IsHeld: true } landing && landing.Held.Row.Id == drag.TaskId ? landing.Held : Tasks.FirstOrDefault(task => task.Row.Id == drag.TaskId);
 
     /// <summary>Saves the dates of <paramref name="landing" />, which stays marked until the calendar shows them.</summary>
     private async Task LandAsync(CalendarLanding landing, ChangeDatesForm change, TimelinePoint at)

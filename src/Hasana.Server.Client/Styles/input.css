@@ -7532,7 +7532,7 @@
         display: none;
     }
 
-    /* The chart, and beside it, or under it where panes cover the page, the tasks with no date. */
+    /* A Timeline's chart or a Calendar view's days, and beside it, or under it where panes cover the page, the tasks with no date. */
     .timeline-main {
         display: flex;
         flex-direction: column;

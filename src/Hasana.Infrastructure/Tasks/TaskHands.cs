@@ -40,7 +40,11 @@ internal sealed class TaskHands(
         return AssignmentRule.MayAssign(attempt.Assigner, attempt.IsLeadOnly);
     }
 
-    public async Task<bool> MayAssignSelfAsync(long teamId, CancellationToken cancellationToken) => await CheckSelfAsync(teamId, cancellationToken) is null;
+    public async Task<bool> MayAssignSelfAsync(long teamId, CancellationToken cancellationToken)
+    {
+        AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
+        return AssignmentRule.Check(attempt with { AssigneeRole = attempt.Assigner.Role }) is null;
+    }
 
     public async Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken) =>
         (await ReadAssigningTeamsAsync(cancellationToken)).ToHashSet();
@@ -127,18 +131,8 @@ internal sealed class TaskHands(
     public async Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken) =>
         (await FindPlaceAsync(wish, cancellationToken)).Placement ?? new AssignmentPlacement(wish.NamedTeamId ?? wish.TaskTeamId);
 
-    public async Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken)
-    {
-        long callerId = actor.RequirePersonId();
-        await db.HoldPersonSharedAsync(callerId, cancellationToken);
-        return await CheckSelfAsync(teamId, cancellationToken) switch
-        {
-            null => new AssignmentPlacement(teamId, callerId),
-            AssignmentDenial.AssigneeNotInTeam => throw new RefusedException(Refusal.AssigneeNotInTeam),
-            AssignmentDenial.AssigneeIsGuest => throw new RefusedException(Refusal.GuestCannotBeAssigned),
-            _ => throw new RefusedException(Refusal.AssignmentNotAllowed),
-        };
-    }
+    public Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken) =>
+        PlaceInTeamAsync(teamId, new AssignTaskForm { PersonId = actor.RequirePersonId(), TeamId = teamId }, cancellationToken);
 
     public async Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken)
     {
@@ -175,13 +169,6 @@ internal sealed class TaskHands(
     /// <summary>Memberships in the order a person's teams are tried for a task of <paramref name="taskTeamId" />: that team, then the others by name.</summary>
     private static IQueryable<TeamMembership> InPlacingOrder(IQueryable<TeamMembership> memberships, long taskTeamId) =>
         memberships.OrderByDescending(membership => membership.TeamId == taskTeamId).ThenBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId);
-
-    /// <summary>Why the Actor may not assign themselves to the tasks of <paramref name="teamId" />; null when they may.</summary>
-    private async Task<AssignmentDenial?> CheckSelfAsync(long teamId, CancellationToken cancellationToken)
-    {
-        AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
-        return AssignmentRule.Check(attempt with { AssigneeRole = attempt.Assigner.Role });
-    }
 
     /// <summary>The ids of the teams the Actor assigns in.</summary>
     private async Task<long[]> ReadAssigningTeamsAsync(CancellationToken cancellationToken)

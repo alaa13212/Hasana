@@ -8308,7 +8308,7 @@
     <value>“{0}”</value>
   </data>
   <data name="RefusalDatesChanged" xml:space="preserve">
-    <value>Someone else changed this task's dates meanwhile. It is now where they put it.</value>
+    <value>This task's dates have changed meanwhile, so the drop was not saved. It is shown on its current dates.</value>
   </data>
   <data name="CalendarAddOn" xml:space="preserve">
     <value>Add a task on {0}</value>

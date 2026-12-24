@@ -8308,7 +8308,7 @@
     <value>«{0}»</value>
   </data>
   <data name="RefusalDatesChanged" xml:space="preserve">
-    <value>غيّر شخص آخر تواريخ هذه المهمة في هذه الأثناء. هي الآن حيث وضعها.</value>
+    <value>تغيّرت تواريخ هذه المهمة في هذه الأثناء، فلم يُحفظ نقلها. تظهر الآن في تواريخها الحالية.</value>
   </data>
   <data name="CalendarAddOn" xml:space="preserve">
     <value>إضافة مهمة في {0}</value>

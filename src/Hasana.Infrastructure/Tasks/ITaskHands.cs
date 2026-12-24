@@ -1,5 +1,4 @@
 using Hasana.Application.People;
-using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Shifting;
@@ -47,8 +46,8 @@ internal interface ITaskHands
     Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The place of a new task of <paramref name="teamId" /> on the caller, by the rule of <see cref="MayAssignSelfAsync" />, within the open change; refuses with
-    ///     <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.AssigneeNotInTeam" /> or <see cref="Refusal.GuestCannotBeAssigned" />.
+    ///     The place of a new task of <paramref name="teamId" /> on the caller, by the rule of <see cref="MayAssignSelfAsync" />, within the open change; refuses as
+    ///     assigning them there does.
     /// </summary>
     Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken);
 

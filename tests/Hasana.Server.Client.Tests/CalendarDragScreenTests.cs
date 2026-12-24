@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -6,6 +7,8 @@ using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,6 +27,7 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
     private static readonly DateOnly SEVENTH = new(2026, 12, 7);
     private static readonly DateOnly NINTH = new(2026, 12, 9);
     private static readonly DateOnly TENTH = new(2026, 12, 10);
+    private static readonly DateOnly THIRTEENTH = new(2026, 12, 13);
     private static readonly TimelinePoint POINT = new(500, 300);
     private static readonly Guid TOKEN = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
@@ -147,6 +151,43 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
         Assert.Empty(page.FindAll(".is-landing, .timeline-carried"));
     }
 
+    [Theory]
+    [InlineData("en", true, false, "Only Mona Al-Saud, or a lead or Dispatcher of Lighting, can change these dates.")]
+    [InlineData("ar", false, false, "لا يغيّر هذه التواريخ إلا قائد فريق Lighting أو أحد موزّعيه.")]
+    [InlineData("en", false, true, "Only someone who may change this milestone can change its date.")]
+    public async Task A_task_another_project_owns_says_who_may_move_it_to_a_reader_who_may_not(string code, bool isAssigned, bool isMilestone, string words)
+    {
+        UseLanguage(code);
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with
+        {
+            Sections = [WORK with { Tasks = [new TaskRow(ELSEWHERE, "Cape", WorkStatus.ToDo, 0, isAssigned ? MONA : null, DueDate: SEVENTH, IsMilestone: isMilestone)] }],
+            DateRights = [new TaskDateRights(ELSEWHERE, false, false, "Lighting") { IsOfAnotherProject = true }],
+        });
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
+
+        await DragAsync(page, new CalendarDrag(ELSEWHERE, TimelineDragStage.Refused, SEVENTH.DayNumber, TENTH.DayNumber, POINT));
+
+        Assert.Equal(words, page.Find("#timeline-note").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData(true, "A closed task's dates cannot be changed.")]
+    [InlineData(false, "Only a lead or Dispatcher of Art can change these dates.")]
+    public async Task A_task_completed_or_reassigned_while_it_is_dragged_says_why_it_now_stays(bool isCompleted, string words)
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
+        await DragAsync(page, new CalendarDrag(PAINT, TimelineDragStage.Moved, NINTH.DayNumber, TENTH.DayNumber, POINT));
+        TaskRow now = isCompleted ? WORK.Tasks[1] with { Status = WorkStatus.Done } : WORK.Tasks[1] with { Assignee = null };
+        await ShowLiveAsync(page, LAUNCH with { Sections = [WORK with { Tasks = [now] }], DateRights = isCompleted ? [] : [new TaskDateRights(PAINT, false, false, "Art")] });
+
+        await DragAsync(page, new CalendarDrag(PAINT, TimelineDragStage.Refused, NINTH.DayNumber, TENTH.DayNumber, POINT));
+
+        Assert.Equal(words, page.Find("#timeline-note").TextContent.Trim());
+        Assert.Empty(Sent());
+        Assert.Empty(page.FindAll(".is-landing, .is-held, .timeline-carried"));
+    }
+
     [Fact]
     public async Task A_task_held_while_the_page_turns_lands_in_the_other_month()
     {
@@ -166,16 +207,15 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
     }
 
     [Theory]
-    [InlineData("en", "Someone else changed this task's dates meanwhile. It is now where they put it.")]
-    [InlineData("ar", "غيّر شخص آخر تواريخ هذه المهمة في هذه الأثناء. هي الآن حيث وضعها.")]
-    public async Task Dates_someone_else_changed_during_the_drag_are_told_to_the_server_as_they_were_and_stay_theirs(string code, string words)
+    [InlineData("en", "This task's dates have changed meanwhile, so the drop was not saved. It is shown on its current dates.")]
+    [InlineData("ar", "تغيّرت تواريخ هذه المهمة في هذه الأثناء، فلم يُحفظ نقلها. تظهر الآن في تواريخها الحالية.")]
+    public async Task Dates_that_changed_during_the_drag_are_told_to_the_server_as_they_were_and_stay_as_they_are_now(string code, string words)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
         await DragAsync(page, new CalendarDrag(PAINT, TimelineDragStage.Moved, NINTH.DayNumber, TENTH.DayNumber, POINT));
         TaskRow moved = WORK.Tasks[1] with { DueDate = new DateOnly(2026, 12, 17) };
-        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [WORK with { Tasks = [moved] }] });
-        await page.InvokeAsync(() => Feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        await ShowLiveAsync(page, LAUNCH with { Sections = [WORK with { Tasks = [moved] }] });
         Server.Refuse<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), Refusal.DatesChanged);
 
         await DragAsync(page, Drop(PAINT, TENTH));
@@ -184,6 +224,48 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
         Assert.Contains(words, page.Find(".timeline-refusal [role=alert]").TextContent);
         Assert.Single(page.FindAll($"#calendar-2026-12-13-task-{PAINT}"));
         Assert.Empty(Offers);
+    }
+
+    [Fact]
+    public async Task A_dependent_the_last_drop_shifted_is_moved_from_the_dates_the_calendar_now_shows()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
+        TaskRow sketch = WORK.Tasks[0] with { StartDate = SEVENTH.AddDays(1), DueDate = TENTH };
+        TaskRow paint = WORK.Tasks[1] with { DueDate = THIRTEENTH };
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [WORK with { Tasks = [sketch, paint] }] });
+        await DragAsync(page, Drop(SKETCH, TENTH));
+
+        await DragAsync(page, new CalendarDrag(PAINT, TimelineDragStage.Moved, THIRTEENTH.DayNumber, THIRTEENTH.AddDays(1).DayNumber, POINT));
+        await DragAsync(page, new CalendarDrag(PAINT, TimelineDragStage.Dropped, THIRTEENTH.DayNumber, THIRTEENTH.AddDays(1).DayNumber, POINT));
+
+        ChangeDatesForm form = Sent()[^1];
+        Assert.Equal((PAINT, THIRTEENTH, THIRTEENTH.AddDays(1)), (form.TaskId, form.Seen!.Due, form.Due!.Date));
+    }
+
+    [Theory]
+    [InlineData("en", "You may not change its Due date")]
+    [InlineData("ar", "لا يمكنك تغيير تاريخ استحقاقها")]
+    public async Task The_message_after_a_drop_lists_the_dependents_that_moved_and_those_kept(string code, string noRight)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new DateChangeResult
+        {
+            UndoToken = TOKEN,
+            Due = new DateMove(NINTH, TENTH),
+            Shifted = [new ShiftedTask(PAINT, "Paint", new DateMove(NINTH, TENTH), default)],
+            Kept = [new KeptTask(LATE_TASK, "Light the set", ShiftKeptReason.NoRight)],
+        });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
+
+        await DragAsync(page, Drop(SKETCH, TENTH));
+
+        Assert.Contains("Paint", Assert.Single(message.FindAll("#date-undo-shifted .shifted-task")).TextContent);
+        string kept = Assert.Single(message.FindAll("#date-undo-kept .kept-task")).TextContent;
+        Assert.Contains("Light the set", kept);
+        Assert.Contains(noRight, kept);
+        Assert.Single(message.FindAll("#undo-button"));
     }
 
     [Fact]
@@ -221,6 +303,23 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
 
         ChangeDatesForm form = Assert.Single(Sent());
         Assert.Equal((UNDATED, null, TENTH), (form.TaskId, form.Start, form.Due!.Date));
+    }
+
+    [Fact]
+    public async Task The_Unscheduled_panel_and_its_count_follow_the_Filter()
+    {
+        UseLanguage("en");
+        FilterGroup late = ReadyFilters.Of(ReadyFilter.Late);
+        Server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            query => query.Where is null ? LAUNCH : LAUNCH with { Sections = [WORK with { Tasks = [.. WORK.Tasks.Where(task => task.Id != ASKED)] }] });
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
+        await page.Find($"{PANEL}-toggle").ClickAsync();
+        Assert.Equal("2", page.Find($"{PANEL}-toggle .badge").TextContent);
+
+        await page.InvokeAsync(() => Navigation.NavigateTo(CALENDAR_PATH.WithFilter(FilterAddress.Write(late))));
+
+        Assert.Equal("1", page.Find($"{PANEL}-toggle .badge").TextContent);
+        Assert.Equal(["Someday"], page.FindAll($"{PANEL} .timeline-task-name").Select(name => name.TextContent.Trim()));
     }
 
     [Fact]
@@ -298,6 +397,13 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
 
     /// <summary>Letting a task go that a drag took hold of on its Due date, or beside the calendar when it has none.</summary>
     private static CalendarDrag Drop(long taskId, DateOnly to) => new(taskId, TimelineDragStage.Dropped, WORK.Tasks.Single(task => task.Id == taskId).DueDate?.DayNumber, to.DayNumber, POINT);
+
+    /// <summary>Has the page read the project anew as <paramref name="now" />, as after a change by someone else.</summary>
+    private Task ShowLiveAsync(IRenderedComponent<ProjectPage> page, ProjectDetail now)
+    {
+        DefaultServerAnswers.AnswerProject(Server, now);
+        return page.InvokeAsync(() => Feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+    }
 
     private Task DragAsync(IRenderedComponent<ProjectPage> page, CalendarDrag drag) => page.InvokeAsync(() => _dragging.DragOnCalendarAsync(drag));
 
