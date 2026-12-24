@@ -683,7 +683,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
     private IGitHubService Settings(TestWorkspace.Member member) => _workspace.Server.Api<IGitHubService>(member.Browser);
 
-    private static GitHubKeysForm Keys(string server = "") => new() { ServerAddress = server, AppId = (int)FakeGitHub.APP_ID, PrivateKey = FakeGitHub.PrivateKey, WebhookSecret = FakeGitHub.WEBHOOK_SECRET };
+    internal static GitHubKeysForm Keys(string server = "") => new() { ServerAddress = server, AppId = (int)FakeGitHub.APP_ID, PrivateKey = FakeGitHub.PrivateKey, WebhookSecret = FakeGitHub.WEBHOOK_SECRET };
 
     private DeliverableKindForm KindForm(DeliverableKindView kind, bool isOffered) =>
         new() { TeamId = _art, Id = kind.Id, Name = kind.Name, Carries = kind.Carries, Icon = kind.Icon, IsOffered = isOffered };

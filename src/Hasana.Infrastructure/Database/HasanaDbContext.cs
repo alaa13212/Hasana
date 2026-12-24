@@ -441,10 +441,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         return ids.Union(lineage).ToArray();
     }
 
-    /// <summary>Whether <paramref name="personId" /> is a workspace admin, and their role in each team they belong to.</summary>
+    /// <summary>Whether <paramref name="personId" /> is an active workspace admin, and their role in each team they belong to.</summary>
     public async Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken)
     {
-        bool isWorkspaceAdmin = await People.AnyAsync(person => person.Id == personId && person.IsWorkspaceAdmin, cancellationToken);
+        bool isWorkspaceAdmin = await People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(person => person.Id == personId, cancellationToken);
         Dictionary<long, TeamRole> roles = await TeamMemberships
             .Where(membership => membership.PersonId == personId)
             .ToDictionaryAsync(membership => membership.TeamId, membership => membership.Role, cancellationToken);

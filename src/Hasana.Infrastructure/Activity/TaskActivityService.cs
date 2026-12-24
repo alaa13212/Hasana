@@ -9,13 +9,14 @@ using Hasana.Domain.People;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Activity;
 
-internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks, IVisibility visibility, ICurrentSession session, IRichText richText) : ITaskActivityService
+internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks, IVisibility visibility, ICurrentSession session, ICurrentPerson currentPerson, IRichText richText) : ITaskActivityService
 {
     private const int MAX_AGENT_ACTIONS = 100;
 
@@ -37,7 +38,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
     {
         long me = session.RequirePersonId();
         long personId = query.PersonId ?? me;
-        if (personId != me && !await db.People.AnyAsync(person => person.Id == me && person.IsWorkspaceAdmin, cancellationToken))
+        if (personId != me && !await currentPerson.IsWorkspaceAdminAsync(cancellationToken))
             throw new RefusedException(Refusal.NotWorkspaceAdmin);
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);

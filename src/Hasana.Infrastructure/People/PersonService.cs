@@ -41,6 +41,6 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
             connection.End(now);
 
         await db.PushDevices.Where(device => device.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
     }
 }

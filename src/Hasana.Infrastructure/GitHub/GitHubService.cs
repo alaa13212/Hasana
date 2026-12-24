@@ -94,7 +94,7 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         GitHubConnection connection = await db.GitHubConnections.SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.GitHubNotConnected);
         connection.ShouldCountBotReviews = change.IsOn;
-        await db.SaveChangesAsync(cancellationToken);
+        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         return SettingsOf(connection);
     }
 
@@ -116,7 +116,7 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
             connection.Slug = keys.Slug;
             connection.PrivateKey = secrets.Encrypt(keys.PrivateKey);
             connection.WebhookSecret = secrets.Encrypt(keys.WebhookSecret);
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return SettingsOf(connection);
     }

@@ -358,7 +358,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
 
     private static PasswordSignIn AdminPassword() => new() { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD };
 
-    private static SignInProviderForm Form(Action<SignInProviderForm>? change = null)
+    internal static SignInProviderForm Form(Action<SignInProviderForm>? change = null)
     {
         SignInProviderForm form = new()
         {

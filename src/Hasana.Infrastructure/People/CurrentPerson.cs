@@ -2,27 +2,40 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.People;
 
 /// <summary>The person the current request's session belongs to.</summary>
 internal sealed class CurrentPerson(HasanaDbContext db, ICurrentSession session) : ICurrentPerson
 {
-    public async Task<bool> IsWorkspaceAdminAsync(CancellationToken cancellationToken)
+    public Task<bool> IsWorkspaceAdminAsync(CancellationToken cancellationToken) => AsWorkspaceAdmin().AnyAsync(cancellationToken);
+
+    public Task<Person> GetWorkspaceAdminAsync(CancellationToken cancellationToken) => GetWorkspaceAdminAsync(Refusal.NotWorkspaceAdmin, cancellationToken);
+
+    public async Task<Person> GetWorkspaceAdminAsync(Refusal refusal, CancellationToken cancellationToken) =>
+        await AsWorkspaceAdmin().SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(refusal);
+
+    public Task SaveAsWorkspaceAdminAsync(CancellationToken cancellationToken) => SaveAsWorkspaceAdminAsync(Refusal.NotWorkspaceAdmin, cancellationToken);
+
+    public async Task SaveAsWorkspaceAdminAsync(Refusal refusal, CancellationToken cancellationToken)
     {
-        long? id = session.PersonId;
-        return id is not null && await db.People.AnyAsync(person => person.Id == id && person.IsWorkspaceAdmin, cancellationToken);
+        await using IDbContextTransaction? transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        await db.HoldPersonSharedAsync(session.RequirePersonId(), cancellationToken);
+        if (!await IsWorkspaceAdminAsync(cancellationToken))
+            throw new RefusedException(refusal);
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
     }
 
-    /// <summary>The session's person when they are a workspace admin; otherwise refuses with <see cref="Refusal.NotWorkspaceAdmin" />.</summary>
-    public async Task<Person> GetWorkspaceAdminAsync(CancellationToken cancellationToken)
+    /// <summary>The session's person while they are an active workspace admin, and nobody otherwise.</summary>
+    private IQueryable<Person> AsWorkspaceAdmin()
     {
         long? id = session.PersonId;
-        Person? person = id is null ? null : await db.People.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
-        if (person is not { IsWorkspaceAdmin: true })
-            throw new RefusedException(Refusal.NotWorkspaceAdmin);
-
-        return person;
+        return db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).Where(person => person.Id == id);
     }
 }

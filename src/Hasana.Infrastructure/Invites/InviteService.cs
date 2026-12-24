@@ -1,13 +1,13 @@
 using Hasana.Application.Email;
 using Hasana.Application.Invites;
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Email;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,7 +17,7 @@ namespace Hasana.Infrastructure.Invites;
 internal sealed class InviteService(
     HasanaDbContext db,
     IPasswordLinkCompletion completion,
-    ICurrentSession session,
+    ICurrentPerson currentPerson,
     IEmailSender sender,
     IEmailWriter writer,
     IEmailBranding branding,
@@ -26,7 +26,7 @@ internal sealed class InviteService(
 {
     public async Task<IReadOnlyList<WaitingInvite>> ListAsync(CancellationToken cancellationToken)
     {
-        await RequireWorkspaceAdminAsync(cancellationToken);
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         DateTimeOffset now = clock.GetUtcNow();
         List<Invite> invites = await db.Invites.Include(invite => invite.Person)
             .OrderByDescending(invite => invite.SentAt).ThenByDescending(invite => invite.Id)
@@ -37,7 +37,7 @@ internal sealed class InviteService(
 
     public async Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken)
     {
-        Person admin = await RequireWorkspaceAdminAsync(cancellationToken);
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         RefusalRules.Enforce(form);
         Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
         string email = EmailAddress.Normalise(form.Email);
@@ -59,7 +59,7 @@ internal sealed class InviteService(
 
     public async Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken)
     {
-        Person admin = await RequireWorkspaceAdminAsync(cancellationToken);
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         Invite invite = await db.Invites.Include(candidate => candidate.Person).SingleOrDefaultAsync(candidate => candidate.Id == inviteId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownInvite);
         invite.InvitedBy = admin;
@@ -87,12 +87,6 @@ internal sealed class InviteService(
             throw new RefusedException(Refusal.InvalidInviteLink);
     }
 
-    private async Task<Person> RequireWorkspaceAdminAsync(CancellationToken cancellationToken)
-    {
-        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == session.PersonId, cancellationToken);
-        return person is { IsWorkspaceAdmin: true } ? person : throw new RefusedException(Refusal.NotWorkspaceAdmin);
-    }
-
     /// <summary>The invite behind <paramref name="token" />, with its person, while it can still be accepted.</summary>
     private async Task<Invite> FindUsableAsync(string token, CancellationToken cancellationToken)
     {
@@ -113,7 +107,7 @@ internal sealed class InviteService(
         invite.TokenHash = token.Hash;
         invite.SentAt = now;
         invite.ExpiresAt = now + InviteLink.LIFETIME;
-        await db.SaveChangesAsync(cancellationToken);
+        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
 
         bool isEmailed = await TryEmailAsync(brand => new InviteEmail(invite.Person, brand, token.Value, organisation.DefaultLanguage), cancellationToken);
         return new SentInvite(invite.Id, token.Value, isEmailed);

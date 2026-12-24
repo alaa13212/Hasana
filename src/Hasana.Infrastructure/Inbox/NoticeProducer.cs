@@ -45,7 +45,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceMappingSentBackAsync(MappingSentBack sentBack, CancellationToken cancellationToken)
     {
-        long[] admins = await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
+        long[] admins = await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).Select(person => person.Id).ToArrayAsync(cancellationToken);
         Notice notice = new() { Kind = NoticeKind.MappingSentBack, ActorId = sentBack.SignerId, AsanaProjectId = sentBack.ProjectId, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, admins)], cancellationToken);
     }
@@ -503,7 +503,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     private async Task ProduceToAdminsAsync(Notice notice, CancellationToken cancellationToken)
     {
-        long[] admins = await db.People.Where(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
+        long[] admins = await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).Select(person => person.Id).ToArrayAsync(cancellationToken);
         await DeliverAsync([new Delivery(notice, admins, ShouldIncludeActor: true)], cancellationToken);
     }
 

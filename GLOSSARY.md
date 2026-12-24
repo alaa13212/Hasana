@@ -86,7 +86,7 @@ _Avoid_: Login (for the state; "sign in" is the act)
 The silent check every 30 minutes that a session's person is still active and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
 
 **Deactivated person**:
-A person a workspace admin turned off: they cannot sign in at once and their sessions end at the next re-check, within 30 minutes; their work and history stay.
+A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
 _Avoid_: Disabled, suspended, deleted, offboarded
 
 **Sign-in provider**:
