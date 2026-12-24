@@ -2,11 +2,13 @@ using System.ComponentModel;
 using Hasana.Application.Comments;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
+using Hasana.Application.Rules;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,7 +22,7 @@ namespace Hasana.Server.Apis.Tests;
 /// </summary>
 [McpServerToolType]
 internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, IGoalConnectionService goalConnections,
-    ITaskTemplateService taskTemplates)
+    ITaskTemplateService taskTemplates, IRuleService rules)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
     public static void ConfigureWebOnly(IWebHostBuilder builder)
@@ -95,6 +97,23 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Makes a task from a Task template.")]
     public Task<long> UseTaskTemplateAsync(long templateId, string name, CancellationToken cancellationToken) =>
         taskTemplates.CreateTaskAsync(new TaskFromTemplateForm { TemplateId = templateId, Name = name }, cancellationToken);
+
+    [McpServerTool(Name = "test_save_rule", ReadOnly = false)]
+    [Description("Makes a Rule that starts added tasks, or changes one to do so.")]
+    public Task<long> SaveRuleAsync(long projectId, long? ruleId, CancellationToken cancellationToken) =>
+        rules.SaveRuleAsync(new RuleForm { ProjectId = projectId, RuleId = ruleId, Name = "Start it", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] }, cancellationToken);
+
+    [McpServerTool(Name = "test_switch_rule", ReadOnly = false)]
+    [Description("Switches a Rule off.")]
+    public Task SwitchRuleAsync(long ruleId, CancellationToken cancellationToken) => rules.SetOnAsync(new RuleSwitchForm { RuleId = ruleId }, cancellationToken);
+
+    [McpServerTool(Name = "test_move_rule", ReadOnly = false)]
+    [Description("Moves a Rule up.")]
+    public Task MoveRuleAsync(long ruleId, CancellationToken cancellationToken) => rules.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = -1 }, cancellationToken);
+
+    [McpServerTool(Name = "test_delete_rule", ReadOnly = false)]
+    [Description("Deletes a Rule.")]
+    public Task DeleteRuleAsync(long ruleId, CancellationToken cancellationToken) => rules.DeleteRuleAsync(ruleId, cancellationToken);
 
     [McpServerTool(Name = "test_make_goal", ReadOnly = false)]
     [Description("Makes an Organisation goal.")]

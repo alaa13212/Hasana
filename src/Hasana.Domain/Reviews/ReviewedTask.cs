@@ -243,6 +243,18 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         return isHeldOpen ? ReviewActionDenial.ReviewOrDecisionOpen : null;
     }
 
+    /// <summary>
+    ///     Why a Rule may not set the task's status to <paramref name="to" />, or null when it may: what stops a person, an open Decision request, a deliverable that
+    ///     waits on its reviewers, and an answer to a rejection.
+    /// </summary>
+    public ReviewActionDenial? CheckRuleStatus(WorkStatus to)
+    {
+        if (Reviews.HasOpenDecision || Reviews.Work is { IsPending: true })
+            return ReviewActionDenial.ReviewOrDecisionOpen;
+
+        return IsRejectionAnswer(to) ? ReviewActionDenial.RejectedWorkNotCompleted : CheckManualStatus(to);
+    }
+
     /// <summary>Whether <paramref name="to" /> is what the review panel offers after a rejection: rework as In progress, or closing as Rejected.</summary>
     private bool IsRejectionAnswer(WorkStatus to) =>
         (Task.Status == WorkStatus.ReviewRejected && to == WorkStatus.InProgress) || (to == WorkStatus.Rejected && Reviews.Work is { HasOpenRejection: true });

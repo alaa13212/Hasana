@@ -18,7 +18,7 @@
             <li @key="field.Id" class="list-row items-center" data-drag-id="@field.Id">
                 @if (CanEdit)
                 {
-                    <DragHandle Id="@HandleId(field.Id)" Name="@field.Name" OnKeyDown="args => NudgeAsync(field.Id, args)"/>
+                    <DragHandle Id="@HandleId(field.Id)" Name="@field.Name" OnNudged="places => NudgeAsync(field.Id, places)"/>
                 }
                 <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
                     <UserText Text="@field.Name"/>
@@ -138,17 +138,6 @@
     private Task DropAsync(ItemDrop drop) => OnMove.InvokeAsync(new FieldMove(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
 
     /// <summary>Moves a field one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
-    private async Task NudgeAsync(long fieldId, KeyboardEventArgs args)
-    {
-        if (args.Key is not (KeyNames.ARROW_UP or KeyNames.ARROW_DOWN))
-            return;
-
-        int places = args.Key == KeyNames.ARROW_UP ? -1 : 1;
-        int place = IndexOf(fieldId) + places;
-        if (place < 0 || place == Fields.Count)
-            return;
-
-        await OnMove.InvokeAsync(new FieldMove(fieldId, places));
-        await Elements.FocusAsync(HandleId(fieldId));
-    }
+    private Task NudgeAsync(long fieldId, int places) =>
+        Elements.NudgeAsync(new ListNudge(IndexOf(fieldId), places, Fields.Count) { HandleId = HandleId(fieldId) }, () => OnMove.InvokeAsync(new FieldMove(fieldId, places)));
 }

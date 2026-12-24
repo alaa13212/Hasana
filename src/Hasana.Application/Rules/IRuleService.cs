@@ -1,0 +1,27 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.Rules;
+
+/// <summary>Makes, changes, orders, switches and deletes a project's Rules.</summary>
+[RemoteService]
+public interface IRuleService
+{
+    /// <summary>The Rules of a project the caller may read, in the order they run, with the sections they may name.</summary>
+    Task<ProjectRules> GetRulesAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Makes a Rule, last in its project's order and switched on, or changes one; answers its id. Refuses with <see cref="Refusal.IncompleteRule" /> one that
+    ///     misses its trigger, an action or what either names.
+    /// </summary>
+    Task<long> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken);
+
+    /// <summary>Switches a Rule on or off.</summary>
+    Task SetOnAsync(RuleSwitchForm form, CancellationToken cancellationToken);
+
+    /// <summary>Moves a Rule among its project's Rules.</summary>
+    Task MoveRuleAsync(MoveRuleForm form, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a Rule for good.</summary>
+    Task DeleteRuleAsync(long ruleId, CancellationToken cancellationToken);
+}

@@ -3,7 +3,6 @@ using Hasana.Application.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace Hasana.Server.Client.Components;
 
@@ -85,9 +84,9 @@ public abstract class SectionArrangementBase : ActingComponentBase
     }
 
     /// <summary>Moves an item one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
-    protected async Task NudgeItemAsync(TaskRow item, KeyboardEventArgs args)
+    protected async Task NudgeItemAsync(TaskRow item, int places)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown") || ShownSections.PlaceBeside(item.Id, args.Key == "ArrowUp") is not { } place)
+        if (ShownSections.PlaceBeside(item.Id, isUp: places < 0) is not { } place)
             return;
 
         await DropItemAsync(place);

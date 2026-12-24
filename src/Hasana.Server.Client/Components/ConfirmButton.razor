@@ -8,6 +8,7 @@
         <p>@Message</p>
         <div class="dialog-actions">
             <button type="button" class="btn btn-ghost" commandfor="@DialogId" command="close">@Localizer["Cancel"]</button>
+            @Alternative?.Invoke(DialogId)
             <button id="@($"{Id}-confirm")" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="OnConfirm">@Text</button>
         </div>
     </Modal>
@@ -49,6 +50,10 @@
     /// <summary>The section outlet the dialog stands in, as <see cref="DialogPlace.Section" /> tells; null to stand beside its button.</summary>
     [Parameter]
     public string? DialogSection { get; set; }
+
+    /// <summary>What the person may do instead, beside the confirming button, given the id of the dialog it closes; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<string>? Alternative { get; set; }
 
     /// <summary>Runs once the person confirms.</summary>
     [Parameter, EditorRequired]

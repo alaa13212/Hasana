@@ -10,7 +10,7 @@
     <ItemList TItem="FormQuestionForm" Id="form-questions" Label="@Localizer["FormQuestions"]" Items="Content.Questions" EmptyText="@string.Empty" ItemKey="question => question" ItemClass="@(question => question == Selected ? "row-linked is-selected" : "row-linked")"
               ItemStyle="@(question => $"--depth: {Content.DepthOf(question).ToInvariantString()}")" DragId="question => Content.Questions.IndexOf(question)">
         <ItemTemplate Context="question">
-            <DragHandle Id="@HandleIdOf(question)" Name="@Localizer.QuestionName(question)" OnKeyDown="args => NudgeAsync(question, args)"/>
+            <DragHandle Id="@HandleIdOf(question)" Name="@Localizer.QuestionName(question)" OnNudged="places => NudgeAsync(question, places)"/>
             <span class="list-col-grow flex flex-col">
                 <button id="@($"form-question-{Content.Questions.IndexOf(question)}")" type="button" class="row-link text-start font-medium wrap-anywhere" aria-pressed="@(question == Selected ? "true" : "false")"
                         @onclick="() => OnOpened.InvokeAsync(question)"><QuestionWords Question="question"/></button>
@@ -106,12 +106,9 @@
     }
 
     /// <summary>Moves a question one place up or down with the arrow keys on its handle, which keeps focus.</summary>
-    private async Task NudgeAsync(FormQuestionForm question, KeyboardEventArgs args)
+    private async Task NudgeAsync(FormQuestionForm question, int places)
     {
-        if (args.Key is not (KeyNames.ARROW_UP or KeyNames.ARROW_DOWN))
-            return;
-
-        await MoveAsync(question, args.Key == KeyNames.ARROW_UP ? -1 : 1);
+        await MoveAsync(question, places);
         await Elements.FocusAsync(HandleIdOf(question));
     }
 

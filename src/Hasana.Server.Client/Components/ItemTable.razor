@@ -10,7 +10,7 @@
             }
         </div>
     }
-    <ItemList TItem="TItem" Id="@Id" Label="@Label" Items="Items" ItemTemplate="ItemTemplate" EmptyText="@EmptyText" EmptyAction="EmptyAction" IsPlain="true" ItemId="ItemId" ItemKey="ItemKey" ItemClass="ItemClass"/>
+    <ItemList TItem="TItem" Id="@Id" Label="@Label" Items="Items" ItemTemplate="ItemTemplate" EmptyText="@EmptyText" EmptyAction="EmptyAction" IsPlain="true" ItemId="ItemId" ItemKey="ItemKey" ItemClass="ItemClass" DragId="DragId"/>
 </div>
 
 @code {
@@ -53,6 +53,10 @@
     /// <summary>What tells one item's row from the others when the items change; null to match rows by place.</summary>
     [Parameter]
     public Func<TItem, object>? ItemKey { get; set; }
+
+    /// <summary>The id an item is dragged by; null for a table whose rows are not dragged.</summary>
+    [Parameter]
+    public Func<TItem, long>? DragId { get; set; }
 
     /// <summary>Classes added to an item's row.</summary>
     [Parameter]

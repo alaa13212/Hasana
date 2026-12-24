@@ -175,14 +175,9 @@ internal sealed class FormService(
     /// <summary>The project of a Form; refuses with <see cref="Refusal.UnknownForm" /> unless the caller may read it.</summary>
     private async Task<Project> ReadProjectAsync(long projectId, CancellationToken cancellationToken)
     {
-        try
-        {
-            return await projects.RequireReadAsync(projectId, cancellationToken);
-        }
-        catch (RefusedException refused) when (refused.Reason == Refusal.UnknownProject)
-        {
-            throw new RefusedException(Refusal.UnknownForm);
-        }
+        Task<Project> read = projects.RequireReadAsync(projectId, cancellationToken);
+        await read.RefuseUnknownProjectAsAsync(Refusal.UnknownForm);
+        return await read;
     }
 
     private async Task RequireChangeAsync(Project project, CancellationToken cancellationToken)

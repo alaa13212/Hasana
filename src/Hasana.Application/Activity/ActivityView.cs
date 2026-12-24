@@ -18,9 +18,15 @@ public sealed record ActivityView(
     long? RevisionId = null,
     long? ReasonTaskId = null)
 {
-    /// <summary>The view of <paramref name="entry" />, which needs its actor loaded, with what <paramref name="readout" /> read beside it.</summary>
+    /// <summary>The id of the entry.</summary>
+    public long Id { get; init; }
+
+    /// <summary>Whose change started the Rule that made this one, when the reader may know the Rule by name; null otherwise.</summary>
+    public ActorSummary? SetOffBy { get; init; }
+
+    /// <summary>The view of <paramref name="entry" />, which needs its actor, Rule and whoever set that off loaded, with what <paramref name="readout" /> read beside it.</summary>
     public static ActivityView Of(TaskActivity entry, ActivityReadout readout) =>
-        new(ActorSummary.Of(entry.Actor, entry.ActorKind),
+        new(ActorSummary.OfEntry(entry, readout.IsRuleKnown),
             entry.At,
             entry.Kind,
             entry.From,
@@ -28,5 +34,9 @@ public sealed record ActivityView(
             readout.Target is null ? null : PersonSummary.From(readout.Target),
             entry.Reason,
             readout.RevisionId,
-            entry.Kind.Target() == ActivityTarget.ReasonTask && entry.Reason is not null ? entry.TargetId : null);
+            entry.Kind.Target() == ActivityTarget.ReasonTask && entry.Reason is not null ? entry.TargetId : null)
+        {
+            Id = entry.Id,
+            SetOffBy = readout.IsRuleKnown && entry.SetOffByKind is { } kind ? ActorSummary.Of(entry.SetOffBy, kind) : null,
+        };
 }

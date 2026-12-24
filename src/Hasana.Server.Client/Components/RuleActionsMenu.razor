@@ -1,0 +1,68 @@
+@using Hasana.Application.Projects
+@using Hasana.Application.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<MoreActionsMenu Id="@($"rule-actions-{Rule.Id}")" Name="@Rule.Name" @bind-IsOpen="_isOpen">
+    <a id="@($"rule-edit-{Rule.Id}")" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.RulePathOf(ProjectId, Rule.Id)">
+        <Icon Name="IconName.Pencil" Class="size-4"/>
+        @Localizer["Edit"]
+    </a>
+    <ActionButton Id="@($"rule-up-{Rule.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="IsFirst" OnClick="() => MoveAsync(-1)"/>
+    <ActionButton Id="@($"rule-down-{Rule.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]" IsDisabled="IsLast" OnClick="() => MoveAsync(1)"/>
+    <ConfirmButton Id="@DeleteId" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]" Title="@Localizer["DeleteRule"]" OnConfirm="DeleteAsync">
+        <Message>@Localizer.WithUserText(Rule.IsOn ? "DeleteRuleIntro" : "DeleteRuleOffIntro", Rule.Name)</Message>
+        <Alternative Context="dialogId">
+            @if (Rule.IsOn)
+            {
+                <button id="@($"{DeleteId}-switch-off")" type="button" class="btn" commandfor="@dialogId" command="close" @onclick="SwitchOffAsync">@Localizer["RuleSwitchOff"]</button>
+            }
+        </Alternative>
+    </ConfirmButton>
+</MoreActionsMenu>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>The Rule the menu acts on.</summary>
+    [Parameter, EditorRequired]
+    public RuleView Rule { get; set; } = null!;
+
+    /// <summary>The project the Rule belongs to.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Whether no Rule runs before this one.</summary>
+    [Parameter]
+    public bool IsFirst { get; set; }
+
+    /// <summary>Whether no Rule runs after this one.</summary>
+    [Parameter]
+    public bool IsLast { get; set; }
+
+    /// <summary>Runs with how many places the person moves the Rule down, less than none for up.</summary>
+    [Parameter]
+    public EventCallback<int> OnMoved { get; set; }
+
+    /// <summary>Runs when the person switches the Rule off instead of deleting it.</summary>
+    [Parameter]
+    public EventCallback OnSwitchedOff { get; set; }
+
+    /// <summary>Runs once the person confirms they are deleting the Rule.</summary>
+    [Parameter]
+    public EventCallback OnDeleted { get; set; }
+
+    private string DeleteId => $"rule-delete-{Rule.Id}";
+
+    private Task MoveAsync(int places) => CloseAsync(() => OnMoved.InvokeAsync(places));
+
+    private Task SwitchOffAsync() => CloseAsync(OnSwitchedOff.InvokeAsync);
+
+    private Task DeleteAsync() => CloseAsync(OnDeleted.InvokeAsync);
+
+    private Task CloseAsync(Func<Task> act)
+    {
+        _isOpen = false;
+        return act();
+    }
+}

@@ -92,4 +92,19 @@ public enum ProjectActivityKind
 
     /// <summary>A Form was closed, with its name.</summary>
     FormClosed,
+
+    /// <summary>A Rule was made, with its name.</summary>
+    RuleMade,
+
+    /// <summary>A Rule's name, trigger or actions changed, with its name.</summary>
+    RuleChanged,
+
+    /// <summary>A Rule was switched on, with its name.</summary>
+    RuleSwitchedOn,
+
+    /// <summary>A Rule was switched off, with its name.</summary>
+    RuleSwitchedOff,
+
+    /// <summary>A Rule was deleted, with its name.</summary>
+    RuleDeleted,
 }

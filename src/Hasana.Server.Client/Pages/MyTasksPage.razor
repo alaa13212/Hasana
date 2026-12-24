@@ -262,7 +262,7 @@
                 <div class="task-cell-name">
                     @if (rows.IsOrdered && !IsFiltered)
                     {
-                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnKeyDown="args => NudgeAsync(row, args)"/>
+                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => NudgeAsync(row, places)"/>
                     }
                     <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
                     <div class="task-name-line">
@@ -424,12 +424,10 @@
         return MoveAsync(drop.ItemId, drop.SectionId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
     });
 
-    private async Task NudgeAsync(MyTaskRow row, KeyboardEventArgs args)
+    /// <summary>Moves a task one place up or down in its group with the arrow keys on its handle.</summary>
+    private async Task NudgeAsync(MyTaskRow row, int places)
     {
-        if (args.Key is not (KeyNames.ARROW_UP or KeyNames.ARROW_DOWN))
-            return;
-
-        if (await MoveWithinGroupAsync(new RowMove(row.Task.Id, args.Key == KeyNames.ARROW_UP)))
+        if (await MoveWithinGroupAsync(new RowMove(row.Task.Id, places < 0)))
             await Elements.FocusAsync(HandleId(row));
     }
 

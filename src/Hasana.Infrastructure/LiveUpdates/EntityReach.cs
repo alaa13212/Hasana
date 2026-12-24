@@ -21,6 +21,7 @@ using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
@@ -51,6 +52,7 @@ internal static class EntityReach
         On<ProjectRequiredReviewer>((reviewer, reach) => reach.Add(LiveItemKind.Project, reviewer.ProjectId)),
         On<ProjectRole>((role, reach) => reach.Add(LiveItemKind.Project, role.ProjectId)),
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
+        On<Rule>((rule, reach) => reach.Add(LiveItemKind.Project, rule.ProjectId)),
         On<StatusUpdate>(AddStatusUpdate),
         On<StatusUpdateComment>(AddStatusUpdateComment),
         On<Portfolio>((portfolio, reach) => AddPortfolioAccess(portfolio.Id, reach)),
@@ -116,6 +118,7 @@ internal static class EntityReach
         typeof(ImportedDependency),
         typeof(Invite),
         typeof(Job),
+        typeof(RuleProgress),
         typeof(OrganisationSettingChange),
         typeof(PasswordReset),
         typeof(ProjectTemplate),
@@ -159,6 +162,7 @@ internal static class EntityReach
         [typeof(RecordedDecisionDecider)] = typeof(RecordedDecisionChange),
         [typeof(ReviewRound)] = typeof(WorkReview),
         [typeof(ReviewVerdict)] = typeof(WorkReview),
+        [typeof(RuleAction)] = typeof(ProjectActivity),
         [typeof(TaskAncestor)] = typeof(TaskItem),
     };
 

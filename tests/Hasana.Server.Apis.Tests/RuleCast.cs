@@ -1,0 +1,109 @@
+using Hasana.Application.Activity;
+using Hasana.Application.Projects;
+using Hasana.Application.Rules;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Jobs;
+using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>What the tests of Rules do again and again with <paramref name="cast" />.</summary>
+internal sealed class RuleCast(ArtTeamCast cast)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>Started by a task added to the project.</summary>
+    public static RuleTriggerForm Added => new() { Kind = RuleTriggerKind.AddedToProject };
+
+    /// <summary>Started by a move to any section.</summary>
+    public static RuleTriggerForm MovedAnywhere => new() { Kind = RuleTriggerKind.MovedToSection };
+
+    /// <summary>Started by any completed status.</summary>
+    public static RuleTriggerForm Completed => new() { Kind = RuleTriggerKind.StatusSet, Choice = RuleTriggerChoice.AnyCompleted };
+
+    /// <summary>Started by a move to the section with <paramref name="sectionId" />.</summary>
+    public static RuleTriggerForm MovedTo(long sectionId) => new() { Kind = RuleTriggerKind.MovedToSection, Choice = RuleTriggerChoice.Chosen, SectionId = sectionId };
+
+    /// <summary>Started by <paramref name="status" />, or any status when null.</summary>
+    public static RuleTriggerForm Gets(WorkStatus? status) =>
+        new() { Kind = RuleTriggerKind.StatusSet, Choice = status is null ? RuleTriggerChoice.Any : RuleTriggerChoice.Chosen, Status = status };
+
+    public static RuleActionForm MoveTo(long sectionId) => new() { Kind = RuleActionKind.MoveToSection, SectionId = sectionId };
+
+    public static RuleActionForm Set(WorkStatus status) => new() { Kind = RuleActionKind.SetStatus, Status = status };
+
+    /// <summary>The Rules as <paramref name="member" /> calls them.</summary>
+    public IRuleService Of(TestWorkspace.Member member) => cast.Workspace.Server.Api<IRuleService>(member.Browser);
+
+    /// <summary>Has Mona make a Rule in the cast's project.</summary>
+    public Task<long> MakeAsync((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) =>
+        MakeAsync(cast.Mona, new RuleForm { ProjectId = cast.ProjectId, Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] });
+
+    /// <summary>Has <paramref name="member" /> make <paramref name="form" />.</summary>
+    public Task<long> MakeAsync(TestWorkspace.Member member, RuleForm form) => Of(member).SaveRuleAsync(form, Ct);
+
+    /// <summary>Adds a section to a project, the cast's when null.</summary>
+    public async Task<long> AddSectionAsync(string name, long? projectId = null)
+    {
+        IProjectService projects = cast.Workspace.Server.Api<IProjectService>(cast.Mona.Browser);
+        await projects.AddSectionAsync(new NewSectionForm { ProjectId = projectId ?? cast.ProjectId, Name = name }, Ct);
+        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
+        return await db.Sections.Where(section => section.ProjectId == (projectId ?? cast.ProjectId) && section.Name == name).Select(section => section.Id).SingleAsync(Ct);
+    }
+
+    /// <summary>Lets the job worker of <paramref name="worker" />, or of the cast's own server, run until no Rule waits to run.</summary>
+    public async Task RunAsync(HasanaServer? worker = null)
+    {
+        FakeTimeProvider clock = worker?.Clock ?? cast.Workspace.Server.Clock;
+        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
+        for (int tries = 0; await Waiting(db).AnyAsync(Ct); tries++)
+        {
+            Assert.True(tries < 400, "The Rules did not run: " + string.Join("; ", await Waiting(db).Select(job => job.Attempts + " " + job.LastError).ToListAsync(Ct)));
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+
+        Assert.Empty(await db.Jobs.Where(job => job.Type == typeof(RunRules).FullName && job.FailedAt != null).Select(job => job.LastError).ToListAsync(Ct));
+    }
+
+    /// <summary>Lets the job worker run until <paramref name="count" /> runs of Rules failed and wait for another attempt.</summary>
+    public async Task RunUntilFailedAsync(int count)
+    {
+        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
+        for (int tries = 0; await Waiting(db).CountAsync(job => job.LastError != null && job.LeasedUntil == null, Ct) < count; tries++)
+        {
+            Assert.True(tries < 400, "The Rules did not fail");
+            cast.Workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+    }
+
+    /// <summary>How many runs of Rules wait.</summary>
+    public async Task<int> CountWaitingAsync()
+    {
+        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
+        return await Waiting(db).CountAsync(Ct);
+    }
+
+    /// <summary>The status of the task and the name of its section in the cast's project, once the Rules ran.</summary>
+    public async Task<(WorkStatus Status, string? Section)> OutcomeAsync(long taskId)
+    {
+        await RunAsync();
+        TaskDetail task = await cast.Mona.Tasks.GetTaskAsync(taskId, Ct);
+        return (task.Status, task.Homes.Single(home => home.ProjectId == cast.ProjectId).SectionName);
+    }
+
+    /// <summary>The task's activity history as <paramref name="reader" /> sees it.</summary>
+    public Task<IReadOnlyList<ActivityView>> HistoryAsync(TestWorkspace.Member reader, long taskId) =>
+        cast.Workspace.Server.Api<ITaskActivityService>(reader.Browser).GetActivityAsync(taskId, Ct);
+
+    /// <summary>Has Mona move the task to a section of the cast's project, or to none.</summary>
+    public Task MoveAsync(long taskId, long? sectionId) =>
+        cast.Mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = taskId, ProjectId = cast.ProjectId, SectionId = sectionId }, Ct);
+
+    private static IQueryable<Job> Waiting(HasanaDbContext db) => db.Jobs.Where(job => job.Type == typeof(RunRules).FullName && job.FailedAt == null);
+}

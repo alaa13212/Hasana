@@ -92,6 +92,8 @@ using Hasana.Infrastructure.Visibility;
 using Hasana.Infrastructure.RichText;
 using Hasana.Domain.Search;
 using Hasana.Infrastructure.Search;
+using Hasana.Application.Rules;
+using Hasana.Infrastructure.Rules;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.Shortcuts;
@@ -129,7 +131,7 @@ public static class ServiceCollectionExtensions
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
             .AddInterceptors(DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
-                MyTaskLeavingInterceptor.Create(provider)));
+                MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -145,6 +147,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<IFormService, FormService>();
         services.AddScoped<IFormTasks, FormTasks>();
+        services.AddScoped<IRuleService, RuleService>();
+        services.AddScoped<IRuleTriggers, RuleTriggers>();
+        services.AddJob<RunRules, RunRulesHandler>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<IOrganisationBrandingService, OrganisationBrandingService>();
         services.AddScoped<IBrandLogoContentService, OrganisationBrandingService>();

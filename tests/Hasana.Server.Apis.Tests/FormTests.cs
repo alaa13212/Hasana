@@ -7,9 +7,9 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Apis.Tests.Extensions;
 using Hasana.Server.Client.Localisation;
 using ModelContextProtocol.Client;
-using ModelContextProtocol.Protocol;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
 
 namespace Hasana.Server.Apis.Tests;
@@ -96,11 +96,11 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
         IFormService forms = workspace.Server.Api<IFormService>(lead.Browser);
         long form = await forms.CreateFormAsync(new NewFormForm { ProjectId = project, Name = "Poster" }, Ct);
 
-        await AssertRefusedAsync(agent, ("test_make_form", new Dictionary<string, object?> { ["projectId"] = project, ["name"] = "Banner" }));
-        await AssertRefusedAsync(agent, ("test_change_form", new Dictionary<string, object?> { ["formId"] = form, ["name"] = "Banner" }));
-        await AssertRefusedAsync(agent, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = true }));
+        await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_make_form", new Dictionary<string, object?> { ["projectId"] = project, ["name"] = "Banner" }));
+        await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_change_form", new Dictionary<string, object?> { ["formId"] = form, ["name"] = "Banner" }));
+        await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = true }));
         await forms.SetOpenAsync(new FormOpenForm { FormId = form, IsOpen = true }, Ct);
-        await AssertRefusedAsync(agent, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = false }));
+        await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = false }));
 
         Assert.Equal([("Poster", true)], (await forms.GetFormsAsync(project, Ct)).Forms.Select(item => (item.Name, item.IsOpen)));
     }
@@ -228,12 +228,6 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
                 (ProjectActivityKind.FormMade, "Banner request", "Dina Saleh"),
             ],
             activity.Select(entry => (entry.Kind, entry.ToLabelOrName, entry.Actor.Name)));
-    }
-
-    private static async Task AssertRefusedAsync(McpClient agent, (string Tool, Dictionary<string, object?> Arguments) call)
-    {
-        CallToolResult refused = await agent.CallToolAsync(call.Tool, call.Arguments, cancellationToken: Ct);
-        Assert.Equal("Refused: FormChangeNotAllowed.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
     }
 
     private Task<long> CreateAsync(TestWorkspace.Member member, string name) => Forms.Of(member).CreateFormAsync(new NewFormForm { ProjectId = Cast.ProjectId, Name = name }, Ct);

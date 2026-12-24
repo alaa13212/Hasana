@@ -25,6 +25,9 @@ internal sealed class ActivityLog(HasanaDbContext db, IChangeActor actor, TimePr
         {
             ActorId = maker.PersonId,
             ActorKind = maker.Kind,
+            RuleId = actor.Rule?.RuleId,
+            SetOffByKind = actor.Rule?.SetOffBy.Kind,
+            SetOffById = actor.Rule?.SetOffBy.PersonId,
             At = clock.GetUtcNow(),
             Kind = change.Kind,
             From = change.From,

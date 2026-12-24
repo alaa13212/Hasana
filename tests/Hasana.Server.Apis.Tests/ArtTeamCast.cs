@@ -32,6 +32,22 @@ internal sealed class ArtTeamCast : IAsyncDisposable
         TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
         if (startOn is { } day)
             MoveTo(workspace, day);
+
+        return await FillAsync(workspace);
+    }
+
+    /// <summary>Starts the cast on a server that runs every background worker.</summary>
+    public static async Task<ArtTeamCast> StartWithWorkersAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
+
+    /// <summary>Moves the clock to 06:00 UTC on <paramref name="day" />.</summary>
+    public void MoveTo(DateOnly day) => MoveTo(Workspace, day);
+
+    public ValueTask DisposeAsync() => Workspace.DisposeAsync();
+
+    private static void MoveTo(TestWorkspace workspace, DateOnly day) => workspace.Server.Clock.SetUtcNow(new DateTimeOffset(day.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero));
+
+    private static async Task<ArtTeamCast> FillAsync(TestWorkspace workspace)
+    {
         long studio = await workspace.CreateTeamAsync("Studio");
         long art = await workspace.CreateTeamAsync("Art", studio);
         TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Farouk", (studio, TeamRole.Lead));
@@ -53,11 +69,4 @@ internal sealed class ArtTeamCast : IAsyncDisposable
             ProjectId = project,
         };
     }
-
-    /// <summary>Moves the clock to 06:00 UTC on <paramref name="day" />.</summary>
-    public void MoveTo(DateOnly day) => MoveTo(Workspace, day);
-
-    public ValueTask DisposeAsync() => Workspace.DisposeAsync();
-
-    private static void MoveTo(TestWorkspace workspace, DateOnly day) => workspace.Server.Clock.SetUtcNow(new DateTimeOffset(day.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero));
 }

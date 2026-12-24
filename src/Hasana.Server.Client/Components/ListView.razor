@@ -142,7 +142,7 @@
                         <span class="task-lane" @onclick:stopPropagation>
                             @if (canDrag)
                             {
-                                <DragHandle Id="@HandleIdOf(task)" Name="@task.Name" OnKeyDown="args => NudgeItemAsync(task, args)"/>
+                                <DragHandle Id="@HandleIdOf(task)" Name="@task.Name" OnNudged="places => NudgeItemAsync(task, places)"/>
                             }
                             @if (task.SubtaskCount > 0)
                             {

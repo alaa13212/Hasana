@@ -1,0 +1,173 @@
+@attribute [Route(ProjectRulesPage.ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IRuleService RuleService
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing)
+{
+    <PageHeading Text="@Localizer["ProjectNotFound"]"/>
+}
+else if (_rules is not { } rules)
+{
+    <Loading HasHeading="true"/>
+}
+else
+{
+    <div class="rules-page">
+        <PageHeading Text="@Localizer["Rules"]" Crumbs="Crumbs(rules)">
+            <Facts>
+                <p id="rules-order">@Localizer["RulesOrder"]</p>
+            </Facts>
+        </PageHeading>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        @if (rules.IsPaused)
+        {
+            <div id="rules-paused" role="status" class="alert alert-soft">@Localizer["RulesPaused"]</div>
+        }
+
+        @if (rules.CanChange)
+        {
+            <div class="view-toolbar">
+                @if (rules.Rules.Count < Rule.MAX_PER_PROJECT)
+                {
+                    <a id="new-rule" class="btn btn-primary btn-sm" href="@ProjectLink.NewRulePathOf(ProjectId)">@Localizer["NewRule"]</a>
+                }
+                else
+                {
+                    <p id="rules-full" class="text-muted text-sm">@Localizer.Name(Application.Refusals.Refusal.TooManyRules)</p>
+                }
+            </div>
+        }
+
+        @if (rules.Rules.Count == 0)
+        {
+            <EmptyLine Id="no-rules" Text="@Localizer["NoRules"]"/>
+        }
+        else
+        {
+            <div id="rule-drag" @ref="_root" data-drag-by-handle>
+                <ItemTable TItem="RuleView" Id="rules" Label="@Localizer["Rules"]" Class="@(rules.CanChange ? "rule-table has-tools" : "rule-table")" Columns="Columns(rules.CanChange)" Items="rules.Rules"
+                           ItemKey="rule => rule.Id" ItemClass="@(rule => rule.IsOn ? "row-linked" : "row-linked is-off")" DragId="@(rules.CanChange ? rule => rule.Id : null)" EmptyText="@string.Empty">
+                    <ItemTemplate Context="rule">
+                        <div class="item-name">
+                            @if (rules.CanChange)
+                            {
+                                <DragHandle Id="@HandleId(rule.Id)" Name="@rule.Name" OnNudged="places => NudgeAsync(rule.Id, places)"/>
+                            }
+                            <a id="@($"rule-{rule.Id}")" class="row-link font-medium" href="@ProjectLink.RulePathOf(ProjectId, rule.Id)"><UserText Text="@rule.Name"/></a>
+                        </div>
+                        <div class="item-cell rule-when">
+                            <span class="cell-words">@Localizer["RuleWhen"]</span>
+                            <span>@Localizer.Sentence(rule.Trigger, rules.Sections)</span>
+                        </div>
+                        <div class="item-cell rule-then">
+                            <span class="cell-words">@Localizer["RuleThen"]</span>
+                            <div class="rule-does">
+                                @foreach (RuleEffect action in rule.Actions)
+                                {
+                                    <p>@Localizer.Sentence(action, rules.Sections)</p>
+                                }
+                            </div>
+                        </div>
+                        <div class="item-cell rule-on">
+                            @if (rules.CanChange)
+                            {
+                                <RuleSwitch @key="rule" Rule="rule" OnSwitched="isOn => SwitchAsync(rule.Id, isOn)"/>
+                            }
+                            else
+                            {
+                                <span id="@($"rule-state-{rule.Id}")">@Localizer[rule.IsOn ? "RuleOn" : "RuleOff"]</span>
+                            }
+                        </div>
+                        @if (rules.CanChange)
+                        {
+                            <div class="item-cell is-tool">
+                                <RuleActionsMenu Rule="rule" ProjectId="ProjectId" IsFirst="rule == rules.Rules[0]" IsLast="rule == rules.Rules[^1]" OnMoved="places => MoveAsync(rule.Id, places)"
+                                                 OnSwitchedOff="() => SwitchAsync(rule.Id, false)" OnDeleted="() => DeleteAsync(rule.Id)"/>
+                            </div>
+                        }
+                    </ItemTemplate>
+                </ItemTable>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Where a project's Rules are listed.</summary>
+    public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.RULES_SEGMENT;
+
+    private ProjectRules? _rules;
+    private ListDragging? _dragging;
+    private ElementReference _root;
+    private long _shownProjectId;
+
+    /// <summary>The id of the project whose Rules the page lists.</summary>
+    [Parameter]
+    public long ProjectId { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching =>
+        IsMissing ? [LiveItem.ProjectList]
+        : _rules is not null ? [new(LiveItemKind.Project, ProjectId)]
+        : [];
+
+    protected override void OnInitialized() => _dragging = DisposeWithComponent(new ListDragging(Dragging, DropAsync));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_shownProjectId != ProjectId)
+        {
+            _shownProjectId = ProjectId;
+            _rules = null;
+        }
+
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        _dragging!.FollowAsync(_root, !IsMissing && _rules is { CanChange: true, Rules.Count: > 0 } ? $"rules-{ProjectId}" : string.Empty);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _rules = await RuleService.GetRulesAsync(ProjectId, cancellationToken);
+
+    private static string HandleId(long ruleId) => $"rule-handle-{ruleId}";
+
+    private IReadOnlyList<Crumb> Crumbs(ProjectRules rules) =>
+    [
+        new(ProjectsPage.ROUTE, Localizer["Projects"], IsTyped: false),
+        new(ProjectLink.PathOf(rules.ProjectId), rules.ProjectName, IsTyped: true),
+    ];
+
+    private IReadOnlyList<ItemColumn> Columns(bool canChange)
+    {
+        List<ItemColumn> columns = [new(Localizer["RuleColumn"]), new(Localizer["RuleWhen"]), new(Localizer["RuleThen"]), new(Localizer["RuleOn"])];
+        if (canChange)
+            columns.Add(new ItemColumn(string.Empty, "is-tool"));
+
+        return columns;
+    }
+
+    private int IndexOf(long ruleId) => _rules!.Rules.ToList().FindIndex(rule => rule.Id == ruleId);
+
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
+
+    /// <summary>Moves a Rule one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
+    private Task NudgeAsync(long ruleId, int places) =>
+        Elements.NudgeAsync(new ListNudge(IndexOf(ruleId), places, _rules!.Rules.Count) { HandleId = HandleId(ruleId) }, () => MoveAsync(ruleId, places));
+
+    private Task MoveAsync(long ruleId, int places) => ActAsync(() => RuleService.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = places }, CancellationToken.None));
+
+    private Task SwitchAsync(long ruleId, bool isOn) => ActAsync(() => RuleService.SetOnAsync(new RuleSwitchForm { RuleId = ruleId, IsOn = isOn }, CancellationToken.None));
+
+    private Task DeleteAsync(long ruleId) => ActAsync(() => RuleService.DeleteRuleAsync(ruleId, CancellationToken.None));
+}

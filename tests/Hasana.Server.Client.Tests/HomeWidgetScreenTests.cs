@@ -55,8 +55,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", new[] { "Today", "Up next", "Waiting on others", "Drafts" }, "Actions for \u2068Today\u2069")]
-    [InlineData("ar", new[] { "اليوم", "التالي", "بانتظار الآخرين", "المسودات" }, "إجراءات \u2068اليوم\u2069")]
+    [InlineData("en", new[] { "Today", "Up next", "Waiting on others", "Drafts" }, "More actions for \u2068Today\u2069")]
+    [InlineData("ar", new[] { "اليوم", "التالي", "بانتظار الآخرين", "المسودات" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
     public void Home_starts_with_every_Widget_at_half_width_under_a_chip_for_each(string code, string[] names, string actions)
     {
         UseLanguage(code);

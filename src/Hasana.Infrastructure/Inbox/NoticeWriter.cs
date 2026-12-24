@@ -3,6 +3,7 @@ using System.Resources;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.People;
 
 namespace Hasana.Infrastructure.Inbox;
 
@@ -13,6 +14,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string PROJECT_SUFFIX = "OnProject";
     private const string NAMED_SUFFIX = "Named";
     private const string PRIVATE_SUFFIX = "Private";
+    private const string RULE_KEY = "ARule";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
 
@@ -26,8 +28,11 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 
-        return string.Format(culture, TemplateOf(key, culture), wording.Actor.Isolated(), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
+        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
     }
+
+    /// <summary>The isolated name of who produced a notice, or the words for a Rule.</summary>
+    private static string ActorOf(NoticeWording wording, CultureInfo culture) => wording.ActorKind == ActorKind.Rule ? TemplateOf(RULE_KEY, culture) : wording.Actor.Isolated();
 
     /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team; otherwise the isolated project name.</summary>
     private static string ItemOf(NoticeWording wording, CultureInfo culture)

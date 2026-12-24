@@ -2865,6 +2865,9 @@
   <data name="MoreActions" xml:space="preserve">
     <value>مزيد من الإجراءات</value>
   </data>
+  <data name="MoreActionsFor" xml:space="preserve">
+    <value>مزيد من الإجراءات على {0}</value>
+  </data>
   <data name="ActivityAttachmentRestored" xml:space="preserve">
     <value>استعاد المرفق {0}</value>
   </data>
@@ -7959,9 +7962,6 @@
   <data name="AddNamed" xml:space="preserve">
     <value>إضافة {0}</value>
   </data>
-  <data name="WidgetActions" xml:space="preserve">
-    <value>إجراءات {0}</value>
-  </data>
   <data name="HalfWidth" xml:space="preserve">
     <value>نصف العرض</value>
   </data>
@@ -8021,5 +8021,203 @@
   </data>
   <data name="RefusalHomePageChangedSince" xml:space="preserve">
     <value>تغيّرت الرئيسية بعد إعادة الضبط، فلم يعد التراجع عنها ممكنًا.</value>
+  </data>
+  <data name="Rules" xml:space="preserve">
+    <value>القواعد</value>
+  </data>
+  <data name="RulesOrder" xml:space="preserve">
+    <value>تنتظر القاعدة حدوث شيء لمهمة، ثم تقوم بالخطوة التالية عنك. تعمل القواعد من الأعلى إلى الأسفل، وإذا غيّرت قاعدتان الشيء نفسه فالغلبة للأخيرة.</value>
+  </data>
+  <data name="RulesPaused" xml:space="preserve">
+    <value>هذا المشروع مكتمل، لذا تنتظر قواعده حتى يُعاد فتحه.</value>
+  </data>
+  <data name="NoRules" xml:space="preserve">
+    <value>لا قواعد بعد. تنتظر القاعدة حدوث شيء لمهمة، ثم تقوم بالخطوة التالية عنك.</value>
+  </data>
+  <data name="NewRule" xml:space="preserve">
+    <value>قاعدة جديدة</value>
+  </data>
+  <data name="RuleColumn" xml:space="preserve">
+    <value>القاعدة</value>
+  </data>
+  <data name="RuleWhen" xml:space="preserve">
+    <value>عندما</value>
+  </data>
+  <data name="RuleThen" xml:space="preserve">
+    <value>عندها</value>
+  </data>
+  <data name="RuleThenNumber" xml:space="preserve">
+    <value>عندها {0}</value>
+  </data>
+  <data name="RuleOn" xml:space="preserve">
+    <value>مفعّلة</value>
+  </data>
+  <data name="RuleOff" xml:space="preserve">
+    <value>متوقفة</value>
+  </data>
+  <data name="RuleSwitch" xml:space="preserve">
+    <value>تشغيل القاعدة {0}</value>
+  </data>
+  <data name="RuleSwitchOff" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="DeleteRule" xml:space="preserve">
+    <value>حذف القاعدة</value>
+  </data>
+  <data name="DeleteRuleIntro" xml:space="preserve">
+    <value>تتوقف القاعدة «{0}» نهائيًا ولا يمكن استعادتها. يبقى ما فعلته من قبل. أوقفها بدل حذفها إن أردت الاحتفاظ بها.</value>
+  </data>
+  <data name="DeleteRuleOffIntro" xml:space="preserve">
+    <value>لا يمكن استعادة القاعدة «{0}». يبقى ما فعلته من قبل.</value>
+  </data>
+  <data name="RuleName" xml:space="preserve">
+    <value>اسم القاعدة</value>
+  </data>
+  <data name="RulePressStep" xml:space="preserve">
+    <value>اضغط خطوة لتغييرها.</value>
+  </data>
+  <data name="SaveNewRule" xml:space="preserve">
+    <value>حفظ وتفعيل</value>
+  </data>
+  <data name="AddRuleAction" xml:space="preserve">
+    <value>إضافة إجراء</value>
+  </data>
+  <data name="RemoveRuleAction" xml:space="preserve">
+    <value>إزالة الإجراء</value>
+  </data>
+  <data name="RuleTriggerTitle" xml:space="preserve">
+    <value>ما يشغّلها</value>
+  </data>
+  <data name="RuleActionTitle" xml:space="preserve">
+    <value>ما تفعله</value>
+  </data>
+  <data name="RuleGroupProject" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="RuleGroupSections" xml:space="preserve">
+    <value>الأقسام</value>
+  </data>
+  <data name="RuleGroupStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="RuleSection" xml:space="preserve">
+    <value>القسم</value>
+  </data>
+  <data name="RuleStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="RuleChooseSection" xml:space="preserve">
+    <value>اختر قسمًا</value>
+  </data>
+  <data name="RuleChooseStatus" xml:space="preserve">
+    <value>اختر حالة</value>
+  </data>
+  <data name="RuleNoSections" xml:space="preserve">
+    <value>لا أقسام في هذا المشروع بعد.</value>
+  </data>
+  <data name="RuleTriggerToChoose" xml:space="preserve">
+    <value>اختر ما يشغّلها</value>
+  </data>
+  <data name="RuleActionToChoose" xml:space="preserve">
+    <value>اختر ما تفعله</value>
+  </data>
+  <data name="RuleTriggerKindAddedToProjectAny" xml:space="preserve">
+    <value>تُضاف مهمة إلى المشروع</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionAny" xml:space="preserve">
+    <value>تنتقل مهمة إلى أي قسم</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionChosen" xml:space="preserve">
+    <value>تنتقل مهمة إلى قسم تختاره</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetAny" xml:space="preserve">
+    <value>تأخذ مهمة أي حالة</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetChosen" xml:space="preserve">
+    <value>تأخذ مهمة حالة تختارها</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetAnyCompleted" xml:space="preserve">
+    <value>تأخذ مهمة أي حالة مكتملة</value>
+  </data>
+  <data name="RuleTriggerMovedTo" xml:space="preserve">
+    <value>تنتقل مهمة إلى القسم «{0}»</value>
+  </data>
+  <data name="RuleTriggerSectionRemoved" xml:space="preserve">
+    <value>تنتقل مهمة إلى قسم أُزيل</value>
+  </data>
+  <data name="RuleTriggerStatusIs" xml:space="preserve">
+    <value>تأخذ مهمة الحالة «{0}»</value>
+  </data>
+  <data name="RuleActionKindMoveToSection" xml:space="preserve">
+    <value>انقل المهمة إلى قسم تختاره</value>
+  </data>
+  <data name="RuleActionKindSetStatus" xml:space="preserve">
+    <value>غيّر حالة المهمة إلى حالة تختارها</value>
+  </data>
+  <data name="RuleActionMoveTo" xml:space="preserve">
+    <value>انقل المهمة إلى القسم «{0}»</value>
+  </data>
+  <data name="RuleActionSectionRemoved" xml:space="preserve">
+    <value>انقل المهمة إلى قسم أُزيل</value>
+  </data>
+  <data name="RuleActionSetTo" xml:space="preserve">
+    <value>غيّر حالة المهمة إلى «{0}»</value>
+  </data>
+  <data name="ARule" xml:space="preserve">
+    <value>إحدى القواعد</value>
+  </data>
+  <data name="RuleWhoStarted" xml:space="preserve">
+    <value>من شغّلها</value>
+  </data>
+  <data name="RuleStartedBy" xml:space="preserve">
+    <value>شغّلها تغيير من {0}</value>
+  </data>
+  <data name="LeaveUnsavedTitle" xml:space="preserve">
+    <value>المغادرة دون حفظ؟</value>
+  </data>
+  <data name="LeaveUnsavedIntro" xml:space="preserve">
+    <value>ستفقد تغييراتك هنا.</value>
+  </data>
+  <data name="LeaveUnsaved" xml:space="preserve">
+    <value>مغادرة</value>
+  </data>
+  <data name="KeepEditing" xml:space="preserve">
+    <value>متابعة التعديل</value>
+  </data>
+  <data name="ProjectActivityRuleMade" xml:space="preserve">
+    <value>أنشأ القاعدة «{0}»</value>
+  </data>
+  <data name="ProjectActivityRuleChanged" xml:space="preserve">
+    <value>غيّر القاعدة «{0}»</value>
+  </data>
+  <data name="ProjectActivityRuleSwitchedOn" xml:space="preserve">
+    <value>فعّل القاعدة «{0}»</value>
+  </data>
+  <data name="ProjectActivityRuleSwitchedOff" xml:space="preserve">
+    <value>أوقف القاعدة «{0}»</value>
+  </data>
+  <data name="ProjectActivityRuleDeleted" xml:space="preserve">
+    <value>حذف القاعدة «{0}»</value>
+  </data>
+  <data name="RefusalUnknownRule" xml:space="preserve">
+    <value>هذه القاعدة غير موجودة.</value>
+  </data>
+  <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
+    <value>لا ينشئ قواعد المشروع ولا يغيّرها إلا من يعمل على مشاريع الفريق المالك. ولا يستطيع ذلك أي وكيل.</value>
+  </data>
+  <data name="RefusalMissingRuleName" xml:space="preserve">
+    <value>أدخل اسم القاعدة.</value>
+  </data>
+  <data name="RefusalIncompleteRule" xml:space="preserve">
+    <value>اختر ما ينقص أولًا.</value>
+  </data>
+  <data name="RefusalTooManyRules" xml:space="preserve">
+    <value>لا يزيد المشروع على 50 قاعدة.</value>
+  </data>
+  <data name="RefusalTooManyRuleActions" xml:space="preserve">
+    <value>لا تزيد القاعدة على 20 إجراءً.</value>
+  </data>
+  <data name="RuleQuoted" xml:space="preserve">
+    <value>«{0}»</value>
   </data>
 </root>

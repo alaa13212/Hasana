@@ -125,13 +125,15 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
 
     private async Task<IReadOnlyList<ProjectActivityView>> ReadActivityAsync(long projectId, int? count, CancellationToken cancellationToken)
     {
-        IQueryable<ProjectActivity> newestFirst = db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner).Include(entry => entry.RolePerson)
+        IQueryable<ProjectActivity> newestFirst = db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner).Include(entry => entry.RolePerson).Include(entry => entry.Rule)
             .Where(entry => entry.ProjectId == projectId)
             .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id);
         List<ProjectActivity> entries = await (count is { } take ? newestFirst.Take(take) : newestFirst).ToListAsync(cancellationToken);
         long[] ids = entries.Where(entry => entry.Kind == ProjectActivityKind.DescriptionChanged).Select(entry => entry.Id).ToArray();
         Dictionary<long, long> revisions = await db.ProjectDescriptionRevisions.AsNoTracking().Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
-        return entries.Select(entry => ProjectActivityView.From(entry, revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null)).ToList();
+        IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(await visibility.GetScopeAsync(cancellationToken), entries.Select(entry => entry.RuleId), cancellationToken);
+        return entries.Select(entry => ProjectActivityView.From(entry,
+            new ProjectActivityReadout(revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null, entry.RuleId is { } ruleId && rules.Contains(ruleId)))).ToList();
     }
 }

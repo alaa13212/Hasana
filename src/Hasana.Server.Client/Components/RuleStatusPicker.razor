@@ -1,0 +1,26 @@
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionPicker TValue="WorkStatus?" Id="@Id" Label="@Localizer["RuleStatus"]" Items="Items" ItemText="@(status => status is { } named ? Localizer.Name(named) : Localizer["RuleChooseStatus"])"
+              Value="Value" ValueChanged="ValueChanged"/>
+
+@code {
+    /// <summary>The select's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The statuses to choose from.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WorkStatus> Statuses { get; set; } = [];
+
+    /// <summary>The status chosen; null for none yet.</summary>
+    [Parameter]
+    public WorkStatus? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<WorkStatus?> ValueChanged { get; set; }
+
+    /// <summary>The statuses, after words that ask for one while none is chosen.</summary>
+    private IReadOnlyList<WorkStatus?> Items => Value is null ? [null, .. Statuses] : [.. Statuses];
+}

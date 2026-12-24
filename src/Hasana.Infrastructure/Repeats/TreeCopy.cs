@@ -184,7 +184,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         {
             TaskActivity entry = activity.Record(_copies[original.Id], new ActivityChange(ActivityKind.CreatedByRepeat, To: original.Name, TargetId: original.Id));
             if (creations.TryGetValue(original.Id, out TaskActivity? creation))
-                (entry.ActorId, entry.ActorKind) = (creation.ActorId, creation.ActorKind);
+                (entry.ActorId, entry.ActorKind, entry.RuleId, entry.SetOffByKind, entry.SetOffById) = (creation.ActorId, creation.ActorKind, creation.RuleId, creation.SetOffByKind, creation.SetOffById);
         }
     }
 }

@@ -273,4 +273,7 @@
   <data name="PortfolioPrivate" xml:space="preserve">
     <value>a private portfolio of {0}</value>
   </data>
+  <data name="ARule" xml:space="preserve">
+    <value>A rule</value>
+  </data>
 </root>

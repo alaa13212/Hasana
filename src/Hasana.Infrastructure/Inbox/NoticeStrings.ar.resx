@@ -273,4 +273,7 @@
   <data name="PortfolioPrivate" xml:space="preserve">
     <value>محفظة خاصة لفريق {0}</value>
   </data>
+  <data name="ARule" xml:space="preserve">
+    <value>إحدى القواعد</value>
+  </data>
 </root>

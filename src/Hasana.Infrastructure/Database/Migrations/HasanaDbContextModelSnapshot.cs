@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224053732_AddHomePages";
+    public override string LastMigrationId => "20261224054025_AddProjectRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -174,6 +174,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("reason");
 
+                b.Property<long?>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
+                b.Property<long?>("SetOffById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("set_off_by_id");
+
+                b.Property<int?>("SetOffByKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("set_off_by_kind");
+
                 b.Property<long?>("TargetId")
                     .HasColumnType("bigint")
                     .HasColumnName("target_id");
@@ -192,6 +204,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ActorId")
                     .HasDatabaseName("ix_task_activities_actor_id");
+
+                b.HasIndex("RuleId")
+                    .HasDatabaseName("ix_task_activities_rule_id");
+
+                b.HasIndex("SetOffById")
+                    .HasDatabaseName("ix_task_activities_set_off_by_id");
 
                 b.HasIndex("TaskId", "At")
                     .HasDatabaseName("ix_task_activities_task_id_at");
@@ -3367,6 +3385,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("role_person_id");
 
+                b.Property<long?>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
                 b.Property<int?>("ToCadence")
                     .HasColumnType("integer")
                     .HasColumnName("to_cadence");
@@ -3403,6 +3425,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("RolePersonId")
                     .HasDatabaseName("ix_project_activities_role_person_id");
+
+                b.HasIndex("RuleId")
+                    .HasDatabaseName("ix_project_activities_rule_id");
 
                 b.HasIndex("ToOwnerId")
                     .HasDatabaseName("ix_project_activities_to_owner_id");
@@ -4725,6 +4750,135 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_work_reviews_task_id");
 
                 b.ToTable("work_reviews");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.Rule", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<bool>("IsOn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_on");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<string>("TriggerChoice")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("trigger_choice");
+
+                b.Property<string>("TriggerKind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("trigger_kind");
+
+                b.Property<long?>("TriggerSectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("trigger_section_id");
+
+                b.Property<string>("TriggerStatus")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("trigger_status");
+
+                b.HasKey("Id")
+                    .HasName("pk_rules");
+
+                b.HasIndex("TriggerSectionId")
+                    .HasDatabaseName("ix_rules_trigger_section_id");
+
+                b.HasIndex("ProjectId", "Position")
+                    .HasDatabaseName("ix_rules_project_id_position");
+
+                b.ToTable("rules");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleAction", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<long>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
+                b.Property<long?>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
+                b.Property<string>("Status")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.HasKey("Id")
+                    .HasName("pk_rule_actions");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_rule_actions_section_id");
+
+                b.HasIndex("RuleId", "Position")
+                    .HasDatabaseName("ix_rule_actions_rule_id_position");
+
+                b.ToTable("rule_actions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleProgress", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("ActionPosition")
+                    .HasColumnType("integer")
+                    .HasColumnName("action_position");
+
+                b.Property<int>("RulePlace")
+                    .HasColumnType("integer")
+                    .HasColumnName("rule_place");
+
+                b.HasKey("Id")
+                    .HasName("pk_rule_progress");
+
+                b.ToTable("rule_progress");
             });
 
         modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>
@@ -6616,6 +6770,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_task_activities_people_actor_id");
 
+                b.HasOne("Hasana.Domain.Rules.Rule", "Rule")
+                    .WithMany()
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_task_activities_rules_rule_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "SetOffBy")
+                    .WithMany()
+                    .HasForeignKey("SetOffById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_task_activities_people_set_off_by_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
                     .WithMany()
                     .HasForeignKey("TaskId")
@@ -6624,6 +6790,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_task_activities_tasks_task_id");
 
                 b.Navigation("Actor");
+
+                b.Navigation("Rule");
+
+                b.Navigation("SetOffBy");
 
                 b.Navigation("Task");
             });
@@ -7790,6 +7960,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("RolePersonId")
                     .HasConstraintName("fk_project_activities_people_role_person_id");
 
+                b.HasOne("Hasana.Domain.Rules.Rule", "Rule")
+                    .WithMany()
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_project_activities_rules_rule_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "ToOwner")
                     .WithMany()
                     .HasForeignKey("ToOwnerId")
@@ -7802,6 +7978,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Project");
 
                 b.Navigation("RolePerson");
+
+                b.Navigation("Rule");
 
                 b.Navigation("ToOwner");
             });
@@ -8356,6 +8534,46 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_work_reviews_tasks_task_id");
 
                 b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.Rule", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rules_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Projects.Section", "TriggerSection")
+                    .WithMany()
+                    .HasForeignKey("TriggerSectionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_rules_sections_trigger_section_id");
+
+                b.Navigation("Project");
+
+                b.Navigation("TriggerSection");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleAction", b =>
+            {
+                b.HasOne("Hasana.Domain.Rules.Rule", "Rule")
+                    .WithMany("Actions")
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_actions_rules_rule_id");
+
+                b.HasOne("Hasana.Domain.Projects.Section", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_rule_actions_sections_section_id");
+
+                b.Navigation("Rule");
+
+                b.Navigation("Section");
             });
 
         modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>
@@ -9201,6 +9419,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Reviews.WorkReview", b =>
             {
                 b.Navigation("Deliverables");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.Rule", b =>
+            {
+                b.Navigation("Actions");
             });
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>

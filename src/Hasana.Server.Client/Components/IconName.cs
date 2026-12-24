@@ -135,4 +135,5 @@ public enum IconName
     Keyboard,
     IndentIncrease,
     IndentDecrease,
+    Bolt,
 }

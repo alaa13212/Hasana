@@ -17,7 +17,7 @@
     </Facts>
     <Actions>
         <div class="widget-menu">
-            <MoreActionsMenu Id="@($"{Prefix}-actions")" AriaLabel="@Localizer["WidgetActions", Name.Isolated()]" @bind-IsOpen="_isMenuOpen">
+            <MoreActionsMenu Id="@($"{Prefix}-actions")" Name="@Name" @bind-IsOpen="_isMenuOpen">
                 @WidthChoice(false)
                 @WidthChoice(true)
                 <ActionButton Id="@($"{Prefix}-up")" Class="btn-ghost btn-sm" LeadingIcon="IconName.ArrowUp" Text="@Localizer["MoveUp"]" IsDisabled="Slot.Previous is null" OnClick="() => NudgeAsync(true)"/>
