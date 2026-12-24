@@ -6,6 +6,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.TaskTemplates;
 using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
@@ -13,6 +14,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -108,6 +110,29 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
         GoalDetail detail = await goals.GetGoalAsync(goal, Ct);
         Assert.Null(detail.Owner);
         Assert.Equal((GoalActivityKind.OwnerChanged, ActorKind.Hasana, admin?.Id), (detail.LatestActivity[0].Kind, detail.LatestActivity[0].Actor.Kind, detail.LatestActivity[0].FromOwner?.Id));
+    }
+
+    [Fact]
+    public async Task Someone_who_stops_being_workspace_admin_loses_their_standing_entries_in_a_project_they_read_only_as_one()
+    {
+        await SwitchToGroupsAsync(Map("art-leads", (_art, TeamRole.Lead)));
+        CookieContainer lead = new();
+        await _server.SignInThroughProviderAsync(lead, new ProviderAccount("omar-at-provider", "omar@alnoor.example", Name: "Omar Haddad", Groups: ["art-leads"]));
+        CookieContainer sara = new();
+        long former = (await _server.SignInThroughProviderAsync(sara, SARA with { Groups = ["directory-admins"] }))!.Id;
+        IProjectService projects = _server.Api<IProjectService>(lead);
+        ITaskTemplateService templates = _server.Api<ITaskTemplateService>(lead);
+        long project = await projects.CreateProjectAsync(new NewProjectForm { Name = "Spring release", TeamId = _art, Visibility = ItemVisibility.Private }, Ct);
+        await projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = project, RequiredReviewerIds = [former] }, Ct);
+        TaskTemplateForm form = TaskTemplateForm.From(await templates.GetTemplateAsync(await templates.CreateTemplateAsync(new NewTaskTemplateForm { ProjectId = project, Name = "Launch" }, Ct), Ct));
+        form.Tasks[0].FollowerIds = [former];
+        await templates.ChangeTemplateAsync(form, Ct);
+
+        await _server.SignInThroughProviderAsync(sara, SARA);
+
+        await using HasanaDbContext db = _server.OpenDatabase();
+        Assert.False(await db.ProjectRequiredReviewers.AnyAsync(rule => rule.PersonId == former, Ct));
+        Assert.False(await db.TemplateTaskFollowers.AnyAsync(follower => follower.PersonId == former, Ct));
     }
 
     [Fact]

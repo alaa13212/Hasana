@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Deletion;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
@@ -15,6 +16,8 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectSettingsPageTests : LocalisedContextBase
 {
+    private static readonly PersonSummary OMAR = new(4242, "Omar Haddad", "omar@alnoor.example");
+
     private readonly StubChangeFeed _feed = new();
 
     public ProjectSettingsPageTests()
@@ -203,6 +206,31 @@ public sealed class ProjectSettingsPageTests : LocalisedContextBase
 
         Assert.Equal("1", page.Find("#project-visibility").GetAttribute("value"));
     }
+
+    [Fact]
+    public async Task A_member_removed_on_the_page_is_not_sent_again_as_Required_reviewer_while_a_change_being_made_to_the_rules_stays()
+    {
+        UseLanguage("en");
+        Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), DefaultServerAnswers.LAUNCH_SETTINGS with { Visibility = ItemVisibility.Private });
+        Server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default), [new ProjectMemberSummary(OMAR.Id, OMAR.Name)]);
+        AnswerRules(DefaultServerAnswers.SARA, OMAR);
+        IRenderedComponent<ProjectSettingsPage> page = Show();
+        page.Find("#approval-completes").Change(false);
+        page.Find($"#required-reviewers-remove-{DefaultServerAnswers.SARA.Id}").Click();
+
+        AnswerRules(DefaultServerAnswers.SARA);
+        page.Find($"#remove-project-member-{OMAR.Id}").Click();
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.DoesNotContain(OMAR.Name, page.Find("#review-rules").TextContent, StringComparison.Ordinal);
+        page.Find("#edit-review-rules-form").Submit();
+        ReviewRulesForm sent = Assert.Single(Server.Sent<IProjectService, ReviewRulesForm>(service => service.SetReviewRulesAsync(default!, default)));
+        Assert.False(sent.ShouldCompleteOnApproval);
+        Assert.Empty(sent.RequiredReviewerIds);
+    }
+
+    private void AnswerRules(params PersonSummary[] required) =>
+        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, required, true));
 
     private IRenderedComponent<ProjectSettingsPage> Show() =>
         Render<ProjectSettingsPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH));

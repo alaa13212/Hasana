@@ -1,3 +1,5 @@
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
@@ -10,7 +12,7 @@
         @if (_rules is { CanEdit: true })
         {
             <FormDialog Id="edit-review-rules" Title="@Localizer["EditReviewRules"]" SubmitText="@Localizer["SaveReviewRules"]" ButtonIcon="IconName.Pencil" Model="_form"
-                        Send="SaveAsync" OnAccepted="LoadAsync">
+                        Send="SaveAsync" OnAccepted="ReloadAsync">
                 <ToggleField Id="approval-completes" Label="@Localizer["ApprovalCompletesTask"]" @bind-Value="_form.ShouldCompleteOnApproval"/>
                 <ToggleField Id="stale-approvals-count" Label="@Localizer["StaleApprovalsCount"]" @bind-Value="_form.ShouldCountStaleApprovals"/>
                 <ToggleField Id="merge-required" Label="@Localizer["MustBeMerged"]" @bind-Value="_form.ShouldRequireMerge"/>
@@ -52,6 +54,7 @@
 @code {
     private readonly ReviewRulesForm _form = new();
     private ProjectReviewRules? _rules;
+    private ReviewRulesForm? _filledFrom;
     private IReadOnlyList<PersonSummary> _people = [];
 
     /// <summary>The id of the project whose rules are shown.</summary>
@@ -62,18 +65,23 @@
     [Parameter, EditorRequired]
     public string TeamName { get; set; } = string.Empty;
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
+    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Project, ProjectId)];
 
-    private async Task LoadAsync()
+    protected override ReadSource LoadsFor => new(this, ProjectId);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _rules = await ProjectService.GetReviewRulesAsync(ProjectId, CancellationToken.None);
-        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
-        _form.ProjectId = ProjectId;
-        _form.ShouldCompleteOnApproval = _rules.ShouldCompleteOnApproval;
-        _form.ShouldCountStaleApprovals = _rules.ShouldCountStaleApprovals;
-        _form.ShouldRequireMerge = _rules.ShouldRequireMerge;
-        _form.RequiredReviewerIds = _rules.RequiredReviewers.Select(person => person.Id).ToList();
+        ProjectReviewRules rules = await ProjectService.GetReviewRulesAsync(ProjectId, cancellationToken);
+        _people = await TeamService.GetPeopleAsync(cancellationToken);
+        _rules = rules;
+        ReviewRulesForm standing = ReviewRulesForm.Of(ProjectId, rules);
+        _form.Follow(_filledFrom ?? _form, standing);
+        _filledFrom = standing;
     }
 
-    private Task SaveAsync(ReviewRulesForm form) => ProjectService.SetReviewRulesAsync(form, CancellationToken.None);
+    private async Task SaveAsync(ReviewRulesForm form)
+    {
+        await ProjectService.SetReviewRulesAsync(form, CancellationToken.None);
+        _filledFrom = null;
+    }
 }

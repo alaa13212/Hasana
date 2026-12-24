@@ -29,7 +29,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -183,9 +183,13 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long personId = form.PersonId!.Value;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            await changes.DeleteInBulkAsync(db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId),
+            IQueryable<ProjectMember> removed = db.ProjectMembers.Where(member => member.ProjectId == form.ProjectId && member.PersonId == personId);
+            if (!await removed.AnyAsync(cancellationToken))
+                return;
+
+            await changes.DeleteInBulkAsync(removed,
                 await reach.ProjectAccessAsync(db, form.ProjectId, cancellationToken), cancellationToken);
-            await roles.DropAsync(role => role.ProjectId == form.ProjectId && role.PersonId == personId, cancellationToken);
+            await standing.DropUnreadableAsync(entry => entry.ProjectId == form.ProjectId && entry.PersonId == personId, cancellationToken);
         }, cancellationToken);
     }
 
@@ -218,14 +222,15 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             ItemVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
-            if (previous != form.Visibility)
-                activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous, form.Visibility));
+            if (previous == form.Visibility)
+                return;
 
+            activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous, form.Visibility));
             await changes.UpdateInBulkAsync(
                 new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
                     setters => setters.SetProperty(project => project.Visibility, form.Visibility),
                     await reach.ProjectAccessAsync(db, form.ProjectId, cancellationToken)), cancellationToken);
-            await roles.DropAsync(role => role.ProjectId == form.ProjectId, cancellationToken);
+            await standing.DropUnreadableAsync(entry => entry.ProjectId == form.ProjectId, cancellationToken);
             if (form.Visibility == ItemVisibility.Public)
                 await accessRequests.SettleItemAsync(AccessItem.OfProject(form.ProjectId), cancellationToken);
         }, cancellationToken);

@@ -6798,6 +6798,9 @@
   <data name="LeftOutMembers" xml:space="preserve">
     <value>Not added because they are deactivated: {0}</value>
   </data>
+  <data name="LeftOutFollowers" xml:space="preserve">
+    <value>Not added as followers because they are deactivated or can't read the project: {0}</value>
+  </data>
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>Not added to portfolios you can't change: {0}</value>
   </data>
