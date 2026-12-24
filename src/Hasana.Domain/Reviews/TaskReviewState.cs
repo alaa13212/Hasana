@@ -68,12 +68,26 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
         return names is [{ Length: > 0 } name] ? name : null;
     }
 
-    /// <summary>Notes on <paramref name="task" />, whose reviews these are, and on every deliverable who is waited for.</summary>
-    public void NoteAwaitedOn(TaskItem task)
+    /// <summary>
+    ///     Notes on <paramref name="task" />, whose reviews these are, and on every deliverable who is waited for, and keeps the record of who was
+    ///     asked as it stands at <paramref name="now" />.
+    /// </summary>
+    public void NoteAwaitedOn(TaskItem task, DateTimeOffset now)
     {
         task.PendingTypeName = PendingTypeName(task.Status);
         NoteAwaited();
         task.IsWithReviewers = IsWithReviewers && !task.IsClosed;
+        NoteAsks(new AskMoment(task, now));
+    }
+
+    /// <summary>Keeps the record of who was asked in every round, as <see cref="NoteAwaited" /> last noted.</summary>
+    public void NoteAsks(AskMoment moment)
+    {
+        foreach (Deliverable deliverable in Work?.Deliverables ?? [])
+            deliverable.NoteAsks(moment);
+
+        foreach (DecisionRequest request in DecisionRequests)
+            request.NoteAsks(moment);
     }
 
     /// <summary>Notes on every deliverable who is waited for.</summary>

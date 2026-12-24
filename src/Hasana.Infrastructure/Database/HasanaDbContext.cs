@@ -225,6 +225,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<DecisionRequest> DecisionRequests => Set<DecisionRequest>();
 
+    public DbSet<RoundAsk> RoundAsks => Set<RoundAsk>();
+
     public DbSet<DecisionRound> DecisionRounds => Set<DecisionRound>();
 
     public DbSet<DecisionOption> DecisionOptions => Set<DecisionOption>();

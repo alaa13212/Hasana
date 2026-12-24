@@ -17,9 +17,9 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;
-using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 
@@ -313,6 +313,24 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((ReviewOutcome.Approved, WorkStatus.Approved), ((await OnlyAsync()).Outcome, (await DetailAsync()).Status));
     }
 
+    [Fact]
+    public async Task GitHub_is_asked_once_a_round_and_a_merge_ends_its_ask_as_answered()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.State = "CLOSED";
+        await DeliverAsync("pull_request.closed", pull);
+        pull.State = "OPEN";
+        await DeliverAsync("pull_request.closed", pull);
+        Assert.Equal([AskEnding.Answered, null], await GitHubAsksAsync());
+
+        pull.State = "MERGED";
+        await DeliverAsync("pull_request.closed", pull);
+
+        Assert.Equal([AskEnding.Answered, AskEnding.Answered], await GitHubAsksAsync());
+    }
+
     [Theory]
     [InlineData(null, false, ReviewOutcome.Approved)]
     [InlineData(2, false, ReviewOutcome.Pending)]
@@ -435,6 +453,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await ChangeAsync(named);
 
         DeliverableView taken = await OnlyAsync();
+        Assert.Equal([AskEnding.TakenBack], await GitHubAsksAsync());
         Assert.Equal((false, 2), (taken.PullRequest!.IsDeciding, taken.Rounds.Count));
         Assert.Equal(["Sara Nasser"], taken.WaitingOn.Select(person => person.Name));
     }
@@ -667,6 +686,13 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         new() { TeamId = _art, Id = kind.Id, Name = kind.Name, Carries = kind.Carries, Icon = kind.Icon, IsOffered = isOffered };
 
     private DeliverableForm Linked(FakePullRequest pull) => new() { PullRequestUrl = pull.Url, KindId = _pullKind };
+
+    /// <summary>How each ask of GitHub ended, the oldest first; null for one still waiting.</summary>
+    private async Task<List<AskEnding?>> GitHubAsksAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        return await db.RoundAsks.Where(ask => ask.PersonId == null && ask.TeamId == null).OrderBy(ask => ask.Id).Select(ask => ask.Ending).ToListAsync(Ct);
+    }
 
     private Task<GitHubSettings> ConnectAsync() => Settings(_workspace.Admin).SaveKeysAsync(Keys(), Ct);
 

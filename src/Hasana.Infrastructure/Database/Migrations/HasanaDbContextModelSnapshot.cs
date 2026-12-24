@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224011530_GroupMyTasksBySections";
+    public override string LastMigrationId => "20261224011644_AddRoundAsks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3838,6 +3838,85 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("review_verdicts");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Reviews.RoundAsk", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("AnsweredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("answered_at");
+
+                b.Property<DateTimeOffset>("AskedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("asked_at");
+
+                b.Property<long?>("DecisionRoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decision_round_id");
+
+                b.Property<DateOnly>("DueDate")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<string>("Ending")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("ending");
+
+                b.Property<bool>("IsFromImport")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_from_import");
+
+                b.Property<bool>("IsPassedOn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_passed_on");
+
+                b.Property<long?>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long?>("ReviewRoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("review_round_id");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_round_asks");
+
+                b.HasIndex("DecisionRoundId")
+                    .HasDatabaseName("ix_round_asks_decision_round_id");
+
+                b.HasIndex("ReviewRoundId")
+                    .HasDatabaseName("ix_round_asks_review_round_id");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_round_asks_task_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_round_asks_team_id");
+
+                b.HasIndex("PersonId", "AskedAt")
+                    .HasDatabaseName("ix_round_asks_person_id_asked_at");
+
+                b.ToTable("round_asks");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Reviews.WorkReview", b =>
             {
                 var id = b.Property<long>("Id")
@@ -6948,6 +7027,50 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Round");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Reviews.RoundAsk", b =>
+            {
+                b.HasOne("Hasana.Domain.Reviews.DecisionRound", "DecisionRound")
+                    .WithMany("Asks")
+                    .HasForeignKey("DecisionRoundId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_round_asks_decision_rounds_decision_round_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_round_asks_people_person_id");
+
+                b.HasOne("Hasana.Domain.Reviews.ReviewRound", "ReviewRound")
+                    .WithMany("Asks")
+                    .HasForeignKey("ReviewRoundId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_round_asks_review_rounds_review_round_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_round_asks_tasks_task_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_round_asks_teams_team_id");
+
+                b.Navigation("DecisionRound");
+
+                b.Navigation("Person");
+
+                b.Navigation("ReviewRound");
+
+                b.Navigation("Task");
+
+                b.Navigation("Team");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Reviews.WorkReview", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
@@ -7671,6 +7794,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionRound", b =>
             {
+                b.Navigation("Asks");
+
                 b.Navigation("Attachments");
 
                 b.Navigation("Options");
@@ -7687,6 +7812,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewRound", b =>
             {
+                b.Navigation("Asks");
+
                 b.Navigation("Attachments");
 
                 b.Navigation("GitHubReviews");
