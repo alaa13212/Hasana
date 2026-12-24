@@ -7933,7 +7933,7 @@
     <value>Use letter shortcuts</value>
   </data>
   <data name="LetterShortcutsHint" xml:space="preserve">
-    <value>Turn this off if single letters, G keys, / or ? get in the way of another tool. Ctrl keys, Esc, Enter and the arrows keep working.</value>
+    <value>Turn this off if single letters, G keys, /, ? or Shift pressed twice get in the way of another tool. Ctrl keys, Esc, Enter and the arrows keep working.</value>
   </data>
   <data name="ShortcutHint" xml:space="preserve">
     <value>Shortcut: {0}</value>
@@ -7946,6 +7946,33 @@
   </data>
   <data name="NameWithKey" xml:space="preserve">
     <value>{0} ({1})</value>
+  </data>
+  <data name="ShortcutOpenPalette" xml:space="preserve">
+    <value>Go to anything by name</value>
+  </data>
+  <data name="CommandPalette" xml:space="preserve">
+    <value>Command palette</value>
+  </data>
+  <data name="PalettePlaceholder" xml:space="preserve">
+    <value>Go to a page, project, task, person or team</value>
+  </data>
+  <data name="PalettePages" xml:space="preserve">
+    <value>Pages</value>
+  </data>
+  <data name="PaletteAccount" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="PaletteRecent" xml:space="preserve">
+    <value>Opened recently</value>
+  </data>
+  <data name="PaletteSearchFor" xml:space="preserve">
+    <value>Search for {0}</value>
+  </data>
+  <data name="PaletteNothing" xml:space="preserve">
+    <value>Nothing here has {0} in its name.</value>
+  </data>
+  <data name="PaletteFailed" xml:space="preserve">
+    <value>Couldn't look up names just now. Search may still find what you need.</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>Anywhere</value>

@@ -14,4 +14,6 @@ public static class KeyNames
     public const string ARROW_RIGHT = "ArrowRight";
 
     public const string ENTER = "Enter";
+
+    public const string SHIFT = "Shift";
 }

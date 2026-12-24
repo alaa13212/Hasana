@@ -3,6 +3,9 @@ import { keepOpening } from "./page.js";
 /** What a click acts on itself. */
 const INTERACTIVE = "a, button, input, summary, audio, video";
 
+/** A dialog that stands over what is being written and gives focus back to it. */
+export const INTERLUDE = "[data-interlude]";
+
 /** Moves focus to the text input with this id and selects all its text. */
 export function selectText(elementId) {
     const element = document.getElementById(elementId);
@@ -34,8 +37,12 @@ export function autoSave(elementId) {
 
     root.dataset.autoSave = "on";
     const started = new WeakMap();
+    const paused = new WeakSet();
     root.addEventListener("focusin", event => {
         const field = fieldOf(event.target);
+        if (paused.delete(field))
+            return;
+
         if (field.form?.classList.contains("autosave") && !(field !== event.target && started.has(field)))
             started.set(field, field.value);
     });
@@ -44,6 +51,11 @@ export function autoSave(elementId) {
         const form = field.form;
         if (!form?.classList.contains("autosave") || form.contains(event.relatedTarget))
             return;
+
+        if (event.relatedTarget?.closest(INTERLUDE)) {
+            paused.add(field);
+            return;
+        }
 
         const changed = started.has(field) && started.get(field) !== field.value;
         started.delete(field);
@@ -191,14 +203,48 @@ export function scrollToOpening(elementId) {
 /** Opens the dialog with this id over the page. */
 export function showDialog(elementId) {
     const dialog = document.getElementById(elementId);
-    if (dialog && !dialog.open)
-        dialog.showModal();
+    if (!dialog || dialog.open)
+        return;
+
+    if (dialog.matches(INTERLUDE))
+        keepCaret(dialog);
+
+    dialog.showModal();
+}
+
+/** Puts the caret or marked text of the field being written in back once the dialog closes and focus returns there, which moves it to the start. */
+function keepCaret(dialog) {
+    const field = document.activeElement;
+    const { selectionStart, selectionEnd, selectionDirection } = field;
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = getSelection();
+    dialog.addEventListener("close", () => {
+        if (document.activeElement !== field)
+            return;
+
+        if (typeof selectionStart === "number")
+            field.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+        else if (field.isContentEditable && field.contains(anchorNode) && field.contains(focusNode))
+            getSelection().setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    }, { once: true });
 }
 
 /** Scrolls the page until the element with this id is at its top, at once for whoever asked for less motion. */
 export function scrollIntoView(elementId) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     document.getElementById(elementId)?.scrollIntoView({ block: "start", behavior });
+}
+
+/** Scrolls the least that shows the whole element with this id. */
+export function reveal(elementId) {
+    document.getElementById(elementId)?.scrollIntoView({ block: "nearest" });
+}
+
+/** Closes every open dialog, the one on top first, and takes focus off what was being written, which saves it where leaving it does. */
+export function leaveDialogs() {
+    for (const dialog of [...document.querySelectorAll("dialog[open]")].reverse())
+        dialog.close();
+
+    document.activeElement?.blur();
 }
 
 /** Closes the dialog with this id. */

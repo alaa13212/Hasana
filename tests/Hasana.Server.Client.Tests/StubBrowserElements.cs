@@ -13,6 +13,9 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the dialogs the page closed.</summary>
     public List<string> ClosedDialogs { get; } = new();
 
+    /// <summary>How many times the page closed every dialog.</summary>
+    public int DialogsLeft { get; private set; }
+
     /// <summary>The ids of the dialogs the page opened.</summary>
     public List<string> OpenedDialogs { get; } = new();
 
@@ -60,6 +63,18 @@ internal sealed class StubBrowserElements : IBrowserElements
     public Task CloseDialogAsync(string elementId)
     {
         ClosedDialogs.Add(elementId);
+        return Task.CompletedTask;
+    }
+
+    public Task RevealAsync(string elementId)
+    {
+        Shown.Add(elementId);
+        return Task.CompletedTask;
+    }
+
+    public Task LeaveDialogsAsync()
+    {
+        DialogsLeft++;
         return Task.CompletedTask;
     }
 

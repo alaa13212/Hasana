@@ -1,0 +1,395 @@
+using AngleSharp.Dom;
+using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.Palette;
+using Hasana.Application.SignIn;
+using Hasana.Domain.Comments;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.Shortcuts;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class CommandPaletteTests : LocalisedContextBase
+{
+    private const string PALETTE = "#command-palette";
+    private const string FIELD = "#palette-text";
+    private const string RECENT_KEY = "hasana.recent.1";
+
+    private static readonly PaletteItem COVER = new() { Kind = PaletteKind.Task, Id = 118, Name = "Design the cover", Place = "Launch", ProjectId = 1 };
+
+    /// <summary>One item of each kind the server finds by name, in no order of its own.</summary>
+    private static readonly IReadOnlyList<PaletteItem> FOUND =
+    [
+        COVER,
+        new() { Kind = PaletteKind.Task, Id = 119, Name = "تصميم Design", IsClosed = true },
+        new() { Kind = PaletteKind.Portfolio, Id = 6, Name = "Design work" },
+        new() { Kind = PaletteKind.Person, Id = 10, Name = "Dina Design", Place = "dina@alnoor.example" },
+        new() { Kind = PaletteKind.Team, Id = 3, Name = "Design" },
+        new() { Kind = PaletteKind.Project, Id = 4, Name = "Design system", Place = "Design", IsClosed = true },
+    ];
+
+    private readonly StubBrowserElements _elements = new();
+    private readonly StubBrowserShortcuts _keyboard = new();
+    private readonly StubBrowserStorage _storage = new();
+    private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
+
+    private string Address
+    {
+        get
+        {
+            BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+            return navigation.ToBaseRelativePath(navigation.Uri);
+        }
+    }
+
+    public CommandPaletteTests()
+    {
+        Services.AddSingleton<IBrowserElements>(_elements);
+        Services.AddSingleton<IBrowserShortcuts>(_keyboard);
+        Services.AddSingleton<IBrowserStorage>(_storage);
+        Services.AddSingleton<TimeProvider>(_clock);
+    }
+
+    [Theory]
+    [InlineData("en", "Command palette", "Opened recently", "Pages", "G then H")]
+    [InlineData("ar", "لوحة الأوامر", "المفتوحة مؤخرًا", "الصفحات", "G ثم H")]
+    public async Task Before_typing_it_lists_what_was_opened_last_and_the_pages_with_their_keys(string code, string title, string recent, string pages, string home)
+    {
+        UseLanguage(code);
+        _storage.Values[RECENT_KEY] = "hasana:task/118 hasana:project/9 hasana:project/4";
+        AnswerFound([COVER, FOUND[^1], new PaletteItem { Kind = PaletteKind.Intake, Id = 3, Name = "Design" }]);
+
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        Assert.Equal(title, shell.Find(PALETTE).GetAttribute("aria-label"));
+        Assert.Equal([recent, pages], Headings(shell));
+        Assert.Equal(["Design the cover", "Design system"], Names(shell).Take(2));
+        Assert.Equal(7, Names(shell).Count);
+        Assert.Contains(home, Flat(Options(shell)[2].TextContent));
+        PaletteForm sent = Assert.Single(Sent());
+        Assert.Equal([new MentionLink(MentionKind.Task, 118), new MentionLink(MentionKind.Project, 9), new MentionLink(MentionKind.Project, 4)], sent.Recent);
+        AssertFitsAPhone(shell);
+    }
+
+    [Theory]
+    [InlineData("en", new[] { "Projects", "Teams", "People", "Tasks", "Portfolios" }, "Archived", "Closed", "Search for design", "6 results")]
+    [InlineData("ar", new[] { "المشاريع", "الفرق", "الأشخاص", "المهام", "المحافظ" }, "مؤرشف", "مغلقة", "البحث عن design", "6 نتائج")]
+    public async Task Typed_words_find_items_in_groups_of_a_fixed_order_with_Search_last(string code, string[] groups, string archived, string closed, string search, string count)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound(FOUND);
+
+        await SearchAsync(shell, "design");
+
+        Assert.Equal(groups, Headings(shell));
+        IReadOnlyList<IElement> options = Options(shell);
+        Assert.Equal(["Design system", "Design", "Dina Design", "Design the cover", "تصميم Design", "Design work"], Names(shell).SkipLast(1));
+        Assert.Equal(search, Plain(Names(shell)[^1]));
+        Assert.Contains(archived, options[0].TextContent);
+        Assert.Contains(closed, options[4].TextContent);
+        Assert.DoesNotContain(closed, options[3].TextContent);
+        Assert.Equal(count, shell.Find("#palette-status").TextContent);
+        AssertFitsAPhone(shell);
+    }
+
+    [Theory]
+    [InlineData(118, "projects/1?task=118")]
+    [InlineData(119, "my-tasks?task=119")]
+    [InlineData(6, "portfolios/6")]
+    [InlineData(10, "people/10")]
+    [InlineData(3, "teams/3")]
+    [InlineData(4, "projects/4")]
+    public async Task Picking_an_item_opens_its_page_and_leaves_every_dialog(long id, string address)
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([FOUND.Single(item => item.Id == id)]);
+        await SearchAsync(shell, "design");
+
+        await PressAsync(shell, KeyNames.ENTER);
+
+        Assert.Equal(address, Address);
+        Assert.Equal(1, _elements.DialogsLeft);
+        Assert.Empty(Options(shell));
+    }
+
+    [Fact]
+    public async Task Pages_show_at_once_and_what_the_server_finds_comes_below_without_moving_them()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        TaskCompletionSource<IReadOnlyList<PaletteItem>> held = Server.Hold<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default));
+
+        Task typing = shell.Find(FIELD).InputAsync("team");
+        shell.WaitForAssertion(() => Assert.Equal(["Pages"], Headings(shell)));
+        IReadOnlyList<string> before = Names(shell).SkipLast(1).ToList();
+        Assert.Equal("Teams", before[0]);
+        Assert.Equal("true", shell.Find("#palette-list").GetAttribute("aria-busy"));
+
+        await PressAsync(shell, KeyNames.ARROW_DOWN);
+        string? highlighted = shell.Find(FIELD).GetAttribute("aria-activedescendant");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        held.SetResult([new PaletteItem { Kind = PaletteKind.Team, Id = 3, Name = "Team One" }]);
+        await typing;
+
+        Assert.Equal([.. before, "Team One"], Names(shell).SkipLast(1));
+        Assert.Equal(highlighted, shell.Find(FIELD).GetAttribute("aria-activedescendant"));
+    }
+
+    [Fact]
+    public async Task Enter_pressed_before_the_names_arrive_opens_the_first_once_they_do()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([COVER]);
+        Task typing = shell.Find(FIELD).InputAsync("cover");
+
+        await PressAsync(shell, KeyNames.ENTER);
+        Assert.Equal(string.Empty, Address);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await typing;
+
+        Assert.Equal("projects/1?task=118", Address);
+    }
+
+    [Fact]
+    public async Task The_arrows_go_round_every_entry_and_the_last_one_searches()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([COVER]);
+        await SearchAsync(shell, " cover ");
+        Assert.Equal("palette-Task-118", shell.Find(FIELD).GetAttribute("aria-activedescendant"));
+
+        await PressAsync(shell, KeyNames.ARROW_UP);
+        Assert.Equal("palette-search", shell.Find(FIELD).GetAttribute("aria-activedescendant"));
+        Assert.Equal(["false", "true"], Options(shell).Select(option => option.GetAttribute("aria-selected")));
+        Assert.Equal("palette-search", _elements.Shown[^1]);
+        await PressAsync(shell, KeyNames.ARROW_DOWN);
+        Assert.Equal("palette-Task-118", shell.Find(FIELD).GetAttribute("aria-activedescendant"));
+
+        await PressAsync(shell, KeyNames.ARROW_UP);
+        await PressAsync(shell, KeyNames.ENTER);
+        Assert.Equal("search?q=cover", Address);
+    }
+
+    [Fact]
+    public async Task A_key_that_ends_a_word_being_composed_picks_nothing()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        await shell.Find(FIELD).KeyDownAsync(new KeyboardEventArgs { Key = KeyNames.ENTER, IsComposing = true });
+
+        Assert.Equal(0, _elements.DialogsLeft);
+    }
+
+    [Theory]
+    [InlineData("en", "Couldn't look up names just now. Search may still find what you need.")]
+    [InlineData("ar", "تعذّر البحث عن الأسماء الآن. قد يجد البحث ما تريده.")]
+    public async Task Names_that_fail_to_arrive_are_said_and_Search_still_works(string code, string failed)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        Server.Fault<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), new HttpRequestException("Offline"));
+
+        await SearchAsync(shell, "cover");
+
+        Assert.Equal(failed, shell.Find("#palette-status").TextContent);
+        Assert.Equal(failed, shell.Find(".palette-none").TextContent.Trim());
+        Assert.Equal("palette-search", shell.Find(FIELD).GetAttribute("aria-activedescendant"));
+    }
+
+    [Fact]
+    public async Task Intakes_and_saved_searches_that_fail_to_arrive_are_said()
+    {
+        const string FAILED = "Couldn't look up names just now. Search may still find what you need.";
+        Server.Fault<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), new HttpRequestException("Offline"));
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        Assert.Equal(FAILED, shell.Find("#palette-status").TextContent);
+        AnswerFound([]);
+
+        await SearchAsync(shell, "zzz");
+
+        Assert.Equal(FAILED, shell.Find(".palette-none").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Names_found_show_before_the_opening_read_answers()
+    {
+        TaskCompletionSource<IReadOnlyList<PaletteItem>> held = Server.Hold<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        Task opening = shell.InvokeAsync(() => _keyboard.PressAsync(Shortcut.OpenPalette));
+        AnswerFound([COVER]);
+
+        await SearchAsync(shell, "cover");
+        Assert.Equal(["Design the cover"], Names(shell).SkipLast(1));
+
+        held.SetResult([new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Cover late" }]);
+        await opening;
+        Assert.Equal(["Tasks", "Saved searches"], Headings(shell));
+    }
+
+    [Fact]
+    public async Task Signing_out_stands_below_the_names_found_and_waits_for_them()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([new PaletteItem { Kind = PaletteKind.Project, Id = 4, Name = "Signage" }]);
+        Task typing = shell.Find(FIELD).InputAsync("sign out");
+
+        await PressAsync(shell, KeyNames.ENTER);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await typing;
+
+        Assert.Equal("projects/4", Address);
+    }
+
+    [Theory]
+    [InlineData("en", "Nothing here has zzz in its name.")]
+    [InlineData("ar", "لا يوجد هنا ما يحمل zzz في اسمه.")]
+    public async Task Words_no_name_holds_say_so(string code, string nothing)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        await SearchAsync(shell, "zzz");
+
+        Assert.Equal(nothing, Plain(shell.Find("#palette-status").TextContent));
+        Assert.Equal(nothing, Plain(shell.Find(".palette-none").TextContent.Trim()));
+    }
+
+    [Theory]
+    [InlineData("en", "my ta", "my-tasks")]
+    [InlineData("ar", "مهامي", "my-tasks")]
+    [InlineData("ar", "my tasks", "my-tasks")]
+    [InlineData("ar", "connected agents", "connected-agents")]
+    [InlineData("en", "inbox snoozed", "inbox?view=snoozed")]
+    [InlineData("en", "deleted", "deleted")]
+    public async Task A_page_is_found_by_its_name_in_the_interface_language_and_in_English(string code, string text, string address)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        await SearchAsync(shell, text);
+        await PressAsync(shell, KeyNames.ENTER);
+
+        Assert.Equal(address, Address);
+    }
+
+    [Fact]
+    public async Task A_letter_many_pages_hold_lists_no_more_than_five_of_them()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        await SearchAsync(shell, "i");
+
+        Assert.Equal(5, shell.FindAll($"{PALETTE} [role=group]")[0].QuerySelectorAll("[role=option]").Length);
+    }
+
+    [Fact]
+    public async Task Admin_pages_are_found_by_workspace_admins_alone()
+    {
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, new SignedInPerson(2, "Omar Haddad", false, HasLetterShortcuts: true), false));
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        await SearchAsync(shell, "deleted");
+
+        Assert.Single(Options(shell));
+    }
+
+    [Theory]
+    [InlineData("keyboard", "shortcut-list")]
+    [InlineData("language", "language-dialog")]
+    public async Task The_shortcut_list_and_the_language_open_from_it(string text, string dialog)
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        await SearchAsync(shell, text);
+
+        await PressAsync(shell, KeyNames.ENTER);
+
+        Assert.Equal(["command-palette", dialog], _elements.OpenedDialogs);
+        Assert.NotNull(shell.Find($"dialog#{dialog}"));
+    }
+
+    [Fact]
+    public async Task A_person_signs_out_from_it()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        await SearchAsync(shell, "sign out");
+
+        await PressAsync(shell, KeyNames.ENTER);
+
+        Assert.Single(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
+    }
+
+    [Fact]
+    public async Task Own_Intakes_and_saved_searches_are_found_by_name()
+    {
+        AnswerFound([new PaletteItem { Kind = PaletteKind.Intake, Id = 3, Name = "Design" }, new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Design late" }]);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([]);
+
+        await SearchAsync(shell, "design");
+
+        Assert.Equal(["Intake", "Saved searches"], Headings(shell));
+        await PressAsync(shell, KeyNames.ARROW_DOWN);
+        await PressAsync(shell, KeyNames.ENTER);
+        Assert.Equal("search?saved=7", Address);
+    }
+
+    [Fact]
+    public async Task Opening_it_while_it_is_open_keeps_what_was_typed_and_opening_it_again_starts_anew()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        await SearchAsync(shell, "cover");
+
+        await shell.InvokeAsync(() => _keyboard.PressAsync(Shortcut.OpenPalette));
+        Assert.Equal("cover", shell.Find(FIELD).GetAttribute("value"));
+        Assert.Single(_elements.OpenedDialogs);
+
+        await shell.Find(PALETTE).TriggerEventAsync("onclose", EventArgs.Empty);
+        await shell.InvokeAsync(() => _keyboard.PressAsync(Shortcut.OpenPalette));
+        Assert.Equal(string.Empty, shell.Find(FIELD).GetAttribute("value"));
+        Assert.Equal(["Pages"], Headings(shell));
+    }
+
+    [Fact]
+    public async Task With_the_letters_off_the_pages_show_no_keys()
+    {
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, new SignedInPerson(2, "Omar Haddad", false, HasLetterShortcuts: false), false));
+
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        Assert.NotEmpty(Options(shell));
+        Assert.Empty(shell.FindAll($"{PALETTE} kbd"));
+    }
+
+    private static List<IElement> Options(IRenderedComponent<MainLayout> shell) => shell.FindAll($"{PALETTE} [role=option]").ToList();
+
+    private static List<string> Names(IRenderedComponent<MainLayout> shell) => shell.FindAll($"{PALETTE} .palette-name").Select(name => name.TextContent.Trim()).ToList();
+
+    private static List<string> Headings(IRenderedComponent<MainLayout> shell) => shell.FindAll($"{PALETTE} [role=group] > .palette-heading").Select(heading => heading.TextContent).ToList();
+
+    private static string Plain(string text) => text.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal);
+
+    private static Task PressAsync(IRenderedComponent<MainLayout> shell, string key) => shell.Find(FIELD).KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+    private void AnswerFound(IReadOnlyList<PaletteItem> found) => Server.Answer<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), found);
+
+    private IReadOnlyList<PaletteForm> Sent() => Server.Sent<IPaletteService, PaletteForm>(service => service.FindAsync(default!, default));
+
+    private async Task<IRenderedComponent<MainLayout>> OpenAsync()
+    {
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        await shell.InvokeAsync(() => _keyboard.PressAsync(Shortcut.OpenPalette));
+        return shell;
+    }
+
+    private async Task SearchAsync(IRenderedComponent<MainLayout> shell, string text)
+    {
+        Task typing = shell.Find(FIELD).InputAsync(text);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await typing;
+    }
+}

@@ -10,6 +10,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Comments
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Likes
@@ -18,6 +19,7 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
@@ -28,6 +30,7 @@
 @inject IOrganisationCalendar OrganisationCalendar
 @inject TimeProvider Clock
 @inject IBrowserDocument Document
+@inject IRecentItems Recent
 @inject IBrowserElements Elements
 @inject IChangeFeed LiveFeed
 @inject NavigationManager Navigation
@@ -450,6 +453,9 @@
             return;
 
         ResetName();
+        if (Me is not null)
+            await Recent.AddAsync(Me.Id, new MentionLink(MentionKind.Task, TaskId));
+
         await _description.ReadAsync(_task);
     }
 

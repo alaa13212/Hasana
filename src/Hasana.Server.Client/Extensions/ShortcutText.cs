@@ -30,10 +30,13 @@ public static class ShortcutText
         _ => key.Length == 1 ? key.ToUpperInvariant() : key,
     };
 
+    /// <summary>The first working key of <paramref name="shortcut" />; null while none works.</summary>
+    public static ShortcutKey? WorkingKeyOf(this IShortcuts shortcuts, Shortcut shortcut) => WorkingKeys(shortcuts, shortcut).FirstOrDefault();
+
     /// <summary>The hint that names the first working key of <paramref name="shortcut" />; null while none works.</summary>
     public static string? HintOf(this IStringLocalizer<Strings> localizer, IShortcuts shortcuts, Shortcut shortcut)
     {
-        if (WorkingKeys(shortcuts, shortcut).FirstOrDefault() is not { } key)
+        if (shortcuts.WorkingKeyOf(shortcut) is not { } key)
             return null;
 
         string caps = string.Join(JOINT, shortcuts.CapsOf(key));

@@ -1,0 +1,20 @@
+@using Hasana.Server.Client.Extensions
+@inject IShortcuts Shortcuts
+@inject IStringLocalizer<Strings> Localizer
+
+@(Key.After is { } first ? Localizer.WithUserText("ShortcutThen", Caps([ShortcutText.CapOf(first)]), Caps(Shortcuts.CapsOf(Key))) : Caps(Shortcuts.CapsOf(Key)))
+
+@code {
+    /// <summary>The key drawn as what is printed on it, after the key pressed before it.</summary>
+    [Parameter, EditorRequired]
+    public ShortcutKey Key { get; set; } = null!;
+
+    /// <summary>Keycaps held together, left to right in every language.</summary>
+    private static RenderFragment Caps(IReadOnlyList<string> caps) =>
+        @<bdi dir="ltr" class="shortcut-caps">
+            @foreach (string cap in caps)
+            {
+                <kbd @key="cap" class="kbd kbd-sm">@cap</kbd>
+            }
+        </bdi>;
+}

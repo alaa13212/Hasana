@@ -207,6 +207,9 @@
 
     private string WhyNotArranged => Localizer[IsFiltered ? "ClearFilterToReorder" : "SortByMyOrderToReorder"];
 
+    /// <summary>The address of My Tasks with the pane of the task <paramref name="taskId" /> open.</summary>
+    public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
+
     protected override async Task OnInitializedAsync() => DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)

@@ -1,9 +1,8 @@
 @using Hasana.Application.SignIn
-@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@inject ISignInService SignInService
+@using Hasana.Server.Client.Navigation
+@inject ISignOut Leaving
 @inject NavigationManager Navigation
-@inject IBrowserPush Push
 @inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 @implements IDisposable
@@ -49,7 +48,7 @@
                 <Icon Name="IconName.Keyboard" Class="size-4"/>
                 @Localizer["KeyboardShortcuts"]
             </button>
-            <button id="sign-out" type="button" class="btn btn-ghost btn-sm justify-start menu-last" @onclick="SignOutAsync">
+            <button id="sign-out" type="button" class="btn btn-ghost btn-sm justify-start menu-last" @onclick="Leaving.SignOutAsync">
                 <Icon Name="IconName.Logout" Class="size-4"/>
                 @Localizer["SignOut"]
             </button>
@@ -83,12 +82,5 @@
     {
         _isMenuOpen = false;
         StateHasChanged();
-    }
-
-    private async Task SignOutAsync()
-    {
-        await SignInService.SignOutAsync(CancellationToken.None);
-        await Push.EndAsync();
-        Navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
     }
 }

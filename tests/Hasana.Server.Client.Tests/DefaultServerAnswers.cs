@@ -22,6 +22,7 @@ using Hasana.Application.Localisation;
 using Hasana.Application.Likes;
 using Hasana.Application.MyWork;
 using Hasana.Application.PasswordResets;
+using Hasana.Application.Palette;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
@@ -505,6 +506,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISavedViewService>(service => service.RenameViewAsync(default!, default));
         server.Answer<ISavedViewService>(service => service.DeleteViewAsync(default!, default));
         server.Answer<ISavedViewService>(service => service.SetDefaultViewAsync(default!, default));
+        server.Answer<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), []);
         server.Answer<ISavedSearchService, IReadOnlyList<SavedSearchListing>>(service => service.GetSavedSearchesAsync(default), []);
         server.Answer<ISavedSearchService, FoundSavedSearch>(service => service.GetSavedSearchAsync(default, default), new FoundSavedSearch(null));
         server.Answer<ISavedSearchService, long>(service => service.SaveSearchAsync(default!, default), 60L);
