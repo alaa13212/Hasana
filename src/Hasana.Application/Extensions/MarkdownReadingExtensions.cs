@@ -1,4 +1,5 @@
 using System.Text;
+using Hasana.Application.RichText;
 using Hasana.Domain.Comments;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
@@ -12,10 +13,11 @@ public static class MarkdownReadingExtensions
 {
     private static readonly MarkdownPipeline PIPELINE = new MarkdownPipelineBuilder().UseStoredSyntax().Build();
 
-    /// <summary>Has <paramref name="pipeline" /> read what Rich text is stored as: CommonMark with tables and strikethrough, with raw HTML read as text.</summary>
+    /// <summary>Has <paramref name="pipeline" /> read what Rich text is stored as: CommonMark with tables, held to a limit, and strikethrough, with raw HTML read as text.</summary>
     public static MarkdownPipelineBuilder UseStoredSyntax(this MarkdownPipelineBuilder pipeline) => pipeline
         .DisableHtml()
         .UsePipeTables()
+        .Use<TableLimitExtension>()
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
         .UsePreciseSourceLocation();
 

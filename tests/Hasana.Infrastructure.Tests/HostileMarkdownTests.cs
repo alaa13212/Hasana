@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using Hasana.Application.Extensions;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
+using Markdig.Extensions.Tables;
 using Markdig.Syntax;
 
 namespace Hasana.Infrastructure.Tests;
@@ -10,6 +12,9 @@ public sealed class HostileMarkdownTests
 {
     private const int FILE_LENGTH = 1024 * 1024;
     private const int PART_LENGTH = 64 * 1024 - 2;
+
+    /// <summary>The most cells the tables of a hostile text here may have.</summary>
+    private const int MAX_CELLS = 60_000;
 
     private static readonly TimeSpan LIMIT = TimeSpan.FromMilliseconds(200);
 
@@ -69,4 +74,59 @@ public sealed class HostileMarkdownTests
         Assert.Throws<OperationCanceledException>(() => "a".ParseMarkdown(stopped));
         Assert.Throws<OperationCanceledException>(() => "a".ParseMarkdown(Ct).ToHtml(new Dictionary<MentionLink, LinkedItem>(), stopped));
     }
+
+    [Theory]
+    [MemberData(nameof(UnevenTables))]
+    public void A_text_whose_uneven_tables_need_too_many_cells_gets_few_of_them(string markdown)
+    {
+        Assert.InRange(markdown.ParseMarkdown().Descendants<TableCell>().Count(), 0, MAX_CELLS);
+        Assert.InRange(markdown.ParseMarkdown(Ct).Descendants<TableCell>().Count(), 0, MAX_CELLS);
+    }
+
+    [Fact]
+    public void A_table_that_needs_too_many_cells_stays_in_the_text_as_written()
+    {
+        string markdown = $"**Before**\n\n{Uneven(300, 400)}\n\n| a | b |\n|---|---|\n| 1 | 2 |";
+
+        string html = markdown.ParseMarkdown().ToHtml(new Dictionary<MentionLink, LinkedItem>(), Ct);
+
+        Assert.Equal(markdown, markdown.ToStoredMarkdown());
+        Assert.Contains("<strong>Before</strong>", html);
+        Assert.Contains(new string('|', 400), html);
+        Assert.Equal(4, markdown.ParseMarkdown().Descendants<TableCell>().Count());
+    }
+
+    [Theory]
+    [InlineData("| a | b | c | d | e |")]
+    [InlineData("| `||||||||||||||||||||||||||||||||||||||||` | b |")]
+    [InlineData(@"| \|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\| | b |")]
+    [InlineData("a | [b](https://example.com) | `c`")]
+    public void A_long_ordinary_table_stays_a_table(string row)
+    {
+        const int ROWS = 2_000;
+        string markdown = $"{string.Concat(Enumerable.Repeat("Words before it\n", 200))}\n| a | b |\n|---|---|\n| 1 | 2 |\n{string.Concat(Enumerable.Repeat(row + "\n", ROWS))}";
+
+        Table table = Assert.Single(markdown.ParseMarkdown().Descendants<Table>());
+
+        Assert.Equal(ROWS + 2, table.Count);
+    }
+
+    [Fact]
+    public void A_table_right_under_long_prose_stays_a_table()
+    {
+        string markdown = $"{string.Concat(Enumerable.Repeat("Words before it\n", 5_000))}| {string.Join(" | ", Enumerable.Repeat("a", 20))} |\n{string.Concat(Enumerable.Repeat("|---", 20))}|\n| 1 |";
+
+        Assert.Single(markdown.ParseMarkdown().Descendants<Table>());
+    }
+
+    public static TheoryData<string> UnevenTables() => new(
+        Uneven(300, 400),
+        string.Join("\n\n", Enumerable.Repeat(Uneven(150, 200), 10)),
+        $"> {Uneven(300, 400).Replace("\n", "\n> ")}",
+        $"a|b\n-|-\n{string.Concat(Enumerable.Repeat("|\n", 400))}{string.Concat(Enumerable.Repeat("| `\n` ", 400))}|",
+        $"a|b\n-|-\n{string.Concat(Enumerable.Repeat("|\n", 400))}{string.Concat(Enumerable.Repeat("|\\\n", 400))}|",
+        $"a|b\n-|-\n{string.Concat(Enumerable.Repeat("|\n", 300))}*{new string('|', 400)}*|");
+
+    /// <summary>A table of <paramref name="rows" /> rows without a cell and one of <paramref name="columns" />.</summary>
+    private static string Uneven(int rows, int columns) => $"a|b\n-|-\n{string.Concat(Enumerable.Repeat("|\n", rows))}{new string('|', columns)}";
 }

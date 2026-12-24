@@ -60,6 +60,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
     public async Task DescribeProjectAsync(ProjectDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
         string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>

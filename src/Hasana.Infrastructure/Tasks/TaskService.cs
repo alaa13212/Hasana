@@ -190,6 +190,7 @@ internal sealed class TaskService(
     public async Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
         string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
         long[] held = [form.TaskId, .. description.Value.Mentions().Except(seen.Mentions()).IdsOf(MentionKind.Task)];

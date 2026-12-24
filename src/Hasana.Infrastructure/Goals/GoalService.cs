@@ -123,6 +123,7 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
     public async Task DescribeAsync(GoalDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        await access.RequireChangeAsync(form.GoalId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
         string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
         await access.ChangeAsync(form.GoalId, async goal =>

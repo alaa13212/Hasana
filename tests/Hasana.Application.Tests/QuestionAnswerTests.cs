@@ -1,5 +1,8 @@
 using Hasana.Application.Forms;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tests;
 
@@ -37,6 +40,16 @@ public sealed class QuestionAnswerTests
         answer.Line = line;
 
         Assert.Equal(isOver, answer.IsOverCharacterLimit);
+    }
+
+    [Fact]
+    public void A_long_answer_with_no_room_in_a_description_is_refused_once_without_counting_what_shows()
+    {
+        QuestionAnswer answer = Answer(FormQuestionKind.LongText);
+
+        answer.Text = new string('a', TaskItem.MAX_DESCRIPTION_LENGTH + 1);
+
+        Assert.Equal(Refusal.AnswerTooLong, Assert.Single(RefusalRules.Check(answer)).Refusal);
     }
 
     private static QuestionAnswer Answer(FormQuestionKind kind) =>

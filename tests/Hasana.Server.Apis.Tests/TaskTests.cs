@@ -151,6 +151,31 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Who_may_not_change_the_task_is_refused_before_its_text_is_read()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        TestWorkspace.Member guest = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Guest));
+        TaskDescriptionForm form = new() { TaskId = id, Description = new string('a', TaskItem.MAX_DESCRIPTION_LENGTH + 1) };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => guest.Tasks.DescribeTaskAsync(form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => _mona.Tasks.DescribeTaskAsync(form, Ct));
+    }
+
+    [Fact]
+    public async Task A_description_with_a_table_of_too_many_cells_is_saved_and_edited_as_text()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        string table = $"a|b\n-|-\n{string.Concat(Enumerable.Repeat("|\n", 300))}{new string('|', 400)}";
+
+        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = table }, Ct);
+        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = $"{table}\n\nMore", PreviousDescription = table }, Ct);
+
+        TaskDetail task = await _mona.Tasks.GetTaskAsync(id, Ct);
+        Assert.Equal($"{table}\n\nMore", task.Description);
+        Assert.DoesNotContain("<table", task.DescriptionHtml);
+    }
+
+    [Fact]
     public async Task Editing_refuses_a_blank_name_an_overlong_description_and_an_unknown_task()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
