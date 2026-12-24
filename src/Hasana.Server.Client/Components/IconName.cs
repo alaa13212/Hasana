@@ -128,4 +128,5 @@ public enum IconName
     Language,
     PlugConnected,
     PersonOff,
+    Download,
 }

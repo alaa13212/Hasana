@@ -54,6 +54,9 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         if (isReopened && (transition.Reviews.Work?.HasPullRequest ?? false))
             await jobs.EnqueueAsync(new PullRequestRefresh(task.Id), cancellationToken);
 
+        if (isReopened && db.Entry(task).Property(item => item.ClosedAt).OriginalValue is { } closedAt && await places.ReopenAsync(task, closedAt, cancellationToken) is { } reopened)
+            record?.MovedPlaces.Add(reopened);
+
         if (isReopened)
             await dependencies.HoldAgainAsync(task, record, cancellationToken);
 

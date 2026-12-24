@@ -283,6 +283,19 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
     }
 
     [Fact]
+    public async Task A_picture_that_only_changed_its_size_shows_both_sizes()
+    {
+        long picture = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = _task }, "hero.png");
+        await _mona.DescribeAsync(_task, $"![](hasana:attachment/{picture}?size=small)");
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
+        await _mona.DescribeAsync(_task, $"![](hasana:attachment/{picture}?size=full)");
+
+        DescriptionDiff diff = await DiffOfAsync(_huda, (await DescriptionEntriesAsync())[0]);
+
+        Assert.Equal([(DiffKind.Same, "hero.png"), (DiffKind.Same, "?size="), (DiffKind.Removed, "small"), (DiffKind.Added, "full")], PartsOf(diff));
+    }
+
+    [Fact]
     public async Task A_link_definition_whose_target_holds_a_private_mention_shows_nothing_of_it()
     {
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));

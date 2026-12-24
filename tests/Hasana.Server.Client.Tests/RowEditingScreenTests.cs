@@ -126,7 +126,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
     public void My_tasks_offers_the_due_date_of_a_row_too()
     {
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([new MyTaskRow(TASKS.Tasks[1], null, true)], [], []));
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of(new MyTaskRow(TASKS.Tasks[1], null, true)));
 
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
 

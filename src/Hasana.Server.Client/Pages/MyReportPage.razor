@@ -127,6 +127,5 @@
     private string PeriodText(ReportPeriod period) => Localizer[$"ReportPeriod{period}"];
 
     /// <summary><paramref name="dates" /> as days and months, with the year where the day alone is not clear.</summary>
-    private string DatesText(ReportDates dates) =>
-        new DateRange(dates.From, dates.To).Join(day => Calendar?.Today is { } today ? day.ToDayAndMonth(today) : day.ToShortDate());
+    private string DatesText(ReportDates dates) => Localizer.ShortDates(new DateRange(dates.From, dates.To), Calendar);
 }

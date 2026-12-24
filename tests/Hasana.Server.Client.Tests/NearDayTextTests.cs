@@ -1,14 +1,18 @@
+using Hasana.Domain.Calendar;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class NearDayTextTests : LocalisedContextBase
 {
     private static readonly DateOnly TODAY = new(2026, 12, 8);
+
+    private readonly WorkingCalendar _calendar = new(new CalendarSettings([DayOfWeek.Sunday], "UTC"), new FakeTimeProvider(new DateTimeOffset(TODAY, new TimeOnly(9, 0), TimeSpan.Zero)));
 
     [Theory]
     [InlineData("en", 0, "Today")]
@@ -30,27 +34,43 @@ public sealed class NearDayTextTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", null, 0, "Today")]
-    [InlineData("en", null, -1, "Yesterday")]
-    [InlineData("en", null, 3, "Friday")]
+    [InlineData("en", null, 0, "8 Dec")]
+    [InlineData("en", null, 1, "9 Dec")]
     [InlineData("en", null, -3, "5 Dec")]
     [InlineData("en", null, 16, "24 Dec")]
-    [InlineData("en", null, 40, "17 Jan")]
+    [InlineData("en", null, 40, "17 Jan 2027")]
     [InlineData("en", null, 200, "26 Jun 2027")]
     [InlineData("en", 12, 21, "20 – 29 Dec")]
-    [InlineData("en", 1, 6, "Tomorrow – Mon")]
-    [InlineData("en", 21, 27, "29 Dec – 4 Jan")]
+    [InlineData("en", 1, 6, "9 – 14 Dec")]
+    [InlineData("en", 21, 27, "29 Dec – 4 Jan 2027")]
+    [InlineData("en", 24, 25, "1 – 2 Jan 2027")]
+    [InlineData("en", -360, 6, "13 Dec 2025 – 14 Dec")]
+    [InlineData("en", 16, 16, "24 Dec")]
     [InlineData("en", 16, null, "24 Dec")]
     [InlineData("en", null, null, "")]
-    [InlineData("ar", null, 1, "غدًا")]
-    [InlineData("ar", null, 3, "الجمعة")]
+    [InlineData("ar", null, 1, "9 ديسمبر")]
     [InlineData("ar", 12, 21, "20 – 29 ديسمبر")]
-    public void Dates_are_told_on_one_short_line(string code, int? start, int? end, string words)
+    [InlineData("ar", 21, 27, "29 ديسمبر – 4 يناير 2027")]
+    public void Dates_are_written_day_first_with_the_months_name_and_only_another_years_year(string code, int? start, int? end, string words)
     {
         UseLanguage(code);
         DateRange range = new(DayAfter(start), DayAfter(end));
 
-        Assert.Equal(words, Services.GetRequiredService<IStringLocalizer<Strings>>().ShortDates(range, TODAY));
+        Assert.Equal(words, Services.GetRequiredService<IStringLocalizer<Strings>>().ShortDates(range, _calendar));
+    }
+
+    [Theory]
+    [InlineData("en", 0, "Today")]
+    [InlineData("en", 1, "Yesterday")]
+    [InlineData("en", 2, "6 Dec")]
+    [InlineData("ar", 0, "اليوم")]
+    [InlineData("ar", 1, "أمس")]
+    [InlineData("ar", 2, "6 ديسمبر")]
+    public void A_list_by_day_heads_today_and_yesterday_in_words_and_other_days_by_their_date(string code, int daysAgo, string heading)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(heading, Services.GetRequiredService<IStringLocalizer<Strings>>().DayHeading(TODAY.AddDays(-daysAgo), _calendar));
     }
 
     private static DateOnly? DayAfter(int? days) => days is { } count ? TODAY.AddDays(count) : null;

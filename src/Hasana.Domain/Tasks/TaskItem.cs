@@ -295,7 +295,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>Whether <paramref name="changer" /> may set, change or clear the Requested date: on an open task, only the Requester once one exists, else anyone who may change the task.</summary>
     public bool MayChangeRequestedDate(TaskChanger changer) =>
-        !IsClosed && (RequesterId is { } requesterId ? requesterId == changer.PersonId : changer.CanChangeTask);
+        !IsClosed && (RequesterId is { } requesterId ? changer.Is(requesterId) : changer.CanChangeTask);
 
     /// <summary>Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may change its dates, as <see cref="TaskDateStanding.MayChange" /> says.</summary>
     public bool MayChangeDates(TaskChanger changer, TeamRights teamRights) => DateStanding.MayChange(changer, teamRights);
@@ -306,7 +306,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>
     ///     Whether <paramref name="changer" /> may change or stop the Repeat: anyone who may change the task, and the Requester who first set it.
     /// </summary>
-    public bool MayChangeRepeat(TaskChanger changer) => changer.CanChangeTask || (RequesterId == changer.PersonId && Repeat?.StartedById == changer.PersonId);
+    public bool MayChangeRepeat(TaskChanger changer) => changer.CanChangeTask || (changer.Is(RequesterId) && changer.Is(Repeat?.StartedById));
 
     /// <summary>
     ///     Whether someone who may change the task when <paramref name="canChangeTask" /> may mark it a Milestone or make it an ordinary task again: a Delivery

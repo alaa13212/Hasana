@@ -74,6 +74,7 @@ internal static class EntityReach
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
+        On<MyTaskFold>((fold, reach) => reach.PersonIds.Add(fold.PersonId)),
         On<MyTaskPlace>((place, reach) => reach.PersonIds.Add(place.PersonId)),
         On<MyTaskSection>((section, reach) => reach.PersonIds.Add(section.PersonId)),
         On<ReviewReviewer>(AddReviewReviewer),

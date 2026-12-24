@@ -4,6 +4,7 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.MyWork;
 
@@ -20,5 +21,27 @@ internal sealed class OwedAnswers(HasanaDbContext db) : IOwedAnswers
         IQueryable<OwedAnswer> decisions = db.WaitingDecisionRounds().Where(WaitingRoundExtensions.DecisionWantedFrom(personId).Or(isDecisionOfTeams))
             .Select(round => new OwedAnswer { TaskId = round.Request.TaskId, Kind = OwedKind.Decision, DueDate = round.AnswerBy, AskedAt = round.AskedAt });
         return reviews.Concat(decisions);
+    }
+
+    public async Task<IReadOnlyList<WaitingAnswer>> ReadWaitingAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken)
+    {
+        IQueryable<long> routed = db.WaitingReviewRounds().Where(round => round.Deliverable.TeamId != null && teamIds.Contains(round.Deliverable.TeamId.Value)).Select(round => round.Deliverable.Review.TaskId)
+            .Concat(db.WaitingDecisionRounds().Where(round => round.TeamId != null && teamIds.Contains(round.TeamId.Value)).Select(round => round.Request.TaskId));
+        List<WaitingAnswer> reviews = await db.WaitingReviewRounds()
+            .Where(round => taskIds.Contains(round.Deliverable.Review.TaskId) || routed.Contains(round.Deliverable.Review.TaskId))
+            .Select(round => new WaitingAnswer
+            {
+                TaskId = round.Deliverable.Review.TaskId,
+                AuthorId = round.AuthorId,
+                TeamId = round.Deliverable.TeamId,
+                AskedAt = round.SubmittedAt,
+                ReviewerIds = round.Deliverable.Reviewers.Where(reviewer => reviewer.IsAwaited).Select(reviewer => reviewer.PersonId).ToList(),
+            })
+            .ToListAsync(cancellationToken);
+        List<WaitingAnswer> decisions = await db.WaitingDecisionRounds()
+            .Where(round => taskIds.Contains(round.Request.TaskId) || routed.Contains(round.Request.TaskId))
+            .Select(round => new WaitingAnswer { TaskId = round.Request.TaskId, AuthorId = round.AuthorId, TeamId = round.TeamId, AskedAt = round.AskedAt, DeciderId = round.DeciderId })
+            .ToListAsync(cancellationToken);
+        return [.. reviews, .. decisions];
     }
 }

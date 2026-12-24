@@ -137,8 +137,8 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "1 Jun 2024 – 30 Jun 2024, compared with 2 May 2024 – 31 May 2024")]
-    [InlineData("ar", "1 يونيو 2024 – 30 يونيو 2024، مقارنةً بـ 2 مايو 2024 – 31 مايو 2024")]
+    [InlineData("en", "1 – 30 Jun 2024, compared with 2 – 31 May 2024")]
+    [InlineData("ar", "1 – 30 يونيو 2024، مقارنةً بـ 2 – 31 مايو 2024")]
     public void A_period_in_an_earlier_year_says_its_year(string code, string dates)
     {
         UseLanguage(code);

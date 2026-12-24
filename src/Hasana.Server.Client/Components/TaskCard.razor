@@ -7,6 +7,10 @@
     <CompletionCheck Task="Task" CanEdit="CanEdit" OnToggle="OnToggle"/>
     @ChildContent
 </div>
+@if (Note is not null)
+{
+    <div class="card-note">@Note</div>
+}
 @if (HasFacts || HasWho)
 {
     <div class="card-facts">
@@ -67,6 +71,10 @@
     /// <summary>What the reader owes on the task and by when, in place of its status and dates; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Cue { get; set; }
+
+    /// <summary>What is said of the task on a line of its own under its name; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Note { get; set; }
 
     /// <summary>The task's name, which opens it.</summary>
     [Parameter, EditorRequired]

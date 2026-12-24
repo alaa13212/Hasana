@@ -224,7 +224,7 @@ public sealed class SectionReadTests : LocalisedContextBase
 
         await ChangeElsewhereAsync(pane);
         await pane.InvokeAsync(() => late.SetResult(new TaskTagChoices([new TagSummary(99, "Stale", TagColour.Red)], null)));
-        pane.Find("#add-tag-button").Click();
+        await pane.Find("#add-tag-button").ClickAsync();
 
         Assert.NotEmpty(pane.FindAll("#add-tag-2"));
         Assert.Empty(pane.FindAll("#add-tag-99"));

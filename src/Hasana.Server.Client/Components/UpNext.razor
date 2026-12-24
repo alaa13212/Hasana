@@ -70,7 +70,7 @@
             if (_mine is not { } mine || Strip is not { } strip)
                 return null;
 
-            List<MyTaskRow> rows = mine.YourMove.Concat((mine.Sections ?? []).SelectMany(section => section.Tasks)).ToList();
+            IReadOnlyList<MyTaskRow> rows = mine.YourMove;
             HashSet<(long, OwedKind)> shown = strip.Answers.Select(answer => (answer.OnTask.TaskId, answer.OnTask.Owed.Kind)).ToHashSet();
             List<OwedOnTask> owed = rows.SelectMany(row => row.Owed, (row, ofKind) => new OwedOnTask(row.Task.Id, row.Task.Name, ofKind))
                 .Where(answers => !shown.Contains((answers.TaskId, answers.Owed.Kind)))

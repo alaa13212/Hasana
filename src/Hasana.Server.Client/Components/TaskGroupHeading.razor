@@ -14,6 +14,7 @@
         }
     </h2>
     <span class="section-count">@Count</span>
+    @Mark
     @Actions
 </div>
 
@@ -30,7 +31,7 @@
     [Parameter]
     public bool IsTyped { get; set; }
 
-    /// <summary>How many tasks the group holds.</summary>
+    /// <summary>The number beside the group's name.</summary>
     [Parameter, EditorRequired]
     public int Count { get; set; }
 
@@ -41,6 +42,10 @@
     /// <summary>Runs when the person folds or unfolds the group.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnFold { get; set; }
+
+    /// <summary>What marks the group, right after its count; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Mark { get; set; }
 
     /// <summary>What changes the group, at the end of the heading's line; null for nothing.</summary>
     [Parameter]

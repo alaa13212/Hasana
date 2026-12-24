@@ -1,12 +1,11 @@
-using Hasana.Application.SignIn;
 using Hasana.Domain.Activity;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Activity;
 
-internal sealed class DescriptionHistory(HasanaDbContext db, IActivityLog activity, ICurrentSession session, TimeProvider clock) : IDescriptionHistory
+internal sealed class DescriptionHistory(HasanaDbContext db, IActivityLog activity, IChangeActor actor, TimeProvider clock) : IDescriptionHistory
 {
     public async Task RecordAsync(DescriptionEdit edit, CancellationToken cancellationToken)
     {
@@ -14,7 +13,7 @@ internal sealed class DescriptionHistory(HasanaDbContext db, IActivityLog activi
             .Where(entry => entry.TaskId == edit.Task.Id && entry.Kind == ActivityKind.DescriptionChanged)
             .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        DescriptionFold fold = DescriptionFolds.Apply(latest, new DescriptionEditBy(session.RequirePersonId(), session.IsAgent, clock.GetUtcNow(), edit.Before, edit.After));
+        DescriptionFold fold = DescriptionFolds.Apply(latest, new DescriptionEditBy(actor.RequireMaker(), clock.GetUtcNow(), edit.Before, edit.After));
         if (fold == DescriptionFold.Cancelled)
             db.TaskActivities.Remove(latest!);
 

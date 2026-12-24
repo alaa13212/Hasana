@@ -38,7 +38,7 @@ internal sealed class DepartedOwners(HasanaDbContext db, IWorkChanges changes, I
                 continue;
 
             foreach (long projectId in cleared)
-                activity.Record(projectId, new ProjectActivityChange(ProjectActivityKind.OwnerChanged) { FromOwnerId = ownerId, FallbackActorId = ownerId });
+                activity.Record(projectId, new ProjectActivityChange(ProjectActivityKind.OwnerChanged) { FromOwnerId = ownerId });
 
             await changes.UpdateInBulkAsync(
                 new BulkUpdate<Project>(db.Projects.IgnoreQueryFilters().Where(project => cleared.Contains(project.Id) && project.OwnerId == ownerId),

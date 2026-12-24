@@ -19,7 +19,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Invite people", "Name", "Send invite", "Expires 15 Dec 2026", "Resend")]
+    [InlineData("en", "Invite people", "Name", "Send invite", "Expires 15 Dec", "Resend")]
     [InlineData("ar", "دعوة الأشخاص", "الاسم", "إرسال الدعوة", "تنتهي في", "إعادة الإرسال")]
     public void Invites_speak_their_language(string code, string title, string name, string send, string expires, string resend)
     {
@@ -85,7 +85,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
         Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
             [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, true)]);
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
-        Assert.Contains("Expired 15 Dec 2026", page.Find("#invite-7").TextContent);
+        Assert.Contains("Expired 15 Dec", page.Find("#invite-7").TextContent);
 
         page.Find("#invite-7 button").Click();
 

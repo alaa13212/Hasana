@@ -49,9 +49,16 @@ public sealed class LanguageTests
         Assert.Equal(htmlDirection, language.HtmlDirection);
     }
 
-    [Fact]
-    public void English_dates_read_like_8_Dec_2026() =>
-        Assert.Equal("8 Dec 2026", new DateOnly(2026, 12, 8).ToString("d", Language.ENGLISH.CreateCulture()));
+    [Theory]
+    [InlineData("en", "8 Dec 2026")]
+    [InlineData("ar", "8 ديسمبر 2026")]
+    public void A_short_date_has_the_day_first_and_the_months_name_with_or_without_its_time(string code, string date)
+    {
+        CultureInfo culture = Language.Find(code)!.CreateCulture();
+
+        Assert.Equal(date, new DateOnly(2026, 12, 8).ToString("d", culture));
+        Assert.StartsWith($"{date} ", new DateTime(2026, 12, 8, 15, 0, 0).ToString("g", culture));
+    }
 
     [Theory]
     [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]

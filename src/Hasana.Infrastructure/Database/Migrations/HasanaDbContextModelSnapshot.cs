@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223213012_AddRoundAsks";
+    public override string LastMigrationId => "20261224011644_AddRoundAsks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -146,9 +146,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<long>("ActorId")
+                b.Property<long?>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
+
+                b.Property<int>("ActorKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("actor_kind");
 
                 b.Property<DateTimeOffset>("At")
                     .HasColumnType("timestamp with time zone")
@@ -158,14 +162,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("from");
-
-                b.Property<bool>("IsByAgent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_agent");
-
-                b.Property<bool>("IsByGitHub")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_git_hub");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -626,9 +622,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<long>("AuthorId")
+                b.Property<long?>("AuthorId")
                     .HasColumnType("bigint")
                     .HasColumnName("author_id");
+
+                b.Property<int>("AuthorKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("author_kind");
 
                 b.Property<string>("Body")
                     .IsRequired()
@@ -647,10 +647,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("DeletedById")
                     .HasColumnType("bigint")
                     .HasColumnName("deleted_by_id");
-
-                b.Property<bool>("IsByAgent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_agent");
 
                 b.Property<string>("SearchText")
                     .IsRequired()
@@ -1605,9 +1601,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("access_request_id");
 
-                b.Property<long>("ActorId")
+                b.Property<long?>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
+
+                b.Property<int>("ActorKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("actor_kind");
 
                 b.Property<long?>("AgentConnectionId")
                     .HasColumnType("bigint")
@@ -1633,10 +1633,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
                     .HasColumnName("file_name");
-
-                b.Property<bool>("IsByAgent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_agent");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -2546,9 +2542,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<long>("ActorId")
+                b.Property<long?>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
+
+                b.Property<int>("ActorKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("actor_kind");
 
                 b.Property<DateTimeOffset>("At")
                     .HasColumnType("timestamp with time zone")
@@ -2578,10 +2578,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("FromVisibility")
                     .HasColumnType("integer")
                     .HasColumnName("from_visibility");
-
-                b.Property<bool>("IsByAgent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_agent");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -4598,6 +4594,42 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("held_conflicts");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskFold", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long?>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_my_task_folds");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_my_task_folds_section_id");
+
+                var index = b.HasIndex("PersonId", "SectionId", "Kind")
+                    .IsUnique()
+                    .HasDatabaseName("ix_my_task_folds_person_id_section_id_kind");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("my_task_folds");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>
             {
                 b.Property<long>("PersonId")
@@ -4608,9 +4640,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
 
+                b.Property<bool>("HasLeft")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_left");
+
                 b.Property<bool>("IsBack")
                     .HasColumnType("boolean")
                     .HasColumnName("is_back");
+
+                b.Property<Guid?>("LeftByToken")
+                    .HasColumnType("uuid")
+                    .HasColumnName("left_by_token");
 
                 b.Property<long>("Rank")
                     .HasColumnType("bigint")
@@ -5660,7 +5700,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("ActorId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_task_activities_people_actor_id");
 
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
@@ -5817,7 +5856,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("AuthorId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_comments_people_author_id");
 
                 b.HasOne("Hasana.Domain.People.Person", "DeletedBy")
@@ -6115,7 +6153,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("ActorId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_inbox_items_people_actor_id");
 
                 b.HasOne("Hasana.Domain.Agents.AgentConnection", "AgentConnection")
@@ -6459,7 +6496,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("ActorId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_project_activities_people_actor_id");
 
                 b.HasOne("Hasana.Domain.People.Person", "FromOwner")
@@ -7192,6 +7228,26 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_held_conflicts_tasks_task_id");
 
                 b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskFold", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_my_task_folds_people_person_id");
+
+                b.HasOne("Hasana.Domain.Tasks.MyTaskSection", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_my_task_folds_my_task_sections_section_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Section");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskPlace", b =>

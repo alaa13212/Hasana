@@ -118,7 +118,12 @@ public sealed class FilterScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
-            new MyTasks([new MyTaskRow(new TaskRow(11, "Rig the cape", WorkStatus.ToDo, 0), null, true)], [], []));
+            new MyTasks(
+            [
+                MyTaskLists.Group(new MyTaskRow(new TaskRow(11, "Rig the cape", WorkStatus.ToDo, 0), null, true)),
+                MyTaskLists.Group() with { SectionId = 5, Name = "Later" },
+                MyTaskLists.Group() with { SectionId = 6, Name = "Someday", WaitingOnOthers = [new MyTaskRow(new TaskRow(12, "Judge the walk", WorkStatus.ToDo, 0), null, true)] },
+            ]));
         Services.GetRequiredService<NavigationManager>().NavigateTo(MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))));
 
         IRenderedComponent<MyTasksPage> page = Render<CascadingValue<SignedInPerson>>(parameters => parameters
@@ -131,7 +136,8 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Equal(code == "ar" ? "امسح عامل التصفية لإعادة الترتيب." : "Clear the filter to reorder.", page.Find("#reorder-hint").TextContent.Trim());
         Assert.Contains("filter=", page.Find("#my-task-11 a.row-link").GetAttribute("href"));
         string nothing = code == "ar" ? "لا شيء هنا يطابق عامل التصفية." : "Nothing here matches the filter.";
-        Assert.Equal(nothing, page.Find("#completed-this-week p.text-muted").TextContent.Trim());
+        Assert.Equal(nothing, page.Find("#my-section-5-tasks").TextContent.Trim());
+        Assert.NotEqual(nothing, page.Find("#my-section-6-tasks").TextContent.Trim());
     }
 
     [Theory]

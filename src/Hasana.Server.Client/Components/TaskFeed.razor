@@ -5,6 +5,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
+@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @inject ICommentService Comments
 @inject ITaskActivityService History
@@ -120,7 +121,7 @@
                         {
                             @if (step.Round.DueDate is { } due)
                             {
-                                <p class="text-muted text-sm">@Localizer["ReviewDueOn", due.ToShortDate()]</p>
+                                <p class="text-muted text-sm">@Localizer["ReviewDueOn", Localizer.ShortDate(due, Calendar)]</p>
                             }
                             <AttachmentList Id="@($"feed-round-files-{step.Round.Number}-{entry.At.Ticks}")" Items="step.Round.Attachments ?? []" IsReadOnly="true"/>
                         }
@@ -148,7 +149,7 @@
                         }
                         else
                         {
-                            <p class="text-muted text-sm">@Localizer["AnswerByDate", asked.Round.AnswerDue.Date.ToShortDate()]</p>
+                            <p class="text-muted text-sm">@Localizer["AnswerByDate", Localizer.ShortDate(asked.Round.AnswerDue.Date, Calendar)]</p>
                             <DecisionDetails Round="asked.Round"/>
                             <AttachmentList Id="@($"feed-decision-files-{asked.Round.Number}-{entry.At.Ticks}")" Items="asked.Round.Attachments ?? []" IsReadOnly="true"/>
                         }
@@ -172,6 +173,10 @@
     private long _loaded;
     private FeedMode _mode = FeedMode.Comments;
     private IReadOnlyList<FeedEntry>? _entries;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The id of the task whose comments and changes show.</summary>
     [Parameter, EditorRequired]

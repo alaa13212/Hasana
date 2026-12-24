@@ -40,9 +40,7 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
         if (result.Due.IsMoved)
             await followUp.NoteDueDateChangedAsync(task, cancellationToken);
 
-        if (change is null)
-            await recorder.RecordWithoutUndoAsync(task, due, cancellationToken);
-        else
+        if (change is not null)
         {
             change.Due = result.Due;
             change.Start = result.Start;
@@ -50,8 +48,9 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
             change.StoppedRepeat = due.DidStopRepeat ? repeatBefore : null;
             change.ShouldTellRequester = due.ShouldTellRequester;
             change.DidPassRequested = due.DidPassRequested;
-            await recorder.RecordAsync([new MadeDateChange(task, change, entries)], cancellationToken);
         }
+
+        await recorder.RecordAsync([new MadeDateChange(task, due, change, entries)], cancellationToken);
 
         ShiftList shifted = await ShiftAsync(move, new SpanMove(spanBefore, TaskSpan.Of(task)), cancellationToken);
         return result with { UndoToken = change?.Token, UndoExpiresAt = change?.ExpiresAt, Shifted = shifted.Shifted, Kept = shifted.Kept };

@@ -186,11 +186,6 @@
         list-style: decimal;
     }
 
-    .rich-text ul.contains-task-list {
-        list-style: none;
-        padding-inline-start: 0;
-    }
-
     .rich-text a {
         color: var(--color-primary);
         text-decoration: underline;
@@ -278,8 +273,186 @@
         background: var(--color-base-200);
     }
 
+    /* A picture as pale or as dark as the page still shows where it ends. */
+    img.attachment-thumb {
+        outline: 1px solid var(--color-base-300);
+        outline-offset: -1px;
+    }
+
     .attachment-name {
         overflow-wrap: anywhere;
+    }
+
+    .attachment.is-openable {
+        position: relative;
+        border-radius: var(--radius-field);
+    }
+
+    .attachment.is-openable:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    .attachment.is-openable .attachment-name::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    .attachment.is-openable .btn {
+        position: relative;
+        z-index: 1;
+    }
+
+    .attachment-viewer {
+        position: fixed;
+        inset: 0;
+        inline-size: 100%;
+        max-inline-size: none;
+        block-size: 100dvh;
+        max-block-size: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: var(--color-base-200);
+        color: var(--color-base-content);
+    }
+
+    .attachment-viewer[open] {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .viewer-bar {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-block-end: 1px solid var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
+    .viewer-facts {
+        min-inline-size: 0;
+    }
+
+    .viewer-name {
+        display: -webkit-box;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-weight: 600;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .viewer-tools {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .viewer-place {
+        padding-inline: 0.25rem;
+        font-size: 0.875rem;
+        white-space: nowrap;
+    }
+
+    .viewer-stage {
+        position: relative;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        min-block-size: 0;
+        overflow: hidden;
+        touch-action: pan-y;
+    }
+
+    .viewer-stage:has(.viewer-picture) {
+        touch-action: none;
+    }
+
+    .viewer-picture {
+        max-inline-size: 100%;
+        max-block-size: 100%;
+        object-fit: contain;
+        background: oklch(100% 0 0);
+        cursor: zoom-in;
+        user-select: none;
+    }
+
+    .viewer-picture.is-drawing {
+        inline-size: 100%;
+        block-size: 100%;
+    }
+
+    .viewer-picture[data-zoomed] {
+        cursor: zoom-out;
+    }
+
+    .viewer-picture:not([data-loaded]) {
+        opacity: 0;
+    }
+
+    .viewer-waiting {
+        position: absolute;
+        pointer-events: none;
+    }
+
+    .viewer-picture[data-loaded] ~ .viewer-waiting {
+        display: none;
+    }
+
+    .viewer-video {
+        max-inline-size: 100%;
+        max-block-size: 100%;
+    }
+
+    .viewer-audio {
+        inline-size: min(36rem, 100% - 7.5rem);
+    }
+
+    .viewer-step {
+        position: absolute;
+        inset-block-start: calc(50% - 1.25rem);
+        z-index: 1;
+        --btn-color: var(--color-base-100);
+    }
+
+    .viewer-previous {
+        inset-inline-start: 0.5rem;
+    }
+
+    .viewer-next {
+        inset-inline-end: 0.5rem;
+    }
+
+    .viewer-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        inline-size: min(26rem, 100% - 7.5rem);
+        max-block-size: 100%;
+        overflow-y: auto;
+        padding: 1.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        text-align: center;
+    }
+
+    .viewer-card-name {
+        max-inline-size: 100%;
+        overflow-wrap: anywhere;
+        font-weight: 600;
+    }
+
+    .viewer-card .scan-state {
+        align-self: center;
     }
 
     .attachment-chip {
@@ -309,8 +482,40 @@
     }
 
     .rich-text img {
-        max-inline-size: 100%;
+        display: inline-block;
+        inline-size: auto;
         block-size: auto;
+        max-inline-size: 50%;
+        max-block-size: 32rem;
+    }
+
+    .rich-text img[data-size=small] {
+        max-inline-size: 25%;
+    }
+
+    .rich-text img[data-size=full] {
+        max-inline-size: 100%;
+    }
+
+    @media (width < 40rem) {
+        .rich-text img[data-size=medium] {
+            max-inline-size: 100%;
+        }
+    }
+
+    .rich-text .audio-file {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+        inline-size: 20rem;
+        max-inline-size: 100%;
+        vertical-align: top;
+    }
+
+    .rich-text audio {
+        inline-size: 100%;
+        block-size: 2.5rem;
     }
 
     .valid.modified:not([type=checkbox]) {
@@ -386,6 +591,16 @@
 /* Hasana's own surfaces: one quiet neutral canvas, one teal accent, colour kept for state.
    A layer declared after Tailwind's and daisyUI's, so these win over both without !important. */
 @layer hasana {
+    .viewer-tools .icon {
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+    }
+
+    /* The buttons over a picture keep an edge where the picture has their colour. */
+    .viewer-step {
+        border-color: color-mix(in oklab, var(--color-base-content) 22%, var(--color-base-100));
+    }
+
     .text-muted {
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
@@ -4058,7 +4273,7 @@
      * first, which the tick still tells, and on a phone a row is two lines.
      */
     .task-table {
-        --task-columns: minmax(0, 1fr) 11.5rem 9.5rem 10rem;
+        --task-columns: minmax(0, 1fr) 11.5rem 13.5rem 10rem;
         --task-fold-lane: 1.5rem;
         --task-check-lane: 1.75rem;
         --task-name-start: calc(var(--task-fold-lane) + var(--task-check-lane));
@@ -4256,6 +4471,53 @@
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
 
+    /* What waits on others or is completed folds at the foot of its group, under the names of its tasks. */
+    .expand-button.my-task-fold-button {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        inline-size: auto;
+        block-size: auto;
+        min-block-size: 2.5rem;
+        padding-inline: 0.25rem 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .my-task-fold-button .section-count {
+        margin-inline-start: 0.25rem;
+    }
+
+    .task-table .my-task-fold-button {
+        margin-inline-start: calc(var(--task-name-start) - 0.25rem);
+    }
+
+    .task-table .my-task-fold-button::after {
+        content: none;
+    }
+
+    .task-section > .section-heading > .back-mark {
+        margin-inline-start: 0.5rem;
+    }
+
+    .my-task-waiting :is(.task-name, .card-link, .task-cell, .card-facts) {
+        opacity: 0.72;
+    }
+
+    .waits-on {
+        min-inline-size: 0;
+        overflow: hidden;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .task-name-line > .waits-on {
+        flex: none;
+        max-inline-size: 50%;
+    }
+
     .task-table .badge.status-badge {
         font-weight: 400;
     }
@@ -4354,14 +4616,14 @@
     @container task-table (width < 64rem) {
         .my-task-table > .task-table-head,
         .my-task-table .list-row {
-            --task-columns: minmax(0, 1fr) 9rem 8.5rem 9.5rem;
+            --task-columns: minmax(0, 1fr) 9rem 12.75rem 9.5rem;
         }
     }
 
     @container task-table (width < 50rem) {
         .task-table > .task-table-head,
         .task-table .list-row {
-            --task-columns: minmax(0, 1fr) 9.5rem 8.5rem;
+            --task-columns: minmax(0, 1fr) 9rem 12.75rem;
         }
 
         .task-cell-status,
@@ -4400,27 +4662,28 @@
             padding-inline-start: var(--task-fold-lane);
         }
 
-        /* What a person owes keeps its date in sight, on a line of its own under the name. */
-        .task-name-line:has(> .owed-marks) {
+        /* What a person owes keeps its date in sight, and what waits its names, on a line of its own under the name. */
+        .task-name-line:has(> :is(.owed-marks, .waits-on)) {
             flex-wrap: wrap;
             row-gap: 0.15rem;
         }
 
-        .task-table .list-row > .task-cell-name:has(.owed-marks) {
+        .task-table .list-row > .task-cell-name:has(:is(.owed-marks, .waits-on)) {
             align-items: flex-start;
         }
 
-        .task-cell-name:has(.owed-marks) > .check-circle {
+        .task-cell-name:has(:is(.owed-marks, .waits-on)) > .check-circle {
             margin-block-start: 0.2rem;
         }
 
-        .task-name-line:has(> .owed-marks) > .task-name {
+        .task-name-line:has(> :is(.owed-marks, .waits-on)) > .task-name {
             max-inline-size: calc(100% - 2.1rem);
         }
 
-        .task-name-line > .owed-marks {
+        .task-name-line > :is(.owed-marks, .waits-on) {
             flex: 1 0 100%;
             order: 1;
+            max-inline-size: 100%;
         }
 
         .task-table .list-row > .task-cell {
@@ -4643,12 +4906,12 @@
         }
     }
 
-    .project-table { --item-columns: minmax(0, 1fr) 11rem 8.5rem 8.5rem 9.5rem 2.75rem; }
-    .project-table.has-one-kind { --item-columns: minmax(0, 1fr) 11rem 8.5rem 9.5rem 2.75rem; }
-    .home-table { --item-columns: minmax(0, 1fr) 11rem 7rem; }
+    .project-table { --item-columns: minmax(0, 1fr) 11rem 8.5rem 8.5rem 13.5rem 2.75rem; }
+    .project-table.has-one-kind { --item-columns: minmax(0, 1fr) 11rem 8.5rem 13.5rem 2.75rem; }
+    .home-table { --item-columns: minmax(0, 1fr) 11rem 12.5rem; }
     .side-table { --item-columns: minmax(0, 1fr) auto; }
-    .found-task-table { --item-columns: minmax(0, 1fr) 11rem 11rem 8rem 9rem; }
-    .found-project-table { --item-columns: minmax(0, 1fr) 11rem 8rem 9rem; }
+    .found-task-table { --item-columns: minmax(0, 1fr) 11rem 11rem 13.5rem 9rem; }
+    .found-project-table { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem; }
     .found-person-table { --item-columns: minmax(0, 1fr) 20rem; }
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
@@ -4658,21 +4921,21 @@
     .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }
     .member-table.has-capacity { --item-columns: minmax(0, 1fr) 8.5rem 9rem; }
     .member-table.has-capacity.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 9rem 2.75rem; }
-    .team-project-table { --item-columns: minmax(0, 1fr) 8rem 9.5rem; }
+    .team-project-table { --item-columns: minmax(0, 1fr) 8rem 11.5rem; }
 
     @container item-table (width < 56rem) {
         .project-table > .item-table-head,
         .project-table .list-row {
-            --item-columns: minmax(0, 1fr) 8.5rem 8.5rem 9.5rem 2.75rem;
+            --item-columns: minmax(0, 1fr) 8rem 8rem 11.5rem 2.75rem;
         }
 
         .found-task-table > .item-table-head,
         .found-task-table .list-row {
-            --item-columns: minmax(0, 1fr) 10rem 8rem 8.5rem;
+            --item-columns: minmax(0, 1fr) 9rem 12.75rem 8.5rem;
         }
 
         .found-project-table .list-row {
-            --item-columns: minmax(0, 1fr) 10rem 8rem 8.5rem;
+            --item-columns: minmax(0, 1fr) 9rem 8rem 11.5rem;
         }
 
         :is(.project-table, .found-task-table) .is-wide {
@@ -4780,7 +5043,7 @@
     /* A team's projects keep to one line each beside its members, and to rows of one height where there is no room for that. */
     @container item-table (24rem <= width < 38rem) {
         .item-table.team-project-table .list-row {
-            --item-columns: minmax(0, 1fr) fit-content(6.5rem) fit-content(8rem);
+            --item-columns: minmax(0, 1fr) fit-content(6.5rem) fit-content(11.5rem);
             display: grid;
             align-items: center;
             gap: 0;
@@ -4972,11 +5235,33 @@
         scrollbar-width: thin;
     }
 
+    /* A column of My Tasks scrolls its cards and its folds together. */
+    .my-column-body {
+        flex: 0 1 auto;
+        min-block-size: 3rem;
+        margin-inline: -0.5rem;
+        padding-inline: 0.5rem;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .my-column-body .board-cards {
+        overflow: visible;
+    }
+
+    .my-column-body .my-task-fold {
+        margin-block-start: 0.25rem;
+    }
+
+    .my-task-fold > .board-cards {
+        min-block-size: 0;
+    }
+
     .board-cards > .board-card {
         flex: none;
     }
 
-    /* Every card is built the same: the tick and the name, then one line of facts that ends with who has the task. */
+    /* Every card is built the same: the tick and the name, then its facts, on a second line when they are long, ending with who has the task. */
     .board-card {
         display: flex;
         flex-direction: column;
@@ -5012,10 +5297,17 @@
         overflow-wrap: anywhere;
     }
 
+    .card-note {
+        display: flex;
+        min-inline-size: 0;
+        padding-inline-start: 1.65rem;
+    }
+
     .card-facts {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.625rem;
+        gap: 0.25rem 0.625rem;
         min-inline-size: 0;
         min-block-size: 1.6rem;
         padding-inline-start: 1.65rem;
@@ -6891,7 +7183,7 @@
     .timeline-grid-head,
     .timeline-grid .timeline-row:not(.is-section) {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 9rem 6.5rem 6.5rem;
+        grid-template-columns: minmax(0, 1fr) 9rem 13rem;
         align-items: center;
     }
 

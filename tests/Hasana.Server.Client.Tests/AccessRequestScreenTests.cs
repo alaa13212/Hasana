@@ -10,6 +10,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -146,7 +147,7 @@ public sealed class AccessRequestScreenTests : LocalisedContextBase
     }
 
     private static InboxItemView AccessItem(NoticeKind kind, AccessRequestView request) =>
-        new(8, kind, OMAR, null, null, "Omar Salem asks for access to the project Zeppelin", DefaultServerAnswers.POSTED, true, AccessRequest: request);
+        new(8, kind, OMAR.AsActor(), null, null, "Omar Salem asks for access to the project Zeppelin", DefaultServerAnswers.POSTED, true, AccessRequest: request);
 
     private void AnswerHidden(params HiddenItemRow[] rows) =>
         Server.Answer<IAccessRequestService, IReadOnlyList<HiddenItemRow>>(service => service.GetHiddenItemsAsync(0, default), rows);

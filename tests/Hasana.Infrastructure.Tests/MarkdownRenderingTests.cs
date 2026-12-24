@@ -14,12 +14,74 @@ public sealed class MarkdownRenderingTests
     }
 
     [Fact]
-    public void Tables_strikethrough_and_task_lists_render()
+    public void Tables_and_strikethrough_render()
     {
         Assert.Contains("<table dir=\"ltr\">", Render("| a | b |\n|---|---|\n| 1 | 2 |"));
         Assert.Contains("<del>gone</del>", Render("~~gone~~"));
-        Assert.Contains("type=\"checkbox\"", Render("- [x] done\n- [ ] open"));
     }
+
+    [Theory]
+    [InlineData("- [x] done\n- [ ] open", "- done\n- open")]
+    [InlineData("* [X]   one\n\n+ [\t] two\n\n1) [ ] three", "* one\n\n+ two\n\n1) three")]
+    [InlineData("- [ ] one\n  - [x] two\n    - [ ] three", "- one\n  - two\n    - three")]
+    [InlineData("- [ ] first\n\n  - [ ] second\n\n  more", "- first\n\n  - second\n\n  more")]
+    [InlineData("> - [ ]\n>   quoted", "> - quoted")]
+    [InlineData("- [ ]\r\n  next line", "- next line")]
+    [InlineData("- [ ] [x] twice", "- twice")]
+    [InlineData("- [x] **bold** and [ ] later", "- **bold** and [ ] later")]
+    [InlineData("- [x] named\n\n[x]: https://example.com", "- named\n\n[x]: https://example.com")]
+    [InlineData("- [x] Fix\n  ---", "- Fix\n  ---")]
+    [InlineData("- [ ] [Sara]: call\n\n[Sara]: hasana:person/4", "- [](hasana:person/4)\\: call\n\n")]
+    [InlineData("- [ ] [site]: check\n\n[site]: https://example.com", "- [site]\\: check\n\n[site]: https://example.com")]
+    public void A_checklist_is_stored_as_a_plain_list(string typed, string stored)
+    {
+        Assert.Equal(stored, typed.ToStoredMarkdown());
+        Assert.Equal(stored, stored.ToStoredMarkdown());
+    }
+
+    [Theory]
+    [InlineData("- [ ] # not a heading", "<li># not a heading</li>")]
+    [InlineData("- [ ] - not a list", "<li>- not a list</li>")]
+    [InlineData("- [ ] 12. not a list", "<li>12. not a list</li>")]
+    [InlineData("- [ ] > not a quote", "<li>&gt; not a quote</li>")]
+    [InlineData("- [ ] ---", "<li>---</li>")]
+    [InlineData("- [ ] ```", "<li>```</li>")]
+    [InlineData("- [ ] [a]: https://example.com", "<li>[a]: <bdi dir=\"ltr\">https://example.com</bdi></li>")]
+    [InlineData("- [ ] - [x] marks", "<li>- [x] marks</li>")]
+    [InlineData("- [ ] *one* `two`", "<li><em>one</em> <code dir=\"ltr\">two</code></li>")]
+    [InlineData("- [ ] ```two```", "<li><code dir=\"ltr\">two</code></li>")]
+    public void The_words_of_a_checklist_item_stay_words_without_its_box(string typed, string expected) =>
+        Assert.Equal($"<ul dir=\"ltr\">\n{expected}\n</ul>\n", Render(typed.ToStoredMarkdown()));
+
+    [Theory]
+    [InlineData("- [ ]", "- ", "<ul><li></li></ul>")]
+    [InlineData("- [ ] [x]", "- ", "<ul><li></li></ul>")]
+    [InlineData("- one\n- [ ]\n- [x] two", "- one\n- \n- two", "<ul><li>one</li><li></li><li>two</li></ul>")]
+    [InlineData("1. one\n2. [ ]", "1. one\n2. ", "<ol><li>one</li><li></li></ol>")]
+    [InlineData("Left:\n- [ ]", "Left:\n\n- ", "<p>Left:</p><ul><li></li></ul>")]
+    [InlineData("Left:\n\n- [ ]", "Left:\n\n- ", "<p>Left:</p><ul><li></li></ul>")]
+    [InlineData("Left:\n1. [ ]", "Left:\n\n1. ", "<p>Left:</p><ol><li></li></ol>")]
+    [InlineData("> Left:\n> - [ ]", "> Left:\n> \n> - ", "<blockquote><p>Left:</p><ul><li></li></ul></blockquote>")]
+    [InlineData("> Left:\n- [ ]", "> Left:\n\n- ", "<blockquote><p>Left:</p></blockquote><ul><li></li></ul>")]
+    [InlineData("- one\n  - [ ]", "- one\n  \n  - ", "<ul><li><p>one</p><ul><li></li></ul></li></ul>")]
+    [InlineData("- [ ]\n  - [x] child", "- \n  - child", "<ul><li><ul><li>child</li></ul></li></ul>")]
+    [InlineData("- [ ]\n\n  - [x] child", "- \n  - child", "<ul><li><ul><li>child</li></ul></li></ul>")]
+    public void A_checklist_item_of_only_a_box_is_an_empty_bullet(string typed, string stored, string expected)
+    {
+        Assert.Equal(stored, typed.ToStoredMarkdown());
+        Assert.Equal(stored, stored.ToStoredMarkdown());
+        Assert.Equal(expected, Render(stored).Replace("\n", string.Empty).Replace(" dir=\"ltr\"", string.Empty).Replace(" dir=\"auto\"", string.Empty));
+    }
+
+    [Theory]
+    [InlineData("- [x](https://example.com)")]
+    [InlineData("- the list[x] and [ ] here")]
+    [InlineData("- [y] no tick")]
+    [InlineData("- \\[ ] escaped")]
+    [InlineData("[ ] no list")]
+    [InlineData("```\n- [ ] code\n```")]
+    [InlineData("-     - [ ] code")]
+    public void What_is_no_checklist_is_stored_as_written(string typed) => Assert.Equal(typed, typed.ToStoredMarkdown());
 
     [Fact]
     public void A_script_tag_is_text()

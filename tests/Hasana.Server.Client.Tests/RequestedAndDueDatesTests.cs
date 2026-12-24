@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Projects;
@@ -14,6 +13,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -67,8 +67,8 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         Assert.Contains(pushesLabel, text);
         Assert.Contains(shiftPushesLabel, text);
         Assert.Contains(lateLabel, text);
-        Assert.Contains(ORIGINAL.ToString("d", CultureInfo.CurrentCulture), text);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains(Written(ORIGINAL), text);
+        Assert.Contains(Written(DUE), text);
         Assert.Contains("2", pane.Find("#task-push-count").TextContent);
         Assert.Contains("3", pane.Find("#task-shift-push-count").TextContent);
         AssertFitsAPhone(pane);
@@ -88,8 +88,8 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(component => component.ProjectId, 1));
 
         string text = page.Markup;
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), text);
-        Assert.Contains(ORIGINAL.ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains(Written(DUE), text);
+        Assert.Contains(Written(ORIGINAL), text);
         Assert.Contains(pushedText, text);
         Assert.Contains(shiftedText, text);
         AssertFitsAPhone(page);
@@ -103,7 +103,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
             .Add(component => component.Entry, new ActivityView(
-                new Application.People.PersonSummary(1, "Omar", "omar@example.com"),
+                new Application.People.PersonSummary(1, "Omar", "omar@example.com").AsActor(),
                 default,
                 ActivityKind.DueDateChanged,
                 "2026-12-20",
@@ -112,8 +112,8 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
                 "Waiting on client")));
 
         string text = sentence.Markup;
-        Assert.Contains(new DateOnly(2026, 12, 20).ToString("d", CultureInfo.CurrentCulture), text);
-        Assert.Contains(new DateOnly(2026, 12, 25).ToString("d", CultureInfo.CurrentCulture), text);
+        Assert.Contains(Written(new DateOnly(2026, 12, 20)), text);
+        Assert.Contains(Written(new DateOnly(2026, 12, 25)), text);
         Assert.Contains("Waiting on client", text);
     }
 
@@ -129,7 +129,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
 
         Assert.Contains(shifted, named);
         Assert.Contains(because, named);
-        Assert.Contains(new DateOnly(2026, 12, 25).ToString("d", CultureInfo.CurrentCulture), named);
+        Assert.Contains(Written(new DateOnly(2026, 12, 25)), named);
         Assert.Contains(privateTask, hidden);
         Assert.DoesNotContain("Sketch", hidden);
     }
@@ -152,7 +152,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
 
     private IRenderedComponent<ActivitySentence> RenderShift(ActivityKind kind, string? blocking) =>
         Render<ActivitySentence>(parameters => parameters.Add(component => component.Entry, new ActivityView(
-            new Application.People.PersonSummary(1, "Omar", "omar@example.com"), default, kind, "2026-12-20", "2026-12-25", null, blocking, ReasonTaskId: blocking is null ? null : 7)));
+            new Application.People.PersonSummary(1, "Omar", "omar@example.com").AsActor(), default, kind, "2026-12-20", "2026-12-25", null, blocking, ReasonTaskId: blocking is null ? null : 7)));
 
     private static string TextOf(IRenderedComponent<ActivitySentence> sentence) => sentence.Nodes.Select(node => node.TextContent).Aggregate(string.Empty, string.Concat);
 }
