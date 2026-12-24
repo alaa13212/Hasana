@@ -1,13 +1,15 @@
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class DateChangeUndoPart(HasanaDbContext db, ITaskAccess tasks, INoticeProducer notices) : ITaskUndoPart
+internal sealed class DateChangeUndoPart(HasanaDbContext db, ITaskAccess tasks, IWorkChanges changes, INoticeProducer notices, IDependencyEdits dependencies) : ITaskUndoPart
 {
     public TaskUndoOrder UndoOrder => TaskUndoOrder.Dates;
 
@@ -51,13 +53,16 @@ internal sealed class DateChangeUndoPart(HasanaDbContext db, ITaskAccess tasks, 
         }
 
         db.HeldConflicts.RemoveRange(await db.HeldConflicts.Where(held => held.Token == token).ToListAsync(cancellationToken));
+        await changes.SaveSoFarAsync(cancellationToken);
+        foreach (DateChange change in group.Where(item => item is { IsNoticeHeld: true, HeldBlockingTaskId: not null }))
+            await dependencies.TellHeldWaitingAsync(change, cancellationToken);
     }
 
     public async Task SendHeldAsync(Guid token, CancellationToken cancellationToken)
     {
         List<DateChange> held = await db.DateChanges.Where(item => item.Token == token && item.IsNoticeHeld).ToListAsync(cancellationToken);
         foreach (DateChange change in held)
-            await notices.ProduceHeldAsync(change, cancellationToken);
+            await TellHeldAsync(change, cancellationToken);
     }
 
     public async Task ExpireAsync(Guid token, CancellationToken cancellationToken)
@@ -66,10 +71,18 @@ internal sealed class DateChangeUndoPart(HasanaDbContext db, ITaskAccess tasks, 
         foreach (DateChange change in group)
         {
             if (change.IsNoticeHeld)
-                await notices.ProduceHeldAsync(change, cancellationToken);
+                await TellHeldAsync(change, cancellationToken);
 
             db.DateChanges.Remove(change);
         }
+    }
+
+    /// <summary>Sends every notice <paramref name="change" /> holds.</summary>
+    private async Task TellHeldAsync(DateChange change, CancellationToken cancellationToken)
+    {
+        await notices.ProduceHeldAsync(change, cancellationToken);
+        if (change.HeldBlockingTaskId is not null)
+            await dependencies.TellHeldWaitingAsync(change, cancellationToken);
     }
 
     /// <summary>Refuses when a date <paramref name="change" /> changed has changed since, or the dates it would put back no longer fit the task.</summary>

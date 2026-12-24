@@ -28,7 +28,7 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
 
             ShiftCause cause = new(shifts.IssueTicket(form.IsNoticeHeld), downstream) { Links = [link] };
             result = (await shifts.ShiftAsync(cause, cancellationToken)).ToResult(cause.Ticket);
-            await edits.TellWaitingAsync(link, cancellationToken);
+            await edits.TellWaitingAsync(link, cause.Ticket?.Token, cancellationToken);
         }, cancellationToken);
         return result;
     }

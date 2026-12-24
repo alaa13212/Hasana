@@ -121,7 +121,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(DepartureInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
+            .AddInterceptors(DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
                 MyTaskLeavingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
@@ -277,6 +277,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         services.AddScoped<INoticeChannel, InAppNoticeChannel>();
+        services.AddScoped<IGatheredNotices, GatheredNotices>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
         services.AddScoped<IInboxService, InboxService>();

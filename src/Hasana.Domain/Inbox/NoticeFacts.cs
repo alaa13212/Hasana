@@ -93,4 +93,17 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
 
     /// <summary>The facts of <paramref name="kind" />.</summary>
     public static NoticeFacts Of(NoticeKind kind) => FACTS[kind];
+
+    /// <summary>How much a notice of <paramref name="kind" /> that lands in <paramref name="queue" /> asks of its recipient.</summary>
+    public static NoticeWeight WeightOf(NoticeKind kind, InboxQueue queue) => (queue, kind) switch
+    {
+        (InboxQueue.ReviewsForMe, _) or (_, NoticeKind.QuestionAsked) => NoticeWeight.Answer,
+        (InboxQueue.AssignedToMe, _) => NoticeWeight.Assignment,
+        (InboxQueue.TeamIntake, _) => NoticeWeight.Intake,
+        (InboxQueue.WaitingOnOthers, _) => NoticeWeight.Awaited,
+        (_, NoticeKind.MentionedYou) => NoticeWeight.Mention,
+        (_, NoticeKind.MentionedYourTeam) => NoticeWeight.TeamMention,
+        (_, NoticeKind.DueDateChanged or NoticeKind.DueDatePassedRequested or NoticeKind.DueDateExtendedPastRequested or NoticeKind.DueDateChangeUndone) => NoticeWeight.DateChange,
+        _ => NoticeWeight.Other,
+    };
 }

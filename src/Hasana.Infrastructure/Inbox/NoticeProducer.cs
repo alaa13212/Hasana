@@ -1,7 +1,6 @@
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
-using Hasana.Application.Inbox;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
@@ -19,14 +18,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChannel> channels, IDependencyConflicts conflicts, IChangeActor actor, TimeProvider clock) : INoticeProducer
+internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gathered, IDependencyConflicts conflicts, IChangeActor actor, TimeProvider clock) : INoticeProducer
 {
     public async Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.AgentConnected, ActorId = connection.PersonId, AgentConnection = connection, At = connection.ConnectedAt };
         Person person = await db.People.AsNoTracking().SingleAsync(candidate => candidate.Id == connection.PersonId, cancellationToken);
-        foreach (INoticeChannel channel in channels)
-            await channel.DeliverAsync(notice, [person], cancellationToken);
+        gathered.Add(notice, [person]);
     }
 
     public Task ProduceCrawlEndedAsync(CrawlEnding ending, CancellationToken cancellationToken) =>
@@ -135,7 +133,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     {
         change.IsNoticeHeld = false;
         if (await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == change.TaskId, cancellationToken) is { } task)
+        {
             await ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
+            if (change.HeldMilestoneLateFor is { } late && late == task.DueDate && task is { IsMilestone: true, IsClosed: false })
+                await ProduceMilestoneLateAsync(task, new Maker(ActorKind.Person, change.ActorId), cancellationToken);
+        }
 
         List<long> held = await db.Database.SqlQuery<long>($"""DELETE FROM held_conflicts WHERE token = {change.Token} RETURNING task_id AS "Value" """).ToListAsync(cancellationToken);
         await ProduceLeftInConflictAsync(held, cancellationToken);
@@ -159,19 +161,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
 
     public async Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken)
     {
-        if (question.Mentions.Any(mention => mention.Kind == MentionKind.Person && mention.TargetId == task.RequesterId))
-            return;
-
         Notice notice = new() { Kind = NoticeKind.QuestionAsked, ActorId = question.AuthorId, TaskId = task.Id, At = question.CreatedAt, Comment = question };
         await DeliverAsync([new Delivery(notice, [task.RequesterId!.Value])], cancellationToken);
     }
 
     public async Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken)
     {
-        long[] teams = answer.Mentions.Where(mention => mention.Kind == MentionKind.Team).Select(mention => mention.TargetId).ToArray();
-        List<long> mentioned = (await ReadAddressedAsync(teams, cancellationToken)).Select(row => row.PersonId).ToList();
-        mentioned.AddRange(answer.Mentions.Where(mention => mention.Kind == MentionKind.Person).Select(mention => mention.TargetId));
-        long[] told = new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Distinct().Except(mentioned).ToArray();
+        long[] told = new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Distinct().ToArray();
         Notice notice = new() { Kind = NoticeKind.QuestionAnswered, ActorId = answer.AuthorId, TaskId = task.Id, At = answer.CreatedAt, Comment = answer };
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
@@ -328,6 +324,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
                 ActorId = null,
                 TaskId = task.Id,
                 At = now,
+                IsReminder = true,
                 TeamId = reminder.TeamId,
                 ReviewRounds = reminder.ReviewRound is { } reviewRound ? [reviewRound] : [],
                 DecisionRounds = reminder.DecisionRound is { } decisionRound ? [decisionRound] : [],
@@ -371,13 +368,6 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
     {
         Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await TellMentionedAsync(notice, task.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
-    }
-
-    public async Task ProduceFormMentionsAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
-        long[] landedWith = task.AssigneeTeamId is { } teamId ? (await ReadAddressedAsync([teamId], cancellationToken)).Select(row => row.PersonId).ToArray() : [];
-        await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, task.Description.Mentions()), landedWith, cancellationToken), cancellationToken);
     }
 
     public async Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken)
@@ -525,9 +515,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
             if (recipients.Count == 0)
                 continue;
 
-            ActorKind kind = KindOf(delivery);
-            foreach (INoticeChannel channel in channels)
-                await channel.DeliverAsync(delivery.Notice with { ActorKind = kind, RequesterId = task?.RequesterId, AssigneeId = task?.AssigneeId }, recipients, cancellationToken);
+            gathered.Add(delivery.Notice with { ActorKind = KindOf(delivery), RequesterId = task?.RequesterId, AssigneeId = task?.AssigneeId }, recipients);
         }
     }
 

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224013427_AddProjectTemplates";
+    public override string LastMigrationId => "20261224034028_HoldNoticesOfDateChange";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4919,6 +4919,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
+                b.Property<long?>("HeldBlockingTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("held_blocking_task_id");
+
+                b.Property<DateOnly?>("HeldMilestoneLateFor")
+                    .HasColumnType("date")
+                    .HasColumnName("held_milestone_late_for");
+
                 b.Property<bool>("IsNoticeHeld")
                     .HasColumnType("boolean")
                     .HasColumnName("is_notice_held");
@@ -4930,6 +4938,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("MilestoneActivityId")
                     .HasColumnType("bigint")
                     .HasColumnName("milestone_activity_id");
+
+                b.Property<DateOnly?>("MilestoneLateToldForBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("milestone_late_told_for_before");
 
                 b.Property<DateOnly?>("OriginalDueDateBefore")
                     .HasColumnType("date")

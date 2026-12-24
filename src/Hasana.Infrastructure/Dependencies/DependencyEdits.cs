@@ -52,7 +52,25 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
         Record(ends, new DependencyChange(DependencyEdit.Removed, existing.Type));
     }
 
-    public async Task TellWaitingAsync(Dependency set, CancellationToken cancellationToken)
+    public async Task TellWaitingAsync(Dependency set, Guid? token, CancellationToken cancellationToken)
+    {
+        if (await db.DateChanges.SingleOrDefaultAsync(change => change.Token == token && change.TaskId == set.BlockedTaskId && change.IsNoticeHeld, cancellationToken) is { } shift)
+        {
+            shift.HeldBlockingTaskId = set.BlockingTaskId;
+            return;
+        }
+
+        await TellAsync(set, cancellationToken);
+    }
+
+    public async Task TellHeldWaitingAsync(DateChange shift, CancellationToken cancellationToken)
+    {
+        if (await db.Dependencies.SingleOrDefaultAsync(link => link.BlockingTaskId == shift.HeldBlockingTaskId && link.BlockedTaskId == shift.TaskId, cancellationToken) is { } waiting)
+            await TellAsync(waiting, cancellationToken);
+    }
+
+    /// <summary>Tells the assignee of the blocked task that it waits on the blocking one, unless <paramref name="set" /> holds nothing up.</summary>
+    private async Task TellAsync(Dependency set, CancellationToken cancellationToken)
     {
         if (!set.IsFinishToStart)
             return;

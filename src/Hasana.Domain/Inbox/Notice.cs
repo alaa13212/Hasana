@@ -65,6 +65,12 @@ public sealed record Notice
     /// <summary>The Decision rounds the notice is about, which may not be saved yet; empty for any other kind.</summary>
     public IReadOnlyList<DecisionRound> DecisionRounds { get; init; } = [];
 
+    /// <summary>Whether a date reached sent the notice, which then stays beside every other one about its task.</summary>
+    public bool IsReminder { get; init; }
+
+    /// <summary>How much the notice asks of the person with <paramref name="personId" />.</summary>
+    public NoticeWeight WeightFor(long personId) => NoticeFacts.WeightOf(Kind, InboxItem.QueueOf(Kind, StakeOf(personId)));
+
     /// <summary>What the person with <paramref name="personId" /> is to the task the notice is about.</summary>
     public NoticeStake StakeOf(long personId) =>
         (RequesterId == personId ? NoticeStake.Requester : NoticeStake.None) | (AssigneeId == personId ? NoticeStake.Assignee : NoticeStake.None);
