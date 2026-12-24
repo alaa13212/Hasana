@@ -28,4 +28,7 @@ internal interface IMyTaskPlaces
 
     /// <summary>Saves the order a person keeps the tasks that are their move in, while their row is held.</summary>
     Task ArrangeAsync(Arrangement arrangement, CancellationToken cancellationToken);
+
+    /// <summary>Puts the task of <paramref name="wanted" /> in the section it names, or in Recently assigned for none, giving it a place when it has none.</summary>
+    Task PutInAsync(MyTaskPlace wanted, CancellationToken cancellationToken);
 }

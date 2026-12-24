@@ -6,6 +6,7 @@ const LIST = "[data-drop-list]";
 const ITEM = "[data-drag-id]";
 const SECTION_LIST = "[data-section-list]";
 const LISTS = `${LIST}, ${SECTION_LIST}`;
+const MENU = "[popover]";
 const ANIMATION_MS = 120;
 const DROPPED_CALLBACK = "OnDropped";
 const SLOT_LIST = "[data-slot-list]";
@@ -23,6 +24,8 @@ export function enableDragging(root, receiver) {
             group: holdsSections ? `${root.id}-sections` : root.id,
             draggable: ITEM,
             handle: holdsSections || root.hasAttribute("data-drag-by-handle") ? HANDLE : undefined,
+            filter: MENU,
+            preventOnFilter: false,
             animation: ANIMATION_MS,
             delay: TOUCH_HOLD_MS,
             delayOnTouchOnly: true,

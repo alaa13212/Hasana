@@ -5,8 +5,8 @@
 <DropdownMenu @bind-IsOpen="_isOpen" ButtonId="sort-menu" ContentId="sort-panel" ButtonIcon="IconName.Sort" ButtonText="@ButtonText" IsTextShown="true"
               ButtonClass="@(Sort == TaskSort.Position ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@ButtonText" ContentClass="filter-popover sort-popover">
     <h3>@Localizer["SortBy"]</h3>
-    <ChoiceChips TValue="TaskSort" Id="task-sort" Label="@Localizer["SortBy"]" Items="SORTS" ItemText="SortText" IsPicked="sort => sort == Sort" ValueChanged="OnSort"/>
-    @if (Sort != TaskSort.Position)
+    <ChoiceChips TValue="TaskSort" Id="task-sort" Label="@Localizer["SortBy"]" Items="Sorts" ItemText="SortText" IsPicked="sort => sort == Sort" ValueChanged="OnSort"/>
+    @if (Sort != TaskSort.Position && OnDescending.HasDelegate)
     {
         <ToggleField Id="sort-descending" Class="toggle-sm" Label="@Localizer["SortDescending"]" Value="IsDescending" ValueChanged="OnDescending" ValueExpression="() => IsDescending"/>
     }
@@ -20,6 +20,10 @@
     [Parameter]
     public TaskSort Sort { get; set; }
 
+    /// <summary>The orders offered.</summary>
+    [Parameter]
+    public IReadOnlyList<TaskSort> Sorts { get; set; } = SORTS;
+
     /// <summary>Whether the order is reversed.</summary>
     [Parameter]
     public bool IsDescending { get; set; }
@@ -32,7 +36,7 @@
     [Parameter]
     public EventCallback<TaskSort> OnSort { get; set; }
 
-    /// <summary>Runs with whether the order is now reversed.</summary>
+    /// <summary>Runs with whether the order is now reversed; an order without it is never reversed.</summary>
     [Parameter]
     public EventCallback<bool> OnDescending { get; set; }
 

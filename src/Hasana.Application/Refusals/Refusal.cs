@@ -1249,4 +1249,7 @@ public enum Refusal
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
+
+    /// <summary>The person keeps as many My Tasks sections as a person may.</summary>
+    TooManyMyTaskSections,
 }

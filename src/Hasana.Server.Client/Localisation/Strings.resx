@@ -8307,4 +8307,37 @@
   <data name="RuleQuoted" xml:space="preserve">
     <value>“{0}”</value>
   </data>
+  <data name="RefusalTooManyMyTaskSections" xml:space="preserve">
+    <value>You can keep at most 50 sections on My Tasks.</value>
+  </data>
+  <data name="MyOrder" xml:space="preserve">
+    <value>My order</value>
+  </data>
+  <data name="SortByMyOrderToReorder" xml:space="preserve">
+    <value>Sort by My order to reorder.</value>
+  </data>
+  <data name="QuickFilterYourMove" xml:space="preserve">
+    <value>Your move</value>
+  </data>
+  <data name="QuickFilterWaitingOnOthers" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
+  <data name="MoveToSection" xml:space="preserve">
+    <value>Move to section</value>
+  </data>
+  <data name="RenameSection" xml:space="preserve">
+    <value>Rename section</value>
+  </data>
+  <data name="MySectionRemoved" xml:space="preserve">
+    <value>Section {0} removed. Its tasks are in Recently assigned.</value>
+  </data>
+  <data name="FilterHidesTasks" xml:space="preserve">
+    <value>No task matches the filter, which hides the rest.</value>
+  </data>
+  <data name="GroupsShown" xml:space="preserve">
+    <value>Sections shown</value>
+  </data>
+  <data name="EveryGroup" xml:space="preserve">
+    <value>All</value>
+  </data>
 </root>

@@ -54,6 +54,18 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task PutInAsync(MyTaskPlace wanted, CancellationToken cancellationToken)
+    {
+        if (await db.MyTaskPlaces.FindAsync([wanted.PersonId, wanted.TaskId], cancellationToken) is { } place)
+        {
+            place.PutIn(wanted.SectionId);
+            return;
+        }
+
+        wanted.Rank = MyTaskPlace.RankOf(clock.GetUtcNow());
+        db.MyTaskPlaces.Add(wanted);
+    }
+
     public async Task<MovedTaskPlace?> ForgetBackAsync(TaskItem task, CancellationToken cancellationToken)
     {
         if (task.AssigneeId is not { } personId)

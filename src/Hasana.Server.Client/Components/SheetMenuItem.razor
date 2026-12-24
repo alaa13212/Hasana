@@ -1,0 +1,36 @@
+<ActionButton Id="@Id" Class="@($"btn-ghost {Class}".TrimEnd())" Text="@Text" LeadingIcon="Icon" IsDisabled="IsDisabled" OnClick="OnClick" ChildContent="ChildContent"
+              popovertarget="@SheetMenu.ContentIdOf(MenuId)" popovertargetaction="hide"/>
+
+@code {
+    /// <summary>The element id of the item.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the <see cref="SheetMenu" /> the item is in, which closes once it is pressed.</summary>
+    [Parameter, EditorRequired]
+    public string MenuId { get; set; } = string.Empty;
+
+    /// <summary>The words on the item.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The icon before the words; null for none.</summary>
+    [Parameter]
+    public IconName? Icon { get; set; }
+
+    /// <summary>Classes added to the item, such as <c>menu-danger</c>; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Whether the action is not open now.</summary>
+    [Parameter]
+    public bool IsDisabled { get; set; }
+
+    /// <summary>What the item shows in place of its icon and words, for words a person typed; null to show those.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The action.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClick { get; set; }
+}

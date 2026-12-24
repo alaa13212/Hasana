@@ -13,6 +13,7 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     private const string IMPORT = "import";
     private const string MODULE = "./js/page.js";
     private const string WATCH_HIDDEN = "watchHidden";
+    private const string WATCH_PHONE = "watchPhone";
     private const string IS_NARROW = "isNarrow";
 
     public async Task SetLanguageAsync(Language language)
@@ -27,19 +28,9 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
         }
     }
 
-    public async Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden)
-    {
-        DotNetObjectReference<HiddenListener> listener = DotNetObjectReference.Create(new HiddenListener(hidden));
-        try
-        {
-            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            return new Watch(await module.InvokeAsync<IJSObjectReference?>(WATCH_HIDDEN, listener), listener);
-        }
-        catch (JSException)
-        {
-            return new Watch(null, listener);
-        }
-    }
+    public Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden) => WatchAsync(WATCH_HIDDEN, new HiddenListener(hidden));
+
+    public Task<IAsyncDisposable> WatchPhoneAsync(Func<bool, Task> changed) => WatchAsync(WATCH_PHONE, new PhoneListener(changed));
 
     public async Task<bool> IsNarrowAsync()
     {
@@ -51,6 +42,21 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
         catch (JSException)
         {
             return false;
+        }
+    }
+
+    /// <summary>Has the module's function <paramref name="watch" /> call <paramref name="listener" /> until the returned handle is disposed.</summary>
+    private async Task<IAsyncDisposable> WatchAsync<TListener>(string watch, TListener listener) where TListener : class
+    {
+        DotNetObjectReference<TListener> reference = DotNetObjectReference.Create(listener);
+        try
+        {
+            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
+            return new Watch(await module.InvokeAsync<IJSObjectReference?>(watch, reference), reference);
+        }
+        catch (JSException)
+        {
+            return new Watch(null, reference);
         }
     }
 

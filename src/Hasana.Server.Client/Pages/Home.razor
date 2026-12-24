@@ -253,7 +253,7 @@
     /// <summary>Says what a change of the Home page did and, unless <paramref name="putBack" /> is null, offers to undo it.</summary>
     private void Offer(string words, Func<Task>? putBack)
     {
-        UndoOffers.Offer(UndoOffer.OfHomePage(words, putBack is null ? null : UndoAsync));
+        UndoOffers.Offer(UndoOffer.OfArrangement(words, putBack is null ? null : UndoAsync));
 
         async Task UndoAsync()
         {
