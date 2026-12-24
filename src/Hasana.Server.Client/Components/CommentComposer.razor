@@ -208,7 +208,7 @@
         _files.Remove(file);
         _form.AttachmentIds.Remove(file.Id!.Value);
         string address = Regex.Escape(new MentionLink(MentionKind.Attachment, file.Id.Value).ToAddress());
-        _form.Body = Regex.Replace(_form.Body, $@"!?\[(?:\\.|[^\[\]\\])*\]\({address}\)", string.Empty);
+        _form.Body = Regex.Replace(_form.Body, $@"!?\[(?:\\.|[^\[\]\\])*\]\({address}(?:\?[^()\s]*)?\)", string.Empty);
         try
         {
             await Attachments.RemoveAsync(file.Id.Value, CancellationToken.None);

@@ -24,14 +24,14 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         [".avif"] = Image("image/avif"),
         [SVG_EXTENSION] = Image("image/svg+xml"),
         [PDF_EXTENSION] = Opened("application/pdf"),
-        [".mp3"] = Opened("audio/mpeg"),
-        [".m4a"] = Opened("audio/mp4"),
-        [".aac"] = Opened("audio/aac"),
-        [".wav"] = Opened("audio/wav"),
-        [".oga"] = Opened("audio/ogg"),
-        [".ogg"] = Opened("audio/ogg"),
-        [".opus"] = Opened("audio/ogg"),
-        [".flac"] = Opened("audio/flac"),
+        [".mp3"] = Audio("audio/mpeg"),
+        [".m4a"] = Audio("audio/mp4"),
+        [".aac"] = Audio("audio/aac"),
+        [".wav"] = Audio("audio/wav"),
+        [".oga"] = Audio("audio/ogg"),
+        [".ogg"] = Audio("audio/ogg"),
+        [".opus"] = Audio("audio/ogg"),
+        [".flac"] = Audio("audio/flac"),
         [".mp4"] = Opened(FILM_TYPE),
         [".m4v"] = Opened(FILM_TYPE),
         [".webm"] = Opened("video/webm"),
@@ -61,6 +61,8 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
     public static bool IsViewable(string name, string? url = null) => url is null && Of(name) is { IsPicture: true } or { IsVideo: true } or { IsAudio: true };
 
     private static AttachmentMedia Image(string contentType) => new(contentType, AttachmentDisplay.Image);
+
+    private static AttachmentMedia Audio(string contentType) => new(contentType, AttachmentDisplay.Audio);
 
     private static AttachmentMedia Opened(string contentType) => new(contentType, AttachmentDisplay.Browser);
 }

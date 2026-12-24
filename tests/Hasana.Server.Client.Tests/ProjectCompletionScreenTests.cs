@@ -5,6 +5,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -118,7 +119,7 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
     {
         UseLanguage(code);
         ProjectActivityKind[] kinds = [ProjectActivityKind.Unarchived, ProjectActivityKind.Archived, ProjectActivityKind.Reopened, ProjectActivityKind.Completed];
-        ProjectActivityView[] latest = kinds.Select((kind, index) => new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-index), kind, null, null)).ToArray();
+        ProjectActivityView[] latest = kinds.Select((kind, index) => new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-index), kind, null, null)).ToArray();
 
         IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters
             .Add(activity => activity.ProjectId, DefaultServerAnswers.LAUNCH)

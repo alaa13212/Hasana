@@ -7,11 +7,11 @@ namespace Hasana.Application.Comments;
 /// <summary>A comment as a task's pane or a Status update shows it, with its HTML and, on a task unless it is deleted, attachments.</summary>
 /// <param name="IsDeleted">Whether it is deleted; only its author sees a deleted comment.</param>
 /// <param name="IsOwn">Whether the caller wrote it, and so may delete it and restore it.</param>
-public sealed record CommentView(long Id, PersonSummary Author, string BodyHtml, DateTimeOffset CreatedAt, bool IsDeleted, bool IsOwn, IReadOnlyList<AttachmentView>? Attachments = null)
+public sealed record CommentView(long Id, ActorSummary Author, string BodyHtml, DateTimeOffset CreatedAt, bool IsDeleted, bool IsOwn, IReadOnlyList<AttachmentView>? Attachments = null)
 {
     /// <summary>The view of <paramref name="comment" /> as <paramref name="reading" /> shows it, without attachments.</summary>
     public static CommentView From(IWrittenComment comment, CommentReading reading) =>
-        new(comment.Id, PersonSummary.Of(comment.Author, comment.IsByAgent), reading.BodyHtml, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == reading.CallerId);
+        new(comment.Id, ActorSummary.Of(comment.Author, comment.AuthorKind), reading.BodyHtml, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == reading.CallerId);
 
     /// <summary>
     ///     The view of <paramref name="comment" /> on a task as <paramref name="reading" /> shows it, with its attachments, which its author may remove,

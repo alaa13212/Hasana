@@ -283,10 +283,10 @@
     <value>لا توجد دعوات منتظرة.</value>
   </data>
   <data name="InviteExpiresOn" xml:space="preserve">
-    <value>تنتهي في {0:d}</value>
+    <value>تنتهي في {0}</value>
   </data>
   <data name="InviteExpiredOn" xml:space="preserve">
-    <value>انتهت في {0:d}</value>
+    <value>انتهت في {0}</value>
   </data>
   <data name="Resend" xml:space="preserve">
     <value>إعادة الإرسال</value>
@@ -2827,7 +2827,7 @@
     <value>يُمحى {0} وما يتبعه نهائيًا. لا يمكن التراجع عن ذلك.</value>
   </data>
   <data name="DeletedOnBy" xml:space="preserve">
-    <value>حُذف في {0:d} بواسطة {1}، ويُمحى في {2:d}</value>
+    <value>حُذف في {0} بواسطة {1}، ويُمحى في {2}</value>
   </data>
   <data name="DeletedIn" xml:space="preserve">
     <value>في {0}</value>
@@ -3580,7 +3580,7 @@
     <value>رمز وصول شخصي من لوحة مطوّري Asana. يُحفظ مشفّرًا.</value>
   </data>
   <data name="AsanaTokenSaved" xml:space="preserve">
-    <value>حفظ {1} الرمز المنتهي بـ {0} في {2:g}.</value>
+    <value>حفظ {1} الرمز المنتهي بـ {0} في {2}.</value>
   </data>
   <data name="AsanaReplaceToken" xml:space="preserve">
     <value>استبدال الرمز</value>

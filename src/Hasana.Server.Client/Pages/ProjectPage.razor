@@ -4,6 +4,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Calendar
@@ -185,6 +186,7 @@ else
     private readonly HashSet<long> _foldedHere = [];
 
     private ProjectDetail? _detail;
+    private WorkingCalendar? _calendar;
     private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
     private TaskArrangementBase? _arrangement;
@@ -233,7 +235,7 @@ else
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        await OrganisationCalendar.ReadAsync(cancellationToken);
+        _calendar = await OrganisationCalendar.ReadAsync(cancellationToken);
         bool isTimeline = IsTimeline;
         ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(isTimeline), cancellationToken);
         if (isTimeline && detail.Kind == ProjectKind.Backlog)
@@ -414,7 +416,7 @@ else
     private RenderFragment TimelineTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
 
     private RenderFragment FilterOf(ProjectDetail detail) => @<FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer)]">
+                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer, _calendar)]">
         @if (IsTimeline)
         {
             <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>

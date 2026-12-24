@@ -4,9 +4,14 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -137,6 +142,27 @@ public sealed class ProjectOwnerTests(PostgresContainer postgres) : IAsyncLifeti
         await _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_mona.Id, Ct);
 
         Assert.Null(await OwnerAsync(_project));
+    }
+
+    [Fact]
+    public async Task A_Departure_with_nobody_signed_in_clears_the_owner_and_their_role_as_Hasana_s_change()
+    {
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        await _workspace.Server.Api<IProjectRoleService>(_mona.Browser).SetRoleAsync(new ProjectRoleForm { ProjectId = secret, PersonId = _mona.Id, Label = "Producer" }, Ct);
+        await using (AsyncServiceScope job = _workspace.Server.Services.CreateAsyncScope())
+        {
+            HasanaDbContext db = job.ServiceProvider.GetRequiredService<HasanaDbContext>();
+            await job.ServiceProvider.GetRequiredService<IWorkChanges>().ChangeTogetherAsync(async () =>
+            {
+                db.TeamMemberships.Remove(await db.TeamMemberships.SingleAsync(seat => seat.TeamId == _art && seat.PersonId == _mona.Id, Ct));
+                await db.SaveChangesAsync(Ct);
+            }, Ct);
+        }
+
+        Assert.Null(await OwnerAsync(secret));
+        ProjectActivityView[] left = (await ActivityOfAsync(secret)).Where(entry => entry.FromOwner is not null || entry.FromLabelOrName is not null).ToArray();
+        Assert.Equal([ProjectActivityKind.OwnerChanged, ProjectActivityKind.RoleChanged], left.Select(entry => entry.Kind).Order());
+        Assert.All(left, entry => Assert.Equal(new ActorSummary(null, "Hasana", ActorKind.Hasana), entry.Actor));
     }
 
     [Fact]

@@ -11,6 +11,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -56,7 +57,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         Assert.Equal("<p>Looks <strong>good</strong></p>", first.QuerySelector(".rich-text")!.InnerHtml);
         IElement time = first.QuerySelector("time")!;
         Assert.Equal("3 hours ago", time.TextContent);
-        Assert.Equal("8 Dec 2026 12:00 PM", PlainSpaces(time.GetAttribute("title")));
+        Assert.Equal("8 Dec 12:00 PM", PlainSpaces(time.GetAttribute("title")));
         Assert.Equal("2026-12-08T09:00:00.0000000+00:00", time.GetAttribute("datetime"));
     }
 
@@ -268,14 +269,14 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
         [
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", "Review", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeRemoved, "Ideas", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.HomeAdded, null, "Ideas", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.TagRemoved, "Urgent", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.TagAdded, null, "Urgent", null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.FieldCleared, "Notes", null, null),
-            new ActivityView(mona, DefaultServerAnswers.POSTED, ActivityKind.FieldSet, "Size", "Large", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", "Review", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeRemoved, "Ideas", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeAdded, null, "Ideas", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.TagRemoved, "Urgent", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.TagAdded, null, "Urgent", null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.FieldCleared, "Notes", null, null),
+            new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.FieldSet, "Size", "Large", null),
         ]);
 
         IRenderedComponent<TaskFeed> list = ShowActivity();
@@ -314,7 +315,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         IElement oldest = list.FindAll("#task-feed li.feed-change time")[0];
         Assert.Equal("3 hours ago", oldest.TextContent);
-        Assert.Equal("8 Dec 2026 12:00 PM", PlainSpaces(oldest.GetAttribute("title")));
+        Assert.Equal("8 Dec 12:00 PM", PlainSpaces(oldest.GetAttribute("title")));
     }
 
     [Fact]

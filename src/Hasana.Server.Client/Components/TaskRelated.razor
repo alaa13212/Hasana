@@ -2,7 +2,6 @@
 @using Hasana.Application.Search
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
-@using Hasana.Server.Client.Extensions
 @inject IRelatedTaskService RelatedService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -33,7 +32,7 @@
                             {
                                 <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
                             }
-                            <span class="text-muted text-sm">@(related.DueDate is { } due ? due.ToShortDate() : null)</span>
+                            <span class="related-dates text-muted text-sm"><WrittenDates Range="new DateRange(related.StartDate, related.DueDate)" IsLate="related.IsLate"/></span>
                             <StatusBadge Status="related.Status!.Value" TypeName="@related.StatusName"/>
                         }
                         @if (related.CanRemove)

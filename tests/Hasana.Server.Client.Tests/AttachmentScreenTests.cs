@@ -326,7 +326,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         _files.Answer.Add(new SentFile("hero.png", 5, 31));
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#comment-attach-file").Change("hero.png");
-        pane.Find("#comment-body").Input("See ![hero.png](hasana:attachment/31) and ![x](hasana:attachment/311)");
+        pane.Find("#comment-body").Input("See ![hero.png](hasana:attachment/31)![hero.png](hasana:attachment/31?size=small) and ![x](hasana:attachment/311)");
 
         pane.Find("#drop-comment-file-31").Click();
 
@@ -355,7 +355,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         UseLanguage(code);
         Reviewed(new ReviewerView(HUDA, IsApprovedBeforeChange: true));
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
-            [.. DefaultServerAnswers.ACTIVITY, new ActivityView(HUDA, DefaultServerAnswers.POSTED, ActivityKind.ReviewAttachmentAdded, null, "hero.png", null)]);
+            [.. DefaultServerAnswers.ACTIVITY, new ActivityView(HUDA.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.ReviewAttachmentAdded, null, "hero.png", null)]);
 
         IRenderedComponent<TaskPane> pane = Show();
 
