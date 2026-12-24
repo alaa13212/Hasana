@@ -313,6 +313,18 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_person_sent_to_add_an_authenticator_code_sees_the_shell_there_without_reloading()
+    {
+        UseLanguage("en");
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        Assert.NotNull(shell.Find("nav.navbar"));
+    }
+
+    [Fact]
     public void On_the_authenticator_code_page_a_person_who_must_add_one_stays()
     {
         UseLanguage("en");

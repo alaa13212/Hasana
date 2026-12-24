@@ -7,6 +7,7 @@ using Hasana.Infrastructure.Push;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -86,6 +87,14 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     /// <summary>Direct access to the database backing this session.</summary>
     public HasanaDbContext OpenDatabase() => TestDatabase.Open(_server.ConnectionString);
+
+    /// <summary>Waits until <paramref name="count" /> calls wait for a lock in this session's database, which must be its own.</summary>
+    public async Task WaitForBlockedAsync(int count)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(TestContext.Current.CancellationToken) < count)
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
+    }
 
     /// <summary>Signs <paramref name="account" /> in through the fake provider using this session's clock.</summary>
     public async Task<SignedInPerson?> SignInThroughProviderAsync(CookieContainer cookies, ProviderAccount account)
